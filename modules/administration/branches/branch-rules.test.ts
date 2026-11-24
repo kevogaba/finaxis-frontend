@@ -7,6 +7,8 @@ import {
   canAssignUsers,
   canCreateBranch,
   canRevokeAssignments,
+  isTimeZone,
+  timeZones,
 } from './branch-rules';
 
 const ALL = [
@@ -95,8 +97,74 @@ describe('branch rules', () => {
     expect(branchDraftSchema.safeParse({ ...DRAFT, branchCode: 'X' }).success).toBe(false);
     expect(branchDraftSchema.safeParse({ ...DRAFT, branchName: 'N' }).success).toBe(false);
     expect(branchDraftSchema.safeParse({ ...DRAFT, timezone: 'Mars/Olympus' }).success).toBe(false);
+    expect(branchDraftSchema.safeParse({ ...DRAFT, timezone: '+03:00' }).success).toBe(false);
+    // A branch inherits its institution's zone, which may be a JDK alias Intl's list leaves out.
+    expect(branchDraftSchema.safeParse({ ...DRAFT, timezone: 'US/Eastern' }).success).toBe(true);
+    expect(branchDraftSchema.safeParse({ ...DRAFT, timezone: 'SystemV/EST5EDT' }).success).toBe(
+      true,
+    );
     expect(branchDraftSchema.safeParse({ ...DRAFT, parentBranchId: 'not-a-uuid' }).success).toBe(
       false,
     );
+  });
+
+  it.each(['Africa/Nairobi', 'UTC', 'Etc/UTC', 'Etc/GMT-3', 'Etc/GMT+12', 'America/New_York'])(
+    'accepts the IANA id %s',
+    (zone) => {
+      expect(isTimeZone(zone)).toBe(true);
+    },
+  );
+
+  // TimeZoneRule accepts every id in ZoneId.getAvailableZoneIds(), aliases and legacy ids
+  // included, which Intl.supportedValuesOf('timeZone') leaves out: a stored one must not block
+  // amending a draft or creating a branch that inherits it.
+  it.each(['US/Eastern', 'Asia/Calcutta', 'Asia/Kolkata', 'SystemV/EST5EDT', 'EST5EDT', 'GMT0'])(
+    'accepts the JDK alias %s',
+    (zone) => {
+      expect(isTimeZone(zone)).toBe(true);
+    },
+  );
+
+  it('accepts an id the runtime formats with though its own list leaves it out', () => {
+    expect(Intl.supportedValuesOf('timeZone')).not.toContain('SystemV/EST5EDT');
+    expect(isTimeZone('SystemV/EST5EDT')).toBe(true);
+  });
+
+  // The platform refuses a raw offset (TimeZoneRule, #276), though Intl formats with one.
+  it.each([
+    '+03:00',
+    '-05:00',
+    '-0500',
+    'UTC+3',
+    'UTC-05:00',
+    'utc+3',
+    'GMT+3',
+    'gmt-3',
+    'garbage',
+    'Mars/Olympus',
+    'africa/nairobi',
+    'AFRICA/NAIROBI',
+    'Utc',
+    'ETC/GMT-3',
+    'EST',
+    'HST',
+    'ROC',
+    'GMT+0',
+    'US/Pacific-New',
+    'Etc/GMT+13',
+    '',
+  ])('refuses %j', (zone) => {
+    expect(isTimeZone(zone)).toBe(false);
+  });
+
+  it('lists the runtime zones with both UTC spellings, sorted, a current one it lacks first', () => {
+    const zones = timeZones();
+    expect(zones).toContain('Africa/Nairobi');
+    expect(zones).toContain('UTC');
+    expect(zones).toContain('Etc/UTC');
+    expect(zones).toEqual([...zones].sort());
+    expect(new Set(zones).size).toBe(zones.length);
+    expect(timeZones('Etc/GMT-3')[0]).toBe('Etc/GMT-3');
+    expect(timeZones('UTC')).toEqual(zones);
   });
 });
