@@ -39,14 +39,24 @@ const optionalRemark = z.string().trim().max(500, APPROVAL_REMARK_TOO_LONG).opti
 const approveInput = membershipDecisionInput.extend({ reason: optionalRemark });
 
 /** Ruling 5: the membership the request writes, read back by its own id, and its user by the
- * membership's `user_id` (the backend's ids, never the form's): its state decides what may run. */
+ * membership's `user_id` (the backend's ids, never the form's): its state decides what may run.
+ * Its `invitation` tells, as the approval page does, a re-invited member still awaiting approval
+ * (`AWAITING_APPROVAL` behind `PROVISIONING_IDP`, ADR 0037) from one already approved: the former
+ * is `awaiting`, so Approve posts and Reject & revoke revokes. An approved identity, in progress,
+ * failed or not, stays `provisioning`: Approve's own end state (a lost 202's same-key retry replays
+ * it), never "changed" (BG-11). */
 async function membershipState(membershipId: string) {
   const membership = await getMembership(membershipId.toLowerCase());
   const user = await getUser(membership.userId);
+  const state = userApprovalState(
+    membership.status,
+    user.userStatus,
+    membership.invitation?.status,
+  );
   return {
     membership,
     userStatus: user.userStatus,
-    state: userApprovalState(membership.status, user.userStatus),
+    state: state === 'provisioning-failed' ? 'provisioning' : state,
   };
 }
 
