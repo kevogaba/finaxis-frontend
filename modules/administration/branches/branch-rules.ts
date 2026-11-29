@@ -71,17 +71,44 @@ export function branchTypeLabel(type: string): string {
   return /^[A-Z0-9_]+$/.test(type) ? humanizeEnum(type) : type;
 }
 
+/** `Intl` lists neither UTC spelling, though the platform's zone list holds both. */
+const UTC_ZONES = ['UTC', 'Etc/UTC'];
+
+/** The zones a time-zone field offers: the runtime's IANA list plus UTC, sorted, with `current`
+ * first when the list lacks it, so a stored value still shows. */
+export function timeZones(current?: string): string[] {
+  const zones = [...new Set([...Intl.supportedValuesOf('timeZone'), ...UTC_ZONES])].sort();
+  return current && !zones.includes(current) ? [current, ...zones] : zones;
+}
+
+/** A raw UTC offset (`+03:00`, `-0500`, `UTC+3`, `GMT-05:00`), refused by the platform though `Intl`
+ * formats with some of them. `Etc/GMT-3` names the same fixed offset and is accepted. */
+const RAW_OFFSET = /^(?:[+-]|(?:UTC|GMT)[+-])/i;
+/** Ids the runtime accepts but the JDK's list (TimeZoneRule) leaves out. */
+const NOT_IN_JDK = new Set(['EST', 'MST', 'HST', 'ROC', 'US/Pacific-New']);
+
+/**
+ * An id the platform accepts (TimeZoneRule, #276: any id in the JDK's `ZoneId.getAvailableZoneIds()`)
+ * as far as the runtime can tell: one `Intl` formats with, which takes the aliases and legacy ids
+ * the JDK lists (`US/Eastern`, `Asia/Calcutta`, `SystemV/EST5EDT`) and its own list
+ * (`Intl.supportedValuesOf`) leaves out, `UTC` and the fixed `Etc/GMT` offsets. A raw offset is
+ * refused. The platform's named 422 stays the final check.
+ */
 export function isTimeZone(value: string): boolean {
+  if (RAW_OFFSET.test(value) || NOT_IN_JDK.has(value)) return false;
+  let zone: string;
   try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: value });
-    return true;
+    zone = new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone;
   } catch {
     return false;
   }
+  // The platform matches ids exactly: a wrong-case spelling resolves to the same zone, but it is
+  // refused (`africa/nairobi`, `Utc`).
+  return /^[A-Z]/.test(value) && (value === zone || value.toLowerCase() !== zone.toLowerCase());
 }
 
-/** CreateBranch (contract §D), shared by the form (RHF) and the Server Action. The backend
- * doesn't validate the timezone; an invalid one would break every date on the record later. */
+/** CreateBranch (contract §D), shared by the form (RHF) and the Server Action. The timezone is an
+ * IANA id, as the platform requires (a raw offset is a 422, #276). */
 export const branchDraftSchema = z.object({
   branchCode: z
     .string()
