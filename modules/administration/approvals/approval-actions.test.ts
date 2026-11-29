@@ -83,8 +83,18 @@ const membershipForm = (extra: Record<string, string> = {}) =>
     ...extra,
   });
 
-function pending(membershipStatus = 'PENDING_APPROVAL', userStatus = 'ACTIVE') {
-  getMembership.mockResolvedValue({ id: MEMBERSHIP, userId: USER, status: membershipStatus });
+/** `invitation`: the membership detail's `invitation.status` (BG-11); absent, it reads as unknown. */
+function pending(
+  membershipStatus = 'PENDING_APPROVAL',
+  userStatus = 'ACTIVE',
+  invitation: string | null = null,
+) {
+  getMembership.mockResolvedValue({
+    id: MEMBERSHIP,
+    userId: USER,
+    status: membershipStatus,
+    invitation: invitation === null ? null : { status: invitation },
+  });
   getUser.mockResolvedValue({ id: USER, userStatus, membershipStatus });
 }
 
@@ -240,6 +250,62 @@ describe('the user decisions', () => {
         });
         expect(apiPost).toHaveBeenCalledTimes(1);
         expect(refresh).not.toHaveBeenCalled();
+      },
+    );
+
+    // Codex P2 on #124: the guard reads the membership's `invitation`, as the approval page does. A
+    // re-invited member (ADR 0037) waits behind PROVISIONING_IDP with AWAITING_APPROVAL: no approval
+    // has run, so Approve posts as for any pending member, and a 409 is its own conflict.
+    it('approves a re-invited member awaiting approval as a pending one, not as an end state', async () => {
+      pending('PENDING_APPROVAL', 'PROVISIONING_IDP', 'AWAITING_APPROVAL');
+      apiPost.mockRejectedValueOnce(
+        new BackendApiError(409, { code: 'conflict', requestId: 'req-r' }),
+      );
+      await expect(actions.approveUser(null, membershipForm())).resolves.toMatchObject({
+        ok: false,
+        code: 'conflict',
+        formError: APPROVE_CONFLICT,
+        requestId: 'req-r',
+      });
+      expect(apiPost).toHaveBeenCalledExactlyOnceWith(
+        `/api/v1/tenant/memberships/${MEMBERSHIP}/activate`,
+        {},
+        KEY,
+      );
+    });
+
+    it('posts a re-invited member awaiting approval, reading the 202 echo', async () => {
+      pending('PENDING_APPROVAL', 'PROVISIONING_IDP', 'AWAITING_APPROVAL');
+      apiPost.mockResolvedValueOnce({
+        membership_status: 'PENDING_APPROVAL',
+        user_status: 'PROVISIONING_IDP',
+      });
+      await expect(actions.approveUser(null, membershipForm())).resolves.toEqual({
+        ok: true,
+        outcome: 'provisioning',
+      });
+      expect(apiPost).toHaveBeenCalledTimes(1);
+    });
+
+    // An approved identity, in progress, failed or done, is still the approval's own end state: a
+    // same-key retry replays it, and anyone else's answer reads as changed.
+    it.each(['IN_PROGRESS', 'FAILED', 'COMPLETED', null])(
+      'keeps an approval provisioning with invitation %s as an end state',
+      async (invitation) => {
+        pending('PENDING_APPROVAL', 'PROVISIONING_IDP', invitation);
+        apiPost.mockRejectedValueOnce(
+          new BackendApiError(409, { code: 'conflict', requestId: 'req-e' }),
+        );
+        await expect(actions.approveUser(null, membershipForm())).resolves.toMatchObject({
+          ok: false,
+          code: 'approval_changed',
+          formError: APPROVAL_CHANGED,
+        });
+        expect(apiPost).toHaveBeenCalledExactlyOnceWith(
+          `/api/v1/tenant/memberships/${MEMBERSHIP}/activate`,
+          {},
+          KEY,
+        );
       },
     );
 
@@ -432,13 +498,29 @@ describe('the user decisions', () => {
       },
     );
 
+    // Codex P2 on #124: a re-invited member (ADR 0037) waits behind PROVISIONING_IDP with
+    // AWAITING_APPROVAL, and the approval page offers Reject & revoke: the guard agrees.
+    it('revokes a re-invited member awaiting approval', async () => {
+      pending('PENDING_APPROVAL', 'PROVISIONING_IDP', 'AWAITING_APPROVAL');
+      await expect(
+        actions.rejectUser(null, membershipForm({ reason: 'Duplicate invitation' })),
+      ).resolves.toEqual({ ok: true });
+      expect(apiPost).toHaveBeenCalledExactlyOnceWith(
+        `/api/v1/tenant/memberships/${MEMBERSHIP}/revoke`,
+        { reason: 'Duplicate invitation' },
+        KEY,
+      );
+    });
+
     it.each([
-      ['provisioning', 'PENDING_APPROVAL', 'PROVISIONING_IDP'],
-      ['approved meanwhile', 'ACTIVE', 'ACTIVE'],
+      ['provisioning', 'PENDING_APPROVAL', 'PROVISIONING_IDP', null],
+      ['provisioning (in progress)', 'PENDING_APPROVAL', 'PROVISIONING_IDP', 'IN_PROGRESS'],
+      ['provisioning (failed)', 'PENDING_APPROVAL', 'PROVISIONING_IDP', 'FAILED'],
+      ['approved meanwhile', 'ACTIVE', 'ACTIVE', null],
     ])(
       'never revokes a membership %s (refused before any write)',
-      async (_case, membership, user) => {
-        pending(membership, user);
+      async (_case, membership, user, invitation) => {
+        pending(membership, user, invitation);
         await expect(
           actions.rejectUser(null, membershipForm({ reason: 'Duplicate invitation' })),
         ).resolves.toMatchObject({
