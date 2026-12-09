@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   actorRef,
+  branchVisibility,
   PLATFORM_ORGANISATION_ID,
   requireContext,
   requirePermission,
@@ -85,6 +86,26 @@ function summary(access: AccessContext, tenant: FakeOrganisation) {
     // A platform caller sees every maker (BG-08); a seed's maker with no account reads null.
     requested_by: actorRef(access, tenant.id, tenant.createdBy),
     submitted_by: actorRef(access, tenant.id, tenant.submittedBy),
+  };
+}
+
+/** BG-15, list items only (the detail carries no counts): ACTIVE branches and ACTIVE memberships,
+ * each shown only to a caller who holds the view tenant-wide (`holdsEverywhere`, in the platform
+ * organisation for a platform caller, which is the context `access` already holds). */
+function counts(access: AccessContext, tenant: FakeOrganisation) {
+  return {
+    active_branch_count:
+      branchVisibility(access, 'branch.view') === 'all'
+        ? access.state.branches.filter(
+            (branch) => branch.organisationId === tenant.id && branch.status === 'ACTIVE',
+          ).length
+        : null,
+    active_user_count:
+      branchVisibility(access, 'user.view') === 'all'
+        ? access.state.memberships.filter(
+            (member) => member.organisationId === tenant.id && member.status === 'ACTIVE',
+          ).length
+        : null,
   };
 }
 
@@ -461,7 +482,10 @@ export const platformTenantRoutes: Route[] = [
       context.res,
       200,
       pageOf(
-        sortTenants(tenants, query).map((tenant) => summary(access, tenant)),
+        sortTenants(tenants, query).map((tenant) => ({
+          ...summary(access, tenant),
+          ...counts(access, tenant),
+        })),
         query,
       ),
     );

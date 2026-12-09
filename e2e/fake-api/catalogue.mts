@@ -2,12 +2,12 @@ type Kind = 'VIEW' | 'MUTATION' | 'CONTEXT';
 type GrantScope = 'TENANT' | 'PLATFORM';
 
 /**
- * The platform's 86 permission codes at `6a8ea28`, one per line: code, `kind`, `grant_scope`, risk,
+ * The platform's 88 permission codes at `f04d3b3`, one per line: code, `kind`, `grant_scope`, risk,
  * module, the views `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for
- * none), then the name. Names, modules and risks come from V2, V5, V19, V32-V34 and V39; kinds,
- * scopes and pairs from V22 and those later files. V21 made `branch.activate` DEPRECATED, so 85
- * are ACTIVE. The fake keeps its own copy, so `e2e/fake-api-roles.spec.ts` can pin
- * `auth/permission-views.ts` against it.
+ * none), then the name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and
+ * V45; kinds, scopes and pairs from V22 and those later files. V21 made `branch.activate`
+ * DEPRECATED, so 87 are ACTIVE. The fake keeps its own copy, so `e2e/fake-api-roles.spec.ts` can
+ * pin `auth/permission-views.ts` against it.
  */
 const CATALOGUE = `
 tenant.create                  MUTATION PLATFORM HIGH     tenant     tenant.view               Create organisation
@@ -96,6 +96,8 @@ reconciliation.run             MUTATION TENANT   MEDIUM   accounting reconciliat
 reconciliation.resolve         MUTATION TENANT   CRITICAL accounting reconciliation.view       Resolve reconciliation
 accounting_report.view         VIEW     TENANT   LOW      accounting -                         View accounting reports
 accounting_report.export       MUTATION TENANT   MEDIUM   accounting accounting_report.view    Export accounting reports
+fiscal_period.lock             MUTATION TENANT   HIGH     accounting fiscal_period.view        Lock fiscal period
+accounting_draft.cancel        MUTATION TENANT   HIGH     accounting gl_account.view,journal.view Cancel stranded accounting draft
 `;
 
 export interface CatalogueEntry {

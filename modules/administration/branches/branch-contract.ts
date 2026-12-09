@@ -44,6 +44,7 @@ const branchSummarySchema = z
     created_at: instantSchema,
     created_by: actorRefSchema,
     submitted_by: actorRefSchema,
+    active_user_count: z.number().int().nonnegative().nullable(),
   })
   .transform((branch) => ({
     id: branch.id,
@@ -54,6 +55,9 @@ const branchSummarySchema = z
     createdAt: branch.created_at,
     createdBy: branch.created_by,
     submittedBy: branch.submitted_by,
+    // Distinct users with an ACTIVE assignment; null where the caller may not list that branch's
+    // assignments (BG-15). Only the list carries it.
+    activeUserCount: branch.active_user_count,
   }));
 
 export type BranchSummary = z.output<typeof branchSummarySchema>;

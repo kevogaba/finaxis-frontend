@@ -9,6 +9,7 @@ import TableSortLabel from '@mui/material/TableSortLabel';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
+import { CountCell } from '@/components/data-display/count-cell';
 import { StatusChip } from '@/components/data-display/status-chip';
 import type { ListSort } from '@/lib/api/list-sort';
 import type { RoleSortField, RoleSummary } from '../role-contract';
@@ -22,6 +23,10 @@ const COLUMNS: readonly { field: RoleSortField | null; label: string }[] = [
   { field: 'status', label: 'Status' },
 ];
 
+// Counts can't be sorted: the platform's allow-list has no count field (BG-15).
+const COUNT_LABELS = ['Permissions', 'People'] as const;
+const PEOPLE_DENIED = 'Needs permission to view role assignments across the institution';
+
 interface RoleDirectoryTableProps {
   roles: readonly RoleSummary[];
   sort: ListSort<RoleSortField>;
@@ -33,8 +38,15 @@ interface RoleDirectoryTableProps {
  * hover highlight, since only the name link navigates (Ruling 4). */
 export function RoleDirectoryTable({ roles, sort, sortHref }: RoleDirectoryTableProps) {
   return (
-    <TableContainer sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}>
-      <Table stickyHeader aria-label="Roles" sx={{ minWidth: 640 }}>
+    // Keyboard-scrollable at 375 px, where the 800 px table overflows (as the branch table's
+    // region). Named "Roles table", not "Roles": a landmark and a table sharing a name read twice.
+    <TableContainer
+      tabIndex={0}
+      role="region"
+      aria-label="Roles table"
+      sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}
+    >
+      <Table stickyHeader aria-label="Roles" sx={{ minWidth: 800 }}>
         <TableHead>
           <TableRow>
             {COLUMNS.map(({ field, label }) => {
@@ -55,6 +67,11 @@ export function RoleDirectoryTable({ roles, sort, sortHref }: RoleDirectoryTable
                 </TableCell>
               );
             })}
+            {COUNT_LABELS.map((label) => (
+              <TableCell key={label} align="right">
+                {label}
+              </TableCell>
+            ))}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -81,6 +98,12 @@ export function RoleDirectoryTable({ roles, sort, sortHref }: RoleDirectoryTable
               <TableCell sx={{ whiteSpace: 'nowrap' }}>{roleTypeLabel(role.systemRole)}</TableCell>
               <TableCell>
                 <StatusChip value={role.status} />
+              </TableCell>
+              <TableCell align="right">
+                <CountCell value={role.permissionCount} />
+              </TableCell>
+              <TableCell align="right">
+                <CountCell value={role.activeUserCount} deniedLabel={PEOPLE_DENIED} />
               </TableCell>
             </TableRow>
           ))}

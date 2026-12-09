@@ -62,6 +62,8 @@ const tenant = (
   createdAt,
   requestedBy: null,
   submittedBy: null,
+  activeBranchCount: 3,
+  activeUserCount: 12,
 });
 
 const HARAMBEE = tenant(

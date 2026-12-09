@@ -99,6 +99,8 @@ describe('role contract', () => {
             system_role: false,
             status: 'DISABLED',
             missing_view_permissions: [],
+            permission_count: 0,
+            active_user_count: 7,
           },
         ],
         page: PAGE,
@@ -110,7 +112,26 @@ describe('role contract', () => {
       systemRole: false,
       status: 'DISABLED',
       missingViewPermissions: [],
+      permissionCount: 0,
+      activeUserCount: 7,
     });
+    // A withheld user count is null, never 0 and never a failed parse (BG-15).
+    const withheld = rolePageSchema.parse({
+      items: [
+        {
+          id: TELLER,
+          role_code: 'TELLER',
+          role_name: 'Teller',
+          system_role: false,
+          status: 'ACTIVE',
+          missing_view_permissions: [],
+          permission_count: 4,
+          active_user_count: null,
+        },
+      ],
+      page: PAGE,
+    });
+    expect(withheld.items[0]).toMatchObject({ permissionCount: 4, activeUserCount: null });
     expect(
       rolePermissionPageSchema.parse({
         items: [

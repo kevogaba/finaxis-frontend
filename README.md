@@ -521,6 +521,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   Audit tabs. A draft or active branch is edited on `/admin/branches/{id}/edit` (the create form's
   fields with the code and type fixed; only changed fields are sent), and both create forms take
   an optional address (`docs/backend-gaps.md` BG-13). Known limits:
+  - The directory's People column counts distinct active assignees (BG-15) and reads "—" with its
+    reason where `branch_assignment.view` doesn't cover the branch. The approval queue's Branch
+    tab leaves it out.
   - The platform has no branch edit route, so the platform workspace shows the address read-only,
     and list items carry no address (BG-13).
   - Activate is disabled for the branch's creator (`created_by`) only while maker-checker for
@@ -551,8 +554,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   institution-wide or at one branch. The record page renders Overview, Permissions, Assignments,
   and Audit tabs. Known limits:
   - The directory shows no description or created date, which role summaries don't carry
-    (`docs/backend-gaps.md` BG-09), and no counts, which they now do (BG-15). Its default order
-    is newest first.
+    (`docs/backend-gaps.md` BG-09). It shows Permissions and People counts (BG-15); People is "—"
+    without a tenant-wide `role_assignment.view`. Record pages still count with a `size=1` read.
+    Its default order is newest first.
   - The toolbar search commits on Enter or blur, not as you type.
   - Backend `validation_failed` violations aren't mapped onto form fields; the forms apply the same
     rules client-side (`docs/backend-gaps.md` BG-09).
@@ -561,7 +565,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   - A grant submit carries up to 25 permissions. Each is its own write, with an idempotency key
     derived from the drawer's key, so a partial failure shows what landed and a retry replays
     it.
-  - The catalogue (86 codes) and a role's granted set are each one bounded read of 100.
+  - The catalogue (88 codes, 87 ACTIVE) and a role's granted set are each one bounded read of 100.
   - A mutation needs the views the platform pairs with it (`auth/permission-views.ts`, BG-31). The
     grant drawer adds them ("Also grants …") and posts them first, Remove is disabled on a view a
     granted mutation needs ("Needed by …"), and platform-scope codes aren't offered.
@@ -684,7 +688,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   context's organisation is the platform organisation) manages SACCO institutions through
   `modules/platform-administration/tenants/`: the directory, the create-draft wizard, amend, the
   record's lifecycle (submit, approve, return for changes, reject, suspend, reactivate,
-  deprovision) and bootstrap retry. Times show in UTC.
+  deprovision) and bootstrap retry. Times show in UTC. The directory's Active branches and Active
+  members columns (BG-15) read "—" with their reason without tenant-wide `branch.view` /
+  `user.view`.
   - The reserved platform organisation is hidden from the directory and its record URL shows the
     not-found page (the layout's `notFound()` answers HTTP 200). The platform now leaves it out of
     the list itself, but the count still subtracts it, so an unfiltered count reads one low

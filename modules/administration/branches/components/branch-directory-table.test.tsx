@@ -16,6 +16,7 @@ const BRANCHES: BranchSummary[] = [
     createdAt: '2026-07-01T08:00:00Z',
     createdBy: null,
     submittedBy: null,
+    activeUserCount: 4,
   },
   {
     id: '08000000-0000-4000-8000-000000000008',
@@ -26,6 +27,7 @@ const BRANCHES: BranchSummary[] = [
     createdAt: '2026-07-15T08:00:00Z',
     createdBy: null,
     submittedBy: null,
+    activeUserCount: 4,
   },
 ];
 
@@ -139,4 +141,46 @@ describe('BranchDirectoryTable', () => {
       expect(screen.getByRole('link', { name: LONG })).toHaveStyle({ maxWidth: expected });
     },
   );
+
+  it("shows each branch's people, and a withheld count as a named dash (BG-15)", () => {
+    const [first, second] = BRANCHES as [BranchSummary, BranchSummary];
+    renderWithProviders(
+      <BranchDirectoryTable
+        branches={[
+          { ...first, activeUserCount: 1234 },
+          { ...second, activeUserCount: null },
+        ]}
+        sort={{ by: 'branchName', dir: 'ASC' }}
+        sortHref={(field) => `/sort/${field}`}
+        timeZone="Africa/Nairobi"
+      />,
+    );
+
+    const header = screen.getByRole('columnheader', { name: 'People' });
+    expect(header).toHaveClass('MuiTableCell-alignRight');
+    expect(within(header).queryByRole('link')).toBeNull();
+    const shown = screen.getByRole('row', { name: /Westlands/ });
+    const withheld = screen.getByRole('row', { name: /Old Town/ });
+    expect(within(shown).getByText('1,234')).toBeInTheDocument();
+    expect(
+      within(withheld).getByRole('img', {
+        name: "Needs permission to view this branch's assignments",
+      }),
+    ).toHaveTextContent('—');
+  });
+
+  it('leaves the People column out when counts are off (the approval queue)', () => {
+    renderWithProviders(
+      <BranchDirectoryTable
+        branches={BRANCHES}
+        sort={{ by: 'branchName', dir: 'ASC' }}
+        sortHref={(field) => `/sort/${field}`}
+        timeZone="Africa/Nairobi"
+        showCounts={false}
+      />,
+    );
+
+    expect(screen.queryByRole('columnheader', { name: 'People' })).toBeNull();
+    expect(screen.getAllByRole('columnheader')).toHaveLength(5);
+  });
 });

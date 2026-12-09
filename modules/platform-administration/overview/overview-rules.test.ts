@@ -23,6 +23,8 @@ const tenant = (
   createdAt: '2026-09-03T08:00:00Z',
   requestedBy: null,
   submittedBy: null,
+  activeBranchCount: 3,
+  activeUserCount: 12,
 });
 const page = (items: TenantSummary[], totalItems = items.length): AttentionRead => ({
   ok: true,
