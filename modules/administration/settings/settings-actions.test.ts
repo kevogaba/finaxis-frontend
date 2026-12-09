@@ -144,6 +144,45 @@ describe('settings actions', () => {
     );
   });
 
+  it('needs a reason to turn period-close approval off, and sends the literal on its own', async () => {
+    const CLOSE = 'require_maker_checker_for_period_close';
+    await expect(
+      updateSetting(null, form({ idempotencyKey: KEY, key: CLOSE, value: 'false' })),
+    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
+    expect(apiPut).not.toHaveBeenCalled();
+
+    await updateSetting(null, form({ idempotencyKey: KEY, key: CLOSE, value: 'true' }));
+    expect(apiPut).toHaveBeenLastCalledWith(
+      `/api/v1/tenant/settings/${CLOSE}`,
+      { value: 'true' },
+      KEY,
+    );
+    await updateSetting(
+      null,
+      form({ idempotencyKey: KEY, key: CLOSE, value: 'false', reason: 'Closes are routine' }),
+    );
+    expect(apiPut).toHaveBeenLastCalledWith(
+      `/api/v1/tenant/settings/${CLOSE}`,
+      { value: 'false', reason: 'Closes are routine' },
+      KEY,
+    );
+  });
+
+  it('needs a reason to reset period-close approval, which leaves it off', async () => {
+    const CLOSE = 'require_maker_checker_for_period_close';
+    await expect(
+      resetSetting(null, form({ idempotencyKey: KEY, key: CLOSE, reason: ' ok ' })),
+    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
+    await expect(
+      resetSetting(null, form({ idempotencyKey: KEY, key: CLOSE })),
+    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
+    expect(apiDelete).not.toHaveBeenCalled();
+    await resetSetting(null, form({ idempotencyKey: KEY, key: CLOSE, reason: 'Back to default' }));
+    expect(apiDelete).toHaveBeenLastCalledWith(`/api/v1/tenant/settings/${CLOSE}`, KEY, {
+      reason: 'Back to default',
+    });
+  });
+
   it('names a refused value on its field', async () => {
     apiPut.mockRejectedValueOnce(new BackendApiError(422, { code: 'invalid_operation' }));
 

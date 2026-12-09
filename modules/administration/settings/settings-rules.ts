@@ -5,12 +5,17 @@ import type { TenantSetting } from './settings-contract';
 /** The platform's groups (TenantSettingCatalog), in page order; the list itself is sorted by key. */
 export const SETTING_GROUP_ORDER = ['General', 'Approvals', 'Business date', 'Audit'] as const;
 
+/** Platform #379/#416 (ADR 0048): a second person to close a fiscal period. The opposite polarity
+ * of the other two maker-checker switches: on only while the stored value is the literal `true`. */
+export const PERIOD_CLOSE_KEY = 'require_maker_checker_for_period_close';
+
 /** The only keys this page changes: base_currency mirrors the organisation's currency and the
  * retention period is the platform's (both refused here with 422 or 403). */
 export const EDITABLE_KEYS = [
   'default_timezone',
   'require_maker_checker_for_user_invites',
   'require_maker_checker_for_branch_creation',
+  PERIOD_CLOSE_KEY,
   'business_date_auto_advance_enabled',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
@@ -19,7 +24,44 @@ export const AUTO_ADVANCE_KEY = 'business_date_auto_advance_enabled';
 export const MAKER_CHECKER_KEYS: readonly string[] = [
   'require_maker_checker_for_user_invites',
   'require_maker_checker_for_branch_creation',
+  PERIOD_CLOSE_KEY,
 ];
+
+/** The two switches that are on unless the stored value is the literal `false` (MakerCheckerPolicy);
+ * every other switch is on only for a stored `true`. */
+const ON_UNLESS_FALSE: readonly string[] = [
+  'require_maker_checker_for_user_invites',
+  'require_maker_checker_for_branch_creation',
+];
+
+/** Each switch's catalogue default (TenantSettingCatalog): what Reset to default restores. */
+const SWITCH_DEFAULTS: Record<string, boolean> = {
+  require_maker_checker_for_user_invites: true,
+  require_maker_checker_for_branch_creation: true,
+  [PERIOD_CLOSE_KEY]: false,
+  business_date_auto_advance_enabled: false,
+};
+
+/** Whether Reset to default leaves a maker-checker control off, which is turning it off: the same
+ * reason is required. Derived from the key's default, so a future default-off switch follows. */
+export function resetTurnsOff(key: string): boolean {
+  return MAKER_CHECKER_KEYS.includes(key) && SWITCH_DEFAULTS[key] === false;
+}
+
+/** The sentence a Reset dialog adds when it turns a control off, or null. */
+export function resetWarning(key: string): string | null {
+  return resetTurnsOff(key)
+    ? `Resetting turns this control off. ${SWITCHES[key]?.off ?? ''}`
+    : null;
+}
+
+/** Whether a BOOLEAN setting reads as on, by its own polarity. The wire carries the catalogue
+ * default for an unset key, so a missing value is the only case the polarity decides. */
+export function switchChecked(setting: Pick<TenantSetting, 'key' | 'value'>): boolean {
+  return ON_UNLESS_FALSE.includes(setting.key)
+    ? setting.value !== 'false'
+    : setting.value === 'true';
+}
 
 export const BASE_CURRENCY_NOTE = "Set from the institution's currency. It can't be changed here.";
 export const RETENTION_NOTE = 'Managed by the platform';
@@ -142,6 +184,11 @@ const SWITCHES: Record<string, { name: string; on: string; off: string }> = {
     on: "The person who drafts or edits a branch won't be able to activate it.",
     off: `The person who drafts or edits a branch will be able to activate it. ${HIGH_SEVERITY}`,
   },
+  [PERIOD_CLOSE_KEY]: {
+    name: 'second-person approval to close a fiscal period',
+    on: "A fiscal period will be closed only by approving a close request, and the person who asked won't be able to approve it.",
+    off: 'A fiscal period may be closed directly again, unless a close request for it is waiting. The change is recorded as a high-severity event.',
+  },
   [AUTO_ADVANCE_KEY]: {
     name: 'automatic business date advance',
     on: "The platform will advance an open business date one day at a time until it reaches today in the institution's time zone, once the platform operator has switched scheduled advances on.",
@@ -149,7 +196,10 @@ const SWITCHES: Record<string, { name: string; on: string; off: string }> = {
   },
 };
 
-/** Turning a maker-checker switch off relaxes a control, so it needs a reason (spec §8, 07). */
+/** Turning a maker-checker switch off relaxes a control, so it needs a reason (spec §8, 07). The
+ * platform asks for no reason on any of them (the body's `reason` is optional, audited as given),
+ * so this is the frontend's rule, and it holds for the period-close switch too: off removes the
+ * second person, whatever its polarity. */
 export function switchChange(key: string, on: boolean): SwitchChange | null {
   const copy = SWITCHES[key];
   if (!copy) return null;

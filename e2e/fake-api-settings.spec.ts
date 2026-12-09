@@ -44,6 +44,7 @@ test.describe('fake API tenant settings', () => {
       'default_timezone',
       'legacy.operational_profile',
       'require_maker_checker_for_branch_creation',
+      'require_maker_checker_for_period_close',
       'require_maker_checker_for_user_invites',
     ]);
     const item = (key: string) => items.find((candidate) => candidate.key === key);

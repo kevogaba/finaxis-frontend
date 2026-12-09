@@ -91,7 +91,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   bounded form, not a data-listing directory — the fixed catalogue plus the tenant's stored keys,
   read in one request with a bounded page size (`?size=100`, the backend maximum) — so it is no
   licence for an unbounded list (plan
-  `docs/superpowers/plans/2026-09-27-admin-parity-13-settings.md`, Ruling 6).
+  `docs/superpowers/plans/2026-09-27-admin-parity-13-settings.md`, Ruling 6). An institution
+  record's Settings tab (`app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/settings`,
+  `listPlatformSettings`) is the same kind of read: the platform returns only its platform-only
+  keys (today one), read once with `?size=100` (plan
+  `docs/superpowers/plans/2026-11-24-bg-adopt-22-platform-settings.md`).
   The role grant drawer's catalogue (`modules/administration/roles`'s `getPermissionCatalogue` and
   `listGrantedCodes`) is a fourth, named exception: it is a picker's option set, not a data-listing
   directory — one bounded page of 100 plus the role's granted-code set, each read once and
