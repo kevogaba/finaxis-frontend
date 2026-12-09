@@ -170,7 +170,7 @@ miscount things today.
 
 ## Summary
 
-6 backend fixed · 2 partly fixed · 0 open · 9 adopted · 18 closed.
+5 backend fixed · 1 partly fixed · 0 open · 10 adopted · 19 closed.
 
 | ID    | Priority | Status        | Gap                                                                                                |
 | ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -183,14 +183,14 @@ miscount things today.
 | BG-07 | P1       | Adopted       | Business-rule failures return 500 instead of 4xx                                                   |
 | BG-08 | P1       | Closed        | Maker identity not exposed; maker-checker 403 indistinguishable from missing permission            |
 | BG-09 | P1       | Adopted       | No `user_id` filters on branch assignments / memberships; thin list items                          |
-| BG-10 | P1       | Backend fixed | No global user directory or global user read                                                       |
+| BG-10 | P1       | Closed        | No global user directory or global user read                                                       |
 | BG-11 | P1       | Adopted       | Invitation state not exposed; no resend; provisioning can stick with no recovery                   |
 | BG-12 | P1       | Backend fixed | Tenant settings catalogue unenforced and missing metadata; platform-only key unmanageable          |
 | BG-13 | P1       | Closed        | Branch address never returned; no branch update; opened/closed dates never set                     |
 | BG-14 | P1       | Closed        | Tenant legal name / registration number write-only; PATCH wipes them                               |
 | BG-15 | P1       | Closed        | No aggregate counts (role users/permissions, branch users, tenant branches/users)                  |
 | BG-16 | P1       | Backend fixed | Audit search and recording limitations                                                             |
-| BG-17 | P1       | Partly fixed  | Missing user profile fields (phone read/edit, member number, last activity, MFA/security)          |
+| BG-17 | P1       | Adopted       | Missing user profile fields (phone read/edit, member number, last activity, MFA/security)          |
 | BG-18 | P1       | Closed        | Platform administrators can't create tenant branches without tenant membership                     |
 | BG-19 | P2       | Backend fixed | No global search endpoint                                                                          |
 | BG-20 | P2       | Partly fixed  | No export endpoints                                                                                |
@@ -635,7 +635,7 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-10 — No global user directory · P1
 
-- **Status:** Backend fixed. Platform #160.
+- **Status:** Closed (frontend #137). Platform #160.
 - **Gap:** No endpoint lists all users or fetches a global user by ID; `/platform/users` only has
   suspend, reactivate, deactivate.
 - **Frontend handling:** "Platform users" lists the platform organisation's members
@@ -649,8 +649,23 @@ the same bullets): the first is the gap as found, the second what the UI still d
   and `last_login_at`). Both need `user.view` in the platform organisation.
 - **Still open:** list items carry a membership count, not the memberships; no `membership_status`
   filter; the detail lists at most 100 memberships.
-- **To adopt:** make Platform users a cross-institution directory and show a user's institutions on
-  their record.
+- **Closed** (frontend #137): "Platform users" is now **Users**, everyone with an account across
+  all institutions:
+  - The directory (`/platform-admin/users`) is server-paginated, with search (name, username or
+    email), an account-status filter and an Institution filter, and sortable User, Email, Account
+    and Created columns. Its Institutions column is `membership_count`. The Institution filter is
+    one page of 100 institutions by name, the platform organisation included (`include_platform`),
+    and says so when there are more; it is read only with `tenant.view` tenant-wide, so without
+    it there is no filter.
+  - The account record (`/platform-admin/users/{id}`) reads `GET /platform/users/{id}`: the
+    account's facts, phone ("—" when none) and last sign-in ("Never"), and an Institutions table
+    (name and code, type, status, since; up to 100, with a note when memberships are left out)
+    whose rows open the user's record in that institution. The platform organisation's own row is
+    plain text, because an institution's user route never opens it (BG-29) and a link to the page
+    you are on is no link. The account actions stay in the hero.
+  - The overview's Platform operators tile counts the same filter (active accounts with a platform
+    membership) and links to it with `tenant.view`. The record's Institutions rows are links only
+    with `tenant.view` too, and an institution's user record links to the account.
 
 ### BG-11 — Invitation state, resend, and stuck provisioning · P1
 
@@ -933,9 +948,9 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-17 — Missing user profile fields · P1
 
-- **Status:** Partly fixed. Platform #161, #287, #332 (ADR 0033, ADR 0040). The tenant part is
-  adopted (frontend #126); the platform user record's phone, last sign-in and profile edit are
-  entry 21's.
+- **Status:** Adopted (frontend #126 and #137). Platform #161, #287, #332 (ADR 0033, ADR 0040).
+  The tenant part is frontend #126; the platform user record's phone, last sign-in and profile edit
+  are frontend #137.
 - **Gap:** Phone is stored but no read DTO returns it and nothing edits it; the per-tenant MEMBER
   sequence (member/staff number) is created but unused; `last_login_at` is updated on every
   context-bearing request but never exposed; MFA/security state lives only in Keycloak; no profile or
@@ -959,8 +974,13 @@ the same bullets): the first is the gap as found, the second what the UI still d
 - **Verified 2026-11-24:** the membership PATCH is also 409 `conflict` when an ACTIVE membership
   becomes STAFF or ADMIN while its user has no active branch assignment; the platform user PATCH is
   also 422 for a DEACTIVATED or ARCHIVED account, and trims `display_name`.
-- **To adopt:** phone, last sign-in and profile edit on the platform user record (entry 21). Done in
-  frontend #126, the tenant part:
+- **Adopted** (frontend #137, the platform part): the account record (BG-10) shows the phone and
+  last sign-in, and **Edit profile** changes the display name (2–100 characters) and the phone
+  (E.164) through `PATCH /platform/users/{id}`. It is offered with `user.update` and `user.view`,
+  never for a DEACTIVATED or ARCHIVED account, and on your own account too (the platform has no
+  self rule here). It sends only what changed, never a blank phone (`null` reads as absent, so a
+  phone can be replaced but not removed), and sends nothing, saying so, when saved unchanged. The
+  422 (a terminal account, or no field) is explained. Done in frontend #126, the tenant part:
   - The user record's Membership card shows the member number ("—" until the first activation),
     who last invited them ("Last invited by": `created_by`, the re-inviter after a re-invite, "—"
     for the system) and when they were first invited (the membership's `created_at`, which a

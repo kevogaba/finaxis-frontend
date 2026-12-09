@@ -1401,7 +1401,13 @@ export const RECORD_SCENARIO_IDS = {
 
 /** Real platform codes (PLATFORM_SUPER_ADMIN holds all 80, contract §J), granted only in
  * `platform-records`, so that `platform-operator` and `platform-tenants` don't change. */
-const PLATFORM_RECORD_CODES = ['branch.create', 'user.suspend', 'user.activate', 'user.deactivate'];
+const PLATFORM_RECORD_CODES = [
+  'branch.create',
+  'user.suspend',
+  'user.activate',
+  'user.deactivate',
+  'user.update',
+];
 
 /** 100 characters: the backend's display-name and branch-name maxima (contract §D). */
 const LONG_ACCOUNT_NAME =
@@ -1455,13 +1461,19 @@ function platformRecordsScenario(): RunState {
     ...state,
     users: [
       ...state.users,
-      person(ids.peter, 'peter.kamau', 'Peter Kamau', 'ACTIVE', 'finaxis.example'),
+      person(ids.peter, 'peter.kamau', 'Peter Kamau', 'ACTIVE', 'finaxis.example', {
+        lastLoginAt: '2026-11-20T07:45:00Z',
+      }),
       person(ids.sara, 'sara.wanjiku', 'Sara Wanjiku', 'SUSPENDED', 'finaxis.example'),
       person(ids.achieng, 'achieng.odera', 'Achieng Odera', 'ACTIVE', 'acme.example'),
       person(ids.baraka, 'baraka.mwita', 'Baraka Mwita', 'SUSPENDED', 'acme.example'),
       person(ids.chebet, 'chebet.kiprop', 'Chebet Kiprop', 'INVITED', 'acme.example'),
       person(ids.daudi, 'daudi.hamisi', 'Daudi Hamisi', 'DRAFT', 'acme.example'),
-      person(ids.esi, 'esi.mensah', 'Esi Mensah', 'ACTIVE', 'acme.example'),
+      // BG-10, BG-17: the account's phone and last sign-in; the others have neither ("—", "Never").
+      person(ids.esi, 'esi.mensah', 'Esi Mensah', 'ACTIVE', 'acme.example', {
+        phoneE164: '+254712000140',
+        lastLoginAt: '2026-11-25T09:30:00Z',
+      }),
       person(ids.faraji, 'faraji.juma', 'Faraji Juma', 'DEACTIVATED', 'acme.example'),
       person(ids.nyokabi, 'nyokabi.wairimu', LONG_ACCOUNT_NAME, 'ACTIVE', 'acme.example', {
         email: 'nyokabi.wairimu.kamau.achieng.muthoni.njeri.chebet@acmeteacherssavings.example',
@@ -1482,6 +1494,9 @@ function platformRecordsScenario(): RunState {
       member(9, TENANT_SCENARIO_IDS.pwani, ids.esi, 'STAFF'),
       member(10, IDS.acme, ids.faraji, 'STAFF'),
       member(11, IDS.acme, ids.nyokabi, 'STAFF'),
+      // A revoked membership at the institution with a 100-character name (no active count moves):
+      // the account record's Institutions table is held to 375 px with it (index item 4).
+      member(12, TENANT_SCENARIO_IDS.nairobiMetro, ids.nyokabi, 'STAFF', 'REVOKED'),
     ],
     branches: [
       ...state.branches,
@@ -2430,7 +2445,7 @@ const BUILDERS = {
     );
     return state;
   },
-  // Layer 17 (platform records). `platform-records-read-only` has the same data without the four
+  // Layer 17 (platform records). `platform-records-read-only` has the same data without the five
   // mutation codes and without tenant.approve (no badge) on the platform role, for the gated-control
   // cases. Only the platform role loses them: Jane keeps branch.create at Acme, so a refused
   // platform branch draft there proves the platform gate, not BG-18.

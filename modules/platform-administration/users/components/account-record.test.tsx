@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import type { UserSummary } from '@/modules/administration/users/user-contract';
 import { renderWithProviders } from '@/test/test-utils';
-import { accountScopeNote, OWN_ACCOUNT, type AccountScope } from '../account-rules';
+import { accountScopeNote, OWN_ACCOUNT } from '../account-rules';
 import { AccountRecord } from './account-record';
 
 // The hero's client component imports these Server Actions; nothing here submits one.
@@ -33,21 +33,14 @@ const USER: UserSummary = {
 
 interface Setup {
   user?: Partial<UserSummary>;
-  scope?: AccountScope;
   permissions?: readonly string[];
   signedInUserId?: string | null;
 }
 
-function show({
-  user = {},
-  scope = 'institution',
-  permissions = ALL_CODES,
-  signedInUserId = null,
-}: Setup = {}) {
+function show({ user = {}, permissions = ALL_CODES, signedInUserId = null }: Setup = {}) {
   return renderWithProviders(
     <AccountRecord
       user={{ ...USER, ...user }}
-      scope={scope}
       back={{ href: '/platform-admin/tenants/t/users', label: 'Back to users' }}
       eyebrow="Platform administration · User in Acme SACCO"
       membershipLabel="Membership in Acme SACCO"
@@ -86,18 +79,11 @@ describe('AccountRecord', () => {
   });
 
   it('shows the institution scope note and the membership label it is given', () => {
-    show({ scope: 'institution' });
+    show();
 
     expect(screen.getByRole('note')).toHaveTextContent(accountScopeNote('institution'));
     expect(screen.getByText('Membership in Acme SACCO', { selector: 'dt' })).toBeVisible();
     expect(fact('Membership in Acme SACCO')).toHaveTextContent('Active');
-  });
-
-  it('shows the platform scope note', () => {
-    show({ scope: 'platform' });
-
-    expect(screen.getByRole('note')).toHaveTextContent(accountScopeNote('platform'));
-    expect(screen.getByRole('note')).not.toHaveTextContent("this institution's own administrators");
   });
 
   it('offers the actions by status and code, and none without a code', () => {

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
+import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageHeader } from '@/components/shell/page-header';
@@ -10,7 +11,10 @@ import { parseUserId } from '@/modules/administration/users/user-rules';
 import { parseInstitutionId } from '@/modules/platform-administration/tenants/institution-id';
 import { getTenant } from '@/modules/platform-administration/tenants/tenant-service';
 import { AccountRecord } from '@/modules/platform-administration/users/components/account-record';
-import { institutionUsersHref } from '@/modules/platform-administration/users/institution-user-query';
+import {
+  institutionUsersHref,
+  PLATFORM_USERS_HREF,
+} from '@/modules/platform-administration/users/institution-user-query';
 import { getInstitutionUser } from '@/modules/platform-administration/users/institution-user-service';
 
 export const metadata: Metadata = { title: 'User record' };
@@ -29,10 +33,17 @@ export default async function InstitutionUserPage({ params }: InstitutionUserPag
   const userId = parseUserId(raw.userId);
   if (!tenantId || !userId) notFound(); // rule 7: before any read
 
-  const [user, tenant, selected] = await Promise.all([
+  const selected = await getCurrentContextProfile();
+  // The institution's name (`GET /platform/tenants/{id}`) needs `tenant.view`, which this page
+  // doesn't (it needs `user.view`, as the account record that links here does): without it there is
+  // no read, which the platform would audit as a denial, and Back leads to the account instead of
+  // the institution's own Users tab, which the same permission guards.
+  const canReadTenant =
+    selected.kind === 'resolved' &&
+    canTenantWide(permissionHolder(selected.profile), 'tenant.view');
+  const [user, tenant] = await Promise.all([
     load(getInstitutionUser(tenantId, userId)),
-    load(getTenant(tenantId)),
-    getCurrentContextProfile(),
+    canReadTenant ? load(getTenant(tenantId)) : null,
   ]);
   if (!user.ok) {
     if (user.problem.code === 'resource_not_found') notFound();
@@ -51,12 +62,15 @@ export default async function InstitutionUserPage({ params }: InstitutionUserPag
   }
   const resolved = selected.kind === 'resolved' ? selected : null;
   // The institution's name only labels the page: a failed read falls back to plain words (rule 9).
-  const institution = tenant.ok ? tenant.value.displayName : null;
+  const institution = tenant?.ok ? tenant.value.displayName : null;
   return (
     <AccountRecord
       user={user.value}
-      scope="institution"
-      back={{ href: institutionUsersHref(tenantId), label: 'Back to users' }}
+      back={
+        canReadTenant
+          ? { href: institutionUsersHref(tenantId), label: 'Back to users' }
+          : { href: `${PLATFORM_USERS_HREF}/${userId}`, label: 'Back to account' }
+      }
       eyebrow={institution ? `Platform administration · User in ${institution}` : FALLBACK_EYEBROW}
       membershipLabel={
         institution ? `Membership in ${institution}` : 'Membership in this institution'
