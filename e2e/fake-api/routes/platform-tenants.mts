@@ -53,6 +53,7 @@ const CATALOGUE_KEYS = [
   'base_currency',
   'require_maker_checker_for_user_invites',
   'require_maker_checker_for_branch_creation',
+  'require_maker_checker_for_period_close',
   'business_date_auto_advance_enabled',
   'audit_retention_days',
 ];

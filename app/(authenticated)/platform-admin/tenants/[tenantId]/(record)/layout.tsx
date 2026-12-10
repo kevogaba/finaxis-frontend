@@ -13,6 +13,7 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { TenantLifecycleActions } from '@/modules/platform-administration/tenants/components/tenant-lifecycle-actions';
+import { canManagePlatformSettings } from '@/modules/platform-administration/tenants/platform-setting-rules';
 import { isInstitutionId } from '@/modules/platform-administration/tenants/institution-id';
 import {
   availableTenantActions,
@@ -94,6 +95,9 @@ export default async function TenantRecordLayout({ children, params }: TenantRec
           // Each tab reads its own list, which needs its view code (contract §E.2).
           ...(can(holder, 'branch.view') ? [{ href: `${base}/branches`, label: 'Branches' }] : []),
           ...(can(holder, 'user.view') ? [{ href: `${base}/users`, label: 'Users' }] : []),
+          ...(canManagePlatformSettings(holder)
+            ? [{ href: `${base}/settings`, label: 'Settings' }]
+            : []),
         ]}
       />
       {children}

@@ -13,7 +13,7 @@ import { membershipRoutes } from './routes/memberships.mts';
 import { platformRecordRoutes } from './routes/platform-records.mts';
 import { platformTenantRoutes } from './routes/platform-tenants.mts';
 import { roleRoutes } from './routes/roles.mts';
-import { settingsRoutes } from './routes/settings.mts';
+import { platformSettingsRoutes, settingsRoutes } from './routes/settings.mts';
 import { tenantReadRoutes } from './routes/tenant-reads.mts';
 import { stateForToken } from './state.mts';
 
@@ -26,6 +26,7 @@ const routes: Route[] = [
   ...businessDateRoutes,
   ...branchRoutes,
   ...settingsRoutes,
+  ...platformSettingsRoutes,
   ...roleRoutes,
   ...membershipRoutes,
   ...platformRecordRoutes,

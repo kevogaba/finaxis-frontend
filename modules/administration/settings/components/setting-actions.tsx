@@ -11,7 +11,7 @@ import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import { timeZones } from '@/modules/administration/branches/branch-rules';
 import { resetSetting, updateSetting } from '../settings-actions';
-import { switchChange, type EditableKey } from '../settings-rules';
+import { resetTurnsOff, resetWarning, switchChange, type EditableKey } from '../settings-rules';
 
 const RESET_DESCRIPTION = "The stored value is removed, so the platform's default applies again.";
 
@@ -144,9 +144,9 @@ export function SettingActions({
         <ReasonDialog
           open={open === 'reset'}
           title={`Reset ${name}?`}
-          description={RESET_DESCRIPTION}
+          description={[RESET_DESCRIPTION, resetWarning(settingKey)].filter(Boolean).join(' ')}
           confirmLabel="Reset to default"
-          reason="optional"
+          reason={resetTurnsOff(settingKey) ? 'required' : 'optional'}
           action={resetSetting}
           contextOrganisationId={contextOrganisationId}
           onClose={close}

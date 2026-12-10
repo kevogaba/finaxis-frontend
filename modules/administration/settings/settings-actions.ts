@@ -9,6 +9,7 @@ import {
   EDITABLE_KEYS,
   INVALID_VALUE,
   MAKER_CHECKER_KEYS,
+  resetTurnsOff,
 } from './settings-rules';
 
 // 07's verbatim (business-date-actions.ts:9-16); controller ruling: copy it rather than the brief's transform.
@@ -23,8 +24,13 @@ const reason = z
   });
 
 // Only the editable keys: read-only, platform-only and unknown keys never reach the backend.
-const resetInput = z.object({ idempotencyKey: z.uuid(), key: z.enum(EDITABLE_KEYS), reason });
-const updateInput = resetInput
+const baseInput = z.object({ idempotencyKey: z.uuid(), key: z.enum(EDITABLE_KEYS), reason });
+// Reset that leaves a maker-checker control off (a default-off switch) is turning it off: same rule.
+const resetInput = baseInput.refine(
+  (input) => !resetTurnsOff(input.key) || (input.reason?.length ?? 0) >= 3,
+  { path: ['reason'], message: 'Give a reason of at least 3 characters.' },
+);
+const updateInput = baseInput
   .extend({
     value: z.string().trim().min(1, 'Choose a value.').max(64, 'Choose a value from the list.'),
   })

@@ -7,6 +7,9 @@ import type { TenantSetting } from '../settings-contract';
 
 vi.mock('../settings-actions', () => ({ updateSetting: vi.fn(), resetSetting: vi.fn() }));
 
+const CLOSE = 'require_maker_checker_for_period_close';
+const CLOSE_LABEL = 'Require a second person to close a fiscal period';
+
 const { SettingsCatalogue } = await import('./settings-catalogue');
 
 function setting(
@@ -223,5 +226,28 @@ describe('SettingsCatalogue', () => {
     await user.click(others);
     expect(row('legacy.operational_profile')).toHaveTextContent('x'.repeat(200));
     expect(within(row('legacy.operational_profile')).queryByRole('button')).toBeNull();
+  });
+
+  // Platform #416: the opposite polarity, so the default (unset, "false") reads Off with no Reset.
+  it('renders the period-close switch off while unset, and on only for a stored true', () => {
+    const close = (overrides: Partial<TenantSetting>) =>
+      setting(CLOSE, CLOSE_LABEL, 'Approvals', { valueType: 'BOOLEAN', ...overrides });
+    const { unmount } = renderWithProviders(
+      <SettingsCatalogue settings={[close({ value: 'false' })]} truncated={false} holder={ADMIN} />,
+    );
+    expect(screen.getByRole('switch', { name: CLOSE_LABEL })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: CLOSE_LABEL })).toBeEnabled();
+    expect(within(row(CLOSE_LABEL)).queryByRole('button', RESET)).toBeNull();
+    unmount();
+
+    renderWithProviders(
+      <SettingsCatalogue
+        settings={[close({ value: 'true', isDefault: false })]}
+        truncated={false}
+        holder={ADMIN}
+      />,
+    );
+    expect(screen.getByRole('switch', { name: CLOSE_LABEL })).toBeChecked();
+    expect(within(row(CLOSE_LABEL)).getByRole('button', RESET)).toBeInTheDocument();
   });
 });
