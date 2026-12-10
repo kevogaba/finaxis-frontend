@@ -1,8 +1,10 @@
 import 'server-only';
+import { serverEnv } from '@/config/env.server';
 import { apiGet } from '@/lib/api/tenant-api';
 import { platformPendingCountSchema, type TenantStatus } from '../tenants/tenant-contract';
 import { listTenants } from '../tenants/tenant-service';
-import { listPlatformUsers } from '../users/institution-user-service';
+import { DEFAULT_GLOBAL_USER_SORT } from '../users/global-user-query';
+import { listGlobalUsers } from '../users/global-user-service';
 
 /** The Needs attention preview: the oldest first, at most `size`. Its `totalItems` is the tile's
  * count too, so pending approval and drafts cost no extra read. */
@@ -27,11 +29,13 @@ export function readPlatformPendingCount(): Promise<number> {
   return apiGet('/api/v1/platform/approvals/pending-count', platformPendingCountSchema);
 }
 
-/** The people who can work in the platform now: an ACTIVE account with an ACTIVE membership. */
+/** The platform's operators: ACTIVE accounts with a platform membership, the Users directory's own
+ * filters for the platform organisation, so the tile's count and its link's list agree. */
 export async function countPlatformOperators(): Promise<number> {
-  const result = await listPlatformUsers({
+  const result = await listGlobalUsers({
     userStatus: 'ACTIVE',
-    membershipStatus: 'ACTIVE',
+    organisationId: serverEnv.PLATFORM_ORGANISATION_ID.toLowerCase(),
+    sort: DEFAULT_GLOBAL_USER_SORT,
     page: 0,
     size: 1,
   });

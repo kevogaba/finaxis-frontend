@@ -8,11 +8,12 @@ import EditNoteOutlined from '@mui/icons-material/EditNoteOutlined';
 import HourglassEmptyOutlined from '@mui/icons-material/HourglassEmptyOutlined';
 import PauseCircleOutlined from '@mui/icons-material/PauseCircleOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { can } from '@/auth/permissions';
+import { can, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { KpiTile } from '@/components/data-display/kpi-tile';
 import type { StatusTone } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
+import { serverEnv } from '@/config/env.server';
 import { load, type Loaded } from '@/lib/api/load';
 import { AttentionCard } from '@/modules/platform-administration/overview/components/attention-card';
 import {
@@ -43,6 +44,11 @@ export default async function PlatformOverviewPage() {
   const holder = { permissions: selected.kind === 'resolved' ? selected.profile.permissions : [] };
   const tenants = can(holder, 'tenant.view');
   const users = can(holder, 'user.view');
+  // The operators tile's link is the Users directory filtered to the platform organisation, which
+  // drops that filter without `tenant.view` tenant-wide: no link then, rather than an unfiltered one.
+  const operatorsLink =
+    selected.kind === 'resolved' &&
+    canTenantWide(permissionHolder(selected.profile), 'tenant.view');
   const header = (
     <PageHeader
       eyebrow="Platform administration"
@@ -75,6 +81,7 @@ export default async function PlatformOverviewPage() {
     read: { value: number | null; reference: string | null },
     tone: StatusTone,
     icon: ReactNode,
+    href: string | null = KPI[key].href,
   ) => (
     <KpiTile
       key={key}
@@ -85,7 +92,7 @@ export default async function PlatformOverviewPage() {
       caption={KPI[key].caption}
       icon={icon}
       tone={tone}
-      link={{ href: KPI[key].href, label: KPI[key].link }}
+      link={href === null ? undefined : { href, label: KPI[key].link }}
     />
   );
   const total = (page: { page: { totalItems: number } }) => page.page.totalItems;
@@ -128,6 +135,9 @@ export default async function PlatformOverviewPage() {
             tileValue(operators, (count) => count),
             'default',
             <AdminPanelSettingsOutlined />,
+            operatorsLink
+              ? `${KPI.operators.href}&organisationId=${serverEnv.PLATFORM_ORGANISATION_ID.toLowerCase()}`
+              : null,
           )}
       </Box>
       {pending && drafts && <AttentionCard view={attentionView(pending, drafts)} />}

@@ -5,21 +5,28 @@ import type * as ActionResultModule from '@/lib/api/action-result';
 import {
   ACCOUNT_CHANGED,
   CONFIRM_USERNAME_MISMATCH,
+  DISPLAY_NAME_RANGE,
   OWN_ACCOUNT,
   OWN_ACCOUNT_CODE,
+  PHONE_FORMAT,
+  PROFILE_EDIT_REFUSED,
+  PROFILE_UNCHANGED,
 } from './account-rules';
 
-const { apiPost, getAuthenticatedUser, getCurrentContextProfile, runServerAction } = vi.hoisted(
-  () => ({
+const { apiPatch, apiPost, getAuthenticatedUser, getCurrentContextProfile, runServerAction } =
+  vi.hoisted(() => ({
+    apiPatch: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
+      Promise.resolve<unknown>({}),
+    ),
     apiPost: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
       Promise.resolve<unknown>({}),
     ),
     getAuthenticatedUser: vi.fn(),
     getCurrentContextProfile: vi.fn(),
     runServerAction: vi.fn(),
-  }),
-);
+  }));
 vi.mock('@/lib/api/tenant-api', () => ({
+  apiPatch: (path: string, body: Record<string, unknown>, key: string) => apiPatch(path, body, key),
   apiPost: (path: string, body: Record<string, unknown>, key: string) => apiPost(path, body, key),
 }));
 vi.mock('@/lib/api/action-result', () => ({
@@ -439,5 +446,155 @@ describe('account actions', () => {
       }
       expect(apiPost).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('updateProfile (BG-17)', () => {
+  const PATCH_PATH = `/api/v1/platform/users/${USER}`;
+  const VALID_PROFILE = {
+    idempotencyKey: KEY,
+    userId: USER,
+    displayName: 'Esi Mensah-Odera',
+    phone: '+254712000140',
+    currentDisplayName: 'Esi Mensah',
+    currentPhone: '+254700000000',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    runServerAction.mockImplementation(async (schema: z.ZodType, formData: FormData, run: Run) => {
+      const parsed = schema.safeParse(Object.fromEntries(formData));
+      if (!parsed.success) {
+        return {
+          ok: false,
+          formError: 'invalid',
+          fieldErrors: Object.fromEntries(
+            parsed.error.issues.map((issue) => [issue.path.map(String).join('.'), issue.message]),
+          ),
+          code: 'validation_failed',
+          requestId: null,
+        };
+      }
+      try {
+        await run(parsed.data);
+      } catch (error) {
+        // What the real runServerAction does with a BackendApiError, as describeProblem codes it.
+        if (error instanceof BackendApiError) {
+          return { ...failure(error.code ?? 'internal_error') };
+        }
+        throw error;
+      }
+      return { ok: true };
+    });
+  });
+
+  it('sends both fields when both changed, with the form key, the name trimmed', async () => {
+    const result = await actions.updateProfile(
+      null,
+      form({ ...VALID_PROFILE, userId: USER.toUpperCase(), displayName: '  Esi Mensah-Odera  ' }),
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(apiPatch).toHaveBeenCalledTimes(1);
+    expect(apiPatch).toHaveBeenCalledWith(
+      PATCH_PATH,
+      { display_name: 'Esi Mensah-Odera', phone_e164: '+254712000140' },
+      KEY,
+    );
+  });
+
+  it('sends only the field that changed', async () => {
+    await actions.updateProfile(null, form({ ...VALID_PROFILE, phone: '+254700000000' }));
+    expect(apiPatch).toHaveBeenLastCalledWith(
+      PATCH_PATH,
+      { display_name: 'Esi Mensah-Odera' },
+      KEY,
+    );
+
+    await actions.updateProfile(null, form({ ...VALID_PROFILE, displayName: 'Esi Mensah' }));
+    expect(apiPatch).toHaveBeenLastCalledWith(PATCH_PATH, { phone_e164: '+254712000140' }, KEY);
+  });
+
+  it("never sends a blank phone: a phone can be replaced but not removed, and null is 'absent'", async () => {
+    await actions.updateProfile(null, form({ ...VALID_PROFILE, phone: '   ' }));
+
+    expect(apiPatch).toHaveBeenCalledTimes(1);
+    const body = apiPatch.mock.calls[0]?.[1];
+    expect(body).toEqual({ display_name: 'Esi Mensah-Odera' });
+    expect(body).not.toHaveProperty('phone_e164');
+  });
+
+  it('sends the first phone of an account that had none', async () => {
+    await actions.updateProfile(
+      null,
+      form({ ...VALID_PROFILE, displayName: 'Esi Mensah', currentPhone: '' }),
+    );
+
+    expect(apiPatch).toHaveBeenCalledWith(PATCH_PATH, { phone_e164: '+254712000140' }, KEY);
+  });
+
+  it('sends nothing, and says so, when nothing changed', async () => {
+    const result = await actions.updateProfile(
+      null,
+      form({ ...VALID_PROFILE, displayName: ' Esi Mensah ', phone: '+254700000000' }),
+    );
+
+    expect(apiPatch).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ ok: false, formError: PROFILE_UNCHANGED });
+  });
+
+  it('refuses a name outside 2 to 100 characters once trimmed, and a malformed phone, before any call', async () => {
+    for (const displayName of [' a ', '   ', 'x'.repeat(101)]) {
+      expect(
+        await actions.updateProfile(null, form({ ...VALID_PROFILE, displayName })),
+      ).toMatchObject({ ok: false, fieldErrors: { displayName: DISPLAY_NAME_RANGE } });
+    }
+    for (const phone of ['0712000140', '+0712000140', '+254 712 000 140', '+1234567890123456']) {
+      expect(await actions.updateProfile(null, form({ ...VALID_PROFILE, phone }))).toMatchObject({
+        ok: false,
+        fieldErrors: { phone: PHONE_FORMAT },
+      });
+    }
+    expect(apiPatch).not.toHaveBeenCalled();
+  });
+
+  it('explains the 422 as a state the account cannot be edited in, keeping the reference', async () => {
+    apiPatch.mockRejectedValueOnce(new BackendApiError(422, { code: 'invalid_operation' }));
+
+    expect(await actions.updateProfile(null, form(VALID_PROFILE))).toEqual({
+      ...failure('invalid_operation'),
+      formError: PROFILE_EDIT_REFUSED,
+    });
+  });
+
+  it('leaves other failure codes alone', async () => {
+    for (const code of ['forbidden', 'resource_not_found', 'internal_error']) {
+      apiPatch.mockRejectedValueOnce(new BackendApiError(403, { code }));
+      expect(await actions.updateProfile(null, form(VALID_PROFILE))).toEqual(failure(code));
+    }
+  });
+
+  it('reuses the minted key on a retry, and a new dialog opening brings a new one', async () => {
+    apiPatch.mockRejectedValueOnce(new BackendApiError(503, { code: 'internal_error' }));
+    await actions.updateProfile(null, form(VALID_PROFILE));
+    await actions.updateProfile(null, form(VALID_PROFILE));
+    expect(apiPatch.mock.calls.map((call) => call[2])).toEqual([KEY, KEY]);
+
+    // After the success the dialog is closed; the next opening mints another key, which the action
+    // forwards as it is: it never makes one of its own.
+    await actions.updateProfile(null, form({ ...VALID_PROFILE, idempotencyKey: OTHER_KEY }));
+    expect(apiPatch.mock.calls[2]?.[2]).toBe(OTHER_KEY);
+  });
+
+  it('refuses a missing or malformed key, or a malformed user id, with no backend call', async () => {
+    for (const idempotencyKey of ['', 'not-a-uuid']) {
+      expect(
+        await actions.updateProfile(null, form({ ...VALID_PROFILE, idempotencyKey })),
+      ).toMatchObject({ ok: false });
+    }
+    expect(
+      await actions.updateProfile(null, form({ ...VALID_PROFILE, userId: '../x' })),
+    ).toMatchObject({ ok: false });
+    expect(apiPatch).not.toHaveBeenCalled();
   });
 });

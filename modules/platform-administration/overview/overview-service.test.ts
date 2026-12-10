@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { platformPendingCountSchema } from '../tenants/tenant-contract';
 
-const { apiGet, listPlatformUsers, listTenants } = vi.hoisted(() => ({
+const { apiGet, listGlobalUsers, listTenants } = vi.hoisted(() => ({
   apiGet: vi.fn(),
-  listPlatformUsers: vi.fn(),
+  listGlobalUsers: vi.fn(),
   listTenants: vi.fn(),
 }));
 vi.mock('@/lib/api/tenant-api', () => ({
@@ -12,8 +12,12 @@ vi.mock('@/lib/api/tenant-api', () => ({
 vi.mock('../tenants/tenant-service', () => ({
   listTenants: (...args: unknown[]) => listTenants(...args) as unknown,
 }));
-vi.mock('../users/institution-user-service', () => ({
-  listPlatformUsers: (...args: unknown[]) => listPlatformUsers(...args) as unknown,
+// A literal: vi.mock is hoisted above the constants.
+vi.mock('@/config/env.server', () => ({
+  serverEnv: { PLATFORM_ORGANISATION_ID: '00000000-0000-0000-0000-00000000000A' },
+}));
+vi.mock('../users/global-user-service', () => ({
+  listGlobalUsers: (...args: unknown[]) => listGlobalUsers(...args) as unknown,
 }));
 
 const service = await import('./overview-service');
@@ -47,13 +51,15 @@ describe('overview service', () => {
     );
   });
 
-  it('counts platform operators with an active account and membership', async () => {
-    listPlatformUsers.mockResolvedValueOnce(page(4));
+  it("counts platform operators with the directory's own filters for the platform organisation", async () => {
+    listGlobalUsers.mockResolvedValueOnce(page(4));
     await expect(service.countPlatformOperators()).resolves.toBe(4);
-    expect(listPlatformUsers).toHaveBeenCalledTimes(1);
-    expect(listPlatformUsers).toHaveBeenCalledWith({
+    expect(listGlobalUsers).toHaveBeenCalledTimes(1);
+    // The tile's link opens the same filters, so its count and the list are one set.
+    expect(listGlobalUsers).toHaveBeenCalledWith({
       userStatus: 'ACTIVE',
-      membershipStatus: 'ACTIVE',
+      organisationId: '00000000-0000-0000-0000-00000000000a',
+      sort: { by: 'createdAt', dir: 'DESC' },
       page: 0,
       size: 1,
     });
@@ -74,7 +80,7 @@ describe('overview service', () => {
     await expect(service.listTenantsInStatus('DRAFT', 5)).rejects.toThrow('service unavailable');
     listTenants.mockRejectedValueOnce(new Error('service unavailable'));
     await expect(service.countTenantsInStatus('SUSPENDED')).rejects.toThrow('service unavailable');
-    listPlatformUsers.mockRejectedValueOnce(new Error('service unavailable'));
+    listGlobalUsers.mockRejectedValueOnce(new Error('service unavailable'));
     await expect(service.countPlatformOperators()).rejects.toThrow('service unavailable');
     apiGet.mockRejectedValueOnce(new Error('service unavailable'));
     await expect(service.readPlatformPendingCount()).rejects.toThrow('service unavailable');

@@ -43,6 +43,13 @@ export interface FakeUser {
   /** Layer 10: approval answers 200 when the user already has an identity link, else 202 and the
    * user becomes PROVISIONING_IDP (contract §E.3). Absent = linked: existing literals stay valid. */
   identityLinked?: boolean;
+  /** BG-10: the account's creation time, as the platform's user directory reports it. Absent = its
+   * earliest membership's (or a fixed date when it has none): the fake seeds no account times. */
+  createdAt?: string;
+  /** `phone_e164` (BG-17): absent = `null`, no phone recorded. Platform-only personal data. */
+  phoneE164?: string | null;
+  /** `last_login_at` (BG-10): absent = `null`, the account never signed in. Platform-only. */
+  lastLoginAt?: string;
 }
 
 /** A membership's identity-provisioning dispatch (platform #274's `identity_dispatch_log` row for

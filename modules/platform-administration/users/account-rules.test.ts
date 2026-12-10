@@ -8,7 +8,9 @@ import {
   accountScopeNote,
   availableAccountActions,
   blockedAccountActions,
+  canEditProfile,
   membershipChipLabel,
+  PHONE_E164,
   OWN_ACCOUNT,
   type AccountAction,
 } from './account-rules';
@@ -87,5 +89,43 @@ describe('account rules', () => {
     expect(accountScopeNote('platform')).toContain('in every institution they belong to');
     // The platform page has no institution of its own to name.
     expect(accountScopeNote('platform')).not.toContain('this institution');
+  });
+});
+
+describe('canEditProfile (BG-17)', () => {
+  const UPDATE = {
+    permissions: ['user.update', 'user.view'],
+    tenantPermissions: ['user.update', 'user.view'],
+  };
+
+  it.each(USER_STATUSES)('%s: editable unless the account is terminal', (status) => {
+    expect(canEditProfile(status, UPDATE)).toBe(status !== 'DEACTIVATED' && status !== 'ARCHIVED');
+  });
+
+  it('needs user.update and its view user.view together', () => {
+    const holds = (...codes: string[]) => ({ permissions: codes, tenantPermissions: codes });
+    expect(canEditProfile('ACTIVE', holds('user.update'))).toBe(false);
+    expect(canEditProfile('ACTIVE', holds('user.view'))).toBe(false);
+    expect(canEditProfile('ACTIVE', holds('user.view', 'user.suspend'))).toBe(false);
+    expect(canEditProfile('ACTIVE', holds())).toBe(false);
+  });
+
+  it('counts only a tenant-wide grant: one held through a branch does not', () => {
+    const branchOnly = {
+      permissions: ['user.update', 'user.view'],
+      tenantPermissions: ['user.view'],
+      branchPermissions: { 'user.update': ['b1'] },
+    };
+    expect(canEditProfile('ACTIVE', branchOnly)).toBe(false);
+    expect(canEditProfile('ACTIVE', { permissions: ['user.update', 'user.view'] })).toBe(false);
+  });
+
+  it('accepts E.164 phones only: a plus, a non-zero first digit, up to 15 digits', () => {
+    for (const phone of ['+254712000140', '+12', '+123456789012345']) {
+      expect(PHONE_E164.test(phone), phone).toBe(true);
+    }
+    for (const phone of ['254712000140', '+0712000140', '+1', '+1234567890123456', '+254 71']) {
+      expect(PHONE_E164.test(phone), phone).toBe(false);
+    }
   });
 });

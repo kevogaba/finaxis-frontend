@@ -208,8 +208,9 @@ app/
 │   │   │                          # amend ([tenantId]/amend/), and the
 │   │   │                          # branch record, branch draft and user record (branches/
 │   │   │                          # [branchId]/, branches/new/, users/[userId]/ under [tenantId]/)
-│   │   └── users/               # Platform users: the platform organisation's members, and their
-│   │                              # record ([userId]/)
+│   │   └── users/               # Users: every account across institutions (search, status and
+│   │                              # institution filters, sortable headers), and an account's record
+│   │                              # ([userId]/: institutions, phone, last sign-in, edit profile)
 │   └── profile/                # Account profile: layout.tsx (hero + tabs) and the Overview,
 │                                # Contexts, Roles & permissions, Security and Activity tabs
 ├── api/auth/                 # Better Auth route handlers (`[...all]`, `logout`)
@@ -725,11 +726,19 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     institution approves its own. A failed window read is shown above the list (a warning note,
     with its reference; a refused read says it's a permission) and leaves the actions offered, which
     the platform's named 409 refuses in a closed window.
-  - A user's record (an institution's, or a platform user's) suspends, reactivates or deactivates
-    their sign-in account on the whole platform. Deactivate asks for the username typed back and
-    can't be undone; your own account can't be suspended or deactivated (BG-35).
-  - Platform users are the platform organisation's members: the UI doesn't use the platform's
-    cross-institution user directory yet (BG-10).
+  - A user's record (an institution's user, or an account under Users) suspends, reactivates or
+    deactivates their sign-in account on the whole platform. Deactivate asks for the username typed
+    back and can't be undone; your own account can't be suspended or deactivated (BG-35).
+  - Users (`/platform-admin/users`, BG-10) is everyone with an account, across all institutions:
+    search by name, username or email, filter by account status or by an institution, sort by
+    user, email, account status or creation. An account's record shows its phone ("—" when none) and
+    last sign-in ("Never"), and the institutions it belongs to (each row opens the user's record
+    there). Edit profile changes the display name and the phone (a phone can be replaced, not
+    removed), with `user.update` and `user.view`, never for a deactivated or archived account
+    (BG-17). The overview's Platform operators tile counts the directory's own filter for the
+    platform organisation (active accounts with a platform membership) and, with `tenant.view`,
+    links to it. The record's Institutions rows are links only with `tenant.view` too; an
+    institution's user record links back to the account (View account).
   - The overview counts institutions by lifecycle (subtracting the platform organisation, which
     the platform already leaves out, so the active count reads one low, BG-29)
     and platform operators, one read each (`size=1`, or the total of a five-row preview, BG-15),

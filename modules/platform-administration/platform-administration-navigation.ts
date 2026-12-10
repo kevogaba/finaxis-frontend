@@ -13,7 +13,7 @@ export const platformAdministrationNavigationItems: readonly WorkspaceNavigation
   },
   {
     href: '/platform-admin/users',
-    label: 'Platform users',
+    label: 'Users',
     icon: ManageAccountsOutlined,
     requiresAny: ['user.view'],
   },
