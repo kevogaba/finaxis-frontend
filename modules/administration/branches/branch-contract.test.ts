@@ -88,10 +88,25 @@ describe('branch contract', () => {
           created_at: '2026-07-01T08:00:00Z',
           created_by: null,
           submitted_by: { id: VICTOR, display_name: 'Victor Otieno' },
+          active_user_count: 12,
+        },
+        {
+          id: VICTOR,
+          organisation_id: 'o1',
+          branch_code: 'KISUMU',
+          branch_name: 'Kisumu Branch',
+          branch_type: 'OPERATIONS',
+          status: 'ACTIVE',
+          created_at: '2026-07-02T08:00:00Z',
+          created_by: null,
+          submitted_by: null,
+          // Withheld: the caller may not list this branch's assignments (BG-15).
+          active_user_count: null,
         },
       ],
       page: PAGE,
     });
+    expect(branches.items[1]?.activeUserCount).toBeNull();
     expect(branches.items[0]).toEqual({
       id: WESTLANDS,
       branchCode: 'WESTLANDS',
@@ -101,6 +116,7 @@ describe('branch contract', () => {
       createdAt: '2026-07-01T08:00:00Z',
       createdBy: null,
       submittedBy: { id: VICTOR, displayName: 'Victor Otieno' },
+      activeUserCount: 12,
     });
 
     const assignments = branchAssignmentPageSchema.parse({

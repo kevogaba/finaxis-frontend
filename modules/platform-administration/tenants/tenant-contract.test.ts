@@ -52,6 +52,9 @@ describe('tenant contract', () => {
             legal_name: 'never read',
             requested_by: { id: JANE, display_name: 'Backend Jane Manager' },
             submitted_by: null,
+            active_branch_count: 3,
+            // Withheld without `user.view` tenant-wide (BG-15): null, not 0.
+            active_user_count: null,
           },
         ],
         page: PAGE,
@@ -67,6 +70,8 @@ describe('tenant contract', () => {
           createdAt: '2026-07-01T08:00:00Z',
           requestedBy: { id: JANE, displayName: 'Backend Jane Manager' },
           submittedBy: null,
+          activeBranchCount: 3,
+          activeUserCount: null,
         },
       ],
       page: {

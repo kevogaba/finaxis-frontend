@@ -77,13 +77,25 @@ function missingViews(role: FakeRole): string[] {
 /** RoleCompositionGuard: 400 `validation_failed`, with no `violations`. */
 const compositionRefused = (detail: string) => problem(400, 'validation_failed', detail);
 
-const summaryWire = (role: FakeRole) => ({
+/** RoleSummaryResponse. BG-15: `permission_count` counts every grant; `active_user_count` counts
+ * the distinct users with an ACTIVE assignment, and is withheld (null) unless the caller lists
+ * every role assignment (`role_assignment.view` tenant-wide, `listsEveryRoleAssignment`). */
+const summaryWire = (access: AccessContext, role: FakeRole) => ({
   id: role.id,
   role_code: role.code,
   role_name: role.name,
   system_role: role.systemRole,
   status: role.status,
   missing_view_permissions: missingViews(role),
+  permission_count: role.permissions.length,
+  active_user_count:
+    branchVisibility(access, 'role_assignment.view') === 'all'
+      ? new Set(
+          access.state.roleAssignments
+            .filter((row) => row.roleId === role.id && row.status === 'ACTIVE')
+            .map((row) => row.userId),
+        ).size
+      : null,
 });
 
 const detailWire = (role: FakeRole) => ({
@@ -244,7 +256,14 @@ export const roleRoutes: Route[] = [
         (systemRole === null || String(role.systemRole) === systemRole),
     );
     const ordered = orderBy(roles, ROLE_SORTS, query, { by: 'createdAt', dir: 'DESC' });
-    sendJson(context.res, 200, pageOf(ordered.map(summaryWire), query));
+    sendJson(
+      context.res,
+      200,
+      pageOf(
+        ordered.map((role) => summaryWire(access, role)),
+        query,
+      ),
+    );
   }),
 
   route('POST', '/api/v1/tenant/roles', async (context) => {

@@ -60,6 +60,7 @@ const NYERI: BranchSummary = {
   createdAt: '2026-09-15T08:00:00Z',
   createdBy: null,
   submittedBy: null,
+  activeUserCount: 4,
 };
 
 function waiting() {

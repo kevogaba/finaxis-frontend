@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { APPROVAL_SCENARIO_IDS, BRANCH_SCENARIO_IDS, IDS } from './fake-api/scenarios.mts';
+import {
+  APPROVAL_SCENARIO_IDS,
+  BRANCH_SCENARIO_IDS,
+  IDS,
+  type ScenarioName,
+} from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
 
 const DRAFT_BODY = {
@@ -81,6 +86,43 @@ test.describe('fake API branches (contract §E.3–§E.4)', () => {
     );
     const neither = await search('');
     expect(new Set(neither.items.map((row) => row.branch_id))).toEqual(new Set([IDS.headOffice]));
+  });
+
+  // BG-15: `active_user_count` on a list item (distinct users with an ACTIVE assignment), withheld
+  // (null) for a branch the caller may not list the assignments of; the detail carries none.
+  test("counts a branch's active users, and withholds the count without branch_assignment.view", async ({
+    request,
+  }) => {
+    interface Row {
+      id: string;
+      branch_code: string;
+      active_user_count: number | null;
+    }
+    const list = async (scenario: ScenarioName, branchId: string | null = null) => {
+      const headers = await contextFor(request, scenario, branchId);
+      const page = (await (await request.get(api('/branches?size=100'), { headers })).json()) as {
+        items: Row[];
+      };
+      return Object.fromEntries(page.items.map((row) => [row.branch_code, row.active_user_count]));
+    };
+    // A branch nobody is assigned to counts 0; only a missing permission withholds.
+    expect(await list('branches')).toMatchObject({ HEAD_OFFICE: 2, WESTLANDS: 3, KISUMU: 0 });
+    // The branch-scoped holder lists, and counts, only the branch the grant covers.
+    expect(await list('branches-branch-scoped', IDS.headOffice)).toEqual({ HEAD_OFFICE: 2 });
+    // Every branch is listed (tenant-wide branch.view), but only Head Office's assignments are
+    // viewable: its count shows and the rest are withheld, row by row.
+    expect(await list('branches-assignment-view-scoped')).toMatchObject({
+      HEAD_OFFICE: 2,
+      WESTLANDS: null,
+      KISUMU: null,
+    });
+    const withheld = await list('approvals-limited');
+    expect(Object.keys(withheld).length).toBeGreaterThan(0);
+    expect(Object.values(withheld).every((count) => count === null)).toBe(true);
+
+    const headers = await contextFor(request, 'branches', null);
+    const detail = await request.get(api(`/branches/${IDS.westlands}`), { headers });
+    expect(Object.keys((await detail.json()) as object)).not.toContain('active_user_count');
   });
 
   // A branch-scope grant counts only on its own ACTIVE branch (platform #242), and a mutation's

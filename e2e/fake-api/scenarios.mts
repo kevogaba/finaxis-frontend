@@ -2435,6 +2435,9 @@ const BUILDERS = {
   // cases. Only the platform role loses them: Jane keeps branch.create at Acme, so a refused
   // platform branch draft there proves the platform gate, not BG-18.
   'platform-records': platformRecordsScenario,
+  // bg-adopt 20: no `user.view` in the platform organisation, so the institution list's Active
+  // members count is withheld (null) while Active branches still shows.
+  'platform-records-no-user-view': () => withoutPermission(platformRecordsScenario(), 'user.view'),
   // bg-adopt 15 (platform checker). `platform-checker-read-only` holds the platform's read codes
   // only, so neither tab offers a checker action or a window note.
   'platform-checker': platformCheckerScenario,
@@ -2595,6 +2598,32 @@ const BUILDERS = {
   'overview-branch-scoped': overviewBranchScopedScenario,
   'branches-branch-scoped': branchesBranchScopedScenario,
   'branches-two-branch-scoped': branchesTwoBranchScopedScenario,
+  // bg-adopt 20: `branch.view` tenant-wide, but `branch_assignment.view` only at Head Office, so
+  // the branch list shows every branch and counts the users of Head Office alone.
+  'branches-assignment-view-scoped': () => {
+    const state = withoutPermission(branchesScenario(), 'branch_assignment.view');
+    state.roles.push({
+      ...role(
+        BRANCH_SCOPED_IDS.viewerRole,
+        IDS.greenfield,
+        'HEAD_OFFICE_ASSIGNMENT_VIEWER',
+        'Head office assignment viewer',
+        ['branch_assignment.view'],
+      ),
+      systemRole: false,
+    });
+    state.roleAssignments.push({
+      ...tenantRoleAssignment(
+        BRANCH_SCOPED_IDS.viewerGrant,
+        IDS.greenfield,
+        IDS.jane,
+        BRANCH_SCOPED_IDS.viewerRole,
+      ),
+      scopeType: 'BRANCH',
+      branchId: IDS.headOffice,
+    });
+    return state;
+  },
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

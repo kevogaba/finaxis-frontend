@@ -15,7 +15,8 @@ small, dependency-ordered pull requests, until every register entry is Closed or
   domain.
 - Mutations are Server Actions on `runServerAction`, using the form's minted idempotency key.
 - List state lives in the URL.
-- The standalone e2e fake API mirrors the platform at `6a8ea28` for every route a PR touches.
+- The standalone e2e fake API mirrors the platform at the commit each entry names (M4: `5f7daa3`)
+  for every route a PR touches.
 
 **Tech Stack:** Next.js 16.4 (App Router, React 19), TypeScript, MUI 9.5 + Tailwind 4 (layout only),
 zod 4, React Hook Form, Vitest + RTL, Playwright + axe.
@@ -48,8 +49,10 @@ zod 4, React Hook Form, Vitest + RTL, Playwright + axe.
   - The named exceptions in `AGENTS.md` are the only bounded scans. Update that text when an entry
     retires a scan.
 - **Fake API**
-  - It mirrors the platform at `6a8ea28` exactly for every route an entry touches, quirks included,
-    and never runs ahead of the entry.
+  - It mirrors the platform at the commit the entry names (M4: `5f7daa3`, re-verified 2026-12-09;
+    route code identical to `6a8ea28`, the catalogue 88 codes not 86) exactly for every route an
+    entry touches, quirks
+    included, and never runs ahead of the entry.
   - Its files run under plain `node`: relative `.mts` imports, `import type`, erasable TypeScript
     only.
 - **Gates**
@@ -126,14 +129,14 @@ spec's §8 entry. They are committed with that entry.
 | 17  | `bg-adopt/17-invitation`         | JIT                            | M3        |
 | 18  | `bg-adopt/18-reinvite`           | JIT                            | M3        |
 | 19  | `bg-adopt/19-membership-edit`    | JIT                            | M3        |
-| 20  | `bg-adopt/20-count-columns`      | JIT                            | M4        |
-| 21  | `bg-adopt/21-platform-users`     | JIT                            | M4        |
-| 22  | `bg-adopt/22-platform-settings`  | JIT                            | M4        |
-| 23  | `bg-adopt/23-audit-filters`      | JIT                            | M5        |
-| 24  | `bg-adopt/24-audit-export`       | JIT                            | M5        |
-| 25  | `bg-adopt/25-platform-audit`     | JIT                            | M5        |
-| 26  | `bg-adopt/26-cob-readiness`      | JIT                            | M5        |
-| 27  | `bg-adopt/27-tenant-search`      | JIT                            | M5        |
+| 20  | `bg-adopt/20-count-columns`      | built, see Status              | M4        |
+| 21  | `bg-adopt/21-platform-users`     | drafted, see Status            | M4        |
+| 22  | `bg-adopt/22-platform-settings`  | drafted, see Status            | M4        |
+| 23  | `bg-adopt/23-audit-filters`      | drafted, see Status            | M5        |
+| 24  | `bg-adopt/24-audit-export`       | drafted, see Status            | M5        |
+| 25  | `bg-adopt/25-platform-audit`     | drafted, see Status            | M5        |
+| 26  | `bg-adopt/26-cob-readiness`      | drafted, see Status            | M5        |
+| 27  | `bg-adopt/27-tenant-search`      | drafted, see Status            | M5        |
 
 ## Execution protocol (every entry)
 
@@ -178,3 +181,81 @@ playwright.local.config.ts`.
    - Resolve conflicts in the branch that owns the code. Run `pnpm check` and the full e2e suite on
      the top branch; CI checks each branch on push.
    - Push every rebased branch with `--force-with-lease`.
+
+## Status and handoff (2026-12-09)
+
+The owner resumed the adoption on 2026-12-09, starting M4. M5 follows.
+
+### Where the stack stands
+
+| Entries | PRs                   | State                                   |
+| ------- | --------------------- | --------------------------------------- |
+| 00–09   | #105, #107–#114, #116 | M0, M1 and M2's first two, merged       |
+| 10–19   | #117–#126             | M2's rest and M3, merged                |
+| 20      | #136                  | M4, built from `main`                   |
+| 21–22   | —                     | M4, stacked 20 → 21 → 22; plans drafted |
+| 23–27   | —                     | M5 not started; plans drafted (below)   |
+
+- **Base:** `main` `d7e3df1`. Entries 00–19 are merged, one squash commit each.
+- **Merging:** entries 00–09 (#105, #107–#114, #116) merged into `main` `27656b0` and entries
+  10–19 (#117–#126) into `d7e3df1`, both on 2026-11-29.
+- **Stack:** M4 is built from `main` and stacked 20 → 21 → 22. Each M4 PR carries its own plan;
+  entry 22 brings plans 23–27, so M5's drafts reach `main` with it.
+- **Platform:** re-verified at `5f7daa3` on 2026-12-09, 32 commits past `6a8ea28`. They are
+  accounting changes plus three that reach the frontend: two new permissions, `fiscal_period.lock`
+  (V41) and `accounting_draft.cancel` (V45), which entry 20 adopted (register item 15), and a third
+  maker-checker switch, `require_maker_checker_for_period_close` (#416), which entry 22 adopts
+  (register item 16). M4's route code is unchanged since `6a8ea28`. M5's plans predate audit and
+  close-of-business changes in this range, so each is read against `5f7daa3` before it is built.
+- **#127:** the draft PR that carried these plans. It is closed once entries 20–22 are implemented.
+- **Register:** on `main`, after entry 19, the register reads 7 backend fixed · 2 partly fixed · 0
+  open · 9 adopted · 17 closed (35). Entry 20 closes BG-15 (6 · 2 · 0 · 9 · 18). BG-17 stays Partly
+  fixed until entry 21, its platform-users part.
+
+### The M4–M5 plans
+
+Plans for entries 20–27 were drafted on 2026-11-24 against platform `6a8ea28`, **before** M2–M3
+landed:
+
+- `2026-11-24-bg-adopt-20-count-columns.md` … `2026-11-24-bg-adopt-27-tenant-search.md`.
+- Read each one against the code as it now stands, and record differences as "**As built:**", as
+  entries 08–19 did.
+- The changes most likely to affect them:
+  - **The branch gate.** `canActOnBranch` and `canActAtBranch` apply the platform's two checks.
+    Target-aware reads use `canAnywhere`.
+  - **The membership read.** `membership.view` is read tenant-wide only (`canTenantWide`).
+  - **Paging.** The user record's paging is the platform's, and the named list exceptions in
+    `AGENTS.md` were rewritten.
+  - **Makers.** Every record carries `created_by` / `submitted_by`, through `actorRefSchema` and
+    `makerLabel`.
+
+### Open follow-ups (small; fold into the entry that next touches the code)
+
+- **Two target-aware reads still use `can`.** The approval page's requested branches
+  (`listRequestedBranches`) and the `role_assignment.view` reads (the Overview role count, the Roles
+  & access tab) are target-aware on the platform. A branch-scoped holder at All branches doesn't see
+  them. Gate them with `canAnywhere`.
+- **Re-invited members missing from counts.** A re-invited member whose account was never
+  provisioned is left out of the pending counts (entry 18, "option C"). The platform's list and
+  count reads carry no invitation. This is recorded under BG-28 "Still open".
+
+### Resuming
+
+1. Fetch the latest `main` (protocol step 7).
+2. Bootstrap the container (protocol step 0).
+3. Start the next entry (M4: 21, from entry 20's branch).
+4. Follow the protocol.
+
+**What helped during M2–M3:**
+
+- **Parallel worktrees.**
+  - Two worktrees ran in parallel: the main checkout, plus `git worktree add ../fx-push`.
+  - Each used its own e2e ports. Set them with `PORT=3200 FAKE_API_PORT=3299` in the worktree that
+    isn't the main checkout. Each worktree also needs its own untracked `playwright.local.config.ts`
+    and `.env.local`.
+  - This lets the next entry build while the previous one is reviewed. Rebase it onto the reviewed
+    entry before its final gates.
+- **An independent, git-only reviewer** per entry, given the platform paths to check. Fold its
+  findings into the one commit before pushing.
+- **The PR number.** Fill it in place of the `#136` placeholder with one amend before the first
+  push, when the next number is certain. Otherwise create the PR, then amend and push again.

@@ -38,7 +38,7 @@ export const TENANT_SORT_FIELDS = [
 export type TenantSortField = (typeof TENANT_SORT_FIELDS)[number];
 
 /** The list item's fields this UI reads (contract §C, spec §11.1). The makers are shown to platform
- * callers only (BG-08). */
+ * callers only (BG-08), the counts to those holding the views (BG-15). */
 const tenantSummarySchema = z
   .object({
     id: uuidSchema,
@@ -49,6 +49,8 @@ const tenantSummarySchema = z
     created_at: instantSchema,
     requested_by: actorRefSchema,
     submitted_by: actorRefSchema,
+    active_branch_count: z.number().int().nonnegative().nullable(),
+    active_user_count: z.number().int().nonnegative().nullable(),
   })
   .transform((tenant) => ({
     id: tenant.id,
@@ -59,6 +61,10 @@ const tenantSummarySchema = z
     createdAt: tenant.created_at,
     requestedBy: tenant.requested_by,
     submittedBy: tenant.submitted_by,
+    // ACTIVE branches and ACTIVE memberships; each null without `branch.view` / `user.view`
+    // tenant-wide in the platform organisation (BG-15). Only the list carries them.
+    activeBranchCount: tenant.active_branch_count,
+    activeUserCount: tenant.active_user_count,
   }));
 
 export type TenantSummary = z.output<typeof tenantSummarySchema>;

@@ -48,6 +48,10 @@ export function branchPage(
     )
     .sort((a, b) => key(a).localeCompare(key(b)));
   const ordered = descending ? branches.reverse() : branches;
+  // BG-15: a branch's user count is shown only where the caller may list its assignments
+  // (`assignmentVisibility`: `branch_assignment.view`, in the platform organisation for a platform
+  // caller, which is the context `access` already holds).
+  const assignments = branchVisibility(access, 'branch_assignment.view');
   return pageOf(
     ordered.map((branch) => ({
       id: branch.id,
@@ -58,6 +62,13 @@ export function branchPage(
       status: branch.status,
       created_at: branch.createdAt,
       parent_branch_id: branch.parentBranchId, // BG-09; never the address
+      active_user_count: canSee(assignments, branch.id)
+        ? new Set(
+            access.state.branchAssignments
+              .filter((row) => row.branchId === branch.id && row.status === 'ACTIVE')
+              .map((row) => row.userId),
+          ).size
+        : null,
       ...branchMakersWire(access, branch),
     })),
     query,
