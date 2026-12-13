@@ -16,6 +16,8 @@ const TENANTS: TenantSummary[] = [
     createdAt: '2026-08-10T08:00:00Z',
     requestedBy: null,
     submittedBy: null,
+    activeBranchCount: 3,
+    activeUserCount: 12,
   },
   {
     id: '16000000-0000-4000-8000-000000000006',
@@ -26,6 +28,8 @@ const TENANTS: TenantSummary[] = [
     createdAt: '2026-08-01T08:00:00Z',
     requestedBy: null,
     submittedBy: null,
+    activeBranchCount: 3,
+    activeUserCount: 12,
   },
 ];
 
@@ -74,5 +78,35 @@ describe('TenantDirectoryTable', () => {
 
     expect(screen.getByRole('link', { name: LONG })).toHaveAttribute('title', LONG);
     expect(screen.getByText('TZ · Tanzania')).toHaveAttribute('title', 'TZ · Tanzania');
+  });
+
+  it('shows the counts, and each withheld one as a dash named by its missing permission (BG-15)', () => {
+    const [first, second] = TENANTS as [TenantSummary, TenantSummary];
+    renderWithProviders(
+      <TenantDirectoryTable
+        tenants={[
+          { ...first, activeBranchCount: 0, activeUserCount: null },
+          { ...second, activeBranchCount: null, activeUserCount: 4321 },
+        ]}
+        sort={{ by: 'createdAt', dir: 'DESC' }}
+        sortHref={() => '/'}
+      />,
+    );
+
+    for (const name of ['Active branches', 'Active members']) {
+      const header = screen.getByRole('columnheader', { name });
+      expect(header).toHaveClass('MuiTableCell-alignRight');
+      expect(within(header).queryByRole('link')).toBeNull();
+    }
+    const one = screen.getByRole('row', { name: /Kilimo Bora/ });
+    const two = screen.getByRole('row', { name: /Nairobi Metropolitan/ });
+    expect(within(one).getByText('0')).toBeInTheDocument();
+    expect(
+      within(one).getByRole('img', { name: 'Needs permission to view users' }),
+    ).toHaveTextContent('—');
+    expect(
+      within(two).getByRole('img', { name: 'Needs permission to view branches' }),
+    ).toHaveTextContent('—');
+    expect(within(two).getByText('4,321')).toBeInTheDocument();
   });
 });

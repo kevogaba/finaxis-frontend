@@ -21,6 +21,8 @@ const MWANGAZA: TenantSummary = {
   createdAt: '2026-09-03T23:30:00Z',
   requestedBy: null,
   submittedBy: null,
+  activeBranchCount: 3,
+  activeUserCount: 12,
 };
 const UMOJA: TenantSummary = {
   id: '16000000-0000-4000-8000-0000000000A1',
@@ -31,6 +33,8 @@ const UMOJA: TenantSummary = {
   createdAt: '2026-09-05T08:00:00Z',
   requestedBy: null,
   submittedBy: null,
+  activeBranchCount: 3,
+  activeUserCount: 12,
 };
 
 const view = (overrides: Partial<AttentionView> = {}): AttentionView => ({

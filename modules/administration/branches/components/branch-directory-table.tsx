@@ -1,5 +1,6 @@
 // Server-only: `rowActions` is a render prop, which can never cross to a Client Component.
 import 'server-only';
+import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
@@ -12,6 +13,7 @@ import TableSortLabel from '@mui/material/TableSortLabel';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
+import { CountCell } from '@/components/data-display/count-cell';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TruncatedText } from '@/components/data-display/truncated-text';
 import type { ListSort } from '@/lib/api/list-sort';
@@ -26,6 +28,10 @@ const COLUMNS: readonly { field: BranchSortField; label: string }[] = [
   { field: 'status', label: 'Status' },
   { field: 'createdAt', label: 'Created' },
 ];
+
+/** The People column follows Status, ahead of Created; it can't be sorted (BG-15). */
+const PEOPLE_AFTER: BranchSortField = 'status';
+const PEOPLE_DENIED = "Needs permission to view this branch's assignments";
 
 interface BranchDirectoryTableProps {
   branches: readonly BranchSummary[];
@@ -43,6 +49,9 @@ interface BranchDirectoryTableProps {
   /** A last "Actions" column, a row's own controls (the platform checker's, BG-02). Server
    * Component: this function prop never crosses to the client either. */
   rowActions?: (branch: BranchSummary) => ReactNode;
+  /** The People column (BG-15). The approval queue turns it off: a branch awaiting approval has no
+   * users yet. */
+  showCounts?: boolean;
 }
 
 /** The branch directory (spec §10.3): every header is a server-built sort link. */
@@ -55,6 +64,7 @@ export function BranchDirectoryTable({
   createdLabel = 'Created',
   nameMaxWidth = 320,
   rowActions,
+  showCounts = true,
 }: BranchDirectoryTableProps) {
   return (
     // Keyboard-scrollable at 375 px, where the 760 px table overflows (as 10's users table and 07's
@@ -67,24 +77,29 @@ export function BranchDirectoryTable({
       aria-label="Branches table"
       sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}
     >
-      <Table stickyHeader aria-label="Branches" sx={{ minWidth: 760 }}>
+      <Table stickyHeader aria-label="Branches" sx={{ minWidth: showCounts ? 860 : 760 }}>
         <TableHead>
           <TableRow>
             {COLUMNS.map(({ field, label }) => {
               const active = sort.by === field;
               const direction = active && sort.dir === 'DESC' ? 'desc' : 'asc';
               return (
-                <TableCell key={field} sortDirection={active ? direction : false}>
-                  <TableSortLabel
-                    component={NextLink}
-                    href={sortHref(field)}
-                    active={active}
-                    direction={direction}
-                  >
-                    {field === 'createdAt' ? createdLabel : label}
-                    <LinkPendingIndicator />
-                  </TableSortLabel>
-                </TableCell>
+                <Fragment key={field}>
+                  <TableCell sortDirection={active ? direction : false}>
+                    <TableSortLabel
+                      component={NextLink}
+                      href={sortHref(field)}
+                      active={active}
+                      direction={direction}
+                    >
+                      {field === 'createdAt' ? createdLabel : label}
+                      <LinkPendingIndicator />
+                    </TableSortLabel>
+                  </TableCell>
+                  {showCounts && field === PEOPLE_AFTER && (
+                    <TableCell align="right">People</TableCell>
+                  )}
+                </Fragment>
               );
             })}
             {rowActions && <TableCell>Actions</TableCell>}
@@ -117,6 +132,11 @@ export function BranchDirectoryTable({
               <TableCell>
                 <StatusChip value={branch.status} />
               </TableCell>
+              {showCounts && (
+                <TableCell align="right">
+                  <CountCell value={branch.activeUserCount} deniedLabel={PEOPLE_DENIED} />
+                </TableCell>
+              )}
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
                 {formatInstant(branch.createdAt, timeZone).date}
               </TableCell>

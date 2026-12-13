@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -9,6 +10,7 @@ import TableSortLabel from '@mui/material/TableSortLabel';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
+import { CountCell } from '@/components/data-display/count-cell';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TruncatedText } from '@/components/data-display/truncated-text';
 import type { ListSort } from '@/lib/api/list-sort';
@@ -25,6 +27,10 @@ const COLUMNS: readonly { field: TenantSortField | null; label: string }[] = [
   { field: 'createdAt', label: 'Created (UTC)' },
 ];
 
+// Counts can't be sorted (BG-15); they sit between Lifecycle and Created.
+const BRANCHES_DENIED = 'Needs permission to view branches';
+const MEMBERS_DENIED = 'Needs permission to view users';
+
 interface TenantDirectoryTableProps {
   tenants: readonly TenantSummary[];
   sort: ListSort<TenantSortField>;
@@ -35,12 +41,28 @@ interface TenantDirectoryTableProps {
 /** The institution directory (spec §11.1): every sortable header is a server-built sort link. */
 export function TenantDirectoryTable({ tenants, sort, sortHref }: TenantDirectoryTableProps) {
   return (
-    <TableContainer sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}>
-      <Table stickyHeader aria-label="Institutions" sx={{ minWidth: 760 }}>
+    // Keyboard-scrollable at 375 px, where the 940 px table overflows (as the branch table's
+    // region). Named "Institutions table", not "Institutions": a landmark and a table sharing a
+    // name read twice.
+    <TableContainer
+      tabIndex={0}
+      role="region"
+      aria-label="Institutions table"
+      sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}
+    >
+      <Table stickyHeader aria-label="Institutions" sx={{ minWidth: 940 }}>
         <TableHead>
           <TableRow>
             {COLUMNS.map(({ field, label }) => {
-              if (field === null) return <TableCell key={label}>{label}</TableCell>;
+              if (field === null) {
+                return (
+                  <Fragment key={label}>
+                    <TableCell>{label}</TableCell>
+                    <TableCell align="right">Active branches</TableCell>
+                    <TableCell align="right">Active members</TableCell>
+                  </Fragment>
+                );
+              }
               const active = sort.by === field;
               const direction = active && sort.dir === 'DESC' ? 'desc' : 'asc';
               return (
@@ -86,6 +108,12 @@ export function TenantDirectoryTable({ tenants, sort, sortHref }: TenantDirector
               </TableCell>
               <TableCell>
                 <StatusChip value={tenant.status} />
+              </TableCell>
+              <TableCell align="right">
+                <CountCell value={tenant.activeBranchCount} deniedLabel={BRANCHES_DENIED} />
+              </TableCell>
+              <TableCell align="right">
+                <CountCell value={tenant.activeUserCount} deniedLabel={MEMBERS_DENIED} />
               </TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
                 {formatInstant(tenant.createdAt, 'UTC').date}

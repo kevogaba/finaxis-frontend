@@ -43,6 +43,8 @@ const roleSummarySchema = z
     system_role: z.boolean(),
     status: z.enum(ROLE_STATUSES),
     missing_view_permissions: z.array(z.string()),
+    permission_count: z.number().int().nonnegative(),
+    active_user_count: z.number().int().nonnegative().nullable(),
   })
   .transform((role) => ({
     id: role.id,
@@ -52,9 +54,14 @@ const roleSummarySchema = z
     status: role.status,
     // The views its held ACTIVE mutations need and it lacks, sorted (ADR 0030); reported only.
     missingViewPermissions: role.missing_view_permissions,
+    // Every grant, whatever the permission's status (BG-15).
+    permissionCount: role.permission_count,
+    // Distinct users with an ACTIVE assignment; null unless the caller holds role_assignment.view
+    // tenant-wide (BG-15).
+    activeUserCount: role.active_user_count,
   }));
 
-/** Role summaries carry no description, dates, or counts (D8, BG-09, BG-15). */
+/** Role summaries carry no description or dates, and the detail carries no counts (D8, BG-09). */
 export type RoleSummary = z.output<typeof roleSummarySchema>;
 
 export const rolePageSchema = pageSchema(roleSummarySchema);

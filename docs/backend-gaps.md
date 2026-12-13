@@ -13,7 +13,8 @@ platform repository.
   platform #343, #344 and #346 (BG-34, BG-35 and the self-assignment guard), by reading its code,
   migrations and tests (no live probes). The adoption plan's second pass the same day
   ([spec](superpowers/specs/2026-11-24-backend-gap-adoption-design.md) §6) corrected 22 details
-  against the code; each is marked **Verified 2026-11-24** in its entry.
+  against the code; each is marked **Verified 2026-11-24** in its entry. Re-verified on 2026-12-09 @
+  `5f7daa3` for M4 (the count routes, V41 and V45: item 15, and the period-close switch: item 16).
 - **Platform references:** "platform #NNN" is an issue or pull request in
   `kevogaba/finaxis-platform`. Tracker platform #177 lists BG-01–BG-33; BG-34 and BG-35 are platform
   #340 and #341, and the self-assignment guard is platform #342.
@@ -147,10 +148,29 @@ miscount things today.
     edit form's help text ("can be replaced but not removed") and the action's comment are wrong.
     **Adopted** (frontend #112): the help text reads "Optional." and the comment says `null`
     clears it.
+15. **Two accounting permissions joined the catalogue** (platform V41, #364, and V45, #390).
+    `fiscal_period.lock` (`MUTATION`, `TENANT` scope, `HIGH`, requires `fiscal_period.view`) and
+    `accounting_draft.cancel` (`MUTATION`, `TENANT` scope, `HIGH`, requires `gl_account.view`
+    **and** `journal.view`). Both go to `PLATFORM_SUPER_ADMIN` and every seeded tenant
+    administrator, to no
+    one else. The catalogue now holds 88 codes, 87 `ACTIVE`. The role grant drawer offers every
+    `ACTIVE` code not yet granted, so without their pairs in `auth/permission-views.ts` it would
+    send either code without its views and the platform would refuse the grant (ADR 0030, BG-31).
+    **Adopted** (frontend #136): both pairs are in the map, and the e2e fake API's catalogue holds
+    both codes, with their kind, grant scope, risk and view requirements, so the map's pin test
+    covers them.
+16. **A third maker-checker switch: `require_maker_checker_for_period_close`** (platform #379, #416,
+    ADR 0048). A `BOOLEAN` tenant setting in the Approvals group, default `"false"`, editable with
+    `settings.update`: when on, a fiscal period closes only through a close request a second person
+    approves. Its polarity is the opposite of the other two switches: it is on only while the
+    tenant stores the literal `true`, because it adds a control. Like them it is in the platform's
+    maker-checker keys, so a change takes the organisation lock and is audited `HIGH`. The Settings
+    page lists it under Approvals but offers no switch (it is not one of `EDITABLE_KEYS`). **To
+    adopt** in entry 22, which owns the settings components.
 
 ## Summary
 
-7 backend fixed · 2 partly fixed · 0 open · 9 adopted · 17 closed.
+6 backend fixed · 2 partly fixed · 0 open · 9 adopted · 18 closed.
 
 | ID    | Priority | Status        | Gap                                                                                                |
 | ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -168,7 +188,7 @@ miscount things today.
 | BG-12 | P1       | Backend fixed | Tenant settings catalogue unenforced and missing metadata; platform-only key unmanageable          |
 | BG-13 | P1       | Closed        | Branch address never returned; no branch update; opened/closed dates never set                     |
 | BG-14 | P1       | Closed        | Tenant legal name / registration number write-only; PATCH wipes them                               |
-| BG-15 | P1       | Backend fixed | No aggregate counts (role users/permissions, branch users, tenant branches/users)                  |
+| BG-15 | P1       | Closed        | No aggregate counts (role users/permissions, branch users, tenant branches/users)                  |
 | BG-16 | P1       | Backend fixed | Audit search and recording limitations                                                             |
 | BG-17 | P1       | Partly fixed  | Missing user profile fields (phone read/edit, member number, last activity, MFA/security)          |
 | BG-18 | P1       | Closed        | Platform administrators can't create tenant branches without tenant membership                     |
@@ -841,7 +861,7 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-15 — No aggregate counts · P1
 
-- **Status:** Backend fixed, on list items. Platform #191.
+- **Status:** Closed (frontend #136). Platform #191.
 - **Gap:** No counts for role users, role permissions, branch users, tenant branches, or tenant users.
   Deriving them costs one `size=1` call per count per row against a 600 reads/min budget.
 - **Frontend handling:** counts only on record pages (one call each); lists don't show them. The
@@ -859,9 +879,20 @@ the same bullets): the first is the gap as found, the second what the UI still d
 - **Verified 2026-11-24:** `permission_count` counts every grant whatever the permission's status;
   a platform tenant's `active_user_count` counts ACTIVE memberships; branch and role
   `active_user_count` count distinct users.
-- **To adopt:** count columns in the role, branch and institution directories, treating `null` as
-  not permitted. Record pages still need a `size=1` read. The roles Overview's "Active assignments"
-  counts assignments; `active_user_count` counts people.
+- **To adopt:** done in frontend #136. The three list contracts parse the counts (each required,
+  and nullable where the platform withholds it). The role directory shows Permissions and People,
+  the branch directory People, and the institution directory Active branches and Active members,
+  right-aligned (`CountCell`, `components/data-display/count-cell.tsx`). A withheld count is "—"
+  whose accessible name and tooltip say what is missing ("Needs permission to view role
+  assignments", "… this branch's assignments", "… branches", "… users"); a zero reads 0. The
+  approval queue's Branch activation tab leaves the People column out: a pending branch has no
+  users. The columns stay in the table at 375 px, which scrolls inside its own region (the
+  directories' existing pattern). Record pages still need a `size=1` read. The roles Overview's
+  "Active assignments" counts assignments; `active_user_count` counts people. The e2e fake API's
+  list items carry the counts by the platform's null rules: a role's `active_user_count` only for a
+  tenant-wide `role_assignment.view`; a branch's where `branch_assignment.view` covers it (in the
+  platform organisation for a platform caller); an institution's two only for a tenant-wide
+  `branch.view` / `user.view` there. Details carry none.
 
 ### BG-16 — Audit search and recording · P1
 

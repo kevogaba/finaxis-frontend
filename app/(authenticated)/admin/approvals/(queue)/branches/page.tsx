@@ -89,6 +89,8 @@ export default async function BranchActivationPage({ searchParams }: BranchActiv
           timeZone={timeZone}
           basePath={BRANCH_QUEUE_HREF}
           nameMaxWidth={NAME_MAX_WIDTH}
+          // A branch awaiting approval has no users, so the People column would only read 0.
+          showCounts={false}
           sortHref={(field) =>
             hrefWith(BRANCH_QUEUE_HREF, params, {
               sortBy: field,

@@ -62,6 +62,46 @@ test.describe('fake API roles (contract §E.3)', () => {
     }
   });
 
+  // BG-15: the counts on a list item; the detail carries none.
+  test('counts permissions and active users, and withholds the users without role_assignment.view tenant-wide', async ({
+    request,
+  }) => {
+    interface Row {
+      role_code: string;
+      permission_count: number;
+      active_user_count: number | null;
+    }
+    const counts = async (scenario: 'roles' | 'roles-limited' | 'roles-branch-scoped-view') => {
+      const headers = await contextFor(request, scenario, null);
+      const page = (await (
+        await request.get(api('/tenant/roles?size=100'), { headers })
+      ).json()) as {
+        items: Row[];
+      };
+      return Object.fromEntries(
+        page.items.map((role) => [role.role_code, [role.permission_count, role.active_user_count]]),
+      );
+    };
+    const full = await counts('roles');
+    // Distinct users with an ACTIVE assignment: a role nobody holds is 0, not withheld.
+    expect(full).toMatchObject({ TELLER: [2, 2], OPS_SUPERVISOR: [3, 0], COMPLIANCE: [1, 1] });
+    // No role_assignment.view at all, and a branch-scoped one: both withhold every user count but
+    // keep the permission count (`listsEveryRoleAssignment`).
+    for (const scenario of ['roles-limited', 'roles-branch-scoped-view'] as const) {
+      const withheld = await counts(scenario);
+      expect(Object.keys(withheld).length, scenario).toBeGreaterThan(0);
+      expect(
+        Object.values(withheld).map(([, users]) => users),
+        scenario,
+      ).toEqual(Object.values(withheld).map(() => null));
+    }
+    expect((await counts('roles-branch-scoped-view')).TELLER?.[0]).toBe(2);
+
+    const headers = await contextFor(request, 'roles', null);
+    const detail = await request.get(api(`/tenant/roles/${ROLE_SCENARIO_IDS.teller}`), { headers });
+    expect(Object.keys((await detail.json()) as object)).not.toContain('permission_count');
+  });
+
   test('keeps system roles immutable and edits a custom one', async ({ request }) => {
     const headers = await contextFor(request, 'roles', null);
     const system = await request.patch(api(`/tenant/roles/${IDS.tenantAdminRole}`), {
@@ -504,13 +544,13 @@ test.describe('fake API roles (contract §E.3)', () => {
       headers,
     });
     expect(await critical.json()).toMatchObject({ page: { total_items: 16 } });
-    // The platform's 86 codes; V21 deprecated branch.activate.
+    // The platform's 88 codes; V21 deprecated branch.activate.
     const all = await request.get(api('/tenant/permissions?size=100'), { headers });
-    expect(await all.json()).toMatchObject({ page: { total_items: 86 } });
+    expect(await all.json()).toMatchObject({ page: { total_items: 88 } });
     const active = await request.get(api('/tenant/permissions?status=ACTIVE&size=100'), {
       headers,
     });
-    expect(await active.json()).toMatchObject({ page: { total_items: 85 } });
+    expect(await active.json()).toMatchObject({ page: { total_items: 87 } });
     const invite = await request.get(api('/tenant/permissions?q=user.invite'), { headers });
     expect(await invite.json()).toMatchObject({
       items: [

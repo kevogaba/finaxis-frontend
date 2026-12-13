@@ -1,8 +1,8 @@
 /**
  * The platform's `permission_view_requirement` pairs (ADR 0030): each MUTATION code and the VIEW
  * codes a role or caller holding it must also hold, at the same scope. Transcribed from the
- * platform migrations V22, V32, V33, V34 and V39; the catalogue route that publishes them needs
- * `permission.view`, which most roles lack, so the gates read this copy instead.
+ * platform migrations V22, V32, V33, V34, V39, V41 and V45; the catalogue route that publishes
+ * them needs `permission.view`, which most roles lack, so the gates read this copy instead.
  * `e2e/fake-api-roles.spec.ts` pins it against the fake API's catalogue, which mirrors the
  * platform's. A permission migration that adds a mutation adds its pair here. Client-safe, and
  * import-free so e2e specs can import it.
@@ -61,6 +61,8 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'fiscal_period.open': ['fiscal_period.view'],
   'fiscal_period.close': ['fiscal_period.view'],
   'fiscal_period.reopen': ['fiscal_period.view'],
+  'fiscal_period.lock': ['fiscal_period.view'],
+  'accounting_draft.cancel': ['gl_account.view', 'journal.view'],
   'journal.create_manual': ['journal.view'],
   'journal.submit': ['journal.view'],
   'journal.approve': ['journal.view'],

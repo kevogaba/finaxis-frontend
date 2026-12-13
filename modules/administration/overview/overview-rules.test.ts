@@ -55,6 +55,7 @@ const branch = (tail: string, name: string, code: string): BranchSummary => ({
   createdAt: '2026-09-15T08:00:00Z',
   createdBy: null,
   submittedBy: null,
+  activeUserCount: 4,
 });
 
 const WANJIKU = user('a4', 'Wanjiku Kariuki', 'DRAFT');

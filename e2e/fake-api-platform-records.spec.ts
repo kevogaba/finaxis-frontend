@@ -90,6 +90,34 @@ const DRAFT = {
 };
 
 test.describe('fake API platform records (contract §E.2, layer 17)', () => {
+  // BG-15: the institution list's counts are ACTIVE branches and ACTIVE memberships, each withheld
+  // (null) without that view tenant-wide in the platform organisation; the detail carries none.
+  test("counts an institution's active branches and members, withholding each without its view", async ({
+    request,
+  }) => {
+    interface Row {
+      id: string;
+      active_branch_count: number | null;
+      active_user_count: number | null;
+    }
+    const counts = async (scenario: ScenarioName) => {
+      const { get } = await signIn(request, scenario);
+      const page = await read<Paged<Row>>(await get('/platform/tenants?size=100'));
+      return Object.fromEntries(
+        page.items.map((row) => [row.id, [row.active_branch_count, row.active_user_count]]),
+      );
+    };
+    expect(await counts('platform-records')).toMatchObject({ [IDS.acme]: [3, 7] });
+    expect(await counts('platform-records-no-user-view')).toMatchObject({
+      [IDS.acme]: [3, null],
+    });
+
+    const { get } = await signIn(request);
+    const detail = await read<Record<string, unknown>>(await get(acme('')));
+    expect(Object.keys(detail)).not.toContain('active_branch_count');
+    expect(Object.keys(detail)).not.toContain('active_user_count');
+  });
+
   test("lists an institution's branches with the /branches filters and sort; an unknown sort is a 400", async ({
     request,
   }) => {
@@ -100,7 +128,7 @@ test.describe('fake API platform records (contract §E.2, layer 17)', () => {
     const all = await list('');
     expect(all.page.total_items).toBe(5);
     // Newest first, and the summary's fields the UI reads (no timezone, no address), with its
-    // parent (BG-09) and makers (BG-08).
+    // parent (BG-09), user count (BG-15) and makers (BG-08).
     expect(all.items[0]?.id).toBe(R.acmeLikoni);
     expect(Object.keys(all.items[0] ?? {})).toEqual([
       'id',
@@ -111,6 +139,7 @@ test.describe('fake API platform records (contract §E.2, layer 17)', () => {
       'status',
       'created_at',
       'parent_branch_id',
+      'active_user_count',
       'created_by',
       'submitted_by',
     ]);
