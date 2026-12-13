@@ -104,8 +104,11 @@ export const KPI = {
   },
   operators: {
     label: 'Platform operators',
-    caption: 'Active accounts with an active platform membership',
-    href: '/platform-admin/users?userStatus=ACTIVE&membershipStatus=ACTIVE',
+    // The Users directory's own filters, so the count and the list are one set: the platform
+    // organisation's id is added by the page (`operatorsHref`). `organisation_id` matches a
+    // membership in any status, which is what both read.
+    caption: 'Active accounts with a platform membership',
+    href: '/platform-admin/users?userStatus=ACTIVE',
     link: 'View platform operators',
   },
 } as const;

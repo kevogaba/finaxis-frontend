@@ -6,13 +6,28 @@ import { renderWithProviders } from '@/test/test-utils';
 
 // Lettered, so its upper-case form differs from it.
 const U = '17000000-0000-4000-8000-0000000000a7';
+const ACME = '17000000-0000-4000-8000-0000000000ac';
 
-const { listInstitutionUsers, listPlatformUsers, redirect } = vi.hoisted(() => ({
-  listInstitutionUsers: vi.fn(),
+const {
+  getCurrentContextProfile,
+  listGlobalUsers,
+  listInstitutionOptions,
+  listPlatformUsers,
+  redirect,
+  url,
+} = vi.hoisted(() => ({
+  getCurrentContextProfile: vi.fn(),
+  listGlobalUsers: vi.fn(),
+  listInstitutionOptions: vi.fn(),
   listPlatformUsers: vi.fn(),
   redirect: vi.fn(),
+  // The toolbar's controls read their value from the URL: a test sets it with the page's params.
+  url: { search: '' },
 }));
 
+vi.mock('@/auth/context-service', () => ({
+  getCurrentContextProfile: (...args: unknown[]) => getCurrentContextProfile(...args) as unknown,
+}));
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -22,12 +37,15 @@ vi.mock('next/navigation', async (importOriginal) => ({
   redirect: (to: string) => redirect(to) as unknown,
   usePathname: () => '/platform-admin/users',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(url.search),
 }));
-// Both reads are mocked so the page's choice between them is observable: the platform's members are
-// listed through listPlatformUsers, never through an institution's list.
+// The directory is read through the global user service, never the platform organisation's members.
+vi.mock('@/modules/platform-administration/users/global-user-service', () => ({
+  INSTITUTION_OPTION_LIMIT: 100,
+  listGlobalUsers: (...args: unknown[]) => listGlobalUsers(...args) as unknown,
+  listInstitutionOptions: (...args: unknown[]) => listInstitutionOptions(...args) as unknown,
+}));
 vi.mock('@/modules/platform-administration/users/institution-user-service', () => ({
-  listInstitutionUsers: (...args: unknown[]) => listInstitutionUsers(...args) as unknown,
   listPlatformUsers: (...args: unknown[]) => listPlatformUsers(...args) as unknown,
 }));
 
@@ -36,10 +54,11 @@ const { default: PlatformUsersPage } = await import('./page');
 const ESI = {
   id: U,
   username: 'esi.mensah',
-  email: 'esi.mensah@platform.example',
+  email: 'esi.mensah@acme.example',
   displayName: 'Esi Mensah',
   userStatus: 'ACTIVE',
-  membershipStatus: 'ACTIVE',
+  createdAt: '2026-07-01T08:00:00Z',
+  membershipCount: 2,
 };
 
 function userPage(
@@ -52,10 +71,41 @@ function userPage(
   };
 }
 
-/** Programs the read the page makes: a page, or an Error that rejects it. */
-function setup(list: ReturnType<typeof userPage> | Error = userPage([ESI])) {
-  if (list instanceof Error) listPlatformUsers.mockRejectedValue(list);
-  else listPlatformUsers.mockResolvedValue(list);
+function institutionPage(count = 2) {
+  return {
+    items: [
+      { id: ACME, displayName: 'Acme SACCO' },
+      { id: '00000000-0000-0000-0000-000000000000', displayName: 'Finaxis Platform' },
+    ],
+    page: {
+      number: 0,
+      size: 100,
+      totalItems: count,
+      totalPages: 1,
+      hasNext: false,
+      hasPrevious: false,
+    },
+  };
+}
+
+/** Programs the reads the page makes: a page (or an Error that rejects it), and the institutions
+ * the filter lists (or an Error that rejects that read). */
+function setup(
+  list: ReturnType<typeof userPage> | Error = userPage([ESI]),
+  institutions: ReturnType<typeof institutionPage> | Error = institutionPage(),
+  scopes: readonly { code: string; scope: string; branch_ids?: string[] }[] = [
+    { code: 'user.view', scope: 'TENANT' },
+    { code: 'tenant.view', scope: 'TENANT' },
+  ],
+) {
+  getCurrentContextProfile.mockResolvedValue({
+    kind: 'resolved',
+    profile: { permissions: scopes.map((entry) => entry.code), permission_scopes: scopes },
+  });
+  if (list instanceof Error) listGlobalUsers.mockRejectedValue(list);
+  else listGlobalUsers.mockResolvedValue(list);
+  if (institutions instanceof Error) listInstitutionOptions.mockRejectedValue(institutions);
+  else listInstitutionOptions.mockResolvedValue(institutions);
 }
 
 async function show(searchParams: Record<string, string | string[] | undefined> = {}) {
@@ -66,7 +116,7 @@ async function show(searchParams: Record<string, string | string[] | undefined> 
 /** The page's own header: the eyebrow, the only h1 and the description, in every state. */
 function expectHeader() {
   expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-  expect(screen.getByRole('heading', { level: 1, name: 'Platform users' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
   expect(screen.getByText('Platform administration')).toBeVisible();
   expect(screen.getByText(PLATFORM_USERS_DESCRIPTION)).toBeVisible();
 }
@@ -75,7 +125,7 @@ function expectHeader() {
 function expectNoListOrAbsence() {
   expect(screen.queryByText('No users')).toBeNull();
   expect(screen.queryByText(/^0 users?$/)).toBeNull();
-  expect(screen.queryByText('The platform organisation has no members yet.')).toBeNull();
+  expect(screen.queryByText('No accounts have been created yet.')).toBeNull();
   expect(screen.queryByText('No users match these filters.')).toBeNull();
   expect(screen.queryByRole('searchbox')).toBeNull();
   expect(screen.queryByRole('table')).toBeNull();
@@ -84,26 +134,32 @@ function expectNoListOrAbsence() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  url.search = '';
   redirect.mockImplementation((to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
   });
 });
 
 describe('PlatformUsersPage: the list', () => {
-  it("lists the platform organisation's members, each linking to a platform user record", async () => {
+  it('lists every account, each linking to its record, with its institution count', async () => {
     setup();
 
     await show();
 
     expectHeader();
-    expect(screen.getByRole('link', { name: 'Esi Mensah' })).toHaveAttribute(
+    const table = screen.getByRole('table', { name: 'Users' });
+    expect(within(table).getByRole('link', { name: 'Esi Mensah' })).toHaveAttribute(
       'href',
       `/platform-admin/users/${U}`,
     );
-    expect(screen.getByText('esi.mensah@platform.example')).toBeVisible();
-    expect(listPlatformUsers).toHaveBeenCalledWith(expect.objectContaining({ page: 0 }));
-    // Never an institution's list: the platform's own members are read through their own helper.
-    expect(listInstitutionUsers).not.toHaveBeenCalled();
+    expect(within(table).getByText('esi.mensah@acme.example')).toBeVisible();
+    expect(within(table).getByText('Active')).toBeVisible();
+    expect(within(table).getByRole('cell', { name: '2' })).toBeVisible();
+    expect(listGlobalUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 0, sort: { by: 'createdAt', dir: 'DESC' } }),
+    );
+    // Never the platform organisation's own members: that read is the overview's count.
+    expect(listPlatformUsers).not.toHaveBeenCalled();
     // Account actions live on the record, never on the list.
     expect(screen.queryByRole('button', { name: /account/i })).toBeNull();
   });
@@ -113,23 +169,20 @@ describe('PlatformUsersPage: the list', () => {
 
     await show();
 
-    // axe rates landmark-unique moderate, so the serious/critical gate would not catch a clash.
     expect(screen.getAllByRole('region', { name: 'Users table' })).toHaveLength(1);
     expect(screen.getAllByRole('region')).toHaveLength(1);
     expect(screen.getAllByRole('table', { name: 'Users' })).toHaveLength(1);
-    expect(within(screen.getByRole('region', { name: 'Users table' })).getByRole('table')).toBe(
-      screen.getByRole('table', { name: 'Users' }),
-    );
   });
 
-  it("offers the directory's three filters, and counts from the total, not from the page", async () => {
+  it('offers search, account status and institution filters, and counts from the total', async () => {
     setup(userPage([ESI], { totalItems: 25, totalPages: 3 }));
 
     await show();
 
     expect(screen.getByRole('searchbox', { name: 'Search' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'User status' })).toBeVisible();
-    expect(screen.getByRole('combobox', { name: 'Membership' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Account status' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Institution' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Membership' })).toBeNull();
     expect(screen.getByText('25 users')).toBeVisible();
   });
 
@@ -141,36 +194,59 @@ describe('PlatformUsersPage: the list', () => {
     expect(screen.getByText('1 user')).toBeVisible();
   });
 
+  it('sorts by every header but the count, as links that reset the page', async () => {
+    setup();
+
+    await show({ q: 'esi', page: '1' });
+
+    for (const [name, field] of [
+      ['User', 'displayName'],
+      ['Email', 'email'],
+      ['Account', 'userStatus'],
+      ['Created (UTC)', 'createdAt'],
+    ]) {
+      const link = screen.getByRole('link', { name });
+      const target = new URL(link.getAttribute('href') ?? '', 'http://localhost');
+      expect(target.pathname).toBe('/platform-admin/users');
+      expect(target.searchParams.get('sortBy')).toBe(field);
+      expect(target.searchParams.get('q')).toBe('esi');
+      expect(target.searchParams.has('page')).toBe(false);
+    }
+    expect(screen.queryByRole('link', { name: 'Institutions' })).toBeNull();
+  });
+
   it('sends the URL filters, parsed, through to the read', async () => {
     setup();
 
     await show({
       q: '  esi  ',
       userStatus: 'SUSPENDED',
-      membershipStatus: 'ACTIVE',
+      organisationId: ACME,
+      sortBy: 'email',
+      sortDir: 'DESC',
       page: '2',
       size: '20',
     });
 
-    expect(listPlatformUsers).toHaveBeenCalledWith(
-      expect.objectContaining({
-        q: 'esi',
-        userStatus: 'SUSPENDED',
-        membershipStatus: 'ACTIVE',
-        page: 2,
-        size: 20,
-      }),
-    );
+    expect(listGlobalUsers).toHaveBeenCalledWith({
+      q: 'esi',
+      userStatus: 'SUSPENDED',
+      organisationId: ACME,
+      sort: { by: 'email', dir: 'DESC' },
+      page: 2,
+      size: 20,
+    });
   });
 
-  it('drops a status the directory does not know, rather than sending it', async () => {
+  it('drops a status, institution and sort the directory does not know, rather than sending them', async () => {
     setup();
 
-    await show({ userStatus: 'BOGUS', membershipStatus: 'NOPE' });
+    await show({ userStatus: 'BOGUS', organisationId: 'not-a-uuid', sortBy: 'password' });
 
-    const sent = listPlatformUsers.mock.calls[0]?.[0] as Record<string, unknown>;
+    const sent = listGlobalUsers.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(sent).not.toHaveProperty('userStatus');
-    expect(sent).not.toHaveProperty('membershipStatus');
+    expect(sent).not.toHaveProperty('organisationId');
+    expect(sent).toHaveProperty('sort', { by: 'createdAt', dir: 'DESC' });
   });
 
   it("redirects a page past the end to the list's own last page, keeping the filters", async () => {
@@ -201,6 +277,114 @@ describe('PlatformUsersPage: the list', () => {
   });
 });
 
+describe('PlatformUsersPage: the Institution filter', () => {
+  it('reads one page of institutions by name, and says so when there are more', async () => {
+    setup(userPage([ESI]), institutionPage(250));
+
+    await show();
+
+    expect(listInstitutionOptions).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText('The Institution filter lists the first 100 institutions by name.'),
+    ).toBeVisible();
+  });
+
+  it('says nothing when every institution is listed', async () => {
+    setup();
+
+    await show();
+
+    expect(screen.queryByText(/lists the first/)).toBeNull();
+  });
+
+  it('makes no institutions request, and shows no filter, without tenant.view', async () => {
+    // `user.view` alone: GET /platform/tenants would be a 403 the platform audits as a denial.
+    setup(userPage([ESI]), institutionPage(), [{ code: 'user.view', scope: 'TENANT' }]);
+
+    await show();
+
+    expect(listInstitutionOptions).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Esi Mensah' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Institution' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Account status' })).toBeVisible();
+    expect(screen.queryByText(/couldn't be loaded/)).toBeNull();
+  });
+
+  it('drops an institution from the URL, with no filter and no request, without tenant.view', async () => {
+    setup(userPage([ESI]), institutionPage(), [{ code: 'user.view', scope: 'TENANT' }]);
+    url.search = `organisationId=${ACME}`;
+
+    await show({ organisationId: ACME });
+
+    expect(listInstitutionOptions).not.toHaveBeenCalled();
+    expect(listGlobalUsers.mock.calls[0]?.[0]).not.toHaveProperty('organisationId');
+    expect(screen.queryByRole('combobox', { name: 'Institution' })).toBeNull();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('makes no institutions request when tenant.view is held only through a branch', async () => {
+    setup(userPage([ESI]), institutionPage(), [
+      { code: 'user.view', scope: 'TENANT' },
+      { code: 'tenant.view', scope: 'BRANCH', branch_ids: ['b1'] },
+    ]);
+
+    await show();
+
+    expect(listInstitutionOptions).not.toHaveBeenCalled();
+    expect(screen.queryByRole('combobox', { name: 'Institution' })).toBeNull();
+  });
+
+  it('says the filter could not be loaded, with its reference, when the read fails', async () => {
+    setup(userPage([ESI]), new BackendApiError(503, { requestId: 'req-i' }));
+
+    await show();
+
+    expect(screen.getByRole('link', { name: 'Esi Mensah' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Institution' })).toBeNull();
+    expect(
+      screen.getByText(/The Institution filter couldn't be loaded\. Reference: req-i/),
+    ).toBeVisible();
+  });
+
+  it('redirects an upper-case institution id to its lower-case form, keeping the rest', async () => {
+    setup();
+
+    await expect(show({ organisationId: ACME.toUpperCase(), q: 'esi' })).rejects.toThrow(
+      /^NEXT_REDIRECT:/,
+    );
+
+    const target = new URL(
+      (redirect.mock.calls[0]?.[0] as string | undefined) ?? '',
+      'http://localhost',
+    );
+    expect(target.pathname).toBe('/platform-admin/users');
+    expect(target.searchParams.get('organisationId')).toBe(ACME);
+    expect(target.searchParams.get('q')).toBe('esi');
+  });
+
+  it('does not redirect a lower-case institution id', async () => {
+    setup();
+
+    await show({ organisationId: ACME });
+
+    expect(redirect).not.toHaveBeenCalled();
+    expect(listGlobalUsers).toHaveBeenCalledWith(expect.objectContaining({ organisationId: ACME }));
+  });
+
+  it('keeps an institution from the URL selectable even past the first page', async () => {
+    setup(userPage([ESI]), institutionPage());
+
+    const organisationId = '17000000-0000-4000-8000-0000000000ee';
+    url.search = `organisationId=${organisationId}`;
+
+    await show({ organisationId });
+
+    expect(screen.getByRole('combobox', { name: 'Institution' })).toHaveTextContent(
+      'Selected institution',
+    );
+  });
+});
+
 describe('PlatformUsersPage: failures and empty states', () => {
   it('shows the permission state on a 403, with the header and no list', async () => {
     setup(new BackendApiError(403, { code: 'forbidden' }));
@@ -228,9 +412,9 @@ describe('PlatformUsersPage: failures and empty states', () => {
   });
 
   it.each([
-    ['no filter', {}, 'The platform organisation has no members yet.'],
-    ['a user status', { userStatus: 'SUSPENDED' }, 'No users match these filters.'],
-    ['a membership status', { membershipStatus: 'REVOKED' }, 'No users match these filters.'],
+    ['no filter', {}, 'No accounts have been created yet.'],
+    ['an account status', { userStatus: 'SUSPENDED' }, 'No users match these filters.'],
+    ['an institution', { organisationId: ACME }, 'No users match these filters.'],
     ['a search', { q: 'zzz' }, 'No users match these filters.'],
   ])('words the empty state by its filters: %s', async (_label, searchParams, description) => {
     setup(userPage([]));

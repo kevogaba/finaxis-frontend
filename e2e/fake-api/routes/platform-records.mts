@@ -1,13 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import {
   PLATFORM_ORGANISATION_ID,
+  requireAuthority,
   requireContext,
   requirePermission,
   requirePlatformContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, problem, readBody, reasonField, sendJson } from '../http.mts';
+import {
+  instantKey,
+  objectBody,
+  pageOf,
+  problem,
+  readBody,
+  reasonField,
+  sendJson,
+  stringField,
+  tenantListOrder,
+  UUID,
+} from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -44,6 +56,128 @@ function findUser(state: RunState, userId: string): FakeUser {
   if (!user) throw problem(404, 'resource_not_found', 'User not found.');
   return user;
 }
+
+/** `GlobalUserQueryService.getUser`: an unknown account, after the permission check. */
+const userAccountNotFound = () => problem(404, 'resource_not_found', 'User account was not found.');
+
+/** The account's creation time (BG-10): the fake seeds none, so its earliest membership stands in. */
+function accountCreatedAt(state: RunState, user: FakeUser): string {
+  return (
+    user.createdAt ??
+    state.memberships
+      .filter((row) => row.userId === user.id)
+      .map((row) => row.createdAt)
+      .sort((a, b) => instantKey(a).localeCompare(instantKey(b)))[0] ??
+    '2026-01-01T00:00:00Z'
+  );
+}
+
+/** `GlobalUserSummaryResponse`: `membership_count` is every membership, in any organisation and
+ * status. */
+function globalUserSummary(state: RunState, user: FakeUser) {
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    display_name: user.displayName,
+    user_status: user.status,
+    created_at: accountCreatedAt(state, user),
+    membership_count: state.memberships.filter((row) => row.userId === user.id).length,
+  };
+}
+
+/** `GlobalUserQueries.MAX_MEMBERSHIPS`. */
+const MAX_MEMBERSHIPS = 100;
+
+/** `GlobalUserDetailResponse`: the summary, the account's memberships joined to their organisation
+ * (newest first, at most 100; `membership_count` stays the full count) and the platform-only phone
+ * and last sign-in, both always sent. */
+function globalUserDetail(state: RunState, user: FakeUser) {
+  const memberships = state.memberships
+    .filter((row) => row.userId === user.id)
+    .flatMap((row) => {
+      const organisation = state.organisations.find(
+        (candidate) => candidate.id === row.organisationId,
+      );
+      return organisation ? [{ row, organisation }] : [];
+    })
+    .sort(
+      (a, b) =>
+        instantKey(b.row.createdAt).localeCompare(instantKey(a.row.createdAt)) ||
+        b.row.id.localeCompare(a.row.id),
+    )
+    .slice(0, MAX_MEMBERSHIPS);
+  return {
+    ...globalUserSummary(state, user),
+    memberships: memberships.map(({ row, organisation }) => ({
+      membership_id: row.id,
+      organisation_id: organisation.id,
+      tenant_code: organisation.code,
+      organisation_name: organisation.displayName,
+      membership_status: row.status,
+      membership_type: row.type,
+      created_at: row.createdAt,
+    })),
+    phone_e164: user.phoneE164 ?? null,
+    last_login_at: user.lastLoginAt ?? null,
+  };
+}
+
+const GLOBAL_USER_SORTS: Record<string, (user: FakeUserRow) => string> = {
+  createdAt: (user) => instantKey(user.createdAt),
+  username: (user) => user.username,
+  displayName: (user) => user.displayName,
+  email: (user) => user.email,
+  userStatus: (user) => user.status,
+};
+
+interface FakeUserRow extends FakeUser {
+  createdAt: string;
+}
+
+/** `likeIgnoreCase("%text%")`: the platform passes the text through, so a `%` or `_` in it is a
+ * wildcard, and a backslash escapes the next character, as in PostgreSQL. */
+function containsLike(value: string, text: string): boolean {
+  const literal = (char: string) => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let source = '';
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text.charAt(at);
+    if (char === '\\' && at + 1 < text.length) {
+      at += 1;
+      source += literal(text.charAt(at));
+    } else if (char === '%') source += '.*';
+    else if (char === '_') source += '.';
+    else source += literal(char);
+  }
+  return new RegExp(`^.*${source}.*$`, 'is').test(value);
+}
+
+const PROFILE_KEYS = ['display_name', 'phone_e164'];
+const PHONE_E164 = /^\+[1-9]\d{1,14}$/;
+const TERMINAL_USER_STATUSES = ['DEACTIVATED', 'ARCHIVED'];
+
+/** `UpdateUserProfileRequest`'s decode and bean validation, while the argument resolves (before the
+ * route's gate): the name 2–100 characters as sent (untrimmed), the phone E.164, else 400
+ * `validation_failed`; `null` reads as absent. */
+function profileEdit(body: Record<string, unknown>) {
+  const displayName = stringField(body, 'display_name', { required: false });
+  const phone = stringField(body, 'phone_e164', { required: false });
+  const violations = [
+    ...(displayName !== null && (displayName.length < 2 || displayName.length > 100)
+      ? [{ field: 'display_name', code: 'Size', message: 'size must be between 2 and 100' }]
+      : []),
+    ...(phone !== null && !PHONE_E164.test(phone)
+      ? [{ field: 'phone_e164', code: 'Pattern', message: 'Phone must be in E.164 format.' }]
+      : []),
+  ];
+  if (violations.length > 0) {
+    throw problem(400, 'validation_failed', 'Validation failed.', violations);
+  }
+  return { displayName, phone };
+}
+
+const invalidOperation = () =>
+  problem(422, 'invalid_operation', 'The request cannot be processed in its current state.');
 
 const tenantNotFound = () => problem(404, 'resource_not_found', 'Tenant not found.');
 
@@ -439,6 +573,96 @@ export const platformRecordRoutes: Route[] = [
     const user = context.state.users.find((row) => row.id === context.params.user_id);
     if (!membership || !user) throw problem(404, 'resource_not_found', 'User not found.');
     sendJson(context.res, 200, userSummaryWire(access, user, membership));
+  }),
+
+  // BG-10 (PlatformUserDirectoryController, platform #160): every account across all institutions.
+  // `user.view` in the platform organisation first, then the page, then the sort (`requireValidSort`;
+  // a `sort_dir` applies only with a `sort_by`, and the default is newest first). `organisation_id`
+  // narrows to accounts with a membership there, in any status.
+  route('GET', '/api/v1/platform/users', (context) => {
+    const access = platformAccess(context);
+    const { query, state } = context;
+    // `organisation_id: UUID?` binds while the arguments resolve, before the permission gate
+    // (`ApiExceptionHandler.typeMismatch`): a malformed one is a 400 for any caller, naming the
+    // field and never the value.
+    const organisationId = query.get('organisation_id');
+    if (organisationId !== null && !UUID.test(organisationId)) {
+      throw problem(400, 'invalid_parameter', 'One or more request parameters are invalid.', [
+        {
+          field: 'organisation_id',
+          code: 'invalid_parameter',
+          message: 'Invalid parameter value.',
+        },
+      ]);
+    }
+    requirePermission(access, 'user.view');
+    const q = query.get('q');
+    const userStatus = query.get('user_status');
+    const order = tenantListOrder<FakeUserRow>(query, GLOBAL_USER_SORTS, 'createdAt');
+    const rows = state.users
+      .map((user): FakeUserRow => ({ ...user, createdAt: accountCreatedAt(state, user) }))
+      .filter(
+        (user) =>
+          (userStatus === null || user.status === userStatus) &&
+          (organisationId === null ||
+            state.memberships.some(
+              (row) =>
+                row.userId === user.id && row.organisationId === organisationId.toLowerCase(),
+            )) &&
+          (q === null ||
+            [user.username, user.email, user.displayName].some((value) => containsLike(value, q))),
+      )
+      .sort(order);
+    sendJson(
+      context.res,
+      200,
+      pageOf(
+        rows.map((user) => globalUserSummary(state, user)),
+        query,
+      ),
+    );
+  }),
+
+  route('GET', '/api/v1/platform/users/:user_id', (context) => {
+    const access = platformAccess(context);
+    requirePermission(access, 'user.view');
+    const user = context.state.users.find((row) => row.id === context.params.user_id);
+    if (!user) throw userAccountNotFound();
+    sendJson(context.res, 200, globalUserDetail(context.state, user));
+  }),
+
+  // BG-17 (PlatformUserProfileController, platform #161): the body decodes and validates first, then
+  // the route's `user.update` gate (naming nothing), then the service's `user.update` and `user.view`
+  // in the platform organisation (403 naming the code). Inside `produce`: no field, or a name that is
+  // under 2 characters once trimmed, is 422, an unknown account 404, and a DEACTIVATED or ARCHIVED
+  // one 422. `null` is absent, so a phone is replaced and never cleared. No self rule. Answers the
+  // detail. ponytail: the platform audits it as `user.update` in its own log (changed field names
+  // only), which nothing in the platform workspace reads (BG-06), so the fake writes no row.
+  route('PATCH', '/api/v1/platform/users/:user_id', async (context) => {
+    const access = platformAccess(context);
+    const raw = await readBody(context.req);
+    if (raw === undefined) throw problem(400, 'invalid_json', 'Malformed request body.');
+    const body = objectBody(raw, PROFILE_KEYS);
+    const edit = profileEdit(body);
+    requireAuthority(access, ['user.update']);
+    requirePermission(access, 'user.update');
+    sendIdempotent(context, body, () => {
+      const changed = [
+        ...(edit.displayName === null ? [] : ['display_name']),
+        ...(edit.phone === null ? [] : ['phone_e164']),
+      ];
+      if (changed.length === 0) throw invalidOperation();
+      const displayName = edit.displayName?.trim() ?? null;
+      if (displayName !== null && (displayName.length < 2 || displayName.length > 100)) {
+        throw invalidOperation();
+      }
+      const user = context.state.users.find((row) => row.id === context.params.user_id);
+      if (!user) throw userAccountNotFound();
+      if (TERMINAL_USER_STATUSES.includes(user.status)) throw invalidOperation();
+      if (displayName !== null) user.displayName = displayName;
+      if (edit.phone !== null) user.phoneE164 = edit.phone;
+      return globalUserDetail(context.state, user);
+    });
   }),
 
   accountTransition('suspend', 'user.suspend', 'ACTIVE', 'SUSPENDED', true),

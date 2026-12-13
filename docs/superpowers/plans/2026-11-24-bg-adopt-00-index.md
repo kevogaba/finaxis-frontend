@@ -130,7 +130,7 @@ spec's §8 entry. They are committed with that entry.
 | 18  | `bg-adopt/18-reinvite`           | JIT                            | M3        |
 | 19  | `bg-adopt/19-membership-edit`    | JIT                            | M3        |
 | 20  | `bg-adopt/20-count-columns`      | built, see Status              | M4        |
-| 21  | `bg-adopt/21-platform-users`     | drafted, see Status            | M4        |
+| 21  | `bg-adopt/21-platform-users`     | built, see Status              | M4        |
 | 22  | `bg-adopt/22-platform-settings`  | drafted, see Status            | M4        |
 | 23  | `bg-adopt/23-audit-filters`      | drafted, see Status            | M5        |
 | 24  | `bg-adopt/24-audit-export`       | drafted, see Status            | M5        |
@@ -188,13 +188,14 @@ The owner resumed the adoption on 2026-12-09, starting M4. M5 follows.
 
 ### Where the stack stands
 
-| Entries | PRs                   | State                                   |
-| ------- | --------------------- | --------------------------------------- |
-| 00–09   | #105, #107–#114, #116 | M0, M1 and M2's first two, merged       |
-| 10–19   | #117–#126             | M2's rest and M3, merged                |
-| 20      | #136                  | M4, built from `main`                   |
-| 21–22   | —                     | M4, stacked 20 → 21 → 22; plans drafted |
-| 23–27   | —                     | M5 not started; plans drafted (below)   |
+| Entries | PRs                   | State                                 |
+| ------- | --------------------- | ------------------------------------- |
+| 00–09   | #105, #107–#114, #116 | M0, M1 and M2's first two, merged     |
+| 10–19   | #117–#126             | M2's rest and M3, merged              |
+| 20      | #136                  | M4, built from `main`                 |
+| 21      | #137                  | M4, stacked on 20                     |
+| 22      | —                     | M4, stacked on 21; plan drafted       |
+| 23–27   | —                     | M5 not started; plans drafted (below) |
 
 - **Base:** `main` `d7e3df1`. Entries 00–19 are merged, one squash commit each.
 - **Merging:** entries 00–09 (#105, #107–#114, #116) merged into `main` `27656b0` and entries
@@ -209,8 +210,8 @@ The owner resumed the adoption on 2026-12-09, starting M4. M5 follows.
   close-of-business changes in this range, so each is read against `5f7daa3` before it is built.
 - **#127:** the draft PR that carried these plans. It is closed once entries 20–22 are implemented.
 - **Register:** on `main`, after entry 19, the register reads 7 backend fixed · 2 partly fixed · 0
-  open · 9 adopted · 17 closed (35). Entry 20 closes BG-15 (6 · 2 · 0 · 9 · 18). BG-17 stays Partly
-  fixed until entry 21, its platform-users part.
+  open · 9 adopted · 17 closed (35). Entry 20 closes BG-15 (6 · 2 · 0 · 9 · 18).
+  Entry 21 closes BG-10 and adopts BG-17 (5 · 1 · 0 · 10 · 19).
 
 ### The M4–M5 plans
 
@@ -238,6 +239,10 @@ landed:
 - **Re-invited members missing from counts.** A re-invited member whose account was never
   provisioned is left out of the pending counts (entry 18, "option C"). The platform's list and
   count reads carry no invitation. This is recorded under BG-28 "Still open".
+
+- **No PLATFORM-log rows in the fake.** The platform writes `user.update` and the account
+  lifecycle's `user_account.*` rows in its own organisation's log; the fake writes none, as
+  nothing reads them. Add them with the platform audit routes (entry 25).
 
 ### Resuming
 

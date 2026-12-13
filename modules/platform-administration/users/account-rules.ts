@@ -1,4 +1,4 @@
-import { canAll, canAny, type PermissionHolder } from '@/auth/permissions';
+import { canAll, canAllTenantWide, canAny, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import type { MembershipStatus, UserStatus } from '@/modules/administration/users/user-contract';
@@ -45,8 +45,7 @@ export const ACCOUNT_NOT_ACTIONABLE_NOTE =
 export const CONFIRM_USERNAME_MISMATCH = 'Type the username exactly as shown.';
 export const INSTITUTION_USERS_DESCRIPTION =
   "Everyone with a membership in this institution. Account actions on a user's record apply across the whole platform.";
-export const PLATFORM_USERS_DESCRIPTION =
-  "Members of the platform organisation, the people who run the platform. An institution's users are listed on its record.";
+export const PLATFORM_USERS_DESCRIPTION = 'Everyone with an account, across all institutions.';
 
 /** Your own account: Suspend and Deactivate are shown disabled with the reason (spec §6.6; BG-35). */
 export function blockedAccountActions(
@@ -76,6 +75,34 @@ export function accountScopeNote(scope: AccountScope): string {
     ? "Account actions apply to this person's sign-in account on the whole platform, in every institution they belong to. Their membership here is managed by this institution's own administrators."
     : "Account actions apply to this person's sign-in account on the whole platform, in every institution they belong to.";
 }
+
+/** BG-17 (`ProfileUpdateService.updateUser`): a DEACTIVATED or ARCHIVED account is terminal, and its
+ * edit is refused (422). */
+const UNEDITABLE_STATUSES: readonly UserStatus[] = ['DEACTIVATED', 'ARCHIVED'];
+
+/** Edit profile needs `user.update` and its view held tenant-wide in the platform organisation
+ * (ADR 0030; `requirePlatformPermission`, BG-33: a branch-scoped grant doesn't count), and an
+ * account that isn't terminal. Your own account is editable: the platform has no self rule. */
+export function canEditProfile(status: UserStatus, holder: PermissionHolder): boolean {
+  return (
+    !UNEDITABLE_STATUSES.includes(status) && canAllTenantWide(holder, withViews(['user.update']))
+  );
+}
+
+export const PROFILE_DESCRIPTION =
+  "Change this person's display name or phone. They apply in every institution the account belongs to.";
+export const PHONE_HELPER =
+  'International format, for example +254712345678. A phone can be changed but not removed.';
+/** The profile's 422 (`invalid_operation`): a terminal account, or no field to change. */
+export const PROFILE_EDIT_REFUSED =
+  "This account can't be edited in its current state, or nothing changed.";
+export const PROFILE_UNCHANGED = 'Change the name or phone first.';
+export const PROFILE_UNCHANGED_CODE = 'profile_unchanged';
+export const DISPLAY_NAME_MIN = 2;
+export const DISPLAY_NAME_MAX = 100;
+export const DISPLAY_NAME_RANGE = `Use ${DISPLAY_NAME_MIN} to ${DISPLAY_NAME_MAX} characters.`;
+export const PHONE_E164 = /^\+[1-9]\d{1,14}$/;
+export const PHONE_FORMAT = 'Use international format, for example +254712345678.';
 
 export function accountChipLabel(status: UserStatus): string {
   return `Account ${userStatusLabel(status).toLowerCase()}`;

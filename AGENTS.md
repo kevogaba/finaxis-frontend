@@ -137,6 +137,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   links to its paginated list, and the counts come from `totalItems`, with no scan) are a ninth,
   named exception: bounded previews, not data-listing directories — no licence for an unbounded
   list (plan `docs/superpowers/plans/2026-10-18-admin-parity-14-overview.md`, Ruling 10).
+  The platform Users directory's Institution filter (`app/(authenticated)/platform-admin/users`:
+  one page of 100 institutions by name, the platform organisation included, saying so when there are
+  more; read only where the holder has `tenant.view` tenant-wide, with no read, no filter and no
+  `organisation_id` from the URL without it, and a note when the read fails) and the account
+  record's Institutions table (the detail's at most 100 memberships, newest first, saying so when
+  there are more) are a tenth, named exception: a picker's option set and one account's bounded
+  memberships, not a data-listing directory — no licence for an unbounded list (plan
+  `docs/superpowers/plans/2026-11-24-bg-adopt-21-platform-users.md`). The directory itself is
+  server-paginated and is no exception.
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

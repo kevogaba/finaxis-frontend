@@ -457,18 +457,22 @@ test.describe('platform records: users and accounts', () => {
 });
 
 test.describe('platform records: platform users, overview and notifications', () => {
-  test("lists the platform's own members and opens one", async ({ context, page }, testInfo) => {
+  test('lists every account across institutions and opens one', async ({
+    context,
+    page,
+  }, testInfo) => {
     await authenticate(context, testInfo, 'platform-records');
     await enterPlatform(page, '/platform-admin', 'Platform overview');
 
     const rail = page.getByRole('navigation', { name: 'Platform Administration' });
-    const platformUsers = rail.getByRole('link', { name: 'Platform users' });
-    await expect(platformUsers).toHaveAttribute('href', '/platform-admin/users');
-    await platformUsers.click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Platform users' })).toBeVisible();
+    const users = rail.getByRole('link', { name: 'Users', exact: true });
+    await expect(users).toHaveAttribute('href', '/platform-admin/users');
+    await users.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
 
-    // Header + the platform organisation's three members: Sara, Peter, Jane.
-    await expect(rowsOf(page, 'Users')).toHaveCount(4);
+    // BG-10: not the platform organisation's three members, but every account.
+    await expect(rowsOf(page, 'Users')).toHaveCount(11);
+    await expect(mainText(page, '10 users', { exact: true })).toBeVisible();
     await openRecord(page, 'Users', 'Sara Wanjiku');
     await expect(
       page.getByRole('button', { name: 'Reactivate account', exact: true }),
@@ -476,8 +480,8 @@ test.describe('platform records: platform users, overview and notifications', ()
     await expect(mainText(page, /in every institution they belong to\./)).toBeVisible();
     // The platform's note doesn't claim an institution's membership.
     await expect(mainText(page, /Their membership here/)).toHaveCount(0);
-    await expect(mainText(page, 'Membership in the platform organisation')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to platform users' })).toHaveAttribute(
+    await expect(page.getByText('Membership in the platform organisation')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Back to users' })).toHaveAttribute(
       'href',
       '/platform-admin/users',
     );
@@ -505,6 +509,16 @@ test.describe('platform records: platform users, overview and notifications', ()
         page.getByRole('group', { name, exact: true }).getByText(value, { exact: true }),
       ).toBeVisible();
     }
+
+    // The tile's link opens the Users directory filtered the same way: its result label is the
+    // tile's number (Jane and Peter; Sara's suspended account is left out).
+    await page
+      .getByRole('group', { name: 'Platform operators', exact: true })
+      .getByRole('link', { name: 'View platform operators' })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Users' })).toBeVisible();
+    await expect(mainText(page, '2 users', { exact: true })).toBeVisible();
+    await expect(rowsOf(page, 'Users')).toHaveCount(3);
   });
 
   test('lists what needs attention, oldest first, and links to the directory', async ({
@@ -676,10 +690,29 @@ const SURFACES = [
     },
   },
   {
-    label: 'platform users',
+    label: 'users directory',
     path: '/platform-admin/users',
-    heading: 'Platform users',
+    heading: 'Users',
     regions: { Users: 0, 'Users table': 1 },
+  },
+  {
+    label: 'account record (100-character name and institution)',
+    path: `/platform-admin/users/${R.nyokabi}`,
+    heading: LONG_ACCOUNT_NAME,
+    regions: { Account: 1, Institutions: 1, 'Institutions table': 1 },
+  },
+  {
+    label: 'edit profile dialog',
+    path: `/platform-admin/users/${R.esi}`,
+    heading: 'Esi Mensah',
+    open: async (page: Page) => {
+      const trigger = page.getByRole('button', { name: 'Edit profile', exact: true });
+      await expectHydrated(trigger);
+      await trigger.click();
+      await expect(page.getByRole('dialog', { name: "Edit Esi Mensah's profile" })).toBeVisible();
+      // Scan once the fade has finished: axe blends ancestor opacity into colour contrast.
+      await expect(page.locator('.MuiDialog-container')).toHaveCSS('opacity', '1');
+    },
   },
   {
     label: 'overview and notifications',

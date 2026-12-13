@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { BackendApiError } from '@/auth/backend-api';
 import type { SelectedContextProfile } from '@/auth/context-service';
 import {
@@ -21,14 +21,22 @@ const USER = '17000000-0000-4000-8000-0000000000a7';
 const ME = '17000000-0000-4000-8000-0000000000ef'; // the signed-in platform administrator
 const PLATFORM = '00000000-0000-0000-0000-000000000000';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ALL_CODES = ['user.view', 'user.suspend', 'user.activate', 'user.deactivate'];
-const EYEBROW = 'Platform administration · Platform user';
+const ALL_CODES = [
+  'user.view',
+  'tenant.view',
+  'user.suspend',
+  'user.activate',
+  'user.deactivate',
+  'user.update',
+];
+const EYEBROW = 'Platform administration · User';
+const ACME = '17000000-0000-4000-8000-0000000000ac';
 
-// Every read the platform's user pages could make, so "only through getPlatformUser" is checked
+// Every read the platform's user pages could make, so "only through getGlobalUser" is checked
 // against all of them at once: a read added later through another service must be listed here.
 const reads = vi.hoisted(() => ({
   getCurrentContextProfile: vi.fn(),
-  getPlatformUser: vi.fn(),
+  getGlobalUser: vi.fn(),
   getInstitutionUser: vi.fn(),
   listInstitutionUsers: vi.fn(),
   listPlatformUsers: vi.fn(),
@@ -50,8 +58,14 @@ vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: (...args: unknown[]) =>
     reads.getCurrentContextProfile(...args) as unknown,
 }));
+vi.mock('@/modules/platform-administration/users/global-user-service', () => ({
+  getGlobalUser: (...args: unknown[]) => reads.getGlobalUser(...args) as unknown,
+}));
+// A literal: vi.mock is hoisted above the constants.
+vi.mock('@/config/env.server', () => ({
+  serverEnv: { PLATFORM_ORGANISATION_ID: '00000000-0000-0000-0000-000000000000' },
+}));
 vi.mock('@/modules/platform-administration/users/institution-user-service', () => ({
-  getPlatformUser: (...args: unknown[]) => reads.getPlatformUser(...args) as unknown,
   getInstitutionUser: (...args: unknown[]) => reads.getInstitutionUser(...args) as unknown,
   listInstitutionUsers: (...args: unknown[]) => reads.listInstitutionUsers(...args) as unknown,
   listPlatformUsers: (...args: unknown[]) => reads.listPlatformUsers(...args) as unknown,
@@ -61,6 +75,7 @@ vi.mock('@/modules/platform-administration/tenants/tenant-service', () => ({
 }));
 // The hero's dialogs import the Server Actions; nothing here submits one.
 vi.mock('@/modules/platform-administration/users/account-actions', () => ({
+  updateProfile: vi.fn(),
   deactivateAccount: vi.fn(),
   reactivateAccount: vi.fn(),
   suspendAccount: vi.fn(),
@@ -73,6 +88,11 @@ interface Setup {
   /** The signed-in user's own id, as `/auth/me` reports it. */
   signedInAs?: string;
   userStatus?: string;
+  phoneE164?: string | null;
+  lastLoginAt?: string | null;
+  memberships?: readonly object[];
+  /** The full count; defaults to the memberships listed. */
+  membershipCount?: number;
   /** What the user read rejects with, when it fails. */
   user?: Error;
 }
@@ -82,24 +102,58 @@ function setup({
   permissions = ALL_CODES,
   signedInAs = ME,
   userStatus = 'ACTIVE',
+  phoneE164 = '+254712000140',
+  lastLoginAt = '2026-11-25T09:30:00Z',
+  memberships = [
+    membership(ACME, 'Acme SACCO', 'acme', 'STAFF', 'ACTIVE'),
+    membership(PLATFORM, 'Finaxis Platform', 'platform', 'ADMIN', 'ACTIVE'),
+  ],
+  membershipCount = memberships.length,
   user,
 }: Setup = {}) {
   reads.getCurrentContextProfile.mockResolvedValue({
     kind: 'resolved',
-    profile: { permissions, user_id: signedInAs },
+    profile: {
+      permissions,
+      // Each code held tenant-wide, as the platform operator's are.
+      permission_scopes: permissions.map((code) => ({ code, scope: 'TENANT' })),
+      user_id: signedInAs,
+    },
     context: { organization: { id: PLATFORM, name: 'Platform' }, branch: null },
   });
-  if (user) reads.getPlatformUser.mockRejectedValue(user);
+  if (user) reads.getGlobalUser.mockRejectedValue(user);
   else {
-    reads.getPlatformUser.mockResolvedValue({
+    reads.getGlobalUser.mockResolvedValue({
       id: USER,
       username: 'esi.mensah',
       email: 'esi.mensah@platform.example',
       displayName: 'Esi Mensah',
       userStatus,
-      membershipStatus: 'ACTIVE',
+      createdAt: '2026-07-01T08:00:00Z',
+      membershipCount,
+      memberships,
+      phoneE164,
+      lastLoginAt,
     });
   }
+}
+
+function membership(
+  organisationId: string,
+  organisationName: string,
+  tenantCode: string,
+  type: string,
+  status: string,
+) {
+  return {
+    membershipId: `20000000-0000-4000-8000-${organisationId.slice(-12)}`,
+    organisationId,
+    organisationName,
+    tenantCode,
+    type,
+    status,
+    createdAt: '2026-08-02T08:00:00Z',
+  };
 }
 
 const render = (userId = USER) => PlatformUserPage({ params: Promise.resolve({ userId }) });
@@ -108,6 +162,14 @@ async function show(userId = USER) {
 }
 
 const button = (name: string) => screen.queryByRole('button', { name });
+
+/** The value beside a fact's label in the description list. */
+function fact(label: string): HTMLElement {
+  const term = screen.getByText(label, { selector: 'dt' });
+  const value = term.nextElementSibling;
+  if (!(value instanceof HTMLElement)) throw new Error(`No value for ${label}`);
+  return value;
+}
 
 function expectNothingRead() {
   for (const [name, read] of Object.entries(reads)) expect(read, name).not.toHaveBeenCalled();
@@ -121,7 +183,7 @@ beforeEach(() => {
 });
 
 describe('PlatformUserPage: the record', () => {
-  it('shows the person as a platform user, with the platform variant of the account note', async () => {
+  it('shows the account across institutions, with the platform variant of the account note', async () => {
     setup();
 
     await show();
@@ -129,23 +191,119 @@ describe('PlatformUserPage: the record', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Esi Mensah' })).toBeInTheDocument();
     expect(screen.getByText(EYEBROW)).toBeVisible();
     expect(screen.getByText('esi.mensah · esi.mensah@platform.example')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Back to platform users' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to users' })).toHaveAttribute(
       'href',
       '/platform-admin/users',
     );
-    expect(screen.getByText('Membership in the platform organisation')).toBeVisible();
-    // scope="platform": the institution's own sentence has no place on a platform user.
+    // The account's own note: the institution's sentence has no place on an account.
     expect(screen.getByRole('note')).toHaveTextContent(accountScopeNote('platform'));
     expect(screen.getByRole('note')).not.toHaveTextContent('Their membership here');
+    // The old single-membership facts are gone.
+    expect(screen.queryByText('Membership in the platform organisation')).toBeNull();
+    expect(screen.queryByText('Onboarding')).toBeNull();
   });
 
-  it('reads only through getPlatformUser, with the id as the backend knows it', async () => {
+  it('shows the phone and last sign-in, or "—" and "Never" when the platform has none', async () => {
+    setup();
+    const { unmount } = await show();
+
+    expect(fact('Phone')).toHaveTextContent('+254712000140');
+    expect(fact('Last sign-in')).toHaveTextContent('25 Nov 2026, 09:30 UTC');
+    unmount();
+
+    setup({ phoneE164: null, lastLoginAt: null });
+    await show();
+
+    expect(fact('Phone')).toHaveTextContent(/^—$/);
+    expect(fact('Last sign-in')).toHaveTextContent(/^Never$/);
+    expect(document.body.textContent).not.toMatch(/undefined|null/);
+  });
+
+  it("lists the account's institutions, each linking to the user's record there", async () => {
     setup();
 
     await show();
 
-    expect(reads.getPlatformUser).toHaveBeenCalledTimes(1);
-    expect(reads.getPlatformUser).toHaveBeenCalledWith(USER);
+    const table = screen.getByRole('table', { name: 'Institutions' });
+    expect(within(table).getByRole('link', { name: 'Acme SACCO' })).toHaveAttribute(
+      'href',
+      `/platform-admin/tenants/${ACME}/users/${USER}`,
+    );
+    // The platform organisation's membership is this record: its name is not a link to the page
+    // you are on, and an institution's route never opens it.
+    expect(within(table).getByText('Finaxis Platform')).toBeVisible();
+    expect(within(table).queryByRole('link', { name: 'Finaxis Platform' })).toBeNull();
+    expect(within(table).getAllByRole('link')).toHaveLength(1);
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(screen.queryByText(/Shows the newest/)).toBeNull();
+  });
+
+  it('lists the institutions as text, not links, without tenant.view tenant-wide', async () => {
+    // The institution's user record reads the institution too: a link would be a refused read.
+    setup({ permissions: ['user.view', 'user.suspend'] });
+    await show();
+    const table = screen.getByRole('table', { name: 'Institutions' });
+    expect(within(table).getByText('Acme SACCO')).toBeVisible();
+    expect(within(table).queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('lists the institutions as text when tenant.view is held only through a branch', async () => {
+    setup();
+    reads.getCurrentContextProfile.mockResolvedValue({
+      kind: 'resolved',
+      profile: {
+        permissions: ALL_CODES,
+        permission_scopes: [
+          { code: 'user.view', scope: 'TENANT' },
+          { code: 'tenant.view', scope: 'BRANCH', branch_ids: ['b1'] },
+        ],
+        user_id: ME,
+      },
+      context: { organization: { id: PLATFORM, name: 'Platform' }, branch: null },
+    });
+    await show();
+    const table = screen.getByRole('table', { name: 'Institutions' });
+    expect(within(table).queryAllByRole('link')).toHaveLength(0);
+  });
+
+  it('says so when the account has no memberships', async () => {
+    setup({ memberships: [] });
+
+    await show();
+
+    expect(screen.getByText('This account has no memberships.')).toBeVisible();
+    expect(screen.queryByRole('table', { name: 'Institutions' })).toBeNull();
+  });
+
+  it('notes the cap only when memberships are left out, so exactly 100 shown has no note', async () => {
+    const hundred = Array.from({ length: 100 }, (_, n) =>
+      membership(
+        `${ACME.slice(0, -2)}${n.toString(16).padStart(2, '0')}`,
+        `Inst ${n}`,
+        `i${n}`,
+        'STAFF',
+        'ACTIVE',
+      ),
+    );
+    setup({ memberships: hundred });
+    const { unmount } = await show();
+
+    expect(screen.queryByText(/Shows the newest/)).toBeNull();
+    unmount();
+
+    setup({ memberships: hundred, membershipCount: 150 });
+    await show();
+
+    expect(screen.getByText('Shows the newest 100 of 150 memberships.')).toBeVisible();
+  });
+
+  it('reads only through getGlobalUser, with the id as the backend knows it', async () => {
+    setup();
+
+    await show();
+
+    expect(reads.getGlobalUser).toHaveBeenCalledTimes(1);
+    expect(reads.getGlobalUser).toHaveBeenCalledWith(USER);
     // The profile is the page's one other read; no institution, directory or tenant read.
     expect(reads.getCurrentContextProfile).toHaveBeenCalledTimes(1);
     for (const name of [
@@ -163,8 +321,8 @@ describe('PlatformUserPage: the record', () => {
 
     await show(USER.toUpperCase());
 
-    expect(reads.getPlatformUser).toHaveBeenCalledWith(USER);
-    expect(JSON.stringify(reads.getPlatformUser.mock.calls)).not.toContain(USER.toUpperCase());
+    expect(reads.getGlobalUser).toHaveBeenCalledWith(USER);
+    expect(JSON.stringify(reads.getGlobalUser.mock.calls)).not.toContain(USER.toUpperCase());
     expect(screen.getByRole('heading', { level: 1, name: 'Esi Mensah' })).toBeInTheDocument();
   });
 
@@ -192,12 +350,12 @@ describe('PlatformUserPage: the record', () => {
     await show();
 
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 1, name: 'Platform user' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'User' })).toBeInTheDocument();
     expect(screen.getByText(EYEBROW)).toBeVisible();
     expect(screen.getByText("You don't have permission")).toBeVisible();
     expect(screen.queryByText('Something went wrong')).toBeNull();
     // Neither the hero nor its actions are shown over a record that did not load.
-    expect(screen.queryByRole('link', { name: 'Back to platform users' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Back to users' })).toBeNull();
     expect(button('Suspend account')).toBeNull();
   });
 
@@ -207,7 +365,7 @@ describe('PlatformUserPage: the record', () => {
     // A transient failure is not an absent record: the page renders, it does not throw not-found.
     await show();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Platform user' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'User' })).toBeInTheDocument();
     expect(screen.getByText('Something went wrong')).toBeVisible();
     expect(screen.getByText('Reference: req-p')).toBeVisible();
     expect(screen.queryByText("You don't have permission")).toBeNull();
@@ -310,5 +468,92 @@ describe('PlatformUserPage: what the holder can do', () => {
     expect(hidden('userId')).toBe(USER);
     expect(hidden('contextOrganisationId')).toBe(PLATFORM);
     expect(hidden('idempotencyKey')).toMatch(UUID);
+  });
+});
+
+describe('PlatformUserPage: Edit profile', () => {
+  it.each([
+    ['user.update with its view', ALL_CODES, true],
+    ['user.update without user.view', ['user.update', 'user.suspend'], false],
+    ['user.view without user.update', ['user.view', 'user.suspend'], false],
+  ])('offers it for %s: %s', async (_case, permissions, offered) => {
+    setup({ permissions });
+
+    await show();
+
+    expect(button('Edit profile') !== null).toBe(offered);
+  });
+
+  it.each(['DEACTIVATED', 'ARCHIVED'])('never offers it for a %s account', async (userStatus) => {
+    setup({ userStatus });
+
+    await show();
+
+    expect(button('Edit profile')).toBeNull();
+  });
+
+  it('does not offer it when user.update is held only through a branch grant', async () => {
+    setup();
+    reads.getCurrentContextProfile.mockResolvedValue({
+      kind: 'resolved',
+      profile: {
+        permissions: ALL_CODES,
+        permission_scopes: [
+          ...ALL_CODES.filter((code) => code !== 'user.update').map((code) => ({
+            code,
+            scope: 'TENANT',
+          })),
+          {
+            code: 'user.update',
+            scope: 'BRANCH',
+            branch_ids: ['22222222-2222-4222-8222-222222222222'],
+          },
+        ],
+        user_id: ME,
+      },
+      context: { organization: { id: PLATFORM, name: 'Platform' }, branch: null },
+    });
+
+    await show();
+
+    expect(screen.getByRole('button', { name: 'Suspend account' })).toBeEnabled();
+    expect(button('Edit profile')).toBeNull();
+  });
+
+  it('offers it on your own account too: the platform has no self rule here', async () => {
+    setup({ signedInAs: USER });
+
+    await show();
+
+    expect(button('Edit profile')).toBeEnabled();
+  });
+
+  it('opens on the current name and phone, with a minted key and the rendered organisation', async () => {
+    const user = userEvent.setup();
+    setup();
+    await show();
+
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }));
+
+    const dialog = await screen.findByRole('dialog', { name: "Edit Esi Mensah's profile" });
+    expect(within(dialog).getByRole('textbox', { name: /Display name/ })).toHaveValue('Esi Mensah');
+    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('+254712000140');
+    const hidden = (name: string) =>
+      dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value;
+    expect(hidden('userId')).toBe(USER);
+    expect(hidden('contextOrganisationId')).toBe(PLATFORM);
+    expect(hidden('idempotencyKey')).toMatch(UUID);
+  });
+
+  it('opens with an empty phone when none is recorded', async () => {
+    const user = userEvent.setup();
+    setup({ phoneE164: null });
+    await show();
+
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }));
+
+    const dialog = await screen.findByRole('dialog', { name: "Edit Esi Mensah's profile" });
+    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('');
+    expect(within(dialog).getByText(/A phone can be changed but not removed\./)).toBeVisible();
   });
 });

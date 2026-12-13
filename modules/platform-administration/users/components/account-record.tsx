@@ -1,6 +1,8 @@
 import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import type { PermissionHolder } from '@/auth/permissions';
+import NextLink from '@/components/navigation/next-link';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { RecordHero } from '@/components/data-display/record-hero';
@@ -15,16 +17,14 @@ import {
   availableAccountActions,
   blockedAccountActions,
   membershipChipLabel,
-  type AccountScope,
 } from '../account-rules';
 import { AccountLifecycleActions } from './account-lifecycle-actions';
 
 interface AccountRecordProps {
   user: UserSummary;
-  scope: AccountScope;
   back: { href: string; label: string };
   eyebrow: string;
-  /** "Membership in Acme SACCO", or the platform organisation's. */
+  /** "Membership in Acme SACCO". */
   membershipLabel: string;
   holder: PermissionHolder;
   /** `profile.user_id`; null when the context couldn't be resolved. */
@@ -32,11 +32,11 @@ interface AccountRecordProps {
   contextOrganisationId?: string;
 }
 
-/** A person's record in the platform workspace (spec §11.2, §11.3): the global account lifecycle in
- * the hero (Rulings 5–7); the membership is the one the route read it through. */
+/** A person's record as an institution's user (spec §11.2): the global account lifecycle in the
+ * hero (Rulings 5–7); the membership is the one the route read it through. The account across all
+ * institutions is `GlobalAccountRecord`. */
 export function AccountRecord({
   user,
-  scope,
   back,
   eyebrow,
   membershipLabel,
@@ -99,9 +99,22 @@ export function AccountRecord({
         }
       />
       <Box sx={{ mt: 4 }}>
-        <SectionCard title="Account and membership">
+        <SectionCard
+          title="Account and membership"
+          actions={
+            // The account across institutions: phone, last sign-in, Edit profile and the person's
+            // other institutions. It needs `user.view`, as this record does.
+            <Button
+              component={NextLink}
+              href={`/platform-admin/users/${user.id}`}
+              variant="outlined"
+            >
+              View account
+            </Button>
+          }
+        >
           <Alert severity="info" role="note" sx={{ mx: 4.5, mt: 3.5 }}>
-            {accountScopeNote(scope)}
+            {accountScopeNote('institution')}
           </Alert>
           <DescriptionList items={items} />
         </SectionCard>

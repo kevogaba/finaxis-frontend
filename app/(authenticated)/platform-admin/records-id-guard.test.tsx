@@ -26,7 +26,7 @@ const reads = vi.hoisted(() => ({
   listInstitutionUsers: vi.fn(),
   getInstitutionUser: vi.fn(),
   listPlatformUsers: vi.fn(),
-  getPlatformUser: vi.fn(),
+  getGlobalUser: vi.fn(),
 }));
 
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
@@ -59,7 +59,9 @@ vi.mock('@/modules/platform-administration/users/institution-user-service', () =
   listInstitutionUsers: (...args: unknown[]) => reads.listInstitutionUsers(...args) as unknown,
   getInstitutionUser: (...args: unknown[]) => reads.getInstitutionUser(...args) as unknown,
   listPlatformUsers: (...args: unknown[]) => reads.listPlatformUsers(...args) as unknown,
-  getPlatformUser: (...args: unknown[]) => reads.getPlatformUser(...args) as unknown,
+}));
+vi.mock('@/modules/platform-administration/users/global-user-service', () => ({
+  getGlobalUser: (...args: unknown[]) => reads.getGlobalUser(...args) as unknown,
 }));
 // The draft page and the user record import the Server Actions their client components submit;
 // nothing here submits one.
@@ -67,6 +69,7 @@ vi.mock('@/modules/platform-administration/branches/institution-branch-actions',
   createInstitutionBranchDraft: vi.fn(),
 }));
 vi.mock('@/modules/platform-administration/users/account-actions', () => ({
+  updateProfile: vi.fn(),
   deactivateAccount: vi.fn(),
   reactivateAccount: vi.fn(),
   suspendAccount: vi.fn(),
@@ -124,10 +127,9 @@ const routes: Record<string, Route> = {
   'the institution user record': {
     render: (tenantId, { userId }) =>
       InstitutionUserRecord({ params: Promise.resolve({ tenantId, userId }) }),
-    expectedReads: [
-      ['getInstitutionUser', [INSTITUTION, USER]],
-      ['getTenant', [INSTITUTION]],
-    ],
+    // No `getTenant`: the guard test has no resolved context, so no tenant.view (the institution's
+    // name is read only for a holder of it).
+    expectedReads: [['getInstitutionUser', [INSTITUTION, USER]]],
   },
 };
 
@@ -212,9 +214,9 @@ describe('the institution user record: its own id', () => {
   });
 });
 
-// The platform user record has no institution id in its route: the platform organisation is the
-// server's own, so only the user id can be wrong (Ruling 4).
-describe('the platform user record', () => {
+// The user record has no institution id in its route: an account is read across institutions, so
+// only the user id can be wrong (Ruling 4).
+describe('the user record', () => {
   const render = (userId: string) => PlatformUserRecord({ params: Promise.resolve({ userId }) });
 
   it.each([
@@ -229,10 +231,10 @@ describe('the platform user record', () => {
   });
 
   it('reads an upper-case id in lower case, and in no other', async () => {
-    // Positive control for the cases above: a valid id does read, through the platform organisation.
+    // Positive control for the cases above: a valid id does read, through the global user read.
     await Promise.resolve(render(USER.toUpperCase())).catch(() => undefined);
 
-    expect(reads.getPlatformUser).toHaveBeenCalledWith(USER);
+    expect(reads.getGlobalUser).toHaveBeenCalledWith(USER);
     for (const [name, read] of Object.entries(reads)) {
       for (const call of read.mock.calls) {
         expect(JSON.stringify(call), name).not.toContain(USER.toUpperCase());

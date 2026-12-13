@@ -5,13 +5,21 @@ import { BackendApiError } from '@/auth/backend-api';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { explain } from '@/lib/api/explain-action-result';
-import { apiPost } from '@/lib/api/tenant-api';
+import { apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import {
   ACCOUNT_CHANGED,
   CONFIRM_USERNAME_MISMATCH,
+  DISPLAY_NAME_MAX,
+  DISPLAY_NAME_MIN,
+  DISPLAY_NAME_RANGE,
   OWN_ACCOUNT,
   OWN_ACCOUNT_CODE,
+  PHONE_E164,
+  PHONE_FORMAT,
+  PROFILE_EDIT_REFUSED,
+  PROFILE_UNCHANGED,
+  PROFILE_UNCHANGED_CODE,
 } from './account-rules';
 
 const idempotencyKey = z.uuid();
@@ -99,4 +107,54 @@ export async function deactivateAccount(
   formData: FormData,
 ): Promise<ActionResult> {
   return explainAccount(await transition('deactivate', deactivateInput, formData));
+}
+
+const profileInput = accountInput.extend({
+  displayName: z
+    .string()
+    .trim()
+    .min(DISPLAY_NAME_MIN, DISPLAY_NAME_RANGE)
+    .max(DISPLAY_NAME_MAX, DISPLAY_NAME_RANGE),
+  // Blank means "leave the phone": the platform can replace a phone but never clear it.
+  phone: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || PHONE_E164.test(value), PHONE_FORMAT),
+  // The values the dialog opened with: only a field that differs from its own is sent.
+  currentDisplayName: z.string(),
+  currentPhone: z.string(),
+});
+
+/** Edit profile (BG-17, `PATCH /platform/users/{id}`, `user.update` + `user.view`): an absent field
+ * stays as it is, so only what changed is sent. A blank phone is never sent (`null` is read as
+ * absent, so a phone can't be cleared), and a form saved unchanged sends nothing (an empty body is
+ * a 422). The platform answers 422 `invalid_operation` for a DEACTIVATED or ARCHIVED account, or
+ * when the body names no field. Your own account is editable. */
+export async function updateProfile(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(profileInput, formData, async (input) => {
+    const body = {
+      ...(input.displayName === input.currentDisplayName.trim()
+        ? {}
+        : { display_name: input.displayName }),
+      ...(input.phone === '' || input.phone === input.currentPhone
+        ? {}
+        : { phone_e164: input.phone }),
+    };
+    if (Object.keys(body).length === 0) {
+      throw new BackendApiError(422, { code: PROFILE_UNCHANGED_CODE });
+    }
+    await apiPatch(
+      `/api/v1/platform/users/${input.userId.toLowerCase()}`,
+      body,
+      input.idempotencyKey,
+    );
+  });
+  return explain(
+    explain(result, PROFILE_UNCHANGED_CODE, PROFILE_UNCHANGED),
+    'invalid_operation',
+    PROFILE_EDIT_REFUSED,
+  );
 }

@@ -22,7 +22,7 @@ const ESI = '17000000-0000-4000-8000-0000000000a7';
 const ME = '17000000-0000-4000-8000-0000000000ef'; // the signed-in platform administrator, not Esi
 const ORG = '55555555-5555-4555-8555-555555555555';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const ALL_CODES = ['user.view', 'user.suspend', 'user.activate', 'user.deactivate'];
+const ALL_CODES = ['user.view', 'tenant.view', 'user.suspend', 'user.activate', 'user.deactivate'];
 
 const { getCurrentContextProfile, getInstitutionUser, getTenant, redirect } = vi.hoisted(() => ({
   getCurrentContextProfile: vi.fn(),
@@ -66,6 +66,8 @@ const { default: InstitutionUserPage } = await import('./page');
 
 interface Setup {
   permissions?: string[];
+  /** The codes held tenant-wide (`/auth/me`'s TENANT scopes); default: every permission. */
+  tenantWide?: string[];
   /** The signed-in user's own id, as `/auth/me` reports it. */
   signedInAs?: string;
   userStatus?: string;
@@ -78,6 +80,7 @@ interface Setup {
 /** Programs every read the page makes. A test names only what it varies. */
 function setup({
   permissions = ALL_CODES,
+  tenantWide = permissions,
   signedInAs = ME,
   userStatus = 'ACTIVE',
   user,
@@ -85,7 +88,11 @@ function setup({
 }: Setup = {}) {
   getCurrentContextProfile.mockResolvedValue({
     kind: 'resolved',
-    profile: { permissions, user_id: signedInAs },
+    profile: {
+      permissions,
+      permission_scopes: tenantWide.map((code) => ({ code, scope: 'TENANT' })),
+      user_id: signedInAs,
+    },
     context: { organization: { id: ORG, name: 'Platform' }, branch: null },
   });
   if (user) getInstitutionUser.mockRejectedValue(user);
@@ -313,5 +320,43 @@ describe('InstitutionUserPage: what the holder can do', () => {
     expect(hidden('userId')).toBe(ESI);
     expect(hidden('contextOrganisationId')).toBe(ORG);
     expect(hidden('idempotencyKey')).toMatch(UUID);
+  });
+});
+
+describe('InstitutionUserPage: a holder of user.view without tenant.view', () => {
+  it('makes no institution read, and leads Back to the account, not the institution', async () => {
+    setup({ permissions: ['user.view', 'user.suspend'] });
+
+    await show();
+
+    expect(getTenant).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { level: 1, name: 'Esi Mensah' })).toBeInTheDocument();
+    expect(screen.getByText(FALLBACK_EYEBROW)).toBeVisible();
+    expect(screen.getByText('Membership in this institution', { selector: 'dt' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to account' })).toHaveAttribute(
+      'href',
+      `/platform-admin/users/${ESI}`,
+    );
+    expect(screen.queryByRole('link', { name: 'Back to users' })).toBeNull();
+  });
+
+  it('makes no institution read when tenant.view is held only through a branch', async () => {
+    setup({ permissions: ['user.view', 'tenant.view'], tenantWide: ['user.view'] });
+
+    await show();
+
+    expect(getTenant).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Back to account' })).toBeVisible();
+  });
+
+  it('links to the account from the record', async () => {
+    setup();
+
+    await show();
+
+    expect(screen.getByRole('link', { name: 'View account' })).toHaveAttribute(
+      'href',
+      `/platform-admin/users/${ESI}`,
+    );
   });
 });

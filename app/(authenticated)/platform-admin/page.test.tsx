@@ -101,6 +101,8 @@ function page(items: TenantSummary[], totalItems = items.length): Page<TenantSum
 
 interface Reads {
   permissions?: string[];
+  /** The codes held tenant-wide (`/auth/me`'s TENANT scopes); default: every permission. */
+  tenantWide?: string[];
   /** `status=ACTIVE`'s total; the platform organisation is never in it (BG-29). */
   active?: number | Error;
   suspended?: number | Error;
@@ -116,6 +118,7 @@ function settled<T>(value: T | Error): Promise<T> {
 /** Programs the profile and the five reads; an `Error` rejects its read. */
 function setup({
   permissions = ['tenant.view', 'user.view'],
+  tenantWide = permissions,
   active = 3,
   suspended = 0,
   pending = page([]),
@@ -124,7 +127,10 @@ function setup({
 }: Reads = {}) {
   getCurrentContextProfile.mockResolvedValue({
     kind: 'resolved',
-    profile: { permissions },
+    profile: {
+      permissions,
+      permission_scopes: tenantWide.map((code) => ({ code, scope: 'TENANT' })),
+    },
     context: {
       branch: null,
       module: { id: 'platform-administration', name: 'Platform Administration' },
@@ -377,5 +383,39 @@ describe('PlatformOverviewPage', () => {
         expect(redirect).toHaveBeenCalledWith(to);
       },
     );
+  });
+});
+
+describe('PlatformOverviewPage: the operators tile link', () => {
+  const FILTERED = `/platform-admin/users?userStatus=ACTIVE&organisationId=${PLATFORM}`;
+
+  it('opens the Users directory filtered to the platform organisation, with tenant.view', async () => {
+    setup({ operators: 2 });
+
+    await show();
+
+    expect(
+      tile('Platform operators').getByRole('link', { name: 'View platform operators' }),
+    ).toHaveAttribute('href', FILTERED);
+    expect(
+      tile('Platform operators').getByText('Active accounts with a platform membership'),
+    ).toBeInTheDocument();
+  });
+
+  it('has no link without tenant.view: the directory would drop the institution filter', async () => {
+    setup({ permissions: ['user.view'], operators: 2 });
+
+    await show();
+
+    expect(tile('Platform operators').getByText('2')).toBeInTheDocument();
+    expect(tile('Platform operators').queryByRole('link')).toBeNull();
+  });
+
+  it('has no link when tenant.view is held only through a branch', async () => {
+    setup({ tenantWide: ['user.view'] });
+
+    await show();
+
+    expect(tile('Platform operators').queryByRole('link')).toBeNull();
   });
 });
