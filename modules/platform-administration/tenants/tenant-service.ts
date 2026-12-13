@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { settingsPageSchema } from '@/modules/administration/settings/settings-contract';
 import { tenantDetailSchema, tenantPageSchema } from './tenant-contract';
 import { tenantListApiPath, type TenantListQuery } from './tenant-query';
 
@@ -35,4 +36,14 @@ export async function tenantCodeTaken(code: string, exceptTenantId?: string): Pr
   return matches.items.some(
     (tenant) => tenant.tenantCode.toLowerCase() === wanted && tenant.id.toLowerCase() !== except,
   );
+}
+
+/**
+ * An institution's platform-only settings (BG-12, #273): the platform lists only the keys marked
+ * platform-only, raw and never masked, with `is_default` true while unset. One page at the
+ * backend's maximum, since it is a bounded catalogue (a named exception in AGENTS.md).
+ */
+export async function listPlatformSettings(tenantId: string) {
+  const id = uuidSchema.parse(tenantId);
+  return await apiGet(`/api/v1/platform/tenants/${id}/settings?size=100`, settingsPageSchema);
 }

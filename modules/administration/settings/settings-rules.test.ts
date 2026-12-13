@@ -12,6 +12,9 @@ import {
   settingNote,
   settingValueLabel,
   switchChange,
+  resetTurnsOff,
+  resetWarning,
+  switchChecked,
 } from './settings-rules';
 
 function setting(key: string, overrides: Partial<TenantSetting> = {}): TenantSetting {
@@ -80,11 +83,12 @@ describe('settings rules', () => {
     ]);
   });
 
-  it('changes the time zone and the three switches, and nothing else', () => {
+  it('changes the time zone and the four switches, and nothing else', () => {
     expect(EDITABLE_KEYS).toEqual([
       'default_timezone',
       'require_maker_checker_for_user_invites',
       'require_maker_checker_for_branch_creation',
+      'require_maker_checker_for_period_close',
       'business_date_auto_advance_enabled',
     ]);
   });
@@ -226,5 +230,47 @@ describe('settings rules', () => {
       title: 'Turn off automatic business date advance?',
       reason: 'optional',
     });
+  });
+
+  // Platform #379/#416 (ADR 0048): the opposite polarity to the other two maker-checker switches.
+  it('reads the period-close switch as on only for the literal true', () => {
+    const closes = (value: string | null) =>
+      switchChecked({ key: 'require_maker_checker_for_period_close', value });
+    expect(closes('true')).toBe(true);
+    expect(closes('false')).toBe(false);
+    expect(closes(null)).toBe(false);
+    expect(closes('TRUE')).toBe(false);
+    // The other two are on unless the stored value is the literal false.
+    const invites = (value: string | null) =>
+      switchChecked({ key: 'require_maker_checker_for_user_invites', value });
+    expect(invites('true')).toBe(true);
+    expect(invites(null)).toBe(true);
+    expect(invites('false')).toBe(false);
+    expect(switchChecked({ key: 'business_date_auto_advance_enabled', value: null })).toBe(false);
+  });
+
+  it('asks for a reason to turn the period-close switch off, and not to turn it on', () => {
+    expect(switchChange('require_maker_checker_for_period_close', false)).toMatchObject({
+      title: 'Turn off second-person approval to close a fiscal period?',
+      reason: 'required',
+    });
+    expect(switchChange('require_maker_checker_for_period_close', true)).toMatchObject({
+      title: 'Turn on second-person approval to close a fiscal period?',
+      reason: 'optional',
+    });
+  });
+
+  // Reset restores the catalogue default, so a default-off maker-checker switch ends off.
+  it('treats Reset as turning a default-off maker-checker switch off, never the default-on ones', () => {
+    expect(resetTurnsOff('require_maker_checker_for_period_close')).toBe(true);
+    expect(resetTurnsOff('require_maker_checker_for_user_invites')).toBe(false);
+    expect(resetTurnsOff('require_maker_checker_for_branch_creation')).toBe(false);
+    // Default-off, but no control: automatic advance relaxes nothing.
+    expect(resetTurnsOff('business_date_auto_advance_enabled')).toBe(false);
+    expect(resetTurnsOff('default_timezone')).toBe(false);
+    expect(resetWarning('require_maker_checker_for_period_close')).toContain(
+      'Resetting turns this control off.',
+    );
+    expect(resetWarning('require_maker_checker_for_user_invites')).toBeNull();
   });
 });

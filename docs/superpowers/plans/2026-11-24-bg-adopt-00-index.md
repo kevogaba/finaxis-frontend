@@ -24,7 +24,7 @@ zod 4, React Hook Form, Vitest + RTL, Playwright + axe.
 **Spec:** [`docs/superpowers/specs/2026-11-24-backend-gap-adoption-design.md`](../specs/2026-11-24-backend-gap-adoption-design.md)
 · register [`docs/backend-gaps.md`](../../backend-gaps.md) · contract
 [`…-api-contract.md`](../specs/2026-09-25-admin-prototype-parity-api-contract.md) · platform
-`docs/api/foundation-api.md` @ `6a8ea28`.
+`docs/api/foundation-api.md` @ `5f7daa3`.
 
 ## Global Constraints
 
@@ -50,9 +50,9 @@ zod 4, React Hook Form, Vitest + RTL, Playwright + axe.
     retires a scan.
 - **Fake API**
   - It mirrors the platform at the commit the entry names (M4: `5f7daa3`, re-verified 2026-12-09;
-    route code identical to `6a8ea28`, the catalogue 88 codes not 86) exactly for every route an
-    entry touches, quirks
-    included, and never runs ahead of the entry.
+    route code identical to `6a8ea28`, the permission catalogue 88 codes not 86 and the settings
+    catalogue one key more) exactly for every route an entry touches, quirks included, and never
+    runs ahead of the entry.
   - Its files run under plain `node`: relative `.mts` imports, `import type`, erasable TypeScript
     only.
 - **Gates**
@@ -107,36 +107,36 @@ Trunk `main`. Branches use the `bg-adopt/NN-concern` prefix. Each entry is indep
 Plans marked JIT are written with superpowers:writing-plans just before the entry starts, from the
 spec's §8 entry. They are committed with that entry.
 
-| #   | Branch                           | Plan                           | Milestone |
-| --- | -------------------------------- | ------------------------------ | --------- |
-| 00  | `bg-adopt/00-docs`               | this index + the spec          | M0        |
-| 01  | `bg-adopt/01-branch-approve`     | JIT `2026-11-24-bg-adopt-01-…` | M1        |
-| 02  | `bg-adopt/02-platform-counts`    | JIT                            | M1        |
-| 03  | `bg-adopt/03-named-refusals`     | JIT                            | M1        |
-| 04  | `bg-adopt/04-view-pairs`         | JIT                            | M1        |
-| 05  | `bg-adopt/05-assign-self`        | JIT                            | M1        |
-| 06  | `bg-adopt/06-role-archive`       | JIT                            | M1        |
-| 07  | `bg-adopt/07-settings`           | JIT                            | M1        |
-| 08  | `bg-adopt/08-makers`             | JIT                            | M2        |
-| 09  | `bg-adopt/09-branch-context`     | JIT                            | M2        |
-| 10  | `bg-adopt/10-branch-requests`    | JIT                            | M2        |
-| 11  | `bg-adopt/11-branch-edit`        | JIT                            | M2        |
-| 12  | `bg-adopt/12-approval-remarks`   | JIT                            | M2        |
-| 13  | `bg-adopt/13-institution-return` | JIT                            | M2        |
-| 14  | `bg-adopt/14-pending-counts`     | JIT                            | M2        |
-| 15  | `bg-adopt/15-platform-checker`   | JIT                            | M2        |
-| 16  | `bg-adopt/16-member-reads`       | JIT                            | M3        |
-| 17  | `bg-adopt/17-invitation`         | JIT                            | M3        |
-| 18  | `bg-adopt/18-reinvite`           | JIT                            | M3        |
-| 19  | `bg-adopt/19-membership-edit`    | JIT                            | M3        |
-| 20  | `bg-adopt/20-count-columns`      | built, see Status              | M4        |
-| 21  | `bg-adopt/21-platform-users`     | built, see Status              | M4        |
-| 22  | `bg-adopt/22-platform-settings`  | drafted, see Status            | M4        |
-| 23  | `bg-adopt/23-audit-filters`      | drafted, see Status            | M5        |
-| 24  | `bg-adopt/24-audit-export`       | drafted, see Status            | M5        |
-| 25  | `bg-adopt/25-platform-audit`     | drafted, see Status            | M5        |
-| 26  | `bg-adopt/26-cob-readiness`      | drafted, see Status            | M5        |
-| 27  | `bg-adopt/27-tenant-search`      | drafted, see Status            | M5        |
+| #   | Branch                           | Plan                                | Milestone |
+| --- | -------------------------------- | ----------------------------------- | --------- |
+| 00  | `bg-adopt/00-docs`               | this index + the spec               | M0        |
+| 01  | `bg-adopt/01-branch-approve`     | JIT `2026-11-24-bg-adopt-01-…`      | M1        |
+| 02  | `bg-adopt/02-platform-counts`    | JIT                                 | M1        |
+| 03  | `bg-adopt/03-named-refusals`     | JIT                                 | M1        |
+| 04  | `bg-adopt/04-view-pairs`         | JIT                                 | M1        |
+| 05  | `bg-adopt/05-assign-self`        | JIT                                 | M1        |
+| 06  | `bg-adopt/06-role-archive`       | JIT                                 | M1        |
+| 07  | `bg-adopt/07-settings`           | JIT                                 | M1        |
+| 08  | `bg-adopt/08-makers`             | JIT                                 | M2        |
+| 09  | `bg-adopt/09-branch-context`     | JIT                                 | M2        |
+| 10  | `bg-adopt/10-branch-requests`    | JIT                                 | M2        |
+| 11  | `bg-adopt/11-branch-edit`        | JIT                                 | M2        |
+| 12  | `bg-adopt/12-approval-remarks`   | JIT                                 | M2        |
+| 13  | `bg-adopt/13-institution-return` | JIT                                 | M2        |
+| 14  | `bg-adopt/14-pending-counts`     | JIT                                 | M2        |
+| 15  | `bg-adopt/15-platform-checker`   | JIT                                 | M2        |
+| 16  | `bg-adopt/16-member-reads`       | JIT                                 | M3        |
+| 17  | `bg-adopt/17-invitation`         | JIT                                 | M3        |
+| 18  | `bg-adopt/18-reinvite`           | JIT                                 | M3        |
+| 19  | `bg-adopt/19-membership-edit`    | JIT                                 | M3        |
+| 20  | `bg-adopt/20-count-columns`      | built, see Status                   | M4        |
+| 21  | `bg-adopt/21-platform-users`     | built, see Status                   | M4        |
+| 22  | `bg-adopt/22-platform-settings`  | built, see Status                   | M4        |
+| 23  | `bg-adopt/23-audit-filters`      | carried, `2026-11-24-bg-adopt-23-…` | M5        |
+| 24  | `bg-adopt/24-audit-export`       | carried, `2026-11-24-bg-adopt-24-…` | M5        |
+| 25  | `bg-adopt/25-platform-audit`     | carried, `2026-11-24-bg-adopt-25-…` | M5        |
+| 26  | `bg-adopt/26-cob-readiness`      | carried, `2026-11-24-bg-adopt-26-…` | M5        |
+| 27  | `bg-adopt/27-tenant-search`      | carried, `2026-11-24-bg-adopt-27-…` | M5        |
 
 ## Execution protocol (every entry)
 
@@ -184,7 +184,8 @@ playwright.local.config.ts`.
 
 ## Status and handoff (2026-12-09)
 
-The owner resumed the adoption on 2026-12-09, starting M4. M5 follows.
+The owner resumed the adoption on 2026-12-09. **M4 is implemented** (entries 20 (#136), 21 (#137)
+and 22 (this PR), in review). M5 is next.
 
 ### Where the stack stands
 
@@ -192,33 +193,37 @@ The owner resumed the adoption on 2026-12-09, starting M4. M5 follows.
 | ------- | --------------------- | ------------------------------------- |
 | 00–09   | #105, #107–#114, #116 | M0, M1 and M2's first two, merged     |
 | 10–19   | #117–#126             | M2's rest and M3, merged              |
-| 20      | #136                  | M4, built from `main`                 |
-| 21      | #137                  | M4, stacked on 20                     |
-| 22      | —                     | M4, stacked on 21; plan drafted       |
-| 23–27   | —                     | M5 not started; plans drafted (below) |
+| 20      | #136                  | M4, implemented, built from `main`    |
+| 21      | #137                  | M4, implemented, stacked on 20        |
+| 22      | #138                  | M4, implemented, stacked on 21        |
+| 23–27   | —                     | M5 not started; plans carried (below) |
 
 - **Base:** `main` `d7e3df1`. Entries 00–19 are merged, one squash commit each.
 - **Merging:** entries 00–09 (#105, #107–#114, #116) merged into `main` `27656b0` and entries
   10–19 (#117–#126) into `d7e3df1`, both on 2026-11-29.
 - **Stack:** M4 is built from `main` and stacked 20 → 21 → 22. Each M4 PR carries its own plan;
-  entry 22 brings plans 23–27, so M5's drafts reach `main` with it.
+  entry 22 carries plans 23–27 over from #127, so M5's plans reach `main` with it.
 - **Platform:** re-verified at `5f7daa3` on 2026-12-09, 32 commits past `6a8ea28`. They are
   accounting changes plus three that reach the frontend: two new permissions, `fiscal_period.lock`
   (V41) and `accounting_draft.cancel` (V45), which entry 20 adopted (register item 15), and a third
   maker-checker switch, `require_maker_checker_for_period_close` (#416), which entry 22 adopts
   (register item 16). M4's route code is unchanged since `6a8ea28`. M5's plans predate audit and
   close-of-business changes in this range, so each is read against `5f7daa3` before it is built.
-- **#127:** the draft PR that carried these plans. It is closed once entries 20–22 are implemented.
+- **#127:** closed. Its plans now live in the M4 PRs (20, 21 and 22 each carry their own), and
+  plans 23–27 in entry 22's. Each M5 plan opens with a dated "Platform changes since drafting"
+  note listing what changed since `6a8ea28` that its entry must account for.
+- **Next:** M5 starts from `main`, once M4 merges.
 - **Register:** on `main`, after entry 19, the register reads 7 backend fixed · 2 partly fixed · 0
   open · 9 adopted · 17 closed (35). Entry 20 closes BG-15 (6 · 2 · 0 · 9 · 18).
-  Entry 21 closes BG-10 and adopts BG-17 (5 · 1 · 0 · 10 · 19).
+  Entry 21 closes BG-10 and adopts BG-17 (5 · 1 · 0 · 10 · 19). Entry 22 closes BG-12 and adopts
+  item 16 (4 · 1 · 0 · 10 · 20, from the table in `docs/backend-gaps.md`).
 
 ### The M4–M5 plans
 
-Plans for entries 20–27 were drafted on 2026-11-24 against platform `6a8ea28`, **before** M2–M3
-landed:
+Plans for entries 23–27 were drafted on 2026-11-24 against platform `6a8ea28`, **before** M2–M3
+landed (20–22 are built):
 
-- `2026-11-24-bg-adopt-20-count-columns.md` … `2026-11-24-bg-adopt-27-tenant-search.md`.
+- `2026-11-24-bg-adopt-23-audit-filters.md` … `2026-11-24-bg-adopt-27-tenant-search.md`.
 - Read each one against the code as it now stands, and record differences as "**As built:**", as
   entries 08–19 did.
 - The changes most likely to affect them:
@@ -239,16 +244,16 @@ landed:
 - **Re-invited members missing from counts.** A re-invited member whose account was never
   provisioned is left out of the pending counts (entry 18, "option C"). The platform's list and
   count reads carry no invitation. This is recorded under BG-28 "Still open".
-
-- **No PLATFORM-log rows in the fake.** The platform writes `user.update` and the account
-  lifecycle's `user_account.*` rows in its own organisation's log; the fake writes none, as
-  nothing reads them. Add them with the platform audit routes (entry 25).
+- **No PLATFORM-log rows in the fake.** The platform writes `user.update`, the account
+  lifecycle's `user_account.*` rows and a `DENIED` `settings.update` row (HIGH) when a platform
+  settings route targets the platform organisation itself, in its own organisation's log; the fake
+  writes none, as nothing reads them. Add them with the platform audit routes (entry 25).
 
 ### Resuming
 
 1. Fetch the latest `main` (protocol step 7).
 2. Bootstrap the container (protocol step 0).
-3. Start the next entry (M4: 21, from entry 20's branch).
+3. Start the next entry (M5: 23, from `main` once M4 has merged).
 4. Follow the protocol.
 
 **What helped during M2–M3:**
@@ -262,5 +267,5 @@ landed:
     entry before its final gates.
 - **An independent, git-only reviewer** per entry, given the platform paths to check. Fold its
   findings into the one commit before pushing.
-- **The PR number.** Fill it in place of the `#136` placeholder with one amend before the first
+- **The PR number.** Fill it in place of the `#PRNN` placeholder with one amend before the first
   push, when the next number is certain. Otherwise create the PR, then amend and push again.

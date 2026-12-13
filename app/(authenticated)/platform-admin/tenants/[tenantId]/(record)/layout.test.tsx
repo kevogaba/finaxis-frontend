@@ -106,6 +106,22 @@ describe('TenantRecordLayout: the tabs', () => {
   });
 });
 
+describe('TenantRecordLayout: the Settings tab', () => {
+  it('shows Settings last with tenant_setting.manage_platform, and hides it without', async () => {
+    await show(['tenant.view', 'tenant_setting.manage_platform']);
+    expect(tabNames()).toEqual(['Overview', 'Provisioning', 'Settings']);
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      `/platform-admin/tenants/${INSTITUTION}/settings`,
+    );
+  });
+
+  it('hides Settings from a holder of the tenant and user views alone', async () => {
+    await show(['tenant.view', 'branch.view', 'user.view']);
+    expect(tabNames()).not.toContain('Settings');
+  });
+});
+
 describe('TenantRecordLayout: the hero', () => {
   it('writes the subtitle as the tenant code, then the country as the Overview does', async () => {
     await show(['tenant.view']);

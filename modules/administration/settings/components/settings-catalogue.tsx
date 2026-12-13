@@ -17,6 +17,7 @@ import {
   settingActions,
   settingNote,
   settingValueLabel,
+  switchChecked,
 } from '../settings-rules';
 import { SettingActions, SettingSwitch } from './setting-actions';
 
@@ -43,7 +44,7 @@ interface SettingRowProps {
  * (I3): programmatically focusable, never in the tab order, so a successful Reset on a row without
  * Edit has somewhere to land focus instead of <body>.
  */
-function SettingRow({ label, note, value, actions }: SettingRowProps) {
+export function SettingRow({ label, note, value, actions }: SettingRowProps) {
   const labelId = useId();
   return (
     <Box
@@ -98,7 +99,7 @@ function CatalogueRow({
       <SettingSwitch
         settingKey={setting.key}
         label={label}
-        checked={setting.value === 'true'}
+        checked={switchChecked(setting)}
         edit={allowed.edit}
         blocked={allowed.blocked}
         contextOrganisationId={contextOrganisationId}

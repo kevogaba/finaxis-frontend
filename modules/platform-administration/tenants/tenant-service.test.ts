@@ -36,6 +36,17 @@ describe('tenant service', () => {
     expect(apiGet).toHaveBeenCalledTimes(1);
   });
 
+  it("reads an institution's platform-only settings at the backend maximum, by a validated id", async () => {
+    apiGet.mockResolvedValueOnce({ items: [], page: {} });
+    await service.listPlatformSettings(ACME);
+    expect(apiGet).toHaveBeenCalledWith(
+      `/api/v1/platform/tenants/${ACME}/settings?size=100`,
+      expect.anything(),
+    );
+    await expect(service.listPlatformSettings('../x')).rejects.toThrow();
+    expect(apiGet).toHaveBeenCalledTimes(1);
+  });
+
   it('finds a taken tenant code among up to 100 substring matches, ignoring case (BG-07)', async () => {
     apiGet.mockResolvedValueOnce({
       items: [

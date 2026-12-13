@@ -61,6 +61,7 @@ export const PLATFORM_ADMIN_PERMISSIONS = [
   'tenant.view',
   'branch.view',
   'user.view',
+  'tenant_setting.manage_platform',
 ];
 
 const jane: FakeUser = {
@@ -2399,6 +2400,9 @@ const BUILDERS = {
   'platform-tenants': platformTenantsScenario,
   'platform-tenants-no-amend': () =>
     withoutPermission(platformTenantsScenario(), 'tenant.update_draft'),
+  // bg-adopt 22: no `tenant_setting.manage_platform`, so the institution record has no Settings tab.
+  'platform-tenants-no-settings': () =>
+    withoutPermission(platformTenantsScenario(), 'tenant_setting.manage_platform'),
   // Umoja as a draft with no bootstrap record (a SQL-seeded tenant): the platform keeps no first
   // administrator for it, and its amend discards one (BG-14).
   'platform-tenants-no-administrator': () => {

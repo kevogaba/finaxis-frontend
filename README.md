@@ -204,7 +204,8 @@ app/
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
 │   │   │                          # filters, sortable headers), create wizard (new/), the record
 │   │   │                          # ([tenantId]/(record)/: hero lifecycle; Overview, Provisioning,
-│   │   │                          # Branches and Users tabs, with the platform checker's actions),
+│   │   │                          # Branches, Users and Settings tabs, with the platform checker's
+│   │   │                          # actions),
 │   │   │                          # amend ([tenantId]/amend/), and the
 │   │   │                          # branch record, branch draft and user record (branches/
 │   │   │                          # [branchId]/, branches/new/, users/[userId]/ under [tenantId]/)
@@ -589,12 +590,16 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   tenant's stored keys in one bounded read, and files them under the platform's own groups
   (General, Approvals, Business date, Audit) with its labels and descriptions; keys outside the
   catalogue stay in a collapsed "Other stored settings". A holder of `settings.update` (and its
-  view) tenant-wide edits the default time zone (an IANA zone) and flips the two maker-checker
+  view) tenant-wide edits the default time zone (an IANA zone) and flips the three maker-checker
   switches and automatic advance, each after a confirmation; turning a maker-checker switch off
   needs a reason, and turning automatic advance on also needs `business_date.advance`, so the
-  switch says so instead. Reset to default is offered once a value is stored (`is_default`).
-  Base currency (the institution's own currency) and audit retention (the platform's) are
-  read-only (`docs/backend-gaps.md` BG-04, BG-12).
+  switch says so instead. The third maker-checker switch, a second person to close a fiscal period
+  (platform #379, #416), has the opposite polarity: it starts Off and is on only for a stored
+  `true`. Reset to default is offered once a value is stored (`is_default`); for a switch whose
+  default is off (that one) Reset turns the control off, so it needs the same reason and says so.
+  Base currency (the institution's own currency) is read-only, and audit retention (the
+  platform's) is edited on the institution record's Settings tab in the platform workspace
+  (`docs/backend-gaps.md` BG-04, BG-12).
 - Users & access (`/admin/users`, `modules/administration/users/`) lists the tenant's users
   from `GET /tenant/users` (search, user status and membership status filters; newest first,
   no sort) and opens a record with the membership lifecycle (approve, reject and revoke,
@@ -697,7 +702,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     the list itself, but the count still subtracts it, so an unfiltered count reads one low
     (`docs/backend-gaps.md` BG-29). One check, `isInstitutionId` (a UUID that is not the
     platform organisation, in any letter case), guards the record and every route under it (its
-    four tabs, amend, and the branch and user records and the branch draft), and every Server
+    five tabs, amend, and the branch and user records and the branch draft), and every Server
     Action that takes an institution id.
   - The create is posted first, and only after a 500 does one lookup (one page of 100 matches)
     name a duplicate tenant code; the platform now answers a duplicate with 409 `conflict`, so the
@@ -709,8 +714,11 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   - Return for changes sends a pending request back to draft with a required reason, which its
     Overview shows until it is submitted again (BG-01). Amend opens pre-filled from the draft (the
     legal name, registration number and first administrator, which the Overview also shows) and
-    sends only what changed, plus an optional business date (BG-14). There are no Settings or
-    Audit tabs, though the platform now has both routes (BG-12, BG-06).
+    sends only what changed, plus an optional business date (BG-14). The record's Settings tab
+    (shown with `tenant_setting.manage_platform`) edits the institution's audit retention
+    (2555 to 36500 days, an optional reason; Reset to default while a value is stored), for an
+    ACTIVE institution only (BG-12). There is still no Audit tab, though the platform has the route
+    (BG-06; entry 25).
   - The toolbar search commits on Enter or blur, not as you type.
   - The record's Branches and Users tabs list an institution's branches and users; a branch record
     is read-only (its address shown, no edit, BG-13), and "Create branch draft" is offered for an

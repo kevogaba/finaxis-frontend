@@ -164,13 +164,18 @@ miscount things today.
     `settings.update`: when on, a fiscal period closes only through a close request a second person
     approves. Its polarity is the opposite of the other two switches: it is on only while the
     tenant stores the literal `true`, because it adds a control. Like them it is in the platform's
-    maker-checker keys, so a change takes the organisation lock and is audited `HIGH`. The Settings
-    page lists it under Approvals but offers no switch (it is not one of `EDITABLE_KEYS`). **To
-    adopt** in entry 22, which owns the settings components.
+    maker-checker keys, so a change takes the organisation lock and is audited `HIGH`. **Adopted**
+    (frontend #138): Settings shows it under Approvals as an editable switch (it is in
+    `EDITABLE_KEYS`) with its own polarity (`switchChecked`: on only for the literal `true`, so an
+    unset value reads Off with no Reset). Turning it off asks for a reason of 3 to 500 characters,
+    like the other two switches (the platform asks for none, so this is the frontend's own rule);
+    turning it on keeps the reason optional. A stored `true` also offers Reset to default, which
+    turns the control off (the default is `"false"`), so Reset asks for the same reason and its
+    dialog says it turns the control off; the action refuses a Reset without it. The e2e fake API's catalogue holds it, audited `HIGH`.
 
 ## Summary
 
-5 backend fixed · 1 partly fixed · 0 open · 10 adopted · 19 closed.
+4 backend fixed · 1 partly fixed · 0 open · 10 adopted · 20 closed.
 
 | ID    | Priority | Status        | Gap                                                                                                |
 | ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -185,7 +190,7 @@ miscount things today.
 | BG-09 | P1       | Adopted       | No `user_id` filters on branch assignments / memberships; thin list items                          |
 | BG-10 | P1       | Closed        | No global user directory or global user read                                                       |
 | BG-11 | P1       | Adopted       | Invitation state not exposed; no resend; provisioning can stick with no recovery                   |
-| BG-12 | P1       | Backend fixed | Tenant settings catalogue unenforced and missing metadata; platform-only key unmanageable          |
+| BG-12 | P1       | Closed        | Tenant settings catalogue unenforced and missing metadata; platform-only key unmanageable          |
 | BG-13 | P1       | Closed        | Branch address never returned; no branch update; opened/closed dates never set                     |
 | BG-14 | P1       | Closed        | Tenant legal name / registration number write-only; PATCH wipes them                               |
 | BG-15 | P1       | Closed        | No aggregate counts (role users/permissions, branch users, tenant branches/users)                  |
@@ -743,9 +748,9 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-12 — Settings catalogue unenforced and under-described · P1
 
-- **Status:** Backend fixed. Platform #164 (also #271, #272, #273, #276, #277, #278, #331), ADR 0032.
-  The tenant part is adopted (frontend #113); the platform Settings tab for retention is entry
-  22's.
+- **Status:** Closed (frontend #113 and #138). Platform #164 (also #271, #272, #273, #276, #277,
+  #278, #331), ADR 0032. The tenant part was adopted in frontend #113; the platform Settings tab for
+  retention in #138.
 - **Gap:** None of the six catalogue keys is read at runtime (`lifecycle/domain/TenantSettingCatalog.kt:25-159`):
   the maker-checker toggles are no-ops (maker-checker always applies), auto-advance doesn't exist,
   accounting reads the organisation's currency column, retention isn't enforced. The catalogue has no
@@ -783,7 +788,12 @@ the same bullets): the first is the gap as found, the second what the UI still d
   read-only flag, so read-only is decided by key. The list is sorted by key, not group, and the API's
   labels differ from the UI's ("Default time zone", "Require maker-checker for user invitations", …).
   Reading a maker-checker switch needs `settings.view`. `settings.operational` is never listed.
-- **To adopt:** add a platform Settings tab for retention (entry 22). Done in frontend #113:
+- **Adopted** (frontend #138): an institution record's Settings tab (shown with
+  `tenant_setting.manage_platform`) lists the platform-only settings
+  (`/platform/tenants/{id}/settings`): "Audit retention (days)" as its days or "Not set", Edit
+  (Days 2555 to 36500 and an optional reason) and Reset to default while a value is stored, both
+  only for an ACTIVE institution (a 409 otherwise). Both writes forward the dialog's minted
+  idempotency key. Done in frontend #113:
   Settings renders the API's labels, descriptions and groups (`groupSettings`, in the order
   General, Approvals, Business date, Audit) instead of `SETTING_GROUPS`; Reset is offered only when
   `is_default` is false; `base_currency` and `audit_retention_days` are read-only by key; and the

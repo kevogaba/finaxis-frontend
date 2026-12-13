@@ -116,6 +116,22 @@ describe('SettingActions', () => {
     ).toBeInTheDocument();
   });
 
+  it('requires a reason, and says the control is turned off, when Reset leaves it off', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <SettingActions
+        settingKey="require_maker_checker_for_period_close"
+        label="Require a second person to close a fiscal period"
+        value="true"
+        reset
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Reset to default' }));
+    const dialog = screen.getByRole('dialog', { name: /^Reset require a second person/ });
+    expect(dialog).toHaveTextContent('Resetting turns this control off.');
+    expect(within(dialog).getByRole('textbox', { name: 'Reason' })).toBeRequired();
+  });
+
   // I3: a successful Reset unmounts the Reset button and its dialog, so focus would fall to <body>.
   describe('focus after a successful reset', () => {
     it('lands on Edit when the row has one', async () => {
@@ -260,6 +276,38 @@ describe('SettingSwitch', () => {
       expect(updateSetting).toHaveBeenCalledTimes(3);
     });
     expect(sent(updateSetting, 2)?.get('idempotencyKey')).not.toBe(first);
+  });
+
+  it('turns period-close approval on with an optional reason, and off only with one', async () => {
+    const user = userEvent.setup();
+    const close = {
+      settingKey: 'require_maker_checker_for_period_close',
+      label: 'Require a second person to close a fiscal period',
+    } as const;
+    const { rerender } = renderWithProviders(
+      <SettingSwitch {...close} checked={false} edit blocked={null} />,
+    );
+    expect(screen.getByText('Off')).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: close.label }));
+    let dialog = screen.getByRole('dialog', {
+      name: 'Turn on second-person approval to close a fiscal period?',
+    });
+    expect(within(dialog).getByRole('textbox', { name: 'Reason (optional)' })).not.toBeRequired();
+    await user.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+    await waitFor(() => {
+      expect(updateSetting).toHaveBeenCalledTimes(1);
+    });
+    expect(sent(updateSetting)?.get('value')).toBe('true');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    rerender(<SettingSwitch {...close} checked edit blocked={null} />);
+    await user.click(screen.getByRole('switch', { name: close.label }));
+    dialog = screen.getByRole('dialog', {
+      name: 'Turn off second-person approval to close a fiscal period?',
+    });
+    expect(within(dialog).getByRole('textbox', { name: 'Reason' })).toBeRequired();
   });
 
   it('shows a switch it may not change disabled, with the reason when there is one', () => {

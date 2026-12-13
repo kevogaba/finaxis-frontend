@@ -14,6 +14,7 @@ const toggle = (page: Page, name: string) => page.getByRole('switch', { name });
 const toast = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
 
 const INVITES = 'Require maker-checker for user invitations';
+const CLOSE = 'Require a second person to close a fiscal period';
 const ADVANCE = 'Advance the business date automatically';
 // The app's copy, repeated here: Playwright can't resolve the app's `@/` imports.
 const ADVANCE_NEEDS_PERMISSION =
@@ -121,6 +122,69 @@ test.describe('settings', () => {
     await expect(on).toBeHidden();
     await expect(toggle(page, INVITES)).toBeChecked();
     await expect(row(page, INVITES)).toContainText('On');
+  });
+
+  // Platform #416: the opposite polarity, so it starts Off and turning it off needs a reason.
+  test('turns the period-close approval on, then off with a reason', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo);
+    await enter(page);
+
+    await expect(toggle(page, CLOSE)).not.toBeChecked();
+    await expect(row(page, CLOSE)).toContainText('Off');
+    await expect(row(page, CLOSE).getByRole('button', { name: 'Reset to default' })).toHaveCount(0);
+
+    await toggle(page, CLOSE).click();
+    const on = page.getByRole('dialog', {
+      name: 'Turn on second-person approval to close a fiscal period?',
+    });
+    await expect(on.getByRole('textbox', { name: 'Reason (optional)' })).toBeVisible();
+    await on.getByRole('button', { name: 'Turn on' }).click();
+    await expect(on).toBeHidden();
+    await expect(
+      toast(page, 'Second-person approval to close a fiscal period turned on'),
+    ).toBeVisible();
+    await expect(toggle(page, CLOSE)).toBeChecked();
+    await expect(row(page, CLOSE)).toContainText('On');
+
+    await toggle(page, CLOSE).click();
+    const off = page.getByRole('dialog', {
+      name: 'Turn off second-person approval to close a fiscal period?',
+    });
+    await expect(off.getByRole('textbox', { name: 'Reason' })).toHaveAttribute('required', '');
+    await off.getByRole('textbox', { name: 'Reason' }).fill('Closes are routine');
+    await off.getByRole('button', { name: 'Turn off' }).click();
+    await expect(off).toBeHidden();
+    await expect(toggle(page, CLOSE)).not.toBeChecked();
+  });
+
+  // Reset restores the default (off), so it is turning the control off: the same reason rule.
+  test('asks for a reason to reset period-close approval, which turns it off', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo);
+    await enter(page);
+
+    await toggle(page, CLOSE).click();
+    await page
+      .getByRole('dialog', { name: 'Turn on second-person approval to close a fiscal period?' })
+      .getByRole('button', { name: 'Turn on' })
+      .click();
+    await expect(toggle(page, CLOSE)).toBeChecked();
+
+    await row(page, CLOSE).getByRole('button', { name: 'Reset to default' }).click();
+    const reset = page.getByRole('dialog', { name: /^Reset require a second person/ });
+    await expect(reset).toContainText('Resetting turns this control off.');
+    const reason = reset.getByRole('textbox', { name: 'Reason' });
+    await expect(reason).toHaveAttribute('required', '');
+    await reason.fill('Back to the default');
+    await reset.getByRole('button', { name: 'Reset to default' }).click();
+    await expect(reset).toBeHidden();
+    await expect(toggle(page, CLOSE)).not.toBeChecked();
+    await expect(row(page, CLOSE).getByRole('button', { name: 'Reset to default' })).toHaveCount(0);
   });
 
   test('explains why automatic advance needs the advance permission', async ({

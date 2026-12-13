@@ -27,6 +27,7 @@ const reads = vi.hoisted(() => ({
   getInstitutionUser: vi.fn(),
   listPlatformUsers: vi.fn(),
   getGlobalUser: vi.fn(),
+  listPlatformSettings: vi.fn(),
 }));
 
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
@@ -47,6 +48,7 @@ vi.mock('@/auth/context-service', () => ({
 }));
 vi.mock('@/modules/platform-administration/tenants/tenant-service', () => ({
   getTenant: (...args: unknown[]) => reads.getTenant(...args) as unknown,
+  listPlatformSettings: (...args: unknown[]) => reads.listPlatformSettings(...args) as unknown,
 }));
 vi.mock('@/modules/platform-administration/branches/institution-branch-service', () => ({
   listInstitutionBranches: (...args: unknown[]) =>
@@ -80,6 +82,7 @@ const { default: BranchRecord } = await import('./tenants/[tenantId]/branches/[b
 const { default: BranchDraftPage } = await import('./tenants/[tenantId]/branches/new/page');
 const { default: UsersTab } = await import('./tenants/[tenantId]/(record)/users/page');
 const { default: InstitutionUserRecord } = await import('./tenants/[tenantId]/users/[userId]/page');
+const { default: SettingsTab } = await import('./tenants/[tenantId]/(record)/settings/page');
 const { default: PlatformUserRecord } = await import('./users/[userId]/page');
 
 type ReadName = keyof typeof reads;
@@ -122,6 +125,21 @@ const routes: Record<string, Route> = {
     expectedReads: [
       ['getTenant', [INSTITUTION]],
       ['listInstitutionUsers', [INSTITUTION, expect.objectContaining({ page: 0 })]],
+    ],
+  },
+  'the Settings tab': {
+    // The page reads nothing without `tenant_setting.manage_platform`, so the holder has it.
+    render: (tenantId) => {
+      reads.getCurrentContextProfile.mockResolvedValue({
+        kind: 'resolved',
+        profile: { user_id: 'u', permissions: ['tenant_setting.manage_platform'] },
+        context: { organization: { id: PLATFORM, name: 'Platform' } },
+      });
+      return SettingsTab({ params: Promise.resolve({ tenantId }) });
+    },
+    expectedReads: [
+      ['getTenant', [INSTITUTION]],
+      ['listPlatformSettings', [INSTITUTION]],
     ],
   },
   'the institution user record': {

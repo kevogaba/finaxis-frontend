@@ -1,4 +1,11 @@
-import { requireContext, requirePermission, requireTenantContext } from '../access.mts';
+import {
+  PLATFORM_ORGANISATION_ID,
+  requireAuthority,
+  requireContext,
+  requirePermission,
+  requirePlatformContext,
+  requireTenantContext,
+} from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
 import {
@@ -19,10 +26,14 @@ const BASE = '/api/v1/tenant/settings';
 const MASK = '***REDACTED***';
 const BASE_CURRENCY = 'base_currency';
 const AUTO_ADVANCE = 'business_date_auto_advance_enabled';
+/** Platform #379/#416 (ADR 0048): the opposite polarity, on only for a stored `true`. */
+const PERIOD_CLOSE = 'require_maker_checker_for_period_close';
+const PLATFORM_SETTING_PERMISSION = 'tenant_setting.manage_platform';
 /** TenantSettingCatalog.makerCheckerKeys: changing one is audited HIGH. */
 const MAKER_CHECKER = new Set([
   'require_maker_checker_for_user_invites',
   'require_maker_checker_for_branch_creation',
+  PERIOD_CLOSE,
 ]);
 /** TenantSettingCatalog.internalKeys: the platform's own rows, which reads treat as absent. */
 const INTERNAL = new Set(['settings.operational']);
@@ -36,7 +47,7 @@ interface Definition {
   group: string;
 }
 
-/** lifecycle/domain/TenantSettingCatalog.kt @ 6a8ea28, metadata verbatim. A Map, so `toString` is
+/** lifecycle/domain/TenantSettingCatalog.kt @ 5f7daa3, metadata verbatim. A Map, so `toString` is
  * never a key. */
 const CATALOGUE = new Map<string, Definition>([
   [
@@ -84,6 +95,18 @@ const CATALOGUE = new Map<string, Definition>([
       label: 'Require maker-checker for branch creation',
       description:
         'When on, the person who created a branch and anyone who amended it cannot approve it. Turning it off lets them; each such approval is audited as high severity. The platform checker is never relaxed.',
+      group: 'Approvals',
+    },
+  ],
+  [
+    PERIOD_CLOSE,
+    {
+      valueType: 'BOOLEAN',
+      platformAdminOnly: false,
+      defaultValue: 'false',
+      label: 'Require a second person to close a fiscal period',
+      description:
+        'When on, a fiscal period is closed only by approving a close request, and the person who asked cannot approve it. Off, a period may still be closed directly, unless a close request for it is waiting.',
       group: 'Approvals',
     },
   ],
@@ -153,11 +176,11 @@ function toWire(access: AccessContext, key: string, row: FakeTenantSetting | und
   };
 }
 
-/** MakerCheckerPolicy: segregation is on unless the tenant stored the literal `false`. */
+/** MakerCheckerPolicy: the two segregation switches are on unless the tenant stored the literal `false`. */
 export function makerCheckerRequired(
   state: RunState,
   organisationId: string,
-  key: string,
+  key: 'require_maker_checker_for_user_invites' | 'require_maker_checker_for_branch_creation',
 ): boolean {
   const row = state.tenantSettings.find(
     (candidate) => candidate.organisationId === organisationId && candidate.key === key,
@@ -190,13 +213,21 @@ function writable(access: AccessContext, key: string): Definition {
 const invalidValue = () =>
   problem(422, 'invalid_operation', 'The value is not valid for this setting.');
 
-/** TenantSettingCatalog.canonicalize for the keys a tenant may write (BOOLEAN and TIMEZONE). */
+/** TenantSettingCatalog.canonicalize for the keys a tenant (BOOLEAN, TIMEZONE) or the platform
+ * (INT) may write. */
 function canonical(definition: Definition, raw: string): string {
   const value = raw.trim();
   if (definition.valueType === 'BOOLEAN') {
     const lower = value.toLowerCase();
     if (lower !== 'true' && lower !== 'false') throw invalidValue();
     return lower;
+  }
+  if (definition.valueType === 'INT') {
+    // The retention floor and ceiling (2555-36500); the platform names them, so a 422 here too.
+    if (!/^\+?\d+$/.test(value) || Number(value) < 2555 || Number(value) > 36500) {
+      throw invalidValue();
+    }
+    return String(Number(value)); // toIntOrNull accepts a leading +
   }
   if (!isIanaZone(value)) throw invalidValue();
   return value;
@@ -209,8 +240,11 @@ function audit(
   before: string | null,
   after: string | null,
   reason: string | null,
+  // A platform write lands in the institution's log, with no branch (recordSettingsChange).
+  onTenant?: string,
 ): void {
   recordAuditEvent(context.state, access, {
+    ...(onTenant === undefined ? {} : { organisationId: onTenant, branchId: null }),
     entityType: 'ORGANISATION_SETTING',
     entityId: key,
     action: 'settings.update',
@@ -304,6 +338,156 @@ export const settingsRoutes: Route[] = [
         const row = rowOf(context, access, key);
         if (row) {
           audit(context, access, key, row.value, null, reason);
+          context.state.tenantSettings = context.state.tenantSettings.filter(
+            (candidate) => candidate !== row,
+          );
+        }
+        return null;
+      },
+      204,
+    );
+  }),
+];
+
+// ---- The platform's own routes (PlatformTenantSettingsController, #273) ----
+
+const PLATFORM_BASE = '/api/v1/platform/tenants/:tenant_id/settings';
+
+/** The class-level `@PreAuthorize` (the selected platform context's authorities, unnamed), then
+ * `requirePlatformAdministrator`'s named check, before anything about the tenant is read. */
+function platformAccess(context: RouteContext): AccessContext {
+  const access = requireContext(context);
+  requirePlatformContext(access);
+  requireAuthority(access, [PLATFORM_SETTING_PERMISSION]);
+  requirePermission(access, PLATFORM_SETTING_PERMISSION);
+  return access;
+}
+
+/** `requireNotPlatformOrganisation`, then the lookup: unknown → 404. */
+function settingsTenant(context: RouteContext) {
+  const id = context.params.tenant_id ?? '';
+  if (id === PLATFORM_ORGANISATION_ID) {
+    throw problem(
+      409,
+      'lifecycle.platform_organisation_protected',
+      'The platform organisation cannot be changed here.',
+    );
+  }
+  const tenant = context.state.organisations.find((candidate) => candidate.id === id);
+  if (!tenant) throw problem(404, 'resource_not_found', 'Tenant not found.');
+  return tenant;
+}
+
+/** `requireActive`: a tenant that is not ACTIVE is the generic 409. */
+function activeSettingsTenant(context: RouteContext) {
+  const tenant = settingsTenant(context);
+  if (tenant.status !== 'ACTIVE') throw problem(409, 'conflict', 'The tenant is not active.');
+  return tenant;
+}
+
+/** `TenantSettingCatalog.require`, then `authorize`: only a platform-only key is reachable here. */
+function platformKey(key: string): Definition {
+  const definition = CATALOGUE.get(key);
+  if (!definition) throw problem(422, 'invalid_operation', 'Unknown tenant setting key.');
+  if (!definition.platformAdminOnly) {
+    throw problem(
+      422,
+      'invalid_operation',
+      'Only platform-only settings can be managed on the platform route.',
+    );
+  }
+  return definition;
+}
+
+/** `listAsPlatform`/`getAsPlatform`: raw values, never masked; `is_default` is true when unset. */
+function platformWire(state: RunState, organisationId: string, key: string) {
+  const definition = platformKey(key);
+  const row = state.tenantSettings.find(
+    (candidate) => candidate.organisationId === organisationId && candidate.key === key,
+  );
+  const value = row?.value ?? definition.defaultValue;
+  return {
+    key,
+    value,
+    value_type: definition.valueType,
+    sensitive: false,
+    platform_admin_only: true,
+    is_default: row === undefined,
+    label: definition.label,
+    description: definition.description,
+    group: definition.group,
+  };
+}
+
+export const platformSettingsRoutes: Route[] = [
+  route('GET', PLATFORM_BASE, (context) => {
+    platformAccess(context);
+    // requireValidPage runs before the tenant is looked at.
+    pageOf([], context.query);
+    const tenant = settingsTenant(context);
+    const keys = [...CATALOGUE].filter(([, def]) => def.platformAdminOnly).map(([key]) => key);
+    const items = keys.sort().map((key) => platformWire(context.state, tenant.id, key));
+    sendJson(context.res, 200, pageOf(items, context.query));
+  }),
+
+  route('GET', `${PLATFORM_BASE}/:key`, (context) => {
+    platformAccess(context);
+    const tenant = settingsTenant(context);
+    sendJson(context.res, 200, platformWire(context.state, tenant.id, context.params.key ?? ''));
+  }),
+
+  route('PUT', `${PLATFORM_BASE}/:key`, async (context) => {
+    // The body binds and validates (400) before the class-level gate runs, as on the platform.
+    const body = objectBody(await readBody(context.req), ['value', 'reason']);
+    const raw = stringField(body, 'value', { required: true }) ?? '';
+    const reason = stringField(body, 'reason', { required: false });
+    if (raw.trim() === '') {
+      throw problem(400, 'validation_failed', 'Validation failed.', [
+        { field: 'value', code: 'NotBlank', message: 'must not be blank' },
+      ]);
+    }
+    const access = platformAccess(context);
+    const key = context.params.key ?? '';
+    const tenant = activeSettingsTenant(context);
+    const definition = platformKey(key);
+    const value = canonical(definition, raw);
+    sendIdempotent(context, body, () => {
+      const row = context.state.tenantSettings.find(
+        (candidate) => candidate.organisationId === tenant.id && candidate.key === key,
+      );
+      audit(context, access, key, row?.value ?? null, value, reason, tenant.id);
+      if (row) {
+        row.value = value;
+      } else {
+        context.state.tenantSettings.push({
+          organisationId: tenant.id,
+          key,
+          value,
+          valueType: definition.valueType,
+          sensitive: false,
+        });
+      }
+      return platformWire(context.state, tenant.id, key);
+    });
+  }),
+
+  route('DELETE', `${PLATFORM_BASE}/:key`, async (context) => {
+    const body = objectBody((await readBody(context.req)) ?? {}, ['reason']);
+    const reason = stringField(body, 'reason', { required: false });
+    const access = platformAccess(context);
+    const key = context.params.key ?? '';
+    const tenant = activeSettingsTenant(context);
+    platformKey(key);
+    sendIdempotent(
+      context,
+      body,
+      () => {
+        // 204 even when nothing was stored, with no audit row (TenantSettingsService.deactivate).
+        const row = context.state.tenantSettings.find(
+          (candidate) => candidate.organisationId === tenant.id && candidate.key === key,
+        );
+        if (row) {
+          audit(context, access, key, row.value, null, reason, tenant.id);
           context.state.tenantSettings = context.state.tenantSettings.filter(
             (candidate) => candidate !== row,
           );
