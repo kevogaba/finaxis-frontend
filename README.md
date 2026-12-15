@@ -67,9 +67,11 @@ run automatically (installed via `pnpm install`'s `prepare` script — no manual
 - **pre-commit**: lints and formats the staged files (`eslint --fix --max-warnings=0` +
   `prettier --write`; JSON, Markdown and CSS get Prettier only), then runs `pnpm check` (format,
   lint, typecheck and the unit tests) on the whole tree.
-- **pre-push**: `pnpm typecheck && pnpm verify`: `pnpm check`, the unit tests with coverage and
-  the production build, which needs the environment `config/env.server.ts` validates.
-  `pnpm test:e2e` is left to CI since it's slower.
+- **pre-push**: `pnpm build` only, the production build, which needs the environment
+  `config/env.server.ts` validates. The format, lint, typecheck and unit-test gates already ran at
+  commit, so push doesn't repeat them. Coverage thresholds (`pnpm test:coverage`) and
+  `pnpm test:e2e` are left to CI since they are slower; run `pnpm verify` for the full gate
+  locally.
 
 ESLint layers `typescript-eslint`'s `strictTypeChecked` + `stylisticTypeChecked` presets and
 `eslint-plugin-jsx-a11y`'s `strict` rules on top of `eslint-config-next` — all official preset
