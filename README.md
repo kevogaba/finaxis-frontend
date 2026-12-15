@@ -21,7 +21,7 @@ and shell flows described below.
 
 ## Prerequisites
 
-- Node.js `>=24.15.0` (see `.nvmrc` / `.node-version` — 24 is the current LTS line)
+- Node.js `>=26.15.0` (see `.nvmrc` / `.node-version` — 26 is the current LTS line)
 - pnpm `11.13.1` (pinned via `packageManager` in `package.json`; enable with `corepack enable`)
 
 ## Installation
@@ -64,12 +64,10 @@ Open [http://localhost:3000](http://localhost:3000) — the root route redirects
 [Husky](https://typicode.github.io/husky/) + [lint-staged](https://github.com/lint-staged/lint-staged)
 run automatically (installed via `pnpm install`'s `prepare` script — no manual setup needed):
 
-- **pre-commit**: lints and formats the staged files (`eslint --fix --max-warnings=0` +
-  `prettier --write`; JSON, Markdown and CSS get Prettier only), then runs `pnpm check` (format,
-  lint, typecheck and the unit tests) on the whole tree.
-- **pre-push**: `pnpm typecheck && pnpm verify`: `pnpm check`, the unit tests with coverage and
-  the production build, which needs the environment `config/env.server.ts` validates.
-  `pnpm test:e2e` is left to CI since it's slower.
+- **pre-commit**: `prettier --write` on the staged files, then `pnpm lint`, `pnpm typecheck` and
+  `pnpm test:run` on the whole tree: each check runs once. There is no pre-push hook. The
+  production build, the coverage thresholds and `pnpm test:e2e` are CI's job (they are slower);
+  run `pnpm verify` or `pnpm test:e2e` locally when you want them.
 
 ESLint layers `typescript-eslint`'s `strictTypeChecked` + `stylisticTypeChecked` presets and
 `eslint-plugin-jsx-a11y`'s `strict` rules on top of `eslint-config-next` — all official preset

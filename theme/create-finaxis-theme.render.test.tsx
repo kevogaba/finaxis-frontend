@@ -325,12 +325,10 @@ describe('focus ring (MUI focusVisible; deferred from layer 02)', () => {
     const hash = hashClassOf(getByRole('tab', { name: 'Overview' }));
     const css = allEmittedCss();
 
-    expect(effectiveDeclaration(css, hash, '', '--_focusVisible-offset')).toBe('-3');
-    // The old MuiButtonBase override re-declared a literal `outline-offset: 2px` after MUI's
-    // var-based offset, which re-outset the Tab ring — the effective value must be the calc.
-    expect(effectiveDeclaration(css, hash, '\\.Mui-focusVisible', 'outline-offset')).toMatch(
-      /^calc\(var\(--_focusVisible-offset/,
-    );
+    // MUI 9.6 resolves the inset directly (no `--_focusVisible-offset` var): at least 6px inward,
+    // so the Tabs scroller's overflow cannot clip the ring. A negative offset is the contract;
+    // the old MuiButtonBase override's literal `outline-offset: 2px` would re-outset it.
+    expect(effectiveDeclaration(css, hash, '\\.Mui-focusVisible', 'outline-offset')).toBe('-6px');
   });
 
   it('keeps an ordinary button ring outset, in the focus colour', () => {
@@ -338,7 +336,7 @@ describe('focus ring (MUI focusVisible; deferred from layer 02)', () => {
     const hash = hashClassOf(getByRole('button', { name: 'Save' }));
     const css = allEmittedCss();
 
-    expect(effectiveDeclaration(css, hash, '', '--_focusVisible-offset')).toBe('1');
+    expect(effectiveDeclaration(css, hash, '\\.Mui-focusVisible', 'outline-offset')).toBe('2px');
     expect(
       varName(effectiveDeclaration(css, hash, '\\.Mui-focusVisible', 'outline-color') ?? ''),
     ).toBe(varName(theme.vars.palette.focus));
@@ -377,9 +375,7 @@ describe('TablePagination rows-per-page select focus ring (layer 07b gate findin
     );
     // Same house ring as an ordinary button: outset (the `--_focusVisible-offset` default of 1),
     // not the inset Tab/rail variants.
-    expect(propertyValue(declarations, 'outline-offset')).toMatch(
-      /^calc\(var\(--_focusVisible-offset/,
-    );
+    expect(propertyValue(declarations, 'outline-offset')).toBe('2px');
   });
 });
 
@@ -401,9 +397,7 @@ describe('Typography focus-visible ring (gate finding V7: record-title focus fal
     expect(varName(effectiveDeclaration(css, hash, ':focus-visible', 'outline-color') ?? '')).toBe(
       varName(theme.vars.palette.focus),
     );
-    expect(effectiveDeclaration(css, hash, ':focus-visible', 'outline-offset')).toMatch(
-      /^calc\(var\(--_focusVisible-offset/,
-    );
+    expect(effectiveDeclaration(css, hash, ':focus-visible', 'outline-offset')).toBe('2px');
   });
 });
 
@@ -423,9 +417,7 @@ describe('Alert focus-visible ring (layer 11 gate observation 5: focused failure
     expect(varName(effectiveDeclaration(css, hash, ':focus-visible', 'outline-color') ?? '')).toBe(
       varName(theme.vars.palette.focus),
     );
-    expect(effectiveDeclaration(css, hash, ':focus-visible', 'outline-offset')).toMatch(
-      /^calc\(var\(--_focusVisible-offset/,
-    );
+    expect(effectiveDeclaration(css, hash, ':focus-visible', 'outline-offset')).toBe('2px');
     // The theme's own shape stays.
     expect(effectiveDeclaration(css, hash, '', 'border-radius')).toBe('8px');
   });

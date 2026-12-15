@@ -28,7 +28,7 @@ const baseInput = z.object({ idempotencyKey: z.uuid(), key: z.enum(EDITABLE_KEYS
 // Reset that leaves a maker-checker control off (a default-off switch) is turning it off: same rule.
 const resetInput = baseInput.refine(
   (input) => !resetTurnsOff(input.key) || (input.reason?.length ?? 0) >= 3,
-  { path: ['reason'], message: 'Give a reason of at least 3 characters.' },
+  { path: ['reason'], error: 'Give a reason of at least 3 characters.' },
 );
 const updateInput = baseInput
   .extend({
@@ -40,7 +40,7 @@ const updateInput = baseInput
       // The platform lowercases a boolean (TenantSettingCatalog), so `False` turns it off too.
       !(MAKER_CHECKER_KEYS.includes(input.key) && input.value.toLowerCase() === 'false') ||
       (input.reason?.length ?? 0) >= 3,
-    { path: ['reason'], message: 'Give a reason of at least 3 characters.' },
+    { path: ['reason'], error: 'Give a reason of at least 3 characters.' },
   );
 
 const settingPath = (key: string) => `/api/v1/tenant/settings/${encodeURIComponent(key)}`;

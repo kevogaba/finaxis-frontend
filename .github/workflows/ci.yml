@@ -71,6 +71,11 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The deploy image: `--pull` takes the newest node:26-alpine, so a Node release or a change to
+      # the base image (e.g. Corepack no longer bundled) fails here, not at deploy time.
+      - name: Build the Docker image
+        run: docker build --pull --build-arg KEYCLOAK_ISSUER="$KEYCLOAK_ISSUER" -t finaxis-frontend:ci .
+
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
 
