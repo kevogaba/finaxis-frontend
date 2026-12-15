@@ -5,7 +5,9 @@
 FROM node:26-alpine AS base
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
-RUN corepack enable
+# Official Node images dropped the bundled Corepack from Node 25, so install it; it then reads
+# `packageManager` in package.json to run the exact pnpm version.
+RUN npm install --global corepack && corepack enable
 # Next.js collects anonymous usage telemetry (https://nextjs.org/telemetry); disabled
 # for both the build (this stage/builder) and the running server (runner).
 ENV NEXT_TELEMETRY_DISABLED=1
