@@ -12,7 +12,7 @@ managed by [Coolify](https://coolify.io), building from the repo's `Dockerfile`.
   output doesn't include `public/` or `.next/static` on its own, so a `postbuild` script
   (`package.json`) copies both in after every build — the `Dockerfile`'s runner stage then just
   copies the already-self-contained `.next/standalone` in one step.
-- The `Dockerfile` is a three-stage build (`deps` → `builder` → `runner`) pinned to `node:24-alpine`
+- The `Dockerfile` is a three-stage build (`deps` → `builder` → `runner`) pinned to `node:26.15.0-alpine`
   to match `.nvmrc`/`.node-version`, using `corepack enable` so `pnpm@12.3.4` (the version pinned
   in `package.json`'s `packageManager` field) is what actually runs the install/build, not
   whatever `pnpm` the build host happens to have.

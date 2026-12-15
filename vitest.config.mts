@@ -25,6 +25,10 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     globals: true,
     css: true,
+    // Node 25+ ships an experimental Web Storage `localStorage` global that warns when read
+    // without --localstorage-file; vitest's jsdom environment reads it while copying globals.
+    // jsdom supplies the localStorage the tests use, so switch Node's own off in the workers.
+    execArgv: ['--no-experimental-webstorage'],
     // The first test in each MUI-heavy jsdom file pays MUI/Emotion cold-render cost, which goes
     // past vitest's 5 s default when every default worker is busy.
     testTimeout: 15000,
