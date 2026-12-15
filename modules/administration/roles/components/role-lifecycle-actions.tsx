@@ -201,6 +201,8 @@ export function RoleLifecycleActions({
               <Link
                 component={NextLink}
                 href={`/admin/roles/${roleId}/assignments`}
+                // A link inside a sentence must not rely on colour alone (WCAG 1.4.1, axe link-in-text-block).
+                underline="always"
                 // The layout keeps this component mounted across tabs: close as it navigates.
                 onClick={() => {
                   setArchiving(false);
