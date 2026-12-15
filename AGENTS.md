@@ -12,6 +12,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Run `pnpm check` after any implementation change; run `pnpm test:e2e` when the change touches
   rendered UI. Do not consider a change done until both are clean.
+  The git hooks do not run e2e: pre-commit runs `pnpm check` and pre-push only `pnpm build` (each
+  check runs at one stage, never twice), and CI is the e2e gate. So run `pnpm test:e2e` yourself
+  for UI changes before you push, and treat a red CI e2e run as a failed change.
 - Do not bypass TypeScript or ESLint errors (no `@ts-ignore`, `@ts-nocheck`, unsafe `any`, or
   disabling rules to silence a warning). Fix the underlying issue.
 - Do not add another UI/component framework (Chakra, Ant Design, shadcn/ui, styled-components,
