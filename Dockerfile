@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# Pinned to match .node-version/.nvmrc exactly, the same reproducibility standard
-# this repo already holds its other pinned versions to (e.g. better-auth, pnpm).
-FROM node:26.15.0-alpine AS base
+# Floats on the Node LTS major in .node-version/.nvmrc: a clean build (CI, `--pull`) picks up the
+# newest 26.x.y, so a Node patch release needs an image rebuild, not a code change.
+FROM node:26-alpine AS base
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 RUN corepack enable

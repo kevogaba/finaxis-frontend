@@ -25,10 +25,10 @@ describe('Node version pins', () => {
   const pkg = JSON.parse(read('package.json')) as { engines: { node: string } };
   const floor = /^>=(\d+\.\d+\.\d+)$/.exec(pkg.engines.node)?.[1];
 
-  it('pins the Dockerfile base image to .node-version', () => {
+  it("floats the Dockerfile base image on .node-version's major (latest LTS patch)", () => {
     const tags = [...read('Dockerfile').matchAll(/^FROM node:(\S+?)-alpine\b/gm)].map((m) => m[1]);
     expect(tags.length).toBeGreaterThan(0);
-    for (const tag of tags) expect(tag).toBe(pinned);
+    for (const tag of tags) expect(tag).toBe(String(parse(pinned)[0]));
   });
 
   it('keeps .node-version at or above the engines floor', () => {
