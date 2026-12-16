@@ -191,4 +191,96 @@ export const tenantReadRoutes: Route[] = [
     requirePermission(access, 'user.view');
     sendJson(context.res, 200, institutionUserPage(access, access.organisation.id, context.query));
   }),
+
+  // BG-19 (GlobalSearchController, platform #168/ADR 0039): `q` is checked before anything else (400
+  // for every caller), then one array per type the caller may view, at most 10 each; a type they
+  // can't view has no key, and viewing none of the four is a 403 naming `user.view`.
+  route('GET', '/api/v1/tenant/search', (context) => {
+    const access = requireContext(context);
+    requireTenantContext(access);
+    const raw = (context.query.get('q') ?? '').trim();
+    if (raw.length < 2 || raw.length > 64 || /[\u0000-\u001f\u007f]/.test(raw)) {
+      throw problem(400, 'invalid_parameter', 'One or more request parameters are invalid.', [
+        { field: 'q', code: 'invalid_parameter', message: 'must be 2 to 64 characters' },
+      ]);
+    }
+    const q = raw.toLowerCase();
+    const has = (code: string) => access.tenantPermissions.has(code);
+    const branches = branchVisibility(access, 'branch.view');
+    const mayBranches = branches === 'all' || branches.size > 0;
+    if (!has('user.view') && !mayBranches && !has('role.view') && !has('membership.view')) {
+      throw problem(403, 'forbidden', 'Missing permission: user.view.');
+    }
+    const { state } = access;
+    const members = state.memberships
+      .filter((row) => row.organisationId === access.organisation.id)
+      .flatMap((membership) => {
+        const user = state.users.find((candidate) => candidate.id === membership.userId);
+        return user &&
+          [user.username, user.email, user.displayName].some((text) =>
+            text.toLowerCase().includes(q),
+          )
+          ? [{ membership, user }]
+          : [];
+      });
+    sendJson(context.res, 200, {
+      ...(has('user.view')
+        ? {
+            users: members.slice(0, 10).map(({ user }) => ({
+              id: user.id,
+              label: user.displayName,
+              status: user.status,
+              email: user.email,
+            })),
+          }
+        : {}),
+      ...(mayBranches
+        ? {
+            branches: state.branches
+              .filter(
+                (branch) =>
+                  branch.organisationId === access.organisation.id &&
+                  canSee(branches, branch.id) &&
+                  (branches === 'all' || branch.status === 'ACTIVE') &&
+                  (branch.code.toLowerCase().includes(q) || branch.name.toLowerCase().includes(q)),
+              )
+              .slice(0, 10)
+              .map((branch) => ({
+                id: branch.id,
+                label: branch.name,
+                status: branch.status,
+                branch_code: branch.code,
+              })),
+          }
+        : {}),
+      ...(has('role.view')
+        ? {
+            roles: state.roles
+              .filter(
+                (role) =>
+                  role.organisationId === access.organisation.id &&
+                  role.status !== 'ARCHIVED' &&
+                  (role.code.toLowerCase().includes(q) || role.name.toLowerCase().includes(q)),
+              )
+              .slice(0, 10)
+              .map((role) => ({
+                id: role.id,
+                label: role.name,
+                status: role.status,
+                role_code: role.code,
+              })),
+          }
+        : {}),
+      ...(has('membership.view')
+        ? {
+            memberships: members.slice(0, 10).map(({ membership, user }) => ({
+              id: membership.id,
+              label: user.displayName,
+              status: membership.status,
+              membership_type: membership.type,
+            })),
+          }
+        : {}),
+    });
+  }),
 ];

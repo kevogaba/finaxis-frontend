@@ -4,9 +4,10 @@ import { Suspense, type ReactNode } from 'react';
 import { getAuthenticatedUser } from '@/auth/get-authenticated-user';
 import { getCurrentContextProfile, profileToFinaxisUser } from '@/auth/context-service';
 import { contextSelectionRedirectPath } from '@/auth/context-selection-redirect';
-import { canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
+import { can, canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { serverEnv } from '@/config/env.server';
 import { AppShell } from '@/components/shell/app-shell';
+import { GlobalSearch } from '@/components/shell/global-search';
 import { PlatformNotifications } from '@/components/shell/platform-notifications';
 import { TenantNotifications } from '@/components/shell/tenant-notifications';
 import {
@@ -55,6 +56,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
           </Suspense>
         ) : null
       }
+      search={{ administration: <GlobalSearch canOpenMembers={can(user, 'user.view')} /> }}
       notifications={{
         administration: <TenantNotifications />,
         'platform-administration': <PlatformNotifications />,
