@@ -211,6 +211,29 @@ describe('UserRecordLayout: the record', () => {
     },
   );
 
+  it('offers Roles & access at All branches to a view held only through a branch grant', async () => {
+    setup({
+      permissions: without('role_assignment.view'),
+      elsewhere: ['role_assignment.view'],
+    });
+
+    await show();
+
+    expect(tabNames()).toEqual(['Overview', 'Roles & access', 'Branch assignments', 'Audit']);
+  });
+
+  it('says so when the membership read that tells where provisioning stands fails', async () => {
+    setup({
+      membershipStatus: 'PENDING_APPROVAL',
+      userStatus: 'PROVISIONING_IDP',
+      invitation: new BackendApiError(500, {}),
+    });
+
+    await show();
+
+    expect(screen.getByRole('note')).toHaveTextContent(/couldn't be read, so Retry isn't offered/);
+  });
+
   it('names a user whose identity is still being provisioned in words, never "Provisioning idp"', async () => {
     // An invitation that couldn't be read: the account's own status is all that is known.
     setup({

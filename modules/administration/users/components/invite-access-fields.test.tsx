@@ -30,11 +30,19 @@ interface HarnessProps {
   values?: Partial<InviteValues>;
   rolesCapped?: boolean;
   branchesCapped?: boolean;
+  institutionWideRoles?: boolean;
+  roleBranchIds?: readonly string[];
 }
 
 /** The step inside its own form, validated as the wizard's Continue does. `Server` sets a list
  * refusal the way applyFieldErrors does for a server field error. */
-function Harness({ values = {}, rolesCapped = false, branchesCapped = false }: HarnessProps) {
+function Harness({
+  values = {},
+  rolesCapped = false,
+  branchesCapped = false,
+  institutionWideRoles = true,
+  roleBranchIds,
+}: HarnessProps) {
   const {
     control,
     trigger,
@@ -53,6 +61,8 @@ function Harness({ values = {}, rolesCapped = false, branchesCapped = false }: H
         branches={BRANCHES}
         rolesCapped={rolesCapped}
         branchesCapped={branchesCapped}
+        institutionWideRoles={institutionWideRoles}
+        roleBranchIds={roleBranchIds}
         branchListError={errors.branchAssignments}
         roleListError={errors.roleAssignments}
       />
@@ -83,6 +93,45 @@ async function choose(user: User, scope: HTMLElement, label: string, option: str
 
 const group = (name: string) => screen.getByRole('group', { name });
 const noteTexts = () => screen.getAllByRole('note').map((note) => note.textContent);
+
+describe('InviteAccessFields: assigning roles', () => {
+  const held = {
+    branchAssignments: [{ branchId: WESTLANDS, assignmentType: 'HOME' as const }],
+    roleAssignments: [{ roleId: '', scopeType: 'BRANCH' as const, branchId: '' }],
+  };
+
+  it('offers no institution-wide role without the grant tenant-wide, and says why', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(<Harness institutionWideRoles={false} values={held} />);
+
+    await user.click(within(group('Role 1')).getByRole('combobox', { name: 'Scope' }));
+    expect(
+      await screen.findByRole('option', { name: 'Institution (all branches)' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it("offers only the branches the caller may assign roles at, among the member's", async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(
+      <Harness
+        institutionWideRoles={false}
+        roleBranchIds={[HEAD_OFFICE]}
+        values={{
+          ...held,
+          branchAssignments: [
+            { branchId: WESTLANDS, assignmentType: 'HOME' },
+            { branchId: HEAD_OFFICE, assignmentType: 'OPERATE' },
+          ],
+        }}
+      />,
+    );
+
+    await user.click(within(group('Role 1')).getByRole('combobox', { name: 'Branch' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Head Office (HEAD_OFFICE)',
+    ]);
+  });
+});
 
 describe('InviteAccessFields', () => {
   it('starts with one branch row and one role row, branches first, then the primary branch', () => {
@@ -225,7 +274,7 @@ describe('InviteAccessFields', () => {
     renderWithProviders(<Harness values={{ membershipType: 'AUDITOR' }} />);
     expect(
       screen.getByText(
-        'Optional for auditors and system members. Assignment types are labels; roles grant permissions.',
+        'Optional for auditors. Assignment types are labels; roles grant permissions.',
       ),
     ).toBeInTheDocument();
 

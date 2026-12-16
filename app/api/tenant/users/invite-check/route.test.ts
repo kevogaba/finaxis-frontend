@@ -12,14 +12,19 @@ vi.mock('@/auth/require-authenticated-user', () => ({
 }));
 vi.mock('@/modules/administration/users/invite-service', () => ({ findMemberByEmail }));
 
-const { GET } = await import('./route');
+const { POST } = await import('./route');
 const { UnauthenticatedContextRequestError } = await import('@/auth/require-authenticated-user');
 const { BackendApiError } = await import('@/auth/backend-api');
 
-const check = (query: string) =>
-  GET(new Request(`http://localhost/api/tenant/users/invite-check${query}`));
+const check = (email: unknown) =>
+  POST(
+    new Request('http://localhost/api/tenant/users/invite-check', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  );
 
-describe('GET /api/tenant/users/invite-check', () => {
+describe('POST /api/tenant/users/invite-check', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     headersMock.mockResolvedValue(new Headers());
@@ -34,7 +39,7 @@ describe('GET /api/tenant/users/invite-check', () => {
       displayName: 'Hassan Ali',
       membershipStatus: 'REVOKED',
     });
-    const response = await check('?email=%20hassan.ali%40greenfield.example%20');
+    const response = await check(' hassan.ali@greenfield.example ');
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     // Only the status and the name: nothing else of the user's leaves the server.
@@ -54,7 +59,7 @@ describe('GET /api/tenant/users/invite-check', () => {
         displayName: 'Neema Wanjiku',
         membershipStatus,
       });
-      expect(await (await check('?email=neema%40greenfield.example')).json()).toEqual({
+      expect(await (await check('neema@greenfield.example')).json()).toEqual({
         member: { membershipStatus },
       });
     },
@@ -62,26 +67,27 @@ describe('GET /api/tenant/users/invite-check', () => {
 
   it('answers null when no member has it', async () => {
     findMemberByEmail.mockResolvedValueOnce(null);
-    expect(await (await check('?email=neema%40greenfield.example')).json()).toEqual({
+    expect(await (await check('neema@greenfield.example')).json()).toEqual({
       member: null,
     });
   });
 
   it.each([
-    ['?email='],
-    ['?email=%20%20'],
     [''],
-    [`?email=${'a'.repeat(243)}%40example.com`], // 255 characters: one over RFC 5321's limit
+    ['  '],
+    [undefined],
+    [42],
+    [`${'a'.repeat(243)}@example.com`], // 255 characters: one over RFC 5321's limit
     // A wildcard: `%` matches every user in the directory's search, so it is not an address.
-    ['?email=%25'],
-  ])('refuses %s without a read', async (query) => {
-    expect((await check(query)).status).toBe(400);
+    ['%'],
+  ])('refuses %j without a read', async (email) => {
+    expect((await check(email)).status).toBe(400);
     expect(findMemberByEmail).not.toHaveBeenCalled();
   });
 
   it('refuses without a server-side session, before any read', async () => {
     requireAuthenticatedUser.mockRejectedValueOnce(new UnauthenticatedContextRequestError());
-    expect((await check('?email=neema%40greenfield.example')).status).toBe(401);
+    expect((await check('neema@greenfield.example')).status).toBe(401);
     expect(findMemberByEmail).not.toHaveBeenCalled();
   });
 
@@ -89,22 +95,22 @@ describe('GET /api/tenant/users/invite-check', () => {
     findMemberByEmail.mockRejectedValueOnce(
       new BackendApiError(403, { code: 'invalid_active_tenant_context' }),
     );
-    expect((await check('?email=neema%40greenfield.example')).status).toBe(403);
+    expect((await check('neema@greenfield.example')).status).toBe(403);
   });
 
   it('checks an email of exactly 254 characters', async () => {
     findMemberByEmail.mockResolvedValueOnce(null);
-    expect((await check(`?email=${'a'.repeat(242)}%40example.com`)).status).toBe(200);
+    expect((await check(`${'a'.repeat(242)}@example.com`)).status).toBe(200);
   });
 
   it('maps a lost session to 401, a refusal to 403 and anything else to 502', async () => {
     findMemberByEmail.mockRejectedValueOnce(new BackendApiError(401));
-    expect((await check('?email=neema%40greenfield.example')).status).toBe(401);
+    expect((await check('neema@greenfield.example')).status).toBe(401);
     findMemberByEmail.mockRejectedValueOnce(new BackendApiError(403, { code: 'forbidden' }));
-    expect((await check('?email=neema%40greenfield.example')).status).toBe(403);
+    expect((await check('neema@greenfield.example')).status).toBe(403);
     findMemberByEmail.mockRejectedValueOnce(new Error('schema drift'));
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const failed = await check('?email=neema%40greenfield.example');
+    const failed = await check('neema@greenfield.example');
     expect(failed.status).toBe(502);
     // Never the error's own text.
     expect(JSON.stringify(await failed.json())).not.toContain('schema drift');

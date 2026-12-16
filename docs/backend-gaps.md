@@ -176,7 +176,7 @@ miscount things today.
 
 ## Summary
 
-0 backend fixed · 0 partly fixed · 0 open · 11 adopted · 24 closed.
+0 backend fixed · 0 partly fixed · 2 open · 11 adopted · 24 closed.
 
 | ID    | Priority | Status  | Gap                                                                                                |
 | ----- | -------- | ------- | -------------------------------------------------------------------------------------------------- |
@@ -215,6 +215,8 @@ miscount things today.
 | BG-33 | P2       | Closed  | Permission codes in /auth/me carry no scope                                                        |
 | BG-34 | P2       | Closed  | Role update accepts a blank name; an empty description clears it                                   |
 | BG-35 | P2       | Closed  | No documented self-lockout guard: a user may suspend, revoke or deactivate themselves              |
+| BG-36 | P2       | Open    | An invitation assigns roles without checking `user.assign_role`                                    |
+| BG-37 | P2       | Open    | An invitation accepts the reserved `SYSTEM` membership type                                        |
 
 ## Details
 
@@ -1513,3 +1515,40 @@ the same bullets): the first is the gap as found, the second what the UI still d
   codes, so a refusal the UI didn't predict (a stale page) isn't explained as a missing permission,
   and a self-revoke from the Branch assignments tab or a branch's Users tab warns as the Roles &
   access revoke does.
+
+### BG-36 — An invitation assigns roles without checking `user.assign_role` · P2
+
+- **Status:** **Open**. Found by the independent review of the Users area (frontend review fixes).
+- **Gap:** `POST /tenant/users` checks `user.invite` (with its views) tenant-wide and checks
+  `user.assign_branch` for each invited branch (`BranchProvisioningService.assignUser`), but
+  assigns each invited role through the store with no permission check
+  (`UserProvisioningService.createInvitationAssignments`). Assigning a role from the user record
+  needs `user.assign_role` and its view, tenant-wide for institution scope or at the branch for
+  branch scope. A custom role that holds only `user.invite` and `user.assign_branch` can therefore
+  invite someone straight into any ACTIVE role, `TENANT_ADMIN` included. A different administrator
+  still approves the membership (ADR 0028), which is the only brake.
+- **Frontend handling:** the wizard needs `user.assign_role` and `role_assignment.view` to open at
+  all, offers an institution-wide role only to a caller who holds the grant tenant-wide, and offers
+  a branch-scoped role only at a branch where they hold it. This is the frontend's rule, not the
+  platform's, so a direct API call is not stopped.
+- **Wanted from the platform:** check `user.assign_role` (and its view) for each invited role,
+  institution scope tenant-wide and branch scope at that branch, as `RoleManagementService` does,
+  and answer with the same named 403. The self-assignment rule (`user.assign_self`) has no case
+  here, because the invited user is new.
+- **To adopt:** when it lands, nothing changes in the wizard; add the 403's named code to the
+  invite refusal copy.
+
+### BG-37 — An invitation accepts the reserved `SYSTEM` membership type · P2
+
+- **Status:** **Open**. Found by the same review.
+- **Gap:** `SYSTEM` is reserved for the platform's own accounts: `ProfileUpdateService` refuses it
+  on a membership edit (422, `ASSIGNABLE_TYPES` is `STAFF`, `ADMIN`, `AUDITOR`). The invitation
+  path has no such refusal, so a `user.invite` holder can create a branch-exempt `SYSTEM` member,
+  who can then never be edited (the edit refuses the type, and the form offers only the editable
+  types).
+- **Frontend handling:** the wizard offers `STAFF`, `ADMIN` and `AUDITOR` only
+  (`EDITABLE_MEMBERSHIP_TYPES`); a direct API call is not stopped.
+- **Wanted from the platform:** refuse `SYSTEM` on `POST /tenant/users` with the same 422 the edit
+  gives.
+- **To adopt:** when it lands, name the refusal's code in the invite copy; the wizard's options
+  stay as they are.

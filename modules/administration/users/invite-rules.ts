@@ -3,7 +3,11 @@ import { canAll, canAllTenantWide, type PermissionHolder } from '@/auth/permissi
 import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { BRANCH_ASSIGNMENT_TYPES } from '@/modules/administration/branches/branch-contract';
-import { MEMBERSHIP_STATUSES, MEMBERSHIP_TYPES, type MembershipStatus } from './user-contract';
+import {
+  EDITABLE_MEMBERSHIP_TYPES,
+  MEMBERSHIP_STATUSES,
+  type MembershipStatus,
+} from './user-contract';
 import type { SelectOption } from './user-rules';
 
 /**
@@ -13,11 +17,12 @@ import type { SelectOption } from './user-rules';
 
 /** `POST /tenant/users` checks `user.invite` and the views it implies tenant-wide (ADR 0030,
  * BG-33), as does the email check's user directory, and assigns each invited branch through
- * `user.assign_branch` (with `branch_assignment.view`) at that branch; the pickers read the roles and
- * the branches. A holder without any of them gets no half-working wizard (Ruling 4). */
+ * `user.assign_branch` (with `branch_assignment.view`) at that branch. The platform does not check
+ * `user.assign_role` on this route (a platform gap, BG-36), so the wizard does: an invite needs a
+ * role, so one who may assign none gets no wizard. The pickers read the roles and the branches. A holder without any of them gets no half-working wizard (Ruling 4). */
 const INVITE_WRITE_CODES = withViews(['user.invite']);
 export const INVITE_CODES: readonly string[] = [
-  ...withViews(['user.invite', 'user.assign_branch']),
+  ...withViews(['user.invite', 'user.assign_branch', 'user.assign_role']),
   'role.view',
   'branch.view',
 ];
@@ -30,7 +35,7 @@ export const USERS_HREF = '/admin/users';
 export const INVITE_HREF = '/admin/users/new';
 export const userRecordHref = (userId: string) => `${USERS_HREF}/${userId}`;
 
-/** STAFF and ADMIN members need a branch assignment; AUDITOR and SYSTEM are branch-exempt
+/** STAFF and ADMIN members need a branch assignment; AUDITOR (and the platform's SYSTEM) are branch-exempt
  * (contract §F). */
 export function needsBranch(membershipType: string): boolean {
   return membershipType === 'STAFF' || membershipType === 'ADMIN';
@@ -41,10 +46,14 @@ export interface ChoiceOption {
   label: string;
 }
 
-export const MEMBERSHIP_TYPE_OPTIONS: readonly ChoiceOption[] = MEMBERSHIP_TYPES.map((value) => ({
-  value,
-  label: humanizeEnum(value),
-}));
+/** SYSTEM is reserved for the platform's own accounts: a member invited as one could never be edited
+ * (the platform refuses SYSTEM on an edit, 422), so the wizard offers the editable types only. */
+export const MEMBERSHIP_TYPE_OPTIONS: readonly ChoiceOption[] = EDITABLE_MEMBERSHIP_TYPES.map(
+  (value) => ({
+    value,
+    label: humanizeEnum(value),
+  }),
+);
 export const ASSIGNMENT_TYPE_OPTIONS: readonly ChoiceOption[] = BRANCH_ASSIGNMENT_TYPES.map(
   (value) => ({ value, label: humanizeEnum(value) }),
 );
@@ -89,7 +98,7 @@ export const BRANCHES_CAPPED = `Only the first ${OPTION_CEILING} active branches
 
 // The Access step's refusals (invite-schema.ts).
 export const CHOOSE_BRANCH = 'Choose a branch.';
-/** An unfinished branch row: the section is optional for auditors and system members, so the words
+/** An unfinished branch row: the section is optional for auditors, so the words
  * offer both ways out (Ruling 13). */
 export const CHOOSE_ROW_BRANCH = 'Choose a branch, or remove this row.';
 export const CHOOSE_ASSIGNMENT_TYPE = 'Choose an assignment type.';

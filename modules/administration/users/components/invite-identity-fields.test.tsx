@@ -60,11 +60,11 @@ describe('InviteIdentityFields', () => {
       "Optional. International format, e.g. +254712000140. It can't be viewed after the invitation is sent.",
     );
     expect(screen.getByRole('combobox', { name: 'Membership type' })).toHaveAccessibleDescription(
-      "Staff and admin members need a branch; auditors and system members don't.",
+      "Staff and admin members need a branch; auditors don't.",
     );
   });
 
-  it('offers the four membership types', async () => {
+  it('offers the membership types a member can be edited to (never SYSTEM)', async () => {
     const user = userEvent.setup({ delay: null });
     renderWithProviders(<Harness />);
 
@@ -73,7 +73,6 @@ describe('InviteIdentityFields', () => {
       'Staff',
       'Admin',
       'Auditor',
-      'System',
     ]);
   });
 
