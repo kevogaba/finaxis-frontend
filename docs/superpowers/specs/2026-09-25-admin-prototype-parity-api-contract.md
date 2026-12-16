@@ -418,8 +418,8 @@ revoke_pending, revoke_suspended, reinvite}` — and explicit actions: USER `use
 `membership.reactivate`; USER_ACCOUNT `user.first_login_activation`; MEMBERSHIP `membership.revoke`;
 BRANCH `branch.create_draft`, `branch.assign_user`, `branch.revoke_user`, `branch.withdraw` (6a8ea28); ORGANISATION
 `organisation.create_draft`, `organisation.amend_draft`, `organisation.deprovision_assignment_revoked`,
-`tenant.bootstrap_retry`; ROLE `role.{create, update, activate, deactivate, assign_permission,
-remove_permission}`; USER_ROLE_ASSIGNMENT `user.assign_role`, `user.revoke_role`,
+`tenant.bootstrap_retry`; ROLE `role.{create, update, activate, deactivate, archive, assign_permission,
+remove_permission}` (`role.archive` is the archive transition's own row, ADR 0035); USER_ROLE_ASSIGNMENT `user.assign_role`, `user.revoke_role`,
 `user.deactivation_assignment_revoked`; ORGANISATION_SETTING `settings.update`; BUSINESS_DATE
 `business_date.advance`, `cob.start`, `cob.complete`, `business_date.reopen`. Many operations write two
 rows (explicit + state machine).

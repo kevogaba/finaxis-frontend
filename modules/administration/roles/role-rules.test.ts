@@ -13,6 +13,8 @@ import {
   grantableOptions,
   groupByModule,
   HELD_ROLE,
+  heldRoleState,
+  treatAsHeld,
   isAssignmentRevocable,
   moduleLabel,
   neededByNames,
@@ -387,5 +389,29 @@ describe('the grant drawer and Remove (ADR 0030)', () => {
     expect(neededByNames('branch.view', new Set(['branch.create']), new Map())).toEqual([
       'branch.create',
     ]);
+  });
+});
+
+describe('whether the caller holds a role', () => {
+  const base = { inProfile: false, status: 'DISABLED', tenantWideView: true, read: false };
+
+  it('answers from the profile, then the assignment read for a DISABLED role', () => {
+    expect(heldRoleState({ ...base, inProfile: true })).toBe('held');
+    expect(heldRoleState({ ...base, status: 'ACTIVE' })).toBe('not-held');
+    expect(heldRoleState({ ...base, read: true })).toBe('held');
+    expect(heldRoleState(base)).toBe('not-held');
+  });
+
+  it('is unknown without a tenant-wide view or when the read failed or was not made', () => {
+    expect(heldRoleState({ ...base, tenantWideView: false })).toBe('unknown');
+    expect(heldRoleState({ ...base, read: null })).toBe('unknown');
+    expect(heldRoleState({ ...base, read: undefined })).toBe('unknown');
+  });
+
+  it('treats unknown as held only for a caller without user.assign_self', () => {
+    expect(treatAsHeld('held', wide(['user.assign_self', 'user.view']))).toBe(true);
+    expect(treatAsHeld('not-held', wide([]))).toBe(false);
+    expect(treatAsHeld('unknown', wide([]))).toBe(true);
+    expect(treatAsHeld('unknown', wide(['user.assign_self', 'user.view']))).toBe(false);
   });
 });

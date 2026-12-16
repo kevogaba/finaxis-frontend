@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ARCHIVED_ROLE_NOTE, HELD_ROLE } from '@/modules/administration/roles/role-rules';
+import {
+  ARCHIVED_ROLE_NOTE,
+  HELD_ROLE,
+  HELD_ROLE_UNKNOWN,
+} from '@/modules/administration/roles/role-rules';
 import { renderWithProviders } from '@/test/test-utils';
 
 const { countActiveRoleAssignments, getCurrentContextProfile, getRole, holdsRole } = vi.hoisted(
@@ -58,8 +62,8 @@ interface Setup {
   branchOnly?: string[];
   /** The ACTIVE roles `/auth/me` lists. */
   profileRoles?: string[];
-  /** What the role-assignment read answers. */
-  held?: boolean;
+  /** What the role-assignment read answers (null: it failed). */
+  held?: boolean | null;
 }
 
 function setup({
@@ -142,12 +146,41 @@ describe('RoleRecordLayout: a role you hold (#342)', () => {
     expect(screen.getByRole('button', { name: 'Deactivate' })).toBeEnabled();
   });
 
-  it('falls back to /auth/me without role_assignment.view', async () => {
+  it('cannot tell without role_assignment.view, so blocks Activate and says why', async () => {
     setup({ permissions: CODES.filter((code) => code !== 'role_assignment.view'), held: true });
 
     await show();
 
     expect(holdsRole).not.toHaveBeenCalled();
+    const activate = screen.getByRole('button', { name: 'Activate' });
+    expect(activate).toBeDisabled();
+    expect(activate).toHaveAccessibleDescription(HELD_ROLE_UNKNOWN);
+  });
+
+  it('cannot tell from a role_assignment.view held only at a branch, so blocks Activate', async () => {
+    setup({ held: false, branchOnly: ['role_assignment.view'] });
+
+    await show();
+
+    expect(holdsRole).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Activate' })).toBeDisabled();
+  });
+
+  it('blocks Activate when the read of your assignments fails', async () => {
+    setup({ held: null });
+
+    await show();
+
+    const activate = screen.getByRole('button', { name: 'Activate' });
+    expect(activate).toBeDisabled();
+    expect(activate).toHaveAccessibleDescription(HELD_ROLE_UNKNOWN);
+  });
+
+  it('leaves Activate on when it cannot tell but you hold user.assign_self (never refused)', async () => {
+    setup({ held: null, permissions: [...CODES, 'user.assign_self'] });
+
+    await show();
+
     expect(screen.getByRole('button', { name: 'Activate' })).toBeEnabled();
   });
 });

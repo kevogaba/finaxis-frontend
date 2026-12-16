@@ -306,7 +306,7 @@ describe('role actions', () => {
         code: 'validation_failed',
         requestId: 'req-2',
         formError:
-          'These permissions need their view permissions granted first. Refresh and try again.',
+          "The platform refused these permissions, most likely because their view permissions aren't granted yet. Refresh and try again.",
       });
     });
 

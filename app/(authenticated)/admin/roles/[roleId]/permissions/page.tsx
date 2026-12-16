@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import AddModeratorOutlined from '@mui/icons-material/AddModeratorOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { can, permissionHolder } from '@/auth/permissions';
+import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { BlockedButton } from '@/components/data-display/blocked-button';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
@@ -20,6 +20,10 @@ import {
   canRemovePermissions,
   grantableOptions,
   HELD_ROLE,
+  HELD_ROLE_UNKNOWN,
+  heldRoleState,
+  type HeldRole,
+  treatAsHeld,
   neededByNames,
 } from '@/modules/administration/roles/role-rules';
 import {
@@ -63,16 +67,25 @@ export default async function RolePermissionsPage({
   const contextOrganisationId = resolved?.context.organization.id;
   const offered = canGrantPermissions(record, holder, false);
   // Whether you hold it, as the layout reads it (#342; one cached read for a DISABLED role).
-  const heldByMe =
-    offered &&
-    profile !== undefined &&
-    (profile.roles.some((held) => held.id === record.id) ||
-      (record.status === 'DISABLED' &&
-        can(holder, 'role_assignment.view') &&
-        (await holdsRole(record.id, profile.user_id))));
-  const canGrant = catalogue !== null && canGrantPermissions(record, holder, heldByMe);
+  // An unreadable answer is not "no": the platform refuses a holder without `user.assign_self`.
+  const inProfile = profile?.roles.some((held) => held.id === record.id) ?? false;
+  const tenantWideView = canTenantWide(holder, 'role_assignment.view');
+  const held: HeldRole =
+    offered && profile !== undefined
+      ? heldRoleState({
+          inProfile,
+          status: record.status,
+          tenantWideView,
+          read:
+            !inProfile && record.status === 'DISABLED' && tenantWideView
+              ? await holdsRole(record.id, profile.user_id)
+              : undefined,
+        })
+      : 'not-held';
+  const gateHeld = treatAsHeld(held, holder);
+  const canGrant = catalogue !== null && canGrantPermissions(record, holder, gateHeld);
   // Offered to your codes but refused because you hold it: shown disabled with the reason.
-  const grantBlocked = offered && !canGrantPermissions(record, holder, heldByMe);
+  const grantBlocked = offered && !canGrantPermissions(record, holder, gateHeld);
   const canRemove = canRemovePermissions(record, holder);
   // One bounded read, only when the drawer or Remove is on offer (Ruling 6): Remove needs it to
   // know which views a granted mutation still needs.
@@ -100,7 +113,7 @@ export default async function RolePermissionsPage({
         ) : grantBlocked ? (
           <BlockedButton
             label="Grant permissions"
-            reason={HELD_ROLE}
+            reason={held === 'unknown' ? HELD_ROLE_UNKNOWN : HELD_ROLE}
             startIcon={<AddModeratorOutlined />}
           />
         ) : undefined
