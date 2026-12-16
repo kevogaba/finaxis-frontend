@@ -20,6 +20,8 @@ interface UserPickerProps {
   /** Left out of the matches: the signed-in user, where they can't add to their own access
    * (#342). */
   excludeUserId?: string;
+  /** The same-origin search route; the platform workspace reads the account directory. */
+  searchPath?: string;
 }
 
 class SearchFailed extends Error {
@@ -29,8 +31,12 @@ class SearchFailed extends Error {
   }
 }
 
-async function searchUsers(q: string, signal: AbortSignal): Promise<readonly TenantUserOption[]> {
-  const response = await fetch(`/api/tenant/users?${new URLSearchParams({ q }).toString()}`, {
+async function searchUsers(
+  path: string,
+  q: string,
+  signal: AbortSignal,
+): Promise<readonly TenantUserOption[]> {
+  const response = await fetch(`${path}?${new URLSearchParams({ q }).toString()}`, {
     signal,
   });
   if (!response.ok) throw new SearchFailed(response.status);
@@ -49,6 +55,7 @@ export function UserPicker({
   onChange,
   defaultValue,
   excludeUserId,
+  searchPath = '/api/tenant/users',
 }: UserPickerProps) {
   const [open, setOpen] = useState(false);
   // Autocomplete itself seeds its displayed input text from this same `value` prop at mount
@@ -66,7 +73,7 @@ export function UserPicker({
     const timer = setTimeout(() => {
       setLoading(true);
       setFailure(null);
-      searchUsers(input.trim(), controller.signal)
+      searchUsers(searchPath, input.trim(), controller.signal)
         .then((items) => {
           setOptions(items.filter((item) => item.id !== excludeUserId));
           setFailure(null);
@@ -90,7 +97,7 @@ export function UserPicker({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [input, open, excludeUserId]);
+  }, [input, open, excludeUserId, searchPath]);
 
   return (
     <>

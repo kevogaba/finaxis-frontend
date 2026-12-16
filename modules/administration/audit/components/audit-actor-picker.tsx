@@ -8,6 +8,8 @@ import { UserPicker } from '@/modules/administration/users/components/user-picke
 interface AuditActorPickerProps {
   /** The actor filter now applied. When it changes the search starts over, empty. */
   actorId?: string;
+  /** The user search route (the platform workspace passes `/api/platform/users`). */
+  searchPath?: string;
 }
 
 /** Spec §10.1: the actor filter by user search (the first 10 matches). Choosing a user filters by
@@ -19,7 +21,7 @@ interface AuditActorPickerProps {
  * changed any other way (Back, a chip removed), or after the user moved on, never takes it. The
  * request names the actor it was made for, so a pick whose navigation never landed (superseded)
  * can't take focus for a later, unrelated change. */
-export function AuditActorPicker({ actorId }: AuditActorPickerProps) {
+export function AuditActorPicker({ actorId, searchPath }: AuditActorPickerProps) {
   const navigate = useListNavigation();
   const box = useRef<HTMLDivElement>(null);
   // The actor this picker's own choice asked for; consumed by the next change of the applied filter.
@@ -44,6 +46,7 @@ export function AuditActorPicker({ actorId }: AuditActorPickerProps) {
         key={`${actorId ?? 'none'}:${resets}`}
         name="actorSearch"
         label="Actor"
+        searchPath={searchPath}
         onChange={(chosen) => {
           if (!chosen) return;
           refocusFor.current = chosen.id;

@@ -63,6 +63,7 @@ export const PLATFORM_ADMIN_PERMISSIONS = [
   'tenant.view',
   'branch.view',
   'user.view',
+  'audit.view',
   'tenant_setting.manage_platform',
 ];
 
@@ -1588,6 +1589,56 @@ function platformRecordsScenario(): RunState {
       },
       tenantRoleAssignment(ids.esiTenantRoleAssignment, IDS.acme, ids.esi, ids.acmeAdminRole),
     ],
+    // BG-06: Acme's own log (written by platform actions on it) and the PLATFORM organisation's.
+    auditEvents: [
+      ...state.auditEvents,
+      ...(
+        [
+          ['01', '07', 'branch.update', 'BRANCH', ids.acmeMombasaRoad, 'SUCCESS', 'INFO'],
+          ['02', '08', 'settings.update', 'ORGANISATION_SETTING', null, 'SUCCESS', 'HIGH'],
+          ['03', '09', 'api.access_denied', 'API_ROUTE', null, 'DENIED', 'HIGH'],
+        ] as const
+      ).map(([n, minute, action, entityType, entityId, outcome, severity]): FakeAuditEvent => ({
+        id: `a6000000-0000-4000-8000-0000000000${n}`,
+        organisationId: IDS.acme,
+        occurredAt: `2026-11-10T08:${minute}:00Z`,
+        actorUserId: IDS.jane,
+        actorType: 'USER',
+        branchId: entityType === 'BRANCH' ? ids.acmeMombasaRoad : null,
+        entityType,
+        entityId,
+        action,
+        outcome,
+        severity,
+        reason: action === 'settings.update' ? 'Raised retention' : null,
+        beforeJson: null,
+        afterJson: null,
+        metadataJson: '{}',
+      })),
+      ...(
+        [
+          ['11', '10', 'user.update', 'USER', 'SUCCESS', 'INFO', 'Edited profile'],
+          ['12', '20', 'user_account.suspend', 'USER_ACCOUNT', 'SUCCESS', 'HIGH', 'Left the SACCO'],
+        ] as const
+      ).map(([n, minute, action, entityType, outcome, severity, reason]): FakeAuditEvent => ({
+        id: `a6000000-0000-4000-8000-0000000000${n}`,
+        organisationId: IDS.platformOrganisation,
+        occurredAt: `2026-11-11T09:${minute}:00Z`,
+        actorUserId: IDS.jane,
+        subjectUserId: ids.peter,
+        actorType: 'USER',
+        branchId: null,
+        entityType,
+        entityId: ids.peter,
+        action,
+        outcome,
+        severity,
+        reason,
+        beforeJson: null,
+        afterJson: null,
+        metadataJson: '{"changedFields":"display_name"}',
+      })),
+    ],
   };
 }
 
@@ -2535,6 +2586,7 @@ const BUILDERS = {
   // cases. Only the platform role loses them: Jane keeps branch.create at Acme, so a refused
   // platform branch draft there proves the platform gate, not BG-18.
   'platform-records': platformRecordsScenario,
+  'platform-records-no-audit': () => withoutPermission(platformRecordsScenario(), 'audit.view'),
   // bg-adopt 20: no `user.view` in the platform organisation, so the institution list's Active
   // members count is withheld (null) while Active branches still shows.
   'platform-records-no-user-view': () => withoutPermission(platformRecordsScenario(), 'user.view'),

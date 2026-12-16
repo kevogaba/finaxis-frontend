@@ -21,10 +21,13 @@ interface AuditFiltersProps {
   actorSearch?: boolean;
   /** The applied actor filter: the search starts over, empty, each time it changes. */
   actorId?: string;
+  /** The Actor search's route; defaults to the tenant's. */
+  actorSearchPath?: string;
   /** The zone the table/drawer render times in — passed through so the From/To fields can show a
    * helper naming the browser's own zone when it differs (entry stays in local time). */
   timeZone: string;
-  /** The institution's branches (name order, one page's worth) for the Branch acted on select. */
+  /** The institution's branches (name order, one page's worth) for the Branch acted on select;
+   * left out, the select is not offered (the platform's own log has no branches). */
   branchOptions?: readonly { value: string; label: string }[];
   /** The institution has more branches than the select lists. */
   branchOptionsTruncated?: boolean;
@@ -41,8 +44,9 @@ export function AuditFilters({
   action,
   actorSearch = false,
   actorId,
+  actorSearchPath,
   timeZone,
-  branchOptions = [],
+  branchOptions,
   branchOptionsTruncated = false,
   searchError = null,
 }: AuditFiltersProps) {
@@ -95,13 +99,17 @@ export function AuditFilters({
           allLabel: 'Any severity',
           options: AUDIT_SEVERITIES,
         },
-        {
-          kind: 'select',
-          name: 'branchId',
-          label: 'Branch acted on',
-          allLabel: 'All branches',
-          options: branchOptions,
-        },
+        ...(branchOptions
+          ? [
+              {
+                kind: 'select' as const,
+                name: 'branchId',
+                label: 'Branch acted on',
+                allLabel: 'All branches',
+                options: branchOptions,
+              },
+            ]
+          : []),
         {
           kind: 'select',
           name: 'actorType',
@@ -115,8 +123,8 @@ export function AuditFilters({
         { kind: 'datetime', name: 'occurredTo', label: 'To', endOfMinute: true },
       ]}
     >
-      {actorSearch && <AuditActorPicker actorId={actorId} />}
-      {branchOptionsTruncated && (
+      {actorSearch && <AuditActorPicker actorId={actorId} searchPath={actorSearchPath} />}
+      {branchOptions && branchOptionsTruncated && (
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
           Branch acted on lists the first {branchOptions.length} branches by name.
         </Typography>

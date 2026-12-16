@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditDetailSchema, auditPageSchema } from './audit-contract';
+import { auditDetailSchema, auditPageSchema, platformAuditDetailSchema } from './audit-contract';
 
 const page = {
   number: 0,
@@ -79,5 +79,43 @@ describe('audit contract', () => {
   it('rejects a summary with a missing field (schema drift)', () => {
     const { action: _omit, ...broken } = summary;
     expect(auditPageSchema.safeParse({ items: [broken], page }).success).toBe(false);
+  });
+});
+
+describe('platform audit detail (BG-06)', () => {
+  const base = {
+    id: 'e1',
+    organisation_id: 'o1',
+    occurred_at: '2026-09-07T07:28:00Z',
+    actor_user_id: 'u1',
+    subject_user_id: 'u2',
+    actor_type: 'USER',
+    branch_id: null,
+    event_type: 'user.update',
+    entity_type: 'USER',
+    entity_id: 'u2',
+    action: 'user.update',
+    outcome: 'SUCCESS',
+    severity: 'INFO',
+    ip_address: null,
+    user_agent: null,
+    correlation_id: null,
+    request_id: 'r1',
+    before_json: null,
+    after_json: null,
+    metadata_json: null,
+    reason: null,
+  };
+
+  it('parses a row whose metadata and identity subject are absent', () => {
+    expect(platformAuditDetailSchema.parse(base)).toMatchObject({
+      action: 'user.update',
+      subjectUserId: 'u2',
+      metadataJson: null,
+    });
+  });
+
+  it('is refused by the tenant detail schema, which requires metadata_json', () => {
+    expect(auditDetailSchema.safeParse(base).success).toBe(false);
   });
 });
