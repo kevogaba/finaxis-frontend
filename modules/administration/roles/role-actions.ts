@@ -1,11 +1,11 @@
 'use server';
 
-import { createHash } from 'node:crypto';
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requiredViews } from '@/auth/permission-views';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
+import { derivedKey } from '@/lib/api/derived-key';
 import { explain } from '@/lib/api/explain-action-result';
 import { apiDelete, apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { UUID_PATTERN, uuidSchema } from '@/lib/api/wire';
@@ -145,22 +145,6 @@ const grantInput = z.object({
     ),
 });
 
-/**
- * One stable key per code, derived from the key the drawer minted when it opened: a retry
- * replays every write that already landed (AGENTS.md, Ruling 5). Canonical lowercase hex with
- * version 4 and variant 8: the backend refuses a non-canonical key (400 INVALID_IDEMPOTENCY_KEY).
- */
-function grantKey(formKey: string, code: string): string {
-  const hex = createHash('sha256').update(`${formKey}:${code}`).digest('hex');
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `4${hex.slice(13, 16)}`,
-    `8${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join('-');
-}
-
 /** The platform's composition 400 (ADR 0030), told apart from the form's own `validation_failed`
  * by having reached the backend. */
 const COMPOSITION_GRANT =
@@ -186,7 +170,7 @@ export async function grantPermissions(
       await apiPost(
         `/api/v1/tenant/roles/${input.roleId}/permissions`,
         { permission_code: code },
-        grantKey(input.idempotencyKey, code),
+        derivedKey(input.idempotencyKey, code),
       );
       progress.granted += 1;
     }

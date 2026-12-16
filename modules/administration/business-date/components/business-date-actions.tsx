@@ -11,6 +11,7 @@ import { nextBusinessDateIso } from '@/lib/business-date';
 import {
   advanceBusinessDate,
   completeCloseOfBusiness,
+  openNextBusinessDate,
   reopenBusinessDate,
   startCloseOfBusiness,
 } from '../business-date-actions';
@@ -54,6 +55,18 @@ const COPY: Record<
     success: 'Close of business completed',
     action: completeCloseOfBusiness,
   },
+  'business_date.open_next': {
+    label: 'Open next business date',
+    title: 'Open the next business date',
+    // The history will show a Reopened row and an Advanced row: say so, so a routine end of day
+    // isn't mistaken for a correction.
+    description: (currentDate: string) =>
+      `${formatBusinessDate(currentDate, 'long')} is closed. This reopens it and moves the ` +
+      `business date forward in one step, so the history records a reopen and an advance. ` +
+      `The date can never move back.`,
+    success: 'Next business date opened',
+    action: openNextBusinessDate,
+  },
   'business_date.reopen': {
     label: 'Reopen',
     title: 'Reopen the business date?',
@@ -66,6 +79,9 @@ const COPY: Record<
 interface BusinessDateActionsProps {
   actions: readonly BusinessDateAction[];
   currentDate: string;
+  /** The failing blocking readiness checks, when there are any: the Start close of business dialog
+   * warns of them and its confirm reads "Start anyway" (Q6). */
+  startWarning?: string | null;
   /** I2: the organisation the page rendered for; forwarded to `ReasonDialog` as a hidden field. */
   contextOrganisationId?: string;
 }
@@ -73,6 +89,7 @@ interface BusinessDateActionsProps {
 export function BusinessDateActions({
   actions,
   currentDate,
+  startWarning = null,
   contextOrganisationId,
 }: BusinessDateActionsProps) {
   const notify = useToast();
@@ -103,6 +120,12 @@ export function BusinessDateActions({
     previousActionKey.current = actionKey;
   }, [actionKey]);
 
+  // Open next business date reopens first, so a partial failure refreshes the page onto an OPEN
+  // date whose action set no longer lists it. The dialog being used stays mounted (with its error,
+  // date, reason and key) until it closes, so the same-key retry the message promises is possible.
+  const dialogActions =
+    openAction && !actions.includes(openAction) ? [...actions, openAction] : actions;
+
   return (
     <>
       {actions.map((id, index) => (
@@ -119,7 +142,7 @@ export function BusinessDateActions({
           {COPY[id].label}
         </Button>
       ))}
-      {actions.map((id) => {
+      {dialogActions.map((id) => {
         const copy = COPY[id];
         const description =
           typeof copy.description === 'function' ? copy.description(currentDate) : copy.description;
@@ -129,7 +152,8 @@ export function BusinessDateActions({
             open={openAction === id}
             title={copy.title}
             description={description}
-            confirmLabel={copy.label}
+            confirmLabel={id === 'cob.start' && startWarning ? 'Start anyway' : copy.label}
+            notice={id === 'cob.start' && startWarning ? startWarning : undefined}
             reason="optional"
             action={copy.action}
             contextOrganisationId={contextOrganisationId}
@@ -141,7 +165,7 @@ export function BusinessDateActions({
               notify(copy.success, 'success');
             }}
             fields={
-              id === 'business_date.advance'
+              id === 'business_date.advance' || id === 'business_date.open_next'
                 ? (fieldErrors) => (
                     <TextField
                       name="newBusinessDate"
@@ -153,6 +177,7 @@ export function BusinessDateActions({
                         fieldErrors.newBusinessDate ??
                         `Must be after ${formatBusinessDate(currentDate, 'short')}.`
                       }
+                      defaultValue={id === 'business_date.open_next' ? minDate : undefined}
                       slotProps={{ htmlInput: { min: minDate } }}
                     />
                   )

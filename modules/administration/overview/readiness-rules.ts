@@ -10,7 +10,14 @@ import {
   USER_APPROVAL_CODES,
   USER_QUEUE_HREF,
 } from '@/modules/administration/approvals/approval-rules';
-import type { BusinessDateStatus } from '@/modules/administration/business-date/business-date-contract';
+import type {
+  BusinessDateStatus,
+  CobReadiness,
+} from '@/modules/administration/business-date/business-date-contract';
+import {
+  failingBlockingChecks,
+  readinessLabel,
+} from '@/modules/administration/business-date/readiness-rules';
 import { USERS_HREF } from '@/modules/administration/users/invite-rules';
 
 /**
@@ -168,13 +175,26 @@ export function onboardingItem(counts: Settled<UserApprovalCounts>): ReadinessCh
 /** Status OPEN (spec §10.8). The date renders from its `dd-MM-yyyy` value, with no zone shift. */
 export function businessDateItem(
   current: Settled<{ date: string; status: BusinessDateStatus }>,
+  cob: Settled<CobReadiness> = null,
 ): ReadinessCheck {
   if (current === null) return item('businessDate', 'unknown', NOT_PERMITTED);
   if (!current.ok) return item('businessDate', 'failed', readFailed(current.problem));
   const day = formatBusinessDate(current.value.date, 'short');
   switch (current.value.status) {
-    case 'OPEN':
+    case 'OPEN': {
+      // A `cob.start` holder also reads the platform's checks (BG-21): a failing blocking check
+      // means close of business isn't ready, whatever the date's own status. A failed or absent
+      // read changes nothing, so the item never claims more or less than the status proved.
+      const failing = cob?.ok ? failingBlockingChecks(cob.value) : [];
+      if (failing.length > 0) {
+        return item(
+          'businessDate',
+          'attention',
+          `Open for ${day}. Not ready for close of business: ${failing.map(readinessLabel).join('; ')}.`,
+        );
+      }
       return item('businessDate', 'ready', `Open for ${day}.`);
+    }
     case 'CLOSING':
       return item('businessDate', 'attention', `Close of business is in progress for ${day}.`);
     case 'CLOSED':
@@ -236,6 +256,8 @@ export interface ReadinessReads {
   activeMembers: Settled<number>;
   userApprovals: Settled<UserApprovalCounts>;
   businessDate: Settled<{ date: string; status: BusinessDateStatus }>;
+  /** The close-of-business readiness, read only for a `cob.start` holder (otherwise `null`). */
+  cobReadiness?: Settled<CobReadiness>;
 }
 
 export interface ReadinessView {
@@ -257,7 +279,7 @@ export function operationalReadiness(
     branchesItem(reads.activeBranches, reads.pendingBranches),
     peopleItem(reads.activeMembers),
     onboardingItem(reads.userApprovals),
-    businessDateItem(reads.businessDate),
+    businessDateItem(reads.businessDate, reads.cobReadiness ?? null),
   ];
   const items = checks.map((check): ReadinessItem => {
     const { href, label, codes, tenantWide = [] } = READINESS_LINKS[check.id];

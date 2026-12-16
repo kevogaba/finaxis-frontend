@@ -43,6 +43,9 @@ type ReasonFormProps = ReasonField & {
   title: string;
   description: string;
   confirmLabel: string;
+  /** A warning shown under the description (e.g. the checks that fail before close of business),
+   * as plain text so it can come from a Server Component. */
+  notice?: string;
   action: FormAction;
   onClose: () => void;
   onSuccess: () => void;
@@ -100,6 +103,7 @@ function ReasonForm({
   title,
   description,
   confirmLabel,
+  notice,
   reason,
   reasonLabel = reason === 'required' ? 'Reason' : 'Reason (optional)',
   reasonHelperText,
@@ -180,6 +184,7 @@ function ReasonForm({
       <DialogTitle>{title}</DialogTitle>
       <DialogContent sx={{ display: 'grid', gap: 3 }}>
         <DialogContentText id={descriptionId}>{description}</DialogContentText>
+        {notice && <Alert severity="warning">{notice}</Alert>}
         {/* Hidden while a retry is pending (as ConfirmDialog), so a stale failure never sits on
             screen beside the success that follows it. */}
         {failure && !pending && (

@@ -39,3 +39,38 @@ const historyEntrySchema = z
 export type BusinessDateHistoryEntry = z.output<typeof historyEntrySchema>;
 
 export const businessDateHistoryPageSchema = pageSchema(historyEntrySchema);
+
+export const READINESS_SEVERITIES = ['BLOCKING', 'ADVISORY'] as const;
+export const READINESS_RESULTS = ['PASS', 'FAIL', 'WARN'] as const;
+
+/**
+ * `GET /tenant/business-date/cob/readiness` (platform #168, ADR 0038): advice only, a snapshot the
+ * platform's start and complete do not consult. `detail` is backend prose and is dropped here: a
+ * check is explained by its `code` (readiness-rules.ts). `count` is absent on the lifecycle checks
+ * and on `next_business_date_period_open`, so it is nullable, never zero.
+ */
+const cobReadinessCheckSchema = z
+  .object({
+    code: z.string(),
+    severity: z.enum(READINESS_SEVERITIES),
+    status: z.enum(READINESS_RESULTS),
+    count: z.number().int().nonnegative().nullish(),
+  })
+  .transform((check) => ({ ...check, count: check.count ?? null }));
+
+export const cobReadinessSchema = z
+  .object({
+    business_date: businessDateSchema,
+    status: z.enum(BUSINESS_DATE_STATUSES),
+    ready: z.boolean(),
+    checks: z.array(cobReadinessCheckSchema),
+  })
+  .transform((value) => ({
+    date: value.business_date,
+    status: value.status,
+    ready: value.ready,
+    checks: value.checks,
+  }));
+
+export type CobReadiness = z.output<typeof cobReadinessSchema>;
+export type CobReadinessCheck = CobReadiness['checks'][number];

@@ -54,6 +54,75 @@ function takeLock(state: RunState): void {
   }
 }
 
+interface Check {
+  code: string;
+  severity: 'BLOCKING' | 'ADVISORY';
+  status: 'PASS' | 'FAIL' | 'WARN';
+  detail: string;
+  count?: number;
+}
+
+/** The platform's seven checks in its order (`CobReadiness`), `detail` included though the UI
+ * never shows it, and `count` only on the three accounting-fed checks (omitted otherwise). */
+function readinessChecks(record: FakeBusinessDate): Check[] {
+  const input = record.readiness;
+  const open = record.status === 'OPEN';
+  const pending = input?.pendingJournals ?? 0;
+  const drafts = input?.draftJournals ?? 0;
+  const breaks = input?.reconciliationBreaks ?? 0;
+  const tolerance = input?.toleranceMatches ?? 0;
+  return [
+    {
+      code: 'business_date_open',
+      severity: 'BLOCKING',
+      status: open ? 'PASS' : 'FAIL',
+      detail: `The business date is ${record.status}.`,
+    },
+    {
+      code: 'organisation_active',
+      severity: 'BLOCKING',
+      status: 'PASS',
+      detail: 'The organisation is ACTIVE.',
+    },
+    {
+      code: 'manual_journals_pending_approval',
+      severity: 'BLOCKING',
+      status: pending > 0 ? 'FAIL' : 'PASS',
+      detail: `${pending} manual journal(s) await approval.`,
+      count: pending,
+    },
+    {
+      code: 'manual_journals_draft',
+      severity: 'ADVISORY',
+      status: drafts > 0 ? 'WARN' : 'PASS',
+      detail: `${drafts} draft manual journal(s).`,
+      count: drafts,
+    },
+    {
+      code: 'reconciliation_breaks',
+      severity: 'ADVISORY',
+      status: breaks > 0 ? 'WARN' : 'PASS',
+      detail: `${breaks} control account(s) with a break.`,
+      count: breaks,
+    },
+    {
+      code: 'reconciliation_tolerance_matches',
+      severity: 'ADVISORY',
+      status: tolerance > 0 ? 'WARN' : 'PASS',
+      detail: `${tolerance} reconciliation(s) passed on a tolerance.`,
+      count: tolerance,
+    },
+    {
+      code: 'next_business_date_period_open',
+      severity: 'BLOCKING',
+      status: input?.nextPeriodBlocked ? 'FAIL' : 'PASS',
+      detail: input?.nextPeriodBlocked
+        ? 'No fiscal period covers the next business date.'
+        : "Accounting is not in use; the next business date's period is not checked.",
+    },
+  ];
+}
+
 const toWire = (record: FakeBusinessDate) => ({
   organisation_id: record.organisationId,
   current_business_date: record.date,
@@ -109,6 +178,21 @@ export const businessDateRoutes: Route[] = [
   route('GET', BASE, (context) => {
     const access = viewer(context);
     sendJson(context.res, 200, toWire(currentFor(context.state, access)));
+  }),
+
+  // `cob.start` plus the `business_date.view` it implies, tenant-wide (BG-33); advice only, so the
+  // transitions below never consult it.
+  route('GET', `${BASE}/cob/readiness`, (context) => {
+    const access = viewer(context);
+    requirePermission(access, 'cob.start');
+    const record = currentFor(context.state, access);
+    const checks = readinessChecks(record);
+    sendJson(context.res, 200, {
+      business_date: record.date,
+      status: record.status,
+      ready: !checks.some((check) => check.severity === 'BLOCKING' && check.status === 'FAIL'),
+      checks,
+    });
   }),
 
   route('GET', `${BASE}/history`, (context) => {

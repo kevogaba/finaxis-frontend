@@ -175,7 +175,7 @@ miscount things today.
 
 ## Summary
 
-4 backend fixed · 1 partly fixed · 0 open · 10 adopted · 20 closed.
+3 backend fixed · 1 partly fixed · 0 open · 10 adopted · 21 closed.
 
 | ID    | Priority | Status        | Gap                                                                                                |
 | ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -199,7 +199,7 @@ miscount things today.
 | BG-18 | P1       | Closed        | Platform administrators can't create tenant branches without tenant membership                     |
 | BG-19 | P2       | Backend fixed | No global search endpoint                                                                          |
 | BG-20 | P2       | Partly fixed  | No export endpoints                                                                                |
-| BG-21 | P2       | Backend fixed | No close-of-business readiness checks exposed                                                      |
+| BG-21 | P2       | Closed        | No close-of-business readiness checks exposed                                                      |
 | BG-22 | P2       | Adopted       | No notifications endpoint                                                                          |
 | BG-23 | P2       | Closed        | Context discovery inconsistencies (`total_items` overcount, duplicate branch IDs)                  |
 | BG-24 | P2       | Closed        | Bootstrap status can flip COMPLETED → FAILED from unrelated invitee failures                       |
@@ -1052,7 +1052,7 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-21 — No close-of-business readiness · P2
 
-- **Status:** Backend fixed. Platform #168 (ADR 0038).
+- **Status:** Closed (frontend: bg-adopt 26). Platform #168 (ADR 0038), #362, #363.
 - **Gap:** the prototype's COB readiness checks (unbalanced tellers, pending closures, audit stream,
   exports, jobs, posting window) have no API; close-of-business is optional and unchecked.
 - **Frontend handling:** the administration overview's Operational readiness is not one: five fixed
@@ -1061,12 +1061,25 @@ the same bullets): the first is the gap as found, the second what the UI still d
   `{business_date, status, ready, checks: [{code, severity, status, detail, count}]}` with five
   checks: `business_date_open`, `organisation_active` and `manual_journals_pending_approval`
   (BLOCKING), and `manual_journals_draft` and `reconciliation_breaks` (ADVISORY). `ready` is false
-  while a BLOCKING check fails, and the scheduled auto-advance holds on it.
+  while a BLOCKING check fails, and the scheduled auto-advance holds on it. Since platform #362 and
+  #363 there are seven: `reconciliation_tolerance_matches` (ADVISORY) and
+  `next_business_date_period_open` (BLOCKING, no `count`, three causes that differ only in `detail`).
 - **Still open:** it is advice only: starting and completing close of business don't consult it
   (ADR 0038). No checks exist for tellers, pending closures, the audit stream, exports, jobs or the
   posting window, because the platform has no signal for them yet.
-- **To adopt:** show it on the Business date page before Start close of business, and use it in
-  Operational readiness for holders of `cob.start`.
+- **Adopted:** the Business date page shows the checks to `cob.start` holders while the date is
+  OPEN (`readiness-card.tsx`), each labelled by its `code` and never by `detail`
+  (`readiness-rules.ts`; the one failure code of the next-period check reads as all three causes). A
+  failing blocking check puts a warning in the Start close of business dialog, whose confirm then
+  reads "Start anyway" (Q6). Operational readiness's Business date item reads the checks for
+  `cob.start` holders.
+- **Frontend-only addition, and a platform follow-up:** the platform has no act that opens the next
+  date from a CLOSED one (`advance` needs OPEN, `reopen` returns the same date). The UI offers "Open
+  next business date" on a CLOSED date to a holder of both `business_date.reopen` and
+  `business_date.advance`: it reopens, then advances to the date chosen (default the day after),
+  with keys derived from one dialog key (`openNextBusinessDate`). The two writes aren't atomic (a
+  failed advance leaves the date OPEN on the old day and says so) and the history records a Reopened
+  row and an Advanced row. A platform act that does it in one audited step would retire this.
 
 ### BG-22 — No notifications · P2
 

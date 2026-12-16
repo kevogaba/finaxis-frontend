@@ -148,6 +148,15 @@ export interface FakeBusinessDate {
   organisationId: string;
   date: string;
   status: 'OPEN' | 'CLOSING' | 'CLOSED';
+  /** Inputs of the readiness checks; absent means every check passes (platform `5f7daa3`). */
+  readiness?: {
+    pendingJournals: number;
+    draftJournals: number;
+    reconciliationBreaks: number;
+    toleranceMatches: number;
+    /** `null` passes; otherwise the next business date's period is not open. */
+    nextPeriodBlocked: boolean;
+  };
 }
 
 export interface FakeBusinessDateEvent {

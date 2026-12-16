@@ -2324,6 +2324,23 @@ const BUILDERS = {
       'cob.start',
       'cob.complete',
     ),
+  // Two journals awaiting approval and one draft: close of business is allowed but not ready.
+  'business-date-not-ready': () => {
+    const state = greenfieldTenant();
+    return {
+      ...state,
+      businessDates: state.businessDates.map((row) => ({
+        ...row,
+        readiness: {
+          pendingJournals: 2,
+          draftJournals: 1,
+          reconciliationBreaks: 0,
+          toleranceMatches: 0,
+          nextPeriodBlocked: true,
+        },
+      })),
+    };
+  },
   'business-date-busy': () => ({ ...greenfieldTenant(), lockTimeoutsRemaining: 1 }),
   'business-date-no-history': () => ({ ...greenfieldTenant(), businessDateHistory: [] }),
   // Layer 15 (profile).
