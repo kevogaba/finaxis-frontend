@@ -323,6 +323,7 @@ function invite(state: RunState, access: AccessContext, input: Invitation) {
       ? {
           entityType: 'MEMBERSHIP',
           entityId: membership.id,
+          subjectUserId: user.id,
           action: 'membership.reinvite',
           reason: null,
         }

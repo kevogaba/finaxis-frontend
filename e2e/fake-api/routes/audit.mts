@@ -4,6 +4,7 @@ import { requireContext, requirePermission, requireTenantContext } from '../acce
 import { pageOf, parseInstantParam, problem, sendJson } from '../http.mts';
 import { route } from '../router.mts';
 import type { Route } from '../router.mts';
+import type { FakeAuditEvent } from '../state.mts';
 
 const EXPORT_COLUMNS = [
   'occurred_at',
@@ -28,6 +29,65 @@ function csvCell(value: string | null): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
+const SEVERITY_ORDER = ['INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const OUTCOMES = ['SUCCESS', 'FAILURE', 'DENIED'];
+const ACTOR_TYPES = ['USER', 'SYSTEM'];
+
+function invalid(field: string, message: string) {
+  return problem(400, 'invalid_parameter', 'One or more request parameters are invalid.', [
+    { field, code: 'invalid_parameter', message },
+  ]);
+}
+
+/**
+ * The list's filters at platform `213d6a8` (`AuditEventController.list`): a bad enum or a `q`
+ * outside 3-64 characters, without `occurred_from`, or over a 31-day window is 400.
+ */
+function filterAuditEvents(
+  events: FakeAuditEvent[],
+  organisationId: string,
+  query: URLSearchParams,
+  from: number | undefined,
+  to: number | undefined,
+): FakeAuditEvent[] {
+  const outcome = query.get('outcome');
+  if (outcome && !OUTCOMES.includes(outcome)) throw invalid('outcome', 'unknown outcome');
+  const minSeverity = query.get('min_severity');
+  if (minSeverity && !SEVERITY_ORDER.includes(minSeverity)) {
+    throw invalid('min_severity', 'unknown severity');
+  }
+  const actorType = query.get('actor_type');
+  if (actorType && !ACTOR_TYPES.includes(actorType)) throw invalid('actor_type', 'unknown type');
+  const q = query.get('q')?.trim();
+  if (q) {
+    if (q.length < 3 || q.length > 64) throw invalid('q', 'must be 3 to 64 characters');
+    const end = to ?? Date.now();
+    if (from === undefined || end < from || end - from > 31 * DAY_MS) {
+      throw invalid('q', 'needs occurred_from and a window of at most 31 days');
+    }
+  }
+  const floor = minSeverity ? SEVERITY_ORDER.indexOf(minSeverity) : 0;
+  return events.filter(
+    (event) =>
+      event.organisationId === organisationId &&
+      (!query.get('entity_type') || event.entityType === query.get('entity_type')) &&
+      (!query.get('entity_id') || event.entityId === query.get('entity_id')) &&
+      (!query.get('actor_id') || event.actorUserId === query.get('actor_id')) &&
+      (!query.get('subject_user_id') || event.subjectUserId === query.get('subject_user_id')) &&
+      (!query.get('action') || event.action === query.get('action')) &&
+      (!outcome || event.outcome === outcome) &&
+      SEVERITY_ORDER.indexOf(event.severity) >= floor &&
+      (!query.get('branch_id') || event.branchId === query.get('branch_id')) &&
+      (!actorType || event.actorType === actorType) &&
+      (!q ||
+        [event.action, event.entityType, event.reason ?? ''].some((text) =>
+          text.toLowerCase().includes(q.toLowerCase()),
+        )) &&
+      (from === undefined || Date.parse(event.occurredAt) >= from) &&
+      (to === undefined || Date.parse(event.occurredAt) <= to),
+  );
+}
+
 export const auditRoutes: Route[] = [
   // Before `/:event_id`, which would read "export" as an id. Mirrors AuditEventController.export
   // at platform `5f7daa3`: permission first (named), then the window, then the cap, then the
@@ -46,18 +106,13 @@ export const auditRoutes: Route[] = [
         { field: 'occurred_from', code: 'invalid_parameter', message: 'must be within 31 days' },
       ]);
     }
-    const matches = state.auditEvents
-      .filter(
-        (event) =>
-          event.organisationId === access.organisation.id &&
-          (!query.get('entity_type') || event.entityType === query.get('entity_type')) &&
-          (!query.get('entity_id') || event.entityId === query.get('entity_id')) &&
-          (!query.get('actor_id') || event.actorUserId === query.get('actor_id')) &&
-          (!query.get('action') || event.action === query.get('action')) &&
-          Date.parse(event.occurredAt) >= from &&
-          Date.parse(event.occurredAt) <= end,
-      )
-      .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
+    const matches = filterAuditEvents(
+      state.auditEvents,
+      access.organisation.id,
+      query,
+      from,
+      end,
+    ).sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
     if (matches.length > (state.auditExportCap ?? 10_000)) {
       throw problem(
         400,
@@ -86,7 +141,7 @@ export const auditRoutes: Route[] = [
         event.actorType,
         event.actorUserId,
         event.branchId,
-        null,
+        event.subjectUserId ?? null,
         event.entityType,
         event.entityId,
         `req-${event.id.slice(-4)}`,
@@ -113,25 +168,27 @@ export const auditRoutes: Route[] = [
     const { query } = context;
     const from = parseInstantParam(query, 'occurred_from');
     const to = parseInstantParam(query, 'occurred_to');
-    const matches = context.state.auditEvents
-      .filter(
-        (event) =>
-          event.organisationId === access.organisation.id &&
-          (!query.get('entity_type') || event.entityType === query.get('entity_type')) &&
-          (!query.get('entity_id') || event.entityId === query.get('entity_id')) &&
-          (!query.get('actor_id') || event.actorUserId === query.get('actor_id')) &&
-          (!query.get('action') || event.action === query.get('action')) &&
-          (from === undefined || Date.parse(event.occurredAt) >= from) &&
-          (to === undefined || Date.parse(event.occurredAt) <= to),
-      )
+    const matches = filterAuditEvents(
+      context.state.auditEvents,
+      access.organisation.id,
+      query,
+      from,
+      to,
+    )
       .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
       .map((event) => ({
         id: event.id,
         occurred_at: event.occurredAt,
         actor_type: event.actorType,
+        actor_user_id: event.actorUserId,
+        subject_user_id: event.subjectUserId ?? null,
+        // The deprecated aliases still ship beside the canonical names (platform #183).
         actor_id: event.actorUserId,
         branch_id: event.branchId,
+        event_type: event.action,
         action: event.action,
+        entity_type: event.entityType,
+        entity_id: event.entityId,
         resource_type: event.entityType,
         resource_id: event.entityId,
         outcome: event.outcome,
@@ -158,10 +215,11 @@ export const auditRoutes: Route[] = [
       organisation_id: event.organisationId,
       occurred_at: event.occurredAt,
       actor_user_id: event.actorUserId,
+      subject_user_id: event.subjectUserId ?? null,
       actor_external_subject: event.actorUserId ? 'e2e-keycloak-subject' : null,
       actor_type: event.actorType,
       branch_id: event.branchId,
-      event_type: event.entityType,
+      event_type: event.action,
       entity_type: event.entityType,
       entity_id: event.entityId,
       action: event.action,

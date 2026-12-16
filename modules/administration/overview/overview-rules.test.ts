@@ -389,6 +389,7 @@ describe('the Recent activity rows', () => {
     occurredAt: '2026-09-08T06:00:00Z',
     actorType: actorUserId ? 'USER' : 'SYSTEM',
     actorUserId,
+    subjectUserId: null,
     branchId: null,
     action,
     entityType: 'USER',

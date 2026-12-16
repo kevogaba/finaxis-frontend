@@ -298,17 +298,27 @@ test.describe('audit trail', () => {
       // Both From and To show it.
       await expect(page.getByRole('main').getByText('Your local time (UTC)')).toHaveCount(2);
 
-      const entityTypeBox = requireBox(
-        await page.getByRole('combobox', { name: 'Entity type' }).locator('..').boundingBox(),
-      );
-      const fromBox = requireBox(
-        await page
-          .getByRole('main')
-          .getByLabel('From', { exact: true })
-          .locator('..')
-          .boundingBox(),
-      );
-      expect(Math.abs(entityTypeBox.y - fromBox.y)).toBeLessThanOrEqual(1);
+      // The toolbar wraps to several rows now, so alignment is checked within a row: any two
+      // inputs whose tops are less than a field's height apart share a row, and must be level
+      // (the helper text under From/To must not push either out of line).
+      const tops: number[] = [];
+      for (const label of ['Entity type', 'Search text', 'Outcome', 'From', 'To']) {
+        const box = requireBox(
+          await page
+            .getByRole('main')
+            .getByLabel(label, { exact: true })
+            .or(page.getByRole('main').getByRole('combobox', { name: label, exact: true }))
+            .first()
+            .locator('..')
+            .boundingBox(),
+        );
+        tops.push(box.y);
+      }
+      for (const a of tops) {
+        for (const b of tops) {
+          if (Math.abs(a - b) < 40) expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+        }
+      }
     });
   });
 

@@ -14,23 +14,25 @@ const summary = {
   id: 'e1',
   occurred_at: '2026-09-07T07:28:00Z',
   actor_type: 'USER',
-  actor_id: 'u1',
+  actor_user_id: 'u1',
+  subject_user_id: null,
   branch_id: null,
   action: 'user.invite',
-  resource_type: 'USER',
-  resource_id: 'u2',
+  entity_type: 'USER',
+  entity_id: 'u2',
   outcome: 'SUCCESS',
   severity: 'INFO',
   reason: null,
 };
 
 describe('audit contract', () => {
-  it('maps the summary names (resource_*, actor_id) to the domain shape', () => {
+  it('maps the canonical names to the domain shape', () => {
     expect(auditPageSchema.parse({ items: [summary], page }).items[0]).toEqual({
       id: 'e1',
       occurredAt: '2026-09-07T07:28:00Z',
       actorType: 'USER',
       actorUserId: 'u1',
+      subjectUserId: null,
       branchId: null,
       action: 'user.invite',
       entityType: 'USER',
@@ -47,6 +49,7 @@ describe('audit contract', () => {
       organisation_id: 'o1',
       occurred_at: '2026-09-07T07:28:00Z',
       actor_user_id: 'u1',
+      subject_user_id: null,
       actor_external_subject: 'kc-1',
       actor_type: 'USER',
       branch_id: null,

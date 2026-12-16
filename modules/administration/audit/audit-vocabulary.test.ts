@@ -78,16 +78,34 @@ describe('audit vocabulary', () => {
   });
 
   it('appends a selected action the narrowed list lacks, without duplicating a listed one', () => {
-    expect(actionsForEntityType('MEMBERSHIP', 'membership.suspend')).toContainEqual({
-      value: 'membership.suspend',
-      label: 'Suspended membership',
+    expect(actionsForEntityType('MEMBERSHIP', 'user.invite')).toContainEqual({
+      value: 'user.invite',
+      label: 'Invited user',
     });
     expect(actionsForEntityType(undefined, 'user_account.invite')).toContainEqual({
       value: 'user_account.invite',
       label: 'User account: invite',
     });
+    expect(actionsForEntityType('MEMBERSHIP', 'membership.suspend')).toHaveLength(
+      actionsForEntityType('MEMBERSHIP').length,
+    );
     expect(actionsForEntityType('ROLE', 'role.create')).toHaveLength(
       actionsForEntityType('ROLE').length,
     );
+  });
+});
+
+describe('audit vocabulary: new names', () => {
+  it('labels the actions written since the platform moved them', () => {
+    expect(actionLabel('user_account.suspend')).toBe('Suspended account');
+    expect(actionLabel('api.access_denied')).toBe('Access denied');
+    expect(actionLabel('audit.export')).toBe('Exported audit events');
+    expect(actionLabel('role.archive')).toBe('Archived role');
+    expect(entityTypeLabel('API_ROUTE')).toBe('Request');
+  });
+
+  it('files suspend and reactivate under MEMBERSHIP', () => {
+    const values = actionsForEntityType('MEMBERSHIP').map((action) => action.value);
+    expect(values).toEqual(expect.arrayContaining(['membership.suspend', 'membership.reactivate']));
   });
 });

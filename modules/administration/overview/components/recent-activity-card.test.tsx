@@ -30,6 +30,7 @@ const event = (tail: string, action: string, actorUserId: string | null): AuditE
   occurredAt: '2026-09-07T07:59:00Z',
   actorType: actorUserId ? 'USER' : 'SYSTEM',
   actorUserId,
+  subjectUserId: null,
   branchId: null,
   action,
   entityType: 'USER',

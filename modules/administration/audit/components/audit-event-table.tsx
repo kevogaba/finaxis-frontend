@@ -48,7 +48,7 @@ export function AuditEventTable({
             <TableCell>Actor</TableCell>
             <TableCell>Action</TableCell>
             <TableCell>Entity</TableCell>
-            <TableCell>Branch</TableCell>
+            <TableCell>Branch acted on</TableCell>
             <TableCell>Outcome</TableCell>
             <TableCell>Severity</TableCell>
           </TableRow>

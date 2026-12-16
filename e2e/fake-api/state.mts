@@ -176,6 +176,8 @@ export interface FakeAuditEvent {
   organisationId: string;
   occurredAt: string;
   actorUserId: string | null;
+  /** The user the event is about (`subject_user_id`); null for rows older than BG-16. */
+  subjectUserId?: string | null;
   actorType: 'USER' | 'SYSTEM';
   branchId: string | null;
   entityType: string;

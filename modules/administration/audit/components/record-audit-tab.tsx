@@ -23,7 +23,9 @@ import { AuditEventTable } from './audit-event-table';
 import { AuditViewToggle } from './audit-view-toggle';
 
 export type RecordAuditFilter =
-  { entityType: AuditEntityType; entityId: string } | { actorId: string };
+  | { entityType: AuditEntityType; entityId: string }
+  | { actorId: string }
+  | { subjectUserId: string };
 
 export interface RecordAuditView {
   /** The URL's `view` value, e.g. `membership`. */
@@ -41,6 +43,8 @@ interface RecordAuditTabProps {
   path: string;
   title?: string;
   description?: string;
+  /** A line under the header, e.g. a caveat about older events. */
+  note?: string;
 }
 
 // One record Audit tab per page, so a fixed id is unique (an async component can't `useId`).
@@ -57,6 +61,7 @@ export async function RecordAuditTab({
   path,
   title = 'Audit trail',
   description = 'Traceable changes and access activity for this record.',
+  note,
 }: RecordAuditTabProps) {
   const view = views.find((candidate) => candidate.value === params.get('view')) ?? views[0];
   const query: AuditQuery = { ...parsePaging(params, DEFAULT_AUDIT_PAGE_SIZE), ...view.filter };
@@ -101,6 +106,11 @@ export async function RecordAuditTab({
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
           {description}
         </Typography>
+        {note && (
+          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
+            {note}
+          </Typography>
+        )}
       </Box>
       {views.length > 1 && (
         <AuditViewToggle
@@ -139,7 +149,9 @@ export async function RecordAuditTab({
   const filter =
     'actorId' in view.filter
       ? { actorId: view.filter.actorId }
-      : { entityType: view.filter.entityType, entityId: view.filter.entityId };
+      : 'subjectUserId' in view.filter
+        ? { subjectUserId: view.filter.subjectUserId }
+        : { entityType: view.filter.entityType, entityId: view.filter.entityId };
   const rows = toAuditRows(
     events.value.items,
     { names, branches, timeZone },

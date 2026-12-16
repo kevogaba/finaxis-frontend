@@ -25,6 +25,7 @@ import {
   auditApiPath,
   auditExportFilters,
   parseAuditQuery,
+  searchError,
 } from '@/modules/administration/audit/audit-query';
 import {
   auditEntityName,
@@ -66,6 +67,9 @@ function prettyJson(value: string | null): string | null {
   }
 }
 
+/** Branches the "Branch acted on" select lists (one page, by name). */
+const BRANCH_OPTION_LIMIT = 100;
+
 export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
   const params = toSearchParams(await searchParams);
   const query = parseAuditQuery(params);
@@ -88,7 +92,7 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
     <PageHeader
       eyebrow="Administration"
       title="Audit trail"
-      description="Search traceable administrative events by entity, action, actor, or date."
+      description="Search traceable administrative events by entity, action, actor, outcome, severity, branch, text or date."
     />
   );
 
@@ -114,6 +118,7 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
   const userIds = [
     ...auditUserIds(events.value.items),
     ...(query.actorId ? [query.actorId] : []),
+    ...(query.subjectUserId ? [query.subjectUserId] : []),
     ...(query.entityId && query.entityType === 'USER' ? [query.entityId] : []),
   ];
   const names = await resolveUserNames(userIds);
@@ -169,11 +174,30 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
     }
   }
 
+  // The picker holds one page of branches by name. A branch chosen through the URL beyond it stays
+  // in the options (by its name, or a short id), so the toolbar shows the real selection.
+  const sortedBranches = [...branches]
+    .map(([value, branch]) => ({ value, label: branch.name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const branchOptions = sortedBranches.slice(0, BRANCH_OPTION_LIMIT);
+  if (query.branchId && !branchOptions.some((option) => option.value === query.branchId)) {
+    branchOptions.push({
+      value: query.branchId,
+      label: branches.get(query.branchId)?.name ?? `Branch ${shortId(query.branchId)}`,
+    });
+  }
+  const branchesTruncated = sortedBranches.length > BRANCH_OPTION_LIMIT;
   const total = events.value.page.totalItems;
   const actorChip = query.actorId
     ? {
         label: `Actor: ${names.get(query.actorId) ?? shortId(query.actorId)}`,
         removeParam: 'actorId',
+      }
+    : null;
+  const subjectChip = query.subjectUserId
+    ? {
+        label: `About: ${names.get(query.subjectUserId) ?? shortId(query.subjectUserId)}`,
+        removeParam: 'subjectUserId',
       }
     : null;
   const entityChip = query.entityId
@@ -190,7 +214,13 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
     query.entityType ??
     query.entityId ??
     query.actorId ??
+    query.subjectUserId ??
     query.action ??
+    query.outcome ??
+    query.minSeverity ??
+    query.branchId ??
+    query.actorType ??
+    query.q ??
     query.occurredFrom ??
     query.occurredTo,
   );
@@ -200,7 +230,15 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
   const filterSummary = [
     query.entityType ? `Entity type: ${entityTypeLabel(query.entityType)}` : null,
     query.action ? `Action: ${actionLabel(query.action)}` : null,
+    query.outcome ? `Outcome: ${humanizeEnum(query.outcome)}` : null,
+    query.minSeverity ? `Severity: ${humanizeEnum(query.minSeverity)} and above` : null,
+    query.branchId
+      ? `Branch: ${branches.get(query.branchId)?.name ?? shortId(query.branchId)}`
+      : null,
+    query.actorType ? `Done by: ${humanizeEnum(query.actorType)}` : null,
+    query.q ? `Text: ${query.q}` : null,
     actorChip?.label ?? null,
+    subjectChip?.label ?? null,
     entityChip?.label ?? null,
   ].filter((entry): entry is string => entry !== null);
 
@@ -209,7 +247,7 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
       <PageHeader
         eyebrow="Administration"
         title="Audit trail"
-        description="Search traceable administrative events by entity, action, actor, or date."
+        description="Search traceable administrative events by entity, action, actor, outcome, severity, branch, text or date."
         actions={
           canAllTenantWide(holder, withViews(['audit.export'])) ? (
             <AuditExportDialog
@@ -228,10 +266,14 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
             action={query.action}
             resultLabel={`${total} ${total === 1 ? 'event' : 'events'}`}
             actorChip={actorChip}
+            subjectChip={subjectChip}
             entityChip={entityChip}
             actorSearch={canTenantWide(holder, 'user.view')}
             actorId={query.actorId}
             timeZone={timeZone}
+            branchOptions={branchOptions}
+            branchOptionsTruncated={branchesTruncated}
+            searchError={searchError(query)}
           />
           <ListNavigationProgress />
           <ListBusyRegion>

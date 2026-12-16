@@ -1064,48 +1064,34 @@ test.describe('users: access and audit', () => {
     );
   });
 
-  test('shows a user history in four audit views', async ({ context, page }, testInfo) => {
+  test('shows a user history in two audit views', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'users');
     await enterUser(page, USERS.felix, 'Felix Omondi');
     await openTab(page, 'Audit');
 
     const views = page.getByRole('group', { name: 'Audit view' });
     await expect(views.getByRole('button')).toHaveText([
-      'User record',
-      'Account',
-      'Membership',
-      'Performed by',
+      'About this person',
+      'Performed by this person',
     ]);
-    await expect(views.getByRole('button', { name: 'User record' })).toHaveAttribute(
+    await expect(views.getByRole('button', { name: 'About this person' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    // Each view is one event, so a dropped `entityId` (every USER event, every MEMBERSHIP event) or
-    // a dropped `actorId` (every event) fails the count.
+    // About Felix: the invitation, his membership's activation and his first sign-in (BG-16's
+    // subject_user_id joins what used to be three views); a dropped subject fails the count.
     const events = rowsOf(page, 'Audit events');
-    await expect(events).toHaveCount(2);
-    await expect(events.nth(1)).toContainText('Invited user');
-
-    await press(views.getByRole('button', { name: 'Account' }));
-    await expect.poll(() => searchParam(page, 'view')).toBe('account');
+    await expect(events).toHaveCount(4);
     await expect(events.nth(1)).toContainText('Activated on first sign-in');
-    await expect(events).toHaveCount(2);
-    await expect(views.getByRole('button', { name: 'Account' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-
-    await views.getByRole('button', { name: 'Membership' }).click();
-    await expect.poll(() => searchParam(page, 'view')).toBe('membership');
-    await expect(events.nth(1)).toContainText('Activated membership');
-    await expect(events).toHaveCount(2);
+    await expect(events.nth(2)).toContainText('Activated membership');
+    await expect(events.nth(3)).toContainText('Invited user');
 
     // Felix performed the account activation himself.
-    await views.getByRole('button', { name: 'Performed by' }).click();
+    await views.getByRole('button', { name: 'Performed by this person' }).click();
     await expect.poll(() => searchParam(page, 'view')).toBe('actor');
     await expect(events.nth(1)).toContainText('Activated on first sign-in');
     await expect(events).toHaveCount(2);
-    await expect(views.getByRole('button', { name: 'Performed by' })).toHaveAttribute(
+    await expect(views.getByRole('button', { name: 'Performed by this person' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -1127,9 +1113,9 @@ test.describe('users: access and audit', () => {
     expect(searchParam(page, 'size')).toBe('10');
     await expect(rowsOf(page, 'Branch assignments')).toHaveCount(2);
 
-    await page.goto(`/admin/users/${USERS.felix}/audit?view=account&page=9&size=10`);
+    await page.goto(`/admin/users/${USERS.felix}/audit?view=actor&page=9&size=10`);
     await expect(page).toHaveURL((url) => url.searchParams.get('page') === null);
-    expect(searchParam(page, 'view')).toBe('account');
+    expect(searchParam(page, 'view')).toBe('actor');
     expect(searchParam(page, 'size')).toBe('10');
     await expect(rowsOf(page, 'Audit events').nth(1)).toContainText('Activated on first sign-in');
   });
@@ -1297,18 +1283,17 @@ test.describe('users: gating and ids', () => {
     await page.goto(`/admin/users/${upper}/access`);
     await expect(rowsOf(page, 'Role assignments')).toHaveCount(4);
 
-    await page.goto(`/admin/users/${upper}/audit`);
-    await expect(rowsOf(page, 'Audit events').nth(1)).toContainText('Invited user');
-    // A row's link into the full trail carries the lower-case id too. The User record view holds
-    // exactly one event, so the link is the only one: a duplicate would fail the strict locator.
-    await expect(rowsOf(page, 'Audit events')).toHaveCount(2); // header + the invitation
+    await page.goto(`/admin/users/${upper}/audit?view=actor`);
+    await expect(rowsOf(page, 'Audit events').nth(1)).toContainText('Activated on first sign-in');
+    // A row's link into the full trail carries the lower-case id too. Felix performed one event,
+    // so the link is the only one: a duplicate would fail the strict locator.
+    await expect(rowsOf(page, 'Audit events')).toHaveCount(2); // header + the activation
     const link = rowsOf(page, 'Audit events')
       .nth(1)
       .getByRole('link', { name: /view event/i });
     const href = new URL((await link.getAttribute('href')) ?? '', 'http://localhost');
     expect(href.pathname).toBe('/admin/audit');
-    expect(href.searchParams.get('entityId')).toBe(USERS.felix);
-    expect(href.searchParams.get('entityType')).toBe('USER');
+    expect(href.searchParams.get('actorId')).toBe(USERS.felix);
   });
 
   // BG-09: the platform pages a member's assignments, so there is no ceiling to flag.
@@ -1417,7 +1402,7 @@ test.describe('users: accessibility', () => {
       await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
 
       // The four-view toggle wraps at 375 px.
-      await scan(`/admin/users/${USERS.felix}/audit?view=account`, 'Felix Omondi');
+      await scan(`/admin/users/${USERS.felix}/audit?view=actor`, 'Felix Omondi');
       await expect(rowsOf(page, 'Audit events')).toHaveCount(2);
 
       // Reject & revoke is an alertdialog.

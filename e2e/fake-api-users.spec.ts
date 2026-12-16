@@ -773,26 +773,30 @@ test.describe('fake API memberships and the users scenarios (contract §E.3, lay
     const rows = async (query: string) =>
       read<Paged<AuditRow>>(await get(`/tenant/audit-events?${query}`));
 
-    // A suspend is logged on the USER, keyed by the user id (BG-16), with the reason and the actor.
+    // A suspend is logged on the MEMBERSHIP, about the user (BG-16, platform #186).
     const suspend = await rows(
-      `entity_type=USER&entity_id=${USERS.esther}&action=membership.suspend`,
+      `entity_type=MEMBERSHIP&entity_id=${USERS.estherMembership}&action=membership.suspend`,
     );
     expect(suspend.page.total_items).toBe(1);
-    expect(suspend.items[0]).toMatchObject({ actor_id: IDS.jane, reason: 'Cash audit' });
+    expect(suspend.items[0]).toMatchObject({
+      actor_id: IDS.jane,
+      subject_user_id: USERS.esther,
+      reason: 'Cash audit',
+    });
     // A revoke is logged on the MEMBERSHIP, keyed by the membership id.
     const revoke = await rows(
       `entity_type=MEMBERSHIP&entity_id=${USERS.felixMembership}&action=membership.revoke`,
     );
     expect(revoke.page.total_items).toBe(1);
     expect(revoke.items[0]).toMatchObject({ actor_id: IDS.jane, reason: 'Left the SACCO' });
-    // Neither is logged under the other's key.
+    // Neither is logged under the user's id any more; `subject_user_id` finds both.
     expect(
-      (
-        await rows(
-          `entity_type=MEMBERSHIP&entity_id=${USERS.estherMembership}&action=membership.suspend`,
-        )
-      ).page.total_items,
+      (await rows(`entity_type=USER&entity_id=${USERS.esther}&action=membership.suspend`)).page
+        .total_items,
     ).toBe(0);
+    expect(
+      (await rows(`subject_user_id=${USERS.esther}&action=membership.suspend`)).page.total_items,
+    ).toBe(1);
 
     // The seeded invite event for Amina.
     const invite = await rows(`entity_type=USER&entity_id=${USERS.amina}&action=user.invite`);
