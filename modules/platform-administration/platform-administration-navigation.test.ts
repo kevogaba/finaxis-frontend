@@ -12,6 +12,7 @@ describe('platformAdministrationNavigationItems', () => {
       '/platform-admin',
       '/platform-admin/tenants',
       '/platform-admin/users',
+      '/platform-admin/audit',
     ]);
     expect(platformAdministrationNavigationItems[2]).toMatchObject({
       label: 'Users',
@@ -28,6 +29,7 @@ describe('platformAdministrationNavigationItems', () => {
 
     expect(labels(['user.view'])).toEqual(['Overview', 'Users']);
     expect(labels(['tenant.view'])).toEqual(['Overview', 'SACCO institutions']);
+    expect(labels(['audit.view'])).toEqual(['Overview', 'Audit']);
   });
 
   it('lights Users on its own records only, and SACCO institutions on an institution user', () => {

@@ -1,10 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { recordAuditEvent } from '../audit-log.mts';
-import { requireContext, requirePermission, requireTenantContext } from '../access.mts';
+import {
+  requireContext,
+  requirePermission,
+  requirePlatformContext,
+  requireTenantContext,
+} from '../access.mts';
 import { pageOf, parseInstantParam, problem, sendJson } from '../http.mts';
 import { route } from '../router.mts';
 import type { Route } from '../router.mts';
 import type { FakeAuditEvent } from '../state.mts';
+import type { RouteContext } from '../router.mts';
 
 const EXPORT_COLUMNS = [
   'occurred_at',
@@ -86,6 +92,43 @@ function filterAuditEvents(
       (from === undefined || Date.parse(event.occurredAt) >= from) &&
       (to === undefined || Date.parse(event.occurredAt) <= to),
   );
+}
+
+/** A list item's wire shape (canonical names plus the deprecated aliases, platform #183). A platform
+ * list item nulls the values it never returns (BG-06, owner ruling). */
+function summaryWire(event: FakeAuditEvent) {
+  return {
+    id: event.id,
+    occurred_at: event.occurredAt,
+    actor_type: event.actorType,
+    actor_user_id: event.actorUserId,
+    subject_user_id: event.subjectUserId ?? null,
+    // The deprecated aliases still ship beside the canonical names (platform #183).
+    actor_id: event.actorUserId,
+    branch_id: event.branchId,
+    event_type: event.action,
+    action: event.action,
+    entity_type: event.entityType,
+    entity_id: event.entityId,
+    resource_type: event.entityType,
+    resource_id: event.entityId,
+    outcome: event.outcome,
+    severity: event.severity,
+    reason: event.reason,
+  };
+}
+
+/** The platform's three read routes at `213d6a8` (`PlatformAuditEventController`): `audit.view` in
+ * the platform organisation first, then the tenant search's filters, except `actor_subject` (400). */
+function platformList(events: FakeAuditEvent[], organisationId: string, context: RouteContext) {
+  const { query } = context;
+  if (query.has('actor_subject')) throw invalid('actor_subject', 'not supported here');
+  const from = parseInstantParam(query, 'occurred_from');
+  const to = parseInstantParam(query, 'occurred_to');
+  const matches = filterAuditEvents(events, organisationId, query, from, to)
+    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+    .map((event) => summaryWire(event));
+  sendJson(context.res, 200, pageOf(matches, query));
 }
 
 export const auditRoutes: Route[] = [
@@ -176,26 +219,47 @@ export const auditRoutes: Route[] = [
       to,
     )
       .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
-      .map((event) => ({
-        id: event.id,
-        occurred_at: event.occurredAt,
-        actor_type: event.actorType,
-        actor_user_id: event.actorUserId,
-        subject_user_id: event.subjectUserId ?? null,
-        // The deprecated aliases still ship beside the canonical names (platform #183).
-        actor_id: event.actorUserId,
-        branch_id: event.branchId,
-        event_type: event.action,
-        action: event.action,
-        entity_type: event.entityType,
-        entity_id: event.entityId,
-        resource_type: event.entityType,
-        resource_id: event.entityId,
-        outcome: event.outcome,
-        severity: event.severity,
-        reason: event.reason,
-      }));
+      .map((event) => summaryWire(event));
     sendJson(context.res, 200, pageOf(matches, query));
+  }),
+
+  route('GET', '/api/v1/platform/audit-events', (context) => {
+    const access = requireContext(context);
+    requirePlatformContext(access);
+    requirePermission(access, 'audit.view');
+    platformList(context.state.auditEvents, access.organisation.id, context);
+  }),
+
+  route('GET', '/api/v1/platform/audit-events/:event_id', (context) => {
+    const access = requireContext(context);
+    requirePlatformContext(access);
+    requirePermission(access, 'audit.view');
+    const event = context.state.auditEvents.find(
+      (candidate) =>
+        candidate.id === context.params.event_id &&
+        candidate.organisationId === access.organisation.id,
+    );
+    if (!event) throw problem(404, 'audit_event_not_found', 'Audit event not found.');
+    sendJson(context.res, 200, {
+      ...summaryWire(event),
+      organisation_id: event.organisationId,
+      actor_external_subject: null,
+      ip_address: null,
+      user_agent: null,
+      correlation_id: `corr-${event.id.slice(-4)}`,
+      request_id: `req-${event.id.slice(-4)}`,
+      before_json: event.beforeJson,
+      after_json: event.afterJson,
+      metadata_json: event.metadataJson,
+    });
+  }),
+
+  // An unknown institution answers an empty page, not 404 (BG-06).
+  route('GET', '/api/v1/platform/tenants/:tenant_id/audit-events', (context) => {
+    const access = requireContext(context);
+    requirePlatformContext(access);
+    requirePermission(access, 'audit.view');
+    platformList(context.state.auditEvents, context.params.tenant_id ?? '', context);
   }),
 
   route('GET', '/api/v1/tenant/audit-events/:event_id', (context) => {

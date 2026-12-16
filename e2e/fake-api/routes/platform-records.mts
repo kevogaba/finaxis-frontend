@@ -276,6 +276,24 @@ function accountTransition(
     sendIdempotent(context, body, () => {
       if (user.status !== from) throw problem(409, 'conflict', `The account must be ${from}.`);
       user.status = to;
+      // The account's own lifecycle rows are written in the PLATFORM organisation's log, keyed by
+      // the account (ADR 0031; BG-06 makes them readable on the platform Audit page).
+      const actions =
+        path === 'suspend'
+          ? ['user_account.suspend']
+          : path === 'reactivate'
+            ? ['user_account.reactivate']
+            : ['user_account.start_deactivation', 'user_account.complete_deactivation'];
+      for (const action of actions) {
+        recordAuditEvent(context.state, access, {
+          entityType: 'USER_ACCOUNT',
+          entityId: user.id,
+          action,
+          reason,
+          organisationId: access.organisation.id,
+          branchId: null,
+        });
+      }
       if (path === 'deactivate') {
         // Contract §G: deactivation revokes every ACTIVE role assignment of the account, in every
         // organisation and at either scope, with one `user.deactivation_assignment_revoked` row per
@@ -636,8 +654,8 @@ export const platformRecordRoutes: Route[] = [
   // in the platform organisation (403 naming the code). Inside `produce`: no field, or a name that is
   // under 2 characters once trimmed, is 422, an unknown account 404, and a DEACTIVATED or ARCHIVED
   // one 422. `null` is absent, so a phone is replaced and never cleared. No self rule. Answers the
-  // detail. ponytail: the platform audits it as `user.update` in its own log (changed field names
-  // only), which nothing in the platform workspace reads (BG-06), so the fake writes no row.
+  // detail. The platform audits it as `user.update` in its own log (changed field names only), which
+  // the platform Audit page reads (BG-06).
   route('PATCH', '/api/v1/platform/users/:user_id', async (context) => {
     const access = platformAccess(context);
     const raw = await readBody(context.req);
@@ -661,6 +679,17 @@ export const platformRecordRoutes: Route[] = [
       if (TERMINAL_USER_STATUSES.includes(user.status)) throw invalidOperation();
       if (displayName !== null) user.displayName = displayName;
       if (edit.phone !== null) user.phoneE164 = edit.phone;
+      // The platform audits the profile edit as `user.update` in its own log, naming the changed
+      // fields only (BG-17, BG-06).
+      recordAuditEvent(context.state, access, {
+        entityType: 'USER',
+        entityId: user.id,
+        action: 'user.update',
+        reason: null,
+        organisationId: access.organisation.id,
+        branchId: null,
+        metadata: { changedFields: changed.join(',') },
+      });
       return globalUserDetail(context.state, user);
     });
   }),

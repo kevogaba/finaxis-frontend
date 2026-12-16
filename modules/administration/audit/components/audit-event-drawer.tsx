@@ -17,6 +17,8 @@ export interface AuditDrawerDetail {
   before: string | null;
   after: string | null;
   metadata: string | null;
+  /** Why some values are absent (the platform workspace never receives them). */
+  note?: string;
 }
 
 function JsonBlock({
@@ -127,6 +129,11 @@ export function AuditEventDrawer({
         </Button>
       </Box>
       <DescriptionList items={detail.facts} columns={1} />
+      {detail.note && (
+        <Typography variant="body2" sx={{ color: 'text.secondary', px: 4.5, pt: 3 }}>
+          {detail.note}
+        </Typography>
+      )}
       <Box
         sx={{
           p: 4.5,

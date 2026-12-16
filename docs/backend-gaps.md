@@ -176,7 +176,7 @@ miscount things today.
 
 ## Summary
 
-2 backend fixed · 0 partly fixed · 0 open · 11 adopted · 22 closed.
+1 backend fixed · 0 partly fixed · 0 open · 11 adopted · 23 closed.
 
 | ID    | Priority | Status        | Gap                                                                                                |
 | ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -185,7 +185,7 @@ miscount things today.
 | BG-03 | P0       | Closed        | Branch pinning: a selected branch hides every other branch; draft branches are unreachable         |
 | BG-04 | P0       | Closed        | Tenant settings `PUT` fails with 500 and rolls back (per source reading)                           |
 | BG-05 | P0       | Closed        | Published OpenAPI casing is wrong and list-item schemas are missing                                |
-| BG-06 | P0       | Backend fixed | No platform audit endpoint; tenant audit is 403 in the platform context                            |
+| BG-06 | P0       | Closed        | No platform audit endpoint; tenant audit is 403 in the platform context                            |
 | BG-07 | P1       | Adopted       | Business-rule failures return 500 instead of 4xx                                                   |
 | BG-08 | P1       | Closed        | Maker identity not exposed; maker-checker 403 indistinguishable from missing permission            |
 | BG-09 | P1       | Adopted       | No `user_id` filters on branch assignments / memberships; thin list items                          |
@@ -452,13 +452,13 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-06 — No platform audit · P0
 
-- **Status:** Backend fixed. Platform #157, #224.
+- **Status:** Closed (frontend: bg-adopt 25). Platform #157, #224.
 - **Gap:** There is no platform audit endpoint, and `/tenant/audit-events` returns 403 in the platform
   context. Platform actions on a tenant are written to that tenant's audit log (unreadable from the
   platform context); platform user lifecycle events are written under the PLATFORM organisation and
   can't be read at all.
-- **Frontend handling:** the existing `/platform-admin/audit` page (which only worked against the E2E
-  fake) is removed; tenant records have no Audit tab in the platform workspace.
+- **Frontend handling:** (until bg-adopt 25) the old `/platform-admin/audit` page was removed and
+  tenant records had no Audit tab in the platform workspace.
 - **Backend resolution:** `GET /platform/audit-events` and `GET /platform/audit-events/{event_id}`
   read the platform organisation's log; `GET /platform/tenants/{tenant_id}/audit-events` reads one
   tenant's log. All need `audit.view` in the platform organisation (PLATFORM_SUPER_ADMIN and
@@ -475,9 +475,15 @@ the same bullets): the first is the gap as found, the second what the UI still d
   organisation's time zone) are 403 in the platform context, so the platform pages need their own.
   The tenant summary schema parses platform items; only the detail schema (which requires
   `metadata_json`) doesn't.
-- **To adopt:** restore `/platform-admin/audit` and add an Audit tab to institution records, gated on
-  `audit.view` in the platform context. Parse the platform items with their own schema: the tenant
-  detail schema requires `metadata_json`.
+- **Adopted:** `/platform-admin/audit` (nav item "Audit", `audit.view` in the platform organisation)
+  reads the platform organisation's own log, and each institution record has an **Audit** tab
+  (`/platform/tenants/{id}/audit-events`). Both reuse the tenant audit table, filters and drawer.
+  Names come from the platform user directory (the tenant reads are 403 there) and, for an
+  institution, its branches; the Actor filter searches the directory through
+  `app/api/platform/users`. Times are UTC for the platform log and the institution's own zone for
+  its log. A platform list item carries no before/after, user agent or address, so the drawer says
+  so (the platform log's rows open through the detail route, which returns the rest); an
+  institution event opens from its list item, as no route reads one of a tenant's events.
 
 ### BG-07 — Business-rule failures return 500 · P1
 

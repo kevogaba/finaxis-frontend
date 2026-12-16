@@ -115,8 +115,11 @@ export function parseAuditQuery(params: URLSearchParams): AuditQuery {
   return query;
 }
 
-export function auditApiPath(query: AuditQuery): string {
-  return `/api/v1/tenant/audit-events${toQueryString({
+export const TENANT_AUDIT_PATH = '/api/v1/tenant/audit-events';
+
+/** The list's wire path on `base`: the tenant's own log, or one of the platform's (BG-06). */
+export function auditApiPath(query: AuditQuery, base: string = TENANT_AUDIT_PATH): string {
+  return `${base}${toQueryString({
     entity_type: query.entityType,
     entity_id: query.entityId,
     actor_id: query.actorId,

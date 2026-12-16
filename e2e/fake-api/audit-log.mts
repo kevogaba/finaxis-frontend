@@ -2,15 +2,6 @@ import { randomUUID } from 'node:crypto';
 import type { AccessContext } from './access.mts';
 import type { RunState } from './state.mts';
 
-/**
- * Appends a `FakeAuditEvent` for a successful mutation (contract §E.4 stamps the actor's selected
- * branch, or null at institution level). Callers invoke this inside `produce`, after the state
- * change, so a lock timeout, a conflict, or an idempotent replay never records one; a refusal the
- * platform records through `recordIndependently` passes `outcome: 'DENIED'` before it throws. The
- * row lands in the actor's organisation's log unless `organisationId` names another: a platform
- * action on a tenant is written to that tenant's log, which the platform context can't read
- * (contract §G, BG-06).
- */
 const HIGH_VERB =
   /^(suspend|close|lock|deactivate|start_deactivation|complete_deactivation|deprovision|self_approve|archive|assign_permission|remove_permission)|^revoke|_deprovisioning$|_revoked$/;
 
@@ -21,6 +12,16 @@ function policySeverity(action: string, outcome: string): string {
   return HIGH_VERB.test(verb) ? 'HIGH' : 'INFO';
 }
 
+/**
+ * Appends a `FakeAuditEvent` for a successful mutation (contract §E.4 stamps the actor's selected
+ * branch, or null at institution level). Callers invoke this inside `produce`, after the state
+ * change, so a lock timeout, a conflict, or an idempotent replay never records one; a refusal the
+ * platform records through `recordIndependently` passes `outcome: 'DENIED'` before it throws. The
+ * row lands in the actor's organisation's log unless `organisationId` names another: a platform
+ * action on a tenant is written to that tenant's log, which the platform reads per institution
+ * (`/platform/tenants/{id}/audit-events`); an account's own lifecycle rows are written under the
+ * PLATFORM organisation (contract §G, BG-06).
+ */
 export function recordAuditEvent(
   state: RunState,
   access: AccessContext,
