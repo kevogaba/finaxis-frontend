@@ -16,9 +16,21 @@ describe('business date rules', () => {
   it.each([
     ['OPEN', ['cob.start', 'business_date.advance']],
     ['CLOSING', ['cob.complete']],
-    ['CLOSED', ['business_date.reopen']],
+    ['CLOSED', ['business_date.open_next', 'business_date.reopen']],
   ] as const)('offers the %s transitions', (status, expected) => {
     expect(availableBusinessDateActions(status, wide(ALL))).toEqual(expected);
+  });
+
+  it('offers Open next business date only to someone who may reopen and advance', () => {
+    expect(
+      availableBusinessDateActions('CLOSED', wide(['business_date.view', 'business_date.reopen'])),
+    ).toEqual(['business_date.reopen']);
+    expect(
+      availableBusinessDateActions('CLOSED', wide(['business_date.view', 'business_date.advance'])),
+    ).toEqual([]);
+    expect(
+      availableBusinessDateActions('OPEN', wide(['business_date.view', 'business_date.advance'])),
+    ).toEqual(['business_date.advance']);
   });
 
   it('needs each action permission and business_date.view (BG-31)', () => {

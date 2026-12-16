@@ -57,7 +57,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   redirect/`notFound()` keeps propagating, and only then return a safe synthesized failure — an
   escaped rejection reaches `app/error.tsx` and loses the dialog's typed input and idempotency key.
 - When one submit fans out to several backend writes (granting several permissions), derive each
-  write's `Idempotency-Key` from the form's minted key and the item (`grantKey` in
+  write's `Idempotency-Key` from the form's minted key and the item (`derivedKey` in `lib/api/derived-key.ts`; first used in
   `modules/administration/roles/role-actions.ts`), never a fresh random key, so a retry replays the
   writes that already landed.
 - Multi-field forms use React Hook Form with the zod resolver and merge a Server Action's

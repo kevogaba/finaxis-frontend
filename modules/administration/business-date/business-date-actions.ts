@@ -1,7 +1,9 @@
 'use server';
 
 import { z } from 'zod';
+import { refresh } from 'next/cache';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
+import { derivedKey } from '@/lib/api/derived-key';
 import { apiPost } from '@/lib/api/tenant-api';
 import { isoToBusinessDate } from '@/lib/business-date';
 
@@ -71,4 +73,38 @@ export async function advanceBusinessDate(
       input.idempotencyKey,
     ),
   );
+}
+
+/**
+ * "Open next business date" on a CLOSED date: the platform has no such act, so it is the two it
+ * has, in order: reopen (the same date returns to OPEN), then advance to the date chosen. The
+ * writes' keys derive from the dialog's one key, so a retry replays the reopen that landed and
+ * only advances. If the advance fails, the date stays OPEN on the old day, which the Advance
+ * button can finish: nothing is left stuck. Needs both permissions (business-date-rules.ts).
+ */
+export async function openNextBusinessDate(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const progress = { reopened: false };
+  const result = await runServerAction(advanceInput, formData, async (input) => {
+    await apiPost(
+      `${BASE}/reopen`,
+      reasonBody(input.reason),
+      derivedKey(input.idempotencyKey, 'reopen'),
+    );
+    progress.reopened = true;
+    await apiPost(
+      `${BASE}/advance`,
+      { new_business_date: input.newBusinessDate, ...reasonBody(input.reason) },
+      derivedKey(input.idempotencyKey, 'advance'),
+    );
+  });
+  if (result.ok || !progress.reopened) return result;
+  // The reopen is real, so show it now. A retry replays it and resumes with the advance.
+  refresh();
+  return {
+    ...result,
+    formError: `The business date was reopened but not advanced. ${result.formError} Retrying is safe.`,
+  };
 }

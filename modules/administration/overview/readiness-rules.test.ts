@@ -4,6 +4,7 @@ import {
   USER_APPROVAL_CODES,
   USER_QUEUE_HREF,
 } from '@/modules/administration/approvals/approval-rules';
+import { cobReadinessSchema } from '@/modules/administration/business-date/business-date-contract';
 import {
   branchesItem,
   businessDateItem,
@@ -168,6 +169,38 @@ describe('Business date', () => {
     ['CLOSED', 'attention', 'Closed for Mon, 7 Sep 2026.'],
   ] as const)('reads %s as %s', (status, state, detail) => {
     expect(businessDateItem(ok({ date: '07-09-2026', status }))).toMatchObject({ state, detail });
+  });
+
+  it('needs attention while a blocking close-of-business check fails', () => {
+    const cob = ok(
+      cobReadinessSchema.parse({
+        business_date: '07-09-2026',
+        status: 'OPEN',
+        ready: false,
+        checks: [
+          {
+            code: 'manual_journals_pending_approval',
+            severity: 'BLOCKING',
+            status: 'FAIL',
+            count: 2,
+          },
+          { code: 'manual_journals_draft', severity: 'ADVISORY', status: 'WARN', count: 1 },
+        ],
+      }),
+    );
+    expect(
+      businessDateItem(ok({ date: '07-09-2026', status: 'OPEN' as const }), cob),
+    ).toMatchObject({
+      state: 'attention',
+      detail:
+        'Open for Mon, 7 Sep 2026. Not ready for close of business: 2 manual journals waiting for approval.',
+    });
+  });
+
+  it('stays ready when its close-of-business read failed or only advises', () => {
+    const open = ok({ date: '07-09-2026', status: 'OPEN' as const });
+    expect(businessDateItem(open, failed()).state).toBe('ready');
+    expect(businessDateItem(open, null).state).toBe('ready');
   });
 
   it("can't be checked without business_date.view, and fails with its read", () => {

@@ -2,7 +2,8 @@ import Box from '@mui/material/Box';
 import LinearProgress from '@mui/material/LinearProgress';
 import Link from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
-import type { PermissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
+import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import NextLink from '@/components/navigation/next-link';
@@ -11,7 +12,10 @@ import {
   countBranchActivations,
   countUserApprovals,
 } from '@/modules/administration/approvals/approval-service';
-import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
+import {
+  getBusinessDate,
+  getCobReadiness,
+} from '@/modules/administration/business-date/business-date-service';
 import { listSettings } from '@/modules/administration/settings/settings-service';
 import { CARD_TITLES } from '../overview-rules';
 import { countActiveBranches, countActiveMemberships } from '../overview-service';
@@ -103,15 +107,25 @@ export async function ReadinessSection({
   organisationStatus: string;
 }) {
   const may = (id: ReadinessItemId) => canCheckReadiness(holder, id);
-  const [settings, activeBranches, pendingBranches, activeMembers, userApprovals, businessDate] =
-    await Promise.all([
-      may('institution') ? load(listSettings()) : null,
-      may('branches') ? load(countActiveBranches()) : null,
-      may('branches') ? load(countBranchActivations()) : null,
-      may('people') ? load(countActiveMemberships()) : null,
-      may('onboarding') ? load(countUserApprovals()) : null,
-      may('businessDate') ? load(getBusinessDate()) : null,
-    ]);
+  const [
+    settings,
+    activeBranches,
+    pendingBranches,
+    activeMembers,
+    userApprovals,
+    businessDate,
+    cobReadiness,
+  ] = await Promise.all([
+    may('institution') ? load(listSettings()) : null,
+    may('branches') ? load(countActiveBranches()) : null,
+    may('branches') ? load(countBranchActivations()) : null,
+    may('people') ? load(countActiveMemberships()) : null,
+    may('onboarding') ? load(countUserApprovals()) : null,
+    may('businessDate') ? load(getBusinessDate()) : null,
+    may('businessDate') && canAllTenantWide(holder, withViews(['cob.start']))
+      ? load(getCobReadiness())
+      : null,
+  ]);
   return (
     <ReadinessCard
       view={operationalReadiness(
@@ -123,6 +137,7 @@ export async function ReadinessSection({
           activeMembers,
           userApprovals,
           businessDate,
+          cobReadiness,
         },
         holder,
       )}

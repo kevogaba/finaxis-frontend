@@ -103,7 +103,10 @@ test.describe('business date', () => {
 
     await run(page, 'Complete close of business');
     await expect(hero(page).getByText('Closed', { exact: true })).toBeVisible();
-    await expect(hero(page).getByRole('button', { name: 'Reopen', exact: true })).toBeFocused();
+    // The first action of a closed date is now Open next business date; Reopen stays beside it.
+    await expect(
+      hero(page).getByRole('button', { name: 'Open next business date', exact: true }),
+    ).toBeFocused();
 
     await run(page, 'Reopen');
     await expect(hero(page).getByText('Open', { exact: true })).toBeVisible();
@@ -111,6 +114,82 @@ test.describe('business date', () => {
     await expect(
       hero(page).getByRole('button', { name: 'Start close of business', exact: true }),
     ).toBeFocused();
+  });
+
+  test('shows readiness, with no warning when every check passes', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo);
+    await enter(page);
+
+    const card = page.getByRole('region', { name: 'Close-of-business readiness' });
+    await expect(card.getByText('Ready', { exact: true })).toBeVisible();
+    await expect(card.getByText('Business date is open')).toBeVisible();
+    await expect(card.getByText('No manual journals waiting for approval')).toBeVisible();
+    await expect(card.getByText('backend prose', { exact: false })).toBeHidden();
+
+    await hero(page).getByRole('button', { name: 'Start close of business', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(/blocking check/)).toBeHidden();
+    await expect(dialog.getByRole('button', { name: 'Start anyway' })).toBeHidden();
+  });
+
+  test('names the failing checks and lets close of business start anyway', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'business-date-not-ready');
+    await enter(page);
+
+    const card = page.getByRole('region', { name: 'Close-of-business readiness' });
+    await expect(card.getByText('Not ready', { exact: true })).toBeVisible();
+    await expect(card.getByText('2 manual journals waiting for approval')).toBeVisible();
+    await expect(card.getByText('1 manual journal still in draft')).toBeVisible();
+    await expect(card.getByText(/no open fiscal period/)).toBeVisible();
+
+    await hero(page).getByRole('button', { name: 'Start close of business', exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(/2 blocking checks are failing/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Start anyway', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(hero(page).getByText('Closing', { exact: true })).toBeVisible();
+    // Nothing left to start, so the card is gone.
+    await expect(card).toBeHidden();
+  });
+
+  test('hides readiness from someone who cannot start close of business', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'business-date-read-only');
+    await enter(page);
+    await expect(page.getByRole('region', { name: 'Close-of-business readiness' })).toBeHidden();
+  });
+
+  test('opens the next business date from a closed one in one step', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo);
+    await enter(page);
+    await run(page, 'Start close of business');
+    await run(page, 'Complete close of business');
+    await expect(hero(page).getByText('Closed', { exact: true })).toBeVisible();
+
+    await hero(page).getByRole('button', { name: 'Open next business date', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Open the next business date' });
+    // The day after the closed date is offered, and nothing earlier can be chosen.
+    await expect(dialog.getByLabel('New business date')).toHaveValue('2026-09-08');
+    await expect(dialog.getByLabel('New business date')).toHaveAttribute('min', '2026-09-08');
+    await dialog.getByRole('button', { name: 'Open next business date', exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect(hero(page).getByText('Tuesday, 8 September 2026')).toBeVisible();
+    await expect(hero(page).getByText('Open', { exact: true })).toBeVisible();
+    // A reopen and an advance, newest first.
+    await expect(historyRows(page).nth(1)).toContainText('Date advanced');
+    await expect(historyRows(page).nth(2)).toContainText('Reopened');
   });
 
   test('advances to a later date and updates the app bar', async ({ context, page }, testInfo) => {
@@ -287,6 +366,13 @@ test.describe('business date', () => {
     const AXE_VIEWPORTS = [
       { label: 'desktop', width: 1280, height: 800, scenario: 'default' as const },
       { label: '375px', width: 375, height: 812, scenario: 'long-names' as const },
+      // The readiness card's longest rows, and the Start anyway warning, at the narrowest width.
+      {
+        label: '375px, not ready',
+        width: 375,
+        height: 812,
+        scenario: 'business-date-not-ready' as const,
+      },
     ];
 
     for (const colorScheme of ['light', 'dark'] as const) {
@@ -305,7 +391,7 @@ test.describe('business date', () => {
           await expect(page.locator('html')).toHaveClass(new RegExp(colorScheme));
           await expect(page).toHaveTitle(/.+/);
 
-          if (viewport.label === '375px') {
+          if (viewport.width === 375) {
             expect(
               await page.evaluate(
                 () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

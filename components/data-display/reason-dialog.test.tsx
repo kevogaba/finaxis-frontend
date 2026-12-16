@@ -193,6 +193,23 @@ describe('ReasonDialog', () => {
     expect(keyOf(formData)).toMatch(UUID_PATTERN);
   });
 
+  it('shows a notice as a warning under the description, and none by default', () => {
+    const base = {
+      open: true,
+      title: 'Start close of business?',
+      description: 'The business date moves to Closing.',
+      confirmLabel: 'Start anyway',
+      reason: 'optional' as const,
+      action: () => Promise.resolve<ActionResult>({ ok: true }),
+      onClose: vi.fn(),
+      onSuccess: vi.fn(),
+    };
+    const { rerender } = renderWithProviders(<ReasonDialog {...base} />);
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(<ReasonDialog {...base} notice="1 blocking check is failing: x." />);
+    expect(screen.getByRole('alert')).toHaveTextContent('1 blocking check is failing: x.');
+  });
+
   it('marks a required reason as required', () => {
     renderWithProviders(
       <ReasonDialog

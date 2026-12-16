@@ -5,12 +5,26 @@ import type { BusinessDateStatus } from './business-date-contract';
 
 /** Each action's id is also the permission that allows it. */
 export type BusinessDateAction =
-  'cob.start' | 'business_date.advance' | 'cob.complete' | 'business_date.reopen';
+  | 'cob.start'
+  | 'business_date.advance'
+  | 'cob.complete'
+  | 'business_date.reopen'
+  | 'business_date.open_next';
+
+/** The permissions an action needs. `open_next` is not a platform act: it reopens and then advances
+ * (openNextBusinessDate), so it needs both codes. Every other action is its own code. */
+const REQUIRED_CODES: Record<BusinessDateAction, readonly string[]> = {
+  'cob.start': ['cob.start'],
+  'business_date.advance': ['business_date.advance'],
+  'cob.complete': ['cob.complete'],
+  'business_date.reopen': ['business_date.reopen'],
+  'business_date.open_next': ['business_date.reopen', 'business_date.advance'],
+};
 
 const ACTIONS_BY_STATUS: Record<BusinessDateStatus, readonly BusinessDateAction[]> = {
   OPEN: ['cob.start', 'business_date.advance'],
   CLOSING: ['cob.complete'],
-  CLOSED: ['business_date.reopen'],
+  CLOSED: ['business_date.open_next', 'business_date.reopen'],
 };
 
 /** Each action with the `business_date.view` it implies, tenant-wide, as BusinessDateService
@@ -20,7 +34,7 @@ export function availableBusinessDateActions(
   holder: PermissionHolder,
 ): BusinessDateAction[] {
   return ACTIONS_BY_STATUS[status].filter((action) =>
-    canAllTenantWide(holder, withViews([action])),
+    canAllTenantWide(holder, withViews(REQUIRED_CODES[action])),
   );
 }
 

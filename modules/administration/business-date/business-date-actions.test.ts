@@ -48,6 +48,27 @@ describe('business date actions', () => {
     expect(apiPost).toHaveBeenLastCalledWith(path, { reason: 'End of day' }, KEY);
   });
 
+  it('opens the next date by reopening then advancing, with two derived keys', async () => {
+    await actions.openNextBusinessDate(
+      null,
+      form({ idempotencyKey: KEY, newBusinessDate: '2026-09-08', reason: 'End of day' }),
+    );
+    expect(apiPost).toHaveBeenCalledTimes(2);
+    const [reopen, advance] = apiPost.mock.calls;
+    expect(reopen?.[0]).toBe('/api/v1/tenant/business-date/reopen');
+    expect(reopen?.[1]).toEqual({ reason: 'End of day' });
+    expect(advance?.[0]).toBe('/api/v1/tenant/business-date/advance');
+    expect(advance?.[1]).toEqual({ new_business_date: '08-09-2026', reason: 'End of day' });
+    // Never the form's own key, never the same key twice, and stable across a retry.
+    expect(new Set([KEY, reopen?.[2], advance?.[2]]).size).toBe(3);
+    apiPost.mockClear();
+    await actions.openNextBusinessDate(
+      null,
+      form({ idempotencyKey: KEY, newBusinessDate: '2026-09-08', reason: 'End of day' }),
+    );
+    expect(apiPost.mock.calls.map((call) => call[2])).toEqual([reopen?.[2], advance?.[2]]);
+  });
+
   it('advances with the converted date, snake_case only', async () => {
     await actions.advanceBusinessDate(
       null,
