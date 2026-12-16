@@ -43,6 +43,8 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'role_assignment.view',
   'permission.view',
   'audit.view',
+  // Seeded administrators hold it; the auditor role doesn't (V34).
+  'audit.export',
   'settings.view',
   'business_date.view',
   'business_date.advance',
@@ -2313,6 +2315,9 @@ const BUILDERS = {
       ),
     };
   },
+  'audit-no-export': () => withoutPermission(greenfieldTenant(), 'audit.export'),
+  // The platform's 10,000-row cap, lowered so a seeded log can pass it.
+  'audit-export-small-cap': () => ({ ...greenfieldTenant(), auditExportCap: 3 }),
   'no-audit-permission': () => withoutPermission(greenfieldTenant(), 'audit.view'),
   // BG-03: `branch.view` held nowhere, so the target-aware branch list answers 403.
   'no-branch-view': () => withoutPermission(greenfieldTenant(), 'branch.view'),

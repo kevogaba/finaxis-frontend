@@ -175,7 +175,7 @@ miscount things today.
 
 ## Summary
 
-3 backend fixed · 1 partly fixed · 0 open · 10 adopted · 21 closed.
+3 backend fixed · 0 partly fixed · 0 open · 11 adopted · 21 closed.
 
 | ID    | Priority | Status        | Gap                                                                                                |
 | ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -198,7 +198,7 @@ miscount things today.
 | BG-17 | P1       | Adopted       | Missing user profile fields (phone read/edit, member number, last activity, MFA/security)          |
 | BG-18 | P1       | Closed        | Platform administrators can't create tenant branches without tenant membership                     |
 | BG-19 | P2       | Backend fixed | No global search endpoint                                                                          |
-| BG-20 | P2       | Partly fixed  | No export endpoints                                                                                |
+| BG-20 | P2       | Adopted       | No export endpoints                                                                                |
 | BG-21 | P2       | Closed        | No close-of-business readiness checks exposed                                                      |
 | BG-22 | P2       | Adopted       | No notifications endpoint                                                                          |
 | BG-23 | P2       | Closed        | Context discovery inconsistencies (`total_items` overcount, duplicate branch IDs)                  |
@@ -1038,7 +1038,7 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-20 — No export · P2
 
-- **Status:** Partly fixed. Platform #167 (ADR 0039), V34.
+- **Status:** Adopted (frontend: bg-adopt 24). Platform #167 (ADR 0039), V34.
 - **Gap:** No CSV/Excel export for audit events or directories.
 - **Frontend handling:** export buttons are omitted.
 - **Backend resolution:** `GET /tenant/audit-events/export` streams `text/csv` (11 fixed columns)
@@ -1047,8 +1047,11 @@ the same bullets): the first is the gap as found, the second what the UI still d
   the new `audit.export` (with `audit.view`), which only administrators hold.
 - **Still open:** declined in ADR 0039's scope: directory exports (users, branches, roles,
   memberships), Excel, and a platform export.
-- **To adopt:** an Export button on the audit trail, gated on `audit.export`, through a route
-  handler so the token stays server-side.
+- **Adopted:** the audit trail's **Export CSV** button (`audit.export` and `audit.view`,
+  tenant-wide) opens a dialog with required From and To (at most 31 days; a 10,000-event cap) over
+  the applied filters. The file comes through `app/api/tenant/audit-events/export` (whitelisted
+  filters, tokens server-side), and a refusal is named from its `code`: `audit.export_too_large`,
+  429, a window outside 31 days. A directory or platform export stays declined.
 
 ### BG-21 — No close-of-business readiness · P2
 
