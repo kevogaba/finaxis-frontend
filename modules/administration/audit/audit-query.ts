@@ -59,3 +59,16 @@ export function auditApiPath(query: AuditQuery): string {
     size: query.size,
   })}`;
 }
+
+/**
+ * The applied filters as the platform names them for the export (no paging, and no From/To: the
+ * export dialog owns the window). Every filter the list gains is added here.
+ */
+export function auditExportFilters(query: AuditQuery): Record<string, string> {
+  const filters: Record<string, string> = {};
+  if (query.entityType) filters.entity_type = query.entityType;
+  if (query.entityId) filters.entity_id = query.entityId;
+  if (query.actorId) filters.actor_id = query.actorId;
+  if (query.action) filters.action = query.action;
+  return filters;
+}

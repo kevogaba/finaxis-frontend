@@ -214,6 +214,10 @@ export interface RunState {
   businessDateHistory: FakeBusinessDateEvent[];
   /** Idempotency-Key → the successful response it replays. */
   idempotency: Map<string, { fingerprint: string; status: number; body: unknown }>;
+  /** The audit export's row cap (the platform's is 10,000); a scenario lowers it. */
+  auditExportCap?: number;
+  /** When each audit export ran, for the platform's `tenant-export` limit of 5 a minute. */
+  auditExportTimes?: number[];
   /** Mutations that fail with a lock timeout before one succeeds. */
   lockTimeoutsRemaining: number;
   /** Stored tenant settings only; an unset catalogue key shows its default, and `base_currency`

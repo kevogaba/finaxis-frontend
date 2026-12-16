@@ -146,6 +146,37 @@ function jsonBodyInit(
   return { method, headers, body: JSON.stringify(body) };
 }
 
+/**
+ * A successful response handed back unparsed, for a file the platform streams (the audit CSV). It
+ * shares `request`'s token and context headers and its failure mapping: a non-2xx answer is a
+ * `BackendApiError` carrying only the safe `code` and request id, never the body.
+ */
+export async function backendStream(
+  path: string,
+  headers: Headers,
+  contextToken?: string,
+): Promise<Response> {
+  const accessToken = await getKeycloakAccessToken(headers);
+  const backendHeaders = new Headers({ Authorization: `Bearer ${accessToken}` });
+  if (contextToken) {
+    backendHeaders.set(CONTEXT_HEADER, contextToken);
+  }
+  let response: Response;
+  try {
+    response = await fetch(backendUrl(path), {
+      method: 'GET',
+      cache: 'no-store',
+      headers: backendHeaders,
+    });
+  } catch {
+    throw toBackendApiError(UPSTREAM_FAILURE_STATUS);
+  }
+  if (!response.ok) {
+    throw new BackendApiError(response.status, await problemDetails(response));
+  }
+  return response;
+}
+
 export const backendApi = {
   get<T>(path: string, headers: Headers, contextToken?: string): Promise<T> {
     return request<T>(path, headers, { method: 'GET' }, contextToken);

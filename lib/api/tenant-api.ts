@@ -1,7 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import type { z } from 'zod';
-import { BackendApiError, backendApi } from '@/auth/backend-api';
+import { BackendApiError, backendApi, backendStream } from '@/auth/backend-api';
 import { readContextToken } from '@/auth/context-cookie';
 
 async function contextRequest(): Promise<{ requestHeaders: Headers; contextToken: string }> {
@@ -24,6 +24,12 @@ async function contextRequest(): Promise<{ requestHeaders: Headers; contextToken
 export async function apiGet<S extends z.ZodType>(path: string, schema: S): Promise<z.output<S>> {
   const { requestHeaders, contextToken } = await contextRequest();
   return schema.parse(await backendApi.get<unknown>(path, requestHeaders, contextToken));
+}
+
+/** GET a context-scoped file the platform streams, unparsed. Failures are `BackendApiError`s. */
+export async function apiGetStream(path: string): Promise<Response> {
+  const { requestHeaders, contextToken } = await contextRequest();
+  return backendStream(path, requestHeaders, contextToken);
 }
 
 /** POST a context-scoped mutation with the caller's idempotency key. Callers parse what they use. */

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
+import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
@@ -20,7 +21,11 @@ import { formatInstant, shortId } from '@/lib/format';
 import { toSearchParams } from '@/lib/api/query-string';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { actionLabel, entityTypeLabel } from '@/modules/administration/audit/audit-vocabulary';
-import { auditApiPath, parseAuditQuery } from '@/modules/administration/audit/audit-query';
+import {
+  auditApiPath,
+  auditExportFilters,
+  parseAuditQuery,
+} from '@/modules/administration/audit/audit-query';
 import {
   auditEntityName,
   auditUserIds,
@@ -31,6 +36,7 @@ import {
   AuditEventDrawer,
   type AuditDrawerDetail,
 } from '@/modules/administration/audit/components/audit-event-drawer';
+import { AuditExportDialog } from '@/modules/administration/audit/components/audit-export-dialog';
 import { AuditEventTable } from '@/modules/administration/audit/components/audit-event-table';
 import { AuditFilters } from '@/modules/administration/audit/components/audit-filters';
 import { UUID_PATTERN } from '@/lib/api/wire';
@@ -189,9 +195,32 @@ export default async function AuditTrailPage({ searchParams }: AuditPageProps) {
     query.occurredTo,
   );
 
+  // The export needs `audit.export` and its view, tenant-wide (the platform names the first missing
+  // code); it exports the applied filters, which the dialog restates in words.
+  const filterSummary = [
+    query.entityType ? `Entity type: ${entityTypeLabel(query.entityType)}` : null,
+    query.action ? `Action: ${actionLabel(query.action)}` : null,
+    actorChip?.label ?? null,
+    entityChip?.label ?? null,
+  ].filter((entry): entry is string => entry !== null);
+
   return (
     <>
-      {header}
+      <PageHeader
+        eyebrow="Administration"
+        title="Audit trail"
+        description="Search traceable administrative events by entity, action, actor, or date."
+        actions={
+          canAllTenantWide(holder, withViews(['audit.export'])) ? (
+            <AuditExportDialog
+              filters={auditExportFilters(query)}
+              filterSummary={filterSummary}
+              occurredFrom={query.occurredFrom}
+              occurredTo={query.occurredTo}
+            />
+          ) : undefined
+        }
+      />
       <ListNavigationProvider>
         <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
           <AuditFilters
