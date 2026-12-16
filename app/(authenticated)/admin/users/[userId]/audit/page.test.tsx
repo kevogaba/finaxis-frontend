@@ -35,7 +35,7 @@ const FELIX = '10000000-0000-4000-8000-00000000000d';
 const FELIX_MEMBERSHIP = '10000000-0000-4000-8000-00000000000e';
 const TAIL =
   "Role and branch assignment changes are recorded on each assignment and branch, so they don't appear here.";
-const DESCRIPTION = `This user's history across their record, account and membership, and what they did. ${TAIL}`;
+const DESCRIPTION = `What happened to this person's record, account and membership, and what they did. ${TAIL}`;
 
 function setup() {
   getUser.mockResolvedValue({
@@ -64,27 +64,15 @@ beforeEach(() => {
   tabs.length = 0;
 });
 
-describe('UserAuditPage: the four views', () => {
-  // BG-09: the user read carries the membership's id, so its view needs no membership read and no
-  // membership.view (the tab itself needs audit.view).
-  it('offers the record, the account, the membership and what the user did, each filtered by its subject', async () => {
+describe('UserAuditPage: the two views', () => {
+  it('offers what happened to the person and what they did, each filtered by their id', async () => {
     setup();
 
     const tab = await show();
 
     expect(tab.views).toEqual([
-      { value: 'user', label: 'User record', filter: { entityType: 'USER', entityId: FELIX } },
-      {
-        value: 'account',
-        label: 'Account',
-        filter: { entityType: 'USER_ACCOUNT', entityId: FELIX },
-      },
-      {
-        value: 'membership',
-        label: 'Membership',
-        filter: { entityType: 'MEMBERSHIP', entityId: FELIX_MEMBERSHIP },
-      },
-      { value: 'actor', label: 'Performed by', filter: { actorId: FELIX } },
+      { value: 'about', label: 'About this person', filter: { subjectUserId: FELIX } },
+      { value: 'actor', label: 'Performed by this person', filter: { actorId: FELIX } },
     ]);
     expect(getUser).toHaveBeenCalledTimes(1);
   });
@@ -96,7 +84,7 @@ describe('UserAuditPage: the four views', () => {
 
     expect(getUser).toHaveBeenCalledWith(FELIX);
     expect(JSON.stringify(tab.views)).not.toContain(FELIX.toUpperCase());
-    expect(tab.views[0].filter).toEqual({ entityType: 'USER', entityId: FELIX });
+    expect(tab.views[0].filter).toEqual({ subjectUserId: FELIX });
     expect(tab.path).toBe(`/admin/users/${FELIX}/audit`);
   });
 });
@@ -111,6 +99,7 @@ describe('UserAuditPage: what it hands the shared tab', () => {
     expect(tab.params.get('view')).toBe('actor');
     expect(tab.params.get('page')).toBe('2');
     expect(tab.description).toBe(DESCRIPTION);
+    expect(tab.note).toContain('before the platform');
   });
 
   it('renders nothing when the record itself failed (the layout shows that failure)', async () => {

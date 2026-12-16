@@ -12,9 +12,17 @@ const CONTEXT_NOT_SELECTED = {
   reason: 'invalid-context',
 } satisfies SelectedContextProfile;
 
-const { filters, getCurrentContextProfile, listAuditEvents } = vi.hoisted(() => ({
+const { branchIndex, filters, getCurrentContextProfile, listAuditEvents } = vi.hoisted(() => ({
+  // The branches the institution has, by id; a test fills it.
+  branchIndex: new Map<string, { name: string }>(),
   // The props the page handed the filter bar, one entry per render of it.
-  filters: [] as { actorSearch?: boolean; actorId?: string }[],
+  filters: [] as {
+    actorSearch?: boolean;
+    actorId?: string;
+    subjectChip?: string;
+    branchOptions?: readonly { value: string; label: string }[];
+    branchOptionsTruncated?: boolean;
+  }[],
   getCurrentContextProfile: vi.fn(),
   listAuditEvents: vi.fn(),
 }));
@@ -35,7 +43,7 @@ vi.mock('@/auth/context-service', () => ({
 }));
 vi.mock('@/lib/api/lookups', () => ({
   getOrganisationTimeZone: () => Promise.resolve('Africa/Nairobi'),
-  getBranchIndex: () => Promise.resolve(new Map()),
+  getBranchIndex: () => Promise.resolve(branchIndex),
   resolveUserNames: () => Promise.resolve(new Map()),
 }));
 vi.mock('@/modules/administration/audit/audit-service', () => ({
@@ -51,7 +59,13 @@ vi.mock('@/modules/administration/audit/components/audit-filters', async (import
   return {
     ...actual,
     AuditFilters: (props: ComponentProps<typeof AuditFilters>) => {
-      filters.push({ actorSearch: props.actorSearch, actorId: props.actorId });
+      filters.push({
+        actorSearch: props.actorSearch,
+        actorId: props.actorId,
+        subjectChip: props.subjectChip?.label,
+        branchOptions: props.branchOptions,
+        branchOptionsTruncated: props.branchOptionsTruncated,
+      });
       return actual.AuditFilters(props);
     },
   };
@@ -147,4 +161,40 @@ describe('AuditTrailPage: the actor search', () => {
       expect(filters.at(-1)?.actorId).toBeUndefined();
     },
   );
+});
+
+describe('AuditTrailPage: filters that arrive through the URL', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    filters.length = 0;
+    branchIndex.clear();
+    listAuditEvents.mockResolvedValue(EMPTY_PAGE);
+    signedInWith(['audit.view', 'user.view']);
+  });
+
+  it('shows the person the events are about as a removable chip', async () => {
+    await show({ subjectUserId: VICTOR });
+
+    expect(filters.at(-1)?.subjectChip).toMatch(/^About: /);
+    expect(listAuditEvents).toHaveBeenCalledWith(
+      expect.objectContaining({ subjectUserId: VICTOR }),
+    );
+    // Not "no filters": the empty state says the events were filtered out.
+    expect(screen.getByText('No events match these filters.')).toBeInTheDocument();
+  });
+
+  it('keeps a branch chosen beyond the first 100, and says the list is bounded', async () => {
+    for (let n = 0; n < 120; n += 1) {
+      const id = `20000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+      branchIndex.set(id, { name: `Branch ${String(n).padStart(3, '0')}` });
+    }
+    const last = '20000000-0000-4000-8000-000000000119';
+
+    await show({ branchId: last });
+
+    const shown = filters.at(-1);
+    expect(shown?.branchOptionsTruncated).toBe(true);
+    expect(shown?.branchOptions).toHaveLength(101);
+    expect(shown?.branchOptions?.at(-1)).toEqual({ value: last, label: 'Branch 119' });
+  });
 });

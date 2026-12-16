@@ -31,6 +31,10 @@ export type ToolbarField =
       name: string;
       label: string;
       placeholder?: string;
+      /** Names why the applied value is not being used; shown in the error state. */
+      error?: string;
+      /** The field's own length cap (default 100). */
+      maxLength?: number;
     }
   | {
       kind: 'datetime';
@@ -148,7 +152,9 @@ function SearchField({
       placeholder={field.placeholder}
       value={draft}
       sx={{ width: { xs: '100%', sm: 260 } }}
-      slotProps={{ htmlInput: { maxLength: 100 } }}
+      error={Boolean(field.error)}
+      helperText={field.error}
+      slotProps={{ htmlInput: { maxLength: field.maxLength ?? 100 } }}
       onChange={(event) => {
         const next = event.target.value;
         setDraft(next);

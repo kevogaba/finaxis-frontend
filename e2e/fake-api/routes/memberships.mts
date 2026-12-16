@@ -480,6 +480,7 @@ export const membershipRoutes: Route[] = [
       recordAuditEvent(access.state, access, {
         entityType: 'MEMBERSHIP',
         entityId: membership.id,
+        subjectUserId: membership.userId,
         action: 'membership.update',
         reason: null,
         metadata: { changedFields: changed.join(',') },
@@ -572,10 +573,11 @@ export const membershipRoutes: Route[] = [
       throw problem(409, 'conflict', 'The membership must be ACTIVE.');
     }
     membership.status = 'SUSPENDED';
-    // Suspend and reactivate are keyed by the user id, revoke by the membership id (BG-16).
+    // Written on the MEMBERSHIP, about the user (BG-16, platform #186).
     recordAuditEvent(access.state, access, {
-      entityType: 'USER',
-      entityId: user.id,
+      entityType: 'MEMBERSHIP',
+      entityId: membership.id,
+      subjectUserId: user.id,
       action: 'membership.suspend',
       reason,
     });
@@ -593,8 +595,9 @@ export const membershipRoutes: Route[] = [
       // A suspended membership was numbered when it first became ACTIVE: it keeps that number.
       numberOnActivation(access.state.memberships, membership);
       recordAuditEvent(access.state, access, {
-        entityType: 'USER',
-        entityId: user.id,
+        entityType: 'MEMBERSHIP',
+        entityId: membership.id,
+        subjectUserId: user.id,
         action: 'membership.reactivate',
         reason,
       });
@@ -615,6 +618,7 @@ export const membershipRoutes: Route[] = [
     recordAuditEvent(access.state, access, {
       entityType: 'MEMBERSHIP',
       entityId: membership.id,
+      subjectUserId: user.id,
       action: 'membership.revoke',
       reason,
     });

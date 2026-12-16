@@ -11,6 +11,16 @@ import type { RunState } from './state.mts';
  * action on a tenant is written to that tenant's log, which the platform context can't read
  * (contract §G, BG-06).
  */
+const HIGH_VERB =
+  /^(suspend|close|lock|deactivate|start_deactivation|complete_deactivation|deprovision|self_approve|archive|assign_permission|remove_permission)|^revoke|_deprovisioning$|_revoked$/;
+
+/** The platform's severity policy: a refusal, or a verb that ends or grants access, is HIGH. */
+function policySeverity(action: string, outcome: string): string {
+  if (outcome === 'DENIED') return 'HIGH';
+  const verb = action.split('.')[1] ?? '';
+  return HIGH_VERB.test(verb) ? 'HIGH' : 'INFO';
+}
+
 export function recordAuditEvent(
   state: RunState,
   access: AccessContext,
@@ -20,12 +30,14 @@ export function recordAuditEvent(
     action: string;
     reason: string | null;
     organisationId?: string;
-    /** `INFO` unless the platform raises it (a maker-checker switch is `HIGH`). */
+    /** The platform's policy severity unless a row names its own (a maker-checker switch is `HIGH`). */
     severity?: string;
     /** `SUCCESS` unless the platform records a refusal (`DENIED`). */
     outcome?: string;
     /** The selected branch unless the row names the branch it is about. */
     branchId?: string | null;
+    /** The user the event is about; a USER entity's own id when omitted. */
+    subjectUserId?: string | null;
     beforeJson?: string;
     afterJson?: string;
     /** `metadata_json`'s keys, e.g. `selfApproved` on a relaxed maker-checker approval. */
@@ -38,12 +50,18 @@ export function recordAuditEvent(
     occurredAt: new Date().toISOString(),
     actorUserId: access.claims.userId,
     actorType: 'USER',
+    subjectUserId:
+      event.subjectUserId === undefined
+        ? event.entityType === 'USER' || event.entityType === 'USER_ACCOUNT'
+          ? event.entityId
+          : null
+        : event.subjectUserId,
     branchId: event.branchId === undefined ? access.claims.branchId : event.branchId,
     entityType: event.entityType,
     entityId: event.entityId,
     action: event.action,
     outcome: event.outcome ?? 'SUCCESS',
-    severity: event.severity ?? 'INFO',
+    severity: event.severity ?? policySeverity(event.action, event.outcome ?? 'SUCCESS'),
     reason: event.reason,
     beforeJson: event.beforeJson ?? null,
     afterJson: event.afterJson ?? null,

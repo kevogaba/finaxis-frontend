@@ -12,6 +12,8 @@ export const AUDIT_ENTITY_TYPES = [
   { value: 'ORGANISATION', label: 'Organisation' },
   { value: 'ORGANISATION_SETTING', label: 'Setting' },
   { value: 'BUSINESS_DATE', label: 'Business date' },
+  { value: 'API_ROUTE', label: 'Request' },
+  { value: 'AUDIT_EVENT', label: 'Audit trail' },
 ] as const;
 
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number]['value'];
@@ -29,8 +31,36 @@ export const AUDIT_ACTIONS = [
   // BG-11 (platform #274): InvitationRecoveryService's rows.
   { value: 'user.invitation_retry', label: 'Retried identity provisioning', entityType: 'USER' },
   { value: 'user.invitation_resend', label: 'Resent invitation', entityType: 'USER' },
-  { value: 'membership.suspend', label: 'Suspended membership', entityType: 'USER' },
-  { value: 'membership.reactivate', label: 'Reactivated membership', entityType: 'USER' },
+  // Rows written before the platform moved these to MEMBERSHIP sit on USER; both stay readable.
+  { value: 'user_account.suspend', label: 'Suspended account', entityType: 'USER_ACCOUNT' },
+  { value: 'user_account.reactivate', label: 'Reactivated account', entityType: 'USER_ACCOUNT' },
+  {
+    value: 'user_account.start_deactivation',
+    label: 'Started account deactivation',
+    entityType: 'USER_ACCOUNT',
+  },
+  {
+    value: 'user_account.complete_deactivation',
+    label: 'Completed account deactivation',
+    entityType: 'USER_ACCOUNT',
+  },
+  { value: 'membership.suspend', label: 'Suspended membership', entityType: 'MEMBERSHIP' },
+  { value: 'membership.reactivate', label: 'Reactivated membership', entityType: 'MEMBERSHIP' },
+  {
+    value: 'membership.revoke_pending',
+    label: 'Revoked pending membership',
+    entityType: 'MEMBERSHIP',
+  },
+  {
+    value: 'membership.revoke_suspended',
+    label: 'Revoked suspended membership',
+    entityType: 'MEMBERSHIP',
+  },
+  {
+    value: 'membership.assignments_revoked',
+    label: 'Revoked assignments with membership',
+    entityType: 'MEMBERSHIP',
+  },
   {
     value: 'user.first_login_activation',
     label: 'Activated on first sign-in',
@@ -53,6 +83,7 @@ export const AUDIT_ACTIONS = [
   { value: 'role.update', label: 'Updated role', entityType: 'ROLE' },
   { value: 'role.activate', label: 'Activated role', entityType: 'ROLE' },
   { value: 'role.deactivate', label: 'Deactivated role', entityType: 'ROLE' },
+  { value: 'role.archive', label: 'Archived role', entityType: 'ROLE' },
   { value: 'role.assign_permission', label: 'Granted permission', entityType: 'ROLE' },
   { value: 'role.remove_permission', label: 'Removed permission', entityType: 'ROLE' },
   { value: 'branch.create_draft', label: 'Drafted branch', entityType: 'BRANCH' },
@@ -68,6 +99,7 @@ export const AUDIT_ACTIONS = [
   { value: 'branch.discard', label: 'Discarded branch draft', entityType: 'BRANCH' },
   { value: 'branch.suspend', label: 'Suspended branch', entityType: 'BRANCH' },
   { value: 'branch.reactivate', label: 'Reactivated branch', entityType: 'BRANCH' },
+  { value: 'branch.self_approve', label: 'Approved own branch change', entityType: 'BRANCH' },
   { value: 'branch.close', label: 'Closed branch', entityType: 'BRANCH' },
   { value: 'branch.assign_user', label: 'Assigned user to branch', entityType: 'BRANCH' },
   { value: 'branch.revoke_user', label: 'Removed user from branch', entityType: 'BRANCH' },
@@ -96,6 +128,13 @@ export const AUDIT_ACTIONS = [
   { value: 'cob.start', label: 'Started close of business', entityType: 'BUSINESS_DATE' },
   { value: 'cob.complete', label: 'Completed close of business', entityType: 'BUSINESS_DATE' },
   { value: 'business_date.reopen', label: 'Reopened business date', entityType: 'BUSINESS_DATE' },
+  { value: 'api.access_denied', label: 'Access denied', entityType: 'API_ROUTE' },
+  { value: 'audit.export', label: 'Exported audit events', entityType: 'AUDIT_EVENT' },
+  {
+    value: 'audit.retention_purge',
+    label: 'Purged expired audit events',
+    entityType: 'AUDIT_EVENT',
+  },
 ] as const;
 
 const LABELS = new Map<string, string>(AUDIT_ACTIONS.map((action) => [action.value, action.label]));
@@ -110,8 +149,8 @@ export function actionLabel(action: string): string {
 /**
  * Action options for the Action select, narrowed to `entityType`. `selected` is the parsed
  * `AuditQuery.action` (never the raw URL value; parseAuditQuery owns validation). It is appended
- * when the narrowed list lacks it (an unlisted §G transition, or `membership.suspend`/`reactivate`
- * recorded under MEMBERSHIP), so the Select names an applied filter instead of rendering blank.
+ * when the narrowed list lacks it (an unlisted §G transition, or an action recorded under another
+ * entity type), so the Select names an applied filter instead of rendering blank.
  */
 export function actionsForEntityType(
   entityType?: string,

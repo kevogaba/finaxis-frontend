@@ -12,6 +12,7 @@ function event(overrides: Partial<AuditEvent> = {}): AuditEvent {
     occurredAt: '2026-09-07T07:59:00Z',
     actorType: 'USER',
     actorUserId: ACTOR,
+    subjectUserId: null,
     branchId: BRANCH,
     action: 'user.invite',
     entityType: 'USER',

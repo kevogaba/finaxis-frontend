@@ -70,7 +70,7 @@ export function toAuditRows(
 // implicit index signature: TS never infers one for an `interface`, and `toQueryString` below
 // needs it.
 export type AuditTrailFilter = Partial<
-  Record<'entityType' | 'entityId' | 'actorId' | 'event', string>
+  Record<'entityType' | 'entityId' | 'actorId' | 'subjectUserId' | 'event', string>
 >;
 
 /** `/admin/audit` narrowed to one view, optionally with an event's drawer open. */

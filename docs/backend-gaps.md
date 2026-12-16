@@ -112,7 +112,8 @@ miscount things today.
     write `user_account.<transition>` on `USER_ACCOUNT`; `membership.suspend` and
     `membership.reactivate` are keyed `MEMBERSHIP` (the audit vocabulary files them under `USER`);
     every authenticated 403 writes an `api.access_denied` row, which Recent activity will show
-    (BG-16).
+    (BG-16). **Adopted** (frontend: bg-adopt 23): the vocabulary files them correctly and labels
+    the new actions.
 11. **`/auth/me` lists only ACTIVE branches and roles, de-duplicated** (platform #240): the
     profile's Contexts table no longer receives SUSPENDED branches or DISABLED roles (BG-23).
     **Adopted** (frontend #110): the client de-duplication is gone, and the profile lists what
@@ -175,7 +176,7 @@ miscount things today.
 
 ## Summary
 
-3 backend fixed · 0 partly fixed · 0 open · 11 adopted · 21 closed.
+2 backend fixed · 0 partly fixed · 0 open · 11 adopted · 22 closed.
 
 | ID    | Priority | Status        | Gap                                                                                                |
 | ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
@@ -194,7 +195,7 @@ miscount things today.
 | BG-13 | P1       | Closed        | Branch address never returned; no branch update; opened/closed dates never set                     |
 | BG-14 | P1       | Closed        | Tenant legal name / registration number write-only; PATCH wipes them                               |
 | BG-15 | P1       | Closed        | No aggregate counts (role users/permissions, branch users, tenant branches/users)                  |
-| BG-16 | P1       | Backend fixed | Audit search and recording limitations                                                             |
+| BG-16 | P1       | Closed        | Audit search and recording limitations                                                             |
 | BG-17 | P1       | Adopted       | Missing user profile fields (phone read/edit, member number, last activity, MFA/security)          |
 | BG-18 | P1       | Closed        | Platform administrators can't create tenant branches without tenant membership                     |
 | BG-19 | P2       | Backend fixed | No global search endpoint                                                                          |
@@ -921,8 +922,8 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-16 — Audit search and recording · P1
 
-- **Status:** Backend fixed. Platform #158 (sub-issues #183–#187), V25–V30. Rows written before it
-  keep the old shape.
+- **Status:** Closed (frontend: bg-adopt 23). Platform #158 (sub-issues #183–#187), V25–V30. Rows
+  written before it keep the old shape.
 - **Gap:** No free-text, outcome, severity, branch, or event-type filters; `actor_id` matches USER
   actors only. Every non-accounting event is INFO; `recordSecurityEvent` is never called, so denied
   API calls aren't audited; `ip_address` is never populated. `event_type` always equals `entity_type`.
@@ -951,10 +952,14 @@ the same bullets): the first is the gap as found, the second what the UI still d
 - **Verified 2026-11-24:** `api.access_denied` rows use entity type `API_ROUTE`; `audit.export`
   (entity `AUDIT_EVENT`) and `audit.retention_purge` rows also land in the tenant log, so Recent
   activity shows them.
-- **To adopt:** the outcome, severity, branch and text filters, and a user's whole history from one
-  `subject_user_id` query; label `branch_id` as the branch acted on; update the audit vocabulary
-  (membership events on `MEMBERSHIP`, `user_account.*`, `api.access_denied`); move off the
-  deprecated aliases.
+- **Adopted:** the audit trail filters by text (`q`, 3–64 characters, which needs From and a window
+  of 31 days or less; the field says why a search is not sent), outcome, severity ("High and
+  above" is `min_severity`), branch acted on and who did it (person or system), and the export
+  carries the same filters. The table's column reads "Branch acted on". A user's Audit tab has two
+  views: **About this person** (`subject_user_id`, with a note that older events may be missing) and
+  **Performed by this person**. The vocabulary labels `user_account.*`, membership events on
+  `MEMBERSHIP`, `api.access_denied`, `audit.export`, `audit.retention_purge` and `role.archive`,
+  and the client reads `entity_*` and `actor_user_id`, not the deprecated aliases.
 
 ### BG-17 — Missing user profile fields · P1
 

@@ -1103,12 +1103,15 @@ function userAuditEvent(
   action: string,
   actorUserId: string,
   occurredAt: string,
+  subjectUserId?: string,
 ): FakeAuditEvent {
   return {
     id,
     organisationId: IDS.greenfield,
     occurredAt,
     actorUserId,
+    // A USER or USER_ACCOUNT row is about its own entity; a MEMBERSHIP row names its person.
+    subjectUserId: subjectUserId ?? (entityType === 'MEMBERSHIP' ? null : entityId),
     actorType: 'USER',
     branchId: null,
     entityType,
@@ -1213,6 +1216,7 @@ function usersScenario(): RunState {
     action: string,
     actorUserId: string,
     occurredAt: string,
+    subjectUserId?: string,
   ) =>
     userAuditEvent(
       `10000000-0000-4000-8000-${String(400 + n).padStart(12, '0')}`,
@@ -1221,6 +1225,7 @@ function usersScenario(): RunState {
       action,
       actorUserId,
       occurredAt,
+      subjectUserId,
     );
   return {
     ...state,
@@ -1355,7 +1360,7 @@ function usersScenario(): RunState {
       event(2, 'USER', ids.brian, 'user.invite', ids.victor, '2026-09-21T08:00:00Z'),
       event(3, 'USER', ids.carol, 'user.invite', IDS.jane, '2026-09-22T08:00:00Z'),
       event(4, 'USER', ids.daniel, 'user.invite', ids.victor, '2026-09-23T08:00:00Z'),
-      // Felix's history, one event in each of the four audit views.
+      // Felix's history: three events about him (USER, MEMBERSHIP, USER_ACCOUNT), one by him.
       event(5, 'USER', ids.felix, 'user.invite', ids.victor, '2026-08-01T08:00:00Z'),
       event(
         6,
@@ -1364,6 +1369,7 @@ function usersScenario(): RunState {
         'membership.activate',
         IDS.jane,
         '2026-08-02T08:00:00Z',
+        ids.felix,
       ),
       event(
         7,
@@ -2313,6 +2319,59 @@ const BUILDERS = {
       branches: state.branches.map((candidate) =>
         candidate.id === IDS.westlands ? { ...candidate, status: 'SUSPENDED' } : candidate,
       ),
+    };
+  },
+  // BG-16: refusals, a HIGH verb on a named branch, and a row about a person (subject_user_id).
+  'audit-filters': () => {
+    const state = greenfieldTenant();
+    const row = (
+      suffix: string,
+      minute: string,
+      fields: Partial<FakeAuditEvent> & Pick<FakeAuditEvent, 'action' | 'entityType'>,
+    ): FakeAuditEvent => ({
+      id: `e1600000-0000-4000-8000-0000000000${suffix}`,
+      organisationId: IDS.greenfield,
+      occurredAt: `2026-09-08T09:${minute}:00Z`,
+      actorUserId: IDS.jane,
+      actorType: 'USER',
+      branchId: null,
+      entityId: null,
+      outcome: 'SUCCESS',
+      severity: 'INFO',
+      reason: null,
+      beforeJson: null,
+      afterJson: null,
+      metadataJson: '{}',
+      ...fields,
+    });
+    return {
+      ...state,
+      auditEvents: [
+        ...state.auditEvents,
+        row('01', '10', {
+          action: 'api.access_denied',
+          entityType: 'API_ROUTE',
+          outcome: 'DENIED',
+          severity: 'HIGH',
+          reason: 'Missing permission',
+        }),
+        row('02', '20', {
+          action: 'branch.suspend',
+          entityType: 'BRANCH',
+          entityId: IDS.westlands,
+          branchId: IDS.westlands,
+          severity: 'HIGH',
+          reason: 'Audit finding',
+        }),
+        row('03', '30', {
+          action: 'membership.suspend',
+          entityType: 'MEMBERSHIP',
+          entityId: IDS.greenfieldMembership,
+          subjectUserId: IDS.jane,
+          severity: 'HIGH',
+          reason: 'Cash shortage',
+        }),
+      ],
     };
   },
   'audit-no-export': () => withoutPermission(greenfieldTenant(), 'audit.export'),
