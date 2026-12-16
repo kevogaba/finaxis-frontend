@@ -8,6 +8,7 @@ import {
   BRANCH_REQUEST,
 } from '@/modules/administration/approvals/approval-copy';
 import {
+  BRANCH_MODIFIER_NOTE,
   SELF_APPROVAL_NOTE_BRANCHES,
   type SwitchState,
 } from '@/modules/administration/approvals/maker-checker';
@@ -197,6 +198,40 @@ describe('BranchApprovalPage', () => {
       expect(check).toHaveTextContent(MAKER_CHECKER_BLOCKED);
     },
   );
+
+  it('tells someone who may edit branches that an amender can’t approve, which the page can’t know', async () => {
+    setup({ permissions: [...ALL_CODES, 'branch.update'] });
+    await show();
+
+    expect(activate()).toBeEnabled();
+    expect(screen.getByText(BRANCH_MODIFIER_NOTE)).toBeInTheDocument();
+  });
+
+  it('drops the amender note once maker-checker is known to be off, when the refusal lapses (BG-12)', async () => {
+    setup({ permissions: [...ALL_CODES, 'branch.update'], switchState: 'off' });
+    await show();
+
+    expect(readMakerCheckerSwitch).toHaveBeenCalledExactlyOnceWith(
+      'branch_creation',
+      expect.anything(),
+    );
+    expect(activate()).toBeEnabled();
+    expect(screen.queryByText(BRANCH_MODIFIER_NOTE)).toBeNull();
+  });
+
+  it('keeps the amender note when the switch can’t be read', async () => {
+    setup({ permissions: [...ALL_CODES, 'branch.update'], switchState: 'unknown' });
+    await show();
+
+    expect(screen.getByText(BRANCH_MODIFIER_NOTE)).toBeInTheDocument();
+  });
+
+  it('says nothing of amending to someone who may not edit branches', async () => {
+    setup();
+    await show();
+
+    expect(screen.queryByText(BRANCH_MODIFIER_NOTE)).toBeNull();
+  });
 
   it('lets its drafter activate while maker-checker is off, saying so first (BG-08)', async () => {
     setup({ maker: { id: ME, displayName: 'Ann Admin' }, switchState: 'off' });

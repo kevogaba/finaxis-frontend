@@ -41,6 +41,7 @@ import { makerLabel } from '@/modules/administration/approvals/components/reques
 import {
   isMaker,
   makerGate,
+  BRANCH_MODIFIER_NOTE,
   SELF_APPROVAL_NOTE_BRANCHES,
 } from '@/modules/administration/approvals/maker-checker';
 import { branchTypeLabel } from '@/modules/administration/branches/branch-rules';
@@ -94,10 +95,15 @@ export default async function BranchApprovalPage({ params }: BranchApprovalPageP
   // BG-08: the tenant route refuses the record's creator (and editors, unknowable here), not its
   // submitter; the switch is read only for the creator.
   const makers = [record.createdBy?.id];
+  const canEdit = can(holder, 'branch.update');
   const [branchIndex, timeZone, switchState] = await Promise.all([
     getBranchIndex(), // empty without branch.view: the parent falls back to its short id
     getOrganisationTimeZone(),
-    isMaker(makers, me) ? readMakerCheckerSwitch('branch_creation', holder) : ('unknown' as const),
+    // The switch matters to the creator (blocked) and to anyone who may edit branches (the
+    // modifier refusal lapses when it is off), so both read it.
+    isMaker(makers, me) || canEdit
+      ? readMakerCheckerSwitch('branch_creation', holder)
+      : ('unknown' as const),
   ]);
   const decisions = availableBranchDecisions(record, holder, me);
   const gate = makerGate({ makerIds: makers, callerId: me, switchState });
@@ -128,7 +134,11 @@ export default async function BranchApprovalPage({ params }: BranchApprovalPageP
               name={record.branchName}
               decisions={decisions}
               blocked={blocked}
-              note={null}
+              note={
+                decisions.includes('activate') && canEdit && switchState !== 'off'
+                  ? BRANCH_MODIFIER_NOTE
+                  : null
+              }
               warning={warning}
               contextOrganisationId={resolved.context.organization.id}
             />

@@ -46,6 +46,7 @@ import { RequestedAccess } from '@/modules/administration/approvals/components/r
 import {
   isMaker,
   makerGate,
+  SELF_APPROVAL_NOTE_BENEFICIARY,
   SELF_APPROVAL_NOTE_USERS,
 } from '@/modules/administration/approvals/maker-checker';
 import { scopedRoleAssignmentView } from '@/modules/administration/roles/role-rules';
@@ -104,7 +105,10 @@ export default async function UserApprovalPage({ params }: UserApprovalPageProps
   const scopedView = scopedAssignmentView(holder);
   const rolesScoped = scopedRoleAssignmentView(holder);
   // BG-08: the inviter is the record's own `created_by`; the switch is read only for them.
-  const makers = [record.createdBy?.id];
+  // The platform refuses the person being approved as well as the inviter (the beneficiary rule,
+  // `MembershipCheckerRule`), under the same switch.
+  const makers = [record.createdBy?.id, record.id];
+  const beneficiary = isMaker([record.id], me) && !isMaker([record.createdBy?.id], me);
   // Each read only with its own code; load() redirects on a lost session or a stale context, and
   // any other failure is shown where its fact would be (rule 9).
   // The membership by the id the user read carries (BG-09), which the platform checks tenant-wide
@@ -130,10 +134,13 @@ export default async function UserApprovalPage({ params }: UserApprovalPageProps
     state,
     userStatus: record.userStatus,
     makerGate: gate,
+    beneficiary,
   });
   const warning =
     decisions.includes('approve') && !blocked.approve && gate === 'allowed-self-approval'
-      ? SELF_APPROVAL_NOTE_USERS
+      ? beneficiary
+        ? SELF_APPROVAL_NOTE_BENEFICIARY
+        : SELF_APPROVAL_NOTE_USERS
       : null;
   const outcome = userOutcomeNote(state, record.membershipStatus);
   const note = outcome === null ? membershipActionsNote(holder) : null;

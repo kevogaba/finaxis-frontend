@@ -37,5 +37,13 @@ export function makerGate(input: {
 
 export const SELF_APPROVAL_NOTE_USERS =
   'Maker-checker is off for user invitations. You invited this person. Approving is allowed and recorded as a high-severity event.';
+export const SELF_APPROVAL_NOTE_BENEFICIARY =
+  'Maker-checker is off for user invitations. This is your own membership. Approving is allowed and recorded as a high-severity event.';
+/** Shown with a branch approval to anyone who may edit branches: the platform also refuses whoever
+ * amended the branch (403 `lifecycle.approver_is_branch_modifier`), which the page can't know
+ * without reading the audit trail. Not shown once branch-creation maker-checker is known to be
+ * off, when that refusal lapses too (BG-12). */
+export const BRANCH_MODIFIER_NOTE =
+  "If you edited this branch, the platform won't let you approve it: someone else has to.";
 export const SELF_APPROVAL_NOTE_BRANCHES =
   'Maker-checker is off for branch creation. You drafted this branch. Activating is allowed and recorded as a high-severity event.';

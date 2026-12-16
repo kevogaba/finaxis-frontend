@@ -12,8 +12,10 @@ import {
 import {
   PROVISIONING_FAILED_OUTCOME,
   PROVISIONING_OUTCOME,
+  USER_BENEFICIARY_BLOCKED,
 } from '@/modules/administration/approvals/approval-rules';
 import {
+  SELF_APPROVAL_NOTE_BENEFICIARY,
   SELF_APPROVAL_NOTE_USERS,
   type SwitchState,
 } from '@/modules/administration/approvals/maker-checker';
@@ -121,6 +123,8 @@ interface Setup {
   membershipType?: string;
   /** The record's inviter (`created_by`, BG-08): null for the system, or someone hidden. */
   maker?: { id: string; displayName: string | null } | null;
+  /** The signed-in user's id, when it is not `ME` (e.g. the person being approved). */
+  caller?: string;
   /** `require_maker_checker_for_user_invites`, as the reader answers it. */
   switchState?: SwitchState;
   roles?: number | Error;
@@ -145,6 +149,7 @@ function setup({
   },
   membershipType = 'STAFF',
   maker = { id: VICTOR, displayName: 'Victor Kamau' },
+  caller = ME,
   switchState = 'on',
   roles = 1,
   rolesHasNext = false,
@@ -156,7 +161,7 @@ function setup({
   getCurrentContextProfile.mockResolvedValue({
     kind: 'resolved',
     profile: {
-      user_id: ME,
+      user_id: caller,
       permissions,
       permission_scopes: permissionScopes(permissions, branchOnly),
       branches: [],
@@ -354,6 +359,24 @@ describe('UserApprovalPage: maker-checker (BG-08, decision Q4)', () => {
     expect(fact(card('Request'), 'Invited by')).toHaveTextContent('You (Ann Admin)');
     expect(fact(card('Control checks'), 'Invited by someone else')).toHaveTextContent('Not met');
     expect(screen.queryByText(SELF_APPROVAL_NOTE_USERS)).toBeNull();
+  });
+
+  it('disables Approve for the person being approved while maker-checker is on', async () => {
+    setup({ caller: ROSE, switchState: 'on' });
+    await show();
+
+    expect(readMakerCheckerSwitch).toHaveBeenCalledOnce();
+    expect(button('Approve')).toBeDisabled();
+    expect(button('Approve')).toHaveAccessibleDescription(USER_BENEFICIARY_BLOCKED);
+    expect(button('Reject & revoke')).toBeEnabled();
+  });
+
+  it('lets the person being approved approve while maker-checker is off, saying so', async () => {
+    setup({ caller: ROSE, switchState: 'off' });
+    await show();
+
+    expect(button('Approve')).toBeEnabled();
+    expect(screen.getByRole('note')).toHaveTextContent(SELF_APPROVAL_NOTE_BENEFICIARY);
   });
 
   it('lets its inviter approve while maker-checker is off, saying so first', async () => {

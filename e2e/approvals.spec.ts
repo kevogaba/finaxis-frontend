@@ -197,6 +197,12 @@ test.describe('approvals: the queue', () => {
     await expect(rowsOf(page, 'Branches')).toHaveCount(4); // header + 3
     await expect(page.getByRole('main').getByRole('note')).toHaveCount(0);
     await openRequest(page, branchPath(APPROVALS.kericho), 'Kericho Branch');
+    // An approver who may also edit branches is told an amender can't approve.
+    await expect(
+      page
+        .getByRole('main')
+        .getByText(/If you edited this branch, the platform won't let you approve it/),
+    ).toBeVisible();
     await decide(page, 'Activate');
     await expect(toast(page, BRANCH_ACTIVATED)).toBeVisible();
   });
