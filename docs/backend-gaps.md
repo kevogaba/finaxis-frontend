@@ -176,45 +176,45 @@ miscount things today.
 
 ## Summary
 
-1 backend fixed · 0 partly fixed · 0 open · 11 adopted · 23 closed.
+0 backend fixed · 0 partly fixed · 0 open · 11 adopted · 24 closed.
 
-| ID    | Priority | Status        | Gap                                                                                                |
-| ----- | -------- | ------------- | -------------------------------------------------------------------------------------------------- |
-| BG-01 | P0       | Adopted       | No approval-request / pending-change model (no return-for-changes, resubmission, branch rejection) |
-| BG-02 | P0       | Adopted       | A tenant created through the API cannot onboard a second person through the API                    |
-| BG-03 | P0       | Closed        | Branch pinning: a selected branch hides every other branch; draft branches are unreachable         |
-| BG-04 | P0       | Closed        | Tenant settings `PUT` fails with 500 and rolls back (per source reading)                           |
-| BG-05 | P0       | Closed        | Published OpenAPI casing is wrong and list-item schemas are missing                                |
-| BG-06 | P0       | Closed        | No platform audit endpoint; tenant audit is 403 in the platform context                            |
-| BG-07 | P1       | Adopted       | Business-rule failures return 500 instead of 4xx                                                   |
-| BG-08 | P1       | Closed        | Maker identity not exposed; maker-checker 403 indistinguishable from missing permission            |
-| BG-09 | P1       | Adopted       | No `user_id` filters on branch assignments / memberships; thin list items                          |
-| BG-10 | P1       | Closed        | No global user directory or global user read                                                       |
-| BG-11 | P1       | Adopted       | Invitation state not exposed; no resend; provisioning can stick with no recovery                   |
-| BG-12 | P1       | Closed        | Tenant settings catalogue unenforced and missing metadata; platform-only key unmanageable          |
-| BG-13 | P1       | Closed        | Branch address never returned; no branch update; opened/closed dates never set                     |
-| BG-14 | P1       | Closed        | Tenant legal name / registration number write-only; PATCH wipes them                               |
-| BG-15 | P1       | Closed        | No aggregate counts (role users/permissions, branch users, tenant branches/users)                  |
-| BG-16 | P1       | Closed        | Audit search and recording limitations                                                             |
-| BG-17 | P1       | Adopted       | Missing user profile fields (phone read/edit, member number, last activity, MFA/security)          |
-| BG-18 | P1       | Closed        | Platform administrators can't create tenant branches without tenant membership                     |
-| BG-19 | P2       | Backend fixed | No global search endpoint                                                                          |
-| BG-20 | P2       | Adopted       | No export endpoints                                                                                |
-| BG-21 | P2       | Closed        | No close-of-business readiness checks exposed                                                      |
-| BG-22 | P2       | Adopted       | No notifications endpoint                                                                          |
-| BG-23 | P2       | Closed        | Context discovery inconsistencies (`total_items` overcount, duplicate branch IDs)                  |
-| BG-24 | P2       | Closed        | Bootstrap status can flip COMPLETED → FAILED from unrelated invitee failures                       |
-| BG-25 | P2       | Adopted       | Identity and email delivery defaults (Keycloak admin off, email off, no password step)             |
-| BG-26 | P2       | Closed        | Ignored or dangerous sort parameters                                                               |
-| BG-27 | P2       | Closed        | Role lifecycle gaps (no delete; DISABLED roles assignable; ARCHIVED unused)                        |
-| BG-28 | P2       | Adopted       | Terminal states without recovery (rejected tenant code stays taken; revoked member can't return)   |
-| BG-29 | P2       | Closed        | PLATFORM organisation included in tenant search results                                            |
-| BG-30 | P2       | Closed        | Wrong-context 403s put a sentence in `code`; invalid JWT 401 has no body                           |
-| BG-31 | P2       | Closed        | Mutations silently require the matching `.view` permission                                         |
-| BG-32 | P2       | Adopted       | Documentation drift in the platform repository                                                     |
-| BG-33 | P2       | Closed        | Permission codes in /auth/me carry no scope                                                        |
-| BG-34 | P2       | Closed        | Role update accepts a blank name; an empty description clears it                                   |
-| BG-35 | P2       | Closed        | No documented self-lockout guard: a user may suspend, revoke or deactivate themselves              |
+| ID    | Priority | Status  | Gap                                                                                                |
+| ----- | -------- | ------- | -------------------------------------------------------------------------------------------------- |
+| BG-01 | P0       | Adopted | No approval-request / pending-change model (no return-for-changes, resubmission, branch rejection) |
+| BG-02 | P0       | Adopted | A tenant created through the API cannot onboard a second person through the API                    |
+| BG-03 | P0       | Closed  | Branch pinning: a selected branch hides every other branch; draft branches are unreachable         |
+| BG-04 | P0       | Closed  | Tenant settings `PUT` fails with 500 and rolls back (per source reading)                           |
+| BG-05 | P0       | Closed  | Published OpenAPI casing is wrong and list-item schemas are missing                                |
+| BG-06 | P0       | Closed  | No platform audit endpoint; tenant audit is 403 in the platform context                            |
+| BG-07 | P1       | Adopted | Business-rule failures return 500 instead of 4xx                                                   |
+| BG-08 | P1       | Closed  | Maker identity not exposed; maker-checker 403 indistinguishable from missing permission            |
+| BG-09 | P1       | Adopted | No `user_id` filters on branch assignments / memberships; thin list items                          |
+| BG-10 | P1       | Closed  | No global user directory or global user read                                                       |
+| BG-11 | P1       | Adopted | Invitation state not exposed; no resend; provisioning can stick with no recovery                   |
+| BG-12 | P1       | Closed  | Tenant settings catalogue unenforced and missing metadata; platform-only key unmanageable          |
+| BG-13 | P1       | Closed  | Branch address never returned; no branch update; opened/closed dates never set                     |
+| BG-14 | P1       | Closed  | Tenant legal name / registration number write-only; PATCH wipes them                               |
+| BG-15 | P1       | Closed  | No aggregate counts (role users/permissions, branch users, tenant branches/users)                  |
+| BG-16 | P1       | Closed  | Audit search and recording limitations                                                             |
+| BG-17 | P1       | Adopted | Missing user profile fields (phone read/edit, member number, last activity, MFA/security)          |
+| BG-18 | P1       | Closed  | Platform administrators can't create tenant branches without tenant membership                     |
+| BG-19 | P2       | Closed  | No global search endpoint                                                                          |
+| BG-20 | P2       | Adopted | No export endpoints                                                                                |
+| BG-21 | P2       | Closed  | No close-of-business readiness checks exposed                                                      |
+| BG-22 | P2       | Adopted | No notifications endpoint                                                                          |
+| BG-23 | P2       | Closed  | Context discovery inconsistencies (`total_items` overcount, duplicate branch IDs)                  |
+| BG-24 | P2       | Closed  | Bootstrap status can flip COMPLETED → FAILED from unrelated invitee failures                       |
+| BG-25 | P2       | Adopted | Identity and email delivery defaults (Keycloak admin off, email off, no password step)             |
+| BG-26 | P2       | Closed  | Ignored or dangerous sort parameters                                                               |
+| BG-27 | P2       | Closed  | Role lifecycle gaps (no delete; DISABLED roles assignable; ARCHIVED unused)                        |
+| BG-28 | P2       | Adopted | Terminal states without recovery (rejected tenant code stays taken; revoked member can't return)   |
+| BG-29 | P2       | Closed  | PLATFORM organisation included in tenant search results                                            |
+| BG-30 | P2       | Closed  | Wrong-context 403s put a sentence in `code`; invalid JWT 401 has no body                           |
+| BG-31 | P2       | Closed  | Mutations silently require the matching `.view` permission                                         |
+| BG-32 | P2       | Adopted | Documentation drift in the platform repository                                                     |
+| BG-33 | P2       | Closed  | Permission codes in /auth/me carry no scope                                                        |
+| BG-34 | P2       | Closed  | Role update accepts a blank name; an empty description clears it                                   |
+| BG-35 | P2       | Closed  | No documented self-lockout guard: a user may suspend, revoke or deactivate themselves              |
 
 ## Details
 
@@ -1034,7 +1034,7 @@ the same bullets): the first is the gap as found, the second what the UI still d
 
 ### BG-19 — No global search · P2
 
-- **Status:** Backend fixed. Platform #167 (ADR 0039).
+- **Status:** Closed (frontend: bg-adopt 27). Platform #167 (ADR 0039).
 - **Gap:** No endpoint searches across users, branches, roles, or references.
 - **Frontend handling:** the header ships without a search box.
 - **Backend resolution:** `GET /tenant/search?q=` (2–64 characters) returns
@@ -1044,8 +1044,12 @@ the same bullets): the first is the gap as found, the second what the UI still d
   lacking all four is 403. Tenant context only.
 - **Still open:** no references (accounting has no REST API yet, platform #52) and no platform
   search.
-- **To adopt:** a header search box. A membership hit carries the membership id, so opening the
-  user record needs the membership's `user_id`.
+- **Adopted:** the institution workspace's header search (`GlobalSearch`, a field from `xl` up and
+  an icon that opens a dialog below that) asks `app/api/tenant/search` after 300 ms and two
+  characters, and shows the groups People, Members, Branches and Roles that the platform sent. A
+  group the caller can't view is simply absent, and a 403 reads "You can't search in this
+  context." A Members hit carries a membership id, so it opens `/admin/users/by-membership/{id}`,
+  which reads the membership and redirects to the user's record.
 
 ### BG-20 — No export · P2
 

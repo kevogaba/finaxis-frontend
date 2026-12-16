@@ -26,6 +26,8 @@ interface GlobalHeaderProps {
   businessDate?: ReactNode;
   /** Workspace-specific notifications slot (spec §8), populated by later PRs. */
   notifications?: ReactNode;
+  /** Workspace search (BG-19): the institution workspace's, absent elsewhere. */
+  search?: ReactNode;
 }
 
 /** 68 px app bar (prototype `.topbar`): workspace, context, then global controls. */
@@ -36,6 +38,7 @@ export function GlobalHeader({
   onOpenContextSwitcher,
   businessDate,
   notifications,
+  search,
 }: GlobalHeaderProps) {
   const { module, organization, branch } = useApplicationContext();
 
@@ -46,7 +49,8 @@ export function GlobalHeader({
         sx={{
           minHeight: 68,
           height: 68,
-          gap: 3,
+          // Tighter below `sm`, where the search icon makes the bar one control fuller.
+          gap: { xs: 0.5, sm: 3 },
           px: { xs: 2.5, md: 4.5 },
           // The header's controls are fixed-size (42 px buttons), so their icons are too: an icon
           // sized in rem outgrows its button and crowds the next one at 200% text (WCAG 1.4.4).
@@ -113,6 +117,8 @@ export function GlobalHeader({
         </Button>
 
         <Box sx={{ flexGrow: 1 }} />
+
+        {search}
 
         {/* Hides below `lg`. Above it, the chip's own label ellipsizes the date/"Business date"
             prefix first and keeps the status word (Open/Closing/Closed) fully visible — see

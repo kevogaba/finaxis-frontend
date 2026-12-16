@@ -32,6 +32,8 @@ interface AppShellProps {
   businessDate?: ReactNode;
   /** Workspace notifications, keyed like `NAVIGATION` — each workspace shows only its own slot. */
   notifications?: Partial<Record<ApplicationContext['module']['id'], ReactNode>>;
+  /** Workspace search, keyed the same way (BG-19): only the institution workspace has one. */
+  search?: Partial<Record<ApplicationContext['module']['id'], ReactNode>>;
   /** `branch.view` held anywhere, a BRANCH grant at any branch included (BG-03), worked out on the
    * server: `user` leaves out where branch grants are held. Shows Branches at All branches. */
   viewsBranches?: boolean;
@@ -49,6 +51,7 @@ export function AppShell({
   children,
   businessDate,
   notifications,
+  search,
   viewsBranches = false,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(initialNavCollapsed);
@@ -101,6 +104,7 @@ export function AppShell({
             }}
             businessDate={businessDate}
             notifications={notifications?.[context.module.id]}
+            search={search?.[context.module.id]}
           />
           <Box component="main" sx={{ flexGrow: 1, px: { xs: 3.5, md: 6 }, pt: 5, pb: 4 }}>
             {children}
