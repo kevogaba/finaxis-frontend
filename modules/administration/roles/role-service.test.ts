@@ -70,14 +70,30 @@ describe('role service', () => {
     await expect(service.holdsRole(ROLE, USER)).resolves.toBeNull();
   });
 
-  it('reads the whole catalogue in one bounded, code-sorted read — or null', async () => {
-    const page = { items: [], page: { hasNext: false } };
-    apiGet.mockResolvedValueOnce(page);
-    await expect(service.getPermissionCatalogue()).resolves.toBe(page);
-    expect(apiGet).toHaveBeenCalledWith(
-      '/api/v1/tenant/permissions?page=0&size=100&sort_by=permissionCode&sort_dir=ASC',
-      expect.anything(),
-    );
+  it('reads the catalogue page by page, code-sorted — or null', async () => {
+    const path = (n: number) =>
+      `/api/v1/tenant/permissions?page=${n}&size=100&sort_by=permissionCode&sort_dir=ASC`;
+    apiGet.mockResolvedValueOnce({ items: [{ code: 'a' }], page: { hasNext: true } });
+    apiGet.mockResolvedValueOnce({ items: [{ code: 'b' }], page: { hasNext: false } });
+    await expect(service.getPermissionCatalogue()).resolves.toEqual({
+      items: [{ code: 'a' }, { code: 'b' }],
+      page: { hasNext: false },
+    });
+    expect(apiGet).toHaveBeenCalledWith(path(0), expect.anything());
+    expect(apiGet).toHaveBeenCalledWith(path(1), expect.anything());
+  });
+
+  it('stops at the ceiling and says the catalogue is truncated', async () => {
+    apiGet.mockResolvedValue({ items: [{ code: 'x' }], page: { hasNext: true } });
+    const catalogue = await service.getPermissionCatalogue();
+    expect(apiGet).toHaveBeenCalledTimes(5);
+    expect(catalogue?.items).toHaveLength(5);
+    expect(catalogue?.page.hasNext).toBe(true);
+    apiGet.mockReset();
+  });
+
+  it('answers null when any catalogue page is unreadable', async () => {
+    apiGet.mockResolvedValueOnce({ items: [], page: { hasNext: true } });
     apiGet.mockRejectedValueOnce(new Error('forbidden'));
     await expect(service.getPermissionCatalogue()).resolves.toBeNull();
   });
