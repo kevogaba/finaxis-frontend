@@ -239,3 +239,16 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (`config/application-context.ts`) — never an untyped/`any` blob.
 - Profile and shell UI render only the sanitized `FinaxisUser` DTO
   (`auth/map-authenticated-user.ts`), never a raw Better Auth session or Keycloak claims object.
+
+## Commit and pull request rules
+
+- Every commit message and every pull request title is a Conventional Commit: `type(scope): subject`,
+  imperative, lower case, no trailing full stop. Types: `feat`, `fix`, `docs`, `test`, `refactor`,
+  `perf`, `build`, `ci`, `chore`. The scope names the module or area (`accounting`, `shell`, `auth`).
+- Each pull request carries one commit, and only one: a detailed conventional commit whose body
+  says what changed and why, what was tested and any deviation from the plan or contract, ending
+  with the attribution footers. A branch that has more than one commit (review fixes, CI fixes,
+  follow-ups) is rebased onto its base and squashed into that single commit, amending it rather than
+  stacking fixup commits, before the PR is marked ready; push it with `--force-with-lease`.
+- In a stack of pull requests, rebase each one onto the squashed tip of the PR below it, so every PR
+  stays one commit on top of its base.
