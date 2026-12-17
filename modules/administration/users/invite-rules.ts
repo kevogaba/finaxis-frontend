@@ -173,8 +173,8 @@ export const INVITE_CONFLICT_CODES: readonly string[] = [
   EMAIL_TAKEN_CODE,
   USERNAME_TAKEN_CODE,
   'conflict',
-  'IDEMPOTENCY_KEY_REUSED',
-  'IDEMPOTENCY_REQUEST_IN_PROGRESS',
+  'idempotency_key_reused',
+  'idempotency_request_in_progress',
 ];
 export const USERNAME_TAKEN =
   "This username can't be used: it already belongs to someone in this institution.";
@@ -197,7 +197,7 @@ export const INVITE_STALE_ACCESS =
 export const INVITE_REJECTED_CODE = 'invite_rejected';
 export const INVITE_REJECTED =
   "The platform didn't accept these details. Check each step, then try again.";
-/** A 409 IDEMPOTENCY_KEY_REUSED: this wizard's key already sent different answers, so an earlier
+/** A 409 idempotency_key_reused: this wizard's key already sent different answers, so an earlier
  * send may have succeeded with its response lost (Ruling 16). */
 export const INVITE_MAY_BE_SENT =
   'This invitation may already have been sent. Check the directory before sending it again.';

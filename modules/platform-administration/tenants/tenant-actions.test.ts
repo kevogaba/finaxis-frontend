@@ -209,7 +209,7 @@ describe('tenant actions', () => {
 
     it.each([
       [422, 'invalid_operation'],
-      [409, 'IDEMPOTENCY_KEY_REUSED'],
+      [409, 'idempotency_key_reused'],
       [403, 'forbidden'],
       // No duplicate is a 500 any more (BG-07).
       [500, 'internal_error'],

@@ -98,7 +98,7 @@ export async function inviteUser(
   });
   const refused = explain(named, 'forbidden', INVITE_REFUSED);
   // A 409 for a reused key: this wizard already sent different answers, which may have landed.
-  const reused = explain(refused, 'IDEMPOTENCY_KEY_REUSED', INVITE_MAY_BE_SENT);
+  const reused = explain(refused, 'idempotency_key_reused', INVITE_MAY_BE_SENT);
   const rejected = explain(reused, INVITE_REJECTED_CODE, INVITE_REJECTED);
   const stale = explain(rejected, 'invalid_operation', INVITE_STALE_ACCESS);
   return explain(stale, 'conflict', taken.revoked ? REINVITE_CONFLICT : INVITE_CONFLICT);

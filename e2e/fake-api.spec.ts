@@ -330,7 +330,7 @@ test.describe('fake API', () => {
   });
 
   // A2: a replay echoes the stored response for the same key, a changed body under the same key
-  // is IDEMPOTENCY_KEY_REUSED, and neither request adds more than the one audit event a success
+  // is idempotency_key_reused, and neither request adds more than the one audit event a success
   // records (six seeded BUSINESS_DATE cob.start events, contract §G, plus this one).
   test('replays a success for the same Idempotency-Key and rejects a changed body', async ({
     request,
@@ -360,7 +360,7 @@ test.describe('fake API', () => {
     expect(replay.headers()['idempotency-replayed']).toBe('true');
     expect(await replay.json()).toEqual(await first.json());
     expect(changed.status()).toBe(409);
-    expect(await changed.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+    expect(await changed.json()).toMatchObject({ code: 'idempotency_key_reused' });
 
     const audit = await request.get(
       `${FAKE_API_URL}/api/v1/tenant/audit-events?entity_type=BUSINESS_DATE&action=cob.start`,

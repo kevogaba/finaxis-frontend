@@ -153,7 +153,7 @@ test.describe('fake API invitations (contract §E.3, layer 11)', () => {
     await expectProblem(
       await invite({ ...BODY, display_name: 'Neema W.' }, key),
       409,
-      'IDEMPOTENCY_KEY_REUSED',
+      'idempotency_key_reused',
     );
     // Neither the replay nor the refused reuse wrote anything: one membership, one row.
     const rows = await read<Paged<UserRow>>(await get('/tenant/users?q=neema.wanjiku'));

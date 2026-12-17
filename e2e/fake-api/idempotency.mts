@@ -17,7 +17,7 @@ function respond(
 
 /**
  * Mirrors the backend's Idempotency-Key handling (contract §A): a success replays for the same key;
- * the same key with a different method, path, or body → 409 IDEMPOTENCY_KEY_REUSED; a failure
+ * the same key with a different method, path, or body → 409 idempotency_key_reused; a failure
  * (`produce` throws) stores nothing, so retrying with the same key is safe. `produce` returns the
  * status it answers with, which a replay repeats (a reversal answers 201, or 200 when it replays).
  */
@@ -34,7 +34,7 @@ export function sendIdempotentWith(
     return;
   }
   if (!UUID.test(key)) {
-    throw problem(400, 'INVALID_IDEMPOTENCY_KEY', 'Idempotency-Key must be a UUID.');
+    throw problem(400, 'invalid_idempotency_key', 'Idempotency-Key must be a UUID.');
   }
   const fingerprint = `${context.req.method ?? ''} ${context.path} ${JSON.stringify(body)}`;
   const stored = context.state.idempotency.get(key);
@@ -42,7 +42,7 @@ export function sendIdempotentWith(
     if (stored.fingerprint !== fingerprint) {
       throw problem(
         409,
-        'IDEMPOTENCY_KEY_REUSED',
+        'idempotency_key_reused',
         'The idempotency key was used for a different request.',
       );
     }
