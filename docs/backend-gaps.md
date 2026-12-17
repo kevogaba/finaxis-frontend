@@ -14,7 +14,7 @@ platform repository.
   migrations and tests (no live probes). The adoption plan's second pass the same day
   ([spec](superpowers/specs/2026-11-24-backend-gap-adoption-design.md) §6) corrected 22 details
   against the code; each is marked **Verified 2026-11-24** in its entry. Re-verified on 2026-12-09 @
-  `5f7daa3` for M4 (the count routes, V41 and V45: item 15, and the period-close switch: item 16).
+  `5f7daa3` for M4 (the count routes, V41 and V45: item 15, and the period-close switch: item 16), and on 2026-12-17 @ `2e6453a` for the contract refresh (items 17 to 19).
 - **Platform references:** "platform #NNN" is an issue or pull request in
   `kevogaba/finaxis-platform`. Tracker platform #177 lists BG-01–BG-33; BG-34 and BG-35 are platform
   #340 and #341, and the self-assignment guard is platform #342.
@@ -173,6 +173,29 @@ miscount things today.
     turning it on keeps the reason optional. A stored `true` also offers Reset to default, which
     turns the control off (the default is `"false"`), so Reset asks for the same reason and its
     dialog says it turns the control off; the action refuses a Reset without it. The e2e fake API's catalogue holds it, audited `HIGH`.
+
+17. **Seven more accounting permissions** (platform V53, #444, and V54, #445): `exchange_rate.view`,
+    `.propose`, `.approve`, `exchange_rate_tolerance.propose`, `.approve`, `fx_revaluation.view` and
+    `.run` (all `TENANT` scope; see the contract's section J for kinds, risks and view pairs). The
+    catalogue now holds 95 codes, 94 `ACTIVE`. Like item 15, the grant drawer offers every `ACTIVE`
+    code, so a mutation granted before its view is refused (ADR 0030). **Adopted** (frontend #168):
+    a grant is ordered, and Remove guarded, by the views the live catalogue lists for each code
+    (`viewsOf`), with `auth/permission-views.ts` the fallback for a caller who cannot read the
+    catalogue; the map and the e2e fake catalogue hold all seven codes. The catalogue is read as one
+    page of 100 and is at 95: past 100 the drawer says the list is truncated.
+18. **The "no fiscal calendar" exemption narrowed** (platform #437). A tenant with an approved GL
+    account (`ACTIVE` or `INACTIVE`) but no fiscal year now fails `next_business_date_period_open`
+    and the scheduled advance stops with `NEXT_PERIOD_MISSING`; only a tenant with neither a
+    calendar nor an approved account is exempt, and its check passes with the detail "Accounting is
+    not in use; the next business date's period is not checked." The frontend reads the check by
+    `code`, so nothing changed in behaviour; the e2e fake already carries the new detail.
+19. **Problem codes are lower snake case** (platform #465): `IDEMPOTENCY_KEY_REUSED`,
+    `IDEMPOTENCY_REQUEST_IN_PROGRESS`, `INVALID_IDEMPOTENCY_KEY`, `INVALID_QUERY_ENCODING` and
+    `REQUEST_BODY_TOO_LARGE` became their lower-case forms, and the platform refuses to emit any
+    other format. **Adopted** (frontend #167): the message map, the invite handling, the fake API and
+    the contract use the new codes, and a problem `code` is read lower-cased so a platform not yet
+    upgraded maps the same. The same change removed `rate_limit_policy_unavailable` and added
+    `unsupported_api_version` (platform #466, #465); the contract's section I follows.
 
 ## Summary
 
