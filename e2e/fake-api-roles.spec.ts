@@ -544,13 +544,13 @@ test.describe('fake API roles (contract §E.3)', () => {
       headers,
     });
     expect(await critical.json()).toMatchObject({ page: { total_items: 16 } });
-    // The platform's 88 codes; V21 deprecated branch.activate.
+    // The platform's 95 codes; V21 deprecated branch.activate.
     const all = await request.get(api('/tenant/permissions?size=100'), { headers });
-    expect(await all.json()).toMatchObject({ page: { total_items: 88 } });
+    expect(await all.json()).toMatchObject({ page: { total_items: 95 } });
     const active = await request.get(api('/tenant/permissions?status=ACTIVE&size=100'), {
       headers,
     });
-    expect(await active.json()).toMatchObject({ page: { total_items: 87 } });
+    expect(await active.json()).toMatchObject({ page: { total_items: 94 } });
     const invite = await request.get(api('/tenant/permissions?q=user.invite'), { headers });
     expect(await invite.json()).toMatchObject({
       items: [

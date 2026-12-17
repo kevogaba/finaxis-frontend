@@ -2,20 +2,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 import { BackendApiError } from '@/auth/backend-api';
 
-const { apiDelete, apiPatch, apiPost, redirect, refresh, runServerAction } = vi.hoisted(() => ({
-  apiPost: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
-    Promise.resolve<unknown>({}),
-  ),
-  apiPatch: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
-    Promise.resolve<unknown>({}),
-  ),
-  apiDelete: vi.fn((_path: string, _key: string) => Promise.resolve<unknown>({})),
-  redirect: vi.fn((to: string) => {
-    throw new Error(`NEXT_REDIRECT:${to}`);
-  }),
-  refresh: vi.fn(),
-  runServerAction: vi.fn(),
-}));
+const { apiDelete, apiPatch, apiPost, getPermissionCatalogue, redirect, refresh, runServerAction } =
+  vi.hoisted(() => ({
+    getPermissionCatalogue: vi.fn(() => Promise.resolve<unknown>(null)),
+    apiPost: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
+      Promise.resolve<unknown>({}),
+    ),
+    apiPatch: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
+      Promise.resolve<unknown>({}),
+    ),
+    apiDelete: vi.fn((_path: string, _key: string) => Promise.resolve<unknown>({})),
+    redirect: vi.fn((to: string) => {
+      throw new Error(`NEXT_REDIRECT:${to}`);
+    }),
+    refresh: vi.fn(),
+    runServerAction: vi.fn(),
+  }));
 vi.mock('next/navigation', () => ({ redirect: (to: string) => redirect(to) as unknown }));
 vi.mock('next/cache', () => ({
   refresh: () => {
@@ -26,6 +28,9 @@ vi.mock('@/lib/api/tenant-api', () => ({
   apiPost: (path: string, body: Record<string, unknown>, key: string) => apiPost(path, body, key),
   apiPatch: (path: string, body: Record<string, unknown>, key: string) => apiPatch(path, body, key),
   apiDelete: (path: string, key: string) => apiDelete(path, key),
+}));
+vi.mock('./role-service', () => ({
+  getPermissionCatalogue: () => getPermissionCatalogue() as unknown,
 }));
 vi.mock('@/lib/api/action-result', () => ({
   runServerAction: (...args: unknown[]) => runServerAction(...args) as unknown,
@@ -79,6 +84,7 @@ const keysSent = () => apiPost.mock.calls.map(([, , key]) => key);
 describe('role actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getPermissionCatalogue.mockResolvedValue(null);
     // Pass-through: this file covers fields, bodies, and messages; runServerAction has its own test.
     runServerAction.mockImplementation(async (schema: z.ZodType, formData: FormData, run: Run) => {
       await run(schema.parse(Object.fromEntries(formData)));
@@ -193,6 +199,29 @@ describe('role actions', () => {
     }
     runServerAction.mockResolvedValueOnce(failure('forbidden'));
     expect(await actions.activateRole(null, form({}))).toMatchObject({ formError: 'generic' });
+  });
+
+  it('orders a grant by the catalogue’s own views, for a code the bundled copy doesn’t know', async () => {
+    getPermissionCatalogue.mockResolvedValue({
+      items: [
+        { code: 'exchange_rate.propose', requiredViewPermissions: ['exchange_rate.view'] },
+        { code: 'exchange_rate.view', requiredViewPermissions: [] },
+      ],
+    });
+
+    await actions.grantPermissions(
+      null,
+      form({
+        idempotencyKey: KEY,
+        roleId: ROLE,
+        permissionCodes: 'exchange_rate.propose,exchange_rate.view',
+      }),
+    );
+
+    expect(apiPost.mock.calls.map(([, body]) => body.permission_code)).toEqual([
+      'exchange_rate.view',
+      'exchange_rate.propose',
+    ]);
   });
 
   it('derives one stable, canonical key per code from the form key (Ruling 5)', async () => {

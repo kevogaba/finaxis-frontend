@@ -18,6 +18,7 @@ import {
   isAssignmentRevocable,
   moduleLabel,
   neededByNames,
+  viewsOf,
   roleAssignmentBranchIds,
   roleAssignmentCount,
   roleDraftSchema,
@@ -383,6 +384,25 @@ describe('the grant drawer and Remove (ADR 0030)', () => {
       ),
     ).toEqual(['Create branch']);
     expect(neededByNames('role.view', new Set(['branch.create']), byCode)).toEqual([]);
+  });
+
+  it('reads the views from the catalogue entry before the bundled copy', () => {
+    const fx = new Map([
+      [
+        'fx_revaluation.run',
+        {
+          ...permission('fx_revaluation.run', 'accounting'),
+          kind: 'MUTATION' as const,
+          requiredViewPermissions: ['fx_revaluation.view', 'gl_account.view'],
+        },
+      ],
+    ]);
+    expect(viewsOf('fx_revaluation.run', fx)).toEqual(['fx_revaluation.view', 'gl_account.view']);
+    expect(viewsOf('branch.create', new Map())).toEqual(['branch.view']);
+    expect(viewsOf('cob.view_unknown', new Map())).toEqual([]);
+    expect(neededByNames('gl_account.view', new Set(['fx_revaluation.run']), fx)).toEqual([
+      'fx_revaluation.run',
+    ]);
   });
 
   it('assumes a mutation it has no catalogue entry for still grants, naming it by code', () => {

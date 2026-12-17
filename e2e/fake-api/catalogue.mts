@@ -2,11 +2,11 @@ type Kind = 'VIEW' | 'MUTATION' | 'CONTEXT';
 type GrantScope = 'TENANT' | 'PLATFORM';
 
 /**
- * The platform's 88 permission codes at `f04d3b3`, one per line: code, `kind`, `grant_scope`, risk,
+ * The platform's 95 permission codes at `2e6453a`, one per line: code, `kind`, `grant_scope`, risk,
  * module, the views `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for
  * none), then the name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and
- * V45; kinds, scopes and pairs from V22 and those later files. V21 made `branch.activate`
- * DEPRECATED, so 87 are ACTIVE. The fake keeps its own copy, so `e2e/fake-api-roles.spec.ts` can
+ * V45, V53 and V54; kinds, scopes and pairs from V22 and those later files. V21 made
+ * `branch.activate` DEPRECATED, so 94 are ACTIVE. The fake keeps its own copy, so `e2e/fake-api-roles.spec.ts` can
  * pin `auth/permission-views.ts` against it.
  */
 const CATALOGUE = `
@@ -98,6 +98,13 @@ accounting_report.view         VIEW     TENANT   LOW      accounting -          
 accounting_report.export       MUTATION TENANT   MEDIUM   accounting accounting_report.view    Export accounting reports
 fiscal_period.lock             MUTATION TENANT   HIGH     accounting fiscal_period.view        Lock fiscal period
 accounting_draft.cancel        MUTATION TENANT   HIGH     accounting gl_account.view,journal.view Cancel stranded accounting draft
+exchange_rate.view             VIEW     TENANT   LOW      accounting -                         View exchange rates
+exchange_rate.propose          MUTATION TENANT   MEDIUM   accounting exchange_rate.view        Propose exchange rate
+exchange_rate.approve          MUTATION TENANT   HIGH     accounting exchange_rate.view        Approve exchange rate
+exchange_rate_tolerance.propose MUTATION TENANT  HIGH     accounting exchange_rate.view        Propose exchange rate tolerance
+exchange_rate_tolerance.approve MUTATION TENANT  HIGH     accounting exchange_rate.view        Approve exchange rate tolerance
+fx_revaluation.view            VIEW     TENANT   LOW      accounting -                         View FX revaluation
+fx_revaluation.run             MUTATION TENANT   MEDIUM   accounting fx_revaluation.view,gl_account.view,journal.view Run FX revaluation
 `;
 
 export interface CatalogueEntry {
