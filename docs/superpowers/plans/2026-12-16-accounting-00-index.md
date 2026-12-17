@@ -12,7 +12,7 @@ merges and after its own contract capture (its first task), so no plan guesses a
 | --- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------- |
 | 1   | Foundation: workspace, nav, gating, cursor kit, money/date helpers, fake-API scaffold | [`2026-12-16-accounting-01-foundation.md`](2026-12-16-accounting-01-foundation.md)               | none       |
 | 2   | Chart of accounts                                                                     | [`2026-12-16-accounting-02-chart-of-accounts.md`](2026-12-16-accounting-02-chart-of-accounts.md) | 1          |
-| 3   | Fiscal calendar and period close                                                      | to write                                                                                         | 1          |
+| 3   | Fiscal calendar and period close                                                      | [`2026-12-16-accounting-03-fiscal-calendar.md`](2026-12-16-accounting-03-fiscal-calendar.md)     | 1          |
 | 4   | Manual journals and the Accounting approvals area                                     | to write                                                                                         | 1, 2, 3    |
 | 5   | Posted journals, lineage, reversal                                                    | to write                                                                                         | 1, 4       |
 | 6   | Reports (read side)                                                                   | to write                                                                                         | 1, 3       |

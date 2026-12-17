@@ -17,6 +17,26 @@ describe('parsePaging', () => {
   it('drops a negative or non-integer page and an unlisted size', () => {
     expect(parsePaging(new URLSearchParams('page=-1&size=7'), 20)).toEqual({ page: 0, size: 20 });
   });
+
+  it('keeps the largest page the backend accepts (a Java int)', () => {
+    expect(parsePaging(new URLSearchParams('page=2147483647'), 20)).toEqual({
+      page: 2147483647,
+      size: 20,
+    });
+  });
+
+  it('falls back to the first page for a page past the backend int range instead of sending it', () => {
+    // The backend parses `page` as an Int and answers 400 to anything else, which the page shows
+    // as an error. A bookmarked or hand-edited huge page must land on page one, not fail.
+    expect(parsePaging(new URLSearchParams('page=99999999999999999999'), 20)).toEqual({
+      page: 0,
+      size: 20,
+    });
+    expect(parsePaging(new URLSearchParams('page=2147483648'), 20)).toEqual({
+      page: 0,
+      size: 20,
+    });
+  });
 });
 
 describe('lastPageIfPastEnd', () => {

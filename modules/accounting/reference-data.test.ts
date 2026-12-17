@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   ACCOUNT_CLASSES,
   ACCOUNT_USAGES,
+  CLOSE_REQUEST_STATUSES,
+  closeRequestTone,
   CONTROL_SUBLEDGER_KINDS,
   DESIGNATIONS,
+  FISCAL_PERIOD_STATUSES,
+  FISCAL_YEAR_LAYOUT_KINDS,
   GL_ACCOUNT_STATUSES,
   labelFor,
   NORMAL_BALANCES,
+  periodStatusTone,
   statusTone,
+  WEEK_PATTERNS,
 } from './reference-data';
 
 const values = (table: readonly { value: string }[]) => table.map((entry) => entry.value);
@@ -59,5 +65,54 @@ describe('accounting reference data (contract B.4)', () => {
     expect(statusTone('INACTIVE')).toBe('default');
     expect(statusTone('CANCELLED')).toBe('default');
     expect(statusTone('SOMETHING_NEW')).toBe('default');
+  });
+});
+
+describe('fiscal calendar reference data (contract C.4)', () => {
+  it('pins each fiscal table to the backend enum values, in the contract order', () => {
+    expect(values(FISCAL_PERIOD_STATUSES)).toEqual(['FUTURE', 'OPEN', 'CLOSED', 'LOCKED']);
+    expect(values(CLOSE_REQUEST_STATUSES)).toEqual([
+      'PENDING',
+      'APPROVED',
+      'REJECTED',
+      'WITHDRAWN',
+    ]);
+    expect(values(FISCAL_YEAR_LAYOUT_KINDS)).toEqual([
+      'CALENDAR_MONTHS',
+      'WEEK_PATTERN',
+      'EXPLICIT',
+      'UNDIVIDED',
+    ]);
+    expect(values(WEEK_PATTERNS)).toEqual(['FOUR_FOUR_FIVE', 'THIRTEEN_FOUR_WEEK']);
+  });
+
+  it('labels each fiscal value in plain words', () => {
+    expect(labelFor(FISCAL_PERIOD_STATUSES, 'FUTURE')).toBe('Future');
+    expect(labelFor(CLOSE_REQUEST_STATUSES, 'WITHDRAWN')).toBe('Withdrawn');
+    expect(labelFor(FISCAL_YEAR_LAYOUT_KINDS, 'WEEK_PATTERN')).toBe(
+      'Week pattern (4-4-5 or 13 × 4 weeks)',
+    );
+    expect(labelFor(FISCAL_YEAR_LAYOUT_KINDS, 'UNDIVIDED')).toBe(
+      'No periods yet (add them one by one)',
+    );
+    expect(labelFor(WEEK_PATTERNS, 'THIRTEEN_FOUR_WEEK')).toBe('13 periods of 4 weeks');
+    expect(labelFor(WEEK_PATTERNS, 'FOUR_FOUR_FIVE')).toBe('4-4-5 weeks');
+  });
+
+  it('tones each period status and close request status', () => {
+    expect(periodStatusTone('FUTURE')).toBe('info');
+    expect(periodStatusTone('OPEN')).toBe('success');
+    expect(periodStatusTone('CLOSED')).toBe('warning');
+    expect(periodStatusTone('LOCKED')).toBe('default');
+    expect(periodStatusTone('SOMETHING_NEW')).toBe('default');
+    expect(closeRequestTone('PENDING')).toBe('warning');
+    expect(closeRequestTone('APPROVED')).toBe('success');
+    expect(closeRequestTone('REJECTED')).toBe('error');
+    expect(closeRequestTone('WITHDRAWN')).toBe('default');
+    expect(closeRequestTone('SOMETHING_NEW')).toBe('default');
+  });
+
+  it('leaves the GL account status tones unchanged', () => {
+    expect(statusTone('OPEN')).toBe('default');
   });
 });

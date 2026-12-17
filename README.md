@@ -197,8 +197,10 @@ app/
 │   │                              # filters), the Invite user wizard (new/), and the record
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
 │   │                              # access, Branch assignments and Audit tabs)
-│   ├── accounting/            # Accounting workspace (tenant contexts): overview and the chart of
-│   │                            # accounts (accounts/: cursor-paginated list, record, create, edit);
+│   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
+│   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
+│   │                            # and the fiscal calendar (fiscal/: years, year record, period record
+│   │                            # with close requests and evidence, create year, add period);
 │   │                            # each slice adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
@@ -282,8 +284,9 @@ modules/
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
 ├── accounting/                # Accounting module: access check, capabilities summary,
-│                                # navigation and the chart of accounts (chart/: contract, service,
-│                                # rules, actions, components) with its reference data
+│                                # navigation, the chart of accounts (chart/) and the fiscal calendar
+│                                # (fiscal/): contract, service, rules, actions, components, with the
+│                                # shared reference data
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution

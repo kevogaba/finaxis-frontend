@@ -1,0 +1,191 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import { BackendApiError } from '@/auth/backend-api';
+import { permissionScopes } from '@/test/permission-scopes';
+import { renderWithProviders } from '@/test/test-utils';
+import type {
+  CloseEvidence,
+  CloseRequest,
+  FiscalPeriod,
+  FiscalYear,
+} from '@/modules/accounting/fiscal/fiscal-contract';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
+
+const { router } = vi.hoisted(() => {
+  const push = vi.fn();
+  return { router: { push, replace: vi.fn(), refresh: vi.fn() } };
+});
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  usePathname: () => '/accounting/fiscal',
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const auth = vi.hoisted(() => ({ codes: [] as string[], userId: 'me-1' }));
+vi.mock('@/auth/context-service', () => ({
+  getCurrentContextProfile: () =>
+    Promise.resolve({
+      kind: 'resolved',
+      profile: {
+        user_id: auth.userId,
+        permissions: auth.codes,
+        permission_scopes: permissionScopes(auth.codes),
+      },
+      context: { organization: { id: 'org-1', name: 'Greenfield' }, branch: null },
+    }),
+}));
+vi.mock('@/lib/api/lookups', () => ({
+  getOrganisationTimeZone: () => Promise.resolve('Africa/Nairobi'),
+}));
+
+const reads = vi.hoisted(
+  (): {
+    period: unknown;
+    year: unknown;
+    evidence: CloseEvidence | null;
+    pending: CloseRequest | null;
+    history: unknown;
+    switchState: SwitchState;
+  } => ({
+    period: null,
+    year: null,
+    evidence: null,
+    pending: null,
+    history: null,
+    switchState: 'off',
+  }),
+);
+
+const switchRead = vi.hoisted(() => vi.fn());
+vi.mock('@/modules/accounting/fiscal/fiscal-service', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/modules/accounting/fiscal/fiscal-service')>()),
+  getFiscalPeriod: () => reads.period,
+  getFiscalYear: () => Promise.resolve(reads.year),
+  getCloseEvidence: () => Promise.resolve(reads.evidence),
+  getPendingCloseRequest: () => Promise.resolve(reads.pending),
+  listCloseRequests: () => Promise.resolve(reads.history),
+  readPeriodCloseSwitch: (holder: unknown) =>
+    switchRead(holder) as Promise<'on' | 'off' | 'unknown'>,
+}));
+vi.mock('@/modules/accounting/fiscal/fiscal-actions', () => ({
+  periodTransitionAction: vi.fn(),
+  closeRequestDecisionAction: vi.fn(),
+}));
+
+const { default: PeriodPage } = await import('./page');
+
+const PERIOD_ID = '22222222-2222-4222-8222-222222222222';
+const YEAR_ID = '11111111-1111-4111-8111-111111111111';
+const PERIOD: FiscalPeriod = {
+  id: PERIOD_ID,
+  fiscalYearId: YEAR_ID,
+  number: 3,
+  name: 'March 2026',
+  startDate: '01-03-2026',
+  endDate: '31-03-2026',
+  status: 'OPEN',
+};
+const YEAR: FiscalYear = {
+  id: YEAR_ID,
+  code: 'FY26',
+  name: 'Financial year 2026',
+  startDate: '01-01-2026',
+  endDate: '31-12-2026',
+  status: {
+    periodCount: 12,
+    coveredDays: 365,
+    yearDays: 365,
+    fullyDivided: true,
+    closed: false,
+    locked: false,
+    periodsByStatus: { FUTURE: 0, OPEN: 1, CLOSED: 0, LOCKED: 0 },
+  },
+};
+const PENDING: CloseRequest = {
+  id: '33333333-3333-4333-8333-333333333333',
+  fiscalPeriodId: PERIOD_ID,
+  status: 'PENDING',
+  closeBeforePeriodEnd: false,
+  requestReason: 'Month end close',
+  requestedBy: 'someone-else',
+  requestedAt: '2026-03-31T10:28:00+03:00',
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  rowVersion: 1,
+};
+const HISTORY_PAGE = {
+  number: 0,
+  size: 10,
+  totalItems: 1,
+  totalPages: 1,
+  hasNext: false,
+  hasPrevious: false,
+};
+
+const render = async (query: Record<string, string> = {}) =>
+  renderWithProviders(
+    await PeriodPage({
+      params: Promise.resolve({ periodId: PERIOD_ID }),
+      searchParams: Promise.resolve(query),
+    }),
+  );
+
+describe('FiscalPeriodRecordPage', () => {
+  beforeEach(() => {
+    switchRead.mockReset();
+    switchRead.mockResolvedValue('on');
+    auth.userId = 'me-1';
+    reads.period = Promise.resolve(PERIOD);
+    reads.year = YEAR;
+    reads.evidence = null;
+    reads.pending = PENDING;
+    reads.history = { items: [PENDING], page: HISTORY_PAGE };
+  });
+
+  it('renders the pending card, the evidence and the history', async () => {
+    auth.codes = ['fiscal_period.view', 'fiscal_period.close'];
+    await render();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'March 2026' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pending close request' })).toBeInTheDocument();
+    expect(screen.getByText('This period has never been closed.')).toBeInTheDocument();
+    const history = screen.getByRole('table', { name: 'Close requests' });
+    expect(within(history).getByText('Month end close')).toBeInTheDocument();
+    expect(screen.getByText('A close request is waiting for a decision.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Request close' })).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Your organisation closes periods by request and a second person's approval.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('reads no switch when the holder may not close', async () => {
+    auth.codes = ['fiscal_period.view'];
+    reads.pending = null;
+    reads.history = { items: [], page: { ...HISTORY_PAGE, totalItems: 0, totalPages: 0 } };
+    await render();
+
+    expect(switchRead).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Close period' })).toBeNull();
+  });
+
+  it('shows the forbidden state without fiscal_period.view', async () => {
+    auth.codes = [];
+    await render();
+
+    expect(screen.getByText("You don't have permission")).toBeInTheDocument();
+    expect(screen.queryByText('March 2026')).toBeNull();
+  });
+
+  it('is not found for a missing period', async () => {
+    auth.codes = ['fiscal_period.view'];
+    reads.period = Promise.reject(
+      new BackendApiError(404, { code: 'accounting.fiscal_period_not_found' }),
+    );
+
+    await expect(render()).rejects.toThrow();
+  });
+});

@@ -1,13 +1,16 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import type { ReactNode } from 'react';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 
 interface EmptyStateProps {
   title: string;
   description?: string;
+  /** The next step, when the holder may take it (a link or button the caller builds). */
+  action?: ReactNode;
 }
 
-export function EmptyState({ title, description }: EmptyStateProps) {
+export function EmptyState({ title, description, action }: EmptyStateProps) {
   return (
     <Box
       sx={{
@@ -26,6 +29,7 @@ export function EmptyState({ title, description }: EmptyStateProps) {
         {title}
       </Typography>
       {description && <Typography variant="body2">{description}</Typography>}
+      {action}
     </Box>
   );
 }

@@ -77,3 +77,57 @@ const GL_STATUS_TONES: Readonly<Record<string, StatusTone>> = {
 export function statusTone(status: string): StatusTone {
   return GL_STATUS_TONES[status] ?? 'default';
 }
+
+/** `FiscalPeriodStatus`, `domain/FiscalPeriodStates.kt` (contract C.4). */
+export const FISCAL_PERIOD_STATUSES: ReferenceTable = [
+  { value: 'FUTURE', label: 'Future' },
+  { value: 'OPEN', label: 'Open' },
+  { value: 'CLOSED', label: 'Closed' },
+  { value: 'LOCKED', label: 'Locked' },
+];
+
+/** `FiscalPeriodCloseRequestStatus`, `application/FiscalPeriodCloseRequestPorts.kt` (contract C.4). */
+export const CLOSE_REQUEST_STATUSES: ReferenceTable = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'WITHDRAWN', label: 'Withdrawn' },
+];
+
+/** `FiscalYearLayoutKind`, `adapter/inbound/web/dto/FiscalCalendarApiDtos.kt` (contract C.4). */
+export const FISCAL_YEAR_LAYOUT_KINDS: ReferenceTable = [
+  { value: 'CALENDAR_MONTHS', label: 'Calendar months' },
+  { value: 'WEEK_PATTERN', label: 'Week pattern (4-4-5 or 13 × 4 weeks)' },
+  { value: 'EXPLICIT', label: 'Periods I set out' },
+  { value: 'UNDIVIDED', label: 'No periods yet (add them one by one)' },
+];
+
+/** `WeekPatternKind`, `domain/FiscalCalendarPlanner.kt` (contract C.4). */
+export const WEEK_PATTERNS: ReferenceTable = [
+  { value: 'FOUR_FOUR_FIVE', label: '4-4-5 weeks' },
+  { value: 'THIRTEEN_FOUR_WEEK', label: '13 periods of 4 weeks' },
+];
+
+const PERIOD_STATUS_TONES: Readonly<Record<string, StatusTone>> = {
+  FUTURE: 'info',
+  OPEN: 'success',
+  CLOSED: 'warning',
+  LOCKED: 'default',
+};
+
+/** The chip tone of a fiscal period status; an unknown status is neutral. */
+export function periodStatusTone(status: string): StatusTone {
+  return PERIOD_STATUS_TONES[status] ?? 'default';
+}
+
+const CLOSE_REQUEST_TONES: Readonly<Record<string, StatusTone>> = {
+  PENDING: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'error',
+  WITHDRAWN: 'default',
+};
+
+/** The chip tone of a close request status; an unknown status is neutral. */
+export function closeRequestTone(status: string): StatusTone {
+  return CLOSE_REQUEST_TONES[status] ?? 'default';
+}
