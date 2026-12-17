@@ -143,6 +143,12 @@ export function grantableOptions(
   );
 }
 
+/** The views `code` needs: the catalogue's own list when it has the code (it can't go stale), else
+ * the copy in `auth/permission-views.ts`, which also serves callers who can't read the catalogue. */
+export function viewsOf(code: string, byCode: ReadonlyMap<string, Permission>): readonly string[] {
+  return byCode.get(code)?.requiredViewPermissions ?? requiredViews(code);
+}
+
 /** The granted mutations, by name, that need `code`: Remove is refused while one is ACTIVE (ADR
  * 0030). Without a catalogue entry a mutation is assumed ACTIVE and named by its code: the
  * platform decides, and a wrongly disabled Remove beats a 400. */
@@ -154,7 +160,7 @@ export function neededByNames(
   return [...granted]
     .filter(
       (held) =>
-        requiredViews(held).includes(code) && (byCode.get(held)?.status ?? 'ACTIVE') === 'ACTIVE',
+        viewsOf(held, byCode).includes(code) && (byCode.get(held)?.status ?? 'ACTIVE') === 'ACTIVE',
     )
     .map((held) => byCode.get(held)?.name ?? held);
 }

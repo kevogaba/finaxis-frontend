@@ -117,7 +117,7 @@ export const holdsRole = cache(async (roleId: string, userId: string): Promise<b
   }
 });
 
-// ponytail: the catalogue is 80 codes (contract §F), so a page of 100 holds it. Past that, the
+// ponytail: the catalogue is 95 codes (contract §J), so a page of 100 holds it, with little room left. Past that, the
 // rest render as codes and the drawer says the list is truncated.
 const CATALOGUE_PATH =
   '/api/v1/tenant/permissions?page=0&size=100&sort_by=permissionCode&sort_dir=ASC';

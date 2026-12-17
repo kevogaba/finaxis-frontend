@@ -1,7 +1,7 @@
 /**
  * The platform's `permission_view_requirement` pairs (ADR 0030): each MUTATION code and the VIEW
  * codes a role or caller holding it must also hold, at the same scope. Transcribed from the
- * platform migrations V22, V32, V33, V34, V39, V41 and V45; the catalogue route that publishes
+ * platform migrations V22, V32, V33, V34, V39, V41, V45, V53 and V54; the catalogue route that publishes
  * them needs `permission.view`, which most roles lack, so the gates read this copy instead.
  * `e2e/fake-api-roles.spec.ts` pins it against the fake API's catalogue, which mirrors the
  * platform's. A permission migration that adds a mutation adds its pair here. Client-safe, and
@@ -75,6 +75,11 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'reconciliation.run': ['reconciliation.view'],
   'reconciliation.resolve': ['reconciliation.view'],
   'accounting_report.export': ['accounting_report.view'],
+  'exchange_rate.propose': ['exchange_rate.view'],
+  'exchange_rate.approve': ['exchange_rate.view'],
+  'exchange_rate_tolerance.propose': ['exchange_rate.view'],
+  'exchange_rate_tolerance.approve': ['exchange_rate.view'],
+  'fx_revaluation.run': ['fx_revaluation.view', 'gl_account.view', 'journal.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */

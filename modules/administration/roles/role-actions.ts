@@ -3,14 +3,14 @@
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { requiredViews } from '@/auth/permission-views';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { derivedKey } from '@/lib/api/derived-key';
 import { explain } from '@/lib/api/explain-action-result';
 import { apiDelete, apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { UUID_PATTERN, uuidSchema } from '@/lib/api/wire';
 import { ROLE_SCOPE_TYPES, roleCreatedSchema } from './role-contract';
-import { MAX_GRANTS_PER_SUBMIT, roleDraftSchema } from './role-rules';
+import { getPermissionCatalogue } from './role-service';
+import { MAX_GRANTS_PER_SUBMIT, roleDraftSchema, viewsOf } from './role-rules';
 
 const idempotencyKey = z.uuid();
 
@@ -159,7 +159,10 @@ export async function grantPermissions(
   const refused = await runServerAction(grantInput, formData, async (input) => {
     progress.total = input.permissionCodes.length;
     // A mutation is refused without its views on the role (ADR 0030), so they go first.
-    const views = new Set(input.permissionCodes.flatMap(requiredViews));
+    // The catalogue lists them for every code, new ones included; unreadable, the copy answers.
+    const catalogue = await getPermissionCatalogue();
+    const byCode = new Map((catalogue?.items ?? []).map((entry) => [entry.code, entry]));
+    const views = new Set(input.permissionCodes.flatMap((code) => viewsOf(code, byCode)));
     const ordered = [
       ...input.permissionCodes.filter((code) => views.has(code)),
       ...input.permissionCodes.filter((code) => !views.has(code)),
