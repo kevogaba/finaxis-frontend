@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   TRAIL_MAX,
   advanceCursor,
+  advanceCursorWithoutTrail,
   keysetPageSchema,
   parseCursorPaging,
   resetCursor,
@@ -104,6 +105,24 @@ describe('advanceCursor idempotence', () => {
     advanceCursor(params, 'c1');
     const once = params.toString();
     advanceCursor(params, 'c1');
+    expect(params.toString()).toBe(once);
+  });
+});
+
+describe('advanceCursorWithoutTrail', () => {
+  it('advanceCursorWithoutTrail sets the cursor and deletes any trail', () => {
+    const params = new URLSearchParams('entityType=USER&cursor=c1&trail=%5B%22%22%5D');
+    advanceCursorWithoutTrail(params, 'c2');
+    expect(params.get('cursor')).toBe('c2');
+    expect(params.has('trail')).toBe(false);
+    expect(params.get('entityType')).toBe('USER');
+  });
+
+  it('a second call with the same cursor changes nothing', () => {
+    const params = new URLSearchParams('size=20');
+    advanceCursorWithoutTrail(params, 'c1');
+    const once = params.toString();
+    advanceCursorWithoutTrail(params, 'c1');
     expect(params.toString()).toBe(once);
   });
 });

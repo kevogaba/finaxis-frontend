@@ -58,6 +58,15 @@ export function advanceCursor(params: URLSearchParams, nextCursor: string): void
   params.set('trail', JSON.stringify(grown.length > TRAIL_MAX ? [] : grown));
 }
 
+/**
+ * Moves to the page `nextCursor` starts without a trail: the URL keeps one token (R7), so Previous
+ * is not a step back but a return to the first page. Idempotent, as `advanceCursor` is.
+ */
+export function advanceCursorWithoutTrail(params: URLSearchParams, nextCursor: string): void {
+  params.set('cursor', nextCursor);
+  params.delete('trail');
+}
+
 /** Pops the trail: back to the previous page, or to the first page when the popped entry is `''` or none is left. */
 export function retreatCursor(params: URLSearchParams): void {
   const { trail } = readTrail(params);

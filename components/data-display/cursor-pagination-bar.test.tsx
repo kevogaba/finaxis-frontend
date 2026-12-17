@@ -115,4 +115,57 @@ describe('CursorPaginationBar', () => {
     expect(query.get('trail')).toBe('[""]');
     expect(query.get('entityType')).toBe('USER');
   });
+
+  it('without the prop Previous still pops the trail (regression)', async () => {
+    const user = userEvent.setup();
+    search.value = 'cursor=c2&trail=%5B%22%22%2C%22c1%22%5D';
+    renderWithProviders(<CursorPaginationBar nextCursor="c3" shown={10} />);
+
+    expect(screen.queryByRole('button', { name: /first page/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /previous page/i }));
+    expect(pushedQuery().get('cursor')).toBe('c1');
+  });
+
+  it('withoutTrail shows First page, disabled on page one', () => {
+    renderWithProviders(<CursorPaginationBar nextCursor="c1" shown={10} withoutTrail />);
+
+    expect(screen.queryByRole('button', { name: /previous page/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /first page/i })).toBeDisabled();
+  });
+
+  it('First page drops cursor and trail', async () => {
+    const user = userEvent.setup();
+    search.value = 'entityType=USER&cursor=c2&trail=%5B%22%22%2C%22c1%22%5D';
+    renderWithProviders(<CursorPaginationBar nextCursor="c3" shown={10} withoutTrail />);
+
+    await user.click(screen.getByRole('button', { name: /first page/i }));
+    const query = pushedQuery();
+    expect(query.has('cursor')).toBe(false);
+    expect(query.has('trail')).toBe(false);
+    expect(query.get('entityType')).toBe('USER');
+  });
+
+  it('Next writes cursor without a trail', async () => {
+    const user = userEvent.setup();
+    search.value = 'entityType=USER&cursor=c1&trail=%5B%22%22%5D';
+    renderWithProviders(<CursorPaginationBar nextCursor="c2" shown={10} withoutTrail />);
+
+    await user.click(screen.getByRole('button', { name: /next page/i }));
+    const query = pushedQuery();
+    expect(query.get('cursor')).toBe('c2');
+    expect(query.has('trail')).toBe(false);
+    expect(query.get('entityType')).toBe('USER');
+  });
+
+  it('Next after restart starts from page one', async () => {
+    const user = userEvent.setup();
+    search.value = 'cursor=bogus&trail=%5B%22%22%2C%22x%22%5D&entityType=USER';
+    renderWithProviders(<CursorPaginationBar nextCursor="c1" shown={10} withoutTrail restart />);
+
+    expect(screen.getByRole('button', { name: /first page/i })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /next page/i }));
+    const query = pushedQuery();
+    expect(query.get('cursor')).toBe('c1');
+    expect(query.has('trail')).toBe(false);
+  });
 });

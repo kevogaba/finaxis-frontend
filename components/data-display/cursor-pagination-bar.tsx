@@ -20,6 +20,11 @@ interface CursorPaginationBarProps {
   defaultSize?: number;
   /** The page refused the URL's cursor and rendered the first page: treat the URL as page one. */
   restart?: boolean;
+  /**
+   * The URL carries one cursor and no trail (R7, the account ledger): Previous becomes "First
+   * page", and Next sets the cursor without growing a trail.
+   */
+  withoutTrail?: boolean;
 }
 
 /** Keyset (cursor) equivalent of `TablePaginationBar`: writes `size`, `cursor` and `trail` to the URL. */
@@ -28,11 +33,12 @@ export function CursorPaginationBar({
   shown,
   defaultSize = PAGE_SIZES[0],
   restart = false,
+  withoutTrail = false,
 }: CursorPaginationBarProps) {
   const { size, cursor: urlCursor } = parseCursorPaging(useSearchParams(), defaultSize);
   const cursor = restart ? null : urlCursor;
   const pending = useListNavigationPending();
-  const { next, previous, setSize } = useCursorNavigation();
+  const { next, nextWithoutTrail, previous, first, setSize } = useCursorNavigation();
 
   return (
     <Box
@@ -70,14 +76,23 @@ export function CursorPaginationBar({
           </MenuItem>
         ))}
       </TextField>
-      <Button variant="outlined" disabled={pending || cursor === null} onClick={previous}>
-        Previous page
-      </Button>
+      {withoutTrail ? (
+        <Button variant="outlined" disabled={pending || cursor === null} onClick={first}>
+          First page
+        </Button>
+      ) : (
+        <Button variant="outlined" disabled={pending || cursor === null} onClick={previous}>
+          Previous page
+        </Button>
+      )}
       <Button
         variant="outlined"
         disabled={pending || nextCursor === null}
         onClick={() => {
-          if (nextCursor !== null) next(nextCursor, restart);
+          if (nextCursor === null) return;
+          // A restart needs no reset here: the cursor is overwritten and the trail dropped either way.
+          if (withoutTrail) nextWithoutTrail(nextCursor);
+          else next(nextCursor, restart);
         }}
       >
         Next page

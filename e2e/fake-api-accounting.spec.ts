@@ -10,9 +10,11 @@ import {
   fiscalYearSeedId,
 } from './fake-api/routes/fiscal-calendar.mts';
 import { journalEntrySeedId, postingRequestSeedId } from './fake-api/ledger.mts';
+import { sealLedgerCursor } from './fake-api/report-cursor.mts';
 import { manualJournalSeedId } from './fake-api/routes/manual-journals.mts';
 import {
   ACCOUNTING_BASELINE,
+  ACCOUNTING_SCENARIO_IDS,
   ACCOUNTING_SETS,
   IDS,
   type ScenarioName,
@@ -1981,5 +1983,537 @@ test.describe('fake API posted journals (slice 5, contract E)', () => {
       data,
     });
     expect(((await next.json()) as ReversalWire).reversal.entry_number).toBe('1032');
+  });
+});
+
+test.describe('fake API reports (slice 6, contract F)', () => {
+  const REPORTS = api('/accounting/reports');
+  const TRIAL = `${REPORTS}/trial-balance`;
+  const ROLLUP = `${REPORTS}/account-rollup`;
+  const INCOME = `${REPORTS}/income-statement`;
+  const BALANCE_SHEET = `${REPORTS}/balance-sheet`;
+  const ledgerOf = (accountId: string) => `${REPORTS}/gl-accounts/${accountId}/ledger`;
+  const balanceOf = (accountId: string) => api(`/accounting/gl-accounts/${accountId}/balance`);
+  const YTD = 'from=01-01-2026&to=07-09-2026';
+  const CURSOR_SHAPE = /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+  const CASH = glAccountIdForCode('1000-1.2');
+  const USD_CASH = glAccountIdForCode('1000-3.2');
+
+  interface TrialLineWire {
+    account_code: string;
+    opening_signed: string;
+    debit_movement: string;
+    credit_movement: string;
+    closing_signed: string;
+    closing_debit: string;
+    closing_credit: string;
+    account_currency_code: string;
+    account_currency_opening_signed: string;
+    account_currency_debit_movement: string;
+    account_currency_credit_movement: string;
+    account_currency_closing_signed: string;
+  }
+
+  interface TrialWire {
+    functional_currency_code: string;
+    branch_id: string | null;
+    fiscal_period_id: string | null;
+    from_date: string;
+    to_date: string;
+    lines: TrialLineWire[];
+    total_debit: string;
+    total_credit: string;
+    balanced: boolean;
+  }
+
+  interface StatementLineWire {
+    account_code: string;
+    parent_account_id: string | null;
+    depth: number;
+    signed_amount: string;
+    amount: string;
+    account_currency_signed_amount: string;
+    account_currency_amount: string;
+  }
+
+  interface SectionWire {
+    section: string;
+    lines: StatementLineWire[];
+    total: string;
+  }
+
+  interface IncomeWire {
+    fiscal_period_id: string | null;
+    from_date: string;
+    to_date: string;
+    income: SectionWire;
+    expenses: SectionWire;
+    net_income: string;
+  }
+
+  interface BalanceSheetWire {
+    as_of_date: string;
+    assets: SectionWire;
+    liabilities: SectionWire;
+    equity: SectionWire;
+    current_earnings: string;
+    total_assets: string;
+    total_liabilities_and_equity: string;
+    balanced: boolean;
+  }
+
+  interface RollupNodeWire {
+    account_code: string;
+    parent_account_id: string | null;
+    depth: number;
+    own_signed: string;
+    subtree_signed: string;
+  }
+
+  interface MovementWire {
+    entry_number: string;
+    entry_type: string;
+    posting_date: string;
+    debit: string;
+    credit: string;
+    running_balance_signed: string;
+  }
+
+  interface LedgerWire {
+    branch_id: string | null;
+    opening_signed: string;
+    account_currency_opening_signed: string;
+    movements: MovementWire[];
+    closing_signed: string;
+    account_currency_closing_signed: string;
+    next_cursor: string | null;
+  }
+
+  interface BalanceWire {
+    as_of_date: string;
+    balance_signed: string;
+    account_currency_code: string;
+    account_currency_balance_signed: string;
+  }
+
+  /** A response's status and the problem code it carried. */
+  async function refusal(response: APIResponse) {
+    const body = (await response.json()) as { code?: string };
+    return { status: response.status(), code: body.code };
+  }
+
+  async function read<T>(
+    request: APIRequestContext,
+    url: string,
+    headers: Record<string, string>,
+  ): Promise<T> {
+    const response = await request.get(url, { headers });
+    expect(response.status()).toBe(200);
+    return (await response.json()) as T;
+  }
+
+  const trialLine = (body: TrialWire, code: string): TrialLineWire => {
+    const line = body.lines.find((candidate) => candidate.account_code === code);
+    if (line === undefined) throw new Error(`no trial balance line ${code}`);
+    return line;
+  };
+
+  const sectionLine = (section: SectionWire, code: string): StatementLineWire => {
+    const line = section.lines.find((candidate) => candidate.account_code === code);
+    if (line === undefined) throw new Error(`no statement line ${code}`);
+    return line;
+  };
+
+  test('the trial balance 01-01-2026..07-09-2026 lists 1000-1.2, 1000-3.2, 2000-3.1, 4000-1.2 in code order with total_debit = total_credit = 98765432110379258.210000 and balanced true', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const body = await read<TrialWire>(request, `${TRIAL}?${YTD}`, headers);
+    expect(body.lines.map((line) => line.account_code)).toEqual([
+      '1000-1.2',
+      '1000-3.2',
+      '2000-3.1',
+      '4000-1.2',
+    ]);
+    expect(body.total_debit).toBe('98765432110379258.210000');
+    expect(body.total_credit).toBe('98765432110379258.210000');
+    expect(body.balanced).toBe(true);
+    expect(body.functional_currency_code).toBe('KES');
+    expect(body.fiscal_period_id).toBeNull();
+    expect(body.from_date).toBe('01-01-2026');
+    expect(body.to_date).toBe('07-09-2026');
+  });
+
+  test("1000-3.2 carries account_currency_code USD, own debit 1000.000000, functional 129500.000000; 1000-1.2's own figures equal its functional ones", async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const body = await read<TrialWire>(request, `${TRIAL}?${YTD}`, headers);
+    const usd = trialLine(body, '1000-3.2');
+    expect(usd.account_currency_code).toBe('USD');
+    expect(usd.account_currency_debit_movement).toBe('1000.000000');
+    expect(usd.debit_movement).toBe('129500.000000');
+    const kes = trialLine(body, '1000-1.2');
+    expect(kes.account_currency_opening_signed).toBe(kes.opening_signed);
+    expect(kes.account_currency_closing_signed).toBe(kes.closing_signed);
+  });
+
+  test('an account with no opening has opening_signed 0 and its credit-side closing_debit is 0', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const body = await read<TrialWire>(request, `${TRIAL}?${YTD}`, headers);
+    const liability = trialLine(body, '2000-3.1');
+    expect(liability.opening_signed).toBe('0');
+    expect(liability.closing_debit).toBe('0');
+    expect(liability.closing_credit).not.toBe('0');
+  });
+
+  test('by fiscal_period_id August 2026 the response echoes it with from_date 01-08-2026, to_date 31-08-2026, and 1000-1.2 opens at 3465.000000', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const body = await read<TrialWire>(
+      request,
+      `${TRIAL}?fiscal_period_id=${fiscalPeriodSeedId(2026, 8)}`,
+      headers,
+    );
+    expect(body.fiscal_period_id).toBe(fiscalPeriodSeedId(2026, 8));
+    expect(body.from_date).toBe('01-08-2026');
+    expect(body.to_date).toBe('31-08-2026');
+    expect(trialLine(body, '1000-1.2').opening_signed).toBe('3465.000000');
+  });
+
+  test('Head Office: totals 316645.000000; the branch report viewer: without branch_id 403, Head Office 200 with the same totals, Westlands 403, an unknown branch 403; the controller with an unknown branch 422 branch_not_in_organisation', async ({
+    request,
+  }) => {
+    const controller = await contextFor(request, 'accounting-as-controller', null);
+    const office = await read<TrialWire>(
+      request,
+      `${TRIAL}?${YTD}&branch_id=${IDS.headOffice}`,
+      controller,
+    );
+    expect(office.total_debit).toBe('316645.000000');
+    expect(office.total_credit).toBe('316645.000000');
+    expect(office.branch_id).toBe(IDS.headOffice);
+
+    const viewer = await contextFor(request, 'accounting-branch-report-viewer', IDS.headOffice);
+    expect(await refusal(await request.get(`${TRIAL}?${YTD}`, { headers: viewer }))).toEqual({
+      status: 403,
+      code: 'forbidden',
+    });
+    const own = await read<TrialWire>(
+      request,
+      `${TRIAL}?${YTD}&branch_id=${IDS.headOffice}`,
+      viewer,
+    );
+    expect(own.total_debit).toBe('316645.000000');
+    expect(own.total_credit).toBe('316645.000000');
+    expect(
+      await refusal(
+        await request.get(`${TRIAL}?${YTD}&branch_id=${IDS.westlands}`, { headers: viewer }),
+      ),
+    ).toEqual({ status: 403, code: 'forbidden' });
+    expect(
+      await refusal(
+        await request.get(`${TRIAL}?${YTD}&branch_id=${randomUUID()}`, { headers: viewer }),
+      ),
+    ).toEqual({ status: 403, code: 'forbidden' });
+
+    expect(
+      await refusal(
+        await request.get(`${TRIAL}?${YTD}&branch_id=${randomUUID()}`, { headers: controller }),
+      ),
+    ).toEqual({ status: 422, code: 'accounting.branch_not_in_organisation' });
+  });
+
+  test('both forms, neither form, or only from → 422 report_scope_invalid; an unknown period 404 fiscal_period_not_found; to before from 422 report_range_invalid; 367 days 422 report_range_too_wide; an ISO from 400 invalid_parameter', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const period = fiscalPeriodSeedId(2026, 8);
+    expect(
+      await refusal(await request.get(`${TRIAL}?fiscal_period_id=${period}&${YTD}`, { headers })),
+    ).toEqual({ status: 422, code: 'accounting.report_scope_invalid' });
+    expect(await refusal(await request.get(TRIAL, { headers }))).toEqual({
+      status: 422,
+      code: 'accounting.report_scope_invalid',
+    });
+    expect(await refusal(await request.get(`${TRIAL}?from=01-01-2026`, { headers }))).toEqual({
+      status: 422,
+      code: 'accounting.report_scope_invalid',
+    });
+    expect(
+      await refusal(await request.get(`${TRIAL}?fiscal_period_id=${randomUUID()}`, { headers })),
+    ).toEqual({ status: 404, code: 'accounting.fiscal_period_not_found' });
+    expect(
+      await refusal(await request.get(`${TRIAL}?from=07-09-2026&to=01-01-2026`, { headers })),
+    ).toEqual({ status: 422, code: 'accounting.report_range_invalid' });
+    expect(
+      await refusal(await request.get(`${TRIAL}?from=01-01-2026&to=02-01-2027`, { headers })),
+    ).toEqual({ status: 422, code: 'accounting.report_range_too_wide' });
+    expect(
+      await refusal(await request.get(`${TRIAL}?from=2026-01-01&to=07-09-2026`, { headers })),
+    ).toEqual({ status: 400, code: 'invalid_parameter' });
+  });
+
+  test('the income statement YTD has income 4000-1.2 amount 134215.000000, empty expenses, net_income 134215.000000 and no functional_currency_code', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const raw = await read<Record<string, unknown>>(request, `${INCOME}?${YTD}`, headers);
+    expect(raw).not.toHaveProperty('functional_currency_code');
+    const body = raw as unknown as IncomeWire;
+    expect(sectionLine(body.income, '4000-1.2').amount).toBe('134215.000000');
+    expect(body.expenses.lines).toHaveLength(0);
+    expect(body.net_income).toBe('134215.000000');
+  });
+
+  test('the balance sheet as of 07-09-2026: total_assets = total_liabilities_and_equity = 98765432110379258.210000, current_earnings 134215.000000, empty equity lines, 2000-3.1 amount positive and signed_amount negative; as_of missing 400 missing_parameter', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const body = await read<BalanceSheetWire>(
+      request,
+      `${BALANCE_SHEET}?as_of=07-09-2026`,
+      headers,
+    );
+    expect(body.as_of_date).toBe('07-09-2026');
+    expect(body.total_assets).toBe('98765432110379258.210000');
+    expect(body.total_liabilities_and_equity).toBe('98765432110379258.210000');
+    expect(body.current_earnings).toBe('134215.000000');
+    expect(body.balanced).toBe(true);
+    expect(body.equity.lines).toHaveLength(0);
+    const liability = sectionLine(body.liabilities, '2000-3.1');
+    expect(liability.amount.startsWith('-')).toBe(false);
+    expect(liability.signed_amount.startsWith('-')).toBe(true);
+    expect(await refusal(await request.get(BALANCE_SHEET, { headers }))).toEqual({
+      status: 400,
+      code: 'missing_parameter',
+    });
+  });
+
+  test('the roll-up YTD returns 60 nodes in code order, root 1000 subtree_signed 98765432110379258.210000 and own_signed 0; rooted at 1000-1 it starts with that node at depth 1; an unknown root 404 gl_account_not_found', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const body = await read<{ items: RollupNodeWire[] }>(request, `${ROLLUP}?${YTD}`, headers);
+    expect(body.items).toHaveLength(60);
+    const codes = body.items.map((node) => node.account_code);
+    expect(codes).toEqual([...codes].sort());
+    const root = body.items.find((node) => node.account_code === '1000');
+    expect(root).toMatchObject({
+      subtree_signed: '98765432110379258.210000',
+      own_signed: '0',
+    });
+
+    const rooted = await read<{ items: RollupNodeWire[] }>(
+      request,
+      `${ROLLUP}?${YTD}&root_account_id=${glAccountIdForCode('1000-1')}`,
+      headers,
+    );
+    expect(rooted.items[0]).toMatchObject({ account_code: '1000-1', depth: 1 });
+
+    expect(
+      await refusal(
+        await request.get(`${ROLLUP}?${YTD}&root_account_id=${randomUUID()}`, { headers }),
+      ),
+    ).toEqual({ status: 404, code: 'accounting.gl_account_not_found' });
+  });
+
+  test("the ledger of 1000-1.2 YTD in pages of 20: 20, 20, 4; page 1 opens at 0 and its first movement is entry 1008 on 01-01-2026 running 108.000000; page 2 opens at page 1's closing; the last closes at 98765432110249758.210000 with next_cursor null", async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const first = await read<LedgerWire>(request, `${ledgerOf(CASH)}?${YTD}&size=20`, headers);
+    expect(first.movements).toHaveLength(20);
+    expect(first.opening_signed).toBe('0');
+    expect(first.movements[0]).toMatchObject({
+      entry_number: '1008',
+      posting_date: '01-01-2026',
+      running_balance_signed: '108.000000',
+    });
+    expect(first.next_cursor).toMatch(CURSOR_SHAPE);
+
+    const second = await read<LedgerWire>(
+      request,
+      `${ledgerOf(CASH)}?${YTD}&size=20&cursor=${first.next_cursor ?? ''}`,
+      headers,
+    );
+    expect(second.movements).toHaveLength(20);
+    expect(second.opening_signed).toBe(first.closing_signed);
+
+    const last = await read<LedgerWire>(
+      request,
+      `${ledgerOf(CASH)}?${YTD}&size=20&cursor=${second.next_cursor ?? ''}`,
+      headers,
+    );
+    expect(last.movements).toHaveLength(4);
+    expect(last.closing_signed).toBe('98765432110249758.210000');
+    expect(last.next_cursor).toBeNull();
+  });
+
+  test('the cursor is v1.<payload>.<mac>; resuming it with another window, another branch or another account is 422 report_cursor_invalid, while another size is accepted; a token sealed 31 minutes in the past is 422 report_cursor_invalid; v1.abc.def is 422 report_cursor_invalid', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const first = await read<LedgerWire>(request, `${ledgerOf(CASH)}?${YTD}&size=20`, headers);
+    const token = first.next_cursor ?? '';
+    expect(token).toMatch(CURSOR_SHAPE);
+
+    const invalid = { status: 422, code: 'accounting.report_cursor_invalid' };
+    expect(
+      await refusal(
+        await request.get(
+          `${ledgerOf(CASH)}?from=01-01-2026&to=06-09-2026&size=20&cursor=${token}`,
+          { headers },
+        ),
+      ),
+    ).toEqual(invalid);
+    expect(
+      await refusal(
+        await request.get(
+          `${ledgerOf(CASH)}?${YTD}&branch_id=${IDS.headOffice}&size=20&cursor=${token}`,
+          { headers },
+        ),
+      ),
+    ).toEqual(invalid);
+    expect(
+      await refusal(
+        await request.get(`${ledgerOf(USD_CASH)}?${YTD}&size=20&cursor=${token}`, { headers }),
+      ),
+    ).toEqual(invalid);
+    const resized = await read<LedgerWire>(
+      request,
+      `${ledgerOf(CASH)}?${YTD}&size=5&cursor=${token}`,
+      headers,
+    );
+    expect(resized.movements).toHaveLength(5);
+
+    const expired = sealLedgerCursor(
+      {
+        organisationId: IDS.greenfield,
+        actorId: ACCOUNTING_SCENARIO_IDS.members.controller.user,
+        accountId: CASH,
+        branchId: null,
+        from: '2026-01-01',
+        to: '2026-09-07',
+        afterDate: '2026-01-01',
+        afterLineId: randomUUID(),
+        balance: '0',
+        ownBalance: '0',
+        recordedThrough: 45,
+      },
+      Math.floor(Date.now() / 1000) - 31 * 60,
+    );
+    expect(
+      await refusal(await request.get(`${ledgerOf(CASH)}?${YTD}&cursor=${expired}`, { headers })),
+    ).toEqual(invalid);
+    expect(
+      await refusal(await request.get(`${ledgerOf(CASH)}?${YTD}&cursor=v1.abc.def`, { headers })),
+    ).toEqual(invalid);
+  });
+
+  test('size 0 and 101 are 422 report_page_size_invalid; size x is 400; missing to is 400 missing_parameter; an unknown account is 404', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    for (const size of ['0', '101']) {
+      expect(
+        await refusal(await request.get(`${ledgerOf(CASH)}?${YTD}&size=${size}`, { headers })),
+      ).toEqual({ status: 422, code: 'accounting.report_page_size_invalid' });
+    }
+    expect(
+      await refusal(await request.get(`${ledgerOf(CASH)}?${YTD}&size=x`, { headers })),
+    ).toEqual({ status: 400, code: 'invalid_parameter' });
+    expect(
+      await refusal(await request.get(`${ledgerOf(CASH)}?from=01-01-2026`, { headers })),
+    ).toEqual({ status: 400, code: 'missing_parameter' });
+    expect(
+      await refusal(await request.get(`${ledgerOf(randomUUID())}?${YTD}`, { headers })),
+    ).toEqual({ status: 404, code: 'accounting.gl_account_not_found' });
+  });
+
+  test("page 1 of 1000-1.2 from 01-08-2026 to 07-09-2026 at size 5, then a reversal of 1003 dated 03-08-2026, then page 2 is 422 report_cursor_stale; a fresh page 1 includes the reversal's credit", async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-all-roles-with-prior-period', null);
+    const window = 'from=01-08-2026&to=07-09-2026';
+    const first = await read<LedgerWire>(request, `${ledgerOf(CASH)}?${window}&size=5`, headers);
+    const token = first.next_cursor ?? '';
+    expect(token).toMatch(CURSOR_SHAPE);
+
+    const reversal = await request.post(
+      api(`/accounting/journals/${journalEntrySeedId(3)}/reversal`),
+      {
+        headers: withKey(headers),
+        data: { reason: 'Posted in error', posting_date: '03-08-2026' },
+      },
+    );
+    expect(reversal.status()).toBe(201);
+
+    expect(
+      await refusal(
+        await request.get(`${ledgerOf(CASH)}?${window}&size=5&cursor=${token}`, { headers }),
+      ),
+    ).toEqual({ status: 422, code: 'accounting.report_cursor_stale' });
+
+    const fresh = await read<LedgerWire>(request, `${ledgerOf(CASH)}?${window}&size=100`, headers);
+    const credit = fresh.movements.find((movement) => movement.entry_type === 'REVERSAL');
+    expect(credit).toBeDefined();
+    expect(credit?.debit).toBe('0');
+    expect(credit?.credit).not.toBe('0');
+  });
+
+  test('the balance of 1000-1.2 is 98765432110249758.210000 as of 07-09-2026; with Head Office 187145.000000; 1000-3.2 is 129500.000000 functional and 1000.000000 USD; an unknown account 404; the accountant 403', async ({
+    request,
+  }) => {
+    const controller = await contextFor(request, 'accounting-as-controller', null);
+    const total = await read<BalanceWire>(request, balanceOf(CASH), controller);
+    expect(total.as_of_date).toBe('07-09-2026');
+    expect(total.balance_signed).toBe('98765432110249758.210000');
+
+    const office = await read<BalanceWire>(
+      request,
+      `${balanceOf(CASH)}?branch_id=${IDS.headOffice}`,
+      controller,
+    );
+    expect(office.balance_signed).toBe('187145.000000');
+
+    const usd = await read<BalanceWire>(request, balanceOf(USD_CASH), controller);
+    expect(usd.balance_signed).toBe('129500.000000');
+    expect(usd.account_currency_code).toBe('USD');
+    expect(usd.account_currency_balance_signed).toBe('1000.000000');
+
+    expect(
+      await refusal(await request.get(balanceOf(randomUUID()), { headers: controller })),
+    ).toEqual({ status: 404, code: 'accounting.gl_account_not_found' });
+
+    const accountant = await contextFor(request, 'accounting-as-accountant', null);
+    expect(await refusal(await request.get(balanceOf(CASH), { headers: accountant }))).toEqual({
+      status: 403,
+      code: 'forbidden',
+    });
+  });
+
+  test('approving manual journal 41 (Office supplies, branchless, 07-09-2026: debit 5000-3.1, credit 1000-1.2, KES 12000.00) adds 5000-3.1 at 12000.000000 to the trial balance, an expenses line to the income statement (net income 122215.000000), and a credit row on the ledger of 1000-1.2', async ({
+    request,
+  }) => {
+    const allRoles = await contextFor(request, 'accounting-as-all-roles', null);
+    const approved = await request.post(
+      api(`/accounting/manual-journals/${manualJournalSeedId(41)}/approve`),
+      { headers: withKey(allRoles) },
+    );
+    expect(approved.status()).toBe(200);
+
+    const trial = await read<TrialWire>(request, `${TRIAL}?${YTD}`, allRoles);
+    expect(trialLine(trial, '5000-3.1').closing_debit).toBe('12000.000000');
+
+    const income = await read<IncomeWire>(request, `${INCOME}?${YTD}`, allRoles);
+    expect(sectionLine(income.expenses, '5000-3.1').amount).toBe('12000.000000');
+    expect(income.net_income).toBe('122215.000000');
+
+    const ledger = await read<LedgerWire>(request, `${ledgerOf(CASH)}?${YTD}&size=100`, allRoles);
+    expect(ledger.movements.some((movement) => movement.credit === '12000.000000')).toBe(true);
   });
 });

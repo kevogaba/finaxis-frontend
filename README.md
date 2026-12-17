@@ -208,6 +208,9 @@ app/
 │   │                            # record with its lines, lineage and Reverse ([journalId]/); each slice
 │   │                            # adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
+│   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account
+│   │                            # roll-up, the balance sheet, the income statement and the account ledger
+│   │                            # (ledger/[accountId]/: one sealed cursor in the URL, no trail)
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
@@ -292,7 +295,9 @@ modules/
 │                                # navigation, the chart of accounts (chart/), the fiscal calendar
 │                                # (fiscal/) and posted journals (posted-journals/: contract, query,
 │                                # service, rules, the reversal's Server Action, components), with the
-│                                # shared reference data
+│                                # shared reference data, and reports (reports/: contract, query, service,
+│                                # rules, URL helpers and the statement, roll-up, ledger and balance
+│                                # components; slice 6, read side)
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution
@@ -344,7 +349,9 @@ e2e/
 │                                # run's posted ledger (the seeded entries, the manual approvals' and
 │                                # the reversals' postings, the lineage wire),
 │                                # `idempotency.mts`'s `sendIdempotent` (Idempotency-Key replay/
-│                                # reuse), `audit-log.mts`'s `recordAuditEvent`)
+│                                # reuse), `audit-log.mts`'s `recordAuditEvent`, `routes/reports.mts` the
+│                                # report reads derived from the run's ledger, and `report-cursor.mts` the
+│                                # sealed ledger cursor: HMAC, 30-minute expiry, bound to the caller)
 ├── support/                     # Shared spec helpers (`auth.ts`, `admin.ts`, `fake-api.ts`)
 └── *.spec.ts                    # Playwright specs
 docs/authentication/            # Architecture, Keycloak setup, security, session-model docs

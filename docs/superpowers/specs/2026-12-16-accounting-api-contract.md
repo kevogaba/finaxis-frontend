@@ -1054,6 +1054,36 @@ credit negative; the statements' `amount` is the presented sign.
 The ledger's sealed cursor is caller-bound: it names the organisation, actor, account, branch and window,
 and the cursor's lifetime is 30 minutes (section A.8).
 
+### F.5 Slice 6 notes
+
+- **Assumptions 1-8 verified** against the platform at `2e6453a` (`kevogaba/finaxis-platform`, read at that
+  commit): 1, the five reads and the account balance carry no `@PreAuthorize`, and `requireReportView` is
+  asked before a `branch_id` is looked up (a scoped reader gets the same `403` for an unknown branch); 2, the
+  controller-level `400`s (strict `dd-MM-yyyy`, uuids, integer `size`, required ledger ends and `as_of`, an
+  empty `cursor` read as absent); 3, the service order of each report (view, scope, branch, functional
+  currency, then the balance or window checks); 4, scope is `fiscal_period_id` xor both dates, and the window
+  rule is one copy for every report (inverted, or over 366 days inclusive); 5, every figure is derived from
+  `journal_line`, reversals net out, the trial balance is in account-code order and `balanced` is always
+  `true`, the roll-up's figures are the window's movements, not balances; 6, the ledger page is
+  `AccountLedgerPageResponse` (no `page_size`), oldest first by `(posting_date, line id)`, with `next_cursor`
+  set only when another row exists and the page's opening a sealed balance; 7, the sealed cursor is
+  `v1.<payload>.<HMAC-SHA256>` under the purpose `finaxis.accounting.ledger-cursor.v2`, expires after 30
+  minutes, is integrity-protected and not confidential, and is at most 4096 characters; 8, the account
+  balance is as of the tenant's business date, never the caller's.
+- **The `0` scale of defaulted zeros.** A sum of stored values is at scale 6 (`1000.000000`), but a figure
+  with no contributing line is the plain `0` (scale 0). The UI renders both as `KES 0.00`, so the scale is
+  not a signal.
+- **`section` is a plain string** on the balance sheet and income statement sections (`z.string()`, an open
+  string, as the other enum-like fields). The pages title their own sections, so the wire value is not shown.
+- **The roll-up's figures are movements.** "Own movement" and "With sub-accounts" are the window's movements
+  of the node and of its subtree, signed (debit positive); they are not closing balances, and the page says so
+  in its column names.
+- **The 4096 cap.** A `cursor` longer than 4096 characters is never sent (the page shows its malformed note);
+  a shorter one the platform refuses for form, age, scope or staleness shows page one with the note for that
+  refusal (R7).
+- **Gaps recorded** in `docs/backend-accounting-gaps.md` (Slice 6 notes): AG-22 to AG-26, and the extension of
+  AG-19 (a branch-scoped report reader reads one branch per request).
+
 ---
 
 ## G. Later-release areas (route, permission, cursor and field names; per-field rules NOT CAPTURED)

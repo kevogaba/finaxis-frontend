@@ -68,6 +68,15 @@ export const MANUAL_JOURNAL_STATUSES: ReferenceTable = [
   { value: 'CANCELLED', label: 'Cancelled' },
 ];
 
+/** `StatementSection`, `application/reporting/FinancialStatementModels.kt` (contract F.3). */
+export const STATEMENT_SECTIONS: ReferenceTable = [
+  { value: 'ASSETS', label: 'Assets' },
+  { value: 'LIABILITIES', label: 'Liabilities' },
+  { value: 'EQUITY', label: 'Equity' },
+  { value: 'INCOME', label: 'Income' },
+  { value: 'EXPENSES', label: 'Expenses' },
+];
+
 /** `PostingSide`, `domain/AccountingDomain.kt` (contract D.5). */
 export const POSTING_SIDES: ReferenceTable = [
   { value: 'DEBIT', label: 'Debit' },

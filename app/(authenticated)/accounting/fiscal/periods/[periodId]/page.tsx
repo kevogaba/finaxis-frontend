@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
@@ -10,6 +12,7 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
+import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
@@ -55,6 +58,7 @@ import {
   periodStatusTone,
 } from '@/modules/accounting/reference-data';
 import type { RequestDecisionView } from '@/modules/accounting/fiscal/components/close-request-card';
+import { canReadReports } from '@/modules/accounting/reports/report-rules';
 
 export const metadata: Metadata = { title: 'Fiscal period' };
 
@@ -169,6 +173,25 @@ export default async function FiscalPeriodRecordPage({
           ...requestDecisionState(holder, pendingRequest, decision, callerId),
         }))
       : [];
+  // R21: the period's trial balance and income statement, for a holder who reads reports.
+  const reportLinks = canReadReports(holder) ? (
+    <>
+      <Button
+        component={NextLink}
+        href={`/accounting/reports/trial-balance?fiscal_period_id=${record.id}`}
+        variant="outlined"
+      >
+        Trial balance
+      </Button>
+      <Button
+        component={NextLink}
+        href={`/accounting/reports/income-statement?fiscal_period_id=${record.id}`}
+        variant="outlined"
+      >
+        Income statement
+      </Button>
+    </>
+  ) : null;
   const yearLink = year.ok
     ? { href: `/accounting/fiscal/${year.value.id}`, label: `Back to ${year.value.name}` }
     : { href: '/accounting/fiscal', label: 'Back to fiscal calendar' };
@@ -189,13 +212,18 @@ export default async function FiscalPeriodRecordPage({
           />
         }
         actions={
-          actions.length > 0 ? (
-            <PeriodActions
-              periodId={record.id}
-              periodName={record.name}
-              actions={actions}
-              contextOrganisationId={contextOrganisationId}
-            />
+          actions.length > 0 || reportLinks !== null ? (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+              {reportLinks}
+              {actions.length > 0 && (
+                <PeriodActions
+                  periodId={record.id}
+                  periodName={record.name}
+                  actions={actions}
+                  contextOrganisationId={contextOrganisationId}
+                />
+              )}
+            </Box>
           ) : undefined
         }
       />

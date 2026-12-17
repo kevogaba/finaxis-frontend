@@ -188,4 +188,26 @@ describe('FiscalPeriodRecordPage', () => {
 
     await expect(render()).rejects.toThrow();
   });
+
+  it('links the period to its trial balance and income statement when the holder reads reports', async () => {
+    auth.codes = ['fiscal_period.view', 'accounting_report.view'];
+    await render();
+
+    expect(screen.getByRole('link', { name: 'Trial balance' })).toHaveAttribute(
+      'href',
+      `/accounting/reports/trial-balance?fiscal_period_id=${PERIOD_ID}`,
+    );
+    expect(screen.getByRole('link', { name: 'Income statement' })).toHaveAttribute(
+      'href',
+      `/accounting/reports/income-statement?fiscal_period_id=${PERIOD_ID}`,
+    );
+  });
+
+  it('shows no report links without the report view', async () => {
+    auth.codes = ['fiscal_period.view'];
+    await render();
+
+    expect(screen.queryByRole('link', { name: 'Trial balance' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Income statement' })).toBeNull();
+  });
 });
