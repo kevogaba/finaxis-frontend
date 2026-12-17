@@ -3,7 +3,6 @@ import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
@@ -15,6 +14,7 @@ import { compareAmounts, formatAmount, formatSignedAmount } from '@/lib/accounti
 import { formatBusinessDate, shortId } from '@/lib/format';
 import { JournalTypeChip } from '@/modules/accounting/posted-journals/components/journal-type-chip';
 import type { LedgerMovement, LedgerPage } from '../report-contract';
+import { ScrollRegion } from './scroll-region';
 
 const NARRATIVE_MAX_WIDTH = 240;
 const AMOUNT_CELL = { fontVariantNumeric: 'tabular-nums' } as const;
@@ -74,12 +74,7 @@ export function LedgerTable({
 
   return (
     <>
-      <TableContainer
-        tabIndex={0}
-        role="region"
-        aria-label="Ledger table"
-        sx={{ maxHeight: { md: 'calc(100dvh - 320px)' } }}
-      >
+      <ScrollRegion label="Ledger table" maxHeight={{ md: 'calc(100dvh - 320px)' }}>
         <Table aria-label={`Ledger of ${accountLabel}`} sx={{ minWidth: foreign ? 1160 : 900 }}>
           <Box
             component="caption"
@@ -153,7 +148,7 @@ export function LedgerTable({
             </TableRow>
           </TableBody>
         </Table>
-      </TableContainer>
+      </ScrollRegion>
       {firstPage && page.movements.length === 0 && (
         <EmptyState title="Nothing was posted to this account in this window." />
       )}
