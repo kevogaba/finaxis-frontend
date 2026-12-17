@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
+import Alert from '@mui/material/Alert';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { can, canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
@@ -26,6 +27,11 @@ import {
   parseUserId,
 } from '@/modules/administration/users/user-rules';
 import { getMembership, getUser } from '@/modules/administration/users/user-service';
+
+/** The membership read that says where identity provisioning stands failed: the chip can only say
+ * "Provisioning identity", and Retry stays hidden, so the page says why. */
+const PROVISIONING_UNREAD =
+  "Where identity provisioning stands couldn't be read, so Retry isn't offered. Refresh the page to try again.";
 
 export const metadata: Metadata = { title: 'User record' };
 
@@ -138,11 +144,18 @@ export default async function UserRecordLayout({ children, params }: UserRecordL
           ) : undefined
         }
       />
+      {membership && !membership.ok && (
+        <Alert severity="warning" role="note" sx={{ mb: 3 }}>
+          {PROVISIONING_UNREAD}
+        </Alert>
+      )}
       <RecordTabs
         label={`${record.displayName} sections`}
         tabs={[
           { href: base, label: 'Overview' },
-          ...(can(holder, 'role_assignment.view')
+          // The assignment search is target-aware (BG-03): a holder with the view at one branch is
+          // answered with that branch's rows at All branches too, so the tab shows for any grant.
+          ...(canAnywhere(holder, 'role_assignment.view')
             ? [{ href: `${base}/access`, label: 'Roles & access' }]
             : []),
           // The search by user answers with every branch a grant covers, at All branches too (BG-03).

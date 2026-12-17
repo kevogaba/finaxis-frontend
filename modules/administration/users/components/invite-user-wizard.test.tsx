@@ -35,6 +35,8 @@ const BRANCHES = [
   { id: HEAD_OFFICE, label: 'Head Office (HEAD_OFFICE)' },
   { id: WESTLANDS, label: 'Westlands Branch (WESTLANDS)' },
 ];
+const HEAD_OFFICE_OPTION = { id: HEAD_OFFICE, label: 'Head Office (HEAD_OFFICE)' };
+const WESTLANDS_LABEL = 'Westlands Branch (WESTLANDS)';
 const EMAIL = 'neema.wanjiku@greenfield.example';
 
 const fetchMock = vi.fn<(input: string) => Promise<Response>>();
@@ -111,6 +113,30 @@ describe('InviteUserWizard: the steps', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('offers a primary branch the caller may not assign at: it needs no assignment there', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderWithProviders(
+      <InviteUserWizard
+        roles={ROLES}
+        branches={[HEAD_OFFICE_OPTION]}
+        primaryBranches={BRANCHES}
+        rolesCapped={false}
+        branchesCapped={false}
+        contextOrganisationId={ORG}
+      />,
+    );
+    await fillIdentity(user);
+    await next(user, 'Access');
+
+    await user.click(screen.getByRole('combobox', { name: 'Primary branch' }));
+    expect(await screen.findByRole('option', { name: WESTLANDS_LABEL })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    const [assignedBranch] = screen.getAllByRole('combobox', { name: 'Branch' });
+    if (!assignedBranch) throw new Error('no branch assignment row');
+    await user.click(assignedBranch);
+    expect(screen.queryByRole('option', { name: WESTLANDS_LABEL })).toBeNull();
+  });
+
   it('checks the email on Continue, then moves to Access with its heading focused', async () => {
     const user = userEvent.setup({ delay: null });
     renderWizard();
@@ -118,9 +144,11 @@ describe('InviteUserWizard: the steps', () => {
 
     await next(user, 'Access');
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      `/api/tenant/users/invite-check?email=${encodeURIComponent(EMAIL)}`,
-    );
+    expect(fetchMock).toHaveBeenCalledWith('/api/tenant/users/invite-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: EMAIL }),
+    });
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 2, name: 'Access' })).toHaveFocus();
     });
@@ -208,7 +236,8 @@ describe('InviteUserWizard: the steps', () => {
     await user.type(email, `other.${EMAIL}`);
     await next(user, 'Access');
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/tenant/users/invite-check?email=${encodeURIComponent(`other.${EMAIL}`)}`,
+      '/api/tenant/users/invite-check',
+      expect.objectContaining({ body: JSON.stringify({ email: `other.${EMAIL}` }) }),
     );
     await fillAccess(user);
     await next(user, 'Invitation');
@@ -369,7 +398,8 @@ describe('InviteUserWizard: the steps', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Identity' })).toBeInTheDocument();
     await next(user, 'Access');
     expect(fetchMock).toHaveBeenLastCalledWith(
-      `/api/tenant/users/invite-check?email=${encodeURIComponent(`${EMAIL}x`)}`,
+      '/api/tenant/users/invite-check',
+      expect.objectContaining({ body: JSON.stringify({ email: `${EMAIL}x` }) }),
     );
   });
 

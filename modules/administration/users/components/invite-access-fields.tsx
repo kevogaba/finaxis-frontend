@@ -29,6 +29,7 @@ import { InviteChoiceField } from './invite-choice-field';
 
 const TENANT_HELP = 'Applies at every branch and at institution level.';
 const TENANT_HELP_NO_BRANCH = `${TENANT_HELP} Add a branch above to scope a role to one branch.`;
+const NO_INSTITUTION_ROLES = 'You can assign roles at branches only, not across the institution.';
 const BRANCH_HELP = 'Applies at that branch only, while it is active.';
 
 /** `trigger` and `handleSubmit` put a list's error on `root` (RHF 7.90's field-array rule); a server
@@ -59,10 +60,17 @@ interface InviteAccessFieldsProps {
   trigger: UseFormTrigger<InviteValues>;
   roles: readonly SelectOption[];
   branches: readonly SelectOption[];
+  /** Any ACTIVE branch the caller can see: a primary branch needs no assignment there (§D), so it
+   * is not narrowed to `branches`, which holds only where they may assign. Defaults to `branches`. */
+  primaryBranches?: readonly SelectOption[];
   rolesCapped: boolean;
   branchesCapped: boolean;
   /** The branches are only those the caller's `branch.view` covers (BG-03): say so. */
   branchesScoped?: boolean;
+  /** Institution-wide roles need `user.assign_role` tenant-wide; without it only a branch-scoped
+   * role can be added, and only at a branch the caller may assign roles at. */
+  institutionWideRoles?: boolean;
+  roleBranchIds?: readonly string[];
   /** The two lists' own errors (a missing branch or role), from the form state. */
   branchListError?: ListError;
   roleListError?: ListError;
@@ -78,9 +86,12 @@ export function InviteAccessFields({
   trigger,
   roles,
   branches,
+  primaryBranches = branches,
   rolesCapped,
   branchesCapped,
   branchesScoped = false,
+  institutionWideRoles = true,
+  roleBranchIds,
   branchListError,
   roleListError,
 }: InviteAccessFieldsProps) {
@@ -93,6 +104,7 @@ export function InviteAccessFields({
   const roleValues = useWatch({ control, name: 'roleAssignments' });
   const assigned = new Set(assignedRows.map((assignment) => assignment.branchId).filter(Boolean));
   const branchChoices = toChoices(branches);
+  const primaryChoices = toChoices(primaryBranches);
   const roleChoices = toChoices(roles);
   const branchMessage = listMessage(branchListError);
   const roleMessage = listMessage(roleListError);
@@ -109,7 +121,7 @@ export function InviteAccessFields({
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           {needsBranch(membershipType)
             ? 'Staff and admin members need at least one branch. Assignment types are labels; roles grant permissions.'
-            : 'Optional for auditors and system members. Assignment types are labels; roles grant permissions.'}
+            : 'Optional for auditors. Assignment types are labels; roles grant permissions.'}
         </Typography>
         {branchRows.fields.map((field, index) => (
           <Box
@@ -191,7 +203,10 @@ export function InviteAccessFields({
           // Their branches above, plus a branch chosen before it was taken away there, so the
           // select still shows it, with the refusal under it.
           const scopeBranches = branchChoices.filter(
-            (branch) => assigned.has(branch.value) || branch.value === chosen,
+            (branch) =>
+              (assigned.has(branch.value) &&
+                (roleBranchIds === undefined || roleBranchIds.includes(branch.value))) ||
+              branch.value === chosen,
           );
           return (
             <Box
@@ -218,13 +233,18 @@ export function InviteAccessFields({
                 label="Scope"
                 options={SCOPE_OPTIONS}
                 required
-                disabledValue={assigned.size === 0 ? 'BRANCH' : undefined}
+                disabledValues={[
+                  ...(assigned.size === 0 ? ['BRANCH'] : []),
+                  ...(institutionWideRoles ? [] : ['TENANT']),
+                ]}
                 hint={
                   scope === 'BRANCH'
                     ? BRANCH_HELP
-                    : assigned.size === 0
-                      ? TENANT_HELP_NO_BRANCH
-                      : TENANT_HELP
+                    : !institutionWideRoles
+                      ? NO_INSTITUTION_ROLES
+                      : assigned.size === 0
+                        ? TENANT_HELP_NO_BRANCH
+                        : TENANT_HELP
                 }
               />
               {scope === 'BRANCH' ? (
@@ -270,7 +290,12 @@ export function InviteAccessFields({
             startIcon={<AddOutlined />}
             aria-describedby={roleMessage ? roleErrorId : undefined}
             onClick={() => {
-              roleRows.append({ ...EMPTY_ROLE_ROW }, { shouldFocus: true });
+              roleRows.append(
+                institutionWideRoles
+                  ? { ...EMPTY_ROLE_ROW }
+                  : { ...EMPTY_ROLE_ROW, scopeType: 'BRANCH' },
+                { shouldFocus: true },
+              );
               // A list refused for having no row: the new row's own refusal replaces it (rule 8).
               if (roleMessage) void trigger('roleAssignments');
             }}
@@ -285,7 +310,7 @@ export function InviteAccessFields({
         trigger={trigger}
         name="primaryBranchId"
         label="Primary branch"
-        options={branchChoices}
+        options={primaryChoices}
         noneLabel="None"
         hint="Optional. Shown on their record as their main branch."
         sx={{ maxWidth: 640 }}

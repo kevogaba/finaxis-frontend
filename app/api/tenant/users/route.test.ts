@@ -37,6 +37,8 @@ describe('GET /api/tenant/users', () => {
     const response = await search('?q=%20pet%20');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ items: [PETER] });
+    // One caller's answer: no shared cache may keep it.
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(searchTenantUsers).toHaveBeenCalledWith('pet');
   });
 

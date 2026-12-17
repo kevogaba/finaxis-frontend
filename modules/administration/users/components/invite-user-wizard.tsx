@@ -31,7 +31,7 @@ import {
   SESSION_EXPIRED,
   USERS_HREF,
 } from '../invite-rules';
-import { EMPTY_INVITE, inviteSchema, type InviteValues } from '../invite-schema';
+import { EMPTY_INVITE, EMPTY_ROLE_ROW, inviteSchema, type InviteValues } from '../invite-schema';
 import type { SelectOption } from '../user-rules';
 import { InviteAccessFields } from './invite-access-fields';
 import { InviteIdentityFields } from './invite-identity-fields';
@@ -130,9 +130,11 @@ const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().
  * a retry can't pass it. */
 async function checkEmail(email: string): Promise<EmailCheckOutcome> {
   try {
-    const response = await fetch(
-      `/api/tenant/users/invite-check?${new URLSearchParams({ email }).toString()}`,
-    );
+    const response = await fetch('/api/tenant/users/invite-check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
     if (!response.ok) {
       return {
         kind: 'failed',
@@ -159,10 +161,15 @@ async function checkEmail(email: string): Promise<EmailCheckOutcome> {
 interface InviteUserWizardProps {
   roles: readonly SelectOption[];
   branches: readonly SelectOption[];
+  /** Every ACTIVE branch the caller sees, for the primary branch (no assignment needed). */
+  primaryBranches?: readonly SelectOption[];
   rolesCapped: boolean;
   branchesCapped: boolean;
   /** See `InviteAccessFields`. */
   branchesScoped?: boolean;
+  /** See `InviteAccessFields`. */
+  institutionWideRoles?: boolean;
+  roleBranchIds?: readonly string[];
   /** I2: the organisation the page rendered for, appended to the submit. */
   contextOrganisationId?: string;
 }
@@ -176,9 +183,12 @@ interface InviteUserWizardProps {
 export function InviteUserWizard({
   roles,
   branches,
+  primaryBranches = branches,
   rolesCapped,
   branchesCapped,
   branchesScoped = false,
+  institutionWideRoles = true,
+  roleBranchIds,
   contextOrganisationId,
 }: InviteUserWizardProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -205,7 +215,12 @@ export function InviteUserWizard({
     formState: { errors },
   } = useForm<InviteValues>({
     resolver: zodResolver(inviteSchema),
-    defaultValues: EMPTY_INVITE,
+    defaultValues: institutionWideRoles
+      ? EMPTY_INVITE
+      : {
+          ...EMPTY_INVITE,
+          roleAssignments: [{ ...EMPTY_ROLE_ROW, scopeType: 'BRANCH' }],
+        },
   });
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
@@ -416,9 +431,12 @@ export function InviteUserWizard({
           trigger={trigger}
           roles={roles}
           branches={branches}
+          primaryBranches={primaryBranches}
           rolesCapped={rolesCapped}
           branchesCapped={branchesCapped}
           branchesScoped={branchesScoped}
+          institutionWideRoles={institutionWideRoles}
+          roleBranchIds={roleBranchIds}
           branchListError={errors.branchAssignments}
           roleListError={errors.roleAssignments}
         />
@@ -428,7 +446,7 @@ export function InviteUserWizard({
         <InviteReview
           values={values}
           roles={roles}
-          branches={branches}
+          branches={primaryBranches}
           reinviteName={reinviteName}
           pending={pending}
           onEdit={goTo}

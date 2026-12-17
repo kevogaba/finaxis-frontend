@@ -19,11 +19,14 @@ const reply = (body: unknown, status = 200) =>
  * status this email already has in the institution, or null, and for a revoked member their name
  * (the wizard re-invites them by name, BG-28); any other status refuses the email, so it answers
  * no name. The caller can read either from the directory: inviting needs `user.view`
- * institution-wide. A read, so a Route Handler, not a Server Action (Next's
- * guidance); the context token stays server-side, as for UserPicker's search.
+ * institution-wide. A Route Handler, not a Server Action (Next's guidance for a read); a POST so
+ * that the address travels in the body and not in a URL that access and proxy logs keep. The
+ * context token stays server-side, as for UserPicker's search.
  */
-export async function GET(request: Request): Promise<Response> {
-  const email = (new URL(request.url).searchParams.get('email') ?? '').trim();
+export async function POST(request: Request): Promise<Response> {
+  const body: unknown = await request.json().catch(() => null);
+  const raw = typeof body === 'object' && body !== null ? (body as { email?: unknown }).email : '';
+  const email = (typeof raw === 'string' ? raw : '').trim();
   // The Identity step's own rule, so the two can't drift; a wildcard such as `%` is not an address.
   if (!INVITE_FORM_SHAPE.email.safeParse(email).success) {
     return reply({ message: 'Enter a valid email address.' }, 400);

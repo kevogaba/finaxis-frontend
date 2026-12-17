@@ -24,13 +24,16 @@ import {
 describe('who may invite (Ruling 4)', () => {
   it('needs every code the wizard uses, and only those', () => {
     // user.invite implies membership.view and user.view, and each invited branch is assigned
-    // through user.assign_branch, which implies branch_assignment.view (ADR 0030).
+    // through user.assign_branch, which implies branch_assignment.view (ADR 0030). The platform
+    // does not check user.assign_role on an invite (BG-36), so the wizard does, with its view.
     expect(INVITE_CODES).toEqual([
       'user.invite',
       'user.assign_branch',
+      'user.assign_role',
       'membership.view',
       'user.view',
       'branch_assignment.view',
+      'role_assignment.view',
       'role.view',
       'branch.view',
     ]);
@@ -73,12 +76,11 @@ describe('the choices', () => {
     expect(needsBranch(type)).toBe(needed);
   });
 
-  it('words the membership types, assignment types and scopes', () => {
+  it("words the membership types (never SYSTEM, which is the platform's), assignment types and scopes", () => {
     expect(MEMBERSHIP_TYPE_OPTIONS.map((option) => option.label)).toEqual([
       'Staff',
       'Admin',
       'Auditor',
-      'System',
     ]);
     expect(ASSIGNMENT_TYPE_OPTIONS.map((option) => option.label)).toEqual([
       'Home',

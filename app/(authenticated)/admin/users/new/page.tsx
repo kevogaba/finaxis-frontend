@@ -5,7 +5,7 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
+import { actionableBranchIds, permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import NextLink from '@/components/navigation/next-link';
@@ -14,6 +14,10 @@ import { load } from '@/lib/api/load';
 import type { ProblemView } from '@/lib/api/problem';
 import { scopedBranchView } from '@/modules/administration/branches/branch-rules';
 import { listBranches } from '@/modules/administration/branches/branch-service';
+import {
+  canAssignRoleInstitutionWide,
+  roleAssignmentBranchIds,
+} from '@/modules/administration/roles/role-rules';
 import { listRoles } from '@/modules/administration/roles/role-service';
 import { InviteUserWizard } from '@/modules/administration/users/components/invite-user-wizard';
 import {
@@ -95,6 +99,21 @@ export default async function InviteUserPage() {
     return withHeader(nothingToOffer(NO_ACTIVE_BRANCHES, '/admin/branches', 'Open Branches'));
   }
 
+  // The platform checks `user.assign_branch` per branch and does not check `user.assign_role` on an
+  // invite at all, so the wizard offers only what the caller may assign: branches where they hold
+  // `user.assign_branch`, and roles institution-wide or at the branches they hold `user.assign_role`.
+  const allBranchIds = branches.value.items.map((branch) => branch.id);
+  const assignable = new Set(actionableBranchIds(holder, 'user.assign_branch', allBranchIds));
+  const offered = branches.value.items.filter((branch) => assignable.has(branch.id));
+  if (offered.length === 0) {
+    return withHeader(<ForbiddenState description={INVITE_FORBIDDEN} />);
+  }
+  const roleBranchIds = roleAssignmentBranchIds(holder, allBranchIds);
+  const institutionWideRoles = canAssignRoleInstitutionWide(holder);
+  if (!institutionWideRoles && roleBranchIds.length === 0) {
+    return withHeader(<ForbiddenState description={INVITE_FORBIDDEN} />);
+  }
+
   return (
     <>
       {header}
@@ -103,13 +122,19 @@ export default async function InviteUserPage() {
           id: role.id,
           label: `${role.roleName} (${role.roleCode})`,
         }))}
-        branches={branches.value.items.map((branch) => ({
+        branches={offered.map((branch) => ({
+          id: branch.id,
+          label: `${branch.branchName} (${branch.branchCode})`,
+        }))}
+        primaryBranches={branches.value.items.map((branch) => ({
           id: branch.id,
           label: `${branch.branchName} (${branch.branchCode})`,
         }))}
         rolesCapped={roles.value.page.hasNext}
         branchesCapped={branches.value.page.hasNext}
         branchesScoped={scopedBranchView(holder)}
+        institutionWideRoles={institutionWideRoles}
+        roleBranchIds={roleBranchIds}
         contextOrganisationId={resolved?.context.organization.id}
       />
     </>

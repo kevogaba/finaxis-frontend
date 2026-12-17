@@ -17,8 +17,8 @@ export interface UserListQuery {
   size: number;
 }
 
-/** URL → validated directory query. Unknown statuses are dropped, never sent; the endpoint has no
- * sort (contract §E.3), so none is parsed or sent. */
+/** URL → validated directory query. Unknown statuses are dropped, never sent; the directory shows
+ * the platform's default order (newest account first), so no sort is parsed or sent. */
 export function parseUserListQuery(params: URLSearchParams): UserListQuery {
   const query: UserListQuery = parsePaging(params, DEFAULT_USER_PAGE_SIZE);
   const q = params.get('q')?.trim().slice(0, 100);

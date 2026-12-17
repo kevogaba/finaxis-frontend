@@ -22,8 +22,8 @@ interface InviteChoiceFieldProps {
   hint?: string;
   /** An empty first option, for an optional choice. */
   noneLabel?: string;
-  /** An option shown but not choosable, e.g. One branch before any branch is assigned. */
-  disabledValue?: string;
+  /** Options shown but not choosable, e.g. One branch before any branch is assigned. */
+  disabledValues?: readonly string[];
   sx?: TextFieldProps['sx'];
 }
 
@@ -41,7 +41,7 @@ export function InviteChoiceField({
   required = false,
   hint,
   noneLabel,
-  disabledValue,
+  disabledValues = [],
   sx,
 }: InviteChoiceFieldProps) {
   return (
@@ -72,7 +72,7 @@ export function InviteChoiceField({
             <MenuItem
               key={option.value}
               value={option.value}
-              disabled={option.value === disabledValue}
+              disabled={disabledValues.includes(option.value)}
             >
               {option.label}
             </MenuItem>

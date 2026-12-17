@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { can, canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
+import { canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
@@ -71,7 +71,7 @@ export default async function UserOverviewPage({ params }: UserOverviewPageProps
   // against every branch a grant covers, whichever branch is selected (BG-03).
   const [membership, roleCount, branchCount, activeBranches] = await Promise.all([
     canTenantWide(holder, 'membership.view') ? load(getMembership(record.membershipId)) : null,
-    can(holder, 'role_assignment.view') ? load(countUserRoleAssignments(record.id)) : null,
+    canAnywhere(holder, 'role_assignment.view') ? load(countUserRoleAssignments(record.id)) : null,
     canAnywhere(holder, 'branch_assignment.view')
       ? load(countUserBranchAssignments(record.id))
       : null,

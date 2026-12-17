@@ -72,7 +72,7 @@ export function InviteIdentityFields({
         label={IDENTITY_LABELS.membershipType}
         options={MEMBERSHIP_TYPE_OPTIONS}
         required
-        hint="Staff and admin members need a branch; auditors and system members don't."
+        hint="Staff and admin members need a branch; auditors don't."
       />
     </Box>
   );

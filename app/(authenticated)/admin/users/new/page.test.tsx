@@ -121,12 +121,69 @@ describe('InviteUserPage', () => {
       {
         roles: [{ id: TELLER, label: 'Teller (TELLER)' }],
         branches: [{ id: WESTLANDS, label: 'Westlands Branch (WESTLANDS)' }],
+        primaryBranches: [{ id: WESTLANDS, label: 'Westlands Branch (WESTLANDS)' }],
         rolesCapped: false,
         branchesCapped: false,
         branchesScoped: false,
+        institutionWideRoles: true,
+        roleBranchIds: [WESTLANDS],
         contextOrganisationId: ORG,
       },
     ]);
+  });
+
+  it('offers only the branches the caller may assign, and roles where they may assign them', async () => {
+    const other = { ...BRANCH, id: 'a5000000-0000-4000-8000-0000000000bb', branchCode: 'KISUMU' };
+    listBranches.mockResolvedValue(page([BRANCH, other]));
+    // user.assign_branch and its view held tenant-wide, user.assign_role only at one branch.
+    getCurrentContextProfile.mockResolvedValue({
+      ...resolved(INVITE_CODES, ['user.assign_role', 'role_assignment.view']),
+      profile: {
+        permissions: INVITE_CODES,
+        permission_scopes: [
+          ...permissionScopes(INVITE_CODES, ['user.assign_role', 'role_assignment.view']).filter(
+            (entry) => entry.scope === 'TENANT',
+          ),
+          { code: 'user.assign_role', scope: 'BRANCH', branch_ids: [WESTLANDS] },
+          { code: 'role_assignment.view', scope: 'BRANCH', branch_ids: [WESTLANDS] },
+        ],
+      },
+    });
+    renderWithProviders(await InviteUserPage());
+    expect(wizards[0]).toMatchObject({
+      institutionWideRoles: false,
+      roleBranchIds: [WESTLANDS],
+    });
+    expect(wizards[0]?.branches).toHaveLength(2);
+    expect(wizards[0]?.primaryBranches).toHaveLength(2);
+  });
+
+  it('keeps every visible branch as a primary choice when assigning is narrower', async () => {
+    const other = { ...BRANCH, id: 'a5000000-0000-4000-8000-0000000000bb', branchCode: 'KISUMU' };
+    listBranches.mockResolvedValue(page([BRANCH, other]));
+    getCurrentContextProfile.mockResolvedValue({
+      ...resolved(INVITE_CODES),
+      profile: {
+        permissions: INVITE_CODES,
+        permission_scopes: [
+          ...permissionScopes(INVITE_CODES).filter((entry) => entry.code !== 'user.assign_branch'),
+          { code: 'user.assign_branch', scope: 'BRANCH', branch_ids: [WESTLANDS] },
+        ],
+      },
+    });
+    renderWithProviders(await InviteUserPage());
+
+    expect(wizards[0]?.branches).toHaveLength(1);
+    expect(wizards[0]?.primaryBranches).toHaveLength(2);
+  });
+
+  it('refuses a caller who may assign no role anywhere', async () => {
+    getCurrentContextProfile.mockResolvedValue(
+      resolved(INVITE_CODES.filter((code) => code !== 'user.assign_role')),
+    );
+    renderWithProviders(await InviteUserPage());
+    expect(screen.getByText(INVITE_FORBIDDEN)).toBeInTheDocument();
+    expect(wizards).toHaveLength(0);
   });
 
   it.each([
