@@ -1,6 +1,8 @@
+import Link from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import NextLink from '@/components/navigation/next-link';
 import { formatBusinessDate } from '@/lib/format';
 import type { ManualJournal } from '../journal-contract';
 
@@ -31,7 +33,14 @@ export function JournalHeaderFacts({ journal, branchLabel }: JournalHeaderFactsP
   if (journal.status === 'POSTED' && journal.journalEntryId !== null) {
     items.push({
       label: 'Posted journal',
-      value: <CopyIdButton value={journal.journalEntryId} label="posted journal" />,
+      value: (
+        <>
+          <Link component={NextLink} href={`/accounting/journals/${journal.journalEntryId}`}>
+            Open the posted journal
+          </Link>{' '}
+          <CopyIdButton value={journal.journalEntryId} label="posted journal" />
+        </>
+      ),
     });
   }
   items.push({

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import type { ManualJournalLine } from '../journal-contract';
-import { JournalLinesTable } from './journal-lines-table';
+import type { PostedJournalLine } from '@/modules/accounting/posted-journals/posted-contract';
+import { JournalLinesTable, type JournalTableLine } from './journal-lines-table';
 
 const CASH_ID = '0196c8a2-7d2f-7b1e-8a55-1f2e3d4c5b01';
 const RENT_ID = '0196c8a2-7d2f-7b1e-8a55-1f2e3d4c5b02';
 const MISSING_ID = '0196c8a2-7d2f-7b1e-8a55-1f2e3d4c5b99';
 
-function line(overrides: Partial<ManualJournalLine>): ManualJournalLine {
+function line(overrides: Partial<JournalTableLine>): JournalTableLine {
   return {
     lineNumber: 1,
     accountId: CASH_ID,
@@ -27,7 +27,7 @@ const ACCOUNTS = {
   [RENT_ID]: { code: '5100', name: 'Rent' },
 };
 
-function renderTable(lines: ManualJournalLine[], functionalCurrency: string | null = 'KES') {
+function renderTable(lines: JournalTableLine[], functionalCurrency: string | null = 'KES') {
   renderWithProviders(
     <JournalLinesTable lines={lines} accounts={ACCOUNTS} functionalCurrency={functionalCurrency} />,
   );
@@ -117,5 +117,39 @@ describe('JournalLinesTable', () => {
     expect(
       screen.getByText('Account names need access to the chart of accounts.'),
     ).toBeInTheDocument();
+  });
+
+  it("shows a line's sub-ledger reference under its narrative", () => {
+    const table = renderTable([
+      line({ narrative: 'Rent for July', subledgerReference: 'INV-0007' }),
+    ]);
+
+    expect(within(table).getByText('Rent for July')).toBeInTheDocument();
+    expect(within(table).getByText('Sub-ledger reference: INV-0007')).toBeInTheDocument();
+  });
+
+  it('accepts posted lines and says Balanced in KES', () => {
+    const posted = (overrides: Partial<PostedJournalLine>): PostedJournalLine => ({
+      lineNumber: 1,
+      accountId: CASH_ID,
+      side: 'DEBIT',
+      amount: '1000.00',
+      currencyCode: 'KES',
+      functionalAmount: '1000.00',
+      functionalCurrencyCode: 'KES',
+      functionalPerUnitRate: '1',
+      narrative: null,
+      subledgerReference: null,
+      sourceModule: 'accounting',
+      ...overrides,
+    });
+    const table = renderTable([
+      posted({}),
+      posted({ lineNumber: 2, side: 'CREDIT', accountId: RENT_ID }),
+    ]);
+
+    expect(screen.getByText('Balanced')).toBeInTheDocument();
+    const totalsRow = within(table).getAllByRole('row').at(-1) ?? table;
+    expect(within(totalsRow).getAllByRole('cell')[1]).toHaveTextContent('KES 1,000.00');
   });
 });

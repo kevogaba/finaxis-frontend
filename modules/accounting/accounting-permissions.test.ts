@@ -4,7 +4,38 @@ import {
   ACCOUNTING_ANY_BRANCH_CODES,
   ACCOUNTING_VIEW_CODES,
   holdsAccountingAccess,
+  holdsAccountingCode,
 } from './accounting-permissions';
+
+describe('holdsAccountingCode journal mutations (R2)', () => {
+  it('a BRANCH grant of journal.view counts anywhere', () => {
+    const holder: PermissionHolder = {
+      permissions: [],
+      branchPermissions: { 'journal.view': ['branch-1'] },
+    };
+    expect(holdsAccountingCode(holder, 'journal.view')).toBe(true);
+  });
+
+  it('a BRANCH grant of journal.reverse or journal.approve does not count', () => {
+    const holder: PermissionHolder = {
+      permissions: [],
+      branchPermissions: {
+        'journal.reverse': ['branch-1'],
+        'journal.approve': ['branch-1'],
+      },
+    };
+    expect(holdsAccountingCode(holder, 'journal.reverse')).toBe(false);
+    expect(holdsAccountingCode(holder, 'journal.approve')).toBe(false);
+  });
+
+  it('a tenant-wide journal.reverse counts', () => {
+    const holder: PermissionHolder = {
+      permissions: ['journal.reverse'],
+      tenantPermissions: ['journal.reverse'],
+    };
+    expect(holdsAccountingCode(holder, 'journal.reverse')).toBe(true);
+  });
+});
 
 describe('ACCOUNTING_VIEW_CODES', () => {
   it('lists the eight accounting view codes', () => {

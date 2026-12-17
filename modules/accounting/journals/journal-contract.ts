@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { keysetPageSchema } from '@/lib/api/cursor-paging';
-import { trimToMinorUnit } from '@/lib/accounting/money';
+import { trimToMinorUnit, trimTrailingZeros } from '@/lib/accounting/money';
 import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
 
 /**
@@ -34,7 +34,10 @@ export const manualJournalLineSchema = lineWireSchema.transform((line) => ({
   amount: trimToMinorUnit(line.amount, line.currency_code),
   currencyCode: line.currency_code,
   narrative: line.narrative,
-  functionalPerUnitRate: line.functional_per_unit_rate,
+  functionalPerUnitRate:
+    line.functional_per_unit_rate === null
+      ? null
+      : trimTrailingZeros(line.functional_per_unit_rate),
   functionalAmount:
     line.functional_amount === null ? null : trimToMinorUnit(line.functional_amount, 'USD'),
 }));

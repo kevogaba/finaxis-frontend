@@ -182,3 +182,28 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 - **AG-8 (extended): the manual-journal account picker reads at most 500 accounts** and says so when the chart
   has more.
 - **AG-4 (note):** concerns the posted-journal search only; the manual list's date window is optional.
+
+## Slice 5 notes (posted journals, lineage and reversal)
+
+Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
+
+- **AG-18: a posted journal carries no poster or preparer.** `JournalResponse` has no `posted_by` and no
+  `prepared_by`, so self-reversal is known only from its refusal (`accounting.journal_self_reversal`, 403),
+  which the UI names. Ask: `posted_by`, and `prepared_by` for a manual entry, on `JournalResponse`.
+- **AG-19: a branch-scoped reader searches one branch per request and never sees institution-level
+  journals.** A search without `branch_id` needs `journal.view` tenant-wide (`JournalQueries`), so a
+  branch-scoped reader's list holds only the journals of the branch it names, and the page says so. Ask: a
+  search without `branch_id` that returns the caller's visible branches, as the get does, or a repeatable
+  `branch_id`.
+- **AG-20: a posting request has no read.** The lineage names a corrected posting request by id only, and
+  `src/main` has no route for a posting request. Ask: `GET /posting-requests/{id}`, or the replacement's
+  journal id on the lineage.
+- **AG-21: a reversal's `403 forbidden` is shared.** The route gate (`hasAuthority('journal.reverse')`, the
+  access-denied handler) and the prior-period break-glass (`journal.post_prior_period`, a
+  `MissingPermissionException`) both answer `403` with code `forbidden`; the UI names the cause from the
+  posting date it sent. Ask: a named code for the break-glass, such as
+  `accounting.prior_period_permission_required`.
+- **AG-4 (extended):** the posted search has no fiscal-period filter in the UI (the date window covers it),
+  and no entry-type, account or text filter.
+- **AG-15 (extended):** posted lines also carry `account_id` only; the record names accounts from the chart
+  index, as the manual record does.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { fromWireDate, toWireDate } from './wire-date';
+import { daysInclusive, fromWireDate, isoTodayIn, toWireDate } from './wire-date';
 
 describe('toWireDate', () => {
   it('converts an ISO date to dd-MM-yyyy', () => {
@@ -50,5 +50,32 @@ describe('wire date round trip', () => {
     for (const iso of ['2027-01-31', '2028-02-29', '1999-12-31', '2026-07-04']) {
       expect(fromWireDate(toWireDate(iso))).toBe(iso);
     }
+  });
+});
+
+describe('daysInclusive', () => {
+  it('counts both ends', () => {
+    expect(daysInclusive('2026-01-01', '2026-01-01')).toBe(1);
+    expect(daysInclusive('2026-01-01', '2026-12-31')).toBe(365);
+    expect(daysInclusive('2024-01-01', '2024-12-31')).toBe(366);
+    expect(daysInclusive('2025-09-07', '2026-09-07')).toBe(366);
+    expect(daysInclusive('2025-09-06', '2026-09-07')).toBe(367);
+  });
+
+  it('does not map years 0-99 to 1900+', () => {
+    expect(daysInclusive('0099-06-01', '0100-12-31')).toBe(579);
+  });
+
+  it('throws RangeError on a bad date', () => {
+    expect(() => daysInclusive('2026-02-30', '2026-03-01')).toThrow(RangeError);
+    expect(() => daysInclusive('2026-01-01', '01-03-2026')).toThrow(RangeError);
+  });
+});
+
+describe('isoTodayIn', () => {
+  it('uses the zone', () => {
+    const now = new Date('2026-12-16T22:30:00Z');
+    expect(isoTodayIn('Africa/Nairobi', now)).toBe('2026-12-17');
+    expect(isoTodayIn('UTC', now)).toBe('2026-12-16');
   });
 });

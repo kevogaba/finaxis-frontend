@@ -52,4 +52,19 @@ describe('JournalHeaderFacts', () => {
     renderWithProviders(<JournalHeaderFacts journal={journal({})} branchLabel="All branches" />);
     expect(screen.queryByText('Posted journal')).not.toBeInTheDocument();
   });
+
+  it('a posted manual journal links to /accounting/journals/{journalEntryId}', () => {
+    renderWithProviders(
+      <JournalHeaderFacts
+        journal={journal({ status: 'POSTED', journalEntryId: ENTRY_ID, postingDate: '31-07-2026' })}
+        branchLabel="All branches"
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'Open the posted journal' })).toHaveAttribute(
+      'href',
+      `/accounting/journals/${ENTRY_ID}`,
+    );
+    expect(screen.getByRole('button', { name: 'Copy posted journal' })).toBeInTheDocument();
+  });
 });

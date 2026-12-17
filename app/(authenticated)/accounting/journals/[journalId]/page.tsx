@@ -1,0 +1,237 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
+import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { ErrorState } from '@/components/data-display/error-state';
+import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { RecordHero } from '@/components/data-display/record-hero';
+import { StatusChip } from '@/components/data-display/status-chip';
+import { PageHeader } from '@/components/shell/page-header';
+import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { load } from '@/lib/api/load';
+import { UUID_PATTERN } from '@/lib/api/wire';
+import { formatBusinessDate, shortId } from '@/lib/format';
+import { accountingWorkspace } from '@/modules/accounting/accounting-module';
+import {
+  getChartIndex,
+  resolveJournalAccounts,
+} from '@/modules/accounting/journals/account-options';
+import { JournalLinesTable } from '@/modules/accounting/journals/components/journal-lines-table';
+import {
+  getManualJournal,
+  resolveBranchNames,
+} from '@/modules/accounting/journals/journal-service';
+import { canReadManualJournals } from '@/modules/accounting/journals/journal-rules';
+import type { GlAccount } from '@/modules/accounting/chart/chart-contract';
+import { JournalLineageCard } from '@/modules/accounting/posted-journals/components/journal-lineage-card';
+import { JournalTypeChip } from '@/modules/accounting/posted-journals/components/journal-type-chip';
+import { PostedJournalFacts } from '@/modules/accounting/posted-journals/components/posted-journal-facts';
+import { ReverseJournalButton } from '@/modules/accounting/posted-journals/components/reverse-journal-button';
+import {
+  getJournalLineage,
+  getPostedJournal,
+  isPostedJournalHidden,
+  isPostedJournalNotFound,
+  resolveJournalNumbers,
+} from '@/modules/accounting/posted-journals/posted-service';
+import {
+  canPostPriorPeriod,
+  canReadPostedJournals,
+  canReverseJournals,
+  reversalDateRule,
+  reversalState,
+} from '@/modules/accounting/posted-journals/posted-rules';
+import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
+
+export const metadata: Metadata = { title: 'Posted journal' };
+
+const EYEBROW = `${accountingWorkspace.name} · Posted journal`;
+const FORBIDDEN_LIST = 'Posted journals need the journal view permission.';
+const FORBIDDEN_RECORD = "This journal isn't on a branch you can see.";
+const NOTE_NO_CHART = 'Account names need access to the chart of accounts.';
+
+interface PostedJournalPageProps {
+  params: Promise<{ journalId: string }>;
+}
+
+/**
+ * The posted journal's record (`/accounting/journals/[journalId]`, R3, R16, R17): the hero with the
+ * type, the reversed chip and Reverse, the facts, the lines and the lineage. The journal is read
+ * first; its lineage, business date, branch and account names, linked numbers and (for a manual
+ * source) title are read in parallel after it. A lineage that can't be read is a warning, not a
+ * failed page.
+ */
+export default async function PostedJournalPage({ params }: PostedJournalPageProps) {
+  const { journalId } = await params;
+  if (!UUID_PATTERN.test(journalId)) notFound();
+
+  const selected = await getCurrentContextProfile();
+  const resolved = selected.kind === 'resolved' ? selected : null;
+  const holder = permissionHolder(resolved?.profile);
+
+  if (!resolved || !canReadPostedJournals(holder)) {
+    return (
+      <>
+        <PageHeader eyebrow={EYEBROW} title="Posted journal" />
+        <Paper>
+          <ForbiddenState description={FORBIDDEN_LIST} />
+        </Paper>
+      </>
+    );
+  }
+
+  const journal = await load(getPostedJournal(journalId));
+  if (!journal.ok) {
+    if (isPostedJournalNotFound(journal.problem.code)) notFound();
+    if (isPostedJournalHidden(journal.problem.code)) {
+      return (
+        <>
+          <PageHeader eyebrow={EYEBROW} title="Posted journal" />
+          <Paper>
+            <ForbiddenState description={FORBIDDEN_RECORD} />
+          </Paper>
+        </>
+      );
+    }
+    return (
+      <>
+        <PageHeader eyebrow={EYEBROW} title="Posted journal" />
+        <Paper>
+          <ErrorState problem={journal.problem} />
+        </Paper>
+      </>
+    );
+  }
+
+  const record = journal.value;
+  const holdsChart = canTenantWide(holder, 'gl_account.view');
+  const canManual = canReadManualJournals(holder);
+  const selectedBranchId = resolved.context.branch?.id ?? null;
+
+  const [lineageRead, business, timeZone, branchNames, chart] = await Promise.all([
+    load(getJournalLineage(record.id)),
+    load(getBusinessDate()),
+    getOrganisationTimeZone(),
+    resolveBranchNames(record.branchId === null ? [] : [record.branchId], resolved.profile),
+    holdsChart ? load(getChartIndex()) : null,
+  ]);
+  const lineage = lineageRead.ok ? lineageRead.value : null;
+  const indexed = chart?.ok ? chart.value : null;
+
+  const source = lineage?.postingRequest;
+  const manualSourceId =
+    source?.sourceModule === 'accounting' && source.sourceEntityType === 'MANUAL_JOURNAL'
+      ? source.sourceEntityId
+      : null;
+  const reversalSourceId =
+    source?.sourceModule === 'accounting' && source.sourceEntityType === 'JOURNAL_REVERSAL'
+      ? source.sourceEntityId
+      : null;
+
+  const [found, numbers, manual] = await Promise.all([
+    holdsChart
+      ? resolveJournalAccounts(
+          record.lines.map((line) => line.accountId),
+          indexed,
+        )
+      : Promise.resolve(new Map<string, GlAccount>()),
+    resolveJournalNumbers([
+      record.reversesJournalEntryId,
+      record.reversedByJournalEntryId,
+      reversalSourceId,
+    ]),
+    manualSourceId !== null && canManual ? load(getManualJournal(manualSourceId)) : null,
+  ]);
+
+  const accounts = Object.fromEntries(
+    [...found].map(([id, account]) => [id, { code: account.code, name: account.name }]),
+  );
+
+  const manualJournal =
+    manualSourceId === null
+      ? null
+      : {
+          href: canManual ? `/accounting/manual-journals/${manualSourceId}` : null,
+          label:
+            manual?.ok === true
+              ? `Manual journal: ${manual.value.title}`
+              : `Manual journal ${shortId(manualSourceId)}`,
+        };
+
+  const branchName = record.branchId === null ? null : (branchNames.get(record.branchId) ?? null);
+  const branchLabel =
+    record.branchId === null
+      ? 'All branches'
+      : (branchName ?? `Branch ${shortId(record.branchId)}`);
+  const reversedByNumber =
+    record.reversedByJournalEntryId === null
+      ? null
+      : (numbers.get(record.reversedByJournalEntryId) ?? null);
+  const reversal = reversalState(record, { selectedBranchId, branchName, reversedByNumber });
+  const dateRule = reversalDateRule(
+    record,
+    business.ok ? business.value.date : null,
+    canPostPriorPeriod(holder),
+  );
+
+  return (
+    <>
+      <RecordHero
+        back={{ href: '/accounting/journals', label: 'Back to posted journals' }}
+        avatar={{ kind: 'icon', icon: <MenuBookOutlined /> }}
+        eyebrow={EYEBROW}
+        title={`Journal ${record.entryNumber}`}
+        subtitle={`Posted ${formatBusinessDate(record.postingDate, 'short')} · ${branchLabel}`}
+        status={
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            <JournalTypeChip type={record.entryType} />
+            {record.reversedByJournalEntryId !== null && (
+              <StatusChip value="REVERSED" label="Reversed" tone="warning" />
+            )}
+          </Box>
+        }
+        actions={
+          canReverseJournals(holder) ? (
+            <ReverseJournalButton
+              journalId={record.id}
+              entryNumber={record.entryNumber}
+              state={reversal}
+              date={dateRule}
+              contextOrganisationId={resolved.context.organization.id}
+            />
+          ) : undefined
+        }
+      />
+      <Box sx={{ display: 'grid', gap: 3 }}>
+        <Paper sx={{ overflow: 'hidden' }}>
+          <PostedJournalFacts
+            journal={record}
+            branchLabel={branchLabel}
+            timeZone={timeZone}
+            fiscalPeriodHref={
+              canTenantWide(holder, 'fiscal_period.view')
+                ? `/accounting/fiscal/periods/${record.fiscalPeriodId}`
+                : null
+            }
+          />
+          <Typography component="h2" variant="h6" sx={{ px: 4.5, pt: 3 }}>
+            Lines
+          </Typography>
+          <Box sx={{ px: 4.5, pb: 4.5, pt: 2 }}>
+            <JournalLinesTable
+              lines={record.lines}
+              accounts={accounts}
+              functionalCurrency={record.functionalCurrencyCode}
+              note={holdsChart ? undefined : NOTE_NO_CHART}
+            />
+          </Box>
+        </Paper>
+        <JournalLineageCard lineage={lineage} links={{ manualJournal, numbers }} />
+      </Box>
+    </>
+  );
+}

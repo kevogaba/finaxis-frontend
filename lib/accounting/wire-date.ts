@@ -41,3 +41,36 @@ export function fromWireDate(wire: string): string {
   assertCalendarDate(date);
   return `${match[3]}-${match[2]}-${match[1]}`;
 }
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The number of calendar days from `fromIso` to `toIso`, counting both ends (`2026-01-01` to
+ * `2026-01-01` is 1). UTC arithmetic on the ISO parts, so no zone or DST shift. Throws `RangeError`
+ * on a bad date, through `toWireDate`.
+ */
+export function daysInclusive(fromIso: string, toIso: string): number {
+  toWireDate(fromIso);
+  toWireDate(toIso);
+  const [fy, fm, fd] = fromIso.split('-').map(Number);
+  const [ty, tm, td] = toIso.split('-').map(Number);
+  // `Date.UTC` maps years 0-99 to 1900+; setUTCFullYear keeps the year as written.
+  const at = (y: number | undefined, m: number | undefined, d: number | undefined) => {
+    const date = new Date(0);
+    date.setUTCFullYear(y ?? 0, (m ?? 1) - 1, d ?? 1);
+    return date.getTime();
+  };
+  const from = at(fy, fm, fd);
+  const to = at(ty, tm, td);
+  return Math.round((to - from) / DAY_MS) + 1;
+}
+
+/** Today's ISO `yyyy-MM-dd` in the given IANA zone (`en-CA` formats ISO dates). */
+export function isoTodayIn(timeZone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}

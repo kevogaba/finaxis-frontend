@@ -271,6 +271,55 @@ export interface FakeManualJournalRevision {
   amendedAt: string;
 }
 
+/** A posted journal's line (contract E.3). Amounts and rates are decimal strings at storage scale
+ * (`NUMERIC(23,6)`, contract A.4); a functional-currency line carries rate `"1"`. */
+export interface FakeJournalLine {
+  accountId: string;
+  side: string;
+  amount: string;
+  currencyCode: string;
+  functionalAmount: string;
+  functionalPerUnitRate: string;
+  narrative: string | null;
+  subledgerReference: string | null;
+  sourceModule: string;
+}
+
+/** The posting request a journal was posted from (contract E.3, allow-listed). `requestedPostingDate`
+ * is the ISO date a reversal's caller gave (null when absent); fake-only, never on the wire. */
+export interface FakePostingRequest {
+  id: string;
+  sourceModule: string;
+  sourceEntityType: string;
+  sourceEntityId: string;
+  sourceReference: string;
+  eventCode: string;
+  postingRuleVersionId: string | null;
+  correctsPostingRequestId: string | null;
+  requestedPostingDate: string | null;
+}
+
+/** A posted journal (contract E.3). Dates are ISO here; the wire is `dd-MM-yyyy`. `postedBy` and
+ * `preparedBy` are fake-only (the wire carries neither: AG-18). */
+export interface FakeJournalEntry {
+  id: string;
+  entryNumber: string;
+  entryType: string;
+  branchId: string | null;
+  fiscalPeriodId: string;
+  postingDate: string;
+  businessDate: string;
+  currencyCode: string;
+  functionalCurrencyCode: string;
+  narrative: string | null;
+  reversesJournalEntryId: string | null;
+  postedAt: string;
+  postedBy: string;
+  preparedBy: string | null;
+  lines: FakeJournalLine[];
+  request: FakePostingRequest;
+}
+
 /** A fiscal year (contract C.3). Dates are ISO `yyyy-MM-dd` here; the wire is `dd-MM-yyyy`. */
 export interface FakeFiscalYear {
   id: string;
@@ -371,6 +420,8 @@ export interface RunState {
   manualJournalSequence?: number;
   /** The last entry number a posting issued; the next approval takes the following one. */
   journalEntrySequence?: number;
+  /** The run's posted entries (routes/journals.mts), seeded with the manual journals (ledger.mts). */
+  journalEntries?: FakeJournalEntry[];
 }
 
 const runs = new Map<string, RunState>();

@@ -2,6 +2,7 @@ import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
+import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
@@ -33,6 +34,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: ReceiptLongOutlined,
     requiresAny: ['journal.view'],
     tenantWide: true,
+  },
+  {
+    href: '/accounting/journals',
+    label: 'Posted journals',
+    icon: MenuBookOutlined,
+    requiresAny: ['journal.view'],
+    anyBranch: true,
   },
   {
     href: '/accounting/approvals',

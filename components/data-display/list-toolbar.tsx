@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
@@ -13,14 +13,16 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
-import { useListNavigation } from './use-list-navigation';
+import { useListNavigation, useListNavigationPending } from './use-list-navigation';
 
 export type ToolbarField =
   | {
       kind: 'select';
       name: string;
       label: string;
-      allLabel: string;
+      /** The empty option's text (the "all" choice). Omit it when the list has no "all" (a
+       * scoped reader's branch filter): the select then offers only its options. */
+      allLabel?: string;
       options: readonly { value: string; label: string }[];
       /** Params to delete in the same navigation when this field changes (e.g. a stale
        * dependent filter that would otherwise leave an out-of-range Select value). */
@@ -222,6 +224,23 @@ export function ListToolbar({
   const navigateList = useListNavigation();
   const browserTimeZone = useBrowserTimeZone();
   const clearFiltersRef = useRef<HTMLAnchorElement>(null);
+  // The date and datetime inputs are uncontrolled, so a navigation that lands on the URL they
+  // already show (a cleared date the page redirects back to its completed value) would leave the
+  // blank the user typed. When the navigation a field started settles, only that field remounts
+  // from the URL; the other fields keep whatever the user is typing in them.
+  const navigationPending = useListNavigationPending();
+  const [remounts, setRemounts] = useState<Readonly<Record<string, number>>>({});
+  const committedField = useRef<string | null>(null);
+  const wasNavigationPending = useRef(false);
+  useEffect(() => {
+    if (wasNavigationPending.current && !navigationPending) {
+      const name = committedField.current;
+      committedField.current = null;
+      if (name !== null)
+        setRemounts((current) => ({ ...current, [name]: (current[name] ?? 0) + 1 }));
+    }
+    wasNavigationPending.current = navigationPending;
+  }, [navigationPending]);
 
   const navigate = (update: (params: URLSearchParams) => void) => {
     navigateList((params) => {
@@ -238,6 +257,7 @@ export function ListToolbar({
   };
 
   const setParam = (name: string, value: string, clears: readonly string[] = []) => {
+    committedField.current = name;
     navigate((params) => {
       if (value) params.set(name, value);
       else params.delete(name);
@@ -298,7 +318,7 @@ export function ListToolbar({
                   setParam(field.name, event.target.value, field.clears);
                 }}
               >
-                <MenuItem value={ALL}>{field.allLabel}</MenuItem>
+                {field.allLabel !== undefined && <MenuItem value={ALL}>{field.allLabel}</MenuItem>}
                 {field.options.map((option) => (
                   <MenuItem key={option.value} value={option.value}>
                     {option.label}
@@ -326,7 +346,7 @@ export function ListToolbar({
           return (
             <TextField
               // Uncontrolled; keyed on the URL value so "Clear filters" and chip removal reset it.
-              key={`${field.name}:${value}`}
+              key={`${field.name}:${value}:${remounts[field.name] ?? 0}`}
               type="date"
               label={field.label}
               sx={{ width: 180 }}
@@ -348,7 +368,7 @@ export function ListToolbar({
         return (
           <TextField
             // Uncontrolled; keyed on the URL value so "Clear filters" and chip removal reset it.
-            key={`${field.name}:${current}`}
+            key={`${field.name}:${current}:${remounts[field.name] ?? 0}`}
             type="datetime-local"
             label={field.label}
             sx={{ width: 210 }}

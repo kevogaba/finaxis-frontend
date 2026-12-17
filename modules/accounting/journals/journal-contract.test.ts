@@ -53,6 +53,18 @@ describe('manual journal contract (D.4)', () => {
     expect(parsed.lines[1]).toMatchObject({ amount: '1.125', functionalAmount: '1.125' });
   });
 
+  it('trims the zeros of a storage-scale rate (1.0000000000 is 1)', () => {
+    const parsed = manualJournalSchema.parse(
+      journal({
+        lines: [
+          line({ functional_per_unit_rate: '1.0000000000' }),
+          line({ line_number: 2, functional_per_unit_rate: '129.5000000000' }),
+        ],
+      }),
+    );
+    expect(parsed.lines.map((l) => l.functionalPerUnitRate)).toEqual(['1', '129.5']);
+  });
+
   it('parses a draft with a foreign line whose rate and functional amount are null', () => {
     const parsed = manualJournalSchema.parse(
       journal({

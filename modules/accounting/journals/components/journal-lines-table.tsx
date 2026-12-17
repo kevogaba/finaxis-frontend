@@ -15,6 +15,24 @@ import type { ManualJournalLine } from '../journal-contract';
 
 const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const;
 
+/**
+ * The line fields the table reads: a manual journal's line, or a posted line (R16), which also
+ * carries its sub-ledger reference.
+ */
+export type JournalTableLine = Pick<
+  ManualJournalLine,
+  | 'lineNumber'
+  | 'accountId'
+  | 'side'
+  | 'amount'
+  | 'currencyCode'
+  | 'narrative'
+  | 'functionalPerUnitRate'
+> & {
+  functionalAmount?: string | null;
+  subledgerReference?: string | null;
+};
+
 export interface JournalLineAccount {
   code: string;
   name: string;
@@ -26,7 +44,7 @@ function money(value: string, currencyCode: string | null): string {
 }
 
 interface JournalLinesTableProps {
-  lines: readonly ManualJournalLine[];
+  lines: readonly JournalTableLine[];
   /** The account of each line by id; a missing one shows a short id. */
   accounts: Readonly<Record<string, JournalLineAccount | undefined>>;
   /** The organisation's functional currency, or `null` when it could not be read. */
@@ -76,7 +94,14 @@ export function JournalLinesTable({
                       ? `${account.code} · ${account.name}`
                       : `Account ${shortId(line.accountId)}`}
                   </TableCell>
-                  <TableCell>{line.narrative ?? '—'}</TableCell>
+                  <TableCell>
+                    {line.narrative ?? '—'}
+                    {line.subledgerReference && (
+                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                        Sub-ledger reference: {line.subledgerReference}
+                      </Typography>
+                    )}
+                  </TableCell>
                   <TableCell sx={NUMERIC}>{isDebit ? amount : ''}</TableCell>
                   <TableCell sx={NUMERIC}>{isDebit ? '' : amount}</TableCell>
                   <TableCell sx={NUMERIC}>{line.functionalPerUnitRate ?? '—'}</TableCell>

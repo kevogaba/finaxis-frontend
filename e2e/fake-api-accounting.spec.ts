@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { withViews } from '../auth/permission-views';
 import { ProblemError, type Problem } from './fake-api/http.mts';
@@ -9,6 +9,7 @@ import {
   fiscalPeriodSeedId,
   fiscalYearSeedId,
 } from './fake-api/routes/fiscal-calendar.mts';
+import { journalEntrySeedId, postingRequestSeedId } from './fake-api/ledger.mts';
 import { manualJournalSeedId } from './fake-api/routes/manual-journals.mts';
 import {
   ACCOUNTING_BASELINE,
@@ -1507,5 +1508,478 @@ test.describe('fake API manual journals (slice 4, contract D)', () => {
       headers: withKey(approver),
     });
     expect(((await next.json()) as ApprovalWire).entry_number).toBe('1032');
+  });
+});
+
+test.describe('fake API posted journals (slice 5, contract E)', () => {
+  const JOURNALS = api('/accounting/journals');
+  const WINDOW = 'from=01-01-2026&to=07-09-2026';
+  const CURSOR_SHAPE =
+    /^\d{4}-\d{2}-\d{2}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  interface LineWire {
+    line_number: number;
+    account_id: string;
+    side: string;
+    amount: string;
+    currency_code: string;
+    functional_amount: string;
+    functional_currency_code: string;
+    functional_per_unit_rate: string;
+    narrative: string | null;
+    subledger_reference: string | null;
+    source_module: string;
+  }
+
+  interface EntryWire {
+    id: string;
+    entry_number: string;
+    entry_type: string;
+    branch_id: string | null;
+    fiscal_period_id: string;
+    posting_date: string;
+    business_date: string;
+    currency_code: string;
+    functional_currency_code: string;
+    total_functional_amount: string;
+    line_count: number;
+    narrative: string | null;
+    reverses_journal_entry_id: string | null;
+    posted_at: string;
+    reversed_by_journal_entry_id: string | null;
+    lines: LineWire[];
+  }
+
+  interface SearchWire {
+    items: Omit<EntryWire, 'lines' | 'reversed_by_journal_entry_id'>[];
+    next_cursor: string | null;
+    page_size: number;
+  }
+
+  interface ReversalWire {
+    reversal: EntryWire;
+    reversed_journal_entry_id: string;
+    replayed: boolean;
+  }
+
+  interface LineageWire {
+    posting_request: {
+      id: string;
+      source_entity_type: string;
+      source_entity_id: string;
+      source_reference: string;
+      event_code: string;
+    };
+    journal: EntryWire;
+    reversed_by_journal_entry_id: string | null;
+    corrected_by_posting_request_id: string | null;
+  }
+
+  /** A response's status and the problem code it carried. */
+  async function refusedWith(response: APIResponse) {
+    const body = (await response.json()) as { code?: string };
+    return { status: response.status(), code: body.code };
+  }
+
+  async function search(
+    request: APIRequestContext,
+    query: string,
+    headers: Record<string, string>,
+  ) {
+    const response = await request.get(`${JOURNALS}?${query}`, { headers });
+    expect(response.status()).toBe(200);
+    return (await response.json()) as SearchWire;
+  }
+
+  const flipSide = (side: string) => (side === 'DEBIT' ? 'CREDIT' : 'DEBIT');
+
+  test('searches 01-01-2026..07-09-2026 in pages of 20, 20 and 5, newest first (1000, 999, 998, 997, 996 …), the third with next_cursor null', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const first = await search(request, `${WINDOW}&size=20`, headers);
+    expect(first.items).toHaveLength(20);
+    expect(first.items.slice(0, 5).map((item) => item.entry_number)).toEqual([
+      '1000',
+      '999',
+      '998',
+      '997',
+      '996',
+    ]);
+    expect(first.next_cursor).toMatch(CURSOR_SHAPE);
+
+    const second = await search(
+      request,
+      `${WINDOW}&size=20&cursor=${first.next_cursor ?? ''}`,
+      headers,
+    );
+    expect(second.items).toHaveLength(20);
+
+    const third = await search(
+      request,
+      `${WINDOW}&size=20&cursor=${second.next_cursor ?? ''}`,
+      headers,
+    );
+    expect(third.items).toHaveLength(5);
+    expect(third.next_cursor).toBeNull();
+  });
+
+  test('the cursor is <ISO date>.<uuid> and a malformed one (abc, 2026-02-30.<uuid>) is 400 invalid_parameter', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    for (const cursor of ['abc', `2026-02-30.${randomUUID()}`]) {
+      expect(
+        await refusedWith(await request.get(`${JOURNALS}?${WINDOW}&cursor=${cursor}`, { headers })),
+        cursor,
+      ).toEqual({ status: 400, code: 'invalid_parameter' });
+    }
+  });
+
+  test('missing to is 400 missing_parameter; an ISO from is 400 invalid_parameter; to before from is 422 report_range_invalid; 367 days is 422 report_range_too_wide; size 101 is 400', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const refuse = async (query: string) =>
+      refusedWith(await request.get(`${JOURNALS}?${query}`, { headers }));
+    expect(await refuse('from=01-01-2026')).toEqual({ status: 400, code: 'missing_parameter' });
+    expect(await refuse('from=2026-01-01&to=07-09-2026')).toEqual({
+      status: 400,
+      code: 'invalid_parameter',
+    });
+    expect(await refuse('from=07-09-2026&to=01-01-2026')).toEqual({
+      status: 422,
+      code: 'accounting.report_range_invalid',
+    });
+    // 01-01-2026 to 02-01-2027 is 367 days inclusive; 366 (to 01-01-2027) is allowed.
+    expect(await refuse('from=01-01-2026&to=02-01-2027')).toEqual({
+      status: 422,
+      code: 'accounting.report_range_too_wide',
+    });
+    expect(await refuse(`${WINDOW}&size=101`)).toEqual({ status: 400, code: 'invalid_parameter' });
+  });
+
+  test('branch_id Head Office lists 16', async ({ request }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const page = await search(request, `${WINDOW}&branch_id=${IDS.headOffice}`, headers);
+    expect(page.items).toHaveLength(16);
+    expect(page.next_cursor).toBeNull();
+  });
+
+  test('the branch viewer at Head Office: without branch_id 403, with Head Office 16, with Westlands 403', async ({
+    request,
+  }) => {
+    const viewer = await contextFor(request, 'accounting-branch-journal-viewer', IDS.headOffice);
+    expect(
+      await refusedWith(await request.get(`${JOURNALS}?${WINDOW}`, { headers: viewer })),
+    ).toEqual({ status: 403, code: 'forbidden' });
+    const own = await search(request, `${WINDOW}&branch_id=${IDS.headOffice}`, viewer);
+    expect(own.items).toHaveLength(16);
+    expect(
+      await refusedWith(
+        await request.get(`${JOURNALS}?${WINDOW}&branch_id=${IDS.westlands}`, { headers: viewer }),
+      ),
+    ).toEqual({ status: 403, code: 'forbidden' });
+  });
+
+  test('the branch viewer gets 403 for a Westlands journal, a branchless journal and an unknown id; a tenant-wide reader gets 404 for the unknown id', async ({
+    request,
+  }) => {
+    const viewer = await contextFor(request, 'accounting-branch-journal-viewer', IDS.headOffice);
+    const accountant = await contextFor(request, 'accounting-as-accountant', null);
+    for (const id of [journalEntrySeedId(41), journalEntrySeedId(40), randomUUID()]) {
+      expect(
+        await refusedWith(await request.get(`${JOURNALS}/${id}`, { headers: viewer })),
+      ).toEqual({ status: 403, code: 'forbidden' });
+    }
+    expect(
+      await refusedWith(await request.get(`${JOURNALS}/${randomUUID()}`, { headers: accountant })),
+    ).toEqual({ status: 404, code: 'accounting.journal_not_found' });
+  });
+
+  test('by-number 1001 returns journalEntrySeedId(1); 01x is 400; 999999 is 404', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const found = await request.get(`${JOURNALS}/by-number/1001`, { headers });
+    expect(found.status()).toBe(200);
+    expect(((await found.json()) as EntryWire).id).toBe(journalEntrySeedId(1));
+    expect(await refusedWith(await request.get(`${JOURNALS}/by-number/01x`, { headers }))).toEqual({
+      status: 400,
+      code: 'invalid_parameter',
+    });
+    expect(
+      await refusedWith(await request.get(`${JOURNALS}/by-number/999999`, { headers })),
+    ).toEqual({ status: 404, code: 'accounting.journal_not_found' });
+  });
+
+  test("lineage of 1005 names MANUAL_JOURNAL and manualJournalSeedId(5); of 996 names reversed_by 997 and corrected_by 998's request", async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const manual = (await (
+      await request.get(`${JOURNALS}/${journalEntrySeedId(5)}/lineage`, { headers })
+    ).json()) as LineageWire;
+    expect(manual.posting_request).toMatchObject({
+      source_entity_type: 'MANUAL_JOURNAL',
+      source_entity_id: manualJournalSeedId(5),
+    });
+
+    const corrected = (await (
+      await request.get(`${JOURNALS}/${journalEntrySeedId(41)}/lineage`, { headers })
+    ).json()) as LineageWire;
+    expect(corrected.reversed_by_journal_entry_id).toBe(journalEntrySeedId(42));
+    expect(corrected.corrected_by_posting_request_id).toBe(postingRequestSeedId(43));
+  });
+
+  test('an approval writes a MANUAL entry numbered 1031 that GET /journals/{id} returns', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const approved = await request.post(`${MANUAL_JOURNALS}/${journalN(45)}/approve`, {
+      headers: withKey(approver),
+    });
+    const { journal_entry_id: entryId } = (await approved.json()) as ApprovalWire;
+    const entry = await request.get(`${JOURNALS}/${entryId}`, { headers: approver });
+    expect(entry.status()).toBe(200);
+    expect(await entry.json()).toMatchObject({
+      entry_number: '1031',
+      entry_type: 'MANUAL',
+      posting_date: '07-09-2026',
+      line_count: 2,
+    });
+  });
+
+  test('the approver reverses 1003 (branchless) at All branches: 201, REVERSAL 1031, sides flipped, narrative the reason, 1003 now reversed_by it', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const original = (await (
+      await request.get(`${JOURNALS}/${journalEntrySeedId(3)}`, { headers: approver })
+    ).json()) as EntryWire;
+    const reversed = await request.post(`${JOURNALS}/${journalEntrySeedId(3)}/reversal`, {
+      headers: withKey(approver),
+      data: { reason: 'Posted in error' },
+    });
+    expect(reversed.status()).toBe(201);
+    const body = (await reversed.json()) as ReversalWire;
+    expect(body).toMatchObject({
+      replayed: false,
+      reversed_journal_entry_id: journalEntrySeedId(3),
+    });
+    expect(body.reversal).toMatchObject({
+      entry_number: '1031',
+      entry_type: 'REVERSAL',
+      narrative: 'Posted in error',
+      reverses_journal_entry_id: journalEntrySeedId(3),
+      branch_id: null,
+    });
+    expect(body.reversal.lines).toHaveLength(original.lines.length);
+    original.lines.forEach((line, index) => {
+      expect(body.reversal.lines[index]).toMatchObject({
+        side: flipSide(line.side),
+        amount: line.amount,
+        functional_amount: line.functional_amount,
+      });
+    });
+
+    const after = (await (
+      await request.get(`${JOURNALS}/${journalEntrySeedId(3)}`, { headers: approver })
+    ).json()) as EntryWire;
+    expect(after.reversed_by_journal_entry_id).toBe(body.reversal.id);
+  });
+
+  test('reversing deposit 986 (Head Office) files each reversal line under the module that owns it: the member credit stays savings, the unreferenced debit is accounting', async ({
+    request,
+  }) => {
+    const headOffice = await contextFor(
+      request,
+      'accounting-at-head-office-as-approver',
+      IDS.headOffice,
+    );
+    const posted = await request.post(`${JOURNALS}/${journalEntrySeedId(31)}/reversal`, {
+      headers: withKey(headOffice),
+      data: { reason: 'Posted in error' },
+    });
+    expect(posted.status()).toBe(201);
+    const body = (await posted.json()) as ReversalWire;
+    expect(body.reversal.lines.map((line) => line.source_module)).toEqual([
+      'accounting',
+      'savings',
+    ]);
+  });
+
+  test('replaying the same reversal with another key is 200 replayed true; with a different posting_date it is 409 journal_already_reversed', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const reverse = `${JOURNALS}/${journalEntrySeedId(3)}/reversal`;
+    const first = await request.post(reverse, {
+      headers: withKey(approver),
+      data: { reason: 'Posted in error' },
+    });
+    expect(first.status()).toBe(201);
+    const again = await request.post(reverse, {
+      headers: withKey(approver),
+      data: { reason: 'Posted in error' },
+    });
+    expect(again.status()).toBe(200);
+    expect(await again.json()).toMatchObject({
+      replayed: true,
+      reversed_journal_entry_id: journalEntrySeedId(3),
+    });
+    expect(
+      await refusedWith(
+        await request.post(reverse, {
+          headers: withKey(approver),
+          data: { reason: 'Posted in error', posting_date: '01-09-2026' },
+        }),
+      ),
+    ).toEqual({ status: 409, code: 'accounting.journal_already_reversed' });
+  });
+
+  test('a blank reason is 422 reversal_reason_required; reversing 997 is 422 reversal_not_reversible', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(2)}/reversal`, {
+          headers: withKey(approver),
+          data: { reason: '   ' },
+        }),
+      ),
+    ).toEqual({ status: 422, code: 'accounting.reversal_reason_required' });
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(42)}/reversal`, {
+          headers: withKey(approver),
+          data: { reason: 'Reverse the reversal' },
+        }),
+      ),
+    ).toEqual({ status: 422, code: 'accounting.reversal_not_reversible' });
+  });
+
+  test('the approver reversing 1030 is 403 journal_self_reversal', async ({ request }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(30)}/reversal`, {
+          headers: withKey(approver),
+          data: { reason: 'Posted in error' },
+        }),
+      ),
+    ).toEqual({ status: 403, code: 'accounting.journal_self_reversal' });
+  });
+
+  test('reversing 1001 (Head Office) at All branches is 403 reversal_branch_mismatch; at Head Office it posts', async ({
+    request,
+  }) => {
+    const allBranches = await contextFor(request, 'accounting-as-approver', null);
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(1)}/reversal`, {
+          headers: withKey(allBranches),
+          data: { reason: 'Posted in error' },
+        }),
+      ),
+    ).toEqual({ status: 403, code: 'accounting.reversal_branch_mismatch' });
+
+    const headOffice = await contextFor(
+      request,
+      'accounting-at-head-office-as-approver',
+      IDS.headOffice,
+    );
+    const posted = await request.post(`${JOURNALS}/${journalEntrySeedId(1)}/reversal`, {
+      headers: withKey(headOffice),
+      data: { reason: 'Posted in error' },
+    });
+    expect(posted.status()).toBe(201);
+    expect(((await posted.json()) as ReversalWire).reversal.branch_id).toBe(IDS.headOffice);
+  });
+
+  test('posting_date 15-08-2026 without prior-period is 403 forbidden; with it 201; 15-07-2026 with it is 409 fiscal_period_closed', async ({
+    request,
+  }) => {
+    const plain = await contextFor(request, 'accounting-as-approver', null);
+    const priorPeriod = await contextFor(request, 'accounting-as-approver-with-prior-period', null);
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(3)}/reversal`, {
+          headers: withKey(plain),
+          data: { reason: 'Backdated', posting_date: '15-08-2026' },
+        }),
+      ),
+    ).toEqual({ status: 403, code: 'forbidden' });
+
+    const backdated = await request.post(`${JOURNALS}/${journalEntrySeedId(3)}/reversal`, {
+      headers: withKey(priorPeriod),
+      data: { reason: 'Backdated', posting_date: '15-08-2026' },
+    });
+    expect(backdated.status()).toBe(201);
+    expect(((await backdated.json()) as ReversalWire).reversal.posting_date).toBe('15-08-2026');
+
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(6)}/reversal`, {
+          headers: withKey(priorPeriod),
+          data: { reason: 'Into July', posting_date: '15-07-2026' },
+        }),
+      ),
+    ).toEqual({ status: 409, code: 'accounting.fiscal_period_closed' });
+  });
+
+  test('a posting_date before the original is 422 reversal_date_before_original', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(2)}/reversal`, {
+          headers: withKey(approver),
+          data: { reason: 'Too early', posting_date: '14-02-2026' },
+        }),
+      ),
+    ).toEqual({ status: 422, code: 'accounting.reversal_date_before_original' });
+  });
+
+  test('the accountant is 403 forbidden', async ({ request }) => {
+    const accountant = await contextFor(request, 'accounting-as-accountant', null);
+    expect(
+      await refusedWith(
+        await request.post(`${JOURNALS}/${journalEntrySeedId(2)}/reversal`, {
+          headers: withKey(accountant),
+          data: { reason: 'Posted in error' },
+        }),
+      ),
+    ).toEqual({ status: 403, code: 'forbidden' });
+  });
+
+  test('replaying one Idempotency-Key returns the stored 201 and posts once', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const key = randomUUID();
+    const reverse = `${JOURNALS}/${journalEntrySeedId(6)}/reversal`;
+    const data = { reason: 'Posted in error' };
+    const first = await request.post(reverse, {
+      headers: { ...approver, 'Idempotency-Key': key },
+      data,
+    });
+    const replay = await request.post(reverse, {
+      headers: { ...approver, 'Idempotency-Key': key },
+      data,
+    });
+    expect(first.status()).toBe(201);
+    expect(replay.status()).toBe(201);
+    expect(replay.headers()['idempotency-replayed']).toBe('true');
+    expect(await replay.json()).toEqual(await first.json());
+
+    // Only one reversal took 1031, so the next one issues 1032.
+    const next = await request.post(`${JOURNALS}/${journalEntrySeedId(9)}/reversal`, {
+      headers: withKey(approver),
+      data,
+    });
+    expect(((await next.json()) as ReversalWire).reversal.entry_number).toBe('1032');
   });
 });
