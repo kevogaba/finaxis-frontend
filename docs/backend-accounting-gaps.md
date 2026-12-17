@@ -135,3 +135,13 @@ is not bound) is not detectable by the frontend; that is a platform property, re
 
 **Ask of the platform (optional).** Bind the journal search cursor to the caller and the window, as the
 ledger's is, and make the keyset cursors share one envelope and one error status.
+
+## Slice 2 notes (chart of accounts)
+
+- **AG-8: no search or lookup of accounts by code.** The chart list filters only by `control` (AG-2), so the
+  create form takes the parent account as a pasted ID rather than a picker (a picker would be an unbounded
+  option set). Ask: a `code` or `q` filter on `GET /gl-accounts`.
+- **AG-9: the record carries no author or approver.** The UI cannot know that the current member authored a
+  draft or approved an account, so it shows Edit, Approve and Deactivate and names the refusal
+  (`gl_account_not_the_maker`, `gl_account_self_approval`) from the response. Ask: expose `created_by` and
+  `approved_by` on the account.

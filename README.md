@@ -197,9 +197,10 @@ app/
 │   │                              # filters), the Invite user wizard (new/), and the record
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
 │   │                              # access, Branch assignments and Audit tabs)
-│   ├── accounting/            # Accounting workspace (tenant contexts): overview today; each slice adds
-│   │                            # its pages. layout.tsx redirects a platform context and shows a
-│   │                            # forbidden state without an accounting view permission
+│   ├── accounting/            # Accounting workspace (tenant contexts): overview and the chart of
+│   │                            # accounts (accounts/: cursor-paginated list, record, create, edit);
+│   │                            # each slice adds its pages. layout.tsx redirects a platform context
+│   │                            # and shows a forbidden state without an accounting view permission
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
@@ -280,8 +281,10 @@ modules/
 │                                # actions and components (modules/administration/approvals/);
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
-├── accounting/                # Accounting module: access check, capabilities summary and
-│                                # navigation (modules/accounting/); wire contract in
+├── accounting/                # Accounting module: access check, capabilities summary,
+│                                # navigation and the chart of accounts (chart/: contract, service,
+│                                # rules, actions, components) with its reference data
+│                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution
 │                                # contract, directory query, lifecycle rules, service, Server

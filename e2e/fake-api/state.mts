@@ -191,6 +191,33 @@ export interface FakeAuditEvent {
   metadataJson: string;
 }
 
+/** A chart-of-accounts row (contract §B.3). Enum fields are the wire strings. */
+export interface FakeGlAccount {
+  id: string;
+  code: string;
+  name: string;
+  accountClass: string;
+  usage: string;
+  status: string;
+  parentAccountId: string | null;
+  description: string | null;
+  isContraAccount: boolean;
+  manualPostingAllowed: boolean;
+  isControlAccount: boolean;
+  controlSubledgerKind: string | null;
+  currencyCode: string;
+  designation: string | null;
+  isMonetary: boolean;
+  statusReason: string | null;
+  rowVersion: number;
+  /** The author (`created_by`), the latest submitter and the approver; absent = none recorded. */
+  createdBy?: string;
+  submittedBy?: string;
+  approvedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface FakeTenantSetting {
   organisationId: string;
   key: string;
@@ -225,6 +252,9 @@ export interface RunState {
   /** Stored tenant settings only; an unset catalogue key shows its default, and `base_currency`
    * reads the organisation's column (contract §H). */
   tenantSettings: FakeTenantSetting[];
+  /** The chart of accounts. Absent until its first route call seeds it (routes/gl-accounts.mts), so
+   * each run gets its own 60-account chart without touching the scenario builders. */
+  glAccounts?: FakeGlAccount[];
 }
 
 const runs = new Map<string, RunState>();

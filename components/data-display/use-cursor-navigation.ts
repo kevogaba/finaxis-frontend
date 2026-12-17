@@ -6,8 +6,10 @@ export function useCursorNavigation() {
   const go = useListNavigation();
 
   return {
-    next: (nextCursor: string) => {
+    /** `fromFirst` drops a refused URL cursor and trail first, so the new trail starts at page one. */
+    next: (nextCursor: string, fromFirst = false) => {
       go((params) => {
+        if (fromFirst) resetCursor(params);
         advanceCursor(params, nextCursor);
       });
     },
