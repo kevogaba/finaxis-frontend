@@ -10,12 +10,12 @@ import IconButton from '@mui/material/IconButton';
 import Popover from '@mui/material/Popover';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
 import DomainOutlined from '@mui/icons-material/DomainOutlined';
 import KeyboardArrowDownOutlined from '@mui/icons-material/KeyboardArrowDownOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import type { BrowserOrganisation } from '@/auth/context-browser-dto';
-import type { ApplicationContextModule } from '@/config/application-context';
 import { useToast } from '@/components/providers/toast-provider';
 import {
   fetchOrganisations,
@@ -25,8 +25,7 @@ import {
   selectOrganisationRequest,
 } from '@/components/context/context-api';
 import { nextStepAfterOrganisation } from '@/components/context/use-context-selection';
-
-type ModuleId = ApplicationContextModule['id'];
+import type { WorkspaceId } from './workspace';
 
 /** Discovery pages are 25 long, so this bounds the platform lookup at 100 organisations. */
 const MAX_ORGANISATION_PAGES = 4;
@@ -46,11 +45,14 @@ async function findOrganisation(organisationId: string): Promise<BrowserOrganisa
 }
 
 interface AppSwitcherProps {
-  currentModuleId: ModuleId;
+  /** The workspace the pathname resolves to; its tile shows as selected. */
+  currentModuleId: WorkspaceId;
   platformOrganisationId: string;
   onOpenContextSwitcher: () => void;
   trigger: 'icon' | 'label';
   moduleName?: string;
+  /** The user reads some accounting page: the Accounting tile is offered. */
+  viewsAccounting?: boolean;
 }
 
 interface TileProps {
@@ -115,6 +117,7 @@ export function AppSwitcher({
   onOpenContextSwitcher,
   trigger,
   moduleName,
+  viewsAccounting = false,
 }: AppSwitcherProps) {
   const router = useRouter();
   const notify = useToast();
@@ -146,10 +149,21 @@ export function AppSwitcher({
     setAnchorEl(null);
   };
 
+  // Accounting is a tenant workspace, so moving between it and Administration keeps the context:
+  // a plain navigation, with no context dialog.
   const openAdministration = () => {
     close();
-    if (currentModuleId !== 'administration') {
+    if (currentModuleId === 'accounting') {
+      router.push('/admin');
+    } else if (currentModuleId !== 'administration') {
       onOpenContextSwitcher();
+    }
+  };
+
+  const openAccounting = () => {
+    close();
+    if (currentModuleId !== 'accounting') {
+      router.push('/accounting');
     }
   };
 
@@ -278,6 +292,15 @@ export function AppSwitcher({
               selected={currentModuleId === 'administration'}
               onClick={openAdministration}
             />
+            {viewsAccounting && (
+              <Tile
+                title="Accounting"
+                description="Ledger and reports"
+                icon={AccountBalanceOutlined}
+                selected={currentModuleId === 'accounting'}
+                onClick={openAccounting}
+              />
+            )}
             {platform && (
               <Tile
                 title="Platform administration"

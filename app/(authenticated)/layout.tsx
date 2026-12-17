@@ -14,6 +14,10 @@ import {
   NAV_COLLAPSED_COOKIE,
   NAV_COLLAPSED_VALUE,
 } from '@/components/shell/navigation-preferences';
+import {
+  ACCOUNTING_ANY_BRANCH_CODES,
+  holdsAccountingAccess,
+} from '@/modules/accounting/accounting-permissions';
 import { BusinessDateIndicator } from '@/modules/administration/business-date/components/business-date-indicator';
 import { platformAdministrationModule } from '@/modules/platform-administration/platform-administration-module';
 
@@ -35,12 +39,16 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   const user = profileToFinaxisUser(selectedContext.profile, sessionUser);
   // Tenant contexts only: the platform context can't call tenant routes (spec §11). The read is
   // checked tenant-wide (BG-33).
-  const showBusinessDate =
-    selectedContext.context.module.id !== platformAdministrationModule.id &&
-    canTenantWide(user, 'business_date.view');
-  // BG-03: the branch list answers a branch-scoped `branch.view` at All branches too. Only this
-  // boolean reaches the shell, never where the branch grants are held.
-  const viewsBranches = canAnywhere(permissionHolder(selectedContext.profile), 'branch.view');
+  const isPlatformContext = selectedContext.context.module.id === platformAdministrationModule.id;
+  const showBusinessDate = !isPlatformContext && canTenantWide(user, 'business_date.view');
+  const holder = permissionHolder(selectedContext.profile);
+  // BG-03: the target-aware reads answer a branch-scoped grant at All branches too. Only the codes
+  // held anywhere reach the shell, never where the branch grants are held.
+  const heldAtAnyBranch = ['branch.view', ...ACCOUNTING_ANY_BRANCH_CODES].filter((code) =>
+    canAnywhere(holder, code),
+  );
+  // The Accounting workspace is a tenant workspace: the platform context can't call its routes.
+  const viewsAccounting = !isPlatformContext && holdsAccountingAccess(holder);
 
   return (
     <AppShell
@@ -48,7 +56,8 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       context={selectedContext.context}
       initialNavCollapsed={navCollapsed}
       platformOrganisationId={serverEnv.PLATFORM_ORGANISATION_ID}
-      viewsBranches={viewsBranches}
+      heldAtAnyBranch={heldAtAnyBranch}
+      viewsAccounting={viewsAccounting}
       businessDate={
         showBusinessDate ? (
           <Suspense fallback={null}>
@@ -59,6 +68,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       search={{ administration: <GlobalSearch canOpenMembers={can(user, 'user.view')} /> }}
       notifications={{
         administration: <TenantNotifications />,
+        accounting: <TenantNotifications />,
         'platform-administration': <PlatformNotifications />,
       }}
     >

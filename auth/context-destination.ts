@@ -4,7 +4,7 @@
  */
 export const DEFAULT_CONTEXT_DESTINATION = '/profile';
 
-const ALLOWED_PREFIXES = ['/admin', '/platform-admin', '/profile'] as const;
+const ALLOWED_PREFIXES = ['/admin', '/accounting', '/platform-admin', '/profile'] as const;
 const SAFE_PATH = /^\/[A-Za-z0-9/_-]*$/;
 const MAX_LENGTH = 200;
 

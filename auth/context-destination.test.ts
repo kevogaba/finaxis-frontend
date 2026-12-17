@@ -6,6 +6,8 @@ describe('safeContextDestination', () => {
     '/admin',
     '/admin/users/0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b/roles',
     '/platform-admin/tenants',
+    '/accounting',
+    '/accounting/journals',
     '/profile',
     '/profile/contexts',
   ])('keeps the allowed in-app path %s', (path) => {

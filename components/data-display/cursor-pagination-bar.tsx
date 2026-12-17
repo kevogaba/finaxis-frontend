@@ -1,0 +1,83 @@
+'use client';
+
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { useSearchParams } from 'next/navigation';
+import { parseCursorPaging } from '@/lib/api/cursor-paging';
+import { PAGE_SIZES } from '@/lib/api/paging';
+import { useCursorNavigation } from './use-cursor-navigation';
+import { useListNavigationPending } from './use-list-navigation';
+
+interface CursorPaginationBarProps {
+  /** The cursor the backend returned for the next page, `null` on the last page. */
+  nextCursor: string | null;
+  /** Rows on the current page, shown as "Showing N". */
+  shown: number;
+  /** Size used when the URL has no `size` (the list's own default). */
+  defaultSize?: number;
+}
+
+/** Keyset (cursor) equivalent of `TablePaginationBar`: writes `size`, `cursor` and `trail` to the URL. */
+export function CursorPaginationBar({
+  nextCursor,
+  shown,
+  defaultSize = PAGE_SIZES[0],
+}: CursorPaginationBarProps) {
+  const { size, cursor } = parseCursorPaging(useSearchParams(), defaultSize);
+  const pending = useListNavigationPending();
+  const { next, previous, setSize } = useCursorNavigation();
+
+  return (
+    <Box
+      component="nav"
+      aria-label="Pagination"
+      aria-busy={pending}
+      sx={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: 2,
+        px: 2,
+        py: 1,
+        borderTop: 1,
+        borderColor: 'divider',
+      }}
+    >
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        Showing {shown}
+      </Typography>
+      <TextField
+        select
+        size="small"
+        label="Rows per page"
+        value={size}
+        onChange={(event) => {
+          setSize(Number(event.target.value));
+        }}
+        sx={{ minWidth: 120 }}
+      >
+        {PAGE_SIZES.map((option) => (
+          <MenuItem key={option} value={option}>
+            {option}
+          </MenuItem>
+        ))}
+      </TextField>
+      <Button variant="outlined" disabled={pending || cursor === null} onClick={previous}>
+        Previous page
+      </Button>
+      <Button
+        variant="outlined"
+        disabled={pending || nextCursor === null}
+        onClick={() => {
+          if (nextCursor !== null) next(nextCursor);
+        }}
+      >
+        Next page
+      </Button>
+    </Box>
+  );
+}

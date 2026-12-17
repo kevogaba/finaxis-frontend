@@ -33,12 +33,16 @@ const CONTEXT: ApplicationContext = {
   branch: { id: 'branch-1', name: 'Westlands Branch' },
 };
 
+const ADMINISTRATION_WORKSPACE = { id: 'administration', name: 'Administration' } as const;
+const ACCOUNTING_WORKSPACE = { id: 'accounting', name: 'Accounting' } as const;
+
 function renderHeader(onOpenNavigation = vi.fn(), onOpenContextSwitcher = vi.fn(), phone = false) {
   const header = (
     <ApplicationContextProvider value={CONTEXT}>
       <GlobalHeader
         user={USER}
         platformOrganisationId="platform"
+        workspace={ADMINISTRATION_WORKSPACE}
         onOpenNavigation={onOpenNavigation}
         onOpenContextSwitcher={onOpenContextSwitcher}
       />
@@ -106,6 +110,7 @@ describe('GlobalHeader', () => {
         <GlobalHeader
           user={USER}
           platformOrganisationId="platform"
+          workspace={ADMINISTRATION_WORKSPACE}
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
         />
@@ -124,6 +129,7 @@ describe('GlobalHeader', () => {
         <GlobalHeader
           user={USER}
           platformOrganisationId="platform"
+          workspace={ADMINISTRATION_WORKSPACE}
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
           businessDate={<span>Business date slot</span>}
@@ -139,6 +145,7 @@ describe('GlobalHeader', () => {
         <GlobalHeader
           user={USER}
           platformOrganisationId="platform"
+          workspace={ADMINISTRATION_WORKSPACE}
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
           notifications={<span>Notifications slot</span>}
@@ -146,5 +153,60 @@ describe('GlobalHeader', () => {
       </ApplicationContextProvider>,
     );
     expect(screen.getByText('Notifications slot')).toBeInTheDocument();
+  });
+
+  it('names the resolved workspace, not the context module, on an accounting path', () => {
+    renderWithProviders(
+      <ApplicationContextProvider value={CONTEXT}>
+        <GlobalHeader
+          user={USER}
+          platformOrganisationId="platform"
+          workspace={ACCOUNTING_WORKSPACE}
+          onOpenNavigation={vi.fn()}
+          onOpenContextSwitcher={vi.fn()}
+        />
+      </ApplicationContextProvider>,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Current workspace: Accounting. Switch application' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Administration')).not.toBeInTheDocument();
+  });
+
+  it('offers the Accounting tile in the application switcher when the user views accounting', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          items: [],
+          page: {
+            number: 0,
+            size: 25,
+            totalItems: 0,
+            totalPages: 0,
+            hasNext: false,
+            hasPrevious: false,
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+    renderWithProviders(
+      <ApplicationContextProvider value={CONTEXT}>
+        <GlobalHeader
+          user={USER}
+          platformOrganisationId="platform"
+          workspace={ADMINISTRATION_WORKSPACE}
+          onOpenNavigation={vi.fn()}
+          onOpenContextSwitcher={vi.fn()}
+          viewsAccounting
+        />
+      </ApplicationContextProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+
+    expect(await screen.findByRole('button', { name: /^Accounting/ })).toBeVisible();
   });
 });

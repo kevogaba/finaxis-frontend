@@ -1,0 +1,65 @@
+import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
+import { holdsAccountingCode } from './accounting-permissions';
+
+export interface AccountingCapability {
+  id: string;
+  label: string;
+  detail: string;
+}
+
+interface CapabilityGroup {
+  id: string;
+  label: string;
+  codes: readonly string[];
+}
+
+/** One row per capability group, in display order. A group is held when any of its codes is
+ * held where the platform checks it (journal and report codes anywhere, the rest tenant-wide); its detail names the scope of the held codes. */
+const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
+  { id: 'chart.view', label: 'View the chart of accounts', codes: ['gl_account.view'] },
+  {
+    id: 'chart.maintain',
+    label: 'Maintain the chart',
+    codes: ['gl_account.create', 'gl_account.update', 'gl_account.submit'],
+  },
+  { id: 'chart.approve', label: 'Approve chart changes', codes: ['gl_account.approve'] },
+  {
+    id: 'fiscal.run',
+    label: 'Run the fiscal calendar',
+    codes: [
+      'fiscal_period.open',
+      'fiscal_period.close',
+      'fiscal_period.reopen',
+      'fiscal_period.lock',
+    ],
+  },
+  {
+    id: 'journal.prepare',
+    label: 'Prepare manual journals',
+    codes: ['journal.create_manual', 'journal.submit'],
+  },
+  { id: 'journal.approve', label: 'Approve journals', codes: ['journal.approve'] },
+  { id: 'journal.reverse', label: 'Reverse journals', codes: ['journal.reverse'] },
+  { id: 'journal.read', label: 'Read posted journals', codes: ['journal.view'] },
+  { id: 'report.read', label: 'Read reports', codes: ['accounting_report.view'] },
+];
+
+/**
+ * The accounting groups the holder can act on or read, from permissions alone (UI summary; the
+ * backend stays the authority). `detail` is "organisation-wide" when every held code of the group
+ * is held tenant-wide, and "at some branches only" otherwise.
+ */
+export function accountingCapabilities(holder: PermissionHolder): AccountingCapability[] {
+  return CAPABILITY_GROUPS.flatMap((group) => {
+    const held = group.codes.filter((code) => holdsAccountingCode(holder, code));
+    if (held.length === 0) return [];
+    const organisationWide = held.every((code) => canTenantWide(holder, code));
+    return [
+      {
+        id: group.id,
+        label: group.label,
+        detail: organisationWide ? 'organisation-wide' : 'at some branches only',
+      },
+    ];
+  });
+}

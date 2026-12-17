@@ -1,0 +1,12 @@
+import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
+
+/**
+ * Accounting navigation. Slice 1 ships only Overview, which every holder of an accounting view
+ * code reaches (the module gate lives in `holdsAccountingAccess`). Each later slice inserts its
+ * page with `requiresAny` set to the page's read code, `tenantWide` for chart, fiscal and
+ * posting-rule reads, and `anyBranch` for journal and report reads (spec "Branch awareness").
+ */
+export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
+  { href: '/accounting', label: 'Overview', icon: AccountBalanceOutlined },
+];

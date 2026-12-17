@@ -62,7 +62,8 @@ vi.mock('@/components/shell/app-shell', () => ({
     user,
     businessDate,
     notifications,
-    viewsBranches,
+    heldAtAnyBranch,
+    viewsAccounting,
   }: {
     children: React.ReactNode;
     context: unknown;
@@ -71,7 +72,8 @@ vi.mock('@/components/shell/app-shell', () => ({
     user: unknown;
     businessDate: unknown;
     notifications: unknown;
-    viewsBranches: unknown;
+    heldAtAnyBranch: unknown;
+    viewsAccounting: unknown;
   }) => {
     renderedShell({
       context,
@@ -80,7 +82,8 @@ vi.mock('@/components/shell/app-shell', () => ({
       user,
       businessDate,
       notifications,
-      viewsBranches,
+      heldAtAnyBranch,
+      viewsAccounting,
     });
     return children;
   },
@@ -158,27 +161,67 @@ describe('AuthenticatedLayout', () => {
       notifications: expect.objectContaining({
         administration: expect.anything(),
         'platform-administration': expect.anything(),
+        accounting: expect.anything(),
       }),
-      viewsBranches: false,
+      heldAtAnyBranch: [],
+      viewsAccounting: false,
     });
     expect(profileToFinaxisUser).toHaveBeenCalledWith(profile, user);
   });
 
-  // BG-03: GET /branches answers a branch-scoped branch.view at All branches, where it isn't in
-  // the selected context's permissions. Only a boolean reaches the shell, never the branch ids.
+  // BG-03: the target-aware reads (GET /branches, the journal and report reads) answer a
+  // branch-scoped grant at All branches, where it isn't in the selected context's permissions. Only
+  // the codes held anywhere reach the shell, never the branch ids.
   it.each([
     [
-      'held at a branch only',
+      'branch.view held at a branch only',
       [],
       [{ code: 'branch.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
-      true,
+      ['branch.view'],
     ],
-    ['held tenant-wide', ['branch.view'], [{ code: 'branch.view', scope: 'TENANT' }], true],
-    ['held at no branch', [], [{ code: 'branch.view', scope: 'BRANCH', branch_ids: [] }], false],
-    ['not held', [], [], false],
+    [
+      'branch.view held tenant-wide',
+      ['branch.view'],
+      [{ code: 'branch.view', scope: 'TENANT' }],
+      ['branch.view'],
+    ],
+    [
+      'branch.view held at no branch',
+      [],
+      [{ code: 'branch.view', scope: 'BRANCH', branch_ids: [] }],
+      [],
+    ],
+    ['branch.view not held', [], [], []],
+    [
+      'journal.view held at a branch only',
+      [],
+      [{ code: 'journal.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
+      ['journal.view'],
+    ],
+    [
+      'accounting_report.view held at a branch only',
+      [],
+      [{ code: 'accounting_report.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
+      ['accounting_report.view'],
+    ],
+    [
+      'gl_account.view held at a branch only (not a target-aware read)',
+      [],
+      [{ code: 'gl_account.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
+      [],
+    ],
+    [
+      'branch.view at a branch and journal.view tenant-wide',
+      ['journal.view'],
+      [
+        { code: 'branch.view', scope: 'BRANCH', branch_ids: ['b-2'] },
+        { code: 'journal.view', scope: 'TENANT' },
+      ],
+      ['branch.view', 'journal.view'],
+    ],
   ])(
-    'tells the shell whether branch.view is %s: %s',
-    async (_label, permissions, permissionScopes, viewsBranches) => {
+    'lists the target-aware codes held anywhere when %s',
+    async (_label, permissions, permissionScopes, heldAtAnyBranch) => {
       getAuthenticatedUser.mockResolvedValueOnce({
         id: 'user-1',
         name: 'Jane Muthoni',
@@ -206,7 +249,65 @@ describe('AuthenticatedLayout', () => {
 
       render(await AuthenticatedLayout({ children: <div /> }));
 
-      expect(renderedShell).toHaveBeenCalledWith(expect.objectContaining({ viewsBranches }));
+      expect(renderedShell).toHaveBeenCalledWith(expect.objectContaining({ heldAtAnyBranch }));
+    },
+  );
+
+  it.each([
+    [
+      'a branch-scoped journal.view only',
+      [],
+      [{ code: 'journal.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
+      'administration',
+      true,
+    ],
+    [
+      'a tenant-wide gl_account.view',
+      ['gl_account.view'],
+      [{ code: 'gl_account.view', scope: 'TENANT' }],
+      'administration',
+      true,
+    ],
+    ['no accounting code', ['user.view'], [], 'administration', false],
+    // The platform context can't call tenant accounting routes, so it never shows the workspace.
+    [
+      'a platform context holding gl_account.view',
+      ['gl_account.view'],
+      [{ code: 'gl_account.view', scope: 'TENANT' }],
+      'platform-administration',
+      false,
+    ],
+  ])(
+    'tells the shell whether accounting is viewable when %s',
+    async (_label, permissions, permissionScopes, moduleId, viewsAccounting) => {
+      getAuthenticatedUser.mockResolvedValueOnce({
+        id: 'user-1',
+        name: 'Jane Muthoni',
+        email: 'jane.muthoni@finaxis.test',
+        roles: [],
+        branches: [],
+      });
+      getCurrentContextProfile.mockResolvedValueOnce({
+        kind: 'resolved',
+        context: {
+          branch: null,
+          module: { id: moduleId, name: 'Workspace' },
+          organization: { id: 'organisation-1', name: 'Finaxis Holdings' },
+        },
+        profile: {
+          user_id: 'u',
+          full_name: 'Jane',
+          email: 'j@x',
+          branches: [],
+          roles: [],
+          permissions,
+          permission_scopes: permissionScopes,
+        },
+      });
+
+      render(await AuthenticatedLayout({ children: <div /> }));
+
+      expect(renderedShell).toHaveBeenCalledWith(expect.objectContaining({ viewsAccounting }));
     },
   );
 

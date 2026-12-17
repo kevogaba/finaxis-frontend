@@ -19,6 +19,15 @@ describe('proxy', () => {
     );
   });
 
+  it('redirects accounting routes without a session cookie', () => {
+    const response = proxy(requestFor('/accounting/journals'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:3100/login?reason=session_expired',
+    );
+  });
+
   it('redirects platform-admin routes without a session cookie', () => {
     const response = proxy(requestFor('/platform-admin/tenants'));
 
@@ -47,6 +56,11 @@ describe('proxy', () => {
   });
 
   it('does not match login requests', () => {
-    expect(config.matcher).toEqual(['/admin/:path*', '/platform-admin/:path*', '/profile/:path*']);
+    expect(config.matcher).toEqual([
+      '/admin/:path*',
+      '/accounting/:path*',
+      '/platform-admin/:path*',
+      '/profile/:path*',
+    ]);
   });
 });

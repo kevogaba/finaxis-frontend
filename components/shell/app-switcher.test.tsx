@@ -413,6 +413,101 @@ describe('AppSwitcher', () => {
     expect(onOpenContextSwitcher).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the Accounting tile only when the user views accounting', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));
+    const { unmount } = renderWithProviders(
+      <AppSwitcher
+        currentModuleId="administration"
+        platformOrganisationId="platform"
+        onOpenContextSwitcher={vi.fn()}
+        trigger="icon"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    await screen.findByRole('button', { name: /Administration/ });
+    expect(screen.queryByRole('button', { name: /^Accounting/ })).not.toBeInTheDocument();
+    unmount();
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));
+    renderWithProviders(
+      <AppSwitcher
+        currentModuleId="administration"
+        platformOrganisationId="platform"
+        onOpenContextSwitcher={vi.fn()}
+        trigger="icon"
+        viewsAccounting
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    expect(await screen.findByRole('button', { name: /^Accounting/ })).toBeVisible();
+  });
+
+  it('opens the Accounting workspace without the context dialog', async () => {
+    const user = userEvent.setup();
+    const onOpenContextSwitcher = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));
+    renderWithProviders(
+      <AppSwitcher
+        currentModuleId="administration"
+        platformOrganisationId="platform"
+        onOpenContextSwitcher={onOpenContextSwitcher}
+        trigger="icon"
+        viewsAccounting
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    await user.click(await screen.findByRole('button', { name: /^Accounting/ }));
+
+    expect(router.push).toHaveBeenCalledWith('/accounting');
+    expect(onOpenContextSwitcher).not.toHaveBeenCalled();
+  });
+
+  it('marks the Accounting tile as selected while on the Accounting workspace', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));
+    renderWithProviders(
+      <AppSwitcher
+        currentModuleId="accounting"
+        platformOrganisationId="platform"
+        onOpenContextSwitcher={vi.fn()}
+        trigger="icon"
+        viewsAccounting
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+
+    expect(await screen.findByRole('button', { name: /^Accounting/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('goes to Administration without the context dialog when Accounting is current', async () => {
+    const user = userEvent.setup();
+    const onOpenContextSwitcher = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));
+    renderWithProviders(
+      <AppSwitcher
+        currentModuleId="accounting"
+        platformOrganisationId="platform"
+        onOpenContextSwitcher={onOpenContextSwitcher}
+        trigger="icon"
+        viewsAccounting
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    await user.click(await screen.findByRole('button', { name: /Administration/ }));
+
+    expect(router.push).toHaveBeenCalledWith('/admin');
+    expect(onOpenContextSwitcher).not.toHaveBeenCalled();
+  });
+
   it('closes on Escape and returns focus to the trigger', async () => {
     const user = userEvent.setup();
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));

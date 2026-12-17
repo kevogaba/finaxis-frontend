@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { administrationModule, platformAdministrationModule } from '@/config/application-context';
+import { resolveWorkspace } from './workspace';
+
+describe('resolveWorkspace', () => {
+  it('resolves /accounting to the Accounting workspace', () => {
+    expect(resolveWorkspace('/accounting', administrationModule)).toEqual({
+      id: 'accounting',
+      name: 'Accounting',
+    });
+  });
+
+  it('resolves a page under /accounting to the Accounting workspace', () => {
+    expect(resolveWorkspace('/accounting/journals/123', administrationModule)).toEqual({
+      id: 'accounting',
+      name: 'Accounting',
+    });
+  });
+
+  it('does not treat a path that only starts with /accounting as the workspace', () => {
+    expect(resolveWorkspace('/accountingx', administrationModule)).toEqual({
+      id: 'administration',
+      name: 'Administration',
+    });
+  });
+
+  it('resolves every other path to the context module', () => {
+    expect(resolveWorkspace('/admin/users', administrationModule)).toEqual({
+      id: 'administration',
+      name: 'Administration',
+    });
+    expect(resolveWorkspace('/platform-admin', platformAdministrationModule)).toEqual({
+      id: 'platform-administration',
+      name: 'Platform Administration',
+    });
+  });
+});
