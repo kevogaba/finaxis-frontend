@@ -60,6 +60,20 @@ export const CONTROL_SUBLEDGER_KINDS: ReferenceTable = [
   { value: 'SUSPENSE', label: 'Suspense' },
 ];
 
+/** `ManualJournalStatus`, `domain/ManualJournalModel.kt` (contract D.5). */
+export const MANUAL_JOURNAL_STATUSES: ReferenceTable = [
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'PENDING_APPROVAL', label: 'Waiting for approval' },
+  { value: 'POSTED', label: 'Posted' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+
+/** `PostingSide`, `domain/AccountingDomain.kt` (contract D.5). */
+export const POSTING_SIDES: ReferenceTable = [
+  { value: 'DEBIT', label: 'Debit' },
+  { value: 'CREDIT', label: 'Credit' },
+];
+
 /** The label for a value in its table, or `Unknown (VALUE)` for one the table does not hold. */
 export function labelFor(table: ReferenceTable, value: string): string {
   return table.find((entry) => entry.value === value)?.label ?? `Unknown (${value})`;
@@ -130,4 +144,16 @@ const CLOSE_REQUEST_TONES: Readonly<Record<string, StatusTone>> = {
 /** The chip tone of a close request status; an unknown status is neutral. */
 export function closeRequestTone(status: string): StatusTone {
   return CLOSE_REQUEST_TONES[status] ?? 'default';
+}
+
+const MANUAL_JOURNAL_TONES: Readonly<Record<string, StatusTone>> = {
+  DRAFT: 'info',
+  PENDING_APPROVAL: 'warning',
+  POSTED: 'success',
+  CANCELLED: 'default',
+};
+
+/** The chip tone of a manual journal status; an unknown status is neutral. */
+export function manualJournalTone(status: string): StatusTone {
+  return MANUAL_JOURNAL_TONES[status] ?? 'default';
 }

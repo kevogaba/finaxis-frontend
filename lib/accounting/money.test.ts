@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { compareAmounts, formatAmount, isBalanced, sumAmounts } from './money';
+import {
+  compareAmounts,
+  convertAmount,
+  currencyFractionDigits,
+  formatAmount,
+  fractionDigitsOf,
+  trimToMinorUnit,
+  isBalanced,
+  isPositiveAmount,
+  subtractAmounts,
+  sumAmounts,
+} from './money';
 
 describe('compareAmounts', () => {
   it('treats differing scales of the same value as equal', () => {
@@ -106,5 +117,62 @@ describe('amount validation', () => {
     expect(() => compareAmounts('+1', '1')).toThrow(RangeError);
     expect(() => sumAmounts(['1', 'x'])).toThrow(RangeError);
     expect(() => isBalanced(['1.'], ['1'])).toThrow(RangeError);
+  });
+});
+
+describe('convertAmount', () => {
+  it('multiplies exactly and rounds half-even to the functional currency', () => {
+    expect(convertAmount('100.00', '129.5000000000', 'KES')).toBe('12950.00');
+    expect(convertAmount('1.00', '0.125', 'KES')).toBe('0.12');
+    expect(convertAmount('1.00', '0.135', 'KES')).toBe('0.14');
+    expect(convertAmount('1', '1', 'UGX')).toBe('1');
+  });
+
+  it('keeps 17 integer digits exact', () => {
+    expect(convertAmount('98765432109876543.21', '1', 'KES')).toBe('98765432109876543.21');
+  });
+});
+
+describe('currencyFractionDigits', () => {
+  it('is 2 for KES and USD, 0 for UGX', () => {
+    expect(currencyFractionDigits('KES')).toBe(2);
+    expect(currencyFractionDigits('USD')).toBe(2);
+    expect(currencyFractionDigits('UGX')).toBe(0);
+  });
+});
+
+describe('trimToMinorUnit', () => {
+  it('drops trailing zeros beyond the currency minor unit and never rounds', () => {
+    expect(trimToMinorUnit('1000.000000', 'KES')).toBe('1000.00');
+    expect(trimToMinorUnit('1000.000000', 'UGX')).toBe('1000');
+    expect(trimToMinorUnit('129.500000', 'KES')).toBe('129.50');
+    expect(trimToMinorUnit('1.125000', 'KES')).toBe('1.125');
+    expect(trimToMinorUnit('10', 'KES')).toBe('10');
+    expect(trimToMinorUnit('10.5', 'KES')).toBe('10.5');
+  });
+});
+
+describe('fractionDigitsOf', () => {
+  it('counts the digits after the decimal point, as written', () => {
+    expect(fractionDigitsOf('10')).toBe(0);
+    expect(fractionDigitsOf('10.5')).toBe(1);
+    expect(fractionDigitsOf('-0.125000')).toBe(6);
+  });
+});
+
+describe('isPositiveAmount', () => {
+  it('refuses zero and negatives', () => {
+    expect(isPositiveAmount('0.01')).toBe(true);
+    expect(isPositiveAmount('0')).toBe(false);
+    expect(isPositiveAmount('0.000')).toBe(false);
+    expect(isPositiveAmount('-1')).toBe(false);
+  });
+});
+
+describe('subtractAmounts', () => {
+  it('subtracts exactly across scales', () => {
+    expect(subtractAmounts('10.5', '0.25')).toBe('10.25');
+    expect(subtractAmounts('0.25', '10.5')).toBe('-10.25');
+    expect(subtractAmounts('5.00', '5')).toBe('0.00');
   });
 });

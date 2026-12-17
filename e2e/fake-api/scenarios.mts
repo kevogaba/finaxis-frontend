@@ -2515,6 +2515,89 @@ function closeApprovalActingAs(member: AccountingMemberKey): () => RunState {
   };
 }
 
+/**
+ * Slice 4: the accounting baseline also holds `auth.select_branch`, so a member can select a branch
+ * (`/auth/select-branch` needs it tenant-wide). Only the branch scenarios below add it.
+ */
+function withBranchSelection(state: RunState): RunState {
+  state.roles = state.roles.map((candidate) =>
+    candidate.id === ACCOUNTING_SCENARIO_IDS.baselineRole
+      ? { ...candidate, permissions: [...candidate.permissions, 'auth.select_branch'] }
+      : candidate,
+  );
+  return state;
+}
+
+/**
+ * Slice 4: the same tenant as `accountingActingAs`, and an ACTIVE Head Office assignment for the
+ * member, so `/select-context` offers Head Office (the branch-scoped approval and create cases).
+ */
+function accountingAtHeadOffice(member: AccountingMemberKey): () => RunState {
+  return () => {
+    const state = accountingActingAs(member)();
+    const index = ACCOUNTING_MEMBER_SPECS.findIndex((spec) => spec.key === member);
+    state.branchAssignments.push(
+      assignment(
+        accountingUuid('d5000000', index + 1),
+        IDS.greenfield,
+        ACCOUNTING_SCENARIO_IDS.members[member].user,
+        IDS.headOffice,
+        'HOME',
+      ),
+    );
+    return withBranchSelection(state);
+  };
+}
+
+/**
+ * Slice 4: the approver with the two reads a journal's approve sentence names: `branch.view` (the
+ * branch names in "Select Head Office to approve it.") and `business_date.view` (the prior-period
+ * and future-date pre-check, R15). The plain approver holds neither, so its sentence falls back to
+ * the short branch id and its Approve is not pre-checked. Only the journal names and dates use it.
+ */
+function accountingApproverWithReads(): RunState {
+  const state = accountingActingAs('approver')();
+  state.roles = state.roles.map((candidate) =>
+    candidate.id === ACCOUNTING_SCENARIO_IDS.baselineRole
+      ? {
+          ...candidate,
+          permissions: [...candidate.permissions, 'branch.view', 'business_date.view'],
+        }
+      : candidate,
+  );
+  return state;
+}
+
+/** Slice 4 (R1): the no-accounting member, with a Head Office assignment and a Head Office BRANCH
+ * grant of a role that holds `journal.view` alone. The manual-journal routes refuse this member. */
+function branchJournalViewer(): RunState {
+  const state = accountingActingAs('noAccounting')();
+  const index = ACCOUNTING_MEMBER_SPECS.findIndex((spec) => spec.key === 'noAccounting');
+  const userId = ACCOUNTING_SCENARIO_IDS.members.noAccounting.user;
+  const roleId = accountingUuid('d3000000', 5);
+  state.roles.push({
+    ...role(roleId, IDS.greenfield, 'BRANCH_JOURNAL_VIEWER', 'Branch journal viewer', [
+      'journal.view',
+    ]),
+    systemRole: false,
+  });
+  state.branchAssignments.push(
+    assignment(
+      accountingUuid('d5000000', index + 1),
+      IDS.greenfield,
+      userId,
+      IDS.headOffice,
+      'HOME',
+    ),
+  );
+  state.roleAssignments.push({
+    ...tenantRoleAssignment(accountingUuid('d4000000', 100), IDS.greenfield, userId, roleId),
+    scopeType: 'BRANCH',
+    branchId: IDS.headOffice,
+  });
+  return withBranchSelection(state);
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -2966,6 +3049,12 @@ const BUILDERS = {
   // close, so only the all-roles member can approve it.
   'accounting-close-approval-as-controller': closeApprovalActingAs('controller'),
   'accounting-close-approval-as-all-roles': closeApprovalActingAs('allRoles'),
+  // Slice 4. The approver and the all-roles member at Head Office (a Head Office journal posts
+  // there), and the no-accounting member with only a Head Office branch-scoped journal.view grant.
+  'accounting-at-head-office-as-approver': accountingAtHeadOffice('approver'),
+  'accounting-at-head-office-as-all-roles': accountingAtHeadOffice('allRoles'),
+  'accounting-branch-journal-viewer': branchJournalViewer,
+  'accounting-as-approver-with-reads': accountingApproverWithReads,
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

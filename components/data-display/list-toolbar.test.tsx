@@ -55,6 +55,14 @@ const SEARCH_FIELDS = [
 ];
 
 const DATETIME_FIELDS = [{ kind: 'datetime' as const, name: 'occurredFrom', label: 'From' }];
+const DATE_FIELDS = [
+  {
+    kind: 'date' as const,
+    name: 'from',
+    label: 'From date',
+    clears: ['cursor', 'trail'] as const,
+  },
+];
 const END_OF_MINUTE_FIELDS = [
   { kind: 'datetime' as const, name: 'occurredTo', label: 'To', endOfMinute: true },
 ];
@@ -446,5 +454,80 @@ describe('ListToolbar', () => {
     search = ''; // "Clear filters": the old text must not come back, nor re-commit on blur
     rerender(<ListToolbar fields={SEARCH_FIELDS} resultLabel="6 branches" timeZone={NAIROBI} />);
     expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+  });
+  it('writes a date field as yyyy-MM-dd and clears cursor and trail in one navigation', () => {
+    search = 'page=2&cursor=0196c8a2-7d2f-7b1e-8a55-1f2e3d4c5b6a&trail=';
+    renderWithProviders(
+      <ListToolbar fields={DATE_FIELDS} resultLabel="1 journal" timeZone={NAIROBI} />,
+    );
+
+    const field = screen.getByLabelText('From date');
+    fireEvent.change(field, { target: { value: '2026-08-01' } });
+    fireEvent.blur(field);
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/admin/audit?from=2026-08-01', { scroll: false });
+  });
+
+  it('deletes the date param when the date field is cleared', () => {
+    search = 'from=2026-08-01&page=2';
+    renderWithProviders(
+      <ListToolbar fields={DATE_FIELDS} resultLabel="1 journal" timeZone={NAIROBI} />,
+    );
+
+    const field = screen.getByLabelText('From date');
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+
+    expect(push).toHaveBeenCalledWith('/admin/audit', { scroll: false });
+  });
+
+  it('shows the date from the URL as its value', () => {
+    search = 'from=2026-08-01';
+    renderWithProviders(
+      <ListToolbar fields={DATE_FIELDS} resultLabel="1 journal" timeZone={NAIROBI} />,
+    );
+
+    expect(screen.getByLabelText('From date')).toHaveValue('2026-08-01');
+  });
+
+  it('shows an impossible calendar date from the URL as an empty field, so the user can type a new one (S4-6)', () => {
+    search = 'from=2026-02-30';
+    renderWithProviders(
+      <ListToolbar fields={DATE_FIELDS} resultLabel="1 journal" timeZone={NAIROBI} />,
+    );
+
+    expect(screen.getByLabelText('From date')).toHaveValue('');
+  });
+
+  it('drops an invalid date param from the URL on the next navigation of another field', () => {
+    search = 'from=2026-02-30&to=2026-08-05';
+    renderWithProviders(
+      <ListToolbar
+        fields={[
+          { kind: 'date' as const, name: 'from', label: 'From date', clears: ['cursor', 'trail'] },
+          { kind: 'date' as const, name: 'to', label: 'To date' },
+        ]}
+        resultLabel="1 journal"
+        timeZone={NAIROBI}
+      />,
+    );
+
+    const field = screen.getByLabelText('To date');
+    fireEvent.change(field, { target: { value: '2026-08-06' } });
+    fireEvent.blur(field);
+
+    expect(push).toHaveBeenCalledWith('/admin/audit?to=2026-08-06', { scroll: false });
+  });
+
+  it('does not navigate on a date blur that leaves the value unchanged', () => {
+    search = 'from=2026-08-01';
+    renderWithProviders(
+      <ListToolbar fields={DATE_FIELDS} resultLabel="1 journal" timeZone={NAIROBI} />,
+    );
+
+    fireEvent.blur(screen.getByLabelText('From date'));
+
+    expect(push).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,46 @@
+import Typography from '@mui/material/Typography';
+import { CopyIdButton } from '@/components/data-display/copy-id-button';
+import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { formatBusinessDate } from '@/lib/format';
+import type { ManualJournal } from '../journal-contract';
+
+const NOT_SET_YET = 'Not set — the business date when approved';
+
+function dateValue(value: string | null, status: string): string {
+  if (value !== null) return formatBusinessDate(value, 'short');
+  return status === 'POSTED' ? 'Not set' : NOT_SET_YET;
+}
+
+interface JournalHeaderFactsProps {
+  journal: ManualJournal;
+  /** The branch's name, or "All branches" at the institution level. */
+  branchLabel: string;
+}
+
+/** The journal's header facts (Details tab). Server Component. */
+export function JournalHeaderFacts({ journal, branchLabel }: JournalHeaderFactsProps) {
+  const items: DescriptionItem[] = [
+    { label: 'Title', value: journal.title },
+    { label: 'Reason', value: journal.narrative || '—' },
+    { label: 'External reference', value: journal.externalReference ?? '—' },
+    { label: 'Branch', value: branchLabel },
+    { label: 'Transaction date', value: dateValue(journal.transactionDate, journal.status) },
+    { label: 'Value date', value: dateValue(journal.valueDate, journal.status) },
+    { label: 'Posting date', value: dateValue(journal.postingDate, journal.status) },
+  ];
+  if (journal.status === 'POSTED' && journal.journalEntryId !== null) {
+    items.push({
+      label: 'Posted journal',
+      value: <CopyIdButton value={journal.journalEntryId} label="posted journal" />,
+    });
+  }
+  items.push({
+    label: 'Journal id',
+    value: (
+      <Typography component="span" variant="body2">
+        <CopyIdButton value={journal.id} label="journal ID" />
+      </Typography>
+    ),
+  });
+  return <DescriptionList items={items} />;
+}

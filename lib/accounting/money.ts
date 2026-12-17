@@ -73,6 +73,78 @@ export function isBalanced(debits: readonly string[], credits: readonly string[]
   return compareAmounts(sumAmounts(debits), sumAmounts(credits)) === 0;
 }
 
+/** The number of fraction digits a decimal string is written with (`10` is 0, `-0.125000` is 6). */
+export function fractionDigitsOf(value: string): number {
+  return parseAmount(value).scale;
+}
+
+/** The minor-unit digits of a currency (`KES` 2, `UGX` 0), as `Intl` resolves them. */
+export function currencyFractionDigits(currencyCode: string): number {
+  return (
+    new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency: currencyCode,
+    }).resolvedOptions().maximumFractionDigits ?? 2
+  );
+}
+
+/**
+ * Drops trailing zeros past the currency's minor unit (`1000.000000` is `1000.00` for KES). The
+ * platform stores and returns amounts at scale 6; the zeros carry no value. Never rounds.
+ */
+export function trimToMinorUnit(value: string, currencyCode: string): string {
+  const point = value.indexOf('.');
+  if (point === -1) return value;
+  const minimum = currencyFractionDigits(currencyCode);
+  let end = value.length;
+  while (end - point - 1 > minimum && value[end - 1] === '0') end -= 1;
+  const trimmed = value.slice(0, end);
+  return trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;
+}
+
+/** True when the amount is strictly greater than zero. */
+export function isPositiveAmount(value: string): boolean {
+  return compareAmounts(value, '0') === 1;
+}
+
+/** Subtracts exactly, at the widest input scale (`a - b`). */
+export function subtractAmounts(a: string, b: string): string {
+  const left = parseAmount(a);
+  const right = parseAmount(b);
+  const scale = widestScale([left, right]);
+  return renderUnits(rescale(left, scale) - rescale(right, scale), scale);
+}
+
+/** Divides and rounds half to even (banker's rounding); the divisor is positive. */
+function divideHalfEven(numerator: bigint, divisor: bigint): bigint {
+  const negative = numerator < ZERO;
+  const magnitude = negative ? -numerator : numerator;
+  const quotient = magnitude / divisor;
+  const remainder = magnitude % divisor;
+  const twice = remainder * BigInt(2);
+  const rounded =
+    twice > divisor || (twice === divisor && quotient % BigInt(2) === BigInt(1))
+      ? quotient + BigInt(1)
+      : quotient;
+  return negative ? -rounded : rounded;
+}
+
+/**
+ * Converts an amount at a rate: the exact product, rounded half to even to the functional
+ * currency's minor unit (the platform's `MoneyPolicy.roundToMinorUnit`, Assumption 5).
+ */
+export function convertAmount(amount: string, rate: string, functionalCurrency: string): string {
+  const left = parseAmount(amount);
+  const right = parseAmount(rate);
+  const product = left.units * right.units;
+  const productScale = left.scale + right.scale;
+  const target = currencyFractionDigits(functionalCurrency);
+  if (productScale <= target) {
+    return renderUnits(product * TEN ** BigInt(target - productScale), target);
+  }
+  return renderUnits(divideHalfEven(product, TEN ** BigInt(productScale - target)), target);
+}
+
 /**
  * Formats a decimal amount as a currency for display. Fraction digits are the wider of the
  * amount's own scale and the currency's default, so the rendered digits never round the value.

@@ -3,12 +3,19 @@ import { randomUUID } from 'node:crypto';
 import { withViews } from '../auth/permission-views';
 import { ProblemError, type Problem } from './fake-api/http.mts';
 import { keysetPage } from './fake-api/keyset.mts';
+import { glAccountIdForCode } from './fake-api/routes/gl-accounts.mts';
 import {
   closeRequestSeedId,
   fiscalPeriodSeedId,
   fiscalYearSeedId,
 } from './fake-api/routes/fiscal-calendar.mts';
-import { ACCOUNTING_BASELINE, ACCOUNTING_SETS, type ScenarioName } from './fake-api/scenarios.mts';
+import { manualJournalSeedId } from './fake-api/routes/manual-journals.mts';
+import {
+  ACCOUNTING_BASELINE,
+  ACCOUNTING_SETS,
+  IDS,
+  type ScenarioName,
+} from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
 
 // Slice 1 fake-API tests (API level only; the browser shell tests come in a later step).
@@ -1034,5 +1041,471 @@ test.describe('fake API fiscal calendar (slice 3, contract C)', () => {
     expect(replay.status()).toBe(201);
     expect(replay.headers()['idempotency-replayed']).toBe('true');
     expect(await replay.json()).toEqual(await first.json());
+  });
+});
+
+// Accounting slice 4: manual journals (contract D). One run per test, seeded with 45 journals:
+// 1-30 posted, 31-34 cancelled, 35-40 drafts, 41-45 pending approval (routes/manual-journals.mts).
+
+const MANUAL_JOURNALS = api('/accounting/manual-journals');
+
+interface JournalLineWire {
+  line_number: number;
+  account_id: string;
+  side: string;
+  amount: string;
+  currency_code: string;
+  narrative: string | null;
+  functional_per_unit_rate: string | null;
+  functional_amount: string | null;
+}
+
+interface JournalWire {
+  id: string;
+  status: string;
+  title: string;
+  narrative: string;
+  external_reference: string | null;
+  branch_id: string | null;
+  transaction_date: string | null;
+  value_date: string | null;
+  posting_date: string | null;
+  status_reason: string | null;
+  journal_entry_id: string | null;
+  row_version: number;
+  lines: JournalLineWire[];
+}
+
+type JournalSummaryWire = Omit<JournalWire, 'lines'>;
+
+interface JournalPageWire {
+  items: JournalSummaryWire[];
+  next_cursor: string | null;
+  page_size: number;
+}
+
+interface RevisionWire {
+  revision_number: number;
+  replaced_row_version: number;
+  title: string;
+  lines: JournalLineWire[];
+  amended_by: string;
+}
+
+interface ApprovalWire {
+  manual_journal: JournalWire;
+  journal_entry_id: string;
+  entry_number: string;
+  business_date: string;
+  line_count: number;
+}
+
+const journalN = (n: number): string => manualJournalSeedId(n);
+
+/** A balanced draft in KES: debit `1000-1.2`, credit `4000-1.2`. */
+function kesDraft(title: string, amount = '100.00'): Record<string, unknown> {
+  return {
+    title,
+    narrative: `${title} narrative`,
+    lines: [
+      { side: 'DEBIT', account_id: glAccountIdForCode('1000-1.2'), amount, currency_code: 'KES' },
+      { side: 'CREDIT', account_id: glAccountIdForCode('4000-1.2'), amount, currency_code: 'KES' },
+    ],
+  };
+}
+
+const withKey = (headers: Record<string, string>) => ({
+  ...headers,
+  'Idempotency-Key': randomUUID(),
+});
+
+test.describe('fake API manual journals (slice 4, contract D)', () => {
+  test('lists 45 journals newest first in pages of 20, 20 and 5, the third ending with next_cursor null', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const first = (await (
+      await request.get(`${MANUAL_JOURNALS}?size=20`, { headers })
+    ).json()) as JournalPageWire;
+    expect(first.items).toHaveLength(20);
+    expect(first.items[0]?.id).toBe(journalN(45));
+    expect(first.next_cursor).toBe(journalN(26));
+
+    const second = (await (
+      await request.get(`${MANUAL_JOURNALS}?size=20&cursor=${first.next_cursor ?? ''}`, { headers })
+    ).json()) as JournalPageWire;
+    expect(second.items).toHaveLength(20);
+    expect(second.next_cursor).toBe(journalN(6));
+
+    const third = (await (
+      await request.get(`${MANUAL_JOURNALS}?size=20&cursor=${second.next_cursor ?? ''}`, {
+        headers,
+      })
+    ).json()) as JournalPageWire;
+    expect(third.items.map((item) => item.id)).toEqual([5, 4, 3, 2, 1].map((n) => journalN(n)));
+    expect(third.next_cursor).toBeNull();
+  });
+
+  test('a full last page is followed by an empty page with a null cursor, not an error', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    let cursor = '';
+    for (let page = 1; page <= 9; page += 1) {
+      const query = cursor === '' ? 'size=5' : `size=5&cursor=${cursor}`;
+      const body = (await (
+        await request.get(`${MANUAL_JOURNALS}?${query}`, { headers })
+      ).json()) as JournalPageWire;
+      expect(body.items).toHaveLength(5);
+      expect(body.next_cursor).not.toBeNull();
+      cursor = body.next_cursor ?? '';
+    }
+    const empty = (await (
+      await request.get(`${MANUAL_JOURNALS}?size=5&cursor=${cursor}`, { headers })
+    ).json()) as JournalPageWire;
+    expect(empty).toEqual({ items: [], next_cursor: null, page_size: 5 });
+  });
+
+  test('a cursor of abc is 400 invalid_parameter, a size of 101 is 400', async ({ request }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    expect(
+      await problemOf(await request.get(`${MANUAL_JOURNALS}?cursor=abc`, { headers })),
+    ).toMatchObject({ status: 400, body: { code: 'invalid_parameter' } });
+    expect(
+      await problemOf(await request.get(`${MANUAL_JOURNALS}?size=101`, { headers })),
+    ).toMatchObject({ status: 400, body: { code: 'invalid_parameter' } });
+  });
+
+  test('status=PENDING_APPROVAL lists 41 to 45', async ({ request }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const page = (await (
+      await request.get(`${MANUAL_JOURNALS}?status=PENDING_APPROVAL`, { headers })
+    ).json()) as JournalPageWire;
+    expect(page.items.map((item) => item.id)).toEqual([45, 44, 43, 42, 41].map(journalN));
+    expect(page.items.every((item) => item.status === 'PENDING_APPROVAL')).toBe(true);
+    expect(page.next_cursor).toBeNull();
+  });
+
+  test('from=01-09-2026&to=07-09-2026 excludes undated drafts; to before from is 422 report_range_invalid', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const window = (await (
+      await request.get(`${MANUAL_JOURNALS}?from=01-09-2026&to=07-09-2026&size=100`, { headers })
+    ).json()) as JournalPageWire;
+    expect(window.items.map((item) => item.id)).toEqual([43, 42, 41, 40, 39, 37, 36].map(journalN));
+    expect(
+      await problemOf(
+        await request.get(`${MANUAL_JOURNALS}?from=07-09-2026&to=01-09-2026`, { headers }),
+      ),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.report_range_invalid' } });
+  });
+
+  test('accounting-branch-journal-viewer at Head Office is refused the list and a record 403 forbidden', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-branch-journal-viewer', IDS.headOffice);
+    expect(await problemOf(await request.get(MANUAL_JOURNALS, { headers }))).toMatchObject({
+      status: 403,
+      body: { code: 'forbidden' },
+    });
+    expect(
+      await problemOf(await request.get(`${MANUAL_JOURNALS}/${journalN(42)}`, { headers })),
+    ).toMatchObject({ status: 403, body: { code: 'forbidden' } });
+  });
+
+  test('creates a balanced KES draft with no branch_id at All branches (branch_id null) and at Head Office (Head Office)', async ({
+    request,
+  }) => {
+    const all = await contextFor(request, 'accounting-as-all-roles', null);
+    const created = await request.post(MANUAL_JOURNALS, {
+      headers: withKey(all),
+      data: kesDraft('Created at all branches'),
+    });
+    expect(created.status()).toBe(201);
+    expect(created.headers().location).toMatch(/\/accounting\/manual-journals\/[0-9a-f-]{36}$/);
+    const draft = (await created.json()) as JournalWire;
+    expect(draft).toMatchObject({ status: 'DRAFT', row_version: 1, branch_id: null });
+    expect(draft.lines).toHaveLength(2);
+
+    const atHeadOffice = await contextFor(
+      request,
+      'accounting-at-head-office-as-all-roles',
+      IDS.headOffice,
+    );
+    const headOffice = (await (
+      await request.post(MANUAL_JOURNALS, {
+        headers: withKey(atHeadOffice),
+        data: kesDraft('Created at Head Office'),
+      })
+    ).json()) as JournalWire;
+    expect(headOffice.branch_id).toBe(IDS.headOffice);
+  });
+
+  test('a one-line journal is 422 manual_journal_lines_invalid; an unbalanced one is 422 unbalanced_posting; an ISO date is 400 invalid_json', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const draft = kesDraft('Shape checks');
+    const lines = draft.lines as Record<string, unknown>[];
+
+    expect(
+      await problemOf(
+        await request.post(MANUAL_JOURNALS, {
+          headers: withKey(headers),
+          data: { ...draft, lines: [lines[0]] },
+        }),
+      ),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.manual_journal_lines_invalid' } });
+
+    const unbalanced = [lines[0], { ...lines[1], amount: '200.00' }];
+    expect(
+      await problemOf(
+        await request.post(MANUAL_JOURNALS, {
+          headers: withKey(headers),
+          data: { ...draft, lines: unbalanced },
+        }),
+      ),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.unbalanced_posting' } });
+
+    expect(
+      await problemOf(
+        await request.post(MANUAL_JOURNALS, {
+          headers: withKey(headers),
+          data: { ...draft, posting_date: '2026-09-07' },
+        }),
+      ),
+    ).toMatchObject({ status: 400, body: { code: 'invalid_json' } });
+  });
+
+  test('a USD line with a rate and no functional amount is 422 exchange_rate_required; a wrong functional amount is 422 functional_amount_mismatch', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const usd = (extra: Record<string, string>) => ({
+      side: 'DEBIT',
+      account_id: glAccountIdForCode('1000-3.2'),
+      amount: '1000.00',
+      currency_code: 'USD',
+      ...extra,
+    });
+    const credit = {
+      side: 'CREDIT',
+      account_id: glAccountIdForCode('4000-1.2'),
+      amount: '129500.00',
+      currency_code: 'KES',
+    };
+
+    expect(
+      await problemOf(
+        await request.post(MANUAL_JOURNALS, {
+          headers: withKey(headers),
+          data: {
+            title: 'USD rate only',
+            narrative: 'USD rate only',
+            lines: [usd({ functional_per_unit_rate: '129.5000000000' }), credit],
+          },
+        }),
+      ),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.exchange_rate_required' } });
+
+    expect(
+      await problemOf(
+        await request.post(MANUAL_JOURNALS, {
+          headers: withKey(headers),
+          data: {
+            title: 'USD wrong functional',
+            narrative: 'USD wrong functional',
+            lines: [
+              usd({ functional_per_unit_rate: '129.5000000000', functional_amount: '129000.00' }),
+              credit,
+            ],
+          },
+        }),
+      ),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.functional_amount_mismatch' } });
+  });
+
+  test('amend without row_version is 400; with a stale one 409 manual_journal_stale; by another member 403 not_the_maker; success records a revision', async ({
+    request,
+  }) => {
+    const accountant = await contextFor(request, 'accounting-as-accountant', null);
+    const amend = `${MANUAL_JOURNALS}/${journalN(35)}`;
+
+    expect(
+      await problemOf(
+        await request.patch(amend, { headers: withKey(accountant), data: { title: 'No version' } }),
+      ),
+    ).toMatchObject({ status: 400, body: { code: 'validation_failed' } });
+
+    expect(
+      await problemOf(
+        await request.patch(amend, {
+          headers: withKey(accountant),
+          data: { row_version: 1, title: 'Stale' },
+        }),
+      ),
+    ).toMatchObject({ status: 409, body: { code: 'accounting.manual_journal_stale' } });
+
+    const allRoles = await contextFor(request, 'accounting-as-all-roles', null);
+    expect(
+      await problemOf(
+        await request.patch(amend, {
+          headers: withKey(allRoles),
+          data: { row_version: 3, title: 'Not my draft' },
+        }),
+      ),
+    ).toMatchObject({ status: 403, body: { code: 'accounting.manual_journal_not_the_maker' } });
+
+    const revised = await request.patch(amend, {
+      headers: withKey(accountant),
+      data: { row_version: 3, title: 'Accrue August rent (revised)' },
+    });
+    expect(revised.status()).toBe(200);
+    expect(await revised.json()).toMatchObject({
+      title: 'Accrue August rent (revised)',
+      row_version: 4,
+    });
+
+    const revisions = (await (
+      await request.get(`${amend}/revisions?size=10`, { headers: accountant })
+    ).json()) as PageWire<RevisionWire>;
+    expect(revisions.page.total_items).toBe(3);
+    expect(revisions.items.map((revision) => revision.revision_number)).toEqual([1, 2, 3]);
+    expect(revisions.items[2]).toMatchObject({
+      replaced_row_version: 3,
+      title: 'Accrue August rent',
+    });
+  });
+
+  test('submitting 37 (no rate) is 422 exchange_rate_required', async ({ request }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    expect(
+      await problemOf(
+        await request.post(`${MANUAL_JOURNALS}/${journalN(37)}/submit`, {
+          headers: withKey(headers),
+        }),
+      ),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.exchange_rate_required' } });
+  });
+
+  test('all-roles approving 45 is 403 self_approval; the approver approves 45 and it is POSTED with entry_number 1031', async ({
+    request,
+  }) => {
+    const allRoles = await contextFor(request, 'accounting-as-all-roles', null);
+    expect(
+      await problemOf(
+        await request.post(`${MANUAL_JOURNALS}/${journalN(45)}/approve`, {
+          headers: withKey(allRoles),
+        }),
+      ),
+    ).toMatchObject({ status: 403, body: { code: 'accounting.manual_journal_self_approval' } });
+
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const approved = await request.post(`${MANUAL_JOURNALS}/${journalN(45)}/approve`, {
+      headers: withKey(approver),
+    });
+    expect(approved.status()).toBe(200);
+    const body = (await approved.json()) as ApprovalWire;
+    expect(body.entry_number).toBe('1031');
+    expect(body.business_date).toBe('07-09-2026');
+    expect(body.line_count).toBe(2);
+    expect(body.manual_journal).toMatchObject({ id: journalN(45), status: 'POSTED' });
+    expect(body.manual_journal.journal_entry_id).toBe(body.journal_entry_id);
+  });
+
+  test('the approver at All branches approving 42 is 403 branch_mismatch; at Head Office it posts', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    expect(
+      await problemOf(
+        await request.post(`${MANUAL_JOURNALS}/${journalN(42)}/approve`, {
+          headers: withKey(approver),
+        }),
+      ),
+    ).toMatchObject({ status: 403, body: { code: 'accounting.manual_journal_branch_mismatch' } });
+
+    const atHeadOffice = await contextFor(
+      request,
+      'accounting-at-head-office-as-approver',
+      IDS.headOffice,
+    );
+    const posted = await request.post(`${MANUAL_JOURNALS}/${journalN(42)}/approve`, {
+      headers: withKey(atHeadOffice),
+    });
+    expect(posted.status()).toBe(200);
+    expect(((await posted.json()) as ApprovalWire).manual_journal.status).toBe('POSTED');
+  });
+
+  test('approving 44 is 403 forbidden for journal.post_prior_period', async ({ request }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const refused = await problemOf(
+      await request.post(`${MANUAL_JOURNALS}/${journalN(44)}/approve`, {
+        headers: withKey(approver),
+      }),
+    );
+    expect(refused).toMatchObject({ status: 403, body: { code: 'forbidden' } });
+    expect(refused.body.detail).toBe('Missing permission: journal.post_prior_period.');
+  });
+
+  test('reject without a reason is 422 manual_journal_reason_required, with one returns DRAFT', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const reject = `${MANUAL_JOURNALS}/${journalN(41)}/reject`;
+    expect(
+      await problemOf(await request.post(reject, { headers: withKey(approver) })),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.manual_journal_reason_required' } });
+
+    const rejected = await request.post(reject, {
+      headers: withKey(approver),
+      data: { reason: 'Needs the supplier invoice' },
+    });
+    expect(rejected.status()).toBe(200);
+    expect(await rejected.json()).toMatchObject({
+      status: 'DRAFT',
+      status_reason: 'Needs the supplier invoice',
+    });
+  });
+
+  test('cancel-stranded of 38 needs a reason and cancels it', async ({ request }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const cancel = `${MANUAL_JOURNALS}/${journalN(38)}/cancel-stranded`;
+    expect(
+      await problemOf(await request.post(cancel, { headers: withKey(approver) })),
+    ).toMatchObject({ status: 422, body: { code: 'accounting.draft_cancel_reason_required' } });
+
+    const cancelled = await request.post(cancel, {
+      headers: withKey(approver),
+      data: { reason: 'Stranded by the migration' },
+    });
+    expect(cancelled.status()).toBe(200);
+    expect(await cancelled.json()).toMatchObject({
+      status: 'CANCELLED',
+      status_reason: 'Stranded by the migration',
+    });
+  });
+
+  test('replaying one Idempotency-Key on approve returns the stored 200 and posts once', async ({
+    request,
+  }) => {
+    const approver = await contextFor(request, 'accounting-as-approver', null);
+    const key = randomUUID();
+    const approve = `${MANUAL_JOURNALS}/${journalN(45)}/approve`;
+    const first = await request.post(approve, { headers: { ...approver, 'Idempotency-Key': key } });
+    const replay = await request.post(approve, {
+      headers: { ...approver, 'Idempotency-Key': key },
+    });
+    expect(first.status()).toBe(200);
+    expect(replay.status()).toBe(200);
+    expect(replay.headers()['idempotency-replayed']).toBe('true');
+    expect(await replay.json()).toEqual(await first.json());
+
+    // Only one posting took 1031, so the next approval issues 1032.
+    const next = await request.post(`${MANUAL_JOURNALS}/${journalN(41)}/approve`, {
+      headers: withKey(approver),
+    });
+    expect(((await next.json()) as ApprovalWire).entry_number).toBe('1032');
   });
 });

@@ -32,7 +32,7 @@ describe('accountingNavigationItems', () => {
   });
 
   it('places Fiscal calendar after Chart of accounts, requiring fiscal_period.view tenant-wide', () => {
-    expect(accountingNavigationItems.map((item) => item.label)).toEqual([
+    expect(accountingNavigationItems.map((item) => item.label).slice(0, 3)).toEqual([
       'Overview',
       'Chart of accounts',
       'Fiscal calendar',
@@ -43,6 +43,50 @@ describe('accountingNavigationItems', () => {
       requiresAny: ['fiscal_period.view'],
       tenantWide: true,
     });
+  });
+
+  it('places Manual journals and Approvals after Fiscal calendar, in that order', () => {
+    expect(accountingNavigationItems.map((item) => item.label)).toEqual([
+      'Overview',
+      'Chart of accounts',
+      'Fiscal calendar',
+      'Manual journals',
+      'Approvals',
+    ]);
+    const journals = accountingNavigationItems.find(
+      (item) => item.href === '/accounting/manual-journals',
+    );
+    expect(journals).toMatchObject({
+      label: 'Manual journals',
+      requiresAny: ['journal.view'],
+      tenantWide: true,
+    });
+    const approvals = accountingNavigationItems.find(
+      (item) => item.href === '/accounting/approvals',
+    );
+    expect(approvals).toMatchObject({
+      label: 'Approvals',
+      requiresAny: ['journal.approve', 'gl_account.approve', 'fiscal_period.close'],
+      tenantWide: true,
+    });
+  });
+
+  it('shows neither journal item to a branch-only journal.view and journal.approve holder', () => {
+    const branchOnly = holder(
+      ['journal.view', 'journal.approve'],
+      ['journal.view', 'journal.approve'],
+    );
+    expect(
+      visibleNavigationItems(accountingNavigationItems, branchOnly).map((item) => item.label),
+    ).toEqual(['Overview']);
+  });
+
+  it('shows Manual journals to a tenant-wide journal.view holder', () => {
+    expect(
+      visibleNavigationItems(accountingNavigationItems, holder(['journal.view'])).map(
+        (item) => item.label,
+      ),
+    ).toEqual(['Overview', 'Manual journals']);
   });
 
   it('keeps every item href under /accounting', () => {

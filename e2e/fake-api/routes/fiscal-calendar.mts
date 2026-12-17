@@ -226,6 +226,17 @@ function calendarOf(state: RunState): Calendar {
   };
 }
 
+/** The run's fiscal period whose dates cover `isoDate` (ISO), or undefined when none does. Read by a
+ * manual-journal approval to find the period it posts into (contract E.4). */
+export function fiscalPeriodCovering(
+  state: RunState,
+  isoDate: string,
+): FakeFiscalPeriod | undefined {
+  return calendarOf(state).periods.find(
+    (period) => period.startDate <= isoDate && isoDate <= period.endDate,
+  );
+}
+
 /** The tenant's business date as ISO, or null when the run has none. */
 function businessDateOf(state: RunState, organisationId: string): string | null {
   const row = state.businessDates.find((candidate) => candidate.organisationId === organisationId);

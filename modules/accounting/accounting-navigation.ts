@@ -1,6 +1,8 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
+import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
+import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
 /**
@@ -23,6 +25,20 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Fiscal calendar',
     icon: CalendarMonthOutlined,
     requiresAny: ['fiscal_period.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/manual-journals',
+    label: 'Manual journals',
+    icon: ReceiptLongOutlined,
+    requiresAny: ['journal.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/approvals',
+    label: 'Approvals',
+    icon: FactCheckOutlined,
+    requiresAny: ['journal.approve', 'gl_account.approve', 'fiscal_period.close'],
     tenantWide: true,
   },
 ];

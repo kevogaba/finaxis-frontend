@@ -44,6 +44,14 @@ export type ToolbarField =
        * backend `le()` comparison on sub-second timestamps (an inclusive "To" would otherwise
        * exclude almost the whole minute the user picked). */
       endOfMinute?: boolean;
+    }
+  | {
+      kind: 'date';
+      name: string;
+      label: string;
+      /** Params to delete in the same navigation when the date is committed (e.g. the cursor, so a
+       * new window starts from the first page). */
+      clears?: readonly string[];
     };
 
 export interface ToolbarChip {
@@ -116,6 +124,32 @@ function commitDatetime(
     ? new Date(parsed.getTime() + 59_999).toISOString()
     : parsed.toISOString();
   setParam(field.name, iso);
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A `yyyy-MM-dd` string that names a real calendar day (`2026-02-30` does not). */
+function isCalendarDate(value: string): boolean {
+  if (!ISO_DATE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/**
+ * Applies a date edit, called from both `onBlur` and Enter's `onKeyDown`: an empty value clears the
+ * filter (skipped when already clear), a value equal to the URL's is skipped, and anything else is
+ * stored as the ISO `yyyy-MM-dd` the input produced, with the field's own `clears` in the same
+ * navigation.
+ */
+function commitDate(
+  field: Extract<ToolbarField, { kind: 'date' }>,
+  rawValue: string,
+  current: string,
+  setParam: (name: string, value: string, clears?: readonly string[]) => void,
+): void {
+  if (rawValue === current) return;
+  if (rawValue !== '' && !ISO_DATE.test(rawValue)) return;
+  setParam(field.name, rawValue, field.clears);
 }
 
 /**
@@ -191,6 +225,13 @@ export function ListToolbar({
 
   const navigate = (update: (params: URLSearchParams) => void) => {
     navigateList((params) => {
+      // An invalid date in the URL is dropped by the next navigation of this list (its field
+      // shows empty meanwhile), so a bad value never survives a filter change.
+      for (const field of fields) {
+        if (field.kind !== 'date') continue;
+        const raw = params.get(field.name);
+        if (raw !== null && !isCalendarDate(raw)) params.delete(field.name);
+      }
       update(params);
       params.delete('page');
     });
@@ -275,6 +316,30 @@ export function ListToolbar({
               current={searchParams.get(field.name) ?? ''}
               onCommit={(value) => {
                 setParam(field.name, value);
+              }}
+            />
+          );
+        }
+        if (field.kind === 'date') {
+          const current = searchParams.get(field.name) ?? '';
+          const value = isCalendarDate(current) ? current : '';
+          return (
+            <TextField
+              // Uncontrolled; keyed on the URL value so "Clear filters" and chip removal reset it.
+              key={`${field.name}:${value}`}
+              type="date"
+              label={field.label}
+              sx={{ width: 180 }}
+              defaultValue={value}
+              slotProps={{ inputLabel: { shrink: true } }}
+              onBlur={(event) => {
+                commitDate(field, event.target.value, value, setParam);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                if (!(event.target instanceof HTMLInputElement)) return;
+                event.preventDefault();
+                commitDate(field, event.target.value, value, setParam);
               }}
             />
           );
