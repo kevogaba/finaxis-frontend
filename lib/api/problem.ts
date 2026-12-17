@@ -112,11 +112,11 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     title: 'Busy — try again',
     message: 'Another business date change is in progress. Try again in a moment.',
   },
-  IDEMPOTENCY_REQUEST_IN_PROGRESS: {
+  idempotency_request_in_progress: {
     title: 'Still processing',
     message: 'This request is still being processed. Wait a moment, then refresh the page.',
   },
-  IDEMPOTENCY_KEY_REUSED: {
+  idempotency_key_reused: {
     title: 'Already submitted',
     message:
       'This request was already submitted with different details. Close this and start again.',

@@ -282,7 +282,7 @@ describe('inviteUser', () => {
     ['a 500', new BackendApiError(500, { code: 'internal_error', requestId: 'req-8' })],
     [
       'a reused key',
-      new BackendApiError(409, { code: 'IDEMPOTENCY_KEY_REUSED', requestId: 'req-8' }),
+      new BackendApiError(409, { code: 'idempotency_key_reused', requestId: 'req-8' }),
     ],
   ])('looks nothing up after %s, which is no conflict', async (_case, error) => {
     apiPost.mockRejectedValueOnce(error);
@@ -337,11 +337,11 @@ describe('inviteUser', () => {
 
   it('says an earlier send may have landed when its key already sent other answers (Ruling 16)', async () => {
     apiPost.mockRejectedValueOnce(
-      new BackendApiError(409, { code: 'IDEMPOTENCY_KEY_REUSED', requestId: 'req-9' }),
+      new BackendApiError(409, { code: 'idempotency_key_reused', requestId: 'req-9' }),
     );
     expect(await invite()).toMatchObject({
       formError: INVITE_MAY_BE_SENT,
-      code: 'IDEMPOTENCY_KEY_REUSED',
+      code: 'idempotency_key_reused',
       requestId: 'req-9',
     });
     expect(findMemberByEmail).not.toHaveBeenCalled();
@@ -349,11 +349,11 @@ describe('inviteUser', () => {
 
   it('leaves any other code with its own message', async () => {
     apiPost.mockRejectedValueOnce(
-      new BackendApiError(409, { code: 'IDEMPOTENCY_REQUEST_IN_PROGRESS' }),
+      new BackendApiError(409, { code: 'idempotency_request_in_progress' }),
     );
     expect(await invite()).toMatchObject({
       formError: 'generic',
-      code: 'IDEMPOTENCY_REQUEST_IN_PROGRESS',
+      code: 'idempotency_request_in_progress',
     });
   });
 });

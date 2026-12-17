@@ -45,7 +45,9 @@ async function problemDetails(
     if (typeof body !== 'object' || body === null) {
       return { code: null, requestId: headerRequestId };
     }
-    const code = 'code' in body && typeof body.code === 'string' ? body.code : null;
+    // Platform #465 fixed problem codes to lower snake case. Reading them lower-cased keeps a
+    // platform still on the old upper-case idempotency codes mapping the same during a rollout.
+    const code = 'code' in body && typeof body.code === 'string' ? body.code.toLowerCase() : null;
     const requestId =
       'request_id' in body && typeof body.request_id === 'string'
         ? body.request_id

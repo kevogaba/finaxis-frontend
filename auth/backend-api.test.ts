@@ -182,6 +182,19 @@ describe('backendApi', () => {
     await expect(call()).resolves.toBeUndefined();
   });
 
+  it('reads a problem code lower-cased, so a platform on the old upper-case codes maps the same', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'IDEMPOTENCY_KEY_REUSED', request_id: 'req-9' }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }),
+    );
+
+    const error = await backendApi.get('/api/v1/auth/me', requestHeaders).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 409, code: 'idempotency_key_reused' });
+  });
+
   it('exposes the safe problem code and request id from problem+json errors', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(

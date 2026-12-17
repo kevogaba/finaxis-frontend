@@ -350,7 +350,7 @@ describe('membership actions', () => {
     });
 
     it('leaves other failure codes alone', async () => {
-      for (const code of ['forbidden', 'resource_not_found', 'IDEMPOTENCY_KEY_REUSED']) {
+      for (const code of ['forbidden', 'resource_not_found', 'idempotency_key_reused']) {
         runServerAction.mockResolvedValueOnce(failure(code));
         expect(await actions.retryInvitation(null, form({}))).toEqual(failure(code));
       }

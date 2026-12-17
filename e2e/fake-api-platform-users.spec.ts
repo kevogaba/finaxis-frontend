@@ -421,7 +421,7 @@ test.describe('fake API platform users (BG-10 directory, BG-17 profile edit; pla
     await expectProblem(
       await patch(`/platform/users/${R.esi}`, { display_name: 'Esi N.' }, key),
       409,
-      'IDEMPOTENCY_KEY_REUSED',
+      'idempotency_key_reused',
     );
     expect((await read<UserDetail>(await get(`/platform/users/${R.esi}`))).display_name).toBe(
       'Esi M.',

@@ -70,8 +70,8 @@ describe('describeProblem', () => {
   describe('code-specific problems', () => {
     it.each([
       ['lifecycle.business_date_lock_timeout', 'Busy — try again'],
-      ['IDEMPOTENCY_KEY_REUSED', 'Already submitted'],
-      ['IDEMPOTENCY_REQUEST_IN_PROGRESS', 'Still processing'],
+      ['idempotency_key_reused', 'Already submitted'],
+      ['idempotency_request_in_progress', 'Still processing'],
     ])('gives %s its own message', (code, title) => {
       expect(describeProblem(new BackendApiError(409, { code })).title).toBe(title);
     });
