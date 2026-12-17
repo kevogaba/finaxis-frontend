@@ -1,0 +1,192 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import { BackendApiError } from '@/auth/backend-api';
+import { permissionScopes } from '@/test/permission-scopes';
+import { renderWithProviders } from '@/test/test-utils';
+import type { ManualJournalSummary } from '@/modules/accounting/journals/journal-contract';
+
+const getCurrentContextProfile = vi.fn();
+vi.mock('@/auth/context-service', () => ({
+  getCurrentContextProfile: () => getCurrentContextProfile() as unknown,
+}));
+
+const listManualJournals = vi.fn();
+const resolveBranchNames = vi.fn();
+vi.mock('@/modules/accounting/journals/journal-service', () => ({
+  listManualJournals: (query: unknown) => listManualJournals(query) as unknown,
+  resolveBranchNames: (ids: unknown, profile: unknown) =>
+    resolveBranchNames(ids, profile) as unknown,
+}));
+
+vi.mock('@/lib/api/lookups', () => ({
+  getOrganisationTimeZone: () => Promise.resolve('UTC'),
+}));
+
+// The real `load()` reaches for `next/headers`; this keeps its contract (a failure becomes a
+// described problem, never a throw) without the request scope.
+vi.mock('@/lib/api/load', async () => {
+  const { describeProblem } = await import('@/lib/api/problem');
+  return {
+    load: async <T,>(promise: Promise<T>) => {
+      try {
+        return { ok: true as const, value: await promise };
+      } catch (error) {
+        return { ok: false as const, problem: describeProblem(error) };
+      }
+    },
+  };
+});
+
+const { push, router, search } = vi.hoisted(() => {
+  const push = vi.fn();
+  return { push, router: { push, replace: vi.fn(), refresh: vi.fn() }, search: { value: '' } };
+});
+vi.mock('next/navigation', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/navigation')>();
+  return {
+    ...actual,
+    usePathname: () => '/accounting/approvals',
+    useRouter: () => router,
+    useSearchParams: () => new URLSearchParams(search.value),
+  };
+});
+
+const { default: ApprovalsPage } = await import('./page');
+
+const HEAD_OFFICE = 'b-head';
+
+function journal(id: string, title: string, branchId: string | null): ManualJournalSummary {
+  return {
+    id,
+    status: 'PENDING_APPROVAL',
+    title,
+    narrative: '',
+    externalReference: null,
+    branchId,
+    transactionDate: null,
+    valueDate: null,
+    postingDate: '07-09-2026',
+    statusReason: null,
+    journalEntryId: null,
+    rowVersion: 1,
+  };
+}
+
+const ROW_ID = '11111111-1111-4111-8111-111111111111';
+const NEXT_ID = '22222222-2222-4222-8222-222222222222';
+
+function resolved(codes: string[], selectedBranch: { id: string; name: string } | null = null) {
+  const profile = {
+    permissions: codes,
+    permission_scopes: permissionScopes(codes),
+    selected_branch: selectedBranch,
+    branches: [],
+  };
+  getCurrentContextProfile.mockResolvedValue({
+    kind: 'resolved',
+    profile,
+    context: { module: { id: 'accounting', name: 'Accounting' } },
+  });
+}
+
+async function show(query = '') {
+  const params = Promise.resolve(Object.fromEntries(new URLSearchParams(query)));
+  search.value = query;
+  return renderWithProviders(<>{await ApprovalsPage({ searchParams: params })}</>);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  push.mockReset();
+  search.value = '';
+  listManualJournals.mockReset();
+  resolveBranchNames.mockReset();
+  resolveBranchNames.mockResolvedValue(new Map([[HEAD_OFFICE, 'Head Office']]));
+});
+
+describe('Accounting approvals page', () => {
+  it('has exactly one h1, Approvals', async () => {
+    resolved(['journal.approve', 'journal.view']);
+    listManualJournals.mockResolvedValue({ items: [], nextCursor: null, pageSize: 20 });
+    await show();
+    const headings = screen.getAllByRole('heading', { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]).toHaveTextContent('Approvals');
+  });
+
+  it('is forbidden with none of the three codes', async () => {
+    resolved(['journal.view', 'gl_account.view']);
+    await show();
+    expect(screen.getByText("You don't have permission")).toBeInTheDocument();
+    expect(listManualJournals).not.toHaveBeenCalled();
+  });
+
+  it('lists with status PENDING_APPROVAL and the cursor from the URL', async () => {
+    resolved(['journal.approve', 'journal.view']);
+    listManualJournals.mockResolvedValue({
+      items: [journal(ROW_ID, 'Accrual', null)],
+      nextCursor: null,
+      pageSize: 20,
+    });
+    await show(`cursor=${ROW_ID}&trail=%5B%22%22%5D`);
+    expect(listManualJournals).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'PENDING_APPROVAL', cursor: ROW_ID, size: 20 }),
+    );
+    expect(
+      screen.getByRole('table', { name: 'Manual journals waiting for approval' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the Select Head Office hint on a Head Office row at All branches', async () => {
+    resolved(['journal.approve', 'journal.view']);
+    listManualJournals.mockResolvedValue({
+      items: [journal(ROW_ID, 'Accrual', HEAD_OFFICE)],
+      nextCursor: null,
+      pageSize: 20,
+    });
+    await show();
+    const table = screen.getByRole('table', { name: 'Manual journals waiting for approval' });
+    expect(within(table).getByText('Select Head Office to approve.')).toBeInTheDocument();
+  });
+
+  it('shows only the elsewhere card for a controller', async () => {
+    resolved([
+      'gl_account.approve',
+      'gl_account.view',
+      'fiscal_period.close',
+      'fiscal_period.view',
+    ]);
+    await show();
+    expect(listManualJournals).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('heading', { name: 'Manual journals waiting for approval' }),
+    ).toBeNull();
+    const card = screen.getByRole('region', { name: 'Decided elsewhere' });
+    expect(
+      within(card).getByRole('link', { name: 'Open the chart of accounts' }),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByRole('link', { name: 'Open the fiscal calendar' }),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back to the first page with the note on a 400 invalid_parameter', async () => {
+    resolved(['journal.approve', 'journal.view']);
+    listManualJournals.mockImplementation((query: { cursor: string | null }) =>
+      query.cursor !== null
+        ? Promise.reject(new BackendApiError(400, { code: 'invalid_parameter' }))
+        : Promise.resolve({
+            items: [journal(ROW_ID, 'Accrual', null)],
+            nextCursor: null,
+            pageSize: 20,
+          }),
+    );
+    await show(`cursor=${NEXT_ID}&trail=%5B%22%22%5D`);
+    expect(listManualJournals).toHaveBeenCalledTimes(2);
+    expect(listManualJournals).toHaveBeenLastCalledWith(expect.objectContaining({ cursor: null }));
+    expect(
+      screen.getByText('That page link is no longer valid, so the first page is shown.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

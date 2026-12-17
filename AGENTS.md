@@ -154,6 +154,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   memberships, not a data-listing directory — no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-11-24-bg-adopt-21-platform-users.md`). The directory itself is
   server-paginated and is no exception.
+  The manual journal wizard's account picker and the journal record's account names
+  (`modules/accounting/journals/account-options.ts`'s `getChartIndex`: the chart read through its
+  keyset cursor in pages of 100, at most five pages (500 accounts), read only where the holder has
+  `gl_account.view` tenant-wide, filtered client-side to active postable accounts open to manual
+  posting that are not control accounts, and saying so when the chart has more) are an eleventh,
+  named exception: a picker's option set and a name lookup, not a data-listing directory — no licence
+  for an unbounded list (plan `docs/superpowers/plans/2026-12-16-accounting-04-manual-journals.md`,
+  R6; AG-8).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -220,7 +228,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   stays organisation-derived, and `/accounting` is in both `proxy.ts`'s protected prefixes and
   `auth/context-destination.ts`'s allowlist. Accounting reads follow
   `docs/superpowers/specs/2026-12-16-accounting-api-contract.md` (dates `dd-MM-yyyy`, amounts decimal
-  strings, never `Number`: use `lib/accounting`).
+  strings, never `Number`: use `lib/accounting`). Manual journals (`/accounting/manual-journals`) are
+  checked tenant-wide by the platform on every route (unlike the posted-journal and report reads,
+  which are target-aware): gate them with `canTenantWide` / `canAllTenantWide`, not
+  `holdsAccountingCode`, and approve a journal that names a branch only from a session selected on
+  that branch.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

@@ -218,6 +218,59 @@ export interface FakeGlAccount {
   updatedAt: string;
 }
 
+/** A manual journal's line (contract D.3, D.4). Amounts and rates are decimal strings as sent; a
+ * functional-currency line carries rate `"1"` and its own amount. */
+export interface FakeManualJournalLine {
+  accountId: string;
+  side: string;
+  amount: string;
+  currencyCode: string;
+  narrative: string | null;
+  functionalPerUnitRate: string | null;
+  functionalAmount: string | null;
+}
+
+/** A manual journal (contract D.4). Dates are ISO here; the wire is `dd-MM-yyyy`. `createdBy` and
+ * `submittedBy` are fake-only (the wire carries neither), the latter only once it was submitted. */
+export interface FakeManualJournal {
+  id: string;
+  status: string;
+  title: string;
+  narrative: string;
+  externalReference: string | null;
+  branchId: string | null;
+  transactionDate: string | null;
+  valueDate: string | null;
+  postingDate: string | null;
+  statusReason: string | null;
+  journalEntryId: string | null;
+  /** The entry number a posting issued (decimal string); fake-only until the approval answers it. */
+  entryNumber?: string;
+  rowVersion: number;
+  lines: FakeManualJournalLine[];
+  createdBy: string;
+  submittedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A revision of a manual journal (contract D.4): the state a successful amend replaced. */
+export interface FakeManualJournalRevision {
+  journalId: string;
+  revisionNumber: number;
+  replacedRowVersion: number;
+  title: string;
+  narrative: string;
+  externalReference: string | null;
+  branchId: string | null;
+  transactionDate: string | null;
+  valueDate: string | null;
+  postingDate: string | null;
+  lines: FakeManualJournalLine[];
+  amendedBy: string;
+  amendedAt: string;
+}
+
 /** A fiscal year (contract C.3). Dates are ISO `yyyy-MM-dd` here; the wire is `dd-MM-yyyy`. */
 export interface FakeFiscalYear {
   id: string;
@@ -310,6 +363,14 @@ export interface RunState {
   closeRequests?: FakeCloseRequest[];
   /** Keyed by period id; a period with no entry was never closed (`204`). */
   closeEvidence?: Map<string, FakeCloseEvidence>;
+  /** The manual journals (routes/manual-journals.mts). Each field is absent until the first
+   * manual-journal route call seeds it, so each run gets its own journals and sequences. */
+  manualJournals?: FakeManualJournal[];
+  manualJournalRevisions?: FakeManualJournalRevision[];
+  /** The last created journal's sequence number (its id's last twelve digits). */
+  manualJournalSequence?: number;
+  /** The last entry number a posting issued; the next approval takes the following one. */
+  journalEntrySequence?: number;
 }
 
 const runs = new Map<string, RunState>();

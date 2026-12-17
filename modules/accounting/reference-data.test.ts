@@ -10,7 +10,10 @@ import {
   FISCAL_YEAR_LAYOUT_KINDS,
   GL_ACCOUNT_STATUSES,
   labelFor,
+  MANUAL_JOURNAL_STATUSES,
+  manualJournalTone,
   NORMAL_BALANCES,
+  POSTING_SIDES,
   periodStatusTone,
   statusTone,
   WEEK_PATTERNS,
@@ -114,5 +117,31 @@ describe('fiscal calendar reference data (contract C.4)', () => {
 
   it('leaves the GL account status tones unchanged', () => {
     expect(statusTone('OPEN')).toBe('default');
+  });
+});
+
+describe('manual journal reference data (contract D.5)', () => {
+  it('pins the manual journal statuses and posting sides to the backend enums', () => {
+    expect(values(MANUAL_JOURNAL_STATUSES)).toEqual([
+      'DRAFT',
+      'PENDING_APPROVAL',
+      'POSTED',
+      'CANCELLED',
+    ]);
+    expect(values(POSTING_SIDES)).toEqual(['DEBIT', 'CREDIT']);
+  });
+
+  it('labels the statuses and sides in plain words', () => {
+    expect(labelFor(MANUAL_JOURNAL_STATUSES, 'PENDING_APPROVAL')).toBe('Waiting for approval');
+    expect(labelFor(POSTING_SIDES, 'CREDIT')).toBe('Credit');
+    expect(labelFor(MANUAL_JOURNAL_STATUSES, 'VOIDED')).toBe('Unknown (VOIDED)');
+  });
+
+  it('tones a manual journal status, and an unknown one as neutral', () => {
+    expect(manualJournalTone('DRAFT')).toBe('info');
+    expect(manualJournalTone('PENDING_APPROVAL')).toBe('warning');
+    expect(manualJournalTone('POSTED')).toBe('success');
+    expect(manualJournalTone('CANCELLED')).toBe('default');
+    expect(manualJournalTone('VOIDED')).toBe('default');
   });
 });

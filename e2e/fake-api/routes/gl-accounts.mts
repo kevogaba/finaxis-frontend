@@ -178,7 +178,8 @@ function seedChart(): FakeGlAccount[] {
       manualPostingAllowed: row.usage === 'POSTABLE',
       isControlAccount: kind !== null,
       controlSubledgerKind: kind,
-      currencyCode: 'KES',
+      // `1000-3.2` is a USD asset (manual journals, slice 4); every other seeded account is KES.
+      currencyCode: row.code === '1000-3.2' ? 'USD' : 'KES',
       designation: null,
       isMonetary: monetaryByDefault(row.accountClass),
       statusReason: status === 'INACTIVE' ? 'Dormant since the 2025 review' : null,
@@ -193,9 +194,19 @@ function seedChart(): FakeGlAccount[] {
 }
 
 /** The run's chart, seeded on first use (`RunState.glAccounts` is absent until then). */
-function chartOf(state: RunState): FakeGlAccount[] {
+export function chartOf(state: RunState): FakeGlAccount[] {
   state.glAccounts ??= seedChart();
   return state.glAccounts;
+}
+
+/** The seeded id of the account with `code` (the seed's ids are fixed by code order, so this is the
+ * same in every run). Throws for a code the seed does not hold: a fake-only helper for the specs. */
+let seedIdsByCode: Map<string, string> | undefined;
+export function glAccountIdForCode(code: string): string {
+  seedIdsByCode ??= new Map(seedChart().map((account) => [account.code, account.id]));
+  const id = seedIdsByCode.get(code);
+  if (id === undefined) throw new Error(`no seeded GL account ${code}`);
+  return id;
 }
 
 /** `GlAccountResponse` (contract §B.3). */

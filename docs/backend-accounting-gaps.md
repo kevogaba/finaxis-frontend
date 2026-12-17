@@ -163,3 +163,22 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 - **AG-3 (extended): a pending close request is reachable only per period.** The Accounting approvals area
   (slice 4) cannot list close requests tenant-wide without walking periods, so it links to the period record
   instead.
+
+## Slice 4 notes (manual journals and the approvals area)
+
+- **AG-14: a manual journal carries no maker or submitter.** `ManualJournalSummaryResponse` has no `created_by`
+  or `submitted_by`, so the maker-only rules (`manual_journal_not_the_maker`) and self-approval
+  (`manual_journal_self_approval`) are known only from the refusal, which the UI names. Ask: expose both.
+- **AG-15: journal lines carry `account_id` only.** The record names accounts from the chart index (up to 500
+  accounts, then single reads for up to 20 more); a reader without `gl_account.view` sees short ids. Ask:
+  `account_code` and `account_name` on the line.
+- **AG-16: no accounting read of the functional currency.** The UI reads `base_currency` with `settings.view`,
+  else derives it from a profit-and-loss account, else treats it as unknown and leaves balance to the server.
+  Ask: `functional_currency_code` on the journal, or an accounting settings read.
+- **AG-17: the manual-journal list has no total, branch filter or text search.** The approvals area therefore
+  shows no count. Ask: `total_items` or a pending count, and `branch_id` and `q` filters.
+- **AG-3 (extended): exchange rates and tolerances** are listable by status (G.2) but join the approvals area
+  with their own later-release slice.
+- **AG-8 (extended): the manual-journal account picker reads at most 500 accounts** and says so when the chart
+  has more.
+- **AG-4 (note):** concerns the posted-journal search only; the manual list's date window is optional.

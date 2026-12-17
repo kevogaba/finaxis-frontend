@@ -200,8 +200,10 @@ app/
 │   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
 │   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
 │   │                            # and the fiscal calendar (fiscal/: years, year record, period record
-│   │                            # with close requests and evidence, create year, add period);
-│   │                            # each slice adds its pages. layout.tsx redirects a platform context
+│   │                            # with close requests and evidence, create year, add period),
+│   │                            # manual journals (manual-journals/: keyset list, record with
+│   │                            # revisions, create and edit-draft wizard) and the approvals area
+│   │                            # (approvals/); each slice adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
