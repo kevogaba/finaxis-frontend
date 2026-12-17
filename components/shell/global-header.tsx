@@ -16,10 +16,15 @@ import { AppSwitcher } from './app-switcher';
 import { ThemeModeMenu } from './theme-mode-menu';
 import { UserMenu } from './user-menu';
 import { useApplicationContext } from './organization-context';
+import type { Workspace } from './workspace';
 
 interface GlobalHeaderProps {
   user: FinaxisUser;
   platformOrganisationId: string;
+  /** The workspace the pathname resolves to (`resolveWorkspace`), shown in the switcher. */
+  workspace: Workspace;
+  /** The user reads some accounting page: the switcher offers the Accounting tile. */
+  viewsAccounting?: boolean;
   onOpenNavigation: () => void;
   onOpenContextSwitcher: () => void;
   /** App-bar business date chip (spec §8); absent when the workspace or permission excludes it. */
@@ -34,13 +39,15 @@ interface GlobalHeaderProps {
 export function GlobalHeader({
   user,
   platformOrganisationId,
+  workspace,
+  viewsAccounting = false,
   onOpenNavigation,
   onOpenContextSwitcher,
   businessDate,
   notifications,
   search,
 }: GlobalHeaderProps) {
-  const { module, organization, branch } = useApplicationContext();
+  const { organization, branch } = useApplicationContext();
 
   return (
     <AppBar position="sticky">
@@ -69,10 +76,11 @@ export function GlobalHeader({
 
         <AppSwitcher
           trigger="label"
-          moduleName={module.name}
-          currentModuleId={module.id}
+          moduleName={workspace.name}
+          currentModuleId={workspace.id}
           platformOrganisationId={platformOrganisationId}
           onOpenContextSwitcher={onOpenContextSwitcher}
+          viewsAccounting={viewsAccounting}
         />
 
         <Button
@@ -130,9 +138,10 @@ export function GlobalHeader({
         <Stack direction="row" sx={{ alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
           <AppSwitcher
             trigger="icon"
-            currentModuleId={module.id}
+            currentModuleId={workspace.id}
             platformOrganisationId={platformOrganisationId}
             onOpenContextSwitcher={onOpenContextSwitcher}
+            viewsAccounting={viewsAccounting}
           />
           {notifications}
           <ThemeModeMenu />

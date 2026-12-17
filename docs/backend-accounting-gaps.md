@@ -68,18 +68,70 @@ verify** for event codes).
 citing the backend enum, pinned by a unit test, and tolerant of unknown values on read. A new
 backend value shows as "Unknown (CODE)" and cannot be chosen in a form until the table is updated.
 
-## AG-6. Query dates are `dd-MM-yyyy` (P2, Open)
+## AG-6. Date format: `dd-MM-yyyy` everywhere, not ISO (P2, Re-scoped)
 
-**Gap.** Date query parameters (`from`, `to`, `as_of`, rate filters) use `dd-MM-yyyy` while other
-platform routes use ISO dates (**To verify** per route).
+**Verified 2026-12-16** (platform `2e6453a`; detail in
+[`superpowers/specs/2026-12-16-accounting-api-contract.md`](superpowers/specs/2026-12-16-accounting-api-contract.md) section A.3).
 
-**Frontend handling.** One conversion pair at the contract boundary; URLs the user sees carry ISO
-dates; a unit test pins the round trip.
+**What the source says.**
 
-## AG-7. Keyset cursors can be caller-bound and expire (P2, Open, To verify)
+- **Query dates** are strict `dd-MM-yyyy`: `parseQueryDate` (`AccountingCaller.kt`) refuses anything
+  else with `400 invalid_parameter`, and the accounting controllers' OpenAPI declares the pattern
+  `^\d{2}-\d{2}-\d{4}$`.
+- **Body dates and response dates** are `dd-MM-yyyy` as well. `ApiJsonCodec` (`common/web/api`) is the one
+  JSON codec for every public MVC payload and serialises every `LocalDate` with `ApiDateFormats.DATE`
+  (`dd-MM-uuuu`, strict). So the accounting responses (`start_date`, `posting_date`, `business_date`,
+  `as_of_date`, `rate_date`, and so on) are **not ISO**.
+- **Datetimes** (`posted_at`, `requested_at`, `decided_at`, `amended_at`) are ISO 8601 with an explicit
+  offset (`ISO_OFFSET_DATE_TIME`).
+- **The platform's own prose contract agrees**: `docs/api/foundation-api.md` states the business-date format
+  as `dd-MM-yyyy` (line 89) and says that a `from` or `to` that is not `dd-MM-yyyy`, including an ISO
+  date, is a 400 (line 3018 and line 3097).
+- **The one ISO date on the wire** is inside the journal search cursor, `<yyyy-MM-dd>.<uuid>` (AG-7).
 
-**Gap.** The ledger's sealed cursor and the sub-ledger page token are bound to the caller. A
-cursor used by another actor or after a change is rejected.
+**Consequence.** The premise of the original entry (that other platform routes use ISO dates) is not
+supported by the evidence read, and no platform change is requested. The Accounting workspace keeps one
+conversion pair at the contract boundary, as the design says; it converts `dd-MM-yyyy` in both directions
+for `LocalDate` fields and keeps ISO for datetimes. URLs the user sees carry ISO dates (a frontend choice).
+**Still to verify:** whether any non-accounting route takes an `Instant` query value (the audit window
+`occurred_from` is typed `Instant`; its wire form is NOT VERIFIED).
 
-**Frontend handling.** The kit treats a rejected cursor as "start from the first page" with a note
-(never an error page), and bookmarks of a deep page degrade the same way.
+**Status:** Re-scoped. No platform change requested unless a route is found that breaks the convention.
+
+## AG-7. Keyset cursors: kinds, binding and expiry (P2, Open)
+
+**Verified 2026-12-16** (platform `2e6453a`; the per-route table is contract section A.8).
+
+**What the source says.** Every keyset route returns a cursor, and no two are alike:
+
+| Route                                            | Cursor                                                              | Bound to caller                                                     | Expires                                                 | Malformed or foreign: status and code                                                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /gl-accounts`                               | plain: the last account code                                        | no                                                                  | no                                                      | `400 invalid_parameter`                                                                                                                                                   |
+| `GET /journals` (search)                         | plain: `<yyyy-MM-dd>.<uuid>` (posting date, id)                     | **no**                                                              | no                                                      | `400 invalid_parameter`                                                                                                                                                   |
+| `GET /manual-journals`                           | plain: the last manual-journal uuid                                 | no                                                                  | no                                                      | `400 invalid_parameter`                                                                                                                                                   |
+| `GET /control-accounts/{id}/reconciliation-runs` | plain: the last run uuid                                            | no                                                                  | no                                                      | `400 invalid_parameter`                                                                                                                                                   |
+| `GET /posting-rules`, `…/{id}/versions`          | plain: the last rule code; the lowest version number                | no                                                                  | no                                                      | `400 invalid_parameter`                                                                                                                                                   |
+| `GET /reports/gl-accounts/{id}/ledger`           | **sealed**: `v1.<payload>.<mac>`, HMAC-SHA256 (`LedgerPageCursors`) | **yes**: organisation, actor, account, branch and window are sealed | **30 minutes** (`finaxis.accounting.ledger-cursor.ttl`) | `422 accounting.report_cursor_invalid` (forged, expired, another caller's or window's); `422 accounting.report_cursor_stale` (the ledger changed since the page was read) |
+
+- The journal search cursor is a plain pair and **is not caller-bound** (confirmed): a cursor copied from
+  one caller's walk resumes another caller's walk, and it does not expire. Its only check is shape
+  (`parseJournalCursor`).
+- The ledger cursor is sealed and caller-bound (confirmed), and it expires after 30 minutes (default; the
+  configuration key is `finaxis.accounting.ledger-cursor.ttl`). Its refusals are one message, with no echo of the token.
+- The sub-ledger statement cursor (`SubledgerStatements.kt`, codes `accounting.statement_cursor_invalid` and
+  `accounting.statement_cursor_stale`, both `422`) is **not served by any REST route** in the accounting
+  web adapter at this commit (NOT VERIFIED elsewhere in the repository). The earlier entry's reference to a
+  "sub-ledger page token" therefore describes code with no route yet.
+- **Page size.** The keyset routes take `size` (default 25, maximum 100); the GL chart answers an out-of-range
+  size `422 accounting.gl_account_invalid_page_size` although its OpenAPI says `400`; the ledger answers
+  `422 accounting.report_page_size_invalid` although its OpenAPI says `400`. The runtime status is the service's.
+  The contract records both.
+
+**Frontend handling (unchanged, now grounded).** The cursor kit treats a cursor the backend refuses (any
+`400 invalid_parameter` on a paging route, or `422 accounting.report_cursor_invalid` or `…_stale` on the
+ledger) as "start from the first page" with a note, never an error page. A bookmark of a deep page degrades
+the same way. A cursor that the backend accepts but that belongs to another walk (the journal search, which
+is not bound) is not detectable by the frontend; that is a platform property, recorded here.
+
+**Ask of the platform (optional).** Bind the journal search cursor to the caller and the window, as the
+ledger's is, and make the keyset cursors share one envelope and one error status.

@@ -68,10 +68,11 @@ export const countBranchActivations = cache(async (): Promise<number> => {
 
 /** The bell's counts (BG-22): one read of the platform's count route, which leaves out the requests
  * the caller created and omits a kind they can't approve tenant-wide. Ask it only of a caller who
- * can approve one kind tenant-wide: one who can approve neither is refused (403). */
-export function readPendingCounts(): Promise<PendingCounts> {
-  return apiGet('/api/v1/tenant/approvals/pending-count', pendingCountSchema);
-}
+ * can approve one kind tenant-wide: one who can approve neither is refused (403). Memoised per
+ * request (React `cache`): the bell renders in two shell slots. */
+export const readPendingCounts = cache((): Promise<PendingCounts> =>
+  apiGet('/api/v1/tenant/approvals/pending-count', pendingCountSchema),
+);
 
 /** Requested access (spec §10.6): the user's ACTIVE role assignments, one bounded page (Ruling 8;
  * `hasNext` says when there are more). */

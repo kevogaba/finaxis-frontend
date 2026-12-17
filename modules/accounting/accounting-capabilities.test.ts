@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import type { PermissionHolder } from '@/auth/permissions';
+import { accountingCapabilities } from './accounting-capabilities';
+
+const summary = (holder: PermissionHolder) =>
+  accountingCapabilities(holder).map((capability) => [capability.label, capability.detail]);
+
+describe('accountingCapabilities', () => {
+  it('gives a preparer, approver and controller all three role groups, in table order', () => {
+    const holder: PermissionHolder = {
+      permissions: [
+        'journal.create_manual',
+        'journal.submit',
+        'journal.approve',
+        'journal.reverse',
+      ],
+      tenantPermissions: [
+        'journal.create_manual',
+        'journal.submit',
+        'journal.approve',
+        'journal.reverse',
+      ],
+    };
+    expect(accountingCapabilities(holder).map((capability) => capability.label)).toEqual([
+      'Prepare manual journals',
+      'Approve journals',
+      'Reverse journals',
+    ]);
+  });
+
+  it('gives an approver-only holder only the approval entries', () => {
+    const holder: PermissionHolder = {
+      permissions: ['gl_account.approve', 'journal.approve'],
+      tenantPermissions: ['gl_account.approve', 'journal.approve'],
+    };
+    expect(summary(holder)).toEqual([
+      ['Approve chart changes', 'organisation-wide'],
+      ['Approve journals', 'organisation-wide'],
+    ]);
+  });
+
+  it('describes a branch-only journal.view as readable at some branches only', () => {
+    const holder: PermissionHolder = {
+      permissions: [],
+      tenantPermissions: [],
+      branchPermissions: { 'journal.view': ['branch-1'] },
+    };
+    expect(summary(holder)).toEqual([['Read posted journals', 'at some branches only']]);
+  });
+
+  it('gives no entries to a holder with no accounting codes', () => {
+    expect(accountingCapabilities({ permissions: ['user.view'] })).toEqual([]);
+  });
+
+  it('lists the chart view, fiscal calendar and report entries once each for a full holder', () => {
+    const codes = [
+      'gl_account.view',
+      'gl_account.create',
+      'gl_account.update',
+      'gl_account.submit',
+      'gl_account.approve',
+      'fiscal_period.open',
+      'fiscal_period.close',
+      'fiscal_period.reopen',
+      'fiscal_period.lock',
+      'journal.view',
+      'accounting_report.view',
+    ];
+    const holder: PermissionHolder = { permissions: codes, tenantPermissions: codes };
+    expect(accountingCapabilities(holder).map((capability) => capability.label)).toEqual([
+      'View the chart of accounts',
+      'Maintain the chart',
+      'Approve chart changes',
+      'Run the fiscal calendar',
+      'Read posted journals',
+      'Read reports',
+    ]);
+  });
+});
+
+describe('accountingCapabilities scope rules', () => {
+  it('lists no chart capability for a branch-only chart read', () => {
+    const holder = {
+      permissions: [],
+      tenantPermissions: [],
+      branchPermissions: { 'gl_account.view': ['b-1'] },
+    };
+    expect(accountingCapabilities(holder)).toEqual([]);
+  });
+});

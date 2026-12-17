@@ -78,7 +78,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Every data-listing UI (both workspaces; new lists especially) is server-paginated with state in
   the URL: page sizes come from `lib/api/paging.ts`'s `PAGE_SIZES`, and lists render
   `TablePaginationBar` (`components/data-display/table-pagination-bar.tsx`) plus, where the list
-  has filters, `ListToolbar`. Both route every client-side rewrite of a list's URL query params
+  has filters, `ListToolbar`. Keyset (cursor) lists render `CursorPaginationBar`
+  (`components/data-display/cursor-pagination-bar.tsx`) instead. Both route every client-side rewrite of a list's URL query params
   through `components/data-display/use-list-navigation.ts`'s `useListNavigation()` — never an
   ad-hoc `new URLSearchParams(...)` plus `router.push`. Never introduce an unpaginated list
   endpoint or view. One exception predates this pattern:
@@ -214,6 +215,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Adding to your own access (assigning yourself a role or branch, granting to or re-enabling a role
   you hold) also needs `user.assign_self` tenant-wide (platform #342): gate it with
   `ownAccessBlocked` and show the action disabled with its reason, and a new assign path does too.
+- Accounting (`/accounting`) is a route-level workspace inside the tenant context: the shell selects
+  its navigation from the pathname (`components/shell/workspace.ts`), `ApplicationContextModule`
+  stays organisation-derived, and `/accounting` is in both `proxy.ts`'s protected prefixes and
+  `auth/context-destination.ts`'s allowlist. Accounting reads follow
+  `docs/superpowers/specs/2026-12-16-accounting-api-contract.md` (dates `dd-MM-yyyy`, amounts decimal
+  strings, never `Number`: use `lib/accounting`).
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

@@ -173,7 +173,7 @@ palette paths, e.g. `sx={{ color: 'brand.onNavy' }}`. `theme/tokens.test.ts` (wi
 app/
 ├── (public)/login/page.tsx  # Split-screen login page (Better Auth Keycloak sign-in)
 ├── (authenticated)/          # Server-guarded routes: layout.tsx validates session + context
-│   ├── layout.tsx             # Authoritative auth guard for /admin, /profile, /platform-admin
+│   ├── layout.tsx             # Authoritative auth guard for /admin, /accounting, /profile, /platform-admin
 │   ├── admin/                 # Overview, Approval queue, Users & access, Branches, Roles &
 │   │                            # permissions, Settings, Business date, and Audit trail pages
 │   │   ├── layout.tsx           # Redirects a platform context to /platform-admin
@@ -197,6 +197,9 @@ app/
 │   │                              # filters), the Invite user wizard (new/), and the record
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
 │   │                              # access, Branch assignments and Audit tabs)
+│   ├── accounting/            # Accounting workspace (tenant contexts): overview today; each slice adds
+│   │                            # its pages. layout.tsx redirects a platform context and shows a
+│   │                            # forbidden state without an accounting view permission
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
@@ -277,6 +280,9 @@ modules/
 │                                # actions and components (modules/administration/approvals/);
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
+├── accounting/                # Accounting module: access check, capabilities summary and
+│                                # navigation (modules/accounting/); wire contract in
+│                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution
 │                                # contract, directory query, lifecycle rules, service, Server
 │                                # Actions, and components (modules/platform-administration/tenants/);
@@ -377,7 +383,12 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   select-organisation, because the context cookie is shared across tabs and may no longer match
   what this tab shows; that POST resets the branch, so closing the dialog at the branch step lands
   at All branches, or at the one branch it pinned. Choosing All branches always clears the branch.
-- The two-tile app switcher (`components/shell/app-switcher.tsx`) moves a platform member between
+- Accounting is a route-level workspace inside the tenant context, not a third context module: the
+  shell picks its navigation from the pathname (`components/shell/workspace.ts`), and the switcher's
+  Accounting tile (shown with any accounting view permission) just navigates to `/accounting`.
+  Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
+  (`components/data-display/`), with a bounded `trail` in the URL for Previous.
+- The app switcher (`components/shell/app-switcher.tsx`) moves a platform member between
   the Administration and Platform Administration workspaces. Multi-branch platform members land at
   All branches from the switcher; they pin a specific branch afterwards with the context button. A
   failed auto-pin (server error) also lands at All branches; one that fails because the context was

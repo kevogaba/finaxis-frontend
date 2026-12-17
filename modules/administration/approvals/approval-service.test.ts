@@ -3,6 +3,19 @@ import { BackendApiError } from '@/auth/backend-api';
 import { REQUESTED_ACCESS_CEILING } from './approval-copy';
 import { pendingCountSchema } from './approval-contract';
 
+// React's `cache` memoises only inside a request scope, which Flight sets through the dispatcher on
+// the react-server build; the default build passes calls straight through. The mock swaps in the
+// react-server build so the test runs the real memoisation against a scope it opens itself.
+vi.mock('react', async () => {
+  const { createRequire } = await import('node:module');
+  // The react-server build, loaded by its file: the package's exports map gates it behind a
+  // condition that vitest does not set.
+  const serverReact = createRequire(import.meta.url)(
+    '../../../node_modules/react/react.react-server.js',
+  ) as Record<string, unknown>;
+  return { ...serverReact, default: serverReact };
+});
+
 const { apiGet, listBranches, listRoleAssignments, listUserBranchAssignments, listUsers } =
   vi.hoisted(() => ({
     apiGet: vi.fn(),
@@ -41,6 +54,28 @@ const total = (totalItems: number) => ({
     hasPrevious: false,
   },
 });
+
+/** Runs `run` in a React request scope, as a server render does, so `cache` memoises within it. */
+async function inRequest<T>(run: () => Promise<T>): Promise<T> {
+  const react = await import('react');
+  const internals = (
+    react as unknown as {
+      __SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { A: unknown };
+    }
+  ).__SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+  const roots = new Map<unknown, unknown>();
+  internals.A = {
+    getCacheForType: (make: () => unknown) => {
+      if (!roots.has(make)) roots.set(make, make());
+      return roots.get(make);
+    },
+  };
+  try {
+    return await run();
+  } finally {
+    internals.A = null;
+  }
+}
 
 describe('approval service', () => {
   beforeEach(() => {
@@ -126,6 +161,19 @@ describe('approval service', () => {
       '/api/v1/tenant/approvals/pending-count',
       pendingCountSchema,
     );
+  });
+
+  // The bell renders in two shell slots, so one request reaches the count route twice unless the
+  // read is memoised for the request (React `cache`, as the user counts are).
+  it('reads the pending counts once per request, however many slots render it', async () => {
+    apiGet.mockResolvedValue({ branches: 2 });
+    await inRequest(async () => {
+      await service.readPendingCounts();
+      await service.readPendingCounts();
+    });
+    expect(apiGet).toHaveBeenCalledOnce();
+    await inRequest(() => service.readPendingCounts());
+    expect(apiGet).toHaveBeenCalledTimes(2);
   });
 
   it('rejects the pending counts with the read’s own error', async () => {

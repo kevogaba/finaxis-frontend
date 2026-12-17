@@ -2341,6 +2341,151 @@ function overviewBranchScopedScenario(): RunState {
   };
 }
 
+// Accounting slice 1. The fake's own IDs, outside every seed's range. Each set is what one
+// accounting role grants; each code's view pair (`auth/permission-views.ts`) is in the same set.
+// Every member also holds ACCOUNTING_BASELINE: `/auth/me` needs `iam.profile.read` and selecting
+// the organisation needs `auth.select_organisation`.
+export const ACCOUNTING_SETS = {
+  accountant: [
+    'gl_account.view',
+    'gl_account.create',
+    'gl_account.update',
+    'gl_account.submit',
+    'journal.view',
+    'journal.create_manual',
+    'journal.submit',
+  ],
+  approver: [
+    'gl_account.view',
+    'gl_account.approve',
+    'journal.view',
+    'journal.approve',
+    'fiscal_period.view',
+  ],
+  controller: [
+    'fiscal_period.view',
+    'fiscal_period.open',
+    'fiscal_period.close',
+    'fiscal_period.reopen',
+    'fiscal_period.lock',
+    'accounting_report.view',
+  ],
+} as const;
+
+export const ACCOUNTING_BASELINE: readonly string[] = [
+  'iam.profile.read',
+  'auth.select_organisation',
+];
+
+type AccountingRoleKey = keyof typeof ACCOUNTING_SETS;
+
+/** The members the `accounting` scenario adds to Greenfield. `allRoles` holds all three role
+ * grants; `noAccounting` holds the baseline alone. */
+const ACCOUNTING_MEMBER_SPECS = [
+  { key: 'accountant', displayName: 'Ama Accountant', roles: ['accountant'] },
+  { key: 'approver', displayName: 'Ola Approver', roles: ['approver'] },
+  { key: 'controller', displayName: 'Cora Controller', roles: ['controller'] },
+  {
+    key: 'allRoles',
+    displayName: 'Alex All Roles',
+    roles: ['accountant', 'approver', 'controller'],
+  },
+  { key: 'noAccounting', displayName: 'Nia No Accounting', roles: [] },
+] as const satisfies readonly {
+  key: string;
+  displayName: string;
+  roles: readonly AccountingRoleKey[];
+}[];
+
+type AccountingMemberKey = (typeof ACCOUNTING_MEMBER_SPECS)[number]['key'];
+
+const accountingUuid = (prefix: string, n: number): string =>
+  `${prefix}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+export const ACCOUNTING_SCENARIO_IDS = {
+  baselineRole: accountingUuid('d3000000', 1),
+  roles: {
+    accountant: accountingUuid('d3000000', 2),
+    approver: accountingUuid('d3000000', 3),
+    controller: accountingUuid('d3000000', 4),
+  } satisfies Record<AccountingRoleKey, string>,
+  members: Object.fromEntries(
+    ACCOUNTING_MEMBER_SPECS.map((spec, index) => [
+      spec.key,
+      {
+        user: accountingUuid('d1000000', index + 1),
+        membership: accountingUuid('d2000000', index + 1),
+      },
+    ]),
+  ) as Record<AccountingMemberKey, { user: string; membership: string }>,
+};
+
+function accountingTenant(): RunState {
+  const state = greenfieldTenant();
+  const baseline: FakeRole = {
+    ...role(
+      ACCOUNTING_SCENARIO_IDS.baselineRole,
+      IDS.greenfield,
+      'ACCOUNTING_BASELINE',
+      'Accounting baseline',
+      [...ACCOUNTING_BASELINE],
+    ),
+    systemRole: false,
+  };
+  const roleNames: Record<AccountingRoleKey, string> = {
+    accountant: 'Accountant',
+    approver: 'Approver',
+    controller: 'Financial controller',
+  };
+  state.roles.push(
+    baseline,
+    ...(Object.keys(ACCOUNTING_SETS) as AccountingRoleKey[]).map((key) => ({
+      ...role(
+        ACCOUNTING_SCENARIO_IDS.roles[key],
+        IDS.greenfield,
+        key.toUpperCase(),
+        roleNames[key],
+        [...ACCOUNTING_SETS[key]],
+      ),
+      systemRole: false,
+    })),
+  );
+
+  let grants = 0;
+  const grant = (userId: string, roleId: string): FakeRoleAssignment =>
+    tenantRoleAssignment(accountingUuid('d4000000', ++grants), IDS.greenfield, userId, roleId);
+
+  for (const spec of ACCOUNTING_MEMBER_SPECS) {
+    const ids = ACCOUNTING_SCENARIO_IDS.members[spec.key];
+    const username = `${spec.key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}.e2e`;
+    state.users.push({
+      id: ids.user,
+      username,
+      email: `${username}@greenfield.example`,
+      displayName: spec.displayName,
+      status: 'ACTIVE',
+      keycloakSubject: `e2e-${username}`,
+    });
+    state.memberships.push({
+      ...membership(ids.membership, IDS.greenfield, ids.user),
+      type: 'STAFF',
+    });
+    state.roleAssignments.push(grant(ids.user, ACCOUNTING_SCENARIO_IDS.baselineRole));
+    for (const roleKey of spec.roles) {
+      state.roleAssignments.push(grant(ids.user, ACCOUNTING_SCENARIO_IDS.roles[roleKey]));
+    }
+  }
+  return state;
+}
+
+/** The same tenant, acting as one of its members: `/auth/me` and the context are the actor's. */
+function accountingActingAs(member: AccountingMemberKey): () => RunState {
+  return () => ({
+    ...accountingTenant(),
+    actorUserId: ACCOUNTING_SCENARIO_IDS.members[member].user,
+  });
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -2780,6 +2925,14 @@ const BUILDERS = {
     });
     return state;
   },
+  // Accounting slice 1. The default actor (Jane) holds no accounting code; the `accounting-as-*`
+  // scenarios act as each member, so their `/auth/me` shows that member's own set.
+  accounting: accountingTenant,
+  'accounting-as-accountant': accountingActingAs('accountant'),
+  'accounting-as-approver': accountingActingAs('approver'),
+  'accounting-as-controller': accountingActingAs('controller'),
+  'accounting-as-all-roles': accountingActingAs('allRoles'),
+  'accounting-as-no-accounting': accountingActingAs('noAccounting'),
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

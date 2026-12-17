@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { PhoneViewport } from '@/test/phone-viewport';
@@ -9,12 +9,17 @@ import { AppShell } from './app-shell';
 
 // A stable router object: the real Next router is memoized, and the context dialog's load
 // effect depends on `[open, router]`, so a fresh object per render would re-run it every render.
-const { router } = vi.hoisted(() => ({
+const { router, pathname } = vi.hoisted(() => ({
   router: { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() },
+  pathname: { value: '/platform-admin' },
 }));
 vi.mock('next/navigation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/navigation')>();
-  return { ...actual, usePathname: () => '/platform-admin', useRouter: () => router };
+  return { ...actual, usePathname: () => pathname.value, useRouter: () => router };
+});
+
+beforeEach(() => {
+  pathname.value = '/platform-admin';
 });
 
 const USER: FinaxisUser = {
@@ -74,7 +79,7 @@ describe('AppShell', () => {
   });
 
   // BG-03: at All branches a branch-scoped branch.view isn't in `permissions`, but the branch list
-  // answers it, so the layout's server-computed `viewsBranches` shows Branches.
+  // answers it, so the layout's server-computed `heldAtAnyBranch` lists branch.view and shows Branches.
   it('shows Branches at All branches when the layout says branch.view is held at a branch', () => {
     const atAllBranches = { ...ADMINISTRATION, branch: null };
     const { unmount } = renderWithProviders(
@@ -96,13 +101,74 @@ describe('AppShell', () => {
         context={atAllBranches}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
-        viewsBranches
+        heldAtAnyBranch={['branch.view']}
       >
         <div />
       </AppShell>,
     );
     expect(screen.getAllByRole('link', { name: 'Branches' }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Users & access' })).not.toBeInTheDocument();
+  });
+
+  it('shows the Accounting navigation, and no Administration one, on an accounting path', () => {
+    pathname.value = '/accounting';
+    renderWithProviders(
+      <AppShell
+        user={USER}
+        context={ADMINISTRATION}
+        initialNavCollapsed={false}
+        platformOrganisationId="platform"
+        viewsAccounting
+      >
+        <div />
+      </AppShell>,
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Accounting' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/accounting');
+    expect(screen.queryByRole('navigation', { name: 'Administration' })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Current workspace: Accounting. Switch application' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the Administration navigation on an administration path, not Accounting', () => {
+    pathname.value = '/admin';
+    renderWithProviders(
+      <AppShell
+        user={USER}
+        context={ADMINISTRATION}
+        initialNavCollapsed={false}
+        platformOrganisationId="platform"
+        viewsAccounting
+      >
+        <div />
+      </AppShell>,
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Administration' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Accounting' })).not.toBeInTheDocument();
+  });
+
+  it('renders the accounting notifications slot on an accounting path', () => {
+    pathname.value = '/accounting';
+    renderWithProviders(
+      <AppShell
+        user={USER}
+        context={ADMINISTRATION}
+        initialNavCollapsed={false}
+        platformOrganisationId="platform"
+        notifications={{
+          administration: <span>Tenant node</span>,
+          accounting: <span>Accounting node</span>,
+        }}
+      >
+        <div />
+      </AppShell>,
+    );
+
+    expect(screen.getByText('Accounting node')).toBeInTheDocument();
+    expect(screen.queryByText('Tenant node')).not.toBeInTheDocument();
   });
 
   it('persists the collapse preference in a cookie', async () => {
