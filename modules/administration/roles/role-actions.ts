@@ -148,7 +148,7 @@ const grantInput = z.object({
 /** The platform's composition 400 (ADR 0030), told apart from the form's own `validation_failed`
  * by having reached the backend. */
 const COMPOSITION_GRANT =
-  'These permissions need their view permissions granted first. Refresh and try again.';
+  "The platform refused these permissions, most likely because their view permissions aren't granted yet. Refresh and try again.";
 const COMPOSITION_REMOVE = 'Another permission on this role needs this one. Remove that one first.';
 
 export async function grantPermissions(

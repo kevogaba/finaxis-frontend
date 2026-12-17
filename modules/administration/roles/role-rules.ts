@@ -43,6 +43,33 @@ export function canCreateRole(holder: PermissionHolder): boolean {
 
 export const HELD_ROLE =
   'You hold this role, so adding to it or re-enabling it needs a tenant administrator.';
+export const HELD_ROLE_UNKNOWN =
+  "We can't tell whether you hold this role, and adding to or re-enabling one you hold needs a tenant administrator.";
+
+export type HeldRole = 'held' | 'not-held' | 'unknown';
+
+/** Whether the caller holds a role, as the platform's own-access check counts it (#342, any scope).
+ * `/auth/me` lists ACTIVE roles only, so a DISABLED one needs the assignment read, which only a
+ * tenant-wide `role_assignment.view` answers for every scope; without it, or when it failed
+ * (`read` null), the answer is unknown and the platform decides. `read` is undefined when none
+ * was made. */
+export function heldRoleState(input: {
+  inProfile: boolean;
+  status: string;
+  tenantWideView: boolean;
+  read: boolean | null | undefined;
+}): HeldRole {
+  if (input.inProfile) return 'held';
+  if (input.status !== 'DISABLED') return 'not-held';
+  if (!input.tenantWideView || input.read === null || input.read === undefined) return 'unknown';
+  return input.read ? 'held' : 'not-held';
+}
+
+/** What the gate treats as held: unknown counts as held for a caller without `user.assign_self`,
+ * who would be refused if they do hold it, and as not held for one who holds it (never refused). */
+export function treatAsHeld(state: HeldRole, holder: PermissionHolder): boolean {
+  return state === 'held' || (state === 'unknown' && ownAccessBlocked(true, holder));
+}
 
 /** The one status toggle on offer — custom roles only, since a system role answers 409 (contract
  * §E.3). The role FSM (ADR 0035) deactivates only from ACTIVE and activates only from DISABLED;

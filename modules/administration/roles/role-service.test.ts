@@ -56,7 +56,7 @@ describe('role service', () => {
     await expect(service.countRolePermissions(ROLE)).resolves.toBeNull();
   });
 
-  it('answers whether a user holds a role with one size=1 ACTIVE read, false when unreadable', async () => {
+  it('answers whether a user holds a role with one size=1 ACTIVE read, null when unreadable', async () => {
     apiGet.mockResolvedValueOnce({ items: [{}], page: { totalItems: 1 } });
     await expect(service.holdsRole(ROLE, USER)).resolves.toBe(true);
     expect(apiGet).toHaveBeenLastCalledWith(
@@ -66,7 +66,8 @@ describe('role service', () => {
     apiGet.mockResolvedValueOnce({ items: [], page: { totalItems: 0 } });
     await expect(service.holdsRole(ROLE, USER)).resolves.toBe(false);
     apiGet.mockRejectedValueOnce(new Error('forbidden'));
-    await expect(service.holdsRole(ROLE, USER)).resolves.toBe(false);
+    // Not knowing is not "no".
+    await expect(service.holdsRole(ROLE, USER)).resolves.toBeNull();
   });
 
   it('reads the whole catalogue in one bounded, code-sorted read — or null', async () => {
@@ -93,5 +94,13 @@ describe('role service', () => {
       `/api/v1/tenant/roles/${ROLE}/permissions?page=0&size=100`,
       expect.anything(),
     );
+  });
+
+  it('answers null, not a partial set, when the grants do not fit one page', async () => {
+    apiGet.mockResolvedValueOnce({
+      items: [{ permissionCode: 'cob.start' }],
+      page: { hasNext: true },
+    });
+    await expect(service.listGrantedCodes(ROLE)).resolves.toBeNull();
   });
 });

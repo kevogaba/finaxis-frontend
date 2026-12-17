@@ -46,14 +46,16 @@ export async function countRolePermissions(roleId: string): Promise<number | nul
   }
 }
 
-// ponytail: one page of 100 holds every grant (the catalogue has 80 codes, contract §F).
+// ponytail: one page of 100 holds every grant (the catalogue has 88 codes, contract §F).
 const GRANT_CEILING = 100;
 
-/** Every code the role holds, for the grant drawer's "not yet granted" filter; null when
- * unreadable. */
+/** Every code the role holds, for the grant drawer's "not yet granted" filter and Remove's view
+ * guard; null when unreadable, and when a page doesn't hold them all: a partial set would offer a
+ * code already granted and let a view be removed from under a mutation. */
 export async function listGrantedCodes(roleId: string): Promise<ReadonlySet<string> | null> {
   try {
     const grants = await listRolePermissions(roleId, { page: 0, size: GRANT_CEILING });
+    if (grants.page.hasNext) return null;
     return new Set(grants.items.map((grant) => grant.permissionCode));
   } catch {
     return null;
@@ -99,10 +101,11 @@ export const countActiveRoleAssignments = cache(async (roleId: string): Promise<
 });
 
 /** Whether `userId` holds the role through an ACTIVE assignment at any scope, as the platform's
- * own-access check counts it (#342): one `size=1` read, which needs `role_assignment.view`. False
- * when unreadable. `/auth/me` lists ACTIVE roles only, so this is how a DISABLED one is known.
- * Cached: the record layout and its Permissions tab share it. */
-export const holdsRole = cache(async (roleId: string, userId: string): Promise<boolean> => {
+ * own-access check counts it (#342): one `size=1` read, which needs `role_assignment.view`
+ * tenant-wide to see every scope. null when unreadable: not knowing is not "no" (`heldRoleState`).
+ * `/auth/me` lists ACTIVE roles only, so this is how a DISABLED one is known. Cached: the record
+ * layout and its Permissions tab share it. */
+export const holdsRole = cache(async (roleId: string, userId: string): Promise<boolean | null> => {
   try {
     const page = await listRoleAssignments(
       { roleId, userId, status: 'ACTIVE' },
@@ -110,7 +113,7 @@ export const holdsRole = cache(async (roleId: string, userId: string): Promise<b
     );
     return page.page.totalItems > 0;
   } catch {
-    return false;
+    return null;
   }
 });
 

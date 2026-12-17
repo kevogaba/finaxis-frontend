@@ -19,6 +19,10 @@ import {
   canArchiveRole,
   canEditRole,
   HELD_ROLE,
+  HELD_ROLE_UNKNOWN,
+  heldRoleState,
+  type HeldRole,
+  treatAsHeld,
   roleStatusAction,
   roleTypeLabel,
 } from '@/modules/administration/roles/role-rules';
@@ -70,15 +74,25 @@ export default async function RoleRecordLayout({ children, params }: RoleRecordL
   // Whether you hold it, as the platform counts it (#342): `/auth/me` lists ACTIVE roles only, so
   // a DISABLED one takes the one read. The backend's id, not the URL's: UUID_PATTERN is
   // case-insensitive, and a mixed-case URL must still warn the holder (Ruling 12).
-  const heldByMe =
-    offered !== null &&
-    profile !== undefined &&
-    (profile.roles.some((held) => held.id === record.id) ||
-      (record.status === 'DISABLED' &&
-        can(holder, 'role_assignment.view') &&
-        (await holdsRole(record.id, profile.user_id))));
+  // An unreadable answer is not "no": the platform refuses a holder without `user.assign_self`.
+  const inProfile = profile?.roles.some((held) => held.id === record.id) ?? false;
+  const tenantWideView = canTenantWide(holder, 'role_assignment.view');
+  const held: HeldRole =
+    offered !== null && profile !== undefined
+      ? heldRoleState({
+          inProfile,
+          status: record.status,
+          tenantWideView,
+          read:
+            !inProfile && record.status === 'DISABLED' && tenantWideView
+              ? await holdsRole(record.id, profile.user_id)
+              : undefined,
+        })
+      : 'not-held';
+  const heldByMe = held === 'held';
+  const gateHeld = treatAsHeld(held, holder);
   // Offered to your codes but refused because you hold it: shown disabled with the reason.
-  const blocked = offered !== null && roleStatusAction(record, holder, heldByMe) === null;
+  const blocked = offered !== null && roleStatusAction(record, holder, gateHeld) === null;
   const editable = canEditRole(record, holder);
   const archivable = canArchiveRole(record, holder);
   // Archive is refused while an ACTIVE assignment remains. A branch-scoped role_assignment.view
@@ -109,7 +123,7 @@ export default async function RoleRecordLayout({ children, params }: RoleRecordL
               editHref={editable ? `${base}/edit` : undefined}
               action={offered}
               archive={archivable ? { roleCode: record.roleCode, activeAssignments } : undefined}
-              blocked={blocked ? HELD_ROLE : undefined}
+              blocked={blocked ? (held === 'unknown' ? HELD_ROLE_UNKNOWN : HELD_ROLE) : undefined}
               heldByMe={heldByMe}
               contextOrganisationId={resolved?.context.organization.id}
             />

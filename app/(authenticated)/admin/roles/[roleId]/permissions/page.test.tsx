@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
-import { HELD_ROLE } from '@/modules/administration/roles/role-rules';
+import { HELD_ROLE, HELD_ROLE_UNKNOWN } from '@/modules/administration/roles/role-rules';
 import { renderWithProviders } from '@/test/test-utils';
 
 const {
@@ -77,7 +77,7 @@ const page = <T,>(items: T[]) => ({
 interface Setup {
   permissions?: string[];
   profileRoles?: string[];
-  held?: boolean;
+  held?: boolean | null;
   status?: 'ACTIVE' | 'DISABLED';
 }
 
@@ -144,6 +144,16 @@ describe('RolePermissionsPage: a role you hold (#342)', () => {
 
     expect(holdsRole).toHaveBeenCalledWith(ROLE, ME);
     expect(screen.getByRole('button', { name: 'Grant permissions' })).toBeDisabled();
+  });
+
+  it('blocks Grant permissions on a DISABLED role when it cannot tell whether you hold it', async () => {
+    setup({ held: null, status: 'DISABLED' });
+
+    await show();
+
+    const grant = screen.getByRole('button', { name: 'Grant permissions' });
+    expect(grant).toBeDisabled();
+    expect(grant).toHaveAccessibleDescription(HELD_ROLE_UNKNOWN);
   });
 
   it('takes /auth/me as the answer for an ACTIVE role, with no extra read', async () => {
