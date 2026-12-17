@@ -3,7 +3,6 @@ import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
@@ -13,6 +12,7 @@ import { formatSignedAmount } from '@/lib/accounting/money';
 import { ACCOUNT_CLASSES, labelFor } from '@/modules/accounting/reference-data';
 import type { RollupNode } from '../report-contract';
 import { CAPTION_SR_ONLY } from './caption-sr-only';
+import { ScrollRegion } from './scroll-region';
 
 /** Two spacing units of indent per level below the first (R12). */
 function indentFor(depth: number): number {
@@ -46,11 +46,10 @@ export function RollupTable({
     items.flatMap((node) => (node.parentAccountId === null ? [] : [node.parentAccountId])),
   );
   return (
-    <TableContainer
-      tabIndex={0}
-      role="region"
-      aria-label="Account roll-up table"
-      sx={{ maxHeight: { md: 'calc(100dvh - 340px)' }, minHeight: 240 }}
+    <ScrollRegion
+      label="Account roll-up table"
+      maxHeight={{ md: 'calc(100dvh - 340px)' }}
+      minHeight={240}
     >
       <Table stickyHeader sx={{ minWidth: 720 }}>
         <Box component="caption" sx={CAPTION_SR_ONLY}>
@@ -120,6 +119,6 @@ export function RollupTable({
           })}
         </TableBody>
       </Table>
-    </TableContainer>
+    </ScrollRegion>
   );
 }

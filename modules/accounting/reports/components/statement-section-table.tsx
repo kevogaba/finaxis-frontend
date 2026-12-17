@@ -3,7 +3,6 @@ import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableFooter from '@mui/material/TableFooter';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
@@ -12,6 +11,7 @@ import { LinkPendingIndicator } from '@/components/navigation/link-pending-indic
 import NextLink from '@/components/navigation/next-link';
 import { formatAmount, formatDecimal } from '@/lib/accounting/money';
 import { CAPTION_SR_ONLY } from './caption-sr-only';
+import { ScrollRegion } from './scroll-region';
 
 export interface StatementSectionLine {
   accountId: string;
@@ -71,7 +71,7 @@ export function StatementSectionTable({
   ledgerHref,
 }: StatementSectionTableProps) {
   return (
-    <TableContainer tabIndex={0} role="region" aria-label={`${caption} table`}>
+    <ScrollRegion label={`${caption} table`}>
       <Table size="small" sx={{ minWidth: 360 }}>
         <Box component="caption" sx={CAPTION_SR_ONLY}>
           {caption}
@@ -147,6 +147,6 @@ export function StatementSectionTable({
           </TableRow>
         </TableFooter>
       </Table>
-    </TableContainer>
+    </ScrollRegion>
   );
 }

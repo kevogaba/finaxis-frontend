@@ -3,7 +3,6 @@ import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
 import TableFooter from '@mui/material/TableFooter';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
@@ -16,6 +15,7 @@ import { formatAmount, formatSignedAmount, signedSide } from '@/lib/accounting/m
 import { ACCOUNT_CLASSES, labelFor } from '@/modules/accounting/reference-data';
 import type { TrialBalance, TrialBalanceLine } from '../report-contract';
 import { CAPTION_SR_ONLY } from './caption-sr-only';
+import { ScrollRegion } from './scroll-region';
 
 /** A movement or closing side: blank when it is zero, so the non-zero side reads alone. */
 function sideCell(value: string, currency: string): string {
@@ -70,11 +70,10 @@ export function TrialBalanceTable({ report, ledgerHref }: TrialBalanceTableProps
   }
   const currency = report.functionalCurrencyCode;
   return (
-    <TableContainer
-      tabIndex={0}
-      role="region"
-      aria-label="Trial balance table"
-      sx={{ maxHeight: { md: 'calc(100dvh - 340px)' }, minHeight: 240 }}
+    <ScrollRegion
+      label="Trial balance table"
+      maxHeight={{ md: 'calc(100dvh - 340px)' }}
+      minHeight={240}
     >
       <Table stickyHeader sx={{ minWidth: 960 }}>
         <Box component="caption" sx={CAPTION_SR_ONLY}>
@@ -154,6 +153,6 @@ export function TrialBalanceTable({ report, ledgerHref }: TrialBalanceTableProps
           </TableRow>
         </TableFooter>
       </Table>
-    </TableContainer>
+    </ScrollRegion>
   );
 }

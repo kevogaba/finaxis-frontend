@@ -548,6 +548,38 @@ test.describe('reports: statements and roll-up', () => {
   });
 });
 
+test.describe('reports: scrolling tables as keyboard stops', () => {
+  test('a statement is no keyboard stop on a wide screen, where its sections do not overflow', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-controller-with-reads');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, `${BALANCE_SHEET}?as_of=2026-09-07`, BALANCE_SHEET_HEADING);
+
+    const assets = main(page).getByRole('region', { name: 'Assets table' });
+    await expect(assets).toBeVisible();
+    // The region settles once the browser has measured it: no tab stop for a table that fits.
+    await expect(assets).not.toHaveAttribute('tabindex');
+    await expect(main(page).getByRole('region', { name: 'Liabilities table' })).not.toHaveAttribute(
+      'tabindex',
+    );
+  });
+
+  test('the trial balance is a keyboard stop at 375 px, where its table overflows', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-controller');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await open(page, TRIAL_URL, TRIAL_HEADING);
+
+    const region = main(page).getByRole('region', { name: 'Trial balance table' });
+    await expect(region).toHaveAttribute('tabindex', '0');
+    expect(await region.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  });
+});
+
 test.describe('reports: account balance', () => {
   test('the 1000-1.2 record shows its balance as of 7 September 2026 and Open ledger; a header account shows no balance card', async ({
     context,
