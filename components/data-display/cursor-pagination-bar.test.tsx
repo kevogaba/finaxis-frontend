@@ -102,4 +102,17 @@ describe('CursorPaginationBar', () => {
     expect(query.has('cursor')).toBe(false);
     expect(query.has('trail')).toBe(false);
   });
+
+  it('treats a refused URL cursor as the first page: Previous is off and Next starts a clean trail', async () => {
+    const user = userEvent.setup();
+    search.value = 'cursor=bogus&trail=%5B%22%22%5D&entityType=USER';
+    renderWithProviders(<CursorPaginationBar nextCursor="c1" shown={10} restart />);
+
+    expect(screen.getByRole('button', { name: /previous page/i })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /next page/i }));
+    const query = pushedQuery();
+    expect(query.get('cursor')).toBe('c1');
+    expect(query.get('trail')).toBe('[""]');
+    expect(query.get('entityType')).toBe('USER');
+  });
 });

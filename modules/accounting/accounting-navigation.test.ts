@@ -1,15 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { visibleNavigationItems } from '@/components/shell/workspace-navigation';
+import { permissionScopes } from '@/test/permission-scopes';
+import { permissionHolder } from '@/auth/permissions';
 import { accountingNavigationItems } from './accounting-navigation';
 
+function holder(codes: string[], branchOnly: string[] = []) {
+  return permissionHolder({
+    permissions: codes,
+    permission_scopes: permissionScopes(codes, branchOnly),
+  });
+}
+
 describe('accountingNavigationItems', () => {
-  it('holds exactly the slice-1 Overview item, with no requiresAny', () => {
-    expect(accountingNavigationItems).toHaveLength(1);
+  it('holds Overview, then the chart of accounts', () => {
+    expect(accountingNavigationItems.map((item) => item.label)).toEqual([
+      'Overview',
+      'Chart of accounts',
+    ]);
     const [overview] = accountingNavigationItems;
-    expect(overview).toBeDefined();
     expect(overview?.href).toBe('/accounting');
-    expect(overview?.label).toBe('Overview');
     expect(overview?.requiresAny).toBeUndefined();
+  });
+
+  it('gates the chart on gl_account.view, checked tenant-wide', () => {
+    const chart = accountingNavigationItems.find((item) => item.href === '/accounting/accounts');
+    expect(chart).toMatchObject({
+      label: 'Chart of accounts',
+      requiresAny: ['gl_account.view'],
+      tenantWide: true,
+    });
   });
 
   it('keeps every item href under /accounting', () => {
@@ -23,6 +42,23 @@ describe('accountingNavigationItems', () => {
       visibleNavigationItems(accountingNavigationItems, { permissions: [] }).map(
         (item) => item.label,
       ),
+    ).toEqual(['Overview']);
+  });
+
+  it('shows the chart to a tenant-wide gl_account.view holder', () => {
+    expect(
+      visibleNavigationItems(accountingNavigationItems, holder(['gl_account.view'])).map(
+        (item) => item.label,
+      ),
+    ).toEqual(['Overview', 'Chart of accounts']);
+  });
+
+  it('hides the chart from a branch-only gl_account.view holder (BG-33)', () => {
+    expect(
+      visibleNavigationItems(
+        accountingNavigationItems,
+        holder(['gl_account.view'], ['gl_account.view']),
+      ).map((item) => item.label),
     ).toEqual(['Overview']);
   });
 });

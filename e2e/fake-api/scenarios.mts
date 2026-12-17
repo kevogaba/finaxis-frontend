@@ -2358,6 +2358,8 @@ export const ACCOUNTING_SETS = {
   approver: [
     'gl_account.view',
     'gl_account.approve',
+    'gl_account.deactivate',
+    'accounting_draft.cancel',
     'journal.view',
     'journal.approve',
     'fiscal_period.view',

@@ -18,6 +18,8 @@ interface CursorPaginationBarProps {
   shown: number;
   /** Size used when the URL has no `size` (the list's own default). */
   defaultSize?: number;
+  /** The page refused the URL's cursor and rendered the first page: treat the URL as page one. */
+  restart?: boolean;
 }
 
 /** Keyset (cursor) equivalent of `TablePaginationBar`: writes `size`, `cursor` and `trail` to the URL. */
@@ -25,8 +27,10 @@ export function CursorPaginationBar({
   nextCursor,
   shown,
   defaultSize = PAGE_SIZES[0],
+  restart = false,
 }: CursorPaginationBarProps) {
-  const { size, cursor } = parseCursorPaging(useSearchParams(), defaultSize);
+  const { size, cursor: urlCursor } = parseCursorPaging(useSearchParams(), defaultSize);
+  const cursor = restart ? null : urlCursor;
   const pending = useListNavigationPending();
   const { next, previous, setSize } = useCursorNavigation();
 
@@ -73,7 +77,7 @@ export function CursorPaginationBar({
         variant="outlined"
         disabled={pending || nextCursor === null}
         onClick={() => {
-          if (nextCursor !== null) next(nextCursor);
+          if (nextCursor !== null) next(nextCursor, restart);
         }}
       >
         Next page
