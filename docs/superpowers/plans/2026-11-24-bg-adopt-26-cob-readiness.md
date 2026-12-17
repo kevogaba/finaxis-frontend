@@ -12,7 +12,8 @@ checks" is now **seven**:
 - **New `next_business_date_period_open`** (BLOCKING, #363): for a tenant with a fiscal calendar it
   fails unless an `OPEN` fiscal period covers the day after the business date (the detail says
   missing, not yet opened or closed). A tenant with no fiscal year passes with a detail saying the
-  calendar is not in use. **It carries no `count`**, like the lifecycle checks.
+  calendar is not in use. (Narrowed by platform #437: it passes only with no approved GL account
+  either; see `docs/backend-gaps.md` item 18.) **It carries no `count`**, like the lifecycle checks.
 - **`reconciliation_breaks` widened** (#362): counts a control account when its latest run in any
   scope (tenant or one branch) is a `BREAK`, once per account. `manual_journals_draft` is unchanged.
 - The response shape, `ready` rule (no BLOCKING `FAIL`) and `cob/start` ignoring readiness are

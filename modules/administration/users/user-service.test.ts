@@ -172,7 +172,7 @@ describe('user service', () => {
     it('logs one line per call counting the failed reads, by status, never their text', async () => {
       const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       apiGet
-        .mockRejectedValueOnce(new BackendApiError(429, { code: 'rate_limited' }))
+        .mockRejectedValueOnce(new BackendApiError(429, { code: 'rate_limit_exceeded' }))
         .mockResolvedValueOnce(membershipWith('IN_PROGRESS'))
         .mockRejectedValueOnce(new Error('socket hang up: user.3@greenfield.example'));
       const rows = [1, 2, 3].map((n) => row(n, 'PROVISIONING_IDP'));
