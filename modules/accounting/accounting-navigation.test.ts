@@ -13,7 +13,7 @@ function holder(codes: string[], branchOnly: string[] = []) {
 
 describe('accountingNavigationItems', () => {
   it('holds Overview, then the chart of accounts', () => {
-    expect(accountingNavigationItems.map((item) => item.label)).toEqual([
+    expect(accountingNavigationItems.map((item) => item.label).slice(0, 2)).toEqual([
       'Overview',
       'Chart of accounts',
     ]);
@@ -27,6 +27,20 @@ describe('accountingNavigationItems', () => {
     expect(chart).toMatchObject({
       label: 'Chart of accounts',
       requiresAny: ['gl_account.view'],
+      tenantWide: true,
+    });
+  });
+
+  it('places Fiscal calendar after Chart of accounts, requiring fiscal_period.view tenant-wide', () => {
+    expect(accountingNavigationItems.map((item) => item.label)).toEqual([
+      'Overview',
+      'Chart of accounts',
+      'Fiscal calendar',
+    ]);
+    const fiscal = accountingNavigationItems.find((item) => item.href === '/accounting/fiscal');
+    expect(fiscal).toMatchObject({
+      label: 'Fiscal calendar',
+      requiresAny: ['fiscal_period.view'],
       tenantWide: true,
     });
   });
@@ -51,6 +65,14 @@ describe('accountingNavigationItems', () => {
         (item) => item.label,
       ),
     ).toEqual(['Overview', 'Chart of accounts']);
+  });
+
+  it('shows the fiscal calendar to a tenant-wide fiscal_period.view holder', () => {
+    expect(
+      visibleNavigationItems(accountingNavigationItems, holder(['fiscal_period.view'])).map(
+        (item) => item.label,
+      ),
+    ).toEqual(['Overview', 'Fiscal calendar']);
   });
 
   it('hides the chart from a branch-only gl_account.view holder (BG-33)', () => {

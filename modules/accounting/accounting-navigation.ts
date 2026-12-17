@@ -1,4 +1,5 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
@@ -15,6 +16,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Chart of accounts',
     icon: ListAltOutlined,
     requiresAny: ['gl_account.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/fiscal',
+    label: 'Fiscal calendar',
+    icon: CalendarMonthOutlined,
+    requiresAny: ['fiscal_period.view'],
     tenantWide: true,
   },
 ];

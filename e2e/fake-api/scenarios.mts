@@ -2488,6 +2488,33 @@ function accountingActingAs(member: AccountingMemberKey): () => RunState {
   });
 }
 
+/**
+ * Slice 3: the same tenant as `accountingActingAs`, with the maker-checker switch for period close
+ * stored as `"true"` and `settings.view` on the baseline role, so `/auth/me` and the switch read
+ * both see it. The switch is on only for these two scenarios.
+ */
+function closeApprovalActingAs(member: AccountingMemberKey): () => RunState {
+  return () => {
+    const state = accountingActingAs(member)();
+    state.tenantSettings = [
+      ...state.tenantSettings.filter((row) => row.key !== 'require_maker_checker_for_period_close'),
+      {
+        organisationId: IDS.greenfield,
+        key: 'require_maker_checker_for_period_close',
+        value: 'true',
+        valueType: 'BOOLEAN',
+        sensitive: false,
+      },
+    ];
+    state.roles = state.roles.map((candidate) =>
+      candidate.id === ACCOUNTING_SCENARIO_IDS.baselineRole
+        ? { ...candidate, permissions: [...candidate.permissions, 'settings.view'] }
+        : candidate,
+    );
+    return state;
+  };
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -2935,6 +2962,10 @@ const BUILDERS = {
   'accounting-as-controller': accountingActingAs('controller'),
   'accounting-as-all-roles': accountingActingAs('allRoles'),
   'accounting-as-no-accounting': accountingActingAs('noAccounting'),
+  // Slice 3. The maker-checker switch for period close is on; the controller requested the August
+  // close, so only the all-roles member can approve it.
+  'accounting-close-approval-as-controller': closeApprovalActingAs('controller'),
+  'accounting-close-approval-as-all-roles': closeApprovalActingAs('allRoles'),
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

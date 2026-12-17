@@ -3,6 +3,12 @@ import type { PageMetadata } from './wire';
 /** Rows-per-page options for every list (spec §6.2). Any other `size` falls back to the default. */
 export const PAGE_SIZES = [10, 20, 30, 40, 50] as const;
 
+/**
+ * The largest `page` the backend accepts: it parses the query parameter as a Java `int` and answers
+ * a 400 to anything larger, so a bigger page is sent as the first page instead of failing the list.
+ */
+const MAX_PAGE = 2_147_483_647;
+
 export function parsePaging(
   params: URLSearchParams,
   defaultSize: number,
@@ -10,7 +16,7 @@ export function parsePaging(
   const page = Number(params.get('page') ?? '0');
   const size = Number(params.get('size') ?? String(defaultSize));
   return {
-    page: Number.isInteger(page) && page >= 0 ? page : 0,
+    page: Number.isInteger(page) && page >= 0 && page <= MAX_PAGE ? page : 0,
     size: (PAGE_SIZES as readonly number[]).includes(size) ? size : defaultSize,
   };
 }

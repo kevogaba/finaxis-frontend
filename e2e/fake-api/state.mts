@@ -218,6 +218,54 @@ export interface FakeGlAccount {
   updatedAt: string;
 }
 
+/** A fiscal year (contract C.3). Dates are ISO `yyyy-MM-dd` here; the wire is `dd-MM-yyyy`. */
+export interface FakeFiscalYear {
+  id: string;
+  code: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+}
+
+/** A fiscal period (contract C.3). `lastClosedBy` is fake-only: the person who last closed it. */
+export interface FakeFiscalPeriod {
+  id: string;
+  fiscalYearId: string;
+  number: number;
+  name: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  lastClosedBy?: string;
+}
+
+/** A close request (contract C.3). Datetimes are kept as the instant text the wire carries. */
+export interface FakeCloseRequest {
+  id: string;
+  fiscalPeriodId: string;
+  status: string;
+  closeBeforePeriodEnd: boolean;
+  requestReason: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
+/** The close evidence of a period's latest close (contract C.3). Dates are ISO. */
+export interface FakeCloseEvidence {
+  periodStart: string;
+  periodEnd: string;
+  businessDate: string;
+  debitTotal: string;
+  creditTotal: string;
+  accountsMoved: number;
+  periodEndOverridden: boolean;
+  accountsRevalued: number;
+}
+
 export interface FakeTenantSetting {
   organisationId: string;
   key: string;
@@ -255,6 +303,13 @@ export interface RunState {
   /** The chart of accounts. Absent until its first route call seeds it (routes/gl-accounts.mts), so
    * each run gets its own 60-account chart without touching the scenario builders. */
   glAccounts?: FakeGlAccount[];
+  /** The fiscal calendar (routes/fiscal-calendar.mts). Each is absent until its first route call
+   * seeds it, so each run gets its own calendar without touching the scenario builders. */
+  fiscalYears?: FakeFiscalYear[];
+  fiscalPeriods?: FakeFiscalPeriod[];
+  closeRequests?: FakeCloseRequest[];
+  /** Keyed by period id; a period with no entry was never closed (`204`). */
+  closeEvidence?: Map<string, FakeCloseEvidence>;
 }
 
 const runs = new Map<string, RunState>();

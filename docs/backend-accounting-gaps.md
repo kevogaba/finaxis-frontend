@@ -145,3 +145,21 @@ ledger's is, and make the keyset cursors share one envelope and one error status
   draft or approved an account, so it shows Edit, Approve and Deactivate and names the refusal
   (`gl_account_not_the_maker`, `gl_account_self_approval`) from the response. Ask: expose `created_by` and
   `approved_by` on the account.
+
+## Slice 3 notes (fiscal calendar and period close)
+
+- **AG-10: a fiscal period carries no closer, reopener or locker.** The rule that the person who closed a
+  period cannot reopen it (and the same for lock) is known to the UI only from the refusal, so Reopen and
+  Lock are shown enabled and the named refusal appears in the dialog. Ask: `closed_by` on
+  `FiscalPeriodResponse`.
+- **AG-11: close requests name people by user id only.** No user read is open to every `fiscal_period.view`
+  holder, so the UI shows "You" or "Another member" with a short id. Ask: `requested_by_name` and
+  `decided_by_name`, or actor references.
+- **AG-12: the `201` of a close request sets `Location` to `/fiscal-period-close-requests/{id}`, which has no
+  `GET` route**, although the service has a `get`. Ask: expose it, so a request can be opened by id.
+- **AG-13: a missing fiscal year answers `accounting.fiscal_period_not_found`, and `GET /fiscal-years` has no
+  `code` or status filter.** The years list therefore has no filters; the year's periods list does filter by
+  status. Ask: a year-specific not-found code and a `code` filter.
+- **AG-3 (extended): a pending close request is reachable only per period.** The Accounting approvals area
+  (slice 4) cannot list close requests tenant-wide without walking periods, so it links to the period record
+  instead.
