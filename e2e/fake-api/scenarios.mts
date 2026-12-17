@@ -2362,6 +2362,7 @@ export const ACCOUNTING_SETS = {
     'accounting_draft.cancel',
     'journal.view',
     'journal.approve',
+    'journal.reverse',
     'fiscal_period.view',
   ],
   controller: [
@@ -2563,6 +2564,20 @@ function accountingApproverWithReads(): RunState {
           ...candidate,
           permissions: [...candidate.permissions, 'branch.view', 'business_date.view'],
         }
+      : candidate,
+  );
+  return state;
+}
+
+/**
+ * Slice 5 (R18): the approver with the reads above and `journal.post_prior_period` on the baseline
+ * role, so a reversal may be dated before today (the break-glass the platform checks tenant-wide).
+ */
+function accountingApproverWithPriorPeriod(): RunState {
+  const state = accountingApproverWithReads();
+  state.roles = state.roles.map((candidate) =>
+    candidate.id === ACCOUNTING_SCENARIO_IDS.baselineRole
+      ? { ...candidate, permissions: [...candidate.permissions, 'journal.post_prior_period'] }
       : candidate,
   );
   return state;
@@ -3055,6 +3070,8 @@ const BUILDERS = {
   'accounting-at-head-office-as-all-roles': accountingAtHeadOffice('allRoles'),
   'accounting-branch-journal-viewer': branchJournalViewer,
   'accounting-as-approver-with-reads': accountingApproverWithReads,
+  // Slice 5 (R18). The approver with the prior-period break-glass for a backdated reversal.
+  'accounting-as-approver-with-prior-period': accountingApproverWithPriorPeriod,
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

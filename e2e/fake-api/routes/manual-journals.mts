@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   requireAuthority,
   requireContext,
@@ -12,6 +11,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS, IDS } from '../scenarios.mts';
+import { journalEntrySeedId, recordManualPosting, seedLedgerIfAbsent } from '../ledger.mts';
 import type {
   FakeManualJournal,
   FakeManualJournalLine,
@@ -102,8 +102,8 @@ const pad12 = (n: number): string => String(n).padStart(12, '0');
 /** The id of the seeded manual journal `n` (1 to 45). */
 export const manualJournalSeedId = (n: number): string => `e8000000-0000-4000-8000-${pad12(n)}`;
 
-/** The id of the posted journal's entry, for seeded journal `n` (1 to 30). */
-export const journalEntrySeedId = (n: number): string => `e9000000-0000-4000-8000-${pad12(n)}`;
+/** The id of the posted journal's entry, for seeded journal `n` (1 to 30); see ledger.mts. */
+export { journalEntrySeedId } from '../ledger.mts';
 
 // --- Decimals and dates (BigInt, never a float) -----------------------------------------------
 
@@ -198,7 +198,7 @@ function seedLedger(): { journals: FakeManualJournal[]; revisions: FakeManualJou
     amount: atStorageScale(amount),
     currencyCode: 'KES',
     narrative: null,
-    functionalPerUnitRate: '1',
+    functionalPerUnitRate: '1.0000000000',
     functionalAmount: atStorageScale(amount),
   });
   const usd = (
@@ -447,6 +447,12 @@ function seedIfAbsent(state: RunState): void {
   state.manualJournalRevisions = seeded.revisions;
   state.manualJournalSequence = 0;
   state.journalEntrySequence = 1000 + SEEDED_ENTRIES;
+  seedLedgerIfAbsent(state, seeded.journals);
+}
+
+/** Seeds the run's manual journals and posted ledger (routes/journals.mts calls it on every route). */
+export function ensureManualJournalsSeeded(state: RunState): void {
+  seedIfAbsent(state);
 }
 
 const journalsOf = (state: RunState): FakeManualJournal[] => {
@@ -789,7 +795,11 @@ function lineOf(access: AccessContext, input: LineInput, final: boolean): FakeMa
     if (input.functional !== null && compareDec(decOf(input.functional), amount) !== 0) {
       throw functionalMismatch();
     }
-    return { ...base, functionalPerUnitRate: '1', functionalAmount: atStorageScale(input.amount) };
+    return {
+      ...base,
+      functionalPerUnitRate: '1.0000000000',
+      functionalAmount: atStorageScale(input.amount),
+    };
   }
 
   if ((input.rate === null) !== (input.functional === null)) throw rateRequired();
@@ -1027,19 +1037,17 @@ function approveJournal(
   requireConverted(journal.lines);
   requireBalanced(journal.lines);
 
-  const entry = (state.journalEntrySequence ?? 1000 + SEEDED_ENTRIES) + 1;
-  state.journalEntrySequence = entry;
-  const entryId = randomUUID();
   journal.transactionDate ??= today;
   journal.valueDate ??= today;
   journal.postingDate = posting;
+  const { id: entryId, entryNumber } = recordManualPosting(state, journal, actor, today);
   journal.journalEntryId = entryId;
-  journal.entryNumber = String(entry);
+  journal.entryNumber = entryNumber;
   bump(journal, 'POSTED', journal.statusReason);
   return {
     manual_journal: journalWire(journal),
     journal_entry_id: entryId,
-    entry_number: String(entry),
+    entry_number: entryNumber,
     business_date: wireOfIso(today),
     line_count: journal.lines.length,
   };

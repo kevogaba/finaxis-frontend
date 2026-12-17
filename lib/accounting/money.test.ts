@@ -7,6 +7,7 @@ import {
   formatAmount,
   fractionDigitsOf,
   trimToMinorUnit,
+  trimTrailingZeros,
   isBalanced,
   isPositiveAmount,
   subtractAmounts,
@@ -138,6 +139,15 @@ describe('currencyFractionDigits', () => {
     expect(currencyFractionDigits('KES')).toBe(2);
     expect(currencyFractionDigits('USD')).toBe(2);
     expect(currencyFractionDigits('UGX')).toBe(0);
+  });
+});
+
+describe('trimTrailingZeros', () => {
+  it('drops zeros after the point and the point itself, never a whole digit', () => {
+    expect(trimTrailingZeros('129.5000000000')).toBe('129.5');
+    expect(trimTrailingZeros('1.0000000000')).toBe('1');
+    expect(trimTrailingZeros('100')).toBe('100');
+    expect(trimTrailingZeros('0.000100')).toBe('0.0001');
   });
 });
 

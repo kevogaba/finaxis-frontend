@@ -284,7 +284,7 @@ test.describe('manual journals: the record', () => {
     await expect(mainText(page, 'Accrue rent', { exact: true }).first()).toBeVisible();
   });
 
-  test('USD deposit received shows the rate 129.5000000000 and the functional amount KES 129,500.00', async ({
+  test('USD deposit received shows the rate 129.5 and the functional amount KES 129,500.00', async ({
     context,
     page,
   }, testInfo) => {
@@ -292,7 +292,7 @@ test.describe('manual journals: the record', () => {
     await enter(page, journalPath(36), 'USD deposit received');
 
     const lines = page.getByRole('main').getByRole('table', { name: 'Journal lines', exact: true });
-    await expect(lines.getByRole('cell', { name: '129.5000000000', exact: true })).toBeVisible();
+    await expect(lines.getByRole('cell', { name: '129.5', exact: true })).toBeVisible();
     await expect(lines.getByRole('cell', { name: /129,500\.00/ }).first()).toBeVisible();
   });
 

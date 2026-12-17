@@ -79,6 +79,17 @@ describe('accountingCapabilities', () => {
 });
 
 describe('accountingCapabilities scope rules', () => {
+  it('gives no Approve journals entry to a branch-only journal.approve grant (R2)', () => {
+    const holder = {
+      permissions: [],
+      tenantPermissions: [],
+      branchPermissions: { 'journal.approve': ['b-1'] },
+    };
+    expect(accountingCapabilities(holder).map((capability) => capability.label)).not.toContain(
+      'Approve journals',
+    );
+  });
+
   it('lists no chart capability for a branch-only chart read', () => {
     const holder = {
       permissions: [],

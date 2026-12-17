@@ -203,7 +203,10 @@ app/
 │   │                            # with close requests and evidence, create year, add period),
 │   │                            # manual journals (manual-journals/: keyset list, record with
 │   │                            # revisions, create and edit-draft wizard) and the approvals area
-│   │                            # (approvals/); each slice adds its pages. layout.tsx redirects a platform context
+│   │                            # (approvals/), and posted journals: the keyset search inside a required
+│   │                            # date window (journals/), the entry-number jump (journals/find/) and the
+│   │                            # record with its lines, lineage and Reverse ([journalId]/); each slice
+│   │                            # adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
@@ -286,8 +289,9 @@ modules/
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
 ├── accounting/                # Accounting module: access check, capabilities summary,
-│                                # navigation, the chart of accounts (chart/) and the fiscal calendar
-│                                # (fiscal/): contract, service, rules, actions, components, with the
+│                                # navigation, the chart of accounts (chart/), the fiscal calendar
+│                                # (fiscal/) and posted journals (posted-journals/: contract, query,
+│                                # service, rules, the reversal's Server Action, components), with the
 │                                # shared reference data
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
@@ -336,7 +340,9 @@ proxy.ts                        # Optimistic cookie-presence redirect (not a tru
 test/                           # Vitest setup, renderWithProviders, ownStyle (an element's own CSS)
 e2e/
 ├── fake-api/                   # Standalone fake backend (plain Node, `.mts`; `routes/` handlers,
-│                                # `scenarios.mts` seed data, `state.mts` run state,
+│                                # `scenarios.mts` seed data, `state.mts` run state, `ledger.mts` the
+│                                # run's posted ledger (the seeded entries, the manual approvals' and
+│                                # the reversals' postings, the lineage wire),
 │                                # `idempotency.mts`'s `sendIdempotent` (Idempotency-Key replay/
 │                                # reuse), `audit-log.mts`'s `recordAuditEvent`)
 ├── support/                     # Shared spec helpers (`auth.ts`, `admin.ts`, `fake-api.ts`)

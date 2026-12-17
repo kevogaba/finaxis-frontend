@@ -162,6 +162,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   named exception: a picker's option set and a name lookup, not a data-listing directory — no licence
   for an unbounded list (plan `docs/superpowers/plans/2026-12-16-accounting-04-manual-journals.md`,
   R6; AG-8).
+  The posted-journal search's Branch filter (`modules/accounting/posted-journals/posted-service.ts`'s
+  `postedBranchOptions`: for a reader holding `journal.view` tenant-wide, the branch index
+  (`getBranchIndex`, at most 500 branches by name) with the profile's branches; for a branch-scoped
+  reader, only the ACTIVE branches its `journal.view` grants name) is a twelfth, named exception: a
+  filter's option set, not a data-listing directory — no licence for an unbounded list (plan
+  `docs/superpowers/plans/2026-12-16-accounting-05-posted-journals.md`, R12).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -232,7 +238,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   checked tenant-wide by the platform on every route (unlike the posted-journal and report reads,
   which are target-aware): gate them with `canTenantWide` / `canAllTenantWide`, not
   `holdsAccountingCode`, and approve a journal that names a branch only from a session selected on
-  that branch.
+  that branch. Posted journals (`/accounting/journals`) are read target-aware (`canAnywhere` on
+  `journal.view`; a branch-scoped reader names one of its branches, and institution-level journals
+  are tenant-wide only), but every journal mutation, the reversal included, is checked tenant-wide:
+  gate Reverse with `canAllTenantWide(withViews(['journal.reverse']))`, and reverse a journal that
+  names a branch only from a session selected on that branch. `holdsAccountingCode` treats only
+  `journal.view` and `accounting_report.view` as target-aware.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

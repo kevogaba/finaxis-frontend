@@ -74,6 +74,20 @@ export const POSTING_SIDES: ReferenceTable = [
   { value: 'CREDIT', label: 'Credit' },
 ];
 
+/** `JournalEntryType`, `domain/LedgerModel.kt` (contract E.4). */
+export const JOURNAL_ENTRY_TYPES: ReferenceTable = [
+  { value: 'STANDARD', label: 'Standard' },
+  { value: 'MANUAL', label: 'Manual' },
+  { value: 'REVERSAL', label: 'Reversal' },
+  { value: 'REVALUATION', label: 'FX revaluation' },
+];
+
+/** `PostingRequestStatus`, `domain/LedgerModel.kt` (contract E.4). */
+export const POSTING_REQUEST_STATUSES: ReferenceTable = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'POSTED', label: 'Posted' },
+];
+
 /** The label for a value in its table, or `Unknown (VALUE)` for one the table does not hold. */
 export function labelFor(table: ReferenceTable, value: string): string {
   return table.find((entry) => entry.value === value)?.label ?? `Unknown (${value})`;
@@ -156,4 +170,14 @@ const MANUAL_JOURNAL_TONES: Readonly<Record<string, StatusTone>> = {
 /** The chip tone of a manual journal status; an unknown status is neutral. */
 export function manualJournalTone(status: string): StatusTone {
   return MANUAL_JOURNAL_TONES[status] ?? 'default';
+}
+
+const JOURNAL_ENTRY_TYPE_TONES: Readonly<Record<string, StatusTone>> = {
+  MANUAL: 'info',
+  REVERSAL: 'warning',
+};
+
+/** The chip tone of a journal entry type; a manual entry is info, a reversal warning, the rest neutral. */
+export function journalEntryTypeTone(type: string): StatusTone {
+  return JOURNAL_ENTRY_TYPE_TONES[type] ?? 'default';
 }

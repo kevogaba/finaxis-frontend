@@ -151,6 +151,14 @@ Journal and report reads take an optional `branch_id`; the platform decides visi
 caller's grants (no coarse gate). The UI never shows an institution-wide total to a branch-scoped
 viewer: it names the scope (existing `SCOPED_BRANCHES_NOTE` kin).
 
+**Dated note (2026-12-17, slice 5).** Posted-journal reads are target-aware: a search without
+`branch_id` needs `journal.view` tenant-wide, with it at that branch; a single journal, its lineage and
+the by-number read follow the reader's branch visibility. The reversal is tenant-wide, not
+target-aware: `journal.reverse` at the route and tenant-wide in the service, so a branch-scoped grant
+never reverses. The session rule for a branch-posted journal is the original's branch: it is reversed
+only from a session selected on that branch (`accounting.reversal_branch_mismatch`, 403). Gaps:
+AG-18 to AG-21 in `docs/backend-accounting-gaps.md`.
+
 ### Errors
 
 Accounting error codes (`accounting.*`, for example `posting_date_in_future`,

@@ -102,6 +102,12 @@ export function trimToMinorUnit(value: string, currencyCode: string): string {
   return trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;
 }
 
+/** Drops every trailing fraction zero (`129.5000000000` is `129.5`, `1.0000000000` is `1`). Value-preserving. */
+export function trimTrailingZeros(value: string): string {
+  if (!value.includes('.')) return value;
+  return value.replace(/0+$/, '').replace(/\.$/, '');
+}
+
 /** True when the amount is strictly greater than zero. */
 export function isPositiveAmount(value: string): boolean {
   return compareAmounts(value, '0') === 1;

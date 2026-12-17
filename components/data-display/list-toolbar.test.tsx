@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import { ListToolbar } from './list-toolbar';
+import { ListNavigationProvider } from './list-navigation-context';
 import { TablePaginationBar } from './table-pagination-bar';
 
 // The real Next.js router is memoized; a fresh object per render breaks tests that assert on
@@ -94,6 +95,35 @@ describe('ListToolbar', () => {
     await user.click(screen.getByRole('option', { name: 'Branch' }));
 
     expect(push).toHaveBeenCalledWith('/admin/audit?entityType=BRANCH', { scroll: false });
+  });
+
+  it('a select without allLabel has no empty option', async () => {
+    search = 'entityType=USER';
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ListToolbar
+        fields={[
+          {
+            kind: 'select' as const,
+            name: 'entityType',
+            label: 'Entity type',
+            options: [
+              { value: 'USER', label: 'User' },
+              { value: 'BRANCH', label: 'Branch' },
+            ],
+          },
+        ]}
+        resultLabel="2 events"
+        timeZone={NAIROBI}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Entity type' }));
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'User',
+      'Branch',
+    ]);
   });
 
   it('removes a filter when "all" is chosen and clears everything', async () => {
@@ -518,6 +548,33 @@ describe('ListToolbar', () => {
     fireEvent.blur(field);
 
     expect(push).toHaveBeenCalledWith('/admin/audit?to=2026-08-06', { scroll: false });
+  });
+
+  it('shows the URL date again when a cleared date redirects back to the same URL', async () => {
+    // The page redirects a missing `from` to the completed window; when that lands on the URL the
+    // field already showed, the uncontrolled input must not keep the blank the user typed.
+    search = 'from=2026-01-01&to=2026-06-30';
+    const { rerender } = renderWithProviders(
+      <ListNavigationProvider>
+        <ListToolbar fields={DATE_FIELDS} resultLabel="1 journal" timeZone={NAIROBI} />
+      </ListNavigationProvider>,
+    );
+
+    const field = screen.getByLabelText('From date');
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    expect(push).toHaveBeenCalledWith('/admin/audit?to=2026-06-30', { scroll: false });
+
+    // The redirect lands: the URL is unchanged, so the same key renders again.
+    rerender(
+      <ListNavigationProvider>
+        <ListToolbar fields={DATE_FIELDS} resultLabel="1 journal" timeZone={NAIROBI} />
+      </ListNavigationProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('From date')).toHaveValue('2026-01-01');
+    });
   });
 
   it('does not navigate on a date blur that leaves the value unchanged', () => {

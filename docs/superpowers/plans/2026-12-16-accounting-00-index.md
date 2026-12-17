@@ -14,7 +14,7 @@ merges and after its own contract capture (its first task), so no plan guesses a
 | 2   | Chart of accounts                                                                     | [`2026-12-16-accounting-02-chart-of-accounts.md`](2026-12-16-accounting-02-chart-of-accounts.md) | 1          |
 | 3   | Fiscal calendar and period close                                                      | [`2026-12-16-accounting-03-fiscal-calendar.md`](2026-12-16-accounting-03-fiscal-calendar.md)     | 1          |
 | 4   | Manual journals and the Accounting approvals area                                     | [`2026-12-16-accounting-04-manual-journals.md`](2026-12-16-accounting-04-manual-journals.md)     | 1, 2, 3    |
-| 5   | Posted journals, lineage, reversal                                                    | to write                                                                                         | 1, 4       |
+| 5   | Posted journals, lineage, reversal                                                    | [`2026-12-16-accounting-05-posted-journals.md`](2026-12-16-accounting-05-posted-journals.md)     | 1, 4       |
 | 6   | Reports (read side)                                                                   | to write                                                                                         | 1, 3       |
 
 Owner decision (2026-12-16): the approvals area is built with what the backend can list today

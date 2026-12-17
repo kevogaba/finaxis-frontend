@@ -19,12 +19,13 @@ export const ACCOUNTING_ANY_BRANCH_CODES: readonly string[] = [
 ];
 
 /**
- * Whether the holder holds `code` where the platform checks it. Journal and report codes are
- * target-aware (BG-03): held anywhere, a BRANCH grant at any branch included. Every other
- * accounting code is checked tenant-wide, so a branch-only grant does not count (BG-33).
+ * Whether the holder holds `code` where the platform checks it. The two reads in
+ * `ACCOUNTING_ANY_BRANCH_CODES` are target-aware (BG-03): held anywhere, a BRANCH grant at any
+ * branch included. Every other accounting code, every journal mutation included, is checked
+ * tenant-wide, so a branch-only grant does not count (BG-33, R2).
  */
 export function holdsAccountingCode(holder: PermissionHolder, code: string): boolean {
-  return code.startsWith('journal.') || code.startsWith('accounting_report.')
+  return ACCOUNTING_ANY_BRANCH_CODES.includes(code)
     ? canAnywhere(holder, code)
     : canTenantWide(holder, code);
 }

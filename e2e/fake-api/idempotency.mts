@@ -18,18 +18,19 @@ function respond(
 /**
  * Mirrors the backend's Idempotency-Key handling (contract §A): a success replays for the same key;
  * the same key with a different method, path, or body → 409 IDEMPOTENCY_KEY_REUSED; a failure
- * (`produce` throws) stores nothing, so retrying with the same key is safe.
+ * (`produce` throws) stores nothing, so retrying with the same key is safe. `produce` returns the
+ * status it answers with, which a replay repeats (a reversal answers 201, or 200 when it replays).
  */
-export function sendIdempotent(
+export function sendIdempotentWith(
   context: RouteContext,
   body: unknown,
-  produce: () => unknown,
-  status = 200,
+  produce: () => { status: number; body: unknown },
 ): void {
   const header = context.req.headers['idempotency-key'];
   const key = Array.isArray(header) ? header[0] : header;
   if (key === undefined) {
-    respond(context.res, status, produce(), {});
+    const response = produce();
+    respond(context.res, response.status, response.body, {});
     return;
   }
   if (!UUID.test(key)) {
@@ -52,6 +53,20 @@ export function sendIdempotent(
     return;
   }
   const response = produce();
-  context.state.idempotency.set(key, { fingerprint, status, body: response });
-  respond(context.res, status, response, { 'Idempotency-Key': key });
+  context.state.idempotency.set(key, {
+    fingerprint,
+    status: response.status,
+    body: response.body,
+  });
+  respond(context.res, response.status, response.body, { 'Idempotency-Key': key });
+}
+
+/** `sendIdempotentWith` for a route that answers one fixed status (200 unless `status` says). */
+export function sendIdempotent(
+  context: RouteContext,
+  body: unknown,
+  produce: () => unknown,
+  status = 200,
+): void {
+  sendIdempotentWith(context, body, () => ({ status, body: produce() }));
 }

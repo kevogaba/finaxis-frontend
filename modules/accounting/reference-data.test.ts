@@ -8,6 +8,9 @@ import {
   DESIGNATIONS,
   FISCAL_PERIOD_STATUSES,
   FISCAL_YEAR_LAYOUT_KINDS,
+  JOURNAL_ENTRY_TYPES,
+  journalEntryTypeTone,
+  POSTING_REQUEST_STATUSES,
   GL_ACCOUNT_STATUSES,
   labelFor,
   MANUAL_JOURNAL_STATUSES,
@@ -143,5 +146,29 @@ describe('manual journal reference data (contract D.5)', () => {
     expect(manualJournalTone('POSTED')).toBe('success');
     expect(manualJournalTone('CANCELLED')).toBe('default');
     expect(manualJournalTone('VOIDED')).toBe('default');
+  });
+});
+
+describe('posted journal reference data (contract E.4)', () => {
+  it('pins the entry types and posting request statuses to E.4, in the contract order', () => {
+    expect(values(JOURNAL_ENTRY_TYPES)).toEqual(['STANDARD', 'MANUAL', 'REVERSAL', 'REVALUATION']);
+    expect(values(POSTING_REQUEST_STATUSES)).toEqual(['PENDING', 'POSTED']);
+  });
+
+  it('labels each entry type and status in plain words', () => {
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'STANDARD')).toBe('Standard');
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'MANUAL')).toBe('Manual');
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'REVERSAL')).toBe('Reversal');
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'REVALUATION')).toBe('FX revaluation');
+    expect(labelFor(POSTING_REQUEST_STATUSES, 'PENDING')).toBe('Pending');
+    expect(labelFor(POSTING_REQUEST_STATUSES, 'POSTED')).toBe('Posted');
+  });
+
+  it('tones a manual journal info, a reversal warning, and the rest neutral', () => {
+    expect(journalEntryTypeTone('MANUAL')).toBe('info');
+    expect(journalEntryTypeTone('REVERSAL')).toBe('warning');
+    expect(journalEntryTypeTone('STANDARD')).toBe('default');
+    expect(journalEntryTypeTone('REVALUATION')).toBe('default');
+    expect(journalEntryTypeTone('SOMETHING_NEW')).toBe('default');
   });
 });

@@ -45,12 +45,13 @@ describe('accountingNavigationItems', () => {
     });
   });
 
-  it('places Manual journals and Approvals after Fiscal calendar, in that order', () => {
+  it('places Manual journals, Posted journals and Approvals after Fiscal calendar, in that order', () => {
     expect(accountingNavigationItems.map((item) => item.label)).toEqual([
       'Overview',
       'Chart of accounts',
       'Fiscal calendar',
       'Manual journals',
+      'Posted journals',
       'Approvals',
     ]);
     const journals = accountingNavigationItems.find(
@@ -71,14 +72,41 @@ describe('accountingNavigationItems', () => {
     });
   });
 
-  it('shows neither journal item to a branch-only journal.view and journal.approve holder', () => {
+  it('gates Posted journals on journal.view, checked at any branch, and places it after Manual journals', () => {
+    const posted = accountingNavigationItems.find((item) => item.href === '/accounting/journals');
+    expect(posted).toMatchObject({
+      label: 'Posted journals',
+      requiresAny: ['journal.view'],
+      anyBranch: true,
+    });
+    expect(posted?.tenantWide).toBeUndefined();
+  });
+
+  it('shows Posted journals to a branch-only journal.view holder', () => {
+    expect(
+      visibleNavigationItems(
+        accountingNavigationItems,
+        holder(['journal.view'], ['journal.view']),
+      ).map((item) => item.label),
+    ).toEqual(['Overview', 'Posted journals']);
+  });
+
+  it('hides Posted journals from a holder without journal.view', () => {
+    expect(
+      visibleNavigationItems(accountingNavigationItems, holder(['gl_account.view'])).map(
+        (item) => item.label,
+      ),
+    ).not.toContain('Posted journals');
+  });
+
+  it('hides Manual journals and Approvals from a branch-only journal.view and journal.approve holder', () => {
     const branchOnly = holder(
       ['journal.view', 'journal.approve'],
       ['journal.view', 'journal.approve'],
     );
     expect(
       visibleNavigationItems(accountingNavigationItems, branchOnly).map((item) => item.label),
-    ).toEqual(['Overview']);
+    ).toEqual(['Overview', 'Posted journals']);
   });
 
   it('shows Manual journals to a tenant-wide journal.view holder', () => {
@@ -86,7 +114,7 @@ describe('accountingNavigationItems', () => {
       visibleNavigationItems(accountingNavigationItems, holder(['journal.view'])).map(
         (item) => item.label,
       ),
-    ).toEqual(['Overview', 'Manual journals']);
+    ).toEqual(['Overview', 'Manual journals', 'Posted journals']);
   });
 
   it('keeps every item href under /accounting', () => {
