@@ -25,6 +25,10 @@ import {
   type AccountActionView,
 } from '@/modules/accounting/chart/components/account-actions';
 import { AccountRecord } from '@/modules/accounting/chart/components/account-record';
+import { AccountBalanceCard } from '@/modules/accounting/reports/components/account-balance-card';
+import { balanceScope } from '@/modules/accounting/reports/report-rules';
+import { getAccountBalance } from '@/modules/accounting/reports/report-service';
+import { reportHref } from '@/modules/accounting/reports/report-url';
 import {
   ACCOUNT_CLASSES,
   GL_ACCOUNT_STATUSES,
@@ -89,6 +93,12 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
   }
 
   const record = account.value;
+  // R17: a POSTABLE account's balance shows where the reader may see the view (`balanceScope`).
+  const scope =
+    record.usage === 'POSTABLE'
+      ? balanceScope(holder, resolved?.profile.selected_branch?.id ?? null)
+      : null;
+  const balance = scope === null ? null : await load(getAccountBalance(accountId, scope.branchId));
   const actions: AccountActionView[] = [
     ...(accountActionPermitted(holder, 'edit')
       ? [{ action: 'edit' as const, ...accountActionState(holder, record, 'edit') }]
@@ -132,6 +142,27 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
         }
       />
       <AccountRecord account={record} ancestry={ancestry} />
+      {scope !== null && balance !== null && (
+        <AccountBalanceCard
+          balance={balance.ok ? balance.value : null}
+          failure={balance.ok ? null : balanceFailure(balance.problem.code)}
+          branchLabel={
+            scope.branchId === null
+              ? 'All branches'
+              : (resolved?.profile.selected_branch?.name ?? 'This branch')
+          }
+          ledgerHref={reportHref(`/accounting/reports/ledger/${record.id}`, {
+            branch_id: scope.branchId,
+          })}
+        />
+      )}
     </>
   );
+}
+
+/** The card's failure sentence for a failed balance read (R17). */
+function balanceFailure(code: string | null): 'noBusinessDate' | 'unavailable' {
+  return code === 'accounting.business_date_unavailable' || code === 'business_date_unavailable'
+    ? 'noBusinessDate'
+    : 'unavailable';
 }

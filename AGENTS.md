@@ -81,8 +81,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   has filters, `ListToolbar`. Keyset (cursor) lists render `CursorPaginationBar`
   (`components/data-display/cursor-pagination-bar.tsx`) instead. Both route every client-side rewrite of a list's URL query params
   through `components/data-display/use-list-navigation.ts`'s `useListNavigation()` — never an
-  ad-hoc `new URLSearchParams(...)` plus `router.push`. Never introduce an unpaginated list
-  endpoint or view. One exception predates this pattern:
+  ad-hoc `new URLSearchParams(...)` plus `router.push`. The account ledger's sealed cursor (up to
+  4096 characters, caller-bound, 30-minute life) renders `CursorPaginationBar` with `withoutTrail`:
+  `cursor` alone in the URL, First page instead of Previous, and a refused cursor restarts at page
+  one. Never introduce an unpaginated list endpoint or view. One exception predates this pattern:
   `components/context/pagination-controls.tsx` (the pre-shell organisation/branch selection
   lists in `/select-context`, which have no URL to hold state). The profile's assigned-branches
   table (`app/(authenticated)/profile/contexts/page.tsx`) is a second, named exception: it lists
@@ -162,12 +164,20 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   named exception: a picker's option set and a name lookup, not a data-listing directory — no licence
   for an unbounded list (plan `docs/superpowers/plans/2026-12-16-accounting-04-manual-journals.md`,
   R6; AG-8).
-  The posted-journal search's Branch filter (`modules/accounting/posted-journals/posted-service.ts`'s
-  `postedBranchOptions`: for a reader holding `journal.view` tenant-wide, the branch index
+  The posted-journal search's and the report pages' Branch filter (`modules/accounting/posted-journals/posted-service.ts`'s
+  `postedBranchOptions`, the same options for `journal.view` (posted journals) and
+  `accounting_report.view` (reports): for a reader holding the code tenant-wide, the branch index
   (`getBranchIndex`, at most 500 branches by name) with the profile's branches; for a branch-scoped
-  reader, only the ACTIVE branches its `journal.view` grants name) is a twelfth, named exception: a
-  filter's option set, not a data-listing directory — no licence for an unbounded list (plan
-  `docs/superpowers/plans/2026-12-16-accounting-05-posted-journals.md`, R12).
+  reader, only the ACTIVE branches its grants name) is a twelfth, named exception: a filter's option
+  set, not a data-listing directory — no licence for an unbounded list (plan
+  `docs/superpowers/plans/2026-12-16-accounting-05-posted-journals.md`, R12; the report filter, plan
+  `docs/superpowers/plans/2026-12-16-accounting-06-reports.md`, R3).
+  The accounting reports (`modules/accounting/reports`: the trial balance, account roll-up, balance
+  sheet and income statement) are a thirteenth, named exception: the platform serves each whole
+  (`ReportController`: one row per account with a balance or movement, or every chart node beneath
+  the root at depth at most 6, with no row cap beyond the tenant's chart), so they are reports, not
+  data-listing directories — no licence for an unbounded list. The account ledger is paged (plan
+  `docs/superpowers/plans/2026-12-16-accounting-06-reports.md`, R18).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -243,7 +253,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   are tenant-wide only), but every journal mutation, the reversal included, is checked tenant-wide:
   gate Reverse with `canAllTenantWide(withViews(['journal.reverse']))`, and reverse a journal that
   names a branch only from a session selected on that branch. `holdsAccountingCode` treats only
-  `journal.view` and `accounting_report.view` as target-aware.
+  `journal.view` and `accounting_report.view` as target-aware. Reports (`/accounting/reports`) are read
+  target-aware on `accounting_report.view` (`canAnywhere`; a branch-scoped reader names one of its
+  branches, and a branch report excludes institution-level postings).
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

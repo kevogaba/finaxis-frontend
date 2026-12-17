@@ -18,6 +18,7 @@ import {
   NORMAL_BALANCES,
   POSTING_SIDES,
   periodStatusTone,
+  STATEMENT_SECTIONS,
   statusTone,
   WEEK_PATTERNS,
 } from './reference-data';
@@ -170,5 +171,21 @@ describe('posted journal reference data (contract E.4)', () => {
     expect(journalEntryTypeTone('STANDARD')).toBe('default');
     expect(journalEntryTypeTone('REVALUATION')).toBe('default');
     expect(journalEntryTypeTone('SOMETHING_NEW')).toBe('default');
+  });
+});
+
+describe('statement reference data (contract F.3)', () => {
+  it('pins StatementSection to the backend values, in the contract order, with plain labels', () => {
+    expect(STATEMENT_SECTIONS).toEqual([
+      { value: 'ASSETS', label: 'Assets' },
+      { value: 'LIABILITIES', label: 'Liabilities' },
+      { value: 'EQUITY', label: 'Equity' },
+      { value: 'INCOME', label: 'Income' },
+      { value: 'EXPENSES', label: 'Expenses' },
+    ]);
+  });
+
+  it('shows an unknown section as Unknown (VALUE)', () => {
+    expect(labelFor(STATEMENT_SECTIONS, 'OTHER')).toBe('Unknown (OTHER)');
   });
 });

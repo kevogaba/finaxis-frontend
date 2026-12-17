@@ -3,6 +3,7 @@ import { fiscalCalendarRoutes } from './fiscal-calendar.mts';
 import { glAccountRoutes } from './gl-accounts.mts';
 import { journalRoutes } from './journals.mts';
 import { manualJournalRoutes } from './manual-journals.mts';
+import { reportRoutes } from './reports.mts';
 
 /** The accounting routes (`/api/v1/accounting`, contract §A.9). Each later slice appends its own. */
 export const accountingRoutes: readonly Route[] = [
@@ -10,4 +11,5 @@ export const accountingRoutes: readonly Route[] = [
   ...fiscalCalendarRoutes,
   ...manualJournalRoutes,
   ...journalRoutes,
+  ...reportRoutes,
 ];

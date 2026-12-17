@@ -3,6 +3,7 @@ import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
+import AssessmentOutlined from '@mui/icons-material/AssessmentOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
@@ -40,6 +41,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Posted journals',
     icon: MenuBookOutlined,
     requiresAny: ['journal.view'],
+    anyBranch: true,
+  },
+  {
+    href: '/accounting/reports',
+    label: 'Reports',
+    icon: AssessmentOutlined,
+    requiresAny: ['accounting_report.view'],
     anyBranch: true,
   },
   {

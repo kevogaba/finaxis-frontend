@@ -45,13 +45,14 @@ describe('accountingNavigationItems', () => {
     });
   });
 
-  it('places Manual journals, Posted journals and Approvals after Fiscal calendar, in that order', () => {
+  it('places Manual journals, Posted journals, Reports and Approvals after Fiscal calendar, in that order', () => {
     expect(accountingNavigationItems.map((item) => item.label)).toEqual([
       'Overview',
       'Chart of accounts',
       'Fiscal calendar',
       'Manual journals',
       'Posted journals',
+      'Reports',
       'Approvals',
     ]);
     const journals = accountingNavigationItems.find(
@@ -115,6 +116,36 @@ describe('accountingNavigationItems', () => {
         (item) => item.label,
       ),
     ).toEqual(['Overview', 'Manual journals', 'Posted journals']);
+  });
+
+  it('places Reports after Posted journals, gated on accounting_report.view checked at any branch', () => {
+    const index = accountingNavigationItems.findIndex(
+      (item) => item.href === '/accounting/journals',
+    );
+    expect(accountingNavigationItems[index + 1]).toMatchObject({
+      href: '/accounting/reports',
+      label: 'Reports',
+      requiresAny: ['accounting_report.view'],
+      anyBranch: true,
+    });
+    expect(accountingNavigationItems[index + 1]?.tenantWide).toBeUndefined();
+  });
+
+  it('shows Reports to a branch-only accounting_report.view holder', () => {
+    expect(
+      visibleNavigationItems(
+        accountingNavigationItems,
+        holder(['accounting_report.view'], ['accounting_report.view']),
+      ).map((item) => item.label),
+    ).toEqual(['Overview', 'Reports']);
+  });
+
+  it('hides Reports from a holder without accounting_report.view', () => {
+    expect(
+      visibleNavigationItems(accountingNavigationItems, holder(['journal.view'])).map(
+        (item) => item.label,
+      ),
+    ).not.toContain('Reports');
   });
 
   it('keeps every item href under /accounting', () => {

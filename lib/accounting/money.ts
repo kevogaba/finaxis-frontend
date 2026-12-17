@@ -89,17 +89,24 @@ export function currencyFractionDigits(currencyCode: string): number {
 }
 
 /**
- * Drops trailing zeros past the currency's minor unit (`1000.000000` is `1000.00` for KES). The
+ * Drops trailing zeros past `minimum` fraction digits (`1000.000000` is `1000.00` at 2). The
  * platform stores and returns amounts at scale 6; the zeros carry no value. Never rounds.
  */
-export function trimToMinorUnit(value: string, currencyCode: string): string {
+export function trimToFractionDigits(value: string, minimum: number): string {
   const point = value.indexOf('.');
   if (point === -1) return value;
-  const minimum = currencyFractionDigits(currencyCode);
   let end = value.length;
   while (end - point - 1 > minimum && value[end - 1] === '0') end -= 1;
   const trimmed = value.slice(0, end);
   return trimmed.endsWith('.') ? trimmed.slice(0, -1) : trimmed;
+}
+
+/**
+ * Drops trailing zeros past the currency's minor unit (`1000.000000` is `1000.00` for KES). The
+ * platform stores and returns amounts at scale 6; the zeros carry no value. Never rounds.
+ */
+export function trimToMinorUnit(value: string, currencyCode: string): string {
+  return trimToFractionDigits(value, currencyFractionDigits(currencyCode));
 }
 
 /** Drops every trailing fraction zero (`129.5000000000` is `129.5`, `1.0000000000` is `1`). Value-preserving. */
@@ -162,17 +169,79 @@ export function convertAmount(amount: string, rate: string, functionalCurrency: 
  * option (`roundingMode`, `trailingZeroDisplay`) is used, so there is no fallback path; the
  * `money.test.ts` pins the exact-string behaviour.
  */
-export function formatAmount(value: string, currencyCode: string, locale?: string): string {
+export function formatAmount(
+  value: string,
+  currencyCode: string,
+  locale?: string,
+  currencyDisplay: 'symbol' | 'code' = 'symbol',
+): string {
   const amount = parseAmount(value);
-  const defaults = new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode });
+  const defaults = new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: currencyCode,
+    currencyDisplay,
+  });
   const minimum = Math.max(amount.scale, defaults.resolvedOptions().minimumFractionDigits ?? 0);
   const formatter = new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: currencyCode,
+    currencyDisplay,
     minimumFractionDigits: minimum,
     maximumFractionDigits: minimum,
   });
   const text = renderUnits(amount.units, amount.scale);
   if (!isDecimalLiteral(text)) throw new RangeError('Amount must be a decimal string');
   return formatter.format(text);
+}
+
+/** The side a signed amount sits on (debit positive, credit negative); `null` for zero. */
+export function signedSide(value: string): 'DEBIT' | 'CREDIT' | null {
+  const order = compareAmounts(value, '0');
+  if (order === 1) return 'DEBIT';
+  if (order === -1) return 'CREDIT';
+  return null;
+}
+
+/** The magnitude of a decimal amount, its scale kept (`-134215.00` is `134215.00`, `-0.00` is `0.00`). */
+export function absoluteAmount(value: string): string {
+  parseAmount(value);
+  return value.startsWith('-') ? value.slice(1) : value;
+}
+
+/** The locale the report figures are grouped in (the app's number formatters read `en-GB`). */
+const REPORT_LOCALE = 'en-GB';
+
+/**
+ * Formats a decimal amount with grouping and at least two fraction digits. The digits are the wider
+ * of the amount's own scale and two, so nothing rounds. Negative zero reads `0.00`.
+ */
+export function formatDecimal(value: string, locale: string = REPORT_LOCALE): string {
+  const amount = parseAmount(value);
+  const fraction = Math.max(amount.scale, 2);
+  const formatter = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: fraction,
+    maximumFractionDigits: fraction,
+  });
+  const text = renderUnits(amount.units, amount.scale);
+  if (!isDecimalLiteral(text)) throw new RangeError('Amount must be a decimal string');
+  return formatter.format(text);
+}
+
+/**
+ * A signed figure for display (R9): the magnitude, then " Dr" for a positive or " Cr" for a
+ * negative, no suffix for zero. With no currency the magnitude is `formatDecimal`.
+ */
+export function formatSignedAmount(
+  value: string,
+  currencyCode: string | null,
+  locale: string = REPORT_LOCALE,
+): string {
+  const magnitude = absoluteAmount(value);
+  const text =
+    currencyCode === null
+      ? formatDecimal(magnitude, locale)
+      : formatAmount(magnitude, currencyCode, locale, 'code');
+  const side = signedSide(value);
+  if (side === null) return text;
+  return `${text} ${side === 'DEBIT' ? 'Dr' : 'Cr'}`;
 }

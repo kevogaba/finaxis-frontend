@@ -207,3 +207,40 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   and no entry-type, account or text filter.
 - **AG-15 (extended):** posted lines also carry `account_id` only; the record names accounts from the chart
   index, as the manual record does.
+
+## Slice 6 notes (reports, read side)
+
+Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
+
+- **AG-22: the ledger page carries no account code, name or class.** `AccountLedgerPageResponse` names the
+  account by id only, so a reader without `gl_account.view` cannot title the ledger. The UI names it through
+  one roll-up read rooted at the account over the ledger's window and branch (R8). Ask: `account_code`,
+  `account_name` and `account_class` on `AccountLedgerPageResponse`.
+- **AG-23: the roll-up and the income statement carry no `functional_currency_code`.** The trial balance and
+  the balance sheet carry one, so the UI reads the currency with `settings.view` (AG-16) for these two. Ask:
+  add `functional_currency_code` to the roll-up and income statement responses, as the other two have.
+- **AG-24: no report offers a comparative period.** The statements take one window (or one `as_of`), so a
+  reader cannot set this year beside last year on one page. Ask: an optional comparative window on the
+  income statement and the balance sheet.
+- **AG-25: the statements omit header accounts.** The balance sheet and the income statement list postable
+  lines only, so a line's `depth` and `parent_account_id` point at rows that are not there, and a nested
+  statement cannot be drawn without the chart. The pages draw flat statements (R15) and keep the hierarchy in
+  the roll-up. Ask: optional header subtotal rows on the statements, or the roll-up's subtree totals on the
+  statement.
+- **AG-26: the ledger cursor has no backward form.** The sealed token is up to 4096 characters, caller-bound,
+  expires after 30 minutes and seals one position, so Previous needs earlier tokens the client cannot hold in
+  a URL. The ledger offers First page and Next only (R7). Ask: a `prev_cursor`, or a short server-held cursor
+  id that the client can keep in the URL.
+- **AG-27: the roll-up response carries no window.** `AccountRollupResponse` is `{items}` only. In period mode,
+  a reader without `fiscal_period.view` cannot resolve the period's dates, so a roll-up row's ledger link falls
+  back to the ledger's default window instead of the roll-up's. Ask: return `from_date` and `to_date` (and the
+  period id) on the roll-up response, then link with them.
+- **AG-19 (extended):** a branch-scoped report reader reads one branch per request and never sees an
+  institution-level figure (the note "Institution-level postings aren't included" says so), as with journals.
+  Trial balance, roll-up, statements and ledger all take one `branch_id`, and the All branches option is
+  offered only to a tenant-wide reader.
+- **AG-7 (note):** the ledger's cursor handling is now R7: one token in the URL, no `trail`, and an expired,
+  forged or stale token shows page one with its own note.
+- **Current earnings** are since inception until platform #370 adds a year-end close. The balance sheet's
+  "Current earnings" line says so on the page, and the income statement's net income equals it over the same
+  window until then.

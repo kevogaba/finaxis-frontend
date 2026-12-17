@@ -2583,34 +2583,90 @@ function accountingApproverWithPriorPeriod(): RunState {
   return state;
 }
 
-/** Slice 4 (R1): the no-accounting member, with a Head Office assignment and a Head Office BRANCH
- * grant of a role that holds `journal.view` alone. The manual-journal routes refuse this member. */
-function branchJournalViewer(): RunState {
-  const state = accountingActingAs('noAccounting')();
-  const index = ACCOUNTING_MEMBER_SPECS.findIndex((spec) => spec.key === 'noAccounting');
-  const userId = ACCOUNTING_SCENARIO_IDS.members.noAccounting.user;
-  const roleId = accountingUuid('d3000000', 5);
-  state.roles.push({
-    ...role(roleId, IDS.greenfield, 'BRANCH_JOURNAL_VIEWER', 'Branch journal viewer', [
-      'journal.view',
-    ]),
-    systemRole: false,
-  });
-  state.branchAssignments.push(
-    assignment(
-      accountingUuid('d5000000', index + 1),
-      IDS.greenfield,
-      userId,
-      IDS.headOffice,
-      'HOME',
-    ),
+/**
+ * Slice 4 (R1), and slice 6 (the report viewer): the no-accounting member, with a Head Office assignment
+ * and a Head Office BRANCH grant of a role that holds `code` alone. The manual-journal routes refuse this
+ * member; the journal search reads with `journal.view`, the reports with `accounting_report.view`.
+ */
+function branchScopedViewer(
+  code: string,
+  roleKey: string,
+  roleNumber: number,
+  grantNumber: number,
+  name: string,
+): () => RunState {
+  return () => {
+    const state = accountingActingAs('noAccounting')();
+    const index = ACCOUNTING_MEMBER_SPECS.findIndex((spec) => spec.key === 'noAccounting');
+    const userId = ACCOUNTING_SCENARIO_IDS.members.noAccounting.user;
+    const roleId = accountingUuid('d3000000', roleNumber);
+    state.roles.push({
+      ...role(roleId, IDS.greenfield, roleKey, name, [code]),
+      systemRole: false,
+    });
+    state.branchAssignments.push(
+      assignment(
+        accountingUuid('d5000000', index + 1),
+        IDS.greenfield,
+        userId,
+        IDS.headOffice,
+        'HOME',
+      ),
+    );
+    state.roleAssignments.push({
+      ...tenantRoleAssignment(
+        accountingUuid('d4000000', grantNumber),
+        IDS.greenfield,
+        userId,
+        roleId,
+      ),
+      scopeType: 'BRANCH',
+      branchId: IDS.headOffice,
+    });
+    return withBranchSelection(state);
+  };
+}
+
+const branchJournalViewer = branchScopedViewer(
+  'journal.view',
+  'BRANCH_JOURNAL_VIEWER',
+  5,
+  100,
+  'Branch journal viewer',
+);
+
+/** Slice 6: the same shape, holding `accounting_report.view` alone at Head Office. */
+const branchReportViewer = branchScopedViewer(
+  'accounting_report.view',
+  'BRANCH_REPORT_VIEWER',
+  6,
+  101,
+  'Branch report viewer',
+);
+
+/** Slice 6: the baseline role gains each of `codes` (the reads a chart record or a report names). */
+function withBaselineGrants(state: RunState, codes: readonly string[]): RunState {
+  state.roles = state.roles.map((candidate) =>
+    candidate.id === ACCOUNTING_SCENARIO_IDS.baselineRole
+      ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
+      : candidate,
   );
-  state.roleAssignments.push({
-    ...tenantRoleAssignment(accountingUuid('d4000000', 100), IDS.greenfield, userId, roleId),
-    scopeType: 'BRANCH',
-    branchId: IDS.headOffice,
-  });
-  return withBranchSelection(state);
+  return state;
+}
+
+/** Slice 6: the controller with the reads the chart record and the reports name (`branch.view`,
+ * `business_date.view`, `settings.view`). */
+function accountingControllerWithReads(): RunState {
+  return withBaselineGrants(accountingActingAs('controller')(), [
+    'branch.view',
+    'business_date.view',
+    'settings.view',
+  ]);
+}
+
+/** Slice 6: all three roles, with the prior-period break-glass for a backdated reversal (stale cursor). */
+function accountingAllRolesWithPriorPeriod(): RunState {
+  return withBaselineGrants(accountingActingAs('allRoles')(), ['journal.post_prior_period']);
 }
 
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
@@ -3072,6 +3128,11 @@ const BUILDERS = {
   'accounting-as-approver-with-reads': accountingApproverWithReads,
   // Slice 5 (R18). The approver with the prior-period break-glass for a backdated reversal.
   'accounting-as-approver-with-prior-period': accountingApproverWithPriorPeriod,
+  // Slice 6 (contract F). The Head Office report viewer; the controller with the chart-record reads;
+  // all three roles with the prior-period break-glass for the stale-cursor case.
+  'accounting-branch-report-viewer': branchReportViewer,
+  'accounting-as-controller-with-reads': accountingControllerWithReads,
+  'accounting-as-all-roles-with-prior-period': accountingAllRolesWithPriorPeriod,
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

@@ -110,6 +110,12 @@ Chart, manual journals, posted journals, posting rules, reconciliation runs and 
 - Reuses `ListToolbar` and the pending indicator. The existing page-number lists are untouched.
 - AGENTS.md gains a line naming `CursorPaginationBar` as the keyset equivalent.
 
+**Dated note (2026-12-17, slice 6, R7).** The ledger is the one list whose URL holds its cursor with no
+trail: `cursor` alone, at most 4096 characters, so its bar's Previous becomes **First page** and Next sets
+the cursor without growing a trail (`withoutTrail`). Page two's URL survives a reload while its token lives
+(30 minutes). An expired, forged, foreign or stale token shows page one with its own note, and a malformed
+one is never sent. The trail stays for the lists that already carry one. Gap AG-26 (no backward cursor).
+
 The page-numbered accounting lists (fiscal years and periods, rates, tolerances, rebuilds, FX
 runs, revisions) use the existing `TablePaginationBar`.
 
@@ -158,6 +164,14 @@ target-aware: `journal.reverse` at the route and tenant-wide in the service, so 
 never reverses. The session rule for a branch-posted journal is the original's branch: it is reversed
 only from a session selected on that branch (`accounting.reversal_branch_mismatch`, 403). Gaps:
 AG-18 to AG-21 in `docs/backend-accounting-gaps.md`.
+
+**Dated note (2026-12-17, slice 6).** Report reads are target-aware: `accounting_report.view` is asked at
+the `branch_id` named (tenant-wide, or a BRANCH grant at that ACTIVE branch) before the branch is looked
+up, and without `branch_id` it is needed tenant-wide. The trial balance, roll-up, both statements and the
+ledger each take one branch per request, so a branch-scoped reader sees its branch's figures under the
+scoped note and never an institution figure (AG-19, extended). The account balance follows the reader's
+selected branch, or All branches for a tenant-wide reader (R17). Gaps: AG-22 to AG-26 in
+`docs/backend-accounting-gaps.md`.
 
 ### Errors
 
