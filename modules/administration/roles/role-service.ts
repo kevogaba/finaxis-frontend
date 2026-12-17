@@ -117,16 +117,30 @@ export const holdsRole = cache(async (roleId: string, userId: string): Promise<b
   }
 });
 
-// ponytail: the catalogue is 95 codes (contract §J), so a page of 100 holds it, with little room left. Past that, the
-// rest render as codes and the drawer says the list is truncated.
-const CATALOGUE_PATH =
-  '/api/v1/tenant/permissions?page=0&size=100&sort_by=permissionCode&sort_dir=ASC';
+const CATALOGUE_PAGE_SIZE = 100;
+// ponytail: the catalogue is 95 codes (contract §J) and grows with each module, so it is read
+// page by page. Capped at 5 pages (500 codes); past that `page.hasNext` stays true and the drawer
+// says the list is truncated.
+const CATALOGUE_PAGE_CEILING = 5;
+
+function readCataloguePage(page: number) {
+  return apiGet(
+    `/api/v1/tenant/permissions?page=${page}&size=${CATALOGUE_PAGE_SIZE}&sort_by=permissionCode&sort_dir=ASC`,
+    permissionPageSchema,
+  );
+}
 
 /** The permission catalogue, every status: granted DEPRECATED/DISABLED codes still need their
- * names. null without `permission.view` or when unreadable. */
+ * names. One merged page, whose `hasNext` is true only when the ceiling cut the walk short. null
+ * without `permission.view` or when unreadable. */
 export const getPermissionCatalogue = cache(async () => {
   try {
-    return await apiGet(CATALOGUE_PATH, permissionPageSchema);
+    let merged = await readCataloguePage(0);
+    for (let page = 1; merged.page.hasNext && page < CATALOGUE_PAGE_CEILING; page += 1) {
+      const next = await readCataloguePage(page);
+      merged = { items: [...merged.items, ...next.items], page: next.page };
+    }
+    return merged;
   } catch {
     return null;
   }
