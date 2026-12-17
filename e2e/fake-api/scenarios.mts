@@ -2030,7 +2030,11 @@ function approvalsScenario(): RunState {
     ],
     roles: state.roles.map((candidate) =>
       candidate.id === IDS.tenantAdminRole
-        ? { ...candidate, permissions: [...candidate.permissions, 'branch.approve'] }
+        ? {
+            ...candidate,
+            // `branch.update` too: the approval page then says an amender can't approve.
+            permissions: [...candidate.permissions, 'branch.approve', 'branch.update'],
+          }
         : candidate,
     ),
     roleAssignments: [

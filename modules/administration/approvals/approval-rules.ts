@@ -159,13 +159,26 @@ export function availableUserDecisions(
  * first, then the inviter while maker-checker is known to be on (`makerGate`, BG-08). */
 export function blockedUserDecisions(
   decisions: readonly ApprovalDecision[],
-  subject: { state: UserApprovalState; userStatus: UserStatus; makerGate: MakerGate },
+  subject: {
+    state: UserApprovalState;
+    userStatus: UserStatus;
+    makerGate: MakerGate;
+    /** The caller is the person being approved and did not invite them: the platform refuses the
+     * beneficiary too (`MembershipCheckerRule`), under the same switch. */
+    beneficiary?: boolean;
+  },
 ): Partial<Record<ApprovalDecision, string>> {
   if (!decisions.includes('approve')) return {};
   if (subject.state === 'blocked') return { approve: accountBlockedNote(subject.userStatus) };
-  if (subject.makerGate === 'blocked') return { approve: USER_MAKER_CHECKER_BLOCKED };
+  if (subject.makerGate === 'blocked') {
+    return { approve: subject.beneficiary ? USER_BENEFICIARY_BLOCKED : USER_MAKER_CHECKER_BLOCKED };
+  }
   return {};
 }
+
+/** Approve disabled for the person being approved, while maker-checker is known to be on. */
+export const USER_BENEFICIARY_BLOCKED =
+  'This is your own membership, so another administrator must approve it.';
 
 /** Approval ran; the identity is being created (BG-11). */
 export const PROVISIONING_OUTCOME =

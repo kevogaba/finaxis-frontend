@@ -25,7 +25,9 @@ export default async function ApprovalQueueLayout({ children }: { children: Reac
     selected.kind === 'resolved' ? permissionHolder(selected.profile) : { permissions: [] };
   const users = canSeeUserApprovals(holder);
   const branches = canSeeBranchActivations(holder);
-  // Spec §10.6's tab counts are the bell's reads, cached per request, so the pair is read once.
+  // Spec §10.6's tab counts are the totals the tabs' own lists show (their `size=1` reads, cached
+  // per request), the caller's own requests included: the bell counts only what the caller can
+  // decide (`bellUserApprovals`, the platform's count route), so it can read lower.
   // load() redirects on a lost session or a stale context; any other failure leaves the label
   // without a number (the tab's own list says when it can't load).
   const [userCounts, branchCount] = await Promise.all([
