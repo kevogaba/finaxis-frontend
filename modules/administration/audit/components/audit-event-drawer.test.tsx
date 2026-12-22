@@ -16,6 +16,41 @@ vi.mock('next/navigation', async (importOriginal) => {
 });
 
 describe('AuditEventDrawer', () => {
+  it('omits the Metadata block when the detail has none', () => {
+    renderWithProviders(
+      <AuditEventDrawer
+        closeHref="/admin/configuration-changes"
+        detail={{
+          title: 'Changed · audit_retention_days',
+          occurred: '07 Sep 2026 · 09:00 (Africa/Nairobi)',
+          facts: [{ label: 'Column', value: 'audit_retention_days' }],
+          before: '2555',
+          after: '3650',
+        }}
+      />,
+    );
+    expect(screen.queryByText('Metadata')).not.toBeInTheDocument();
+    expect(screen.queryByText('No metadata.')).not.toBeInTheDocument();
+  });
+
+  it('still shows Metadata, and its empty note, when the detail gives it as null', () => {
+    renderWithProviders(
+      <AuditEventDrawer
+        closeHref="/admin/audit"
+        detail={{
+          title: 'Invited user',
+          occurred: '07 Sep 2026 · 10:28 (Africa/Nairobi)',
+          facts: [],
+          before: null,
+          after: null,
+          metadata: null,
+        }}
+      />,
+    );
+    expect(screen.getByText('Metadata')).toBeInTheDocument();
+    expect(screen.getByText('No metadata.')).toBeInTheDocument();
+  });
+
   it('shows event facts and pretty-printed before/after JSON, and closes to the list URL', async () => {
     const user = userEvent.setup();
     renderWithProviders(

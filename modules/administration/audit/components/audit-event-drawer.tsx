@@ -16,7 +16,8 @@ export interface AuditDrawerDetail {
   facts: readonly { label: string; value: string }[];
   before: string | null;
   after: string | null;
-  metadata: string | null;
+  /** The Metadata block; omitted when undefined, shown as its empty note when null. */
+  metadata?: string | null;
   /** Why some values are absent (the platform workspace never receives them). */
   note?: string;
 }
@@ -145,9 +146,11 @@ export function AuditEventDrawer({
         <JsonBlock title="Before" value={detail.before} empty="No previous state recorded." />
         <JsonBlock title="After" value={detail.after} empty="No resulting state recorded." />
       </Box>
-      <Box sx={{ px: 4.5, pb: 4.5 }}>
-        <JsonBlock title="Metadata" value={detail.metadata} empty="No metadata." />
-      </Box>
+      {detail.metadata !== undefined && (
+        <Box sx={{ px: 4.5, pb: 4.5 }}>
+          <JsonBlock title="Metadata" value={detail.metadata} empty="No metadata." />
+        </Box>
+      )}
     </Drawer>
   );
 }

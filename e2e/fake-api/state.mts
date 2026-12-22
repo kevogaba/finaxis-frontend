@@ -196,6 +196,28 @@ export interface FakeAuditEvent {
   metadataJson: string;
 }
 
+/** One changed column of a configuration write (`configuration_change`, platform #504). */
+export interface FakeConfigurationChange {
+  id: string;
+  organisationId: string;
+  occurredAt: string;
+  actorType: 'USER' | 'SYSTEM';
+  actorUserId: string | null;
+  approvedBy: string | null;
+  branchId: string | null;
+  module: string;
+  entityType: string;
+  entityId: string;
+  tableAffected: string;
+  columnAffected: string;
+  changeKind: 'ADD' | 'MODIFY' | 'DELETE';
+  /** JSON text; null where the change kind has no such side. */
+  oldValueJson: string | null;
+  newValueJson: string | null;
+  valueMasked: boolean;
+  requestId: string | null;
+}
+
 /** A chart-of-accounts row (contract §B.3). Enum fields are the wire strings. */
 export interface FakeGlAccount {
   id: string;
@@ -445,6 +467,8 @@ export interface RunState {
   roles: FakeRole[];
   roleAssignments: FakeRoleAssignment[];
   auditEvents: FakeAuditEvent[];
+  /** The configuration change log, newest last; the route sorts it. Absent until seeded. */
+  configurationChanges?: FakeConfigurationChange[];
   businessDates: FakeBusinessDate[];
   /** Newest first, like the API. */
   businessDateHistory: FakeBusinessDateEvent[];

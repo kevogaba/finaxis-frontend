@@ -656,6 +656,13 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   is a role or a person; a person's limit replaces its roles' limits, and no limit in force means
   the act proceeds. The proposer never decides its own limit, and the record says why a decision is
   blocked.
+- Configuration changes (`/admin/configuration-changes`, `modules/administration/configuration-changes/`)
+  lists who changed which configuration value, when, and from what to what, newest first
+  (`GET /api/v1/tenant/configuration-changes`, platform #504, `config_change.view`, tenant-wide).
+  Dates are days in the institution's zone, sent as instants with the To day exclusive. A
+  sensitive value reads "Hidden", a JSON null reads "Empty" and an empty string "Empty text". The
+  drawer shows the change from this page's rows, since the platform has no detail route for it; an
+  `event` that is not on the page gets a note instead.
 - Users & access (`/admin/users`, `modules/administration/users/`) lists the tenant's users
   from `GET /tenant/users` (search, user status and membership status filters; newest first,
   no sort) and opens a record with the membership lifecycle (approve, reject and revoke,

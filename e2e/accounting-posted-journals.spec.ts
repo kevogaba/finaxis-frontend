@@ -152,23 +152,12 @@ async function visit(page: Page, pathname: string, heading: string | RegExp) {
 }
 
 /**
- * Opens a page for a member whose only assignment is Head Office. The app either resolves that
- * context on the first request or first offers the context page, so both are accepted.
+ * Opens a page for a member whose only assignment is Head Office: choosing the organisation pins
+ * the branch, so there is no branch step. No one-off visibility check, which skipped the choice
+ * when it ran early.
  */
-async function enterAtHeadOffice(page: Page, pathname: string, heading: string) {
-  await page.goto(pathname);
-  const organisation = page.getByRole('combobox', { name: 'Organisation', exact: true });
-  await expect(
-    page.getByRole('heading', { level: 1, name: heading }).or(organisation),
-  ).toBeVisible();
-  if (await organisation.isVisible()) {
-    await selectMuiOption(page, 'Organisation', /Greenfield/);
-    const branch = page.getByRole('combobox', { name: 'Branch', exact: true });
-    if (await branch.isVisible()) await selectMuiOption(page, 'Branch', /Head Office/);
-  }
-  await expect(page).toHaveURL((url) => url.pathname === pathname);
-  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-}
+const enterAtHeadOffice = (page: Page, pathname: string, heading: string) =>
+  enterAdmin(page, pathname, { heading, branch: null });
 
 /** Opens the Reverse dialog on the record the page shows. */
 async function openReverse(page: Page) {
