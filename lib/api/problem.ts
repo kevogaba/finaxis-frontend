@@ -335,6 +335,34 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     title: 'Busy — try again',
     message: 'Another business date change is in progress. Try again in a moment.',
   },
+  // Platform #505: an institution's data key. A refusal names no key, tenant or reference, so the copy
+  // says what to do and never echoes the backend's detail.
+  'data_keys.no_active_key': {
+    title: 'No active key',
+    message:
+      'The key was changed by someone else, or there is no active key. Refresh before trying again.',
+  },
+  'data_keys.tenant_not_eligible': {
+    title: 'Not in a status that holds data',
+    message: "The institution's status holds no live data, so its key cannot change.",
+  },
+  'data_keys.unavailable': {
+    title: 'Key unavailable — try again',
+    message:
+      'The key could not be used just now. Try again in a moment. If it keeps failing, the platform team must check the key configuration.',
+  },
+  'data_keys.reason_required': {
+    title: 'Reason needed',
+    message: 'Give a reason for rotating the key.',
+  },
+  'data_keys.reason_too_long': {
+    title: 'Reason too long',
+    message: 'Keep the reason to 500 characters or fewer.',
+  },
+  'lifecycle.platform_organisation_protected': {
+    title: 'Not an institution',
+    message: 'This action applies only to an institution.',
+  },
   idempotency_request_in_progress: {
     title: 'Still processing',
     message: 'This request is still being processed. Wait a moment, then refresh the page.',

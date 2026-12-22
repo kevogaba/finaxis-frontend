@@ -667,6 +667,16 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   request blocks another (the button says so), and an institution that is not operating shows its
   pending request with both decisions disabled, since its own approval decides it. Statuses read
   "Approved" and "Replaced", with the period, as a change may be future-dated.
+- Institution data keys (the institution record's Data keys tab,
+  `app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/data-keys`, and
+  `modules/platform-administration/data-keys/`) list an institution's data-key versions, newest first,
+  in UTC, with the key-encryption key reference and the items still encrypted under each
+  (`GET /api/v1/platform/tenants/{tenant_id}/data-keys`, platform #505, ADR 0060 W6). The tab needs
+  `tenant_data_key.view`. A holder of `tenant_data_key.rotate` (with its view, tenant-wide) rotates the
+  key: the dialog names the institution and both versions, and a reason is required. Rotation is
+  offered only for an institution whose status holds data and that has an active version; otherwise the
+  control says why. Destroy and the key-encryption-key re-wrap have no UI (irreversible, an owner
+  decision). No key material is ever shown.
 - Market holidays (`/platform-admin/market-holidays`, `modules/platform-administration/market-holidays/`)
   lists the platform's public holidays of every market, filtered by market, status and a window of
   dates, and adds, renames and cancels them (`/api/v1/platform/market-holidays`, platform #507,

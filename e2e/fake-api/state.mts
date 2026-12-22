@@ -446,6 +446,20 @@ export interface FakeBusinessCalendarClosure {
   cancellationReason: string | null;
 }
 
+/** One version of an institution's data key, as the platform stores it. Never key material. */
+export interface FakeDataKey {
+  organisationId: string;
+  version: number;
+  status: 'ACTIVE' | 'DECRYPT_ONLY' | 'DESTROYED';
+  algorithm: string;
+  kekReference: string;
+  activatedAt: string;
+  retiredAt: string | null;
+  destroyedAt: string | null;
+  /** Stored ciphertexts still encrypted under this version, as the platform counts them. */
+  ciphertextCount: number;
+}
+
 /** A market public holiday as the fake stores it (#507, V62). `marketCode` is an ISO country code. */
 export interface FakeMarketHoliday {
   id: string;
@@ -498,6 +512,8 @@ export interface RunState {
   regulatoryPackPendingAuthor?: string;
   /** The tenant and branch closures (#507, V62), newest proposal last; listed by date. */
   businessCalendarClosures?: FakeBusinessCalendarClosure[];
+  /** An institution's data-key versions (#505, V61), seeded on first use (routes/data-keys.mts). */
+  dataKeys?: FakeDataKey[];
   /** The platform's market public holidays (#507, V62), read by the tenant's market. */
   marketHolidays?: FakeMarketHoliday[];
   /** The fiscal calendar (routes/fiscal-calendar.mts). Each is absent until its first route call

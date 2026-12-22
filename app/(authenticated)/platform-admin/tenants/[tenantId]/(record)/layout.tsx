@@ -99,6 +99,10 @@ export default async function TenantRecordLayout({ children, params }: TenantRec
           ...(can(holder, 'regulatory_pack.view')
             ? [{ href: `${base}/regulatory-pack`, label: 'Regulatory pack' }]
             : []),
+          // The institution's data key versions and rotation (#505): the platform's view, not the tenant's.
+          ...(can(holder, 'tenant_data_key.view')
+            ? [{ href: `${base}/data-keys`, label: 'Data keys' }]
+            : []),
           // BG-06: the institution's own log, read through the platform route.
           ...(can(holder, 'audit.view') ? [{ href: `${base}/audit`, label: 'Audit' }] : []),
           ...(canManagePlatformSettings(holder)

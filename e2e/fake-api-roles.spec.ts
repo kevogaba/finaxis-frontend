@@ -543,18 +543,18 @@ test.describe('fake API roles (contract §E.3)', () => {
     const critical = await request.get(api('/tenant/permissions?risk_level=CRITICAL&size=100'), {
       headers,
     });
-    expect(await critical.json()).toMatchObject({ page: { total_items: 16 } });
-    // The fake's 109 codes (the platform's 95 at 2e6453a, plus config_change.view (V60),
+    expect(await critical.json()).toMatchObject({ page: { total_items: 17 } });
+    // The fake's 111 codes (the platform's 95 at 2e6453a, plus the two V61 data-key codes (#505), plus config_change.view (V60),
     // regulatory_pack.view (V59), regulatory_policy.view (V65), the three authority_limit codes
     // (V63), the three tenant business_calendar codes (V62), market_holiday.manage (V62) and the two
     // regulatory_binding codes (V65, #513) and the two regulatory_pack lifecycle codes (#509));
-    // V21 deprecated branch.activate, so 108 are ACTIVE.
+    // V21 deprecated branch.activate, so 110 are ACTIVE.
     const all = await request.get(api('/tenant/permissions?size=100'), { headers });
-    expect(await all.json()).toMatchObject({ page: { total_items: 109 } });
+    expect(await all.json()).toMatchObject({ page: { total_items: 111 } });
     const active = await request.get(api('/tenant/permissions?status=ACTIVE&size=100'), {
       headers,
     });
-    expect(await active.json()).toMatchObject({ page: { total_items: 108 } });
+    expect(await active.json()).toMatchObject({ page: { total_items: 110 } });
     const invite = await request.get(api('/tenant/permissions?q=user.invite'), { headers });
     expect(await invite.json()).toMatchObject({
       items: [
@@ -593,7 +593,7 @@ test.describe('fake API roles (contract §E.3)', () => {
       ),
     );
     const catalogue = { items: [...first.items, ...rest.flatMap((page) => page.items)] };
-    expect(catalogue.items).toHaveLength(109);
+    expect(catalogue.items).toHaveLength(111);
     const mutations = catalogue.items.filter((item) => item.kind === 'MUTATION');
     expect(mutations).toHaveLength(Object.keys(PERMISSION_VIEWS).length);
     for (const item of catalogue.items) {

@@ -1,7 +1,7 @@
 /**
  * The platform's `permission_view_requirement` pairs (ADR 0030): each MUTATION code and the VIEW
  * codes a role or caller holding it must also hold, at the same scope. Transcribed from the
- * platform migrations V22, V32, V33, V34, V39, V41, V45, V53, V54 and V62; the catalogue route
+ * platform migrations V22, V32, V33, V34, V39, V41, V45, V53, V54, V61 and V62; the catalogue route
  * that publishes them needs `permission.view`, which most roles lack, so the gates read this copy
  * instead.
  * `e2e/fake-api-roles.spec.ts` pins it against the fake API's catalogue, which mirrors the
@@ -90,6 +90,7 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'regulatory_binding.approve': ['regulatory_pack.view'],
   'regulatory_pack.propose': ['regulatory_pack.view'],
   'regulatory_pack.approve': ['regulatory_pack.view'],
+  'tenant_data_key.rotate': ['tenant_data_key.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */
