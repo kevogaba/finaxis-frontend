@@ -1,6 +1,7 @@
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
+import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
@@ -10,7 +11,7 @@ import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navig
 
 /**
  * Tenant Administration navigation, in spec §8's order: Overview, Approval queue, Users & access,
- * Branches, Roles & permissions, Settings, Business date, Audit trail. Each stack layer inserts its
+ * Branches, Roles & permissions, Settings, Regulatory profile, Business date, Audit trail. Each stack layer inserts its
  * page at its place when it ships, with `requiresAny` set to the page's read permission, and
  * `tenantWide` when the platform checks that read tenant-wide (BG-33): every page here except the
  * target-aware Branches, which `anyBranch` also shows for a `branch.view` held at any branch (BG-03).
@@ -52,6 +53,14 @@ export const administrationNavigationItems: readonly WorkspaceNavigationItem[] =
     label: 'Settings',
     icon: SettingsOutlined,
     requiresAny: ['settings.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/admin/regulatory-profile',
+    label: 'Regulatory profile',
+    icon: GavelOutlined,
+    // GET /tenant/regulatory-profile checks regulatory_policy.view tenant-wide (ADR 0060 W2).
+    requiresAny: ['regulatory_policy.view'],
     tenantWide: true,
   },
   {

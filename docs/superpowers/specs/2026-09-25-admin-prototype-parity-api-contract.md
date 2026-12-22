@@ -352,6 +352,15 @@ Role endpoint notes (layer 09, from backend source at f74e44b). Source reading o
   Assignments write `user.assign_role`/`user.revoke_role` on `USER_ROLE_ASSIGNMENT`, keyed by the
   assignment id, so a role's own history doesn't include who was assigned it.
 
+Regulatory profile (ADR 0060 W2, W3, W7; platform `docs/api/foundation-api.md`, "The tenant's
+regulatory profile"): `GET /tenant/regulatory-profile` answers the active institution's pack in force
+on its business date, the version of that pack in force, its languages and every stored parameter
+by key. It needs `regulatory_policy.view` tenant-wide and names no tenant. It answers `409
+regulatory.binding_missing` for an institution with no binding in force (an empty state, never
+nulls) and `409 regulatory.pack_version_missing` for a bound pack with no version in force on the
+date. The page is `/admin/regulatory-profile` (read only); its parameter table is a named exception
+in AGENTS.md. The fake answers it in `e2e/fake-api/routes/regulatory-profile.mts`.
+
 ### E.4 Institution-level (no branch selected) versus branch-selected context
 
 - Permissions: a branch-selected context adds BRANCH-scope grants for that branch to `/auth/me`'s

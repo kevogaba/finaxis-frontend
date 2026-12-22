@@ -52,6 +52,8 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'cob.start',
   'cob.complete',
   'settings.update',
+  // V65 (#512): the seeded administrators hold it; no non-admin bundle does.
+  'regulatory_policy.view',
   // Only the seeded administrators hold it (V39, #342): it lets them add to their own access.
   'user.assign_self',
 ];
@@ -292,7 +294,12 @@ function greenfieldTenant(): RunState {
   return {
     actorUserId: IDS.jane,
     forbidOrganisationSelection: false,
-    organisations: [organisation(IDS.greenfield, 'greenfield', 'Greenfield SACCO')],
+    // Bound to KE-SASRA-NWDT on the business date (V67 binds the bootstrap tenant the same way).
+    organisations: [
+      organisation(IDS.greenfield, 'greenfield', 'Greenfield SACCO', {
+        regulatoryPackCode: 'KE-SASRA-NWDT',
+      }),
+    ],
     // Copy: `jane` is a shared module-level fixture; later layers mutate a user in place, so
     // every seed must own its own object.
     users: [{ ...jane }],
@@ -3083,6 +3090,32 @@ const BUILDERS = {
   // membership and settings reads and without user.approve: two cards are omitted, the approvals card
   // lists branches only, and three readiness items can't be checked.
   'overview-ready': overviewReadyScenario,
+  // The institution names no pack, so no binding is in force (ADR 0060 W3).
+  'regulatory-unbound': () => ({
+    ...greenfieldTenant(),
+    organisations: [organisation(IDS.greenfield, 'greenfield', 'Greenfield SACCO')],
+  }),
+  // The business date falls in the pack's version 2 (from 2027-01-01, V66's weekend days).
+  'regulatory-2027': () => ({
+    ...greenfieldTenant(),
+    businessDates: [{ organisationId: IDS.greenfield, date: '15-03-2027', status: 'OPEN' }],
+  }),
+  // The caller's role lacks regulatory_policy.view: the route's own gate refuses before the tenant
+  // context and the read, with the unnamed detail the platform's @PreAuthorize gives.
+  'regulatory-denied': () => withoutPermission(greenfieldTenant(), 'regulatory_policy.view'),
+  // The tenant has no business date: the profile is answered as unbound (409 binding_missing).
+  'regulatory-no-business-date': () => ({ ...greenfieldTenant(), businessDates: [] }),
+  // The platform caller holds the view, so the tenant-context check is what refuses it.
+  'regulatory-platform': () => {
+    const state = platformOperator();
+    return {
+      ...state,
+      roles: state.roles.map((role) => ({
+        ...role,
+        permissions: [...role.permissions, 'regulatory_policy.view'],
+      })),
+    };
+  },
   'overview-attention': overviewAttentionScenario,
   'overview-limited': () =>
     withoutPermission(
