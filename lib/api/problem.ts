@@ -43,6 +43,54 @@ const CHECKER = 'Someone else must decide';
 const OWN_ACCESS = 'Not allowed on your own access';
 const WRONG_WORKSPACE = 'Wrong workspace';
 
+/**
+ * The regulatory pack and market refusals (epic #501, spec "Refusals"). Exported so the draft
+ * actions name the field a refusal belongs to with the same text the form shows.
+ */
+export const REGULATORY_REFUSALS = {
+  'regulatory.market_not_deployed': {
+    title: 'Country not served',
+    message: "This deployment doesn't serve that country.",
+  },
+  'regulatory.binding_pack_not_found': {
+    title: 'Pack no longer available',
+    message: 'The pack is no longer available. Choose another.',
+  },
+  'regulatory.binding_pack_retired': {
+    title: 'Pack no longer available',
+    message: 'The pack is no longer available. Choose another.',
+  },
+  'regulatory.binding_market_mismatch': {
+    title: 'Pack for another country',
+    message: 'The pack belongs to another country. Choose one for this country.',
+  },
+  'regulatory.binding_pack_change_not_requester': {
+    title: 'Someone else must change it',
+    message: 'The person who chose the pack has to change it.',
+  },
+  'regulatory.binding_pending_exists': {
+    title: 'Changed elsewhere',
+    message: 'The regulatory pack was changed elsewhere. Refresh and check.',
+  },
+  'regulatory.binding_stale': {
+    title: 'Changed elsewhere',
+    message: 'The regulatory pack was changed elsewhere. Refresh and check.',
+  },
+  'regulatory.binding_required': {
+    title: 'Regulatory pack required',
+    message:
+      "This institution has no regulatory pack. If it's a draft, amend it to add one. If it's waiting for approval, return it for changes so a pack can be added.",
+  },
+  'regulatory.binding_checker_is_requester': {
+    title: 'Someone else must decide',
+    message: 'You chose this regulatory pack, so someone else must decide.',
+  },
+  'regulatory.binding_tenant_not_operating': {
+    title: 'Not allowed in this status',
+    message: "The institution's status doesn't allow this change.",
+  },
+} as const satisfies Record<string, Pick<ProblemView, 'title' | 'message'>>;
+
 /** Codes whose remedy differs from their status's generic advice (contract §I), including the
  * platform's named refusals: maker-checker (BG-08), your own access (BG-35) and the wrong
  * workspace (BG-30). A missing permission stays `forbidden`, explained by the status. */
@@ -121,6 +169,7 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     message:
       'This request was already submitted with different details. Close this and start again.',
   },
+  ...REGULATORY_REFUSALS,
 };
 
 /** Safe, user-facing description of any failure; never echoes server or exception messages. */

@@ -13,6 +13,7 @@ import { unstable_rethrow } from 'next/navigation';
 import {
   Controller,
   useForm,
+  useWatch,
   type Control,
   type FieldErrors,
   type UseFormTrigger,
@@ -33,7 +34,10 @@ import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { isoToBusinessDate } from '@/lib/business-date';
 import { formatBusinessDate } from '@/lib/format';
+import type { PackLookup } from '../../regulatory/pack-actions';
 import { amendTenantDraft, createTenantDraft } from '../tenant-actions';
+import { TenantPackField } from './tenant-pack-field';
+import { packStatusOf, useCountryPacks, type PackStatus } from './use-country-packs';
 import {
   changedTenantFields,
   tenantDraftSchema,
@@ -63,6 +67,7 @@ const INSTITUTION: DraftStep = {
     'countryCode',
     'baseCurrencyCode',
     'timezone',
+    'regulatoryPackCode',
     'businessDate',
   ],
 };
@@ -120,6 +125,7 @@ const LABELS: Record<FieldName, string> = {
   countryCode: 'Country',
   baseCurrencyCode: 'Base currency',
   timezone: 'Timezone',
+  regulatoryPackCode: 'Regulatory pack',
   businessDate: 'First business date',
   adminEmail: 'Email',
   adminUsername: 'Username',
@@ -141,6 +147,37 @@ const SUBMIT_FAILED =
 const firstStepWith = (steps: readonly DraftStep[], invalid: (name: FieldName) => boolean) =>
   steps.findIndex((step) => step.fields.some(invalid));
 
+const COUNTRY_FIXED =
+  "Fixed: this draft has a regulatory pack, and its packs can't be listed here to change it.";
+
+/**
+ * What stops Continue about the pack, or `null`. This UI requires a pack for a country that has
+ * some (the platform requires one only at submission); a failed or forbidden read never blocks,
+ * except on an amend whose Country moved away from its stored pack (`storedCountry`, its name): that
+ * draft's pack must be chosen again, so the text points to Retry or back to the stored country.
+ */
+function packBlocking(
+  status: PackStatus,
+  value: string,
+  retired: boolean,
+  storedCountry: string | null,
+): string | null {
+  if (status.kind === 'no-country') return null;
+  if (status.kind === 'loading') return 'Packs are still loading';
+  if (storedCountry !== null && value === '') {
+    if (status.kind === 'failed') {
+      return `Retry the packs for this country, or change Country back to ${storedCountry}.`;
+    }
+    if (status.kind === 'no-access') {
+      return `Change Country back to ${storedCountry}: its regulatory pack is kept.`;
+    }
+  }
+  if (status.kind === 'no-access' || status.kind === 'failed') return null;
+  if (retired) return 'The pack is no longer available; choose another';
+  if (status.options.length === 0) return 'No regulatory pack is active for this country.';
+  return value === '' ? 'Choose a regulatory pack.' : null;
+}
+
 interface OptionFieldProps {
   control: Control<TenantDraftValues>;
   trigger: UseFormTrigger<TenantDraftValues>;
@@ -148,6 +185,10 @@ interface OptionFieldProps {
   options: readonly TenantOption[];
   required?: boolean;
   hint?: string;
+  /** Fixed by the wizard (amend's country under a stored pack it can't list). */
+  readOnly?: boolean;
+  /** Called once a choice is stored, for a choice that changes another field. */
+  onChoose?: (value: string) => void;
 }
 
 /** A choice from the server-built list, so SSR and hydration render the same options. */
@@ -158,6 +199,8 @@ function OptionField({
   options,
   required = false,
   hint,
+  readOnly = false,
+  onChoose,
 }: OptionFieldProps) {
   return (
     <Controller
@@ -167,8 +210,10 @@ function OptionField({
         <Autocomplete
           options={options}
           value={options.find((option) => option.value === field.value) ?? null}
+          readOnly={readOnly}
           onChange={(_event, option) => {
             field.onChange(option?.value ?? '');
+            onChoose?.(option?.value ?? '');
             // A choice is final, so validate it now: a refusal's error clears with the fix. The
             // form validates on Continue, not on blur, so nothing shifts under a click.
             void trigger(name);
@@ -205,6 +250,8 @@ const NOT_SET = (
 interface TenantDraftReviewProps {
   values: TenantDraftValues;
   options: TenantFormOptions;
+  /** The Country's packs the wizard holds, for the chosen pack's name. */
+  packOptions: readonly TenantOption[];
   steps: readonly DraftStep[];
   /** An empty business date keeps the draft's on amend, rather than taking today's. */
   amend: boolean;
@@ -217,6 +264,7 @@ interface TenantDraftReviewProps {
 function TenantDraftReview({
   values,
   options,
+  packOptions,
   steps,
   amend,
   pending,
@@ -231,6 +279,9 @@ function TenantDraftReview({
     countryCode: labelOf(options.countries, values.countryCode),
     baseCurrencyCode: labelOf(options.currencies, values.baseCurrencyCode),
     timezone: values.timezone,
+    regulatoryPackCode: values.regulatoryPackCode
+      ? labelOf(packOptions, values.regulatoryPackCode)
+      : NOT_SET,
     businessDate: businessDate
       ? formatBusinessDate(businessDate, 'long')
       : amend
@@ -293,6 +344,12 @@ interface TenantDraftWizardProps {
    * compares the answers with to send only what changed (BG-14). */
   defaults: TenantDraftValues;
   options: TenantFormOptions;
+  /** Whether this user may list regulatory packs (`regulatory_pack.view`). Without it the pack is
+   * optional and noted; a stored pack shows read-only, and Country is fixed under it. */
+  canReadPacks: boolean;
+  /** Amend only: the stored Country's packs, read on the server by the page. Absent when the user
+   * cannot read packs. */
+  initialPacks?: PackLookup;
   /** I2: the organisation the page rendered for, appended to the submit. */
   contextOrganisationId?: string;
 }
@@ -308,6 +365,8 @@ export function TenantDraftWizard({
   withoutAdministrator = false,
   defaults,
   options,
+  canReadPacks,
+  initialPacks,
   contextOrganisationId,
 }: TenantDraftWizardProps) {
   const amend = tenantId !== undefined;
@@ -331,6 +390,9 @@ export function TenantDraftWizard({
     trigger,
     getValues,
     setError,
+    setFocus,
+    setValue,
+    clearErrors,
     formState: { errors },
   } = useForm<TenantDraftValues>({
     resolver: zodResolver(
@@ -338,6 +400,26 @@ export function TenantDraftWizard({
     ),
     defaultValues: defaults,
   });
+  // The Country's packs: requested from the Country's change handler (never an effect), see
+  // useCountryPacks. The page's stored-country answer (amend) is the starting view.
+  const { view, request } = useCountryPacks({
+    country: defaults.countryCode,
+    lookup: initialPacks,
+  });
+  const country = useWatch({ control, name: 'countryCode' });
+  const packValue = useWatch({ control, name: 'regulatoryPackCode' });
+  const packStatus = packStatusOf(canReadPacks, country, view);
+  const packOptions = packStatus.kind === 'ready' ? packStatus.options : [];
+  // The stored pack, when the Country's list no longer offers it: it must be replaced. A capped list
+  // (`more`) can't show that, so the platform's submission check is left to judge it.
+  const retired =
+    packStatus.kind === 'ready' &&
+    !packStatus.more &&
+    packValue !== '' &&
+    !packOptions.some((option) => option.value === packValue);
+  // A stored pack the user can't list keeps its Country fixed: a forbidden list is the same case.
+  const hasStoredPack = amend && defaults.regulatoryPackCode !== '';
+  const countryLocked = hasStoredPack && (!canReadPacks || initialPacks?.kind === 'forbidden');
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {
@@ -388,6 +470,27 @@ export function TenantDraftWizard({
   };
   const current = steps[active] ?? REVIEW;
   const onReview = active === steps.length - 1;
+  // What stops Continue about the pack, on the step that holds it; a retired stored pack shows at once.
+  // An amend whose Country moved away from its stored pack, and has no new pack, names the stored
+  // country (the text's way back) whatever the read did.
+  const storedCountry =
+    hasStoredPack && country !== defaults.countryCode
+      ? labelOf(options.countries, defaults.countryCode)
+      : null;
+  const packBlock = current.fields.includes('regulatoryPackCode')
+    ? packBlocking(packStatus, packValue, retired, storedCountry)
+    : null;
+  const packShown = packBlock !== null && (attempted || retired) ? packBlock : null;
+
+  // A country change clears the pack; returning to the stored country restores the stored pack.
+  const onCountryChosen = (next: string) => {
+    clearErrors('regulatoryPackCode');
+    setValue(
+      'regulatoryPackCode',
+      amend && next === defaults.countryCode ? defaults.regulatoryPackCode : '',
+    );
+    if (canReadPacks && next !== '') request(next);
+  };
 
   const onValid = (values: TenantDraftValues) => {
     const formData = new FormData();
@@ -417,8 +520,16 @@ export function TenantDraftWizard({
     }
     event.preventDefault();
     void trigger([...current.fields], { shouldFocus: true }).then((valid) => {
-      if (valid) goTo(active + 1);
-      else setAttempted(true);
+      if (valid && packBlock === null) {
+        goTo(active + 1);
+        return;
+      }
+      setAttempted(true);
+      // Only the pack blocks: focus it when a choice can be made there, else the Country it depends on.
+      if (valid) {
+        if (packStatus.kind === 'ready') setFocus('regulatoryPackCode');
+        else setFocus('countryCode');
+      }
     });
   };
 
@@ -434,7 +545,13 @@ export function TenantDraftWizard({
     error: errors[name] !== undefined,
     helperText: errors[name]?.message ?? hint,
   });
-  const stepErrors = attempted ? current.fields.filter((name) => errors[name] !== undefined) : [];
+  const stepErrors = attempted
+    ? current.fields.filter((name) =>
+        name === 'regulatoryPackCode'
+          ? packShown !== null || errors[name] !== undefined
+          : errors[name] !== undefined,
+      )
+    : [];
   const visibleFailure = failureShown && !pending ? failure : null;
   const values = onReview ? getValues() : null;
 
@@ -506,6 +623,9 @@ export function TenantDraftWizard({
             name="countryCode"
             options={options.countries}
             required
+            readOnly={countryLocked}
+            hint={countryLocked ? COUNTRY_FIXED : undefined}
+            onChoose={onCountryChosen}
           />
           <OptionField
             control={control}
@@ -520,6 +640,16 @@ export function TenantDraftWizard({
             name="timezone"
             options={options.timeZones}
             required
+          />
+          <TenantPackField
+            control={control}
+            trigger={trigger}
+            status={packStatus}
+            blocked={packShown}
+            retrying={view.retry === true}
+            onRetry={() => {
+              request(country, { retry: true });
+            }}
           />
           <TextField
             type="date"
@@ -607,6 +737,7 @@ export function TenantDraftWizard({
           <TenantDraftReview
             values={values}
             options={options}
+            packOptions={packOptions}
             steps={steps}
             amend={amend}
             pending={pending}

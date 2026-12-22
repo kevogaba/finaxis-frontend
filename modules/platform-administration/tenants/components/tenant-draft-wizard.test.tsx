@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { ownStyle } from '@/test/own-style';
 import { renderWithProviders } from '@/test/test-utils';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import type { PackLookup } from '../../regulatory/pack-actions';
 import {
   EMPTY_TENANT_DRAFT,
   type TenantDraftValues,
@@ -11,13 +12,17 @@ import {
 } from '../tenant-rules';
 import { TenantDraftWizard } from './tenant-draft-wizard';
 
-const { amendTenantDraft, createTenantDraft } = vi.hoisted(() => ({
+const { amendTenantDraft, createTenantDraft, listPacksForCountry } = vi.hoisted(() => ({
   amendTenantDraft: vi.fn(),
   createTenantDraft: vi.fn(),
+  listPacksForCountry: vi.fn(),
 }));
 vi.mock('../tenant-actions', () => ({
   amendTenantDraft: (...args: unknown[]) => amendTenantDraft(...args) as unknown,
   createTenantDraft: (...args: unknown[]) => createTenantDraft(...args) as unknown,
+}));
+vi.mock('../../regulatory/pack-actions', () => ({
+  listPacksForCountry: (...args: unknown[]) => listPacksForCountry(...args) as unknown,
 }));
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -57,7 +62,9 @@ describe('TenantDraftWizard', () => {
 
   it("summarises a step's invalid fields and focuses the first one", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<TenantDraftWizard defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />);
+    renderWithProviders(
+      <TenantDraftWizard canReadPacks={false} defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
@@ -74,7 +81,9 @@ describe('TenantDraftWizard', () => {
 
   it("clears a refused field's error as soon as it is fixed, not on a later blur", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<TenantDraftWizard defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />);
+    renderWithProviders(
+      <TenantDraftWizard canReadPacks={false} defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     // The blur that clears a stale error would land on Continue and shift the page under the click.
@@ -93,7 +102,9 @@ describe('TenantDraftWizard', () => {
 
   it('adds no error line on a blur, so a click on Continue never lands on a moved page', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<TenantDraftWizard defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />);
+    renderWithProviders(
+      <TenantDraftWizard canReadPacks={false} defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />,
+    );
 
     await user.click(screen.getByRole('textbox', { name: 'Tenant code' }));
     await user.tab();
@@ -109,7 +120,9 @@ describe('TenantDraftWizard', () => {
 
   it("shows an invalid choice's error right after the choice, and a valid choice clears it", async () => {
     const user = userEvent.setup();
-    renderWithProviders(<TenantDraftWizard defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />);
+    renderWithProviders(
+      <TenantDraftWizard canReadPacks={false} defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />,
+    );
 
     await pick(user, 'Country', 'Kenya');
     expect(screen.queryByText('Choose a country.')).toBeNull();
@@ -135,6 +148,7 @@ describe('TenantDraftWizard', () => {
     );
     renderWithProviders(
       <TenantDraftWizard
+        canReadPacks={false}
         defaults={{
           ...EMPTY_TENANT_DRAFT,
           tenantCode: 'acme',
@@ -185,6 +199,7 @@ describe('TenantDraftWizard', () => {
     const user = userEvent.setup();
     renderWithProviders(
       <TenantDraftWizard
+        canReadPacks={false}
         defaults={{
           ...EMPTY_TENANT_DRAFT,
           tenantCode: 'acme',
@@ -205,9 +220,9 @@ describe('TenantDraftWizard', () => {
     await next(user, 'Initial settings');
     await next(user, 'Review');
 
-    // Legal name, registration number, and the two optional settings.
+    // Legal name, registration number, the regulatory pack (none chosen), and the two optional settings.
     const unset = screen.getAllByText('Not set');
-    expect(unset).toHaveLength(4);
+    expect(unset).toHaveLength(5);
     for (const element of unset) {
       expect(ownStyle(element, 'color')).toContain('--finaxis-palette-text-secondary');
       expect(ownStyle(element, 'font-weight')).toBe('400');
@@ -233,6 +248,7 @@ describe('TenantDraftWizard', () => {
       });
     renderWithProviders(
       <TenantDraftWizard
+        canReadPacks={false}
         defaults={EMPTY_TENANT_DRAFT}
         options={OPTIONS}
         contextOrganisationId={ORG_ID}
@@ -269,6 +285,8 @@ describe('TenantDraftWizard', () => {
       countryCode: 'KE',
       baseCurrencyCode: 'KES',
       timezone: 'Africa/Nairobi',
+      // Always sent on create (the action's schema requires the key); empty when none is chosen.
+      regulatoryPackCode: '',
       businessDate: '',
       adminEmail: 'amina@tujenge.example',
       adminUsername: 'amina.otieno',
@@ -309,6 +327,7 @@ describe('TenantDraftWizard', () => {
     });
     renderWithProviders(
       <TenantDraftWizard
+        canReadPacks={false}
         defaults={{
           ...EMPTY_TENANT_DRAFT,
           tenantCode: 'acme',
@@ -343,6 +362,7 @@ describe('TenantDraftWizard', () => {
     const user = userEvent.setup();
     renderWithProviders(
       <TenantDraftWizard
+        canReadPacks={false}
         defaults={{
           ...EMPTY_TENANT_DRAFT,
           tenantCode: 'acme',
@@ -380,7 +400,9 @@ describe('TenantDraftWizard', () => {
 
   it('focuses a refused choice field, and Edit on the review returns to its step with the answers kept', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<TenantDraftWizard defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />);
+    renderWithProviders(
+      <TenantDraftWizard canReadPacks={false} defaults={EMPTY_TENANT_DRAFT} options={OPTIONS} />,
+    );
 
     await user.type(screen.getByRole('textbox', { name: 'Tenant code' }), 'acme');
     await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Tujenge Traders SACCO');
@@ -409,6 +431,7 @@ describe('TenantDraftWizard', () => {
     createTenantDraft.mockRejectedValueOnce(new Error('socket hang up'));
     renderWithProviders(
       <TenantDraftWizard
+        canReadPacks={false}
         defaults={{
           ...EMPTY_TENANT_DRAFT,
           tenantCode: 'acme',
@@ -468,6 +491,7 @@ describe('TenantDraftWizard', () => {
     const renderAmend = () =>
       renderWithProviders(
         <TenantDraftWizard
+          canReadPacks={false}
           tenantId={TENANT}
           defaults={DRAFT}
           options={OPTIONS}
@@ -587,6 +611,7 @@ describe('TenantDraftWizard', () => {
       } as const;
       renderWithProviders(
         <TenantDraftWizard
+          canReadPacks={false}
           tenantId={TENANT}
           withoutAdministrator
           defaults={{ ...DRAFT, ...empty }}
@@ -617,5 +642,431 @@ describe('TenantDraftWizard', () => {
         ...REQUIRED,
       });
     });
+  });
+});
+
+describe('TenantDraftWizard regulatory pack', () => {
+  const KENYA: PackLookup = {
+    kind: 'ready',
+    options: [
+      { value: 'KE-SASRA-DT', label: 'SASRA deposit-taking (KE-SASRA-DT)' },
+      { value: 'KE-SASRA-NWDT', label: 'SASRA non-deposit-taking (KE-SASRA-NWDT)' },
+    ],
+    more: false,
+  };
+  const UGANDA: PackLookup = {
+    kind: 'ready',
+    options: [{ value: 'UG-TIER3', label: 'Tier 3 (UG-TIER3)' }],
+    more: false,
+  };
+  const NONE: PackLookup = { kind: 'ready', options: [], more: false };
+  const UNAVAILABLE: PackLookup = { kind: 'unavailable' };
+  const PACK_REQUIRED = 'Choose a regulatory pack.';
+  const LOADING = 'Packs are still loading';
+  const RETIRED = 'The pack is no longer available; choose another';
+  const NO_ACCESS = "You can't list regulatory packs, so none can be chosen here.";
+
+  const DRAFT: TenantDraftValues = {
+    ...EMPTY_TENANT_DRAFT,
+    tenantCode: 'umoja-teachers',
+    displayName: 'Umoja Teachers SACCO',
+    countryCode: 'KE',
+    baseCurrencyCode: 'KES',
+    timezone: 'Africa/Nairobi',
+    regulatoryPackCode: 'KE-SASRA-DT',
+    adminEmail: 'amina@umoja.example',
+    adminUsername: 'amina.otieno',
+    adminDisplayName: 'Amina Otieno',
+    adminPhone: '+254712000140',
+    adminSendApplicationInvite: 'true',
+  };
+
+  const renderCreate = (canReadPacks = true) =>
+    renderWithProviders(
+      <TenantDraftWizard
+        canReadPacks={canReadPacks}
+        defaults={EMPTY_TENANT_DRAFT}
+        options={OPTIONS}
+        contextOrganisationId={ORG_ID}
+      />,
+    );
+
+  const renderAmend = (defaults: TenantDraftValues, canReadPacks: boolean, initial?: PackLookup) =>
+    renderWithProviders(
+      <TenantDraftWizard
+        canReadPacks={canReadPacks}
+        tenantId={TENANT}
+        defaults={defaults}
+        options={OPTIONS}
+        contextOrganisationId={ORG_ID}
+        initialPacks={initial}
+      />,
+    );
+
+  async function fillInstitutionExceptCountry(user: User) {
+    await user.type(screen.getByRole('textbox', { name: 'Tenant code' }), 'acme');
+    await user.type(screen.getByRole('textbox', { name: 'Display name' }), 'Tujenge Traders SACCO');
+    await pick(user, 'Base currency', 'KES · Kenyan Shilling');
+    await pick(user, 'Timezone', 'Africa/Nairobi');
+  }
+
+  const pack = () => screen.getByRole('combobox', { name: 'Regulatory pack' });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    listPacksForCountry.mockResolvedValue(NONE);
+  });
+
+  it('keeps the pack disabled until a country is chosen, and asks only for the Country', async () => {
+    const user = userEvent.setup();
+    renderCreate();
+
+    expect(pack()).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(
+      await screen.findByText(
+        'Check these fields: Tenant code, Display name, Country, Base currency, Timezone.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(LOADING)).toBeNull();
+    expect(screen.queryByText(PACK_REQUIRED)).toBeNull();
+    expect(listPacksForCountry).not.toHaveBeenCalled();
+  });
+
+  it('says packs are loading, announces it, and blocks Continue until they arrive', async () => {
+    const user = userEvent.setup();
+    let settle: (lookup: PackLookup) => void = () => undefined;
+    listPacksForCountry.mockReturnValueOnce(
+      new Promise<PackLookup>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+
+    expect(await screen.findByText('Loading packs…')).toHaveAttribute('role', 'status');
+    expect(listPacksForCountry).toHaveBeenCalledWith('KE');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText(LOADING)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Institution' })).toBeInTheDocument();
+
+    act(() => {
+      settle(KENYA);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText(LOADING)).toBeNull();
+    });
+    // Loaded, with packs to choose from: Continue still needs one.
+    await pick(user, 'Regulatory pack', 'SASRA deposit-taking (KE-SASRA-DT)');
+    await next(user, 'First administrator');
+  });
+
+  it('requires a pack when the country has some, and clears the error once one is chosen', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(KENYA);
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText(PACK_REQUIRED)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Institution' })).toBeInTheDocument();
+
+    await pick(user, 'Regulatory pack', 'SASRA deposit-taking (KE-SASRA-DT)');
+    await waitFor(() => {
+      expect(screen.queryByText(PACK_REQUIRED)).toBeNull();
+    });
+    await next(user, 'First administrator');
+  });
+
+  it('blocks Continue when the country has no active pack', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(NONE);
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+
+    expect(
+      await screen.findByText('No regulatory pack is active for this country.'),
+    ).toHaveAttribute('role', 'status');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Check these fields: Regulatory pack.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Institution' })).toBeInTheDocument();
+  });
+
+  it('without pack access, leaves the pack optional and says so, and reads nothing', async () => {
+    const user = userEvent.setup();
+    renderCreate(false);
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+
+    expect(pack()).toBeDisabled();
+    expect(await screen.findByText(NO_ACCESS)).toBeInTheDocument();
+    expect(listPacksForCountry).not.toHaveBeenCalled();
+    await next(user, 'First administrator');
+  });
+
+  it('after a failed read the pack is optional, and Retry asks again and lists the packs', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(UNAVAILABLE).mockResolvedValueOnce(KENYA);
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+
+    expect(
+      await screen.findByText("The packs for this country couldn't be loaded."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(listPacksForCountry).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("The packs for this country couldn't be loaded.")).toBeNull();
+    });
+    await user.click(pack());
+    expect(
+      await screen.findByRole('option', { name: 'SASRA deposit-taking (KE-SASRA-DT)' }),
+    ).toBeInTheDocument();
+  });
+
+  it('a rejected read (offline, a redeploy) shows Retry instead of loading forever, and Continue works', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+
+    expect(
+      await screen.findByText("The packs for this country couldn't be loaded."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(LOADING)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    await next(user, 'First administrator');
+  });
+
+  it('a failed read never blocks Continue', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(UNAVAILABLE);
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+    await next(user, 'First administrator');
+  });
+
+  it('a country change clears the pack, and returning to the stored country restores it', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(UGANDA);
+    renderAmend(DRAFT, true, KENYA);
+
+    expect(pack()).toHaveValue('SASRA deposit-taking (KE-SASRA-DT)');
+    await pick(user, 'Country', 'Uganda');
+    expect(pack()).toHaveValue('');
+    await pick(user, 'Regulatory pack', 'Tier 3 (UG-TIER3)');
+
+    await pick(user, 'Country', 'Kenya');
+    expect(pack()).toHaveValue('SASRA deposit-taking (KE-SASRA-DT)');
+    expect(listPacksForCountry).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an answer for a country no longer chosen', async () => {
+    const user = userEvent.setup();
+    let settleKenya: (lookup: PackLookup) => void = () => undefined;
+    listPacksForCountry
+      .mockReturnValueOnce(
+        new Promise<PackLookup>((resolve) => {
+          settleKenya = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(UGANDA);
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+    await pick(user, 'Country', 'Uganda');
+    await waitFor(() => {
+      expect(listPacksForCountry).toHaveBeenCalledTimes(2);
+    });
+
+    act(() => {
+      settleKenya(KENYA);
+    });
+    await user.click(pack());
+    expect(await screen.findByRole('option', { name: 'Tier 3 (UG-TIER3)' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'SASRA deposit-taking (KE-SASRA-DT)' })).toBeNull();
+  });
+
+  it('a retired stored pack shows an error at once and must be replaced before Continue', async () => {
+    const user = userEvent.setup();
+    renderAmend({ ...DRAFT, regulatoryPackCode: 'KE-RETIRED' }, true, KENYA);
+
+    expect(await screen.findByText(RETIRED)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('heading', { level: 2, name: 'Institution' })).toBeInTheDocument();
+
+    await pick(user, 'Regulatory pack', 'SASRA non-deposit-taking (KE-SASRA-NWDT)');
+    await waitFor(() => {
+      expect(screen.queryByText(RETIRED)).toBeNull();
+    });
+    await next(user, 'First administrator');
+    await next(user, 'Review');
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() => {
+      expect(amendTenantDraft).toHaveBeenCalledTimes(1);
+    });
+    expect(
+      Object.fromEntries(amendTenantDraft.mock.calls[0]?.[1] as FormData).regulatoryPackCode,
+    ).toBe('KE-SASRA-NWDT');
+  });
+
+  it('a stored pack beyond a capped list is not read as retired', async () => {
+    const user = userEvent.setup();
+    renderAmend({ ...DRAFT, regulatoryPackCode: 'KE-BEYOND' }, true, { ...KENYA, more: true });
+
+    expect(pack()).toHaveValue('KE-BEYOND');
+    expect(screen.queryByText(RETIRED)).toBeNull();
+    await next(user, 'First administrator');
+  });
+
+  it('blocks Continue on an amend whose country moved to one whose packs failed to load, pointing to Retry or the stored country', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(UNAVAILABLE);
+    renderAmend(DRAFT, true, KENYA);
+    await pick(user, 'Country', 'Uganda');
+    expect(
+      await screen.findByText("The packs for this country couldn't be loaded."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(
+      await screen.findByText('Retry the packs for this country, or change Country back to Kenya.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Institution' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Country' })).toHaveFocus();
+  });
+
+  it('blocks Continue on an amend whose country moved to one whose packs are forbidden, pointing to the stored country', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce({ kind: 'forbidden' });
+    renderAmend(DRAFT, true, KENYA);
+    await pick(user, 'Country', 'Uganda');
+    expect(await screen.findByText(NO_ACCESS)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(
+      await screen.findByText('Change Country back to Kenya: its regulatory pack is kept.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Institution' })).toBeInTheDocument();
+  });
+
+  it('locks the Country on an amend whose stored pack list is forbidden, so the stored pack stays', async () => {
+    const user = userEvent.setup();
+    renderAmend(DRAFT, true, { kind: 'forbidden' });
+
+    expect(screen.getByRole('combobox', { name: 'Country' })).toHaveAttribute('readonly');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { level: 2, name: 'First administrator' });
+  });
+
+  it('focuses the pack when it alone blocks Continue', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(KENYA);
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText(PACK_REQUIRED)).toBeInTheDocument();
+    expect(pack()).toHaveFocus();
+  });
+
+  it('keeps Retry mounted while the packs reload, and moves focus to the pack once they arrive', async () => {
+    const user = userEvent.setup();
+    let settle: (lookup: PackLookup) => void = () => undefined;
+    listPacksForCountry.mockResolvedValueOnce(UNAVAILABLE).mockReturnValueOnce(
+      new Promise<PackLookup>((resolve) => {
+        settle = resolve;
+      }),
+    );
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveFocus();
+
+    act(() => {
+      settle(KENYA);
+    });
+    await waitFor(() => {
+      expect(pack()).toHaveFocus();
+    });
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('without pack access, a stored pack is read-only and the Country is locked', () => {
+    renderAmend(DRAFT, false);
+
+    expect(screen.getByRole('textbox', { name: 'Regulatory pack' })).toHaveValue('KE-SASRA-DT');
+    expect(screen.getByRole('textbox', { name: 'Regulatory pack' })).toHaveAttribute('readonly');
+    expect(screen.getByRole('combobox', { name: 'Country' })).toHaveAttribute('readonly');
+    expect(listPacksForCountry).not.toHaveBeenCalled();
+  });
+
+  it('without pack access and no stored pack, the Country stays free', () => {
+    renderAmend({ ...DRAFT, regulatoryPackCode: '' }, false);
+
+    expect(screen.getByRole('combobox', { name: 'Country' })).not.toHaveAttribute('readonly');
+  });
+
+  it('a refused pack returns the wizard to the Institution step with the refusal on the pack', async () => {
+    const user = userEvent.setup();
+    const message = 'The pack is no longer available; choose another';
+    listPacksForCountry.mockResolvedValueOnce(KENYA);
+    createTenantDraft.mockResolvedValueOnce({
+      ok: false,
+      formError: 'The pack is no longer available; choose another',
+      fieldErrors: { regulatoryPackCode: message },
+      code: 'regulatory.binding_pack_retired',
+      requestId: null,
+    });
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+    await pick(user, 'Regulatory pack', 'SASRA deposit-taking (KE-SASRA-DT)');
+    await next(user, 'First administrator');
+    await fillAdministrator(user);
+    await next(user, 'Initial settings');
+    await next(user, 'Review');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'Institution' }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(pack()).toHaveAccessibleDescription(message);
+    });
+  });
+
+  it('the review shows the chosen pack by its name and code', async () => {
+    const user = userEvent.setup();
+    listPacksForCountry.mockResolvedValueOnce(KENYA);
+    renderCreate();
+    await fillInstitutionExceptCountry(user);
+    await pick(user, 'Country', 'Kenya');
+    await pick(user, 'Regulatory pack', 'SASRA deposit-taking (KE-SASRA-DT)');
+    await next(user, 'First administrator');
+    await fillAdministrator(user);
+    await next(user, 'Initial settings');
+    await next(user, 'Review');
+
+    expect(screen.getByRole('region', { name: 'Institution' })).toHaveTextContent(
+      'SASRA deposit-taking (KE-SASRA-DT)',
+    );
   });
 });

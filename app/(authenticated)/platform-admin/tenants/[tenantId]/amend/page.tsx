@@ -3,12 +3,13 @@ import { notFound } from 'next/navigation';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canAll } from '@/auth/permissions';
+import { canAll, permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
+import { listPacksForCountry } from '@/modules/platform-administration/regulatory/pack-actions';
 import { TenantDraftWizard } from '@/modules/platform-administration/tenants/components/tenant-draft-wizard';
 import { isInstitutionId } from '@/modules/platform-administration/tenants/institution-id';
 import {
@@ -89,6 +90,11 @@ export default async function AmendTenantPage({ params }: AmendTenantPageProps) 
     );
   }
 
+  // The stored country's packs, read here so the wizard starts with them (no read in an effect). A
+  // user without `regulatory_pack.view` gets none; a failed read is an answer, never a blocked save.
+  const canReadPacks = canAll(permissionHolder(resolved?.profile), ['regulatory_pack.view']);
+  const initialPacks = canReadPacks ? await listPacksForCountry(record.countryCode) : undefined;
+
   return (
     <>
       {header}
@@ -100,6 +106,8 @@ export default async function AmendTenantPage({ params }: AmendTenantPageProps) 
         withoutAdministrator={record.admin === null}
         defaults={tenantAmendDefaults(record)}
         options={tenantFormOptions(record)}
+        canReadPacks={canReadPacks}
+        initialPacks={initialPacks}
         contextOrganisationId={resolved?.context.organization.id}
       />
     </>

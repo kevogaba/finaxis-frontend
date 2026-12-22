@@ -54,6 +54,7 @@ const FIELDS = {
   adminSendApplicationInvite: 'false',
   defaultTimezoneSetting: '',
   auditRetentionDays: '',
+  regulatoryPackCode: '',
 };
 const INSTITUTION = {
   tenant_code: 'tujenge-traders',
@@ -149,6 +150,105 @@ describe('tenant actions', () => {
       },
       KEY,
     );
+  });
+
+  // The pack is sent only when one was chosen (create) or changed (amend, via changedTenantFields).
+  describe('the regulatory pack', () => {
+    const PACK = 'KE-SASRA-NWDT';
+    const REFUSAL = (code: string) => new BackendApiError(422, { code, requestId: 'req-6' });
+
+    it('sends regulatory_pack_code on create only when a pack was chosen', async () => {
+      apiPost.mockResolvedValueOnce({ organisation_id: TENANT, status: 'DRAFT' });
+      await expect(
+        actions.createTenantDraft(
+          null,
+          form({ ...FIELDS, regulatoryPackCode: PACK, idempotencyKey: KEY }),
+        ),
+      ).rejects.toThrow(`NEXT_REDIRECT:/platform-admin/tenants/${TENANT}`);
+      expect(apiPost.mock.lastCall?.[1]).toMatchObject({ regulatory_pack_code: PACK });
+
+      apiPost.mockResolvedValueOnce({ organisation_id: TENANT, status: 'DRAFT' });
+      await expect(
+        actions.createTenantDraft(null, form({ ...FIELDS, idempotencyKey: KEY })),
+      ).rejects.toThrow(`NEXT_REDIRECT:/platform-admin/tenants/${TENANT}`);
+      expect(apiPost.mock.lastCall?.[1]).not.toHaveProperty('regulatory_pack_code');
+    });
+
+    it('sends a changed pack on amend, and nothing when the pack is unchanged', async () => {
+      const amend = (fields: Record<string, string>) =>
+        actions.amendTenantDraft(
+          null,
+          form({
+            tenantCode: 'tujenge-traders',
+            displayName: 'Tujenge Traders SACCO',
+            countryCode: 'KE',
+            baseCurrencyCode: 'KES',
+            timezone: 'Africa/Nairobi',
+            ...fields,
+            idempotencyKey: KEY,
+            tenantId: TENANT,
+          }),
+        );
+
+      await expect(amend({ regulatoryPackCode: PACK })).rejects.toThrow(
+        `NEXT_REDIRECT:/platform-admin/tenants/${TENANT}`,
+      );
+      expect(apiPatch.mock.lastCall?.[1]).toMatchObject({ regulatory_pack_code: PACK });
+
+      await expect(amend({})).rejects.toThrow(`NEXT_REDIRECT:/platform-admin/tenants/${TENANT}`);
+      expect(apiPatch.mock.lastCall?.[1]).not.toHaveProperty('regulatory_pack_code');
+    });
+
+    it('names a refused country on the country field, with the BY_CODE text', async () => {
+      apiPost.mockRejectedValueOnce(REFUSAL('regulatory.market_not_deployed'));
+      expect(
+        await actions.createTenantDraft(
+          null,
+          form({ ...FIELDS, regulatoryPackCode: PACK, idempotencyKey: KEY }),
+        ),
+      ).toMatchObject({
+        ok: false,
+        code: 'regulatory.market_not_deployed',
+        formError: "This deployment doesn't serve that country.",
+        fieldErrors: { countryCode: "This deployment doesn't serve that country." },
+      });
+    });
+
+    it.each([
+      'regulatory.binding_pack_not_found',
+      'regulatory.binding_pack_retired',
+      'regulatory.binding_market_mismatch',
+      'regulatory.binding_pack_change_not_requester',
+    ])('returns %s to the pack field on amend', async (code) => {
+      apiPatch.mockRejectedValueOnce(REFUSAL(code));
+      const result = await actions.amendTenantDraft(
+        null,
+        form({
+          tenantCode: 'tujenge-traders',
+          displayName: 'Tujenge Traders SACCO',
+          countryCode: 'KE',
+          baseCurrencyCode: 'KES',
+          timezone: 'Africa/Nairobi',
+          regulatoryPackCode: PACK,
+          idempotencyKey: KEY,
+          tenantId: TENANT,
+        }),
+      );
+      expect(result).toMatchObject({ ok: false, code });
+      if (result.ok) throw new Error('expected a refusal');
+      expect(result.fieldErrors).toHaveProperty('regulatoryPackCode');
+    });
+
+    it('names a refusal that has no field on the form alone', async () => {
+      apiPost.mockRejectedValueOnce(REFUSAL('regulatory.binding_checker_is_requester'));
+      const result = await actions.createTenantDraft(
+        null,
+        form({ ...FIELDS, regulatoryPackCode: PACK, idempotencyKey: KEY }),
+      );
+      // The form-level text is describeProblem's (problem.test.ts); the field stays unnamed.
+      expect(result).toMatchObject({ code: 'regulatory.binding_checker_is_requester' });
+      expect(result).toHaveProperty('fieldErrors', {});
+    });
   });
 
   describe('a duplicate tenant code (BG-07)', () => {

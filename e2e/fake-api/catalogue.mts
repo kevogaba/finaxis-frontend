@@ -2,12 +2,14 @@ type Kind = 'VIEW' | 'MUTATION' | 'CONTEXT';
 type GrantScope = 'TENANT' | 'PLATFORM';
 
 /**
- * The platform's 95 permission codes at `2e6453a`, one per line: code, `kind`, `grant_scope`, risk,
- * module, the views `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for
- * none), then the name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and
- * V45, V53 and V54; kinds, scopes and pairs from V22 and those later files. V21 made
- * `branch.activate` DEPRECATED, so 94 are ACTIVE. The fake keeps its own copy, so `e2e/fake-api-roles.spec.ts` can
- * pin `auth/permission-views.ts` against it.
+ * The platform's 95 permission codes at `2e6453a`, plus `regulatory_pack.view` (V59, #503): 96
+ * codes, one per line: code, `kind`, `grant_scope`, risk, module, the views
+ * `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for none), then the
+ * name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and V45, V53 and V54,
+ * and V59 for the last line; kinds, scopes and pairs from V22 and those later files. V21 made
+ * `branch.activate` DEPRECATED, so 95 of the 96 are ACTIVE. The fake keeps its own copy, so
+ * `e2e/fake-api-roles.spec.ts` can pin `auth/permission-views.ts` against it. The platform's later
+ * regulatory codes (V60-V65) are not copied: the fake grants nothing that needs them.
  */
 const CATALOGUE = `
 tenant.create                  MUTATION PLATFORM HIGH     tenant     tenant.view               Create organisation
@@ -105,6 +107,7 @@ exchange_rate_tolerance.propose MUTATION TENANT  HIGH     accounting exchange_ra
 exchange_rate_tolerance.approve MUTATION TENANT  HIGH     accounting exchange_rate.view        Approve exchange rate tolerance
 fx_revaluation.view            VIEW     TENANT   LOW      accounting -                         View FX revaluation
 fx_revaluation.run             MUTATION TENANT   MEDIUM   accounting fx_revaluation.view,gl_account.view,journal.view Run FX revaluation
+regulatory_pack.view           VIEW     PLATFORM LOW      regulatory -                         View regulatory packs
 `;
 
 export interface CatalogueEntry {

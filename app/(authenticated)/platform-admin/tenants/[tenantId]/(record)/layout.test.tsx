@@ -175,3 +175,38 @@ describe('TenantRecordLayout: maker-checker', () => {
     expect(screen.queryByText(CAPTION)).toBeNull();
   });
 });
+
+// A draft with no regulatory pack cannot be submitted: the hero says why, with the button disabled.
+describe('TenantRecordLayout: the regulatory pack gate', () => {
+  const CAPTION = 'Add a regulatory pack before submitting.';
+  const SUBMITTER = ['tenant.view', 'tenant.submit_for_approval', 'tenant.update_draft'];
+  const draft = (regulatoryPackCode: string | null) => {
+    getTenant.mockResolvedValue({
+      id: INSTITUTION,
+      tenantCode: 'acme',
+      displayName: 'Acme SACCO',
+      countryCode: 'KE',
+      status: 'DRAFT',
+      regulatoryPackCode,
+      requestedBy: null,
+      submittedBy: null,
+    });
+  };
+
+  it('disables Submit with the reason on a draft with no pack', async () => {
+    draft(null);
+    await show(SUBMITTER);
+
+    const button = screen.getByRole('button', { name: 'Submit for approval' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(CAPTION);
+  });
+
+  it('enables Submit on a draft with a pack', async () => {
+    draft('KE-SASRA-NWDT');
+    await show(SUBMITTER);
+
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled();
+    expect(screen.queryByText(CAPTION)).toBeNull();
+  });
+});

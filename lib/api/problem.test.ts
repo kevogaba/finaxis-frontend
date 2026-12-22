@@ -172,6 +172,78 @@ describe('describeProblem', () => {
         requestId: 'req-5',
       });
     });
+
+    // Epic #501: the regulatory pack and market refusals on an institution's draft (spec, refusals).
+    // Each names its remedy; the draft actions put the message on the field the refusal names.
+    it.each([
+      [
+        422,
+        'regulatory.market_not_deployed',
+        'Country not served',
+        "This deployment doesn't serve that country.",
+      ],
+      [
+        422,
+        'regulatory.binding_pack_not_found',
+        'Pack no longer available',
+        'The pack is no longer available. Choose another.',
+      ],
+      [
+        422,
+        'regulatory.binding_pack_retired',
+        'Pack no longer available',
+        'The pack is no longer available. Choose another.',
+      ],
+      [
+        422,
+        'regulatory.binding_market_mismatch',
+        'Pack for another country',
+        'The pack belongs to another country. Choose one for this country.',
+      ],
+      [
+        403,
+        'regulatory.binding_pack_change_not_requester',
+        'Someone else must change it',
+        'The person who chose the pack has to change it.',
+      ],
+      [
+        409,
+        'regulatory.binding_pending_exists',
+        'Changed elsewhere',
+        'The regulatory pack was changed elsewhere. Refresh and check.',
+      ],
+      [
+        409,
+        'regulatory.binding_stale',
+        'Changed elsewhere',
+        'The regulatory pack was changed elsewhere. Refresh and check.',
+      ],
+      [
+        409,
+        'regulatory.binding_required',
+        'Regulatory pack required',
+        "This institution has no regulatory pack. If it's a draft, amend it to add one. If it's waiting for approval, return it for changes so a pack can be added.",
+      ],
+      [
+        403,
+        'regulatory.binding_checker_is_requester',
+        'Someone else must decide',
+        'You chose this regulatory pack, so someone else must decide.',
+      ],
+      [
+        409,
+        'regulatory.binding_tenant_not_operating',
+        'Not allowed in this status',
+        "The institution's status doesn't allow this change.",
+      ],
+    ])('explains %i %s by its code', (status, code, title, message) => {
+      expect(describeProblem(new BackendApiError(status, { code, requestId: 'req-7' }))).toEqual({
+        title,
+        message,
+        code,
+        requestId: 'req-7',
+      });
+    });
   });
 
   it('never exposes an arbitrary error message, and still mints a support reference and logs it', () => {

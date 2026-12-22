@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import { getCurrentContextProfile } from '@/auth/context-service';
+import { can } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { SectionCard } from '@/components/data-display/section-card';
@@ -8,6 +9,7 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { load } from '@/lib/api/load';
 import { formatInstant } from '@/lib/format';
 import { makerLabel } from '@/modules/administration/approvals/components/request-facts';
+import { listCountryPacks } from '@/modules/platform-administration/regulatory/pack-service';
 import { isInstitutionId } from '@/modules/platform-administration/tenants/institution-id';
 import {
   bootstrapStatusLabel,
@@ -29,6 +31,25 @@ function utc(iso: string): string {
 /** A stored blank reads as unset, as `null` does: never an empty fact. */
 const orDash = (value: string | null) => (value === null || value.trim() === '' ? '—' : value);
 
+/**
+ * The pack by its code, named from the country's packs without a status filter so that a retired
+ * pack keeps its name. Without `regulatory_pack.view`, or when the read fails, the code stands alone.
+ * A draft with no pack reads "Not set"; anything else with none reads "No pack in force".
+ */
+async function packValue(
+  status: string,
+  countryCode: string,
+  packCode: string | null,
+  canReadPacks: boolean,
+): Promise<string> {
+  if (!packCode) return status === 'DRAFT' ? 'Not set' : 'No pack in force';
+  if (!canReadPacks) return packCode;
+  const packs = await load(listCountryPacks(countryCode));
+  if (!packs.ok) return packCode;
+  const pack = packs.value.items.find((item) => item.packCode === packCode);
+  return pack ? `${pack.name} (${pack.packCode})` : packCode;
+}
+
 export default async function TenantOverviewPage({ params }: TenantOverviewPageProps) {
   const { tenantId } = await params;
   // The layout answers not-found too, but it renders in parallel: refuse before any fetch.
@@ -41,6 +62,16 @@ export default async function TenantOverviewPage({ params }: TenantOverviewPageP
 
   const record = tenant.value;
   const me = selected.kind === 'resolved' ? selected.profile.user_id : '';
+  const canReadPacks = can(
+    { permissions: selected.kind === 'resolved' ? selected.profile.permissions : [] },
+    'regulatory_pack.view',
+  );
+  const pack = await packValue(
+    record.status,
+    record.countryCode,
+    record.regulatoryPackCode,
+    canReadPacks,
+  );
   const items: DescriptionItem[] = [
     { label: 'Display name', value: record.displayName },
     { label: 'Tenant code', value: record.tenantCode },
@@ -48,6 +79,7 @@ export default async function TenantOverviewPage({ params }: TenantOverviewPageP
     { label: 'Legal name', value: orDash(record.legalName) },
     { label: 'Registration number', value: orDash(record.registrationNumber) },
     { label: 'Country', value: countryLabel(record.countryCode) },
+    { label: 'Regulatory pack', value: pack },
     { label: 'Base currency', value: currencyLabel(record.baseCurrencyCode) },
     { label: 'Timezone', value: record.timezone },
     { label: 'Lifecycle', value: <StatusChip value={record.status} /> },

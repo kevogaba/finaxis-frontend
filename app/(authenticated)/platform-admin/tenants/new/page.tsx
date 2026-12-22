@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canAll } from '@/auth/permissions';
+import { canAll, permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageHeader } from '@/components/shell/page-header';
 import { TenantDraftWizard } from '@/modules/platform-administration/tenants/components/tenant-draft-wizard';
@@ -43,6 +43,7 @@ export default async function NewTenantPage() {
       <TenantDraftWizard
         defaults={EMPTY_TENANT_DRAFT}
         options={tenantFormOptions()}
+        canReadPacks={canAll(permissionHolder(resolved?.profile), ['regulatory_pack.view'])}
         contextOrganisationId={resolved?.context.organization.id}
       />
     </>

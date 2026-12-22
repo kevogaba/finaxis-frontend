@@ -107,6 +107,8 @@ export const tenantDetailSchema = z
     status_reason: z.string().nullable(),
     bootstrap_status: z.enum(BOOTSTRAP_STATUSES).nullable(),
     bootstrap_failure_code: z.string().nullable(),
+    // The regulatory pack the institution is bound to (epic #501): always sent, `null` when none.
+    regulatory_pack_code: z.string().nullable(),
     created_at: instantSchema,
     updated_at: instantSchema,
     admin: administratorDraftSchema.nullable(),
@@ -126,6 +128,7 @@ export const tenantDetailSchema = z
     statusReason: tenant.status_reason,
     bootstrapStatus: tenant.bootstrap_status,
     bootstrapFailureCode: tenant.bootstrap_failure_code,
+    regulatoryPackCode: tenant.regulatory_pack_code,
     createdAt: tenant.created_at,
     updatedAt: tenant.updated_at,
     admin: tenant.admin,

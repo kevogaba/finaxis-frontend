@@ -3,6 +3,7 @@ import { BOOTSTRAP_STATUSES } from './tenant-contract';
 import {
   availableTenantActions,
   blockedTenantActions,
+  TENANT_PACK_REQUIRED,
   bootstrapStatusLabel,
   canRetryBootstrap,
   changedTenantFields,
@@ -96,11 +97,15 @@ describe('tenant lifecycle availability', () => {
     const CAPTION =
       'You requested or submitted this institution, so another platform administrator must decide it.';
 
+    const PACKED = { status: 'PENDING_APPROVAL', regulatoryPackCode: 'KE-SASRA-NWDT' } as const;
+
     it.each([
       ['its requester', { requestedBy: actor(ME), submittedBy: actor(OTHER) }],
       ['its submitter, in any case', { requestedBy: null, submittedBy: actor(ME.toUpperCase()) }],
     ])('disables Approve, Return for changes and Reject for %s', (_case, makers) => {
-      expect(blockedTenantActions(['approve', 'return', 'reject'], makers, ME)).toEqual({
+      expect(
+        blockedTenantActions(['approve', 'return', 'reject'], { ...makers, ...PACKED }, ME),
+      ).toEqual({
         approve: CAPTION,
         return: CAPTION,
         reject: CAPTION,
@@ -108,18 +113,77 @@ describe('tenant lifecycle availability', () => {
     });
 
     it('blocks nothing for anyone else, an unknown caller, or the other actions', () => {
-      const makers = { requestedBy: actor(OTHER), submittedBy: null };
+      const makers = { requestedBy: actor(OTHER), submittedBy: null, ...PACKED };
       expect(blockedTenantActions(['approve', 'return', 'reject'], makers, ME)).toEqual({});
       expect(
-        blockedTenantActions(['approve'], { requestedBy: actor(ME), submittedBy: null }, null),
+        blockedTenantActions(
+          ['approve'],
+          { requestedBy: actor(ME), submittedBy: null, ...PACKED },
+          null,
+        ),
       ).toEqual({});
       expect(
         blockedTenantActions(
           ['submit', 'amend', 'suspend'],
-          { requestedBy: actor(ME), submittedBy: actor(ME) },
+          { requestedBy: actor(ME), submittedBy: actor(ME), ...PACKED },
           ME,
         ),
       ).toEqual({});
+    });
+
+    // A DRAFT with no regulatory pack cannot be submitted (the platform's binding_required refusal).
+    describe('a draft with no regulatory pack', () => {
+      const NOBODY = { requestedBy: null, submittedBy: null };
+
+      it('disables Submit with the reason, for a null or an empty pack code', () => {
+        for (const regulatoryPackCode of [null, '']) {
+          expect(
+            blockedTenantActions(
+              ['submit', 'amend'],
+              { ...NOBODY, status: 'DRAFT', regulatoryPackCode },
+              ME,
+            ),
+          ).toEqual({ submit: TENANT_PACK_REQUIRED });
+        }
+        expect(TENANT_PACK_REQUIRED).toBe('Add a regulatory pack before submitting.');
+      });
+
+      it('leaves Submit enabled once a pack is set, and on any other status', () => {
+        expect(
+          blockedTenantActions(
+            ['submit'],
+            { ...NOBODY, status: 'DRAFT', regulatoryPackCode: 'KE-SASRA-NWDT' },
+            ME,
+          ),
+        ).toEqual({});
+        expect(
+          blockedTenantActions(
+            ['suspend'],
+            { ...NOBODY, status: 'ACTIVE', regulatoryPackCode: null },
+            ME,
+          ),
+        ).toEqual({});
+      });
+
+      it('keeps the maker block on approve, return and reject beside it', () => {
+        expect(
+          blockedTenantActions(
+            ['submit', 'approve', 'return', 'reject'],
+            {
+              requestedBy: actor(ME),
+              submittedBy: null,
+              status: 'DRAFT',
+              regulatoryPackCode: null,
+            },
+            ME,
+          ),
+        ).toEqual({
+          submit: TENANT_PACK_REQUIRED,
+          approve: CAPTION,
+          return: CAPTION,
+          reject: CAPTION,
+        });
+      });
     });
   });
 
@@ -377,6 +441,7 @@ describe('the amend', () => {
     countryCode: 'KE',
     baseCurrencyCode: 'KES',
     timezone: 'Africa/Nairobi',
+    regulatoryPackCode: 'KE-SASRA-NWDT',
     admin: {
       email: 'amina@umoja.example',
       username: 'amina.otieno',
@@ -407,8 +472,28 @@ describe('the amend', () => {
       ...REQUIRED,
       legalName: 'Umoja Teachers Co-operative Society Ltd',
       registrationNumber: '',
+      regulatoryPackCode: 'KE-SASRA-NWDT',
       ...ADMIN,
     });
+  });
+
+  it('starts the pack empty when the institution has none', () => {
+    expect(tenantAmendDefaults({ ...RECORD, regulatoryPackCode: null })).toMatchObject({
+      regulatoryPackCode: '',
+    });
+  });
+
+  it('sends a changed regulatory pack, and never an empty one (a pack cannot be cleared)', () => {
+    expect(
+      changedTenantFields(STORED, { ...STORED, regulatoryPackCode: 'TZ-TCDC-TIER3A' }),
+    ).toEqual({ ...REQUIRED, regulatoryPackCode: 'TZ-TCDC-TIER3A' });
+    expect(changedTenantFields(STORED, { ...STORED, regulatoryPackCode: '' })).toEqual(REQUIRED);
+    expect(
+      changedTenantFields(
+        { ...STORED, regulatoryPackCode: '' },
+        { ...STORED, regulatoryPackCode: '' },
+      ),
+    ).toEqual(REQUIRED);
   });
 
   it('starts the administrator empty when the detail has none, and a missing phone empty', () => {
@@ -456,6 +541,19 @@ describe('the amend', () => {
   it('compares with the stored values trimmed, as the form trims', () => {
     const padded = { ...STORED, legalName: ' Umoja Teachers Co-operative Society Ltd ' };
     expect(changedTenantFields(padded, STORED)).toEqual(REQUIRED);
+  });
+
+  it('accepts a pack code, none, or refuses a malformed one', () => {
+    expect(tenantDraftSchema.safeParse({ ...VALID, regulatoryPackCode: '' }).success).toBe(true);
+    expect(
+      tenantDraftSchema.safeParse({ ...VALID, regulatoryPackCode: ' KE-SASRA-NWDT ' }),
+    ).toMatchObject({ success: true, data: { regulatoryPackCode: 'KE-SASRA-NWDT' } });
+    expect(tenantDraftSchema.safeParse({ ...VALID, regulatoryPackCode: 'ke-sasra' }).success).toBe(
+      false,
+    );
+    expect(
+      tenantDraftSchema.safeParse({ ...VALID, regulatoryPackCode: 'X'.repeat(65) }).success,
+    ).toBe(false);
   });
 
   it('accepts the required fields alone, and refuses a part of the administrator', () => {

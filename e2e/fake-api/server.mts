@@ -12,6 +12,7 @@ import { businessDateRoutes } from './routes/business-date.mts';
 import { invitationRoutes } from './routes/invitations.mts';
 import { membershipRoutes } from './routes/memberships.mts';
 import { platformRecordRoutes } from './routes/platform-records.mts';
+import { regulatoryPackRoutes } from './routes/regulatory-packs.mts';
 import { platformTenantRoutes } from './routes/platform-tenants.mts';
 import { roleRoutes } from './routes/roles.mts';
 import { platformSettingsRoutes, settingsRoutes } from './routes/settings.mts';
@@ -22,6 +23,7 @@ import { stateForToken } from './state.mts';
 const routes: Route[] = [
   ...authRoutes,
   ...platformTenantRoutes,
+  ...regulatoryPackRoutes,
   ...tenantReadRoutes,
   ...auditRoutes,
   ...businessDateRoutes,

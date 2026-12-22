@@ -36,6 +36,9 @@ const dialogOf = (page: Page) => page.getByRole('alertdialog').or(page.getByRole
 const TENANT_MAKER_BLOCKED =
   'You requested or submitted this institution, so another platform administrator must decide it.';
 const DECISIONS = ['Approve', 'Return for changes', 'Reject'];
+/** A Regulatory pack option: its name and code, as the wizard labels it (`name (code)`). */
+const KE_NWDT =
+  'Kenya specified non-deposit-taking Sacco societies (LN 82 of 2020) (KE-SASRA-NWDT)';
 
 /** The Overview's value for a label (its `dd`). */
 const fact = (page: Page, label: string) =>
@@ -130,9 +133,10 @@ test.describe('platform tenants', () => {
     // Wait for each cleared render (as branches.spec does): the next push builds on it.
     await page.getByRole('link', { name: 'Clear filters' }).click();
     await expect(mainText(page, '7 institutions')).toBeVisible();
-    await selectMuiOption(page, 'Country', /^Uganda$/);
-    await expect(page).toHaveURL(/country=UG/);
-    await expect(rowsOf(page, 'Institutions')).toHaveCount(2);
+    await selectMuiOption(page, 'Country', /^Tanzania$/);
+    await expect(page).toHaveURL(/country=TZ/);
+    // Harambee (Tanzania) and Nairobi Metropolitan (Tanzania, rejected), newest first.
+    await expect(rowsOf(page, 'Institutions')).toHaveCount(3);
     await expect(rowsOf(page, 'Institutions').nth(1)).toContainText('Harambee Farmers SACCO');
 
     await page.getByRole('link', { name: 'Clear filters' }).click();
@@ -267,6 +271,7 @@ test.describe('platform tenants', () => {
     await pick(page, 'Country', 'Kenya');
     await pick(page, 'Base currency', 'KES · Kenyan Shilling');
     await pick(page, 'Timezone', 'Africa/Nairobi');
+    await pick(page, 'Regulatory pack', KE_NWDT);
     await next(page, 'First administrator');
     await fillAdministrator(page);
     await next(page, 'Initial settings');
@@ -289,6 +294,8 @@ test.describe('platform tenants', () => {
       page.getByRole('heading', { level: 1, name: 'Tujenge Traders SACCO' }),
     ).toBeVisible();
     await expect(statusChip(page, 'Draft')).toBeVisible();
+    // The pack the wizard chose is the record's, so Submit is enabled (its pack is named).
+    await expect(fact(page, 'Regulatory pack')).toHaveText(KE_NWDT);
 
     await expect(await act(page, 'Submit for approval')).toBeHidden();
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
@@ -546,12 +553,18 @@ test.describe('platform tenants', () => {
 
   // A draft with no bootstrap record (a SQL-seeded tenant): the platform keeps no first
   // administrator for it and its amend would discard one, so the wizard asks for none (BG-14).
+  // Umoja here is a draft from before the pack rule: no pack, so Submit says why it is disabled.
   test('amends a draft the platform keeps no administrator for, asking for none (BG-14)', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'platform-tenants-no-administrator');
     await openDirectory(page);
+    await openRecord(page, 'Institutions', 'Umoja Teachers SACCO');
+    await expect(fact(page, 'Regulatory pack')).toHaveText('Not set');
+    const submit = page.getByRole('button', { name: 'Submit for approval', exact: true });
+    await expect(submit).toBeDisabled();
+    await expect(submit).toHaveAccessibleDescription('Add a regulatory pack before submitting.');
 
     await page.goto(`/platform-admin/tenants/${TENANT_SCENARIO_IDS.umoja}/amend`);
     await expect(
@@ -561,6 +574,7 @@ test.describe('platform tenants', () => {
       .getByRole('main')
       .getByRole('textbox', { name: 'Registration number' })
       .fill('CS/2019/0042');
+    await pick(page, 'Regulatory pack', KE_NWDT);
     await next(page, 'First administrator');
     await expect(
       mainText(
@@ -576,6 +590,7 @@ test.describe('platform tenants', () => {
       new RegExp(`/platform-admin/tenants/${TENANT_SCENARIO_IDS.umoja}$`),
     );
     await expect(fact(page, 'Registration number')).toHaveText('CS/2019/0042');
+    await expect(fact(page, 'Regulatory pack')).toHaveText(KE_NWDT);
   });
 
   test('explains that only a draft can be amended, and links back to the record', async ({
@@ -686,6 +701,7 @@ test.describe('platform tenants', () => {
       await pick(page, 'Country', 'Kenya');
       await pick(page, 'Base currency', 'KES · Kenyan Shilling');
       await pick(page, 'Timezone', 'Africa/Nairobi');
+      await pick(page, 'Regulatory pack', KE_NWDT);
       await next(page, 'First administrator');
       await fillAdministrator(page);
       await next(page, 'Initial settings');
@@ -721,6 +737,10 @@ test.describe('platform tenants', () => {
       await expectHydrated(proceed);
       await proceed.click();
       await expect(mainText(page, /^Check these fields/)).toBeVisible();
+      await expectNoSeriousOrCriticalViolations(page);
+      // Choosing a country reads its packs: the Regulatory pack field is then scanned too.
+      await pick(page, 'Country', 'Kenya');
+      await expect(page.getByRole('combobox', { name: 'Regulatory pack' })).toBeEnabled();
       await expectNoSeriousOrCriticalViolations(page);
 
       for (const [path, heading] of [

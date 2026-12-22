@@ -30,6 +30,7 @@ const DETAIL = {
   status_reason: null,
   bootstrap_status: 'FAILED',
   bootstrap_failure_code: 'IDENTITY_PROVIDER_FAILED',
+  regulatory_pack_code: 'KE-SASRA-NWDT',
   created_at: '2026-07-01T08:00:00Z',
   updated_at: '2026-07-24T08:00:00Z',
   admin: null,
@@ -99,6 +100,7 @@ describe('tenant contract', () => {
       statusReason: null,
       bootstrapStatus: 'FAILED',
       bootstrapFailureCode: 'IDENTITY_PROVIDER_FAILED',
+      regulatoryPackCode: 'KE-SASRA-NWDT',
       createdAt: '2026-07-01T08:00:00Z',
       updatedAt: '2026-07-24T08:00:00Z',
       admin: null,
@@ -108,6 +110,16 @@ describe('tenant contract', () => {
     expect(
       tenantDetailSchema.parse({ ...DETAIL, bootstrap_status: null, bootstrap_failure_code: null }),
     ).toMatchObject({ bootstrapStatus: null, bootstrapFailureCode: null });
+  });
+
+  // The platform always sends the pack code, null when the institution has none.
+  it('reads the regulatory pack code, null when none, and refuses one that is absent', () => {
+    expect(tenantDetailSchema.parse({ ...DETAIL, regulatory_pack_code: null })).toMatchObject({
+      regulatoryPackCode: null,
+    });
+    expect(
+      tenantDetailSchema.safeParse({ ...DETAIL, regulatory_pack_code: undefined }).success,
+    ).toBe(false);
   });
 
   // BG-14: a returned draft, as a holder of tenant.update_draft reads it.

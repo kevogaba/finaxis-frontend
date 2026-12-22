@@ -22,6 +22,11 @@ export interface FakeOrganisation {
   statusReason?: string | null;
   /** The first administrator as drafted (BG-14); absent = none (a SQL-seeded tenant). */
   admin?: FakeTenantAdmin;
+  /** `regulatory_pack_code` (ADR 0060 Q5): the pack the institution names; absent = `null`. */
+  regulatoryPackCode?: string | null;
+  /** Who chose `regulatoryPackCode` (the pending binding's requester): the only person who may change
+   * it once one is named (TenantDraftBindingService.proposeForDraft). Absent when no pack is named. */
+  packRequestedBy?: string;
 }
 
 /** A tenant draft's first administrator, as `admin` on create and amend takes it. */

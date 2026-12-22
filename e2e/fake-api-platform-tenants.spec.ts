@@ -288,9 +288,9 @@ test.describe('fake API platform tenants (contract §E.2, layer 16)', () => {
       data: {
         tenant_code: 'harambee-farmers',
         display_name: 'Harambee Farmers SACCO',
-        country_code: 'UG',
-        base_currency_code: 'UGX',
-        timezone: 'Africa/Kampala',
+        country_code: 'TZ',
+        base_currency_code: 'TZS',
+        timezone: 'Africa/Dar_es_Salaam',
       },
     });
     expect(await amended.json()).toMatchObject({
@@ -651,5 +651,165 @@ test.describe('fake API platform tenants (contract §E.2, layer 16)', () => {
     });
     expect(taken.status()).toBe(409);
     expect(await taken.json()).toMatchObject({ code: 'conflict' });
+  });
+
+  test("names a regulatory pack on drafts, refusing an unknown or another market's pack and a submission with none (ADR 0060)", async ({
+    request,
+  }) => {
+    const headers = await signIn(request, 'platform-tenants', IDS.platformOrganisation);
+    // The pack list: the Kenyan packs, read by market and status (the pickers' one page).
+    const kenya = await request.get(
+      api('/platform/regulatory-packs?market_code=KE&status=ACTIVE&size=100'),
+      { headers },
+    );
+    expect(await kenya.json()).toMatchObject({
+      items: [
+        { pack_code: 'KE-SASRA-DT', market_code: 'KE', status: 'ACTIVE' },
+        { pack_code: 'KE-SASRA-NWDT', market_code: 'KE', status: 'ACTIVE' },
+      ],
+      page: { total_items: 2 },
+    });
+    const code = `pack-${randomUUID().slice(0, 8)}`;
+    const create = (tenantCode: string, changes: Record<string, unknown>) =>
+      request.post(api('/platform/tenants'), {
+        headers,
+        data: { ...DRAFT, tenant_code: tenantCode, ...changes },
+      });
+
+    // An unknown pack, and a Tanzanian one for a Kenyan institution, are refused by name.
+    const unknown = await create(code, { regulatory_pack_code: 'KE-NOPE' });
+    expect(unknown.status()).toBe(422);
+    expect(await unknown.json()).toMatchObject({ code: 'regulatory.binding_pack_not_found' });
+    const otherMarket = await create(code, { regulatory_pack_code: 'TZ-TCDC-TIER3A' });
+    expect(otherMarket.status()).toBe(422);
+    expect(await otherMarket.json()).toMatchObject({
+      code: 'regulatory.binding_market_mismatch',
+    });
+
+    // A draft with its Kenyan pack keeps it on the detail.
+    const created = await create(code, { regulatory_pack_code: 'KE-SASRA-NWDT' });
+    expect(created.status()).toBe(201);
+    const { organisation_id: id } = (await created.json()) as { organisation_id: string };
+    const detail = api(`/platform/tenants/${id}`);
+    expect(await (await request.get(detail, { headers })).json()).toMatchObject({
+      status: 'DRAFT',
+      regulatory_pack_code: 'KE-SASRA-NWDT',
+    });
+
+    // A draft with no pack cannot be submitted (409, the platform's binding_required).
+    const bare = await create(`${code}-bare`, {});
+    const bareId = ((await bare.json()) as { organisation_id: string }).organisation_id;
+    const refusedSubmit = await request.post(api(`/platform/tenants/${bareId}/submit`), {
+      headers,
+    });
+    expect(refusedSubmit.status()).toBe(409);
+    expect(await refusedSubmit.json()).toMatchObject({ code: 'regulatory.binding_required' });
+
+    // Amending Umoja to a Tanzanian pack is refused, though its country is Kenya (BG-14 keeps
+    // the rest of the draft as it was).
+    const refusedAmend = await request.patch(
+      api(`/platform/tenants/${TENANT_SCENARIO_IDS.umoja}`),
+      { headers, data: { ...UMOJA_REQUIRED, regulatory_pack_code: 'TZ-TCDC-TIER3A' } },
+    );
+    expect(refusedAmend.status()).toBe(422);
+    expect(await refusedAmend.json()).toMatchObject({
+      code: 'regulatory.binding_market_mismatch',
+    });
+  });
+
+  test('lets anyone name the first pack on a draft, then only the person who chose it change it (ADR 0060 Q12)', async ({
+    request,
+  }) => {
+    const headers = await signIn(request, 'platform-tenants', IDS.platformOrganisation);
+    const code = `requester-${randomUUID().slice(0, 8)}`;
+
+    // Umoja's pack was chosen by another maker (the scenario's pending binding), so Jane, who
+    // created the draft, may not change it.
+    const refused = await request.patch(api(`/platform/tenants/${TENANT_SCENARIO_IDS.umoja}`), {
+      headers,
+      data: { ...UMOJA_REQUIRED, regulatory_pack_code: 'KE-SASRA-DT' },
+    });
+    expect(refused.status()).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      code: 'regulatory.binding_pack_change_not_requester',
+    });
+
+    // A draft with no pack takes one from anyone (here Jane); then Jane, who chose it, changes it.
+    const bare = await request.post(api('/platform/tenants'), {
+      headers,
+      data: { ...DRAFT, tenant_code: code },
+    });
+    const { organisation_id: bareId } = (await bare.json()) as { organisation_id: string };
+    const named = await request.patch(api(`/platform/tenants/${bareId}`), {
+      headers,
+      data: { ...UMOJA_REQUIRED, tenant_code: code, regulatory_pack_code: 'KE-SASRA-NWDT' },
+    });
+    expect(named.status()).toBe(200);
+    const changed = await request.patch(api(`/platform/tenants/${bareId}`), {
+      headers,
+      data: { ...UMOJA_REQUIRED, tenant_code: code, regulatory_pack_code: 'KE-SASRA-DT' },
+    });
+    expect(changed.status()).toBe(200);
+    expect(await changed.json()).toMatchObject({ regulatory_pack_code: 'KE-SASRA-DT' });
+  });
+
+  test('rejecting a pending institution clears its pack, as the platform rejects the binding', async ({
+    request,
+  }) => {
+    const headers = await signIn(request, 'platform-tenants', IDS.platformOrganisation);
+    // Harambee is pending with a Tanzanian pack, made by another maker, so Jane may reject it.
+    const rejected = await request.post(
+      api(`/platform/tenants/${TENANT_SCENARIO_IDS.harambee}/reject`),
+      { headers, data: { reason: 'Registration certificate missing' } },
+    );
+    expect(rejected.status()).toBe(200);
+    expect(await rejected.json()).toMatchObject({ status: 'REJECTED', regulatory_pack_code: null });
+  });
+
+  test('refuses an institution in a country this deployment does not serve (regulatory.market_not_deployed)', async ({
+    request,
+  }) => {
+    const headers = await signIn(request, 'platform-tenants', IDS.platformOrganisation);
+    const code = `market-${randomUUID().slice(0, 8)}`;
+
+    const created = await request.post(api('/platform/tenants'), {
+      headers,
+      data: { ...DRAFT, tenant_code: code, country_code: 'UG', base_currency_code: 'UGX' },
+    });
+    expect(created.status()).toBe(422);
+    expect(await created.json()).toMatchObject({ code: 'regulatory.market_not_deployed' });
+
+    const amended = await request.patch(api(`/platform/tenants/${TENANT_SCENARIO_IDS.umoja}`), {
+      headers,
+      data: { ...UMOJA_REQUIRED, country_code: 'UG', base_currency_code: 'UGX' },
+    });
+    expect(amended.status()).toBe(422);
+    expect(await amended.json()).toMatchObject({ code: 'regulatory.market_not_deployed' });
+  });
+
+  test('lists packs with their regulator and licence class, by pack code, and refuses a malformed market or an unknown status', async ({
+    request,
+  }) => {
+    const headers = await signIn(request, 'platform-tenants', IDS.platformOrganisation);
+
+    const all = await request.get(api('/platform/regulatory-packs?size=100'), { headers });
+    const { items } = (await all.json()) as { items: { pack_code: string }[] };
+    expect(items.map((pack) => pack.pack_code)).toEqual([
+      'KE-SASRA-DT',
+      'KE-SASRA-NWDT',
+      'TZ-TCDC-TIER3A',
+      'TZ-TCDC-TIER3B',
+    ]);
+    expect(items[0]).toMatchObject({ regulator: 'SASRA', licence_class: 'DT' });
+
+    const malformed = await request.get(api('/platform/regulatory-packs?market_code=kenya'), {
+      headers,
+    });
+    expect(malformed.status()).toBe(400);
+    expect(await malformed.json()).toMatchObject({ code: 'invalid_parameter' });
+
+    const unknown = await request.get(api('/platform/regulatory-packs?status=DRAFT'), { headers });
+    expect(unknown.status()).toBe(400);
+    expect(await unknown.json()).toMatchObject({ code: 'invalid_parameter' });
   });
 });

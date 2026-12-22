@@ -1,0 +1,19 @@
+# Regulatory catch-up: decision log
+
+Decisions made while delivering the frontend for platform epic kevogaba/finaxis-platform#501. The
+owner asked for autonomous delivery: an Opus advisor recommends, Haiku subagents implement, and only
+decisions that truly need the owner are raised. "Owner" rows were decided by them.
+
+| #   | Decision                                                                                                                                       | By                           | Why                                                   | Cost if wrong                        |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------- | ------------------------------------ |
+| 1   | All four slices, stacked PRs, one commit each                                                                                                  | Owner                        |                                                       |                                      |
+| 2   | Show supported languages; no translation                                                                                                       | Owner                        |                                                       |                                      |
+| 3   | Year-end close and realised FX are a separate pass                                                                                             | Owner                        |                                                       |                                      |
+| 4   | Packs are fetched per country change (approach B)                                                                                              | Owner                        |                                                       |                                      |
+| 5   | Pack required in the UI when readable; holders without access save without it                                                                  | Owner (design)               |                                                       |                                      |
+| 6   | Stack branches are `claude/quirky-noether-xxlgwg-<slice>`                                                                                      | Session                      | Stacked PRs need more than the one assigned branch    | Rename branches                      |
+| 7   | Onboarding ships on the design's PR, first in the stack; permission pairs are added by the PR that first gates on them, not in a groundwork PR | Session, against the advisor | Onboarding is urgent; no unused code                  | A later PR carries a few extra lines |
+| 8   | Seven corrections to the onboarding design (amend traps, more refusals, record wording)                                                        | Advisor                      | Verified against platform code                        | Extra UI for rare cases              |
+| 9   | Data-key destroy and the key-encryption-key re-wrap get no UI                                                                                  | Advisor                      | Irreversible or deployment-wide                       | Operators keep using the API         |
+| 10  | Haiku reviews each task lightly; Opus reviews each PR                                                                                          | Session                      | The owner asked for Haiku workers and an Opus advisor | A defect found later                 |
+| 11  | Fixture institution Harambee moves from Uganda to Tanzania                                                                                     | Session                      | No Ugandan pack exists, so it could never be approved | Change the fixture                   |
