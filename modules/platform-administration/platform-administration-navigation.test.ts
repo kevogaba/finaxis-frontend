@@ -13,6 +13,7 @@ describe('platformAdministrationNavigationItems', () => {
       '/platform-admin/tenants',
       '/platform-admin/users',
       '/platform-admin/audit',
+      '/platform-admin/market-holidays',
     ]);
     expect(platformAdministrationNavigationItems[2]).toMatchObject({
       label: 'Users',
@@ -30,6 +31,20 @@ describe('platformAdministrationNavigationItems', () => {
     expect(labels(['user.view'])).toEqual(['Overview', 'Users']);
     expect(labels(['tenant.view'])).toEqual(['Overview', 'SACCO institutions']);
     expect(labels(['audit.view'])).toEqual(['Overview', 'Audit']);
+  });
+
+  it('lists Market holidays last, gated on business_calendar.view, with a label that fits the sidebar', () => {
+    expect(platformAdministrationNavigationItems.at(-1)).toMatchObject({
+      href: '/platform-admin/market-holidays',
+      label: 'Market holidays',
+      requiresAny: ['business_calendar.view'],
+    });
+    const labels = (permissions: string[]) =>
+      visibleNavigationItems(platformAdministrationNavigationItems, { permissions }).map(
+        (item) => item.label,
+      );
+    expect(labels(['business_calendar.view'])).toEqual(['Overview', 'Market holidays']);
+    expect(labels(['market_holiday.manage'])).toEqual(['Overview']);
   });
 
   it('lights Users on its own records only, and SACCO institutions on an institution user', () => {

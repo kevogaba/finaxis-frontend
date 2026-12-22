@@ -667,6 +667,15 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   request blocks another (the button says so), and an institution that is not operating shows its
   pending request with both decisions disabled, since its own approval decides it. Statuses read
   "Approved" and "Replaced", with the period, as a change may be future-dated.
+- Market holidays (`/platform-admin/market-holidays`, `modules/platform-administration/market-holidays/`)
+  lists the platform's public holidays of every market, filtered by market, status and a window of
+  dates, and adds, renames and cancels them (`/api/v1/platform/market-holidays`, platform #507,
+  ADR 0060 Q7). `business_calendar.view` reads; `market_holiday.manage` (with its view) writes, with no
+  second person. A holiday applies at once, and must fall at least two days ahead (UTC) and after every
+  institution's business date in its market; a cancelled holiday is kept and cannot change. The add
+  lands on the list filtered to the new holiday. Known limit: the end-to-end fake pins its "today" to a
+  fixed day (`e2e/fake-api/routes/market-holidays.mts`), so its refusals agree with the platform only for
+  the dates its fixtures use.
 - Configuration changes (`/admin/configuration-changes`, `modules/administration/configuration-changes/`)
   lists who changed which configuration value, when, and from what to what, newest first
   (`GET /api/v1/tenant/configuration-changes`, platform #504, `config_change.view`, tenant-wide).

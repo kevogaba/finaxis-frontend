@@ -902,6 +902,90 @@ function businessCalendarBranchProposerScenario(options: {
   };
 }
 
+/**
+ * The platform's market holidays (#507, ADR 0060 Q7), every market at once: Kenya's 2026 New Year's
+ * Day (a date the market has reached), its seven 2027 days, three fixtures on 1 to 3 February 2027
+ * (`…0301`-`…0303`), one CANCELLED fixture, and Uganda's. Thirteen in all, eleven ACTIVE Kenyan ones.
+ * Every date is fixed: nothing here reads the clock, so the run's answers never change with the day.
+ */
+export const PLATFORM_HOLIDAY_IDS = {
+  kenya2026: '1a800000-0000-4000-8000-000000000200',
+  fixtureA: '1a800000-0000-4000-8000-000000000301',
+  fixtureB: '1a800000-0000-4000-8000-000000000302',
+  fixtureC: '1a800000-0000-4000-8000-000000000303',
+  cancelled: '1a800000-0000-4000-8000-000000000100',
+  uganda: '1a800000-0000-4000-8000-000000000101',
+} as const;
+
+function platformHolidaySeed(): FakeMarketHoliday[] {
+  const holiday = (
+    id: string,
+    marketCode: string,
+    holidayDate: string,
+    name: string,
+    status: FakeMarketHoliday['status'] = 'ACTIVE',
+    sourceCitation: string = FIXTURE_CITATION,
+  ): FakeMarketHoliday => ({
+    id,
+    marketCode,
+    holidayDate,
+    name,
+    sourceCitation,
+    status,
+    createdAt: CREATED,
+    updatedAt: status === 'ACTIVE' ? CREATED : UPDATED,
+  });
+  const kenya2027 = KENYA_HOLIDAY_DATES.map(([holidayDate, name], index) =>
+    holiday(
+      `1a800000-0000-4000-8000-${(210 + index).toString().padStart(12, '0')}`,
+      'KE',
+      holidayDate,
+      name,
+    ),
+  );
+  return [
+    holiday(
+      PLATFORM_HOLIDAY_IDS.kenya2026,
+      'KE',
+      '2026-01-01',
+      "New Year's Day 2026",
+      'ACTIVE',
+      'Gazette Notice 1234 of 2025',
+    ),
+    ...kenya2027,
+    holiday(PLATFORM_HOLIDAY_IDS.fixtureA, 'KE', '2027-02-01', 'Fixture holiday A'),
+    holiday(PLATFORM_HOLIDAY_IDS.fixtureB, 'KE', '2027-02-02', 'Fixture holiday B'),
+    holiday(PLATFORM_HOLIDAY_IDS.fixtureC, 'KE', '2027-02-03', 'Fixture holiday C'),
+    holiday(
+      PLATFORM_HOLIDAY_IDS.cancelled,
+      'KE',
+      '2027-07-07',
+      'Withdrawn fixture holiday',
+      'CANCELLED',
+    ),
+    holiday(PLATFORM_HOLIDAY_IDS.uganda, 'UG', '2027-10-09', 'Independence Day'),
+  ];
+}
+
+/**
+ * The platform's administrator with the holiday codes given (on top of the platform's own set), and
+ * Acme, a Kenyan institution whose business date is 08-09-2026: the market's reached date for the
+ * fake's future-date rule. The rule reads only this fixed date, never the wall clock.
+ */
+function marketHolidaysScenario(holidayCodes: readonly string[]): RunState {
+  const state = platformOperator();
+  return {
+    ...state,
+    roles: state.roles.map((candidate) =>
+      candidate.id === IDS.platformAdminRole
+        ? { ...candidate, permissions: [...candidate.permissions, ...holidayCodes] }
+        : candidate,
+    ),
+    businessDates: [{ organisationId: IDS.acme, date: '08-09-2026', status: 'OPEN' }],
+    marketHolidays: platformHolidaySeed(),
+  };
+}
+
 function businessCalendarScenario(): RunState {
   const state = greenfieldTenant();
   return {
@@ -3870,6 +3954,10 @@ const BUILDERS = {
   }),
   'business-calendar-branch-scoped': businessCalendarBranchScopedScenario,
   'business-calendar-actions': businessCalendarActionsScenario,
+  // #507, ADR 0060 Q7: the platform's holidays, with and without `market_holiday.manage`.
+  'market-holidays': () =>
+    marketHolidaysScenario(['business_calendar.view', 'market_holiday.manage']),
+  'market-holidays-read-only': () => marketHolidaysScenario(['business_calendar.view']),
   'business-calendar-branch-proposer': () =>
     businessCalendarBranchProposerScenario({ suspended: false, noBranchIndex: false }),
   'business-calendar-branch-suspended': () =>
