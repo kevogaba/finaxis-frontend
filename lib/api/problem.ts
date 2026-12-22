@@ -142,6 +142,128 @@ export const REGULATORY_REFUSALS = {
     title: 'Reason needed',
     message: 'Give a reason of 1 to 500 characters.',
   },
+  // Pack versions (#513, ADR 0060 W1): each named refusal of a version act.
+  'regulatory.pack_not_found': {
+    title: 'Pack not found',
+    message: 'This regulatory pack no longer exists. Go back to the pack list.',
+  },
+  'regulatory.pack_version_not_found': {
+    title: 'Version not found',
+    message: 'This version no longer exists. Refresh to see the pack.',
+  },
+  'regulatory.pack_retired': {
+    title: 'Pack retired',
+    message:
+      'The pack is retired, so this version cannot be proposed, amended, submitted or approved.',
+  },
+  'regulatory.pack_version_transition_not_allowed': {
+    title: 'Already changed',
+    message: 'This version has already changed status. Refresh to see its status.',
+  },
+  'regulatory.pack_version_stale': {
+    title: 'Changed elsewhere',
+    message: 'This version changed while you were deciding. Refresh and check it again.',
+  },
+  'regulatory.pack_version_in_preparation': {
+    title: 'Version in preparation',
+    message: 'A version of this pack is already being prepared. Finish or withdraw it first.',
+  },
+  'regulatory.pack_version_number_taken': {
+    title: 'Number taken',
+    message: 'Another version of this pack was proposed at the same time. Refresh and try again.',
+  },
+  'regulatory.pack_version_dates_overlap': {
+    title: 'Dates overlap',
+    message: 'The dates overlap a version already in force. Choose a later start.',
+  },
+  'regulatory.pack_version_not_contiguous': {
+    title: 'Gap in the pack dates',
+    message: 'The version it replaces ended too early for this start. Refresh and check the pack.',
+  },
+  'regulatory.pack_version_content_mismatch': {
+    title: 'Content changed',
+    message:
+      'The parameters changed after this version was submitted. Return it to its author first, so they can submit it again.',
+  },
+  'regulatory.pack_version_starts_before_predecessor': {
+    title: 'Start date too early',
+    message: 'The start must fall after the version it replaces has started.',
+  },
+  'regulatory.pack_version_effective_from_not_future': {
+    title: 'Start date too early',
+    message: 'The start must fall after today, and after the pack’s latest approved version.',
+  },
+  'regulatory.pack_version_too_many_parameters': {
+    title: 'Too many parameters',
+    message: 'A version holds at most 100 parameters. Remove some and try again.',
+  },
+  'regulatory.pack_version_change_summary_invalid': {
+    title: 'Summary needed',
+    message: 'Describe what the version changes, in up to 2000 characters.',
+  },
+  'regulatory.pack_version_reason_required': {
+    title: 'Reason needed',
+    message: 'Give a reason of 1 to 500 characters.',
+  },
+  'regulatory.pack_version_reason_too_long': {
+    title: 'Reason too long',
+    message: 'Keep the reason to 500 characters or fewer.',
+  },
+  'regulatory.pack_version_system_actor': {
+    title: 'Not allowed',
+    message: 'A system account cannot propose or decide a pack version. Sign in as a person.',
+  },
+  'regulatory.pack_version_not_author': {
+    title: 'Only the author can change it',
+    message: 'Only the person who proposed this version can change it.',
+  },
+  'regulatory.pack_version_checker_is_author': {
+    title: 'Someone else must decide',
+    message: 'You proposed this version, so someone else must decide it.',
+  },
+  'regulatory.pack_version_checker_is_submitter': {
+    title: 'Someone else must decide',
+    message: 'You submitted this version, so someone else must decide it.',
+  },
+  'regulatory.parameter_key_unknown': {
+    title: 'Unknown parameter',
+    message: 'A parameter key is not in the pack catalogue. Check the keys and try again.',
+  },
+  'regulatory.parameter_value_invalid': {
+    title: 'Value not accepted',
+    message: 'A parameter value does not fit its type. Check the values and try again.',
+  },
+  'regulatory.parameter_value_type_mismatch': {
+    title: 'Type not accepted',
+    message:
+      'A parameter is stored with a type other than the catalogue gives its key. Choose the type the catalogue gives it.',
+  },
+  'regulatory.parameter_required_missing': {
+    title: 'Parameter missing',
+    message: 'A parameter that every licence class requires is missing. Add it, then try again.',
+  },
+  'regulatory.parameter_citation_missing': {
+    title: 'Citation missing',
+    message: 'Each parameter needs a source citation. Give one and try again.',
+  },
+  'regulatory.parameter_citation_too_long': {
+    title: 'Citation too long',
+    message: 'A source citation is longer than the platform accepts. Shorten it and try again.',
+  },
+  'regulatory.parameter_citation_form_not_allowed': {
+    title: 'Citation not accepted',
+    message:
+      'This citation form is not allowed for this parameter. Cite the instrument that sets the value.',
+  },
+  'regulatory.parameter_key_duplicate': {
+    title: 'Duplicate key',
+    message: 'Two parameters share a key. Keys must be unique within a version.',
+  },
+  'regulatory.parameters_inconsistent': {
+    title: 'Parameters do not agree',
+    message:
+      'The parameters contradict each other. Check the values that depend on one another and try again.',
+  },
 } as const satisfies Record<string, Pick<ProblemView, 'title' | 'message'>>;
 
 /** Codes whose remedy differs from their status's generic advice (contract §I), including the

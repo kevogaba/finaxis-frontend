@@ -4,7 +4,8 @@ import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
@@ -21,6 +22,7 @@ import {
   personLabel,
 } from '@/modules/platform-administration/regulatory/binding-rules';
 import { VersionDiffTable } from '@/modules/platform-administration/regulatory/components/version-diff-table';
+import { PackVersionDecisionActions } from '@/modules/platform-administration/regulatory/components/pack-version-decision-actions';
 import { VersionParameterTable } from '@/modules/platform-administration/regulatory/components/version-parameter-table';
 import { isPackId } from '@/modules/platform-administration/regulatory/pack-query';
 import {
@@ -32,6 +34,7 @@ import {
   FIRST_VERSION_NOTE,
   NO_PARAMETERS_NOTE,
   PACK_VERSION_STATUS_LABELS,
+  versionOffers,
 } from '@/modules/platform-administration/regulatory/pack-rules';
 
 export const metadata: Metadata = { title: 'Regulatory pack version' };
@@ -111,6 +114,14 @@ export default async function RegulatoryPackVersionPage({
   }
 
   const facts = version.value;
+  const offers = versionOffers({
+    status: facts.status,
+    isAuthor: callerId !== null && callerId === facts.proposedBy,
+    isSubmitter: callerId !== null && callerId === facts.submittedBy,
+    canPropose: canAllTenantWide(holder, withViews(['regulatory_pack.propose'])),
+    canApprove: canAllTenantWide(holder, withViews(['regulatory_pack.approve'])),
+    packRetired: pack.value.status === 'RETIRED',
+  });
   // The migration sentinels are labelled by personLabel and never looked up: they are not users.
   const names = await resolvePlatformUserNames(
     [facts.proposedBy, facts.submittedBy, facts.approvedBy].filter(
@@ -157,6 +168,25 @@ export default async function RegulatoryPackVersionPage({
             Submission and approval times are shown in UTC.
           </Typography>
         </SectionCard>
+
+        {offers.length > 0 && (
+          <SectionCard
+            title="Decisions"
+            description="The acts this version offers you. A disabled act says why."
+          >
+            <Box sx={{ px: 4.5, py: 4.5 }}>
+              <PackVersionDecisionActions
+                packId={packId}
+                versionId={versionId}
+                versionNumber={facts.versionNumber}
+                packName={pack.value.name}
+                offers={offers}
+                editHref={`/platform-admin/regulatory-packs/${packId}/versions/${versionId}/edit`}
+                contextOrganisationId={resolved?.context.organization.id}
+              />
+            </Box>
+          </SectionCard>
+        )}
 
         <SectionCard
           title="Changes from the previous version"

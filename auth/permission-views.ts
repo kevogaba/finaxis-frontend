@@ -88,6 +88,8 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'market_holiday.manage': ['business_calendar.view'],
   'regulatory_binding.request': ['regulatory_pack.view'],
   'regulatory_binding.approve': ['regulatory_pack.view'],
+  'regulatory_pack.propose': ['regulatory_pack.view'],
+  'regulatory_pack.approve': ['regulatory_pack.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */
