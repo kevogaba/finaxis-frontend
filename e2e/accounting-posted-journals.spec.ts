@@ -697,3 +697,24 @@ test.describe('posted journals: accessibility', () => {
     });
   }
 });
+
+test.describe('posted journals: reversal above the authority limit', () => {
+  test("refuses a reversal above the approver's reversal limit, naming it with no amount, and reverses nothing", async ({
+    context,
+    page,
+  }, testInfo) => {
+    // The approver's own reversal limit is KES 1; journal 1003 is far larger (ADR 0060 W5, #508).
+    await authenticate(context, testInfo, 'accounting-as-approver-over-reversal-limit');
+    await enter(page, LIST, LIST_HEADING);
+    await visit(page, entryPath(3), 'Journal 1003');
+
+    await openReverse(page);
+    await reasonBox(page).fill('Reverse it');
+    await confirm(page, 'Reverse journal').click();
+
+    await expect(
+      dialog(page).getByText('This amount is above your authority limit.'),
+    ).toBeVisible();
+    await expect(statusChip(page, 'Reversed')).toHaveCount(0);
+  });
+});

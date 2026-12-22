@@ -61,6 +61,18 @@ describe('user list query', () => {
     expect(path).not.toContain('sort');
   });
 
+  it('sends an explicit sort only when a caller asks for one', () => {
+    const path = userListApiPath({
+      membershipStatus: 'ACTIVE',
+      sort: { by: 'displayName', dir: 'ASC' },
+      page: 0,
+      size: 100,
+    });
+    expect(path).toBe(
+      '/api/v1/tenant/users?membership_status=ACTIVE&sort_by=displayName&sort_dir=ASC&page=0&size=100',
+    );
+  });
+
   it('never parses or sends a sort from the URL either', () => {
     const query = parseUserListQuery(new URLSearchParams('sortBy=displayName&sortDir=desc'));
     expect(query).toEqual({ page: 0, size: 10 });

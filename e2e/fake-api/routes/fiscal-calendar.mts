@@ -238,7 +238,7 @@ export function fiscalPeriodCovering(
 }
 
 /** The tenant's business date as ISO, or null when the run has none. */
-function businessDateOf(state: RunState, organisationId: string): string | null {
+export function businessDateOf(state: RunState, organisationId: string): string | null {
   const row = state.businessDates.find((candidate) => candidate.organisationId === organisationId);
   return row === undefined ? null : isoFromWire(row.date);
 }

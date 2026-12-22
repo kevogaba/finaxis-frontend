@@ -1,4 +1,5 @@
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import BalanceOutlined from '@mui/icons-material/BalanceOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import GavelOutlined from '@mui/icons-material/GavelOutlined';
@@ -11,7 +12,8 @@ import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navig
 
 /**
  * Tenant Administration navigation, in spec §8's order: Overview, Approval queue, Users & access,
- * Branches, Roles & permissions, Settings, Regulatory profile, Business date, Audit trail. Each stack layer inserts its
+ * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, Business date, Audit
+ * trail. Each stack layer inserts its
  * page at its place when it ships, with `requiresAny` set to the page's read permission, and
  * `tenantWide` when the platform checks that read tenant-wide (BG-33): every page here except the
  * target-aware Branches, which `anyBranch` also shows for a `branch.view` held at any branch (BG-03).
@@ -46,6 +48,14 @@ export const administrationNavigationItems: readonly WorkspaceNavigationItem[] =
     label: 'Roles & permissions',
     icon: VerifiedUserOutlined,
     requiresAny: ['role.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/admin/authority-limits',
+    label: 'Authority limits',
+    icon: BalanceOutlined,
+    // GET /tenant/authority-limits checks authority_limit.view tenant-wide (#508).
+    requiresAny: ['authority_limit.view'],
     tenantWide: true,
   },
   {

@@ -4,6 +4,7 @@ import type {
   FakeBranch,
   FakeBranchAssignment,
   FakeBusinessDateEvent,
+  FakeAuthorityLimit,
   FakeMembership,
   FakeOrganisation,
   FakeRole,
@@ -25,6 +26,8 @@ export const IDS = {
   platformMembership: '88888888-8888-4888-8888-888888888888',
   acme: '99999999-9999-4999-8999-999999999999',
   platformAdminRole: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  // #508: a second person of Greenfield, who decided and proposed some authority limits.
+  checker: '5c5c5c5c-5c5c-4c5c-8c5c-5c5c5c5c5c5c',
 } as const;
 
 const CREATED = '2026-07-01T08:00:00Z';
@@ -56,6 +59,10 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'regulatory_policy.view',
   // Only the seeded administrators hold it (V39, #342): it lets them add to their own access.
   'user.assign_self',
+  // V63 (#508): the seeded administrators hold the three; no non-admin bundle does.
+  'authority_limit.view',
+  'authority_limit.propose',
+  'authority_limit.approve',
 ];
 
 export const PLATFORM_ADMIN_PERMISSIONS = [
@@ -288,6 +295,226 @@ function seedTenantSettings(organisationId: string): FakeTenantSetting[] {
       'STRING',
     ),
   ];
+}
+
+// #508: the second person of Greenfield, and the seeded authority limits (V63). Its membership id
+// sits beside the greenfield one, so the two never meet the scenario counter.
+const CHECKER_MEMBERSHIP = '33333333-3333-4333-8333-333333333334';
+const checker: FakeUser = {
+  id: IDS.checker,
+  username: 'second.checker',
+  email: 'second.checker@greenfield.example',
+  displayName: 'Second Checker',
+  status: 'ACTIVE',
+  keycloakSubject: 'e2e-keycloak-subject-checker',
+};
+
+const AUTHORITY_LIMIT_IDS = {
+  approved: '18500000-0000-4000-8000-000000000001',
+  pending: '18500000-0000-4000-8000-000000000002',
+  rejected: '18500000-0000-4000-8000-000000000003',
+  /** Pending, proposed by the checker: Jane may approve it (ROLE, a successor of the approved one). */
+  checkerApprove: '18500000-0000-4000-8000-000000000004',
+  /** Pending, proposed by the checker: Jane may reject it. */
+  checkerReject: '18500000-0000-4000-8000-000000000005',
+} as const;
+
+function authorityLimitsSeed(organisationId: string): FakeAuthorityLimit[] {
+  return [
+    {
+      id: AUTHORITY_LIMIT_IDS.approved,
+      organisationId,
+      subjectType: 'ROLE',
+      roleId: IDS.tenantAdminRole,
+      userId: null,
+      operationClass: 'JOURNAL_APPROVE',
+      currencyCode: 'KES',
+      maxAmount: '250000.000000',
+      effectiveFrom: '2026-01-01',
+      effectiveTo: null,
+      status: 'APPROVED',
+      proposedBy: IDS.checker,
+      proposedAt: '2026-07-02T09:00:00Z',
+      decidedBy: IDS.jane,
+      decidedAt: '2026-07-03T09:00:00Z',
+      decisionReason: null,
+      rowVersion: 1,
+    },
+    {
+      id: AUTHORITY_LIMIT_IDS.pending,
+      organisationId,
+      subjectType: 'USER',
+      roleId: null,
+      userId: IDS.jane,
+      operationClass: 'JOURNAL_REVERSE',
+      currencyCode: 'KES',
+      maxAmount: '50000.000000',
+      effectiveFrom: '2026-10-01',
+      effectiveTo: null,
+      status: 'PENDING',
+      proposedBy: IDS.jane,
+      proposedAt: '2026-08-15T10:00:00Z',
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+      rowVersion: 1,
+    },
+    {
+      id: AUTHORITY_LIMIT_IDS.rejected,
+      organisationId,
+      subjectType: 'ROLE',
+      roleId: IDS.tenantAdminRole,
+      userId: null,
+      operationClass: 'JOURNAL_REVERSE',
+      currencyCode: 'KES',
+      maxAmount: '1000000.500000',
+      effectiveFrom: '2026-08-01',
+      effectiveTo: null,
+      status: 'REJECTED',
+      proposedBy: IDS.jane,
+      proposedAt: '2026-07-20T11:00:00Z',
+      decidedBy: IDS.checker,
+      decidedAt: '2026-07-21T11:00:00Z',
+      decisionReason: 'Too high for this role.',
+      rowVersion: 2,
+    },
+  ];
+}
+
+/** A pending limit proposed by the checker, so Jane is the one who decides it. */
+function checkerPendingLimit(
+  id: string,
+  operationClass: FakeAuthorityLimit['operationClass'],
+  maxAmount: string,
+  effectiveFrom: string,
+): FakeAuthorityLimit {
+  return {
+    id,
+    organisationId: IDS.greenfield,
+    subjectType: 'ROLE',
+    roleId: IDS.tenantAdminRole,
+    userId: null,
+    operationClass,
+    currencyCode: 'KES',
+    maxAmount,
+    effectiveFrom,
+    effectiveTo: null,
+    status: 'PENDING',
+    proposedBy: IDS.checker,
+    proposedAt: '2026-11-02T09:00:00Z',
+    decidedBy: null,
+    decidedAt: null,
+    decisionReason: null,
+    rowVersion: 1,
+  };
+}
+
+/** The tenant's limits with a checker proposal to approve and one to reject (the decision flows). */
+function authorityLimitsActionsScenario(): RunState {
+  const state = authorityLimitsScenario();
+  return {
+    ...state,
+    authorityLimits: [
+      ...(state.authorityLimits ?? []),
+      checkerPendingLimit(
+        AUTHORITY_LIMIT_IDS.checkerApprove,
+        'JOURNAL_APPROVE',
+        '400000.000000',
+        '2027-01-01',
+      ),
+      checkerPendingLimit(
+        AUTHORITY_LIMIT_IDS.checkerReject,
+        'JOURNAL_REVERSE',
+        '300000.000000',
+        '2027-02-01',
+      ),
+    ],
+  };
+}
+
+/** An APPROVED limit on one user (replacing every role limit for that user, ADR 0060 Q11). */
+function approvedUserLimit(
+  id: string,
+  userId: string,
+  operationClass: FakeAuthorityLimit['operationClass'],
+  maxAmount: string,
+): FakeAuthorityLimit {
+  return {
+    id,
+    organisationId: IDS.greenfield,
+    subjectType: 'USER',
+    roleId: null,
+    userId,
+    operationClass,
+    currencyCode: 'KES',
+    maxAmount,
+    effectiveFrom: '2026-01-01',
+    effectiveTo: null,
+    status: 'APPROVED',
+    proposedBy: IDS.checker,
+    proposedAt: '2025-12-20T09:00:00Z',
+    decidedBy: IDS.jane,
+    decidedAt: '2025-12-21T09:00:00Z',
+    decisionReason: null,
+    rowVersion: 1,
+  };
+}
+
+/** The approver may approve journals only up to KES 10,000: journal 41 (KES 12,000) is refused. */
+function accountingApproverOverApprovalLimit(): RunState {
+  return {
+    ...accountingApproverWithReads(),
+    authorityLimits: [
+      approvedUserLimit(
+        '18500000-0000-4000-8000-000000000011',
+        ACCOUNTING_SCENARIO_IDS.members.approver.user,
+        'JOURNAL_APPROVE',
+        '10000.000000',
+      ),
+    ],
+  };
+}
+
+/**
+ * The approver over the approval limit, one business day on: Office supplies (41, dated 07-09-2026)
+ * is then a prior-period posting the approver may not make. The platform judges the limit before the
+ * posting's own checks (ManualJournalService), so the refusal is the limit's, not the missing
+ * `journal.post_prior_period` permission's.
+ */
+function accountingApproverOverLimitNextDay(): RunState {
+  const state = accountingApproverOverApprovalLimit();
+  return {
+    ...state,
+    businessDates: state.businessDates.map((row) => ({ ...row, date: '08-09-2026' })),
+  };
+}
+
+/** The approver may reverse journals only up to KES 1: the seeded reversal is refused. */
+function accountingApproverOverReversalLimit(): RunState {
+  return {
+    ...accountingApproverWithPriorPeriod(),
+    authorityLimits: [
+      approvedUserLimit(
+        '18500000-0000-4000-8000-000000000012',
+        ACCOUNTING_SCENARIO_IDS.members.approver.user,
+        'JOURNAL_REVERSE',
+        '1.000000',
+      ),
+    ],
+  };
+}
+
+function authorityLimitsScenario(): RunState {
+  const state = greenfieldTenant();
+  return {
+    ...state,
+    users: [...state.users, { ...checker }],
+    memberships: [
+      ...state.memberships,
+      membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
+    ],
+    authorityLimits: authorityLimitsSeed(IDS.greenfield),
+  };
 }
 
 function greenfieldTenant(): RunState {
@@ -3091,6 +3318,32 @@ const BUILDERS = {
   // lists branches only, and three readiness items can't be checked.
   'overview-ready': overviewReadyScenario,
   // The institution names no pack, so no binding is in force (ADR 0060 W3).
+  // #508: the tenant's limits, seeded: an APPROVED role limit (A), a PENDING user limit (B) and a
+  // REJECTED role limit (C), newest proposal first.
+  'authority-limits': authorityLimitsScenario,
+  'authority-limits-empty': () => ({ ...greenfieldTenant(), authorityLimits: [] }),
+  // #508, task 2: the same limits plus a checker proposal to approve and one to reject, so Jane
+  // decides them; her own proposal (the pending USER limit) is the one she may withdraw.
+  'authority-limits-actions': authorityLimitsActionsScenario,
+  // The caller's role may propose and decide limits but not assign access to itself (ADR 0044): the
+  // self rule's refusal, before any lookup of the subject.
+  'authority-limits-no-self': () =>
+    withoutPermission(authorityLimitsActionsScenario(), 'user.assign_self'),
+  // The caller's role lacks authority_limit.view: the list and the record refuse, with the named
+  // detail, and no read is made.
+  'authority-limits-denied': () =>
+    withoutPermission(authorityLimitsScenario(), 'authority_limit.view'),
+  // The platform caller holds the view, so the tenant-context check is what refuses it.
+  'authority-limits-platform': () => {
+    const state = platformOperator();
+    return {
+      ...state,
+      roles: state.roles.map((role) => ({
+        ...role,
+        permissions: [...role.permissions, 'authority_limit.view'],
+      })),
+    };
+  },
   'regulatory-unbound': () => ({
     ...greenfieldTenant(),
     organisations: [organisation(IDS.greenfield, 'greenfield', 'Greenfield SACCO')],
@@ -3175,6 +3428,10 @@ const BUILDERS = {
   'accounting-as-approver-with-reads': accountingApproverWithReads,
   // Slice 5 (R18). The approver with the prior-period break-glass for a backdated reversal.
   'accounting-as-approver-with-prior-period': accountingApproverWithPriorPeriod,
+  // #508, task 2: the approver's own approval and reversal limits, refusing the seeded journals.
+  'accounting-as-approver-over-approval-limit': accountingApproverOverApprovalLimit,
+  'accounting-as-approver-over-reversal-limit': accountingApproverOverReversalLimit,
+  'accounting-as-approver-over-limit-next-day': accountingApproverOverLimitNextDay,
   // Slice 6 (contract F). The Head Office report viewer; the controller with the chart-record reads;
   // all three roles with the prior-period break-glass for the stale-cursor case.
   'accounting-branch-report-viewer': branchReportViewer,

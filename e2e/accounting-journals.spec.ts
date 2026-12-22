@@ -724,3 +724,28 @@ test.describe('manual journals: accessibility', () => {
     });
   }
 });
+
+test.describe('manual journals: approval above the authority limit', () => {
+  test("refuses an approval above the approver's limit, naming it with no amount, and posts nothing", async ({
+    context,
+    page,
+  }, testInfo) => {
+    // The approver's own limit is KES 10,000; Office supplies is KES 12,000 (ADR 0060 W5, #508).
+    await authenticate(context, testInfo, 'accounting-as-approver-over-approval-limit');
+    await enter(page, journalPath(41), 'Office supplies');
+
+    await mainButton(page, 'Approve').click();
+    await confirm(page, 'Approve').click();
+
+    await expect(
+      page
+        .getByRole('dialog')
+        .or(page.getByRole('alertdialog'))
+        .getByText('This amount is above your authority limit.'),
+    ).toBeVisible();
+    await expect(mainText(page, 'Posted journal', { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole('dialog').or(page.getByRole('alertdialog')).getByText('12,000.00'),
+    ).toHaveCount(0);
+  });
+});

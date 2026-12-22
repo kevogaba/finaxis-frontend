@@ -296,6 +296,15 @@ describe('journal actions', () => {
       );
     });
 
+    it('approve’s 403 accounting.authority_limit_exceeded is named, with no amount', async () => {
+      apiPost.mockRejectedValueOnce(new ApiFailure('accounting.authority_limit_exceeded'));
+      const result = failed(
+        await actions.journalTransitionAction(ID, 'approve', null, form({ idempotencyKey: KEY })),
+      );
+      expect(result.formError).toBe('This amount is above your authority limit.');
+      expect(result.formError).not.toMatch(/\d/);
+    });
+
     it('approve’s 403 accounting.manual_journal_branch_mismatch is named', async () => {
       apiPost.mockRejectedValueOnce(new ApiFailure('accounting.manual_journal_branch_mismatch'));
       const result = failed(

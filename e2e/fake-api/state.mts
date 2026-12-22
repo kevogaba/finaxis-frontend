@@ -382,6 +382,28 @@ export interface FakeTenantSetting {
 }
 
 /** One isolated backend per bearer token (`e2e.<scenario>.<run>`). Later layers add collections. */
+/** An authority limit as the fake stores it (#508). Dates are ISO; the route renders the wire. */
+export interface FakeAuthorityLimit {
+  id: string;
+  organisationId: string;
+  subjectType: 'ROLE' | 'USER';
+  roleId: string | null;
+  userId: string | null;
+  operationClass: 'JOURNAL_APPROVE' | 'JOURNAL_REVERSE';
+  currencyCode: string;
+  /** The stored amount at the platform's scale of six decimals. */
+  maxAmount: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
 export interface RunState {
   actorUserId: string;
   forbidOrganisationSelection: boolean;
@@ -410,6 +432,8 @@ export interface RunState {
   /** The chart of accounts. Absent until its first route call seeds it (routes/gl-accounts.mts), so
    * each run gets its own 60-account chart without touching the scenario builders. */
   glAccounts?: FakeGlAccount[];
+  /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
+  authorityLimits?: FakeAuthorityLimit[];
   /** The fiscal calendar (routes/fiscal-calendar.mts). Each is absent until its first route call
    * seeds it, so each run gets its own calendar without touching the scenario builders. */
   fiscalYears?: FakeFiscalYear[];

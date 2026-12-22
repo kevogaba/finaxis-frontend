@@ -39,6 +39,9 @@ const GENERIC = {
   message: "The platform didn't respond as expected. Try again in a moment.",
 };
 
+/** The journal act refused over the actor's authority limit. Names no amount (ADR 0060 W5). */
+export const AUTHORITY_LIMIT_EXCEEDED_MESSAGE = 'This amount is above your authority limit.';
+
 const CHECKER = 'Someone else must decide';
 const OWN_ACCESS = 'Not allowed on your own access';
 const WRONG_WORKSPACE = 'Wrong workspace';
@@ -168,6 +171,84 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     title: 'Already submitted',
     message:
       'This request was already submitted with different details. Close this and start again.',
+  },
+  // Authority limits (#508, platform V63): each named refusal of a propose, a decision or a
+  // withdrawal. The copy names no amount, limit, currency or reason text (the backend's detail is
+  // never shown).
+  'iam.authority_limit_platform_organisation': {
+    title: WRONG_WORKSPACE,
+    message:
+      'Authority limits are set for an institution, not the platform. Switch to an institution to set one.',
+  },
+  'iam.authority_limit_subject_invalid': {
+    title: 'Check the details',
+    message: 'Choose the role or person this limit is for.',
+  },
+  'iam.authority_limit_role_archived': {
+    title: 'Role archived',
+    message: "This role is archived, so it can't take a limit. Choose another role.",
+  },
+  'iam.authority_limit_user_not_member': {
+    title: 'Not a member',
+    message: 'This person is no longer a member of this institution. Choose another person.',
+  },
+  'iam.authority_limit_currency_not_functional': {
+    title: 'Check the details',
+    message: "Limits are set in this institution's currency. Refresh the page and try again.",
+  },
+  'iam.authority_limit_amount_invalid': {
+    title: 'Check the details',
+    message:
+      'Enter an amount of zero or more, with up to 17 digits before the point and 6 after it.',
+  },
+  'iam.authority_limit_window_invalid': {
+    title: 'Check the details',
+    message: "The end date can't be before the start date.",
+  },
+  'iam.authority_limit_effective_from_past': {
+    title: 'Check the details',
+    message: "The start date can't be before today's business date.",
+  },
+  'iam.authority_limit_starts_before_predecessor': {
+    title: 'Check the details',
+    message:
+      'The start must be later than the start of the limit it replaces. Choose a later date.',
+  },
+  'iam.authority_limit_reason_required': {
+    title: 'Give a reason',
+    message: 'Give a reason for this decision.',
+  },
+  'iam.authority_limit_reason_too_long': {
+    title: 'Reason too long',
+    message: 'Keep the reason under 500 characters.',
+  },
+  'iam.authority_limit_pending_exists': {
+    title: 'Already pending',
+    message:
+      'A pending limit already exists for this subject, act and currency. Decide or withdraw it first.',
+  },
+  'iam.authority_limit_not_pending': {
+    title: 'No longer pending',
+    message: 'This limit is no longer pending. Refresh to see its status.',
+  },
+  'iam.authority_limit_business_date_missing': {
+    title: 'No business date',
+    message:
+      "This institution has no business date yet, so a limit can't be judged. Ask an administrator.",
+  },
+  'iam.authority_limit_self_decision': {
+    title: CHECKER,
+    message: 'You proposed this limit, so someone else must decide it.',
+  },
+  'iam.authority_limit_not_proposer': {
+    title: 'Only the proposer can withdraw',
+    message: 'Only the person who proposed this limit can withdraw it.',
+  },
+  // The journal act over the actor's limit (ADR 0060 W5): approving a manual journal and reversing
+  // a journal. The journal actions name it too, so the copy lives here once.
+  'accounting.authority_limit_exceeded': {
+    title: 'Above your limit',
+    message: AUTHORITY_LIMIT_EXCEEDED_MESSAGE,
   },
   ...REGULATORY_REFUSALS,
 };

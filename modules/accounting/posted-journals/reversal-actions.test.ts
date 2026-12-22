@@ -194,6 +194,14 @@ describe('reverseJournalAction', () => {
     );
   });
 
+  it('403 accounting.authority_limit_exceeded is named, with no amount', async () => {
+    apiPost.mockRejectedValueOnce(new ApiFailure('accounting.authority_limit_exceeded'));
+    const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));
+    expect(result.code).toBe('accounting.authority_limit_exceeded');
+    expect(result.formError).toBe('This amount is above your authority limit.');
+    expect(result.formError).not.toMatch(/\d/);
+  });
+
   it('403 accounting.reversal_branch_mismatch is named', async () => {
     apiPost.mockRejectedValueOnce(new ApiFailure('accounting.reversal_branch_mismatch'));
     const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));
