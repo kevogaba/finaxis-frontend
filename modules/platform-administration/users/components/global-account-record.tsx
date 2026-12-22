@@ -68,7 +68,7 @@ export function GlobalAccountRecord({
   const institutionLinks = canTenantWide(holder, 'tenant.view');
   const actions = availableAccountActions(user.userStatus, holder);
   // The backend's ids on both sides, compared in one case (Ruling 6).
-  const self = signedInUserId !== null && user.id.toLowerCase() === signedInUserId.toLowerCase();
+  const self = user.id.toLowerCase() === signedInUserId?.toLowerCase();
   const blocked = blockedAccountActions(actions, { self });
   const note = accountActionsNote(user.userStatus, holder);
   const items: DescriptionItem[] = [

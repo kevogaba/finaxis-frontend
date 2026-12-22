@@ -203,7 +203,7 @@ function splitList(text: string): string[] {
 
 /** The JSON value a row sends: the value as read when the row is untouched, else its text by type. */
 export function encodeValue(row: ParameterRow): ValueEncoding {
-  if (row.read !== null && row.read.signature === signatureOf(row)) {
+  if (row.read?.signature === signatureOf(row)) {
     return { ok: true, value: JSON.parse(row.read.value) as unknown };
   }
   if (!isParameterValueType(row.valueType)) {
@@ -272,7 +272,7 @@ export function encodeValue(row: ParameterRow): ValueEncoding {
 
 /** The citation as sent: an untouched citation exactly as it was read, else trimmed. */
 export function citationToSend(row: Pick<ParameterRow, 'sourceCitation' | 'read'>): string {
-  if (row.read !== null && row.sourceCitation === row.read.citation) return row.sourceCitation;
+  if (row.sourceCitation === row.read?.citation) return row.sourceCitation;
   return row.sourceCitation.trim();
 }
 

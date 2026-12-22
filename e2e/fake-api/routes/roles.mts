@@ -336,12 +336,12 @@ export const roleRoutes: Route[] = [
     const body = objectBody(await readBody(context.req), ['role_name', 'description']);
     const name = stringField(body, 'role_name', { required: false });
     const description = stringField(body, 'description', { required: false });
-    if (name !== null && name.trim() === '') {
+    if (name?.trim() === '') {
       throw problem(400, 'validation_failed', 'Validation failed.', [
         { field: 'role_name', code: 'Pattern', message: 'must not be blank' },
       ]);
     }
-    if (description !== null && description.trim() === '') {
+    if (description?.trim() === '') {
       throw problem(
         400,
         'validation_failed',
