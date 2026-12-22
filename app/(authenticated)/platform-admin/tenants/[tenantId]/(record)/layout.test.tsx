@@ -106,6 +106,24 @@ describe('TenantRecordLayout: the tabs', () => {
   });
 });
 
+describe('TenantRecordLayout: the Regulatory pack tab', () => {
+  it('shows Regulatory pack with regulatory_pack.view, linking to its route', async () => {
+    await show(['tenant.view', 'regulatory_pack.view']);
+
+    expect(tabNames()).toEqual(['Overview', 'Provisioning', 'Regulatory pack']);
+    expect(screen.getByRole('tab', { name: 'Regulatory pack' })).toHaveAttribute(
+      'href',
+      `/platform-admin/tenants/${INSTITUTION}/regulatory-pack`,
+    );
+  });
+
+  it('hides it without the view code', async () => {
+    await show(['tenant.view']);
+
+    expect(tabNames()).not.toContain('Regulatory pack');
+  });
+});
+
 describe('TenantRecordLayout: the Settings tab', () => {
   it('shows Settings last with tenant_setting.manage_platform, and hides it without', async () => {
     await show(['tenant.view', 'tenant_setting.manage_platform']);

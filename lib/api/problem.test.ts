@@ -209,8 +209,8 @@ describe('describeProblem', () => {
       [
         409,
         'regulatory.binding_pending_exists',
-        'Changed elsewhere',
-        'The regulatory pack was changed elsewhere. Refresh and check.',
+        'Already awaiting approval',
+        'A request is already awaiting approval. Wait for its decision.',
       ],
       [
         409,

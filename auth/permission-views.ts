@@ -85,6 +85,8 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'fx_revaluation.run': ['fx_revaluation.view', 'gl_account.view', 'journal.view'],
   'business_calendar.propose': ['business_calendar.view'],
   'business_calendar.approve': ['business_calendar.view'],
+  'regulatory_binding.request': ['regulatory_pack.view'],
+  'regulatory_binding.approve': ['regulatory_pack.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */

@@ -1607,6 +1607,9 @@ export const LONG_RETURN_REASON = (
  * `platform-operator` stays the read-only gating scenario (e2e/platform-tenants.spec.ts). */
 const PLATFORM_TENANT_CODES = [
   'regulatory_pack.view',
+  // V65 (#513): the platform binding mutations.
+  'regulatory_binding.request',
+  'regulatory_binding.approve',
   'tenant.create',
   'tenant.update_draft',
   'tenant.submit_for_approval',
@@ -2090,6 +2093,105 @@ export const RECORD_SCENARIO_IDS = {
   achiengRevokedRoleAssignment: '17000000-0000-4000-8000-0000000000d5',
   esiTenantRoleAssignment: '17000000-0000-4000-8000-0000000000d6',
 } as const;
+
+/**
+ * Regulatory bindings (#513) on the platform's institution records. Pwani Fishermen (ACTIVE) is bound
+ * to a Kenyan pack in force, so a change to it needs a start date. Kilimo Bora (SUSPENDED) has an
+ * initial pack request another platform person made, which a checker approves or rejects. Umoja
+ * (DRAFT) and Harambee (PENDING_APPROVAL) each await their own approval, so their pending pack is
+ * decided by that approval and not here. Every institution's business date is fixed, so no test
+ * depends on the wall clock.
+ */
+const REGULATORY_BINDING_IDS = {
+  pwaniActive: '1d000000-0000-4000-8000-000000000001',
+  kilimoPending: '1d000000-0000-4000-8000-000000000002',
+  umojaDraftPending: '1d000000-0000-4000-8000-000000000003',
+  harambeePendingApproval: '1d000000-0000-4000-8000-000000000004',
+} as const;
+
+function regulatoryBindingsScenario(): RunState {
+  const state = platformTenantsScenario();
+  const ids = TENANT_SCENARIO_IDS;
+  return {
+    ...state,
+    // The other platform person has an account, so the history can name them.
+    users: [
+      ...state.users,
+      {
+        id: ids.otherOperator,
+        username: 'otieno.wafula',
+        email: 'otieno.wafula@platform.example',
+        displayName: 'Otieno Wafula',
+        status: 'ACTIVE',
+        keycloakSubject: 'otieno-wafula',
+      },
+    ],
+    organisations: state.organisations.map((tenant) =>
+      tenant.id === ids.pwani ? { ...tenant, regulatoryPackCode: 'KE-SASRA-NWDT' } : tenant,
+    ),
+    businessDates: [
+      ...state.businessDates.filter(
+        (row) => row.organisationId !== ids.pwani && row.organisationId !== ids.kilimo,
+      ),
+      { organisationId: ids.pwani, date: '01-12-2026', status: 'OPEN' },
+      { organisationId: ids.kilimo, date: '01-12-2026', status: 'OPEN' },
+    ],
+    regulatoryBindings: [
+      {
+        id: REGULATORY_BINDING_IDS.pwaniActive,
+        organisationId: ids.pwani,
+        packCode: 'KE-SASRA-NWDT',
+        status: 'ACTIVE',
+        effectiveFrom: '2026-01-01',
+        effectiveTo: null,
+        requestedBy: ids.otherOperator,
+        requestedAt: '2026-01-01T09:00:00.000+03:00',
+        decidedBy: ids.otherOperator,
+        decidedAt: '2026-01-01T09:00:00.000+03:00',
+        decisionReason: null,
+      },
+      {
+        id: REGULATORY_BINDING_IDS.kilimoPending,
+        organisationId: ids.kilimo,
+        packCode: 'KE-SASRA-DT',
+        status: 'PENDING_APPROVAL',
+        effectiveFrom: null,
+        effectiveTo: null,
+        requestedBy: ids.otherOperator,
+        requestedAt: '2026-12-20T09:00:00.000+03:00',
+        decidedBy: null,
+        decidedAt: null,
+        decisionReason: null,
+      },
+      {
+        id: REGULATORY_BINDING_IDS.umojaDraftPending,
+        organisationId: ids.umoja,
+        packCode: 'KE-SASRA-NWDT',
+        status: 'PENDING_APPROVAL',
+        effectiveFrom: null,
+        effectiveTo: null,
+        requestedBy: ids.otherOperator,
+        requestedAt: '2026-09-05T09:00:00.000+03:00',
+        decidedBy: null,
+        decidedAt: null,
+        decisionReason: null,
+      },
+      {
+        id: REGULATORY_BINDING_IDS.harambeePendingApproval,
+        organisationId: ids.harambee,
+        packCode: 'TZ-TCDC-TIER3A',
+        status: 'PENDING_APPROVAL',
+        effectiveFrom: null,
+        effectiveTo: null,
+        requestedBy: ids.otherOperator,
+        requestedAt: '2026-09-04T09:00:00.000+03:00',
+        decidedBy: null,
+        decidedAt: null,
+        decisionReason: null,
+      },
+    ],
+  };
+}
 
 /** Real platform codes (PLATFORM_SUPER_ADMIN holds all 80, contract §J), granted only in
  * `platform-records`, so that `platform-operator` and `platform-tenants` don't change. */
@@ -3544,6 +3646,7 @@ const BUILDERS = {
   // Layer 16 (platform tenants). `platform-tenants-no-amend` lacks tenant.update_draft, so the
   // detail withholds a draft's first administrator (BG-14).
   'platform-tenants': platformTenantsScenario,
+  'regulatory-bindings': regulatoryBindingsScenario,
   'platform-tenants-no-amend': () =>
     withoutPermission(platformTenantsScenario(), 'tenant.update_draft'),
   // bg-adopt 22: no `tenant_setting.manage_platform`, so the institution record has no Settings tab.

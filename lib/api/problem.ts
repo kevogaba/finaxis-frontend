@@ -72,8 +72,8 @@ export const REGULATORY_REFUSALS = {
     message: 'The person who chose the pack has to change it.',
   },
   'regulatory.binding_pending_exists': {
-    title: 'Changed elsewhere',
-    message: 'The regulatory pack was changed elsewhere. Refresh and check.',
+    title: 'Already awaiting approval',
+    message: 'A request is already awaiting approval. Wait for its decision.',
   },
   'regulatory.binding_stale': {
     title: 'Changed elsewhere',
@@ -91,6 +91,56 @@ export const REGULATORY_REFUSALS = {
   'regulatory.binding_tenant_not_operating': {
     title: 'Not allowed in this status',
     message: "The institution's status doesn't allow this change.",
+  },
+  // Regulatory bindings (#513, ADR 0060 W3): each named refusal of a request or a decision.
+  'regulatory.binding_tenant_not_found': {
+    title: 'Institution not found',
+    message: 'This institution no longer exists. Go back to the institutions list.',
+  },
+  'regulatory.binding_not_found': {
+    title: 'Binding not found',
+    message: 'This binding no longer exists. Refresh to see the history.',
+  },
+  'regulatory.binding_platform_organisation': {
+    title: 'Not an institution',
+    message: 'The platform itself cannot take a regulatory pack.',
+  },
+  'regulatory.binding_system_actor': {
+    title: 'Not allowed',
+    message: 'A system account cannot change a regulatory pack. Sign in as a person.',
+  },
+  'regulatory.binding_pack_unchanged': {
+    title: 'Same pack',
+    message: 'The institution already uses this pack. Choose a different one.',
+  },
+  'regulatory.binding_effective_from_required': {
+    title: 'Start date needed',
+    message: 'A change to the pack needs a start date after the business date.',
+  },
+  'regulatory.binding_effective_from_not_allowed': {
+    title: 'No start date',
+    message:
+      'An institution without a pack takes its first pack from its business date. Remove the start date.',
+  },
+  'regulatory.binding_effective_from_not_future': {
+    title: 'Start date too early',
+    message: "The start must fall after the institution's business date.",
+  },
+  'regulatory.binding_starts_before_predecessor': {
+    title: 'Start date too early',
+    message: 'The start must fall after the pack it replaces has started.',
+  },
+  'regulatory.binding_dates_overlap': {
+    title: 'Dates overlap',
+    message: 'The dates overlap a pack already in force. Choose a later start.',
+  },
+  'regulatory.binding_transition_not_allowed': {
+    title: 'Already decided',
+    message: 'This binding has already been decided. Refresh to see its status.',
+  },
+  'regulatory.binding_reason_invalid': {
+    title: 'Reason needed',
+    message: 'Give a reason of 1 to 500 characters.',
   },
 } as const satisfies Record<string, Pick<ProblemView, 'title' | 'message'>>;
 

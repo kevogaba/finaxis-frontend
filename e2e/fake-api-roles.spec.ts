@@ -544,16 +544,16 @@ test.describe('fake API roles (contract §E.3)', () => {
       headers,
     });
     expect(await critical.json()).toMatchObject({ page: { total_items: 16 } });
-    // The fake's 104 codes (the platform's 95 at 2e6453a, plus config_change.view (V60),
+    // The fake's 106 codes (the platform's 95 at 2e6453a, plus config_change.view (V60),
     // regulatory_pack.view (V59), regulatory_policy.view (V65), the three authority_limit codes
-    // (V63) and the three tenant business_calendar codes (V62)); V21 deprecated branch.activate,
-    // so 103 are ACTIVE.
+    // (V63), the three tenant business_calendar codes (V62) and the two regulatory_binding codes
+    // (V65, #513)); V21 deprecated branch.activate, so 105 are ACTIVE.
     const all = await request.get(api('/tenant/permissions?size=100'), { headers });
-    expect(await all.json()).toMatchObject({ page: { total_items: 104 } });
+    expect(await all.json()).toMatchObject({ page: { total_items: 106 } });
     const active = await request.get(api('/tenant/permissions?status=ACTIVE&size=100'), {
       headers,
     });
-    expect(await active.json()).toMatchObject({ page: { total_items: 103 } });
+    expect(await active.json()).toMatchObject({ page: { total_items: 105 } });
     const invite = await request.get(api('/tenant/permissions?q=user.invite'), { headers });
     expect(await invite.json()).toMatchObject({
       items: [
@@ -592,7 +592,7 @@ test.describe('fake API roles (contract §E.3)', () => {
       ),
     );
     const catalogue = { items: [...first.items, ...rest.flatMap((page) => page.items)] };
-    expect(catalogue.items).toHaveLength(104);
+    expect(catalogue.items).toHaveLength(106);
     const mutations = catalogue.items.filter((item) => item.kind === 'MUTATION');
     expect(mutations).toHaveLength(Object.keys(PERMISSION_VIEWS).length);
     for (const item of catalogue.items) {
