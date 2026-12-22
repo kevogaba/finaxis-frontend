@@ -676,6 +676,15 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   lands on the list filtered to the new holiday. Known limit: the end-to-end fake pins its "today" to a
   fixed day (`e2e/fake-api/routes/market-holidays.mts`), so its refusals agree with the platform only for
   the dates its fixtures use.
+- Regulatory packs (`/platform-admin/regulatory-packs`, `modules/platform-administration/regulatory/`)
+  lists the platform's packs by code, filtered by market and status; a pack's record lists its
+  versions, newest first, filtered by status; a version's record shows its facts and who proposed,
+  submitted and approved it, the changes from the version before it (the platform's diff, or every
+  parameter as new for a first version) and its parameters by key (`/api/v1/platform/regulatory-packs`,
+  platform #513, ADR 0060 W1, W2). `regulatory_pack.view`, platform organisation only, reads everything;
+  there is no write here (the lifecycle comes next). A parameter's value is shown by its type from the
+  stored JSON, never through a number. Known limit: the fake's version fixtures are fixed, so the
+  diffs and the pending and withdrawn versions here are the fake's, not the platform's.
 - Configuration changes (`/admin/configuration-changes`, `modules/administration/configuration-changes/`)
   lists who changed which configuration value, when, and from what to what, newest first
   (`GET /api/v1/tenant/configuration-changes`, platform #504, `config_change.view`, tenant-wide).

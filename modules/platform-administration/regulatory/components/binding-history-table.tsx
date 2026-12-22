@@ -21,7 +21,7 @@ interface BindingHistoryTableProps {
   rows: readonly BindingHistoryRow[];
   /** The caller's own user id, so its requests and decisions read "You". */
   callerId: string | null;
-  /** Names of the people on the rows, by id; a person not here is shown by a short id. */
+  /** Names of the people on the rows, by id; a person not here is shown as "Unnamed person". */
   names: ReadonlyMap<string, string>;
   /** Pack names by code; a code not here is shown alone. */
   packNames: ReadonlyMap<string, string>;
@@ -42,7 +42,7 @@ function periodLabel(binding: RegulatoryBinding): string {
 
 /**
  * An institution's pack history, newest request first. Keyboard-scrollable at a narrow width. Instants
- * are in the institution's zone; a person is "You", their name, or a short id.
+ * are in the institution's zone; a person is "You", their name, a seed label or "Unnamed person".
  */
 export function BindingHistoryTable({
   rows,

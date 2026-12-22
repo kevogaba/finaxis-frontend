@@ -48,6 +48,7 @@ export function formatParameterValue(value: unknown, valueType: string): string 
     if (money !== null) return money;
   }
   if (Array.isArray(value)) {
+    if (value.length === 0) return 'None';
     return value
       .map((item: unknown) => (typeof item === 'string' ? item : JSON.stringify(item)))
       .join(', ');

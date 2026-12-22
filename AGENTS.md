@@ -210,6 +210,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   seventeenth, named exception: a filter's and a picker's option set, not a data-listing directory —
   no licence for an unbounded list. The closures and holidays lists themselves are paginated like any
   directory (plan `docs/superpowers/plans/2026-12-22-regulatory-04-business-calendar.md`, Task 1).
+  The platform's pack version record
+  (`app/(authenticated)/platform-admin/regulatory-packs/[packId]/versions/[versionId]`) is an
+  eighteenth, named exception: its parameters are one version's whole set (at most 100, by key,
+  `GET .../versions/{version_id}`, not paged) and its changes are the platform's diff of that set
+  (the keys that differ), both shown in one table each. Neither is a data-listing directory, so no
+  licence for an unbounded list. The pack list and a pack's version list are paginated like any
+  directory (plan `docs/superpowers/plans/2026-12-22-regulatory-08-pack-versions.md`, Task 1).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

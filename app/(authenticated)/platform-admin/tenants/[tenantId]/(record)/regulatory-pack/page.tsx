@@ -29,6 +29,7 @@ import {
   bindingOffers,
   canRequestBinding,
   institutionZone,
+  isSeedActor,
   PENDING_REQUEST_NOTE,
 } from '@/modules/platform-administration/regulatory/binding-rules';
 import { listCountryPacks } from '@/modules/platform-administration/regulatory/pack-service';
@@ -135,12 +136,15 @@ export default async function RegulatoryPackTab({ params, searchParams }: Regula
     redirect(hrefWith(path, urlParams, { page: redirectPage === 0 ? null : String(redirectPage) }));
   }
 
-  // Names and pack labels are for the rows on this page only: a failed read falls back to a short
-  // id and the bare code, so the history still shows.
+  // Names and pack labels are for the rows on this page only: a failed read falls back to "Unnamed
+  // person" and the bare code, so the history still shows. The migration sentinels are never looked
+  // up (they are not users).
   const [names, packs] = await Promise.all([
     resolvePlatformUserNames(
       bindings.value.items.flatMap((binding) =>
-        [binding.requestedBy, binding.decidedBy].filter((id): id is string => id !== null),
+        [binding.requestedBy, binding.decidedBy].filter(
+          (id): id is string => id !== null && !isSeedActor(id),
+        ),
       ),
     ),
     load(listCountryPacks(tenant.value.countryCode)),

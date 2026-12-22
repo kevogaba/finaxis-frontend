@@ -1,5 +1,6 @@
 import DomainOutlined from '@mui/icons-material/DomainOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
+import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
@@ -30,5 +31,11 @@ export const platformAdministrationNavigationItems: readonly WorkspaceNavigation
     label: 'Market holidays',
     icon: EventOutlined,
     requiresAny: ['business_calendar.view'],
+  },
+  {
+    href: '/platform-admin/regulatory-packs',
+    label: 'Regulatory packs',
+    icon: GavelOutlined,
+    requiresAny: ['regulatory_pack.view'],
   },
 ];

@@ -14,6 +14,7 @@ describe('platformAdministrationNavigationItems', () => {
       '/platform-admin/users',
       '/platform-admin/audit',
       '/platform-admin/market-holidays',
+      '/platform-admin/regulatory-packs',
     ]);
     expect(platformAdministrationNavigationItems[2]).toMatchObject({
       label: 'Users',
@@ -33,8 +34,8 @@ describe('platformAdministrationNavigationItems', () => {
     expect(labels(['audit.view'])).toEqual(['Overview', 'Audit']);
   });
 
-  it('lists Market holidays last, gated on business_calendar.view, with a label that fits the sidebar', () => {
-    expect(platformAdministrationNavigationItems.at(-1)).toMatchObject({
+  it('lists Market holidays after Audit, gated on business_calendar.view, with a label that fits the sidebar', () => {
+    expect(platformAdministrationNavigationItems[4]).toMatchObject({
       href: '/platform-admin/market-holidays',
       label: 'Market holidays',
       requiresAny: ['business_calendar.view'],
@@ -45,6 +46,20 @@ describe('platformAdministrationNavigationItems', () => {
       );
     expect(labels(['business_calendar.view'])).toEqual(['Overview', 'Market holidays']);
     expect(labels(['market_holiday.manage'])).toEqual(['Overview']);
+  });
+
+  it('lists Regulatory packs last, gated on regulatory_pack.view, with a label that fits the sidebar', () => {
+    expect(platformAdministrationNavigationItems.at(-1)).toMatchObject({
+      href: '/platform-admin/regulatory-packs',
+      label: 'Regulatory packs',
+      requiresAny: ['regulatory_pack.view'],
+    });
+    const labels = (permissions: string[]) =>
+      visibleNavigationItems(platformAdministrationNavigationItems, { permissions }).map(
+        (item) => item.label,
+      );
+    expect(labels(['regulatory_pack.view'])).toEqual(['Overview', 'Regulatory packs']);
+    expect(labels(['regulatory_binding.approve'])).toEqual(['Overview']);
   });
 
   it('lights Users on its own records only, and SACCO institutions on an institution user', () => {
