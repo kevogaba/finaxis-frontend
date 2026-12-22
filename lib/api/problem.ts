@@ -172,6 +172,55 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     message:
       'This request was already submitted with different details. Close this and start again.',
   },
+  // Business calendar (#507, platform V62): each named refusal of a closure's proposal or decision.
+  // The copy names no date, reason or branch (the backend's detail is never shown).
+  'lifecycle.business_calendar_closure_pending_exists': {
+    title: 'Already proposed',
+    message:
+      'A closure for this scope and date is already waiting for a decision. Decide or withdraw it first.',
+  },
+  'lifecycle.business_calendar_closure_already_approved': {
+    title: 'Already closed',
+    message: 'An approved closure already covers this scope and date.',
+  },
+  'lifecycle.business_calendar_closure_not_pending': {
+    title: 'No longer pending',
+    message: 'This closure is no longer pending. Refresh to see its status.',
+  },
+  'lifecycle.business_calendar_closure_not_approved': {
+    title: 'Not approved',
+    message: 'Only an approved closure can be cancelled. Refresh to see its status.',
+  },
+  'lifecycle.business_calendar_closure_self_decision': {
+    title: CHECKER,
+    message: 'You proposed this closure, so someone else must decide it.',
+  },
+  'lifecycle.business_calendar_closure_not_proposer': {
+    title: 'Only the proposer can withdraw',
+    message: 'Only the person who proposed this closure can withdraw it.',
+  },
+  'lifecycle.business_calendar_closure_date_not_future': {
+    title: 'Date already reached',
+    message:
+      "The closure must fall after the business date, so this day can't be closed now. Choose a later date.",
+  },
+  'lifecycle.business_calendar_business_date_missing': {
+    title: 'No business date',
+    message:
+      "This institution has no business date yet, so a closure can't be judged. Ask an administrator.",
+  },
+  'lifecycle.business_calendar_reason_required': {
+    title: 'Give a reason',
+    message: 'Give a reason for this decision.',
+  },
+  'lifecycle.business_calendar_reason_too_long': {
+    title: 'Reason too long',
+    message: 'Keep the reason under 500 characters.',
+  },
+  'lifecycle.business_calendar_date_out_of_range': {
+    title: 'Check the date',
+    message: 'The date must fall in a year from 1 to 9999.',
+  },
   // Authority limits (#508, platform V63): each named refusal of a propose, a decision or a
   // withdrawal. The copy names no amount, limit, currency or reason text (the backend's detail is
   // never shown).

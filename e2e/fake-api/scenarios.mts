@@ -1,5 +1,7 @@
 import { numberSeededMembers } from './member-number.mts';
 import type {
+  FakeBusinessCalendarClosure,
+  FakeMarketHoliday,
   FakeAuditEvent,
   FakeBranch,
   FakeBranchAssignment,
@@ -63,6 +65,10 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'authority_limit.view',
   'authority_limit.propose',
   'authority_limit.approve',
+  // V62 (#507): the seeded administrators hold the three tenant codes; no non-admin bundle does.
+  'business_calendar.view',
+  'business_calendar.propose',
+  'business_calendar.approve',
 ];
 
 export const PLATFORM_ADMIN_PERMISSIONS = [
@@ -514,6 +520,290 @@ function authorityLimitsScenario(): RunState {
       membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
     ],
     authorityLimits: authorityLimitsSeed(IDS.greenfield),
+  };
+}
+
+// #507: the business calendar (V62). The closures are the tenant's own (`IDS.greenfield`), the
+// holidays the platform's: the seven fixed-date public holidays of the fake's market (KE, the
+// greenfield tenant's pack's), one CANCELLED holiday that is never listed, and one of another market.
+export const BUSINESS_CALENDAR_IDS = {
+  wholeInstitution: '1a700000-0000-4000-8000-000000000001',
+  westlands: '1a700000-0000-4000-8000-000000000002',
+  headOffice: '1a700000-0000-4000-8000-000000000003',
+  /** Jane's own PENDING whole-institution closure (the proposer may withdraw it, not approve it). */
+  janePending: '1a700000-0000-4000-8000-000000000004',
+  /** The checker's APPROVED whole-institution closure (Jane may cancel it before its date). */
+  checkerApproved: '1a700000-0000-4000-8000-000000000005',
+  /** Jane's own PENDING Westlands closure (she may withdraw it at the branch she holds the grant at). */
+  janeWestlandsPending: '1a700000-0000-4000-8000-000000000006',
+  branchScopedRole: '1a900000-0000-4000-8000-000000000001',
+  branchScopedGrant: '1a900000-0000-4000-8000-000000000002',
+} as const;
+
+const KENYA_HOLIDAY_DATES: readonly [string, string][] = [
+  ['2027-01-01', "New Year's Day"],
+  ['2027-05-01', 'Labour Day'],
+  ['2027-06-01', 'Madaraka Day'],
+  ['2027-10-20', 'Mashujaa Day'],
+  ['2027-12-12', 'Jamhuri Day'],
+  ['2027-12-25', 'Christmas Day'],
+  ['2027-12-26', 'Boxing Day'],
+];
+
+const FIXTURE_CITATION = 'E2E fixture: fixed-date public holiday';
+
+function marketHolidaySeed(): FakeMarketHoliday[] {
+  const kenya = KENYA_HOLIDAY_DATES.map(([holidayDate, name], index) => ({
+    id: `1a800000-0000-4000-8000-${(index + 1).toString().padStart(12, '0')}`,
+    marketCode: 'KE',
+    holidayDate,
+    name,
+    sourceCitation: FIXTURE_CITATION,
+    status: 'ACTIVE' as const,
+    createdAt: CREATED,
+    updatedAt: CREATED,
+  }));
+  const cancelled: FakeMarketHoliday = {
+    id: '1a800000-0000-4000-8000-000000000100',
+    marketCode: 'KE',
+    holidayDate: '2027-07-07',
+    name: 'Withdrawn fixture holiday',
+    sourceCitation: FIXTURE_CITATION,
+    status: 'CANCELLED',
+    createdAt: CREATED,
+    updatedAt: UPDATED,
+  };
+  const uganda: FakeMarketHoliday = {
+    id: '1a800000-0000-4000-8000-000000000101',
+    marketCode: 'UG',
+    holidayDate: '2027-10-09',
+    name: 'Independence Day',
+    sourceCitation: FIXTURE_CITATION,
+    status: 'ACTIVE',
+    createdAt: CREATED,
+    updatedAt: CREATED,
+  };
+  return [...kenya, cancelled, uganda];
+}
+
+function businessCalendarClosuresSeed(organisationId: string): FakeBusinessCalendarClosure[] {
+  return [
+    {
+      id: BUSINESS_CALENDAR_IDS.wholeInstitution,
+      organisationId,
+      branchId: null,
+      closureDate: '2026-10-05',
+      reason: 'Systems migration weekend',
+      status: 'APPROVED',
+      proposedBy: IDS.jane,
+      proposedAt: CREATED,
+      decidedBy: IDS.checker,
+      decidedAt: UPDATED,
+      decisionReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    },
+    {
+      id: BUSINESS_CALENDAR_IDS.westlands,
+      organisationId,
+      branchId: IDS.westlands,
+      closureDate: '2026-10-12',
+      reason: 'Branch refurbishment',
+      status: 'PENDING',
+      proposedBy: IDS.checker,
+      proposedAt: UPDATED,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    },
+    {
+      id: BUSINESS_CALENDAR_IDS.headOffice,
+      organisationId,
+      branchId: IDS.headOffice,
+      closureDate: '2026-11-02',
+      reason: 'Audit inspection',
+      status: 'REJECTED',
+      proposedBy: IDS.jane,
+      proposedAt: UPDATED,
+      decidedBy: IDS.checker,
+      decidedAt: UPDATED,
+      decisionReason: 'Covered by the existing branch rota.',
+      cancelledBy: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    },
+  ];
+}
+
+/** The closures the decision flows act on: the base seed, plus Jane's own pending and a checker's approved. */
+function businessCalendarActionsClosures(organisationId: string): FakeBusinessCalendarClosure[] {
+  return [
+    ...businessCalendarClosuresSeed(organisationId),
+    {
+      id: BUSINESS_CALENDAR_IDS.janePending,
+      organisationId,
+      branchId: null,
+      closureDate: '2026-11-20',
+      reason: 'Audit week',
+      status: 'PENDING',
+      proposedBy: IDS.jane,
+      proposedAt: UPDATED,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    },
+    {
+      id: BUSINESS_CALENDAR_IDS.janeWestlandsPending,
+      organisationId,
+      branchId: IDS.westlands,
+      closureDate: '2026-11-25',
+      reason: 'Stock count',
+      status: 'PENDING',
+      proposedBy: IDS.jane,
+      proposedAt: UPDATED,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    },
+    {
+      id: BUSINESS_CALENDAR_IDS.checkerApproved,
+      organisationId,
+      branchId: null,
+      closureDate: '2026-10-20',
+      reason: 'Harvest holiday',
+      status: 'APPROVED',
+      proposedBy: IDS.checker,
+      proposedAt: UPDATED,
+      decidedBy: IDS.jane,
+      decidedAt: UPDATED,
+      decisionReason: null,
+      cancelledBy: null,
+      cancelledAt: null,
+      cancellationReason: null,
+    },
+  ];
+}
+
+function businessCalendarActionsScenario(): RunState {
+  const state = businessCalendarScenario();
+  return {
+    ...state,
+    businessCalendarClosures: businessCalendarActionsClosures(IDS.greenfield),
+  };
+}
+
+/**
+ * Westlands' BRANCH grant of the view, propose and approve (and no tenant-wide grant of them): the
+ * branch-scoped proposer and approver. `suspended` takes Westlands out of ACTIVE, so its grants stop.
+ * `noBranchIndex` also takes away `branch.view`, so the branch index is unread and a branch's status
+ * is not known to the page.
+ */
+function businessCalendarBranchProposerScenario(options: {
+  suspended: boolean;
+  noBranchIndex: boolean;
+}): RunState {
+  const { suspended, noBranchIndex } = options;
+  const state = withoutPermission(
+    businessCalendarActionsScenario(),
+    'business_calendar.view',
+    'business_calendar.propose',
+    'business_calendar.approve',
+    ...(noBranchIndex ? ['branch.view'] : []),
+  );
+  return {
+    ...state,
+    branches: state.branches.map((branch) =>
+      suspended && branch.id === IDS.westlands ? { ...branch, status: 'SUSPENDED' } : branch,
+    ),
+    roles: [
+      ...state.roles,
+      {
+        ...role(
+          BUSINESS_CALENDAR_IDS.branchScopedRole,
+          IDS.greenfield,
+          'WESTLANDS_CALENDAR_PROPOSER',
+          'Westlands calendar proposer',
+          ['business_calendar.view', 'business_calendar.propose', 'business_calendar.approve'],
+        ),
+        systemRole: false,
+      },
+    ],
+    roleAssignments: [
+      ...state.roleAssignments,
+      {
+        ...tenantRoleAssignment(
+          BUSINESS_CALENDAR_IDS.branchScopedGrant,
+          IDS.greenfield,
+          IDS.jane,
+          BUSINESS_CALENDAR_IDS.branchScopedRole,
+        ),
+        scopeType: 'BRANCH',
+        branchId: IDS.westlands,
+      },
+    ],
+  };
+}
+
+function businessCalendarScenario(): RunState {
+  const state = greenfieldTenant();
+  return {
+    ...state,
+    users: [...state.users, { ...checker }],
+    memberships: [
+      ...state.memberships,
+      membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
+    ],
+    businessCalendarClosures: businessCalendarClosuresSeed(IDS.greenfield),
+    marketHolidays: marketHolidaySeed(),
+  };
+}
+
+/** Westlands' BRANCH grant of the view alone, with the tenant-wide grant (and its propose and approve) removed. */
+function businessCalendarBranchScopedScenario(): RunState {
+  const state = withoutPermission(
+    businessCalendarScenario(),
+    'business_calendar.view',
+    'business_calendar.propose',
+    'business_calendar.approve',
+  );
+  return {
+    ...state,
+    roles: [
+      ...state.roles,
+      {
+        ...role(
+          BUSINESS_CALENDAR_IDS.branchScopedRole,
+          IDS.greenfield,
+          'WESTLANDS_CALENDAR_VIEWER',
+          'Westlands calendar viewer',
+          ['business_calendar.view'],
+        ),
+        systemRole: false,
+      },
+    ],
+    roleAssignments: [
+      ...state.roleAssignments,
+      {
+        ...tenantRoleAssignment(
+          BUSINESS_CALENDAR_IDS.branchScopedGrant,
+          IDS.greenfield,
+          IDS.jane,
+          BUSINESS_CALENDAR_IDS.branchScopedRole,
+        ),
+        scopeType: 'BRANCH',
+        branchId: IDS.westlands,
+      },
+    ],
   };
 }
 
@@ -3320,6 +3610,22 @@ const BUILDERS = {
   // The institution names no pack, so no binding is in force (ADR 0060 W3).
   // #508: the tenant's limits, seeded: an APPROVED role limit (A), a PENDING user limit (B) and a
   // REJECTED role limit (C), newest proposal first.
+  'business-calendar': businessCalendarScenario,
+  'business-calendar-empty': () => ({
+    ...businessCalendarScenario(),
+    businessCalendarClosures: [],
+    marketHolidays: [],
+  }),
+  'business-calendar-branch-scoped': businessCalendarBranchScopedScenario,
+  'business-calendar-actions': businessCalendarActionsScenario,
+  'business-calendar-branch-proposer': () =>
+    businessCalendarBranchProposerScenario({ suspended: false, noBranchIndex: false }),
+  'business-calendar-branch-suspended': () =>
+    businessCalendarBranchProposerScenario({ suspended: true, noBranchIndex: false }),
+  'business-calendar-branch-no-index': () =>
+    businessCalendarBranchProposerScenario({ suspended: false, noBranchIndex: true }),
+  'business-calendar-denied': () =>
+    withoutPermission(businessCalendarScenario(), 'business_calendar.view'),
   'authority-limits': authorityLimitsScenario,
   'authority-limits-empty': () => ({ ...greenfieldTenant(), authorityLimits: [] }),
   // #508, task 2: the same limits plus a checker proposal to approve and one to reject, so Jane

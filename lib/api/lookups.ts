@@ -65,8 +65,15 @@ const BRANCH_PAGE_SIZE = 100;
 // backend name lookup (docs/backend-gaps.md BG-09) if tenants grow past it.
 const BRANCH_PAGE_CEILING = 5;
 
-export const getBranchIndex = cache(async (): Promise<ReadonlyMap<string, BranchIndexEntry>> => {
-  const index = new Map<string, BranchIndexEntry>();
+export interface BranchIndexResult {
+  entries: ReadonlyMap<string, BranchIndexEntry>;
+  /** True when the index stopped at its page ceiling with more branches beyond it. */
+  capped: boolean;
+}
+
+export const getBranchIndexResult = cache(async (): Promise<BranchIndexResult> => {
+  const entries = new Map<string, BranchIndexEntry>();
+  let capped = false;
   try {
     for (let page = 0; page < BRANCH_PAGE_CEILING; page += 1) {
       const result = await apiGet(
@@ -74,15 +81,20 @@ export const getBranchIndex = cache(async (): Promise<ReadonlyMap<string, Branch
         pageSchema(branchNameSchema),
       );
       result.items.forEach((branch) => {
-        index.set(branch.id, branch.entry);
+        entries.set(branch.id, branch.entry);
       });
       if (!result.page.hasNext) break;
+      capped = page === BRANCH_PAGE_CEILING - 1;
     }
   } catch {
     // Without branch.view the index stays empty; callers fall back to short IDs.
   }
-  return index;
+  return { entries, capped };
 });
+
+export async function getBranchIndex(): Promise<ReadonlyMap<string, BranchIndexEntry>> {
+  return (await getBranchIndexResult()).entries;
+}
 
 const roleIndexSchema = z
   .object({

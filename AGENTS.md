@@ -198,6 +198,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   are a sixteenth, named exception: pickers' option sets, not a data-listing directory — no licence
   for an unbounded list (plan `docs/superpowers/plans/2026-12-22-regulatory-03-authority-limits.md`,
   Task 2). The authority limits list and its record are paginated like any directory.
+  The business calendar list's Branch filter and the closure form's Scope picker
+  (`modules/administration/business-calendar/business-calendar-rules.ts`'s `calendarBranchOptions` and
+  `proposalScope`: for a tenant-wide reader, the branch index (`getBranchIndex`, at most 500 branches by
+  name); for a branch-scoped reader, only the ACTIVE branches its view or propose grant names) is a
+  seventeenth, named exception: a filter's and a picker's option set, not a data-listing directory —
+  no licence for an unbounded list. The closures and holidays lists themselves are paginated like any
+  directory (plan `docs/superpowers/plans/2026-12-22-regulatory-04-business-calendar.md`, Task 1).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

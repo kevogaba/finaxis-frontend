@@ -39,32 +39,46 @@ type ReasonField =
     }
   | { reason: 'none'; reasonLabel?: never; reasonHelperText?: never };
 
-type ReasonFormProps = ReasonField & {
-  title: string;
-  description: string;
-  confirmLabel: string;
-  /** A warning shown under the description (e.g. the checks that fail before close of business),
-   * as plain text so it can come from a Server Component. */
-  notice?: string;
-  action: FormAction;
-  onClose: () => void;
-  onSuccess: () => void;
-  /** Extra fields, rendered above the reason field (e.g. the advance date); with `reason: 'none'`,
-   * the whole form. */
-  fields?: (fieldErrors: Partial<Record<string, string>>) => ReactNode;
-  /**
-   * The organisation the page rendered for, carried as a hidden input so a Server Action can
-   * refuse a stale submit after the user switched organisation in another tab (I2).
-   */
-  contextOrganisationId?: string;
-  /** `error` for a destructive or irreversible action (e.g. Close): colours the confirm button
-   * and marks the dialog `role="alertdialog"`, matching ConfirmDialog's own `tone`. */
-  tone?: 'default' | 'error';
-};
+/**
+ * The reason's length limits, in the units the browser's `minlength`/`maxlength` count (UTF-16).
+ * `null` sends no attribute: the caller then checks the reason itself, by code points, as the
+ * platform counts them, since a `maxlength` of 500 would cut a supplementary character in half.
+ */
+interface ReasonLimits {
+  /** Default: 3 for a required reason, none otherwise. */
+  reasonMinLength?: number | null;
+  /** Default: 500. */
+  reasonMaxLength?: number | null;
+}
+
+type ReasonFormProps = ReasonField &
+  ReasonLimits & {
+    title: string;
+    description: string;
+    confirmLabel: string;
+    /** A warning shown under the description (e.g. the checks that fail before close of business),
+     * as plain text so it can come from a Server Component. */
+    notice?: string;
+    action: FormAction;
+    onClose: () => void;
+    onSuccess: () => void;
+    /** Extra fields, rendered above the reason field (e.g. the advance date); with `reason: 'none'`,
+     * the whole form. */
+    fields?: (fieldErrors: Partial<Record<string, string>>) => ReactNode;
+    /**
+     * The organisation the page rendered for, carried as a hidden input so a Server Action can
+     * refuse a stale submit after the user switched organisation in another tab (I2).
+     */
+    contextOrganisationId?: string;
+    /** `error` for a destructive or irreversible action (e.g. Close): colours the confirm button
+     * and marks the dialog `role="alertdialog"`, matching ConfirmDialog's own `tone`. */
+    tone?: 'default' | 'error';
+  };
 
 type ReasonDialogProps = ReasonFormProps & { open: boolean };
 
 const REASON_MAX = 500;
+const REASON_MIN_REQUIRED = 3;
 const NO_ERRORS: FieldErrors = {};
 const SUBMIT_FAILED =
   "We couldn't confirm this change. Try again; it's safe to retry. If it keeps failing, reload the page.";
@@ -107,6 +121,8 @@ function ReasonForm({
   reason,
   reasonLabel = reason === 'required' ? 'Reason' : 'Reason (optional)',
   reasonHelperText,
+  reasonMinLength,
+  reasonMaxLength,
   action,
   onClose,
   onSuccess,
@@ -209,8 +225,14 @@ function ReasonForm({
             helperText={fieldErrors.reason ?? reasonHelperText}
             slotProps={{
               htmlInput: {
-                maxLength: REASON_MAX,
-                minLength: reason === 'required' ? 3 : undefined,
+                maxLength:
+                  (reasonMaxLength === undefined ? REASON_MAX : reasonMaxLength) ?? undefined,
+                minLength:
+                  (reasonMinLength === undefined
+                    ? reason === 'required'
+                      ? REASON_MIN_REQUIRED
+                      : undefined
+                    : reasonMinLength) ?? undefined,
               },
             }}
           />

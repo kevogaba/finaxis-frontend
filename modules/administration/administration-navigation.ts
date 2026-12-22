@@ -1,5 +1,6 @@
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
 import BalanceOutlined from '@mui/icons-material/BalanceOutlined';
+import EventNoteOutlined from '@mui/icons-material/EventNoteOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import GavelOutlined from '@mui/icons-material/GavelOutlined';
@@ -12,8 +13,8 @@ import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navig
 
 /**
  * Tenant Administration navigation, in spec §8's order: Overview, Approval queue, Users & access,
- * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, Business date, Audit
- * trail. Each stack layer inserts its
+ * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, Business date, Business
+ * calendar, Audit trail. Each stack layer inserts its
  * page at its place when it ships, with `requiresAny` set to the page's read permission, and
  * `tenantWide` when the platform checks that read tenant-wide (BG-33): every page here except the
  * target-aware Branches, which `anyBranch` also shows for a `branch.view` held at any branch (BG-03).
@@ -79,6 +80,14 @@ export const administrationNavigationItems: readonly WorkspaceNavigationItem[] =
     icon: EventOutlined,
     requiresAny: ['business_date.view'],
     tenantWide: true,
+  },
+  {
+    href: '/admin/business-calendar',
+    label: 'Business calendar',
+    icon: EventNoteOutlined,
+    // The read is target-aware (ADR 0060 Q8): a branch-scoped holder sees its branches' closures.
+    requiresAny: ['business_calendar.view'],
+    anyBranch: true,
   },
   {
     href: '/admin/audit',
