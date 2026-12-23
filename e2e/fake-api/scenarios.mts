@@ -8,6 +8,7 @@ import type {
   FakeBranchAssignment,
   FakeBusinessDateEvent,
   FakeAuthorityLimit,
+  FakeExchangeRate,
   FakeMembership,
   FakeOrganisation,
   FakeRole,
@@ -3632,6 +3633,117 @@ function openingAfterTrading(): RunState {
   ]);
 }
 
+type RateSeed = Pick<FakeExchangeRate, 'currencyCode' | 'rateDate' | 'rate' | 'status'> &
+  Partial<Pick<FakeExchangeRate, 'rateType' | 'proposedBy' | 'decidedBy' | 'decisionReason'>>;
+
+const RATE_MEMBERS = ACCOUNTING_SCENARIO_IDS.members;
+
+/** The rates scenarios' seeds, oldest proposal first. Index + 1 numbers each id; the names are the
+ * ones a spec opens. */
+export const EXCHANGE_RATE_IDS = {
+  usdSuperseded: accountingUuid('ea000000', 1),
+  usdClosing: accountingUuid('ea000000', 2),
+  usdApproved: accountingUuid('ea000000', 3),
+  gbpRejected: accountingUuid('ea000000', 5),
+  usdPending: accountingUuid('ea000000', 7),
+  usdCorrection: accountingUuid('ea000000', 8),
+  eurPending: accountingUuid('ea000000', 9),
+};
+
+function exchangeRateSeeds(): FakeExchangeRate[] {
+  const accountant = RATE_MEMBERS.accountant.user;
+  const approver = RATE_MEMBERS.approver.user;
+  const allRoles = RATE_MEMBERS.allRoles.user;
+  const seeds: RateSeed[] = [
+    { currencyCode: 'USD', rateDate: '2026-09-03', rate: '128', status: 'SUPERSEDED' },
+    {
+      currencyCode: 'USD',
+      rateType: 'CLOSING',
+      rateDate: '2026-08-31',
+      rate: '129.1',
+      status: 'APPROVED',
+    },
+    { currencyCode: 'USD', rateDate: '2026-09-04', rate: '129.5', status: 'APPROVED' },
+    { currencyCode: 'UGX', rateDate: '2026-09-04', rate: '0.0352', status: 'APPROVED' },
+    {
+      currencyCode: 'GBP',
+      rateDate: '2026-09-03',
+      rate: '17.4',
+      status: 'REJECTED',
+      decisionReason: 'The decimal point is in the wrong place.',
+    },
+    {
+      currencyCode: 'TZS',
+      rateDate: '2026-09-04',
+      rate: '0.0515',
+      status: 'WITHDRAWN',
+      decidedBy: accountant,
+    },
+    { currencyCode: 'USD', rateDate: '2026-09-07', rate: '129.75', status: 'PENDING' },
+    // A correction of the approved 4 September rate.
+    { currencyCode: 'USD', rateDate: '2026-09-04', rate: '129.65', status: 'PENDING' },
+    {
+      currencyCode: 'EUR',
+      rateDate: '2026-09-07',
+      rate: '151.2',
+      status: 'PENDING',
+      proposedBy: allRoles,
+    },
+  ];
+  // Sixteen older daily rates, so the list has a third page of ten.
+  const older = Array.from({ length: 16 }, (_, index): RateSeed => ({
+    currencyCode: 'EUR',
+    rateDate: `2026-08-${String(index + 3).padStart(2, '0')}`,
+    rate: `150.${String(index + 10)}`,
+    status: 'APPROVED',
+  }));
+  const rowOf = (seed: RateSeed, id: string, proposedAt: string): FakeExchangeRate => {
+    const [whole = '0', fraction = ''] = seed.rate.split('.');
+    const decided = seed.status !== 'PENDING';
+    return {
+      rateType: 'DAILY',
+      proposedBy: accountant,
+      decisionReason: null,
+      ...seed,
+      rate: `${whole}.${fraction.padEnd(10, '0')}`,
+      id,
+      proposedAt,
+      decidedBy: decided ? (seed.decidedBy ?? approver) : null,
+      decidedAt: decided ? proposedAt.replace('T06', 'T07') : null,
+      rowVersion: decided ? 1 : 0,
+    };
+  };
+  return [
+    ...older.map((seed, index) =>
+      rowOf(seed, accountingUuid('ea000000', 100 + index), `${seed.rateDate}T06:00:00Z`),
+    ),
+    ...seeds.map((seed, index) =>
+      rowOf(
+        seed,
+        accountingUuid('ea000000', index + 1),
+        `2026-09-07T06:${String(index).padStart(2, '0')}:00Z`,
+      ),
+    ),
+  ];
+}
+
+/** Completion slice 4: a member with the exchange-rate codes named, and the reads that name people
+ * and the business date. The rates are seeded unless `empty`. */
+function exchangeRatesActingAs(
+  member: AccountingMemberKey,
+  codes: readonly string[],
+  options: { empty?: boolean; reads?: boolean } = {},
+): () => RunState {
+  return () => {
+    const state = withBaselineGrants(accountingActingAs(member)(), [
+      ...codes,
+      ...(options.reads === false ? [] : ['user.view', 'business_date.view']),
+    ]);
+    state.exchangeRates = options.empty ? [] : exchangeRateSeeds();
+    return state;
+  };
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4254,6 +4366,29 @@ const BUILDERS = {
     'opening_balance.reverse',
   ]),
   'opening-after-trading-as-preparer': openingAfterTrading,
+  // Completion slice 4: a rate proposer, a rate approver, one person with both, a reader with no
+  // other read, and a proposer before the first rate.
+  'exchange-rates-as-proposer': exchangeRatesActingAs('accountant', [
+    'exchange_rate.view',
+    'exchange_rate.propose',
+  ]),
+  'exchange-rates-as-approver': exchangeRatesActingAs('approver', [
+    'exchange_rate.view',
+    'exchange_rate.approve',
+  ]),
+  'exchange-rates-as-both': exchangeRatesActingAs('allRoles', [
+    'exchange_rate.view',
+    'exchange_rate.propose',
+    'exchange_rate.approve',
+  ]),
+  'exchange-rates-as-reader': exchangeRatesActingAs('noAccounting', ['exchange_rate.view'], {
+    reads: false,
+  }),
+  'exchange-rates-empty': exchangeRatesActingAs(
+    'accountant',
+    ['exchange_rate.view', 'exchange_rate.propose'],
+    { empty: true, reads: false },
+  ),
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

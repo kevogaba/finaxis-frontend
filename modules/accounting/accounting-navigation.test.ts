@@ -54,6 +54,7 @@ describe('accountingNavigationItems', () => {
       'Manual journals',
       'Posted journals',
       'Reports',
+      'Exchange rates',
       'Approvals',
     ]);
     expect(
@@ -77,9 +78,20 @@ describe('accountingNavigationItems', () => {
         'gl_account.approve',
         'fiscal_period.close',
         'opening_balance.approve',
+        'exchange_rate.approve',
       ],
       tenantWide: true,
     });
+  });
+
+  it('gates Exchange rates on exchange_rate.view, checked tenant-wide', () => {
+    const labels = (branchOnly: string[]) =>
+      visibleNavigationItems(
+        accountingNavigationItems,
+        holder(['exchange_rate.view'], branchOnly),
+      ).map((item) => item.label);
+    expect(labels([])).toEqual(['Overview', 'Exchange rates']);
+    expect(labels(['exchange_rate.view'])).toEqual(['Overview']);
   });
 
   it('gates Posted journals on journal.view, checked at any branch, and places it after Manual journals', () => {

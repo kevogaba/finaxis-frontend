@@ -1,0 +1,373 @@
+import { randomUUID } from 'node:crypto';
+import {
+  requireAuthority,
+  requireContext,
+  requirePermission,
+  requireTenantContext,
+} from '../access.mts';
+import type { AccessContext } from '../access.mts';
+import {
+  instantKey,
+  objectBody,
+  pageOf,
+  problem,
+  readBody,
+  sendJson,
+  stringField,
+  UUID,
+} from '../http.mts';
+import type { Violation } from '../http.mts';
+import { sendIdempotent } from '../idempotency.mts';
+import { route } from '../router.mts';
+import type { Route, RouteContext } from '../router.mts';
+import type { FakeExchangeRate } from '../state.mts';
+
+/**
+ * The reference exchange rates (`ExchangeRateController`, `ExchangeRateService`; completion contract
+ * section 3). Six routes, all tenant-wide, in the platform's order: the context, the query's or
+ * body's binding, the permission with its view, then the service's own checks.
+ *
+ * Quirks kept: a page or size out of range is `422 accounting.history_page_invalid`; an inverted
+ * range is `422 accounting.report_range_invalid`, after the page check; a refused batch names no
+ * row; approving a second rate for the same currency, type and date supersedes the approved one,
+ * whose own decision stays on it; a withdrawal fills `decided_by`, with no reason.
+ *
+ * Not modelled (the fake's limits): `functional_currency_unavailable`, `posting_retries_exhausted`,
+ * `system_actor_refused`; only six currencies are known, so any other three letters are
+ * `currency_invalid`.
+ */
+
+const TYPES = ['DAILY', 'CLOSING'] as const;
+const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'] as const;
+const KNOWN_CURRENCIES: readonly string[] = ['KES', 'UGX', 'TZS', 'USD', 'EUR', 'GBP'];
+const CURRENCY = /^[A-Z]{3}$/;
+const RATE = /^(?=.*[1-9])0*\d{1,10}(\.\d{1,10}0*)?$/;
+const MAX_ITEMS = 100;
+
+const invalidParameter = (name: string) => problem(400, 'invalid_parameter', `Invalid ${name}.`);
+const invalidJson = () => problem(400, 'invalid_json', 'Malformed request body.');
+
+/** `dd-MM-yyyy` to ISO, or null when it is no calendar date. */
+function isoOfWire(value: string): string | null {
+  const match = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
+  if (!match) return null;
+  const iso = `${match[3]}-${match[2]}-${match[1]}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
+}
+const wireOfIso = (iso: string) => iso.split('-').reverse().join('-');
+
+function enumParam<T extends string>(
+  query: URLSearchParams,
+  name: string,
+  values: readonly T[],
+): T | null {
+  const raw = query.get(name);
+  if (raw === null || raw === '') return null;
+  const match = values.find((value) => value === raw);
+  if (match === undefined) throw invalidParameter(name);
+  return match;
+}
+
+function dateParam(query: URLSearchParams, name: string): string | null {
+  const raw = query.get(name);
+  if (raw === null || raw === '') return null;
+  const iso = isoOfWire(raw);
+  if (iso === null) throw invalidParameter(name);
+  return iso;
+}
+
+/** A page or size that is no number is a 400; one out of range is accounting's own 422. */
+function requirePageBounds(query: URLSearchParams): void {
+  const whole = (name: string, fallback: number) => {
+    const raw = query.get(name);
+    if (raw === null) return fallback;
+    if (!/^-?\d+$/.test(raw)) throw invalidParameter(name);
+    return Number(raw);
+  };
+  const page = whole('page', 0);
+  const size = whole('size', 25);
+  if (page < 0 || size < 1 || size > 100) {
+    throw problem(422, 'accounting.history_page_invalid', 'The page or size is out of range.');
+  }
+}
+
+/** The rate at the stored scale of ten decimals. */
+function tenDecimals(rate: string): string {
+  const [whole = '0', fraction = ''] = rate.split('.');
+  return `${BigInt(whole)}.${fraction.replace(/0+$/, '').padEnd(10, '0')}`;
+}
+
+function rateWire(rate: FakeExchangeRate, functionalCurrency: string) {
+  return {
+    id: rate.id,
+    currency_code: rate.currencyCode,
+    functional_currency_code: functionalCurrency,
+    rate_type: rate.rateType,
+    rate_date: wireOfIso(rate.rateDate),
+    rate: rate.rate,
+    source: 'MANUAL',
+    status: rate.status,
+    proposed_by: rate.proposedBy,
+    proposed_at: rate.proposedAt,
+    decided_by: rate.decidedBy,
+    decided_at: rate.decidedAt,
+    decision_reason: rate.decisionReason,
+    row_version: rate.rowVersion,
+  };
+}
+
+function ratesAccess(context: RouteContext): AccessContext {
+  const access = requireContext(context);
+  requireTenantContext(access);
+  return access;
+}
+
+function authorise(access: AccessContext, code: string): void {
+  requireAuthority(access, [code]);
+  requirePermission(access, code);
+}
+
+/** Newest proposal first, then the highest id. */
+const newestFirst = <T extends { proposedAt: string; id: string }>(rows: readonly T[]): T[] =>
+  [...rows].sort(
+    (a, b) =>
+      instantKey(b.proposedAt).localeCompare(instantKey(a.proposedAt)) || b.id.localeCompare(a.id),
+  );
+
+function listRates(context: RouteContext): void {
+  const access = ratesAccess(context);
+  const { query, state } = context;
+  const currency = query.get('currency_code');
+  if (currency !== null && currency !== '' && !CURRENCY.test(currency)) {
+    throw invalidParameter('currency_code');
+  }
+  const type = enumParam(query, 'rate_type', TYPES);
+  const status = enumParam(query, 'status', STATUSES);
+  const from = dateParam(query, 'from');
+  const to = dateParam(query, 'to');
+  authorise(access, 'exchange_rate.view');
+  requirePageBounds(query);
+  if (from !== null && to !== null && to < from) {
+    throw problem(422, 'accounting.report_range_invalid', 'The end date is before the start date.');
+  }
+  const matching = (state.exchangeRates ?? []).filter(
+    (rate) =>
+      (!currency || rate.currencyCode === currency) &&
+      (type === null || rate.rateType === type) &&
+      (status === null || rate.status === status) &&
+      (from === null || rate.rateDate >= from) &&
+      (to === null || rate.rateDate <= to),
+  );
+  sendJson(
+    context.res,
+    200,
+    pageOf(
+      newestFirst(matching).map((rate) => rateWire(rate, access.organisation.baseCurrencyCode)),
+      query,
+    ),
+  );
+}
+
+/** A path id: a malformed one is a 400 before any check. */
+export function pathId(context: RouteContext, name: string): string {
+  const id = context.params[name] ?? '';
+  if (!UUID.test(id)) throw invalidParameter(name);
+  return id.toLowerCase();
+}
+
+function rateOr404(context: RouteContext, id: string): FakeExchangeRate {
+  const rate = (context.state.exchangeRates ?? []).find((candidate) => candidate.id === id);
+  if (!rate) throw problem(404, 'accounting.exchange_rate_not_found', 'No such exchange rate.');
+  return rate;
+}
+
+interface ProposedRate {
+  currencyCode: string;
+  rateType: 'DAILY' | 'CLOSING';
+  rateDate: string;
+  rate: string;
+}
+
+/** The body as Jackson binds it (`invalid_json`), then as bean validation reads it. */
+function proposedRates(raw: unknown): ProposedRate[] {
+  const body = objectBody(raw, ['rates']);
+  const violations: Violation[] = [];
+  if (!Array.isArray(body.rates)) {
+    if (body.rates !== undefined && body.rates !== null) throw invalidJson();
+    throw problem(400, 'validation_failed', 'Validation failed.', [
+      { field: 'rates', code: 'NotNull', message: 'must not be null' },
+    ]);
+  }
+  const items: unknown[] = body.rates;
+  if (items.length < 1 || items.length > MAX_ITEMS) {
+    violations.push({
+      field: 'rates',
+      code: 'Size',
+      message: `size must be between 1 and ${MAX_ITEMS}`,
+    });
+  }
+  const rates = items.map((item, index) => {
+    const row = objectBody(item, ['currency_code', 'rate_type', 'rate_date', 'rate']);
+    const read = (name: string, pattern: RegExp | null): string => {
+      const value = stringField(row, name, { required: false });
+      const field = `rates[${index}].${name}`;
+      if (value === null) violations.push({ field, code: 'NotNull', message: 'must not be null' });
+      else if (pattern !== null && !pattern.test(value)) {
+        violations.push({ field, code: 'Pattern', message: 'is not valid' });
+      }
+      return value ?? '';
+    };
+    const rateType = read('rate_type', null);
+    const type = TYPES.find((value) => value === rateType);
+    if (rateType !== '' && type === undefined) throw invalidJson();
+    const wireDate = read('rate_date', null);
+    const rateDate = wireDate === '' ? '' : isoOfWire(wireDate);
+    if (rateDate === null) throw invalidJson();
+    return {
+      currencyCode: read('currency_code', CURRENCY),
+      rateType: type ?? 'DAILY',
+      rateDate,
+      rate: read('rate', RATE),
+    };
+  });
+  if (violations.length > 0) {
+    throw problem(400, 'validation_failed', 'Validation failed.', violations);
+  }
+  return rates;
+}
+
+const sameKey = (a: ProposedRate, b: ProposedRate) =>
+  a.currencyCode === b.currencyCode && a.rateType === b.rateType && a.rateDate === b.rateDate;
+
+/** A foreign currency the platform knows: `currency_invalid`, then the functional one. */
+export function requireForeignCurrency(access: AccessContext, currency: string): void {
+  if (!KNOWN_CURRENCIES.includes(currency)) {
+    throw problem(422, 'accounting.currency_invalid', 'The currency is not valid.');
+  }
+  if (currency === access.organisation.baseCurrencyCode) {
+    throw problem(
+      422,
+      'accounting.exchange_rate_currency_functional',
+      'The functional currency has no exchange rate.',
+    );
+  }
+}
+
+async function proposeRates(context: RouteContext): Promise<void> {
+  const access = ratesAccess(context);
+  const raw = await readBody(context.req);
+  const proposed = proposedRates(raw);
+  authorise(access, 'exchange_rate.propose');
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      for (const rate of proposed) requireForeignCurrency(access, rate.currencyCode);
+      if (proposed.some((rate, index) => proposed.slice(0, index).some((b) => sameKey(rate, b)))) {
+        throw problem(422, 'accounting.exchange_rate_batch_invalid', 'A rate is repeated.');
+      }
+      const stored = (context.state.exchangeRates ??= []);
+      if (
+        stored.some((rate) => rate.status === 'PENDING' && proposed.some((p) => sameKey(rate, p)))
+      ) {
+        throw problem(409, 'accounting.exchange_rate_pending', 'A rate is already pending.');
+      }
+      const proposedAt = new Date().toISOString();
+      const created = proposed.map((rate): FakeExchangeRate => ({
+        ...rate,
+        id: randomUUID(),
+        rate: tenDecimals(rate.rate),
+        status: 'PENDING',
+        proposedBy: access.claims.userId,
+        proposedAt,
+        decidedBy: null,
+        decidedAt: null,
+        decisionReason: null,
+        rowVersion: 0,
+      }));
+      stored.push(...created);
+      return { items: created.map((rate) => rateWire(rate, access.organisation.baseCurrencyCode)) };
+    },
+    201,
+  );
+}
+
+/** A rejection's reason: required and at most 500 code points, never trimmed when stored. */
+export function requireReason(reason: string | null, prefix: string): string {
+  if (reason === null || reason.trim() === '') {
+    throw problem(422, `accounting.${prefix}_reason_required`, 'A reason is required.');
+  }
+  if (Array.from(reason).length > 500) {
+    throw problem(422, `accounting.${prefix}_reason_too_long`, 'The reason is too long.');
+  }
+  return reason;
+}
+
+type RateAct = 'approve' | 'reject' | 'withdraw';
+
+function decideRate(verb: RateAct): Route {
+  const code = verb === 'withdraw' ? 'exchange_rate.propose' : 'exchange_rate.approve';
+  return route(
+    'POST',
+    `/api/v1/accounting/exchange-rates/:exchange_rate_id/${verb}`,
+    async (context) => {
+      const access = ratesAccess(context);
+      const id = pathId(context, 'exchange_rate_id');
+      const raw = await readBody(context.req);
+      const reason =
+        verb === 'reject'
+          ? stringField(objectBody(raw, ['reason']), 'reason', { required: false })
+          : null;
+      authorise(access, code);
+      sendIdempotent(context, raw ?? {}, () => {
+        const callerId = access.claims.userId;
+        const decisionReason = verb === 'reject' ? requireReason(reason, 'exchange_rate') : null;
+        const rate = rateOr404(context, id);
+        if (rate.status !== 'PENDING') {
+          throw problem(409, 'accounting.exchange_rate_not_pending', 'Not pending.');
+        }
+        if (verb === 'withdraw' && rate.proposedBy !== callerId) {
+          throw problem(403, 'accounting.exchange_rate_not_the_proposer', 'Not the proposer.');
+        }
+        if (verb !== 'withdraw' && rate.proposedBy === callerId) {
+          throw problem(403, 'accounting.exchange_rate_self_approval', 'The proposer may not.');
+        }
+        if (verb === 'approve') {
+          const inForce = (context.state.exchangeRates ?? []).find(
+            (candidate) => candidate.status === 'APPROVED' && sameKey(candidate, rate),
+          );
+          if (inForce) {
+            inForce.status = 'SUPERSEDED';
+            inForce.rowVersion += 1;
+          }
+        }
+        rate.status =
+          verb === 'approve' ? 'APPROVED' : verb === 'reject' ? 'REJECTED' : 'WITHDRAWN';
+        rate.decidedBy = callerId;
+        rate.decidedAt = new Date().toISOString();
+        rate.decisionReason = decisionReason;
+        rate.rowVersion += 1;
+        return rateWire(rate, access.organisation.baseCurrencyCode);
+      });
+    },
+  );
+}
+
+export const exchangeRateRoutes: readonly Route[] = [
+  route('GET', '/api/v1/accounting/exchange-rates', listRates),
+  route('POST', '/api/v1/accounting/exchange-rates', proposeRates),
+  route('GET', '/api/v1/accounting/exchange-rates/:exchange_rate_id', (context) => {
+    const access = ratesAccess(context);
+    const id = pathId(context, 'exchange_rate_id');
+    authorise(access, 'exchange_rate.view');
+    sendJson(
+      context.res,
+      200,
+      rateWire(rateOr404(context, id), access.organisation.baseCurrencyCode),
+    );
+  }),
+  decideRate('approve'),
+  decideRate('reject'),
+  decideRate('withdraw'),
+];

@@ -228,6 +228,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   None is a data-listing directory, so no licence for an unbounded list. The
   batch list and the record's lines are paginated like any directory (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-03a-opening-balances.md`).
+  The Accounting approvals page's pending exchange rates
+  (`modules/accounting/exchange-rates/components/pending-rates-section.tsx`: the five newest, with a
+  link to the paginated, filtered list when there are more) are a twentieth, named exception: a bounded
+  preview, because the page's URL cursor belongs to the manual journals; no licence for an unbounded list
+  (plan `docs/superpowers/plans/2026-12-23-accounting-completion-04a-exchange-rates.md`, Task 5).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

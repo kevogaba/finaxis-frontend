@@ -44,6 +44,10 @@ vi.mock('@/lib/api/tenant-api', () => ({
   apiPost: (path: string, body: Record<string, unknown>, key: string) => apiPost(path, body, key),
   apiPatch: (path: string, body: Record<string, unknown>, key: string) => apiPatch(path, body, key),
 }));
+const getCurrentContextProfile = vi.fn();
+vi.mock('@/auth/context-service', () => ({
+  getCurrentContextProfile: () => getCurrentContextProfile() as unknown,
+}));
 // The real runServerAction validates the form and maps a refusal to an ActionResult; this stand-in
 // does the same, and lets any other error (a redirect) propagate as the real one does.
 vi.mock('@/lib/api/action-result', () => ({
@@ -308,6 +312,57 @@ describe('journal actions', () => {
       );
       expect(result).toEqual({ ok: true });
       expect(apiPost).toHaveBeenCalledWith(`${PATH}/submit`, {}, KEY);
+    });
+
+    it.each([
+      [
+        'submit',
+        'exchange_rate_outside_tolerance',
+        ['exchange_rate.view'],
+        "A line's exchange rate is too far from the approved rate for its currency. Edit the draft to correct the rate. If the approved rate is wrong, propose a correction under Exchange rates.",
+      ],
+      [
+        'approve',
+        'exchange_rate_outside_tolerance',
+        [],
+        "A line's exchange rate is too far from the approved rate for its currency. Reject the journal so its maker can correct the rate. If the approved rate looks wrong, ask someone who manages exchange rates.",
+      ],
+      [
+        'submit',
+        'exchange_rate_reference_missing',
+        ['exchange_rate.view'],
+        "There is no approved daily rate recent enough to check a line's exchange rate against. Get one approved under Exchange rates, then try again.",
+      ],
+      [
+        'approve',
+        'exchange_rate_reference_missing',
+        [],
+        "There is no approved daily rate recent enough to check a line's exchange rate against. Ask someone who manages exchange rates to add one, then try again.",
+      ],
+    ] as const)(
+      '%s’s %s says where to fix it, by what the caller can see',
+      async (action, code, codes, message) => {
+        getCurrentContextProfile.mockResolvedValue({
+          kind: 'resolved',
+          profile: {
+            permissions: [...codes],
+            permission_scopes: codes.map((held) => ({ code: held, scope: 'TENANT' })),
+          },
+        });
+        apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
+        const result = failed(
+          await actions.journalTransitionAction(ID, action, null, form({ idempotencyKey: KEY })),
+        );
+        expect(result.formError).toBe(message);
+      },
+    );
+
+    it('a refusal about the lines is the dialog’s own message, since it marks no line', async () => {
+      apiPost.mockRejectedValueOnce(new ApiFailure('accounting.unbalanced_posting'));
+      const result = failed(
+        await actions.journalTransitionAction(ID, 'submit', null, form({ idempotencyKey: KEY })),
+      );
+      expect(result.formError).toBe('Debits and credits must be equal.');
     });
 
     it('approve’s 403 accounting.manual_journal_self_approval is named', async () => {

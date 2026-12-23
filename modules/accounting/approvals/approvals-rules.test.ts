@@ -25,6 +25,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: false,
       openingBalances: false,
+      rates: false,
     });
   });
 
@@ -34,18 +35,21 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: false,
       openingBalances: false,
+      rates: false,
     });
     expect(accountingApprovalsAccess(wide(['gl_account.approve', 'gl_account.view']))).toEqual({
       journals: false,
       accounts: true,
       periods: false,
       openingBalances: false,
+      rates: false,
     });
     expect(accountingApprovalsAccess(wide(['fiscal_period.close', 'fiscal_period.view']))).toEqual({
       journals: false,
       accounts: false,
       periods: true,
       openingBalances: false,
+      rates: false,
     });
   });
 });
@@ -58,12 +62,27 @@ describe('opening balances access', () => {
   });
 });
 
+describe('rates access', () => {
+  it('follows exchange_rate.approve with its view', () => {
+    expect(
+      accountingApprovalsAccess(wide(['exchange_rate.approve', 'exchange_rate.view'])).rates,
+    ).toBe(true);
+    expect(accountingApprovalsAccess(wide(['exchange_rate.approve'])).rates).toBe(false);
+  });
+});
+
 describe('hasAccountingApprovals', () => {
+  const NONE = {
+    journals: false,
+    accounts: false,
+    periods: false,
+    openingBalances: false,
+    rates: false,
+  };
   it('is false when no flag is set and true when any is', () => {
-    const none = { journals: false, accounts: false, periods: false, openingBalances: false };
-    expect(hasAccountingApprovals(none)).toBe(false);
-    for (const flag of ['journals', 'accounts', 'periods', 'openingBalances'] as const) {
-      expect(hasAccountingApprovals({ ...none, [flag]: true })).toBe(true);
+    expect(hasAccountingApprovals(NONE)).toBe(false);
+    for (const flag of ['journals', 'accounts', 'periods', 'openingBalances', 'rates'] as const) {
+      expect(hasAccountingApprovals({ ...NONE, [flag]: true })).toBe(true);
     }
   });
 });

@@ -284,3 +284,50 @@ Refusals, in order:
 3. 422 `opening_import_invalid` with the line rules of 4.3.
 
 So a corrected file can be refused again for something new. The text has the form in 4.3.
+
+## 5. Reference exchange rates
+
+`rate` is units of the functional currency for one unit of `currency_code`. Journals are checked against
+`DAILY` rates, and a revaluation uses `CLOSING` rates. Neither stands in for the other.
+
+Everything here is checked tenant-wide. A mutation also needs `exchange_rate.view`.
+
+| Method and path (`/api/v1/accounting`) | Permission              | Success                                                              |
+| -------------------------------------- | ----------------------- | -------------------------------------------------------------------- |
+| `GET /exchange-rates`                  | `exchange_rate.view`    | 200 page, newest `proposed_at` first, then `id` descending           |
+| `GET /exchange-rates/{id}`             | `exchange_rate.view`    | 200 rate                                                             |
+| `POST /exchange-rates`                 | `exchange_rate.propose` | 201 `{items}` in request order, no `Location`. Body `{rates}`, 1–100 |
+| `POST /exchange-rates/{id}/approve`    | `exchange_rate.approve` | 200 rate, no body                                                    |
+| `POST /exchange-rates/{id}/reject`     | `exchange_rate.approve` | 200 rate, body `{reason}`                                            |
+| `POST /exchange-rates/{id}/withdraw`   | `exchange_rate.propose` | 200 rate, no body                                                    |
+
+There is no edit, delete, revoke or bulk decision.
+
+### 5.1 Query, body and response
+
+- **Query:** `page` (from 0), `size` (default 25, at most 100), `currency_code` (`^[A-Z]{3}$`), `rate_type`,
+  `status`, and `from`/`to` on `rate_date`, inclusive, `dd-MM-yyyy`. A malformed filter is 400
+  `invalid_parameter`; a page out of range is 422 `accounting.history_page_invalid`; `to` before `from` is 422
+  `accounting.report_range_invalid`.
+- **Item:** `currency_code`, `rate_type` (`DAILY`, `CLOSING`), `rate_date`, and `rate`, a string above zero with
+  at most 10 digits on each side of the point. All required. No rule limits the date.
+- **Response:** `id`, `currency_code`, `functional_currency_code`, `rate_type`, `rate_date`, `rate` (always ten
+  decimals), `source`, `status`, `proposed_by`, `proposed_at`, `decided_by?`, `decided_at?`, `decision_reason?`
+  (only when `REJECTED`), `row_version`. A withdrawal fills `decided_by` with the proposer.
+- **Statuses:** `PENDING`, then `APPROVED`, `REJECTED` or `WITHDRAWN`. Approving a rate makes the approved rate of
+  the same currency, type and date `SUPERSEDED`; it keeps its own decision and has no link to its successor.
+
+### 5.2 Refusals, in the order they are checked
+
+Propose is all or none. Past field validation (400, which names `rates[n].field`), a refusal carries no
+violations and doesn't say which item failed.
+
+| Act      | Order                                                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Propose  | 400 `validation_failed`; 403 `forbidden`; 409 `functional_currency_unavailable`; per item 422 `currency_invalid` or `exchange_rate_currency_functional`; 422 `exchange_rate_batch_invalid` (a repeated item); 409 `exchange_rate_pending` |
+| Approve  | 403 `forbidden`; 404 `exchange_rate_not_found`; 409 `exchange_rate_not_pending`; 403 `exchange_rate_self_approval`                                                                                                                        |
+| Reject   | 403 `forbidden`; 422 `exchange_rate_reason_required` or `exchange_rate_reason_too_long` (500); then as approve                                                                                                                            |
+| Withdraw | as approve, ending in 403 `exchange_rate_not_the_proposer`                                                                                                                                                                                |
+
+Codes other than `forbidden` and `validation_failed` have the `accounting.` prefix. Every mutation can also
+answer 409 `accounting.posting_retries_exhausted`.

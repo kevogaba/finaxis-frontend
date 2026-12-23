@@ -85,6 +85,17 @@ describe('accountingCapabilities', () => {
   });
 });
 
+describe('exchange rate capabilities', () => {
+  it('lists viewing, proposing and approving rates apart', () => {
+    const codes = ['exchange_rate.view', 'exchange_rate.propose', 'exchange_rate.approve'];
+    expect(summary({ permissions: codes, tenantPermissions: codes })).toEqual([
+      ['View exchange rates', 'organisation-wide'],
+      ['Propose exchange rates', 'organisation-wide'],
+      ['Approve exchange rates', 'organisation-wide'],
+    ]);
+  });
+});
+
 describe('accountingCapabilities scope rules', () => {
   it('gives no Approve journals entry to a branch-only journal.approve grant (R2)', () => {
     const holder = {

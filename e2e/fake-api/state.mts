@@ -463,6 +463,22 @@ export interface FakeAuthorityLimit {
   rowVersion: number;
 }
 
+/** A reference exchange rate as the fake stores it: the date is ISO, the rate at ten decimals. */
+export interface FakeExchangeRate {
+  id: string;
+  currencyCode: string;
+  rateType: 'DAILY' | 'CLOSING';
+  rateDate: string;
+  rate: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
 /** A tenant or branch closure as the fake stores it (#507, V62). Dates are ISO; the route renders the wire. */
 export interface FakeBusinessCalendarClosure {
   id: string;
@@ -539,6 +555,8 @@ export interface RunState {
   glAccounts?: FakeGlAccount[];
   /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
   authorityLimits?: FakeAuthorityLimit[];
+  /** The reference exchange rates (routes/exchange-rates.mts), seeded by the rates scenarios only. */
+  exchangeRates?: FakeExchangeRate[];
   /** The tenant's regulatory bindings (#513, V65), seeded on first use (routes/regulatory-bindings.mts). */
   regulatoryBindings?: FakeRegulatoryBinding[];
   /** The platform's pack versions (#513, ADR 0060 W1), copied from the fixtures on first use (routes/regulatory-packs.mts). */

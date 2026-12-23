@@ -1,4 +1,5 @@
 import type { Route } from '../router.mts';
+import { exchangeRateRoutes } from './exchange-rates.mts';
 import { fiscalCalendarRoutes } from './fiscal-calendar.mts';
 import { glAccountRoutes } from './gl-accounts.mts';
 import { journalRoutes } from './journals.mts';
@@ -14,4 +15,5 @@ export const accountingRoutes: readonly Route[] = [
   ...journalRoutes,
   ...reportRoutes,
   ...openingBalanceRoutes,
+  ...exchangeRateRoutes,
 ];
