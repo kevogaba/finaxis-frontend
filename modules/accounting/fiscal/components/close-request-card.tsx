@@ -32,6 +32,8 @@ interface CloseRequestCardProps {
   /** The caller's user id, or null when it is unknown. */
   callerId: string | null;
   timeZone: string;
+  /** The fiscal year this period's close also closes, or `null` for an ordinary period. */
+  closesYear?: string | null;
   decisions: readonly RequestDecisionView[];
   contextOrganisationId?: string;
 }
@@ -43,14 +45,27 @@ interface DecisionCopy {
   success: string;
 }
 
-function copyFor(decision: RequestDecision, name: string): DecisionCopy {
+function copyFor(
+  decision: RequestDecision,
+  name: string,
+  closesYear: string | null = null,
+): DecisionCopy {
   switch (decision) {
     case 'approve':
       return {
         label: 'Approve and close',
-        title: `Approve and close ${name}?`,
-        description: 'The period closes now.',
-        success: 'Request approved: the period is closed',
+        title:
+          closesYear === null
+            ? `Approve and close ${name}?`
+            : `Approve and close ${name} and ${closesYear}?`,
+        description:
+          closesYear === null
+            ? 'The period closes now.'
+            : 'The period and the year close now. Income and expense balances move to retained earnings in closing journals, which can never be reversed.',
+        success:
+          closesYear === null
+            ? 'Request approved: the period is closed'
+            : 'Request approved: the fiscal year is closed',
       };
     case 'reject':
       return {
@@ -81,6 +96,7 @@ export function CloseRequestCard({
   request,
   callerId,
   timeZone,
+  closesYear = null,
   decisions,
   contextOrganisationId,
 }: CloseRequestCardProps) {
@@ -134,7 +150,7 @@ export function CloseRequestCard({
       </Box>
       {decisions.map((view) => {
         const decision = view.decision;
-        const copy = copyFor(decision, periodName);
+        const copy = copyFor(decision, periodName, closesYear);
         const bound = (previous: ActionResult | null, formData: FormData) =>
           closeRequestDecisionAction(request.id, decision, previous, formData);
         const onSuccess = () => {

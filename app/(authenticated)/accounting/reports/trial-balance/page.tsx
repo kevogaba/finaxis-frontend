@@ -47,6 +47,10 @@ const EYEBROW = accountingWorkspace.name;
 const TITLE = 'Trial balance';
 const DESCRIPTION = 'Every account with a balance or a movement, proven balanced by the platform.';
 const FORBIDDEN_DESCRIPTION = 'Reports need the report view permission.';
+/** The URL key and the platform's parameter: leaves this window's closing journals out. */
+const EXCLUDE_CLOSING = 'exclude_closing_journals';
+const BEFORE_CLOSING_NOTE =
+  'Year-end closing journals dated in this window are left out, so income and expense show their balances before the close. The other reports and the account ledgers include them, except the income statement.';
 const NO_PERIOD_NAME = 'the chosen period';
 
 /** The span the report covers: one fiscal period, or an ISO window with both ends. */
@@ -64,6 +68,7 @@ interface TrialBalancePageProps {
 export default async function TrialBalancePage({ searchParams }: TrialBalancePageProps) {
   const params = toSearchParams(await searchParams);
   const requested = parsePeriodicReportQuery(params);
+  const excludeClosing = params.get(EXCLUDE_CLOSING) === 'true';
   const context = await loadReportContext();
   const header = <PageHeader eyebrow={EYEBROW} title={TITLE} description={DESCRIPTION} />;
 
@@ -99,6 +104,7 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
     from: span.kind === 'window' ? span.from : null,
     to: span.kind === 'window' ? span.to : null,
     branch_id: branch.dropped ? requested.branchId : branch.branchId,
+    [EXCLUDE_CLOSING]: excludeClosing ? 'true' : null,
   });
   if (canonical !== null) redirect(canonical);
 
@@ -119,14 +125,22 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
     options: context.branchOptions,
     ...(context.scope.tenantWide ? { allLabel: 'All branches' } : {}),
   };
+  const closingField: ToolbarField = {
+    kind: 'select',
+    name: EXCLUDE_CLOSING,
+    label: 'Year-end closing journals',
+    allLabel: 'Included',
+    options: [{ value: 'true', label: 'Left out' }],
+  };
   const fields: ToolbarField[] =
     span.kind === 'window'
       ? [
           { kind: 'date', name: 'from', label: 'From', clears: ['fiscal_period_id'] },
           { kind: 'date', name: 'to', label: 'To', clears: ['fiscal_period_id'] },
           branchField,
+          closingField,
         ]
-      : [branchField];
+      : [branchField, closingField];
   const branchLabel = branch.branchId === null ? 'All branches' : (branchName ?? 'this branch');
 
   /** The page around a toolbar and a body: the header, the filters, the notes, then the body. */
@@ -171,7 +185,7 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
       ? { fiscalPeriodId: span.fiscalPeriodId }
       : { from: span.from, to: span.to };
   const [result, periodResult] = await Promise.all([
-    load(getTrialBalance(readRange, branch.branchId)),
+    load(getTrialBalance(readRange, branch.branchId, excludeClosing)),
     readName ? load(getFiscalPeriod(span.fiscalPeriodId)) : null,
   ]);
   const knownPeriod = periodResult?.ok ? periodResult.value : null;
@@ -206,6 +220,7 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
                 from: fromWireDate(knownPeriod.startDate),
                 to: fromWireDate(knownPeriod.endDate),
                 branch_id: branch.branchId,
+                [EXCLUDE_CLOSING]: excludeClosing ? 'true' : null,
               })}
               underline="hover"
             >
@@ -247,10 +262,16 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
           periodName={periodName}
           branchLabel={branchLabel}
         />
+        {excludeClosing && <Alert severity="info">{BEFORE_CLOSING_NOTE}</Alert>}
         {span.kind === 'period' && (
           <Link
             component={NextLink}
-            href={reportHref(PATH, { from: fromIso, to: toIso, branch_id: branch.branchId })}
+            href={reportHref(PATH, {
+              from: fromIso,
+              to: toIso,
+              branch_id: branch.branchId,
+              [EXCLUDE_CLOSING]: excludeClosing ? 'true' : null,
+            })}
             underline="hover"
           >
             Use dates instead

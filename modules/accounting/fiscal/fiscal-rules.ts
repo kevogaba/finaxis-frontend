@@ -120,6 +120,28 @@ export function requestDecisionState(
   return { allowed: true };
 }
 
+/**
+ * Whether closing this period closes its fiscal year: the platform's own test, the period that ends
+ * on the year's last day. A partly divided year has no such period yet.
+ */
+export function closesFiscalYear(
+  period: Pick<FiscalPeriod, 'endDate'>,
+  year: Pick<FiscalYear, 'endDate'>,
+): boolean {
+  return period.endDate === year.endDate;
+}
+
+/**
+ * What the year record says about its year-end close: `closed` once every period is closed,
+ * `preview` while the year is under way and fully divided, else nothing (its last period does not
+ * exist yet, or no period has opened).
+ */
+export function yearEndState(status: FiscalYear['status']): 'closed' | 'preview' | 'hidden' {
+  if (status.closed) return 'closed';
+  const started = (status.periodsByStatus.FUTURE ?? 0) < status.periodCount;
+  return status.fullyDivided && started ? 'preview' : 'hidden';
+}
+
 /** Whether the holder may create a fiscal year (`fiscal_period.open`, tenant-wide). */
 export function canCreateFiscalYear(holder: PermissionHolder): boolean {
   return canAllTenantWide(holder, withViews([PERIOD_ACTION_CODE.open]));

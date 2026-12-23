@@ -52,6 +52,24 @@ export const DESIGNATIONS: ReferenceTable = [
   { value: 'INTER_BRANCH', label: 'Inter-branch' },
 ];
 
+/**
+ * What an account needs before the platform lets it hold each designation (`chk_gl_account_designation_*`
+ * and `ChartOfAccountsService`), keyed by designation; `''` is no choice yet.
+ */
+export const DESIGNATION_HELP: Readonly<Record<string, string>> = {
+  '': 'Optional. Only one account can hold each designation.',
+  FX_ROUNDING:
+    'Needs a postable income or expense account in the organisation currency, with manual posting on and not a control account.',
+  FX_REVALUATION:
+    'Needs a postable income or expense account in the organisation currency, with manual posting off and not a control account.',
+  FX_REALISED:
+    'Needs a postable income or expense account in the organisation currency, with manual posting off and not a control account.',
+  RETAINED_EARNINGS:
+    'Needs a postable equity account in the organisation currency that is not a contra or control account. The year-end close moves profit or loss here.',
+  INTER_BRANCH:
+    'Needs a postable asset or liability account in the organisation currency, with manual posting off, and not monetary, contra or control.',
+};
+
 /** `ControlSubledgerKind`, `SubledgerProofProvider.kt`. */
 export const CONTROL_SUBLEDGER_KINDS: ReferenceTable = [
   { value: 'SAVINGS_DEPOSITS', label: 'Savings deposits' },

@@ -203,6 +203,17 @@ describe('FiscalPeriodRecordPage', () => {
     );
   });
 
+  it('says that the last period closes the year, with a link to the preview', async () => {
+    auth.codes = ['fiscal_period.view'];
+    reads.period = Promise.resolve({ ...PERIOD, endDate: '31-12-2026' });
+    await render();
+
+    expect(screen.getByText(/last period of Financial year 2026/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'See what the year-end close will post' }),
+    ).toHaveAttribute('href', `/accounting/fiscal/${YEAR_ID}`);
+  });
+
   it('shows no report links without the report view', async () => {
     auth.codes = ['fiscal_period.view'];
     await render();

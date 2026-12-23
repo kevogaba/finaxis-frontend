@@ -32,10 +32,20 @@ function scopeQuery(scope: ReportScope, branchId: string | null) {
   return { ...span, branch_id: branchId === null ? undefined : uuidSchema.parse(branchId) };
 }
 
-/** The trial balance of a period or window (contract F.1). Not paged. */
-export async function getTrialBalance(scope: ReportScope, branchId: string | null) {
+/**
+ * The trial balance of a period or window (contract F.1). Not paged. `excludeClosing` leaves out the
+ * year-end closing journals dated in the window; the platform's default includes them.
+ */
+export async function getTrialBalance(
+  scope: ReportScope,
+  branchId: string | null,
+  excludeClosing = false,
+) {
   return await apiGet(
-    `${REPORTS}/trial-balance${toQueryString(scopeQuery(scope, branchId))}`,
+    `${REPORTS}/trial-balance${toQueryString({
+      ...scopeQuery(scope, branchId),
+      exclude_closing_journals: excludeClosing ? 'true' : undefined,
+    })}`,
     trialBalanceSchema,
   );
 }

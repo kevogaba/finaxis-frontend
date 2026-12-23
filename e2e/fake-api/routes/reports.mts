@@ -184,6 +184,14 @@ interface Span {
   periodId: string | null;
 }
 
+/** A boolean query parameter, false when absent. */
+function booleanParam(query: URLSearchParams, key: string): boolean {
+  const value = query.get(key);
+  if (value === null || value === 'false') return false;
+  if (value === 'true') return true;
+  throw problem(400, 'invalid_parameter', `The ${key} is not valid.`);
+}
+
 /** The scope of a trial balance, roll-up or income statement: a fiscal period xor a window. */
 function spanOf(
   state: RunState,
@@ -363,12 +371,25 @@ interface TrialLine {
   closing: bigint;
 }
 
-function trialBalanceLines(state: RunState, branchId: string | null, span: Span): TrialLine[] {
+/**
+ * `excludeClosing` leaves out the `CLOSING` journals dated inside the window; an earlier year's stay in
+ * the openings.
+ */
+function trialBalanceLines(
+  state: RunState,
+  branchId: string | null,
+  span: Span,
+  excludeClosing: boolean,
+): TrialLine[] {
   const rows = rowsOf(state).filter(onBranch(branchId));
   return [...chartOf(state)].sort(byCode).flatMap((account): TrialLine[] => {
     const mine = rows.filter((row) => row.accountId === account.id);
     const opening = mine.filter((row) => row.postingDate < span.from);
-    const moved = mine.filter((row) => inRange(row.postingDate, span.from, span.to));
+    const moved = mine.filter(
+      (row) =>
+        inRange(row.postingDate, span.from, span.to) &&
+        !(excludeClosing && row.entry.entryType === 'CLOSING'),
+    );
     const openingNet = netOf(opening);
     const closing = openingNet.signed + sumOf(moved, signedFunctional);
     const ownClosing = openingNet.ownSigned + sumOf(moved, signedOwn);
@@ -504,11 +525,12 @@ export const reportRoutes: readonly Route[] = [
     const periodId = uuidParam(query, 'fiscal_period_id');
     const branchId = uuidParam(query, 'branch_id');
 
+    const excludeClosing = booleanParam(query, 'exclude_closing_journals');
     requireReportView(access, branchId);
     const span = spanOf(state, { periodId, from, to });
     requireBranchInOrganisation(access, branchId);
 
-    const lines = trialBalanceLines(state, branchId, span);
+    const lines = trialBalanceLines(state, branchId, span, excludeClosing);
     const debits = lines.filter((line) => line.closing > ZERO_UNITS);
     const credits = lines.filter((line) => line.closing < ZERO_UNITS);
     sendJson(context.res, 200, {
@@ -589,7 +611,9 @@ export const reportRoutes: readonly Route[] = [
     const depthOf = depthFunction(chart);
     const rows = rowsOf(state)
       .filter(onBranch(branchId))
-      .filter((row) => inRange(row.postingDate, span.from, span.to));
+      .filter((row) => inRange(row.postingDate, span.from, span.to))
+      // The statement always leaves the year-end closing journals out.
+      .filter((row) => row.entry.entryType !== 'CLOSING');
     const income = statementLinesOf(chart, rows, 'INCOME', depthOf);
     const expenses = statementLinesOf(chart, rows, 'EXPENSE', depthOf);
     const incomeTotal = income.reduce((total, line) => total + line.amount, ZERO_UNITS);
@@ -630,7 +654,7 @@ export const reportRoutes: readonly Route[] = [
     const assets = statementLinesOf(chart, rows, 'ASSET', depthOf);
     const liabilities = statementLinesOf(chart, rows, 'LIABILITY', depthOf);
     const equity = statementLinesOf(chart, rows, 'EQUITY', depthOf);
-    // Current earnings: income less expenses not yet closed (no seeded year has been closed).
+    // Current earnings: income less expenses not yet closed (a year-end close clears them).
     const earningIds = new Set(
       chart
         .filter(

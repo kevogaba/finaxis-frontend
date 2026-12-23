@@ -199,7 +199,8 @@ app/
 │   │                              # access, Branch assignments and Audit tabs)
 │   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
 │   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
-│   │                            # and the fiscal calendar (fiscal/: years, year record, period record
+│   │                            # and the fiscal calendar (fiscal/: years, year record with the year-end
+│   │                            # close preview, period record
 │   │                            # with close requests and evidence, create year, add period),
 │   │                            # manual journals (manual-journals/: keyset list, record with
 │   │                            # revisions, create and edit-draft wizard) and the approvals area

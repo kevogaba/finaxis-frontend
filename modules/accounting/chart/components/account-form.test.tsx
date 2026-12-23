@@ -195,6 +195,16 @@ describe('AccountForm', () => {
   });
 
   // A lower-case or padded currency is normalised before it is checked, on create and on edit.
+  it('says what the chosen designation needs', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<AccountForm cancelHref="/accounting/accounts" />);
+    const designation = screen.getByRole('combobox', { name: 'Designation' });
+    expect(designation).toHaveAccessibleDescription(/Only one account can hold each/);
+    await user.click(designation);
+    await user.click(screen.getByRole('option', { name: 'Retained earnings' }));
+    expect(designation).toHaveAccessibleDescription(/Needs a postable equity account/);
+  });
+
   it('sends a typed lower-case currency code in upper case', async () => {
     const user = userEvent.setup();
     createAccountAction.mockResolvedValueOnce(DUPLICATE);

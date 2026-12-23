@@ -91,6 +91,15 @@ describe('fiscal calendar service', () => {
     expect(apiGet).toHaveBeenCalledTimes(1);
   });
 
+  it('reads the close preview by a validated id', async () => {
+    await service.getClosePreview(ID);
+    expect(apiGet).toHaveBeenLastCalledWith(
+      `/api/v1/accounting/fiscal-years/${ID}/close-preview`,
+      expect.anything(),
+    );
+    await expect(service.getClosePreview('../x')).rejects.toThrow();
+  });
+
   it('lists a year periods with fiscal_year_id, status only when set', async () => {
     apiGet.mockResolvedValueOnce(page([]));
     await service.listFiscalPeriods({ fiscalYearId: ID, status: null, page: 1, size: 10 });

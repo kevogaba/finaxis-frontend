@@ -3,7 +3,11 @@ import { screen, within } from '@testing-library/react';
 import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
-import type { FiscalPeriod, FiscalYear } from '@/modules/accounting/fiscal/fiscal-contract';
+import type {
+  ClosePreview,
+  FiscalPeriod,
+  FiscalYear,
+} from '@/modules/accounting/fiscal/fiscal-contract';
 
 const getCurrentContextProfile = vi.fn();
 vi.mock('@/auth/context-service', () => ({
@@ -12,11 +16,13 @@ vi.mock('@/auth/context-service', () => ({
 
 const getFiscalYear = vi.fn();
 const listFiscalPeriods = vi.fn();
+const getClosePreview = vi.fn();
 vi.mock('@/modules/accounting/fiscal/fiscal-service', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@/modules/accounting/fiscal/fiscal-service')>();
   return {
     ...actual,
+    getClosePreview: (id: string) => getClosePreview(id) as unknown,
     getFiscalYear: (id: string) => getFiscalYear(id) as unknown,
     listFiscalPeriods: (query: unknown) => listFiscalPeriods(query) as unknown,
   };
@@ -81,6 +87,21 @@ function yearOf(overrides: Partial<FiscalYear['status']> = {}): FiscalYear {
   };
 }
 
+const PREVIEW: ClosePreview = {
+  fiscalYearId: YEAR_ID,
+  asOf: '31-12-2026',
+  functionalCurrencyCode: 'KES',
+  retainedEarningsDesignated: true,
+  scopes: [
+    {
+      branchId: null,
+      accountsCleared: 4,
+      netEarnings: '500.000000',
+      retainedEarningsSide: 'CREDIT',
+    },
+  ],
+};
+
 function periodOf(number: number, status: string): FiscalPeriod {
   return {
     id: `2222222${number}-2222-4222-8222-222222222222`,
@@ -114,7 +135,12 @@ function pageOf(items: FiscalPeriod[], number = 0, totalItems = items.length, to
 function resolved(codes: string[]) {
   getCurrentContextProfile.mockResolvedValue({
     kind: 'resolved',
-    profile: { permissions: codes, permission_scopes: permissionScopes(codes) },
+    profile: {
+      permissions: codes,
+      permission_scopes: permissionScopes(codes),
+      selected_branch: null,
+      branches: [],
+    },
     context: { module: { id: 'administration', name: 'Administration' } },
   });
 }
@@ -139,11 +165,42 @@ beforeEach(() => {
   vi.clearAllMocks();
   search.value = '';
   getFiscalYear.mockReset();
+  getClosePreview.mockReset();
+  getClosePreview.mockResolvedValue(PREVIEW);
   listFiscalPeriods.mockReset();
   listFiscalPeriods.mockResolvedValue(pageOf(PERIODS));
 });
 
 describe('Fiscal year record page', () => {
+  it('previews the year-end close of a divided year under way', async () => {
+    resolved(VIEW);
+    getFiscalYear.mockResolvedValue(yearOf());
+    await show();
+    expect(getClosePreview).toHaveBeenCalledWith(YEAR_ID);
+    expect(screen.getByRole('table', { name: 'Year-end close' })).toHaveTextContent(/Profit/);
+  });
+
+  it('keeps the periods when the preview read fails', async () => {
+    resolved(VIEW);
+    getFiscalYear.mockResolvedValue(yearOf());
+    getClosePreview.mockRejectedValue(new BackendApiError(500, {}));
+    await show();
+    expect(screen.getByRole('table', { name: 'Periods' })).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Year-end close' })).toBeNull();
+  });
+
+  it('a closed year reads no preview, and a year without a last period says nothing', async () => {
+    resolved(VIEW);
+    getFiscalYear.mockResolvedValue(yearOf({ closed: true }));
+    const { unmount } = await show();
+    expect(screen.getByText(/This year is closed/)).toBeInTheDocument();
+    unmount();
+    getFiscalYear.mockResolvedValue(yearOf({ fullyDivided: false }));
+    await show();
+    expect(screen.queryByRole('heading', { name: 'Year-end close' })).toBeNull();
+    expect(getClosePreview).not.toHaveBeenCalled();
+  });
+
   it('has exactly one h1, the year name', async () => {
     resolved(VIEW);
     getFiscalYear.mockResolvedValue(yearOf());

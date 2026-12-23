@@ -82,6 +82,39 @@ export type FiscalPeriod = z.output<typeof fiscalPeriodSchema>;
 /** An offset page of a year's periods, in date order. */
 export const fiscalPeriodPageSchema = pageSchema(fiscalPeriodSchema);
 
+/** `YearEndClosePreviewResponse`: what closing the year's last period would post (contract 3.1). */
+const closePreviewWireSchema = z.object({
+  fiscal_year_id: uuidSchema,
+  as_of: businessDateSchema,
+  functional_currency_code: z.string(),
+  retained_earnings_designated: z.boolean(),
+  scopes: z.array(
+    z.object({
+      branch_id: uuidSchema.nullable(),
+      accounts_cleared: z.number().int(),
+      net_earnings: z.string().regex(/^-?\d+(\.\d+)?$/),
+      retained_earnings_side: z.string().nullable(),
+    }),
+  ),
+});
+
+export const closePreviewSchema = closePreviewWireSchema.transform((preview) => ({
+  fiscalYearId: preview.fiscal_year_id,
+  asOf: preview.as_of,
+  functionalCurrencyCode: preview.functional_currency_code,
+  retainedEarningsDesignated: preview.retained_earnings_designated,
+  scopes: preview.scopes.map((scope) => ({
+    /** `null` is the journals that name no branch, never "all branches". */
+    branchId: scope.branch_id,
+    accountsCleared: scope.accounts_cleared,
+    /** Credits less debits: positive is a profit, negative a loss. */
+    netEarnings: scope.net_earnings,
+    retainedEarningsSide: scope.retained_earnings_side,
+  })),
+}));
+
+export type ClosePreview = z.output<typeof closePreviewSchema>;
+
 /**
  * `FiscalPeriodCloseEvidenceResponse`. The totals are decimal strings kept exact (no `Number`, no
  * rounding); the evidence carries no currency. `GET …/close-evidence` answers `204` (no body) for a

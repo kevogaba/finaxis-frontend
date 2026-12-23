@@ -27,12 +27,13 @@ const NETWORK = {
   requestId: null,
 } as const;
 
-function renderActions(actions: PeriodActionView[]) {
+function renderActions(actions: PeriodActionView[], closesYear: string | null = null) {
   renderWithProviders(
     <PeriodActions
       periodId={PERIOD_ID}
       periodName="March 2026"
       actions={actions}
+      closesYear={closesYear}
       contextOrganisationId="org-1"
     />,
   );
@@ -116,6 +117,30 @@ describe('PeriodActions', () => {
     expect(formData.get('reason')).toBe('Early close');
   });
 
+  it.each([
+    ['close', 'Close period', 'Close March 2026 and FY 2026?'],
+    ['requestClose', 'Request close', 'Ask to close March 2026 and FY 2026?'],
+  ] as const)(
+    'on the last period, %s says it closes the year and offers no early close',
+    async (action, label, title) => {
+      const user = userEvent.setup();
+      renderActions([{ action, allowed: true }], 'FY 2026');
+      await user.click(screen.getByRole('button', { name: label }));
+
+      const dialog = screen.getByRole('dialog', { name: title });
+      expect(dialog).toHaveTextContent('closing it closes the year');
+      expect(dialog).toHaveTextContent('can never be reversed');
+      expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    },
+  );
+
+  it('reopening the last period says the closing journals stay', async () => {
+    const user = userEvent.setup();
+    renderActions([{ action: 'reopen', allowed: true }], 'FY 2026');
+    await user.click(screen.getByRole('button', { name: 'Reopen period' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('posts only the difference');
+  });
+
   it('reuses the dialog idempotency key on a retry', async () => {
     const user = userEvent.setup();
     periodTransitionAction.mockResolvedValueOnce(NETWORK).mockResolvedValueOnce({ ok: true });
@@ -128,6 +153,8 @@ describe('PeriodActions', () => {
     await waitFor(() => {
       expect(periodTransitionAction).toHaveBeenCalledTimes(1);
     });
+    // The button stays disabled until the failure is back.
+    await within(dialog).findByRole('alert');
     await user.click(within(dialog).getByRole('button', { name: 'Reopen period' }));
     await waitFor(() => {
       expect(periodTransitionAction).toHaveBeenCalledTimes(2);
