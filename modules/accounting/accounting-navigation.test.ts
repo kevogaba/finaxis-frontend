@@ -52,6 +52,7 @@ describe('accountingNavigationItems', () => {
       'Fiscal calendar',
       'Opening balances',
       'Account mapping',
+      'Posting rules',
       'Manual journals',
       'Posted journals',
       'Reports',

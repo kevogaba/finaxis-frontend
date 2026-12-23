@@ -239,6 +239,47 @@ export interface FakeMappingSet {
   mappings: Record<string, string>;
 }
 
+/** `posting_rule` (V8). */
+export interface FakePostingRule {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  eventCode: string;
+  productClass: string | null;
+  currencyCode: string | null;
+}
+
+/** `posting_rule_leg` (V8, V55, V57, V69). */
+export interface FakeRuleLeg {
+  side: 'DEBIT' | 'CREDIT' | null;
+  accountId: string | null;
+  accountRole: string | null;
+  amountSource: string | null;
+  percentage: string;
+  isResidual: boolean;
+  isRounding: boolean;
+  settlesAtCarrying: boolean;
+  narrative: string | null;
+}
+
+/** `posting_rule_version` (V8). Dates are ISO; the people never reach the wire. */
+export interface FakeRuleVersion {
+  id: string;
+  ruleId: string;
+  number: number;
+  status: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  description: string | null;
+  statusReason: string | null;
+  rowVersion: number;
+  createdBy: string;
+  submittedBy: string | null;
+  approvedBy: string | null;
+  legs: FakeRuleLeg[];
+}
+
 /** A chart-of-accounts row (contract §B.3). Enum fields are the wire strings. */
 export interface FakeGlAccount {
   id: string;
@@ -635,6 +676,8 @@ export interface RunState {
   glAccounts?: FakeGlAccount[];
   /** The account mapping sets, seeded on first use (routes/account-mappings.mts). */
   mappingSets?: FakeMappingSet[];
+  /** The posting rules and their versions, seeded on first use (routes/posting-rules.mts). */
+  postingRules?: { rules: FakePostingRule[]; versions: FakeRuleVersion[] };
   /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
   authorityLimits?: FakeAuthorityLimit[];
   /** The exchange-rate tolerances (routes/exchange-rate-tolerances.mts), seeded by its scenarios only:

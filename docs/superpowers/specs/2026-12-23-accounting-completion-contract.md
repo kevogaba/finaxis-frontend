@@ -532,3 +532,96 @@ The posting-rule check covers each approved rule version still governing the bus
 when the set maps **every** role that version names: `409 mapping_set_shape_conflict`. **A set that lacks a role is
 approved without a word**, and the gap shows later as `mapping_role_missing` on a posting. Retiring doesn't check
 use. An account in an approved set can't be deactivated: `409 gl_account_referenced_by_mapping_set`.
+
+## 10. Posting rules
+
+Captured from `PostingRuleController`, `PostingRuleVersionController`, `PostingRulePolicy`, `ExchangeRulePolicy`
+and migrations `V8`, `V17`, `V55`, `V57` and `V69`. Base paths `/api/v1/accounting/posting-rules` (R) and
+`/api/v1/accounting/posting-rule-versions` (V). A rule answers one business event; its versions hold the legs, from a
+date. No product module uses the rules yet, and the engine's own journals never do.
+
+### 10.1 Routes
+
+| Route                                                                | Permission                      | Answer                             |
+| -------------------------------------------------------------------- | ------------------------------- | ---------------------------------- |
+| `GET R?cursor&size&event_code`                                       | `posting_rule.view`             | keyset page of rules, by code      |
+| `GET R/{id}`                                                         | `posting_rule.view`             | the rule                           |
+| `GET R/{id}/versions?cursor&size`                                    | `posting_rule.view`             | keyset page, newest first, no legs |
+| `POST R` `{code, name, description?, selector}`                      | `posting_rule.create`           | 201, `Location`                    |
+| `POST R/{id}/versions` `{effective_from, description?, legs}`        | `posting_rule.update`           | 201, `Location`                    |
+| `GET V/{id}`                                                         | `posting_rule.view`             | the version with its legs          |
+| `PATCH V/{id}` `{row_version, effective_from?, description?, legs?}` | `posting_rule.update`           | 200                                |
+| `POST V/{id}/submit` `{preview_facts, mapping_set_id?}`              | `posting_rule.submit`           | 200                                |
+| `POST V/{id}/approve` `{reason?}`                                    | `posting_rule.approve`          | 200                                |
+| `POST V/{id}/reject` `{reason}`                                      | `posting_rule.approve`          | 200, a draft again                 |
+| `POST V/{id}/cancel` `{reason}`                                      | either; not the author: approve | 200                                |
+| `POST V/{id}/retire` `{reason, effective_to}`                        | `posting_rule.approve`          | 200                                |
+
+- Every check is tenant-wide, and each code is paired with `posting_rule.view`.
+- The keyset page is `{items, next_cursor, page_size}`, with `size` 25 by default and at most 100. A last page that is
+  exactly full still gives a cursor. Every list error is `400 invalid_parameter`. `event_code` matches whole.
+- A rule is `{id, code, name, description?, selector: {event_code, product_class?, currency_code?}, row_version}`. It
+  can't be changed, archived or deleted. A missing product class or currency means any.
+- `code` matches `^[A-Za-z0-9._-]{1,64}$`, `event_code` `^[A-Z][A-Z0-9_]{0,63}$`, `product_class`
+  `^[A-Z][A-Z0-9_:.-]{0,63}$`. The same code or the same selector is `409 posting_rule_duplicate`.
+
+### 10.2 A version and its dates
+
+`{id, rule_id, version_number, status, effective_from, effective_to?, description?, status_reason?, row_version}`, with
+`legs` on the single read and on every mutation's answer. It names nobody and has no timestamps (AG-55).
+
+| Status             | Meaning                                                   | Answers for its dates |
+| ------------------ | --------------------------------------------------------- | --------------------- |
+| `DRAFT`            | being written; carries the reason when it was returned    | no                    |
+| `PENDING_APPROVAL` | submitted                                                 | no                    |
+| `ACTIVE`           | approved, whether or not it has started                   | yes                   |
+| `SUPERSEDED`       | a later version was approved; it ends the day before that | yes                   |
+| `RETIRED`          | stopped on a chosen last day                              | yes                   |
+| `CANCELLED`        | a closed draft                                            | no                    |
+
+Both dates are inclusive. A rule has one version in preparation at most. Approving sets the open version's
+`effective_to` to the day before the new start.
+
+### 10.3 A leg
+
+An ordinary leg has a `side`, an `amount_source` (the fact it draws on), exactly one of `account_id` and `account_role`,
+an `amount_percentage` (more than 0, at most 100, six decimals, `100` by default), `is_residual` (takes what is left of
+its fact on its side), `settles_at_carrying` and a `narrative` (at most 200). The rounding leg takes an account and a
+narrative only. **The request calls its flag `rounding`; the answer calls it `is_rounding`.** A version has 1 to 50 legs,
+one rounding leg, and one residual per fact and side.
+
+- On create and amend each fixed account must be active and postable (`account_not_postable`) and not reserved for the
+  engine (`fx_revaluation_account_restricted`, `fx_realised_account_restricted`, `inter_branch_account_restricted`).
+- From preview and submission on, the legs need a debit and a credit (`posting_rule_legs_one_sided`), a residual where a
+  fact is split on a side with something left for it (`posting_rule_split_without_residual`), and sides that can be equal
+  (`posting_rule_legs_never_balance`). **An unbalanced draft can be saved.**
+- At submission and approval all legs of one fact sit on accounts of one currency
+  (`posting_rule_fact_currency_conflict`), a rounding leg is on the FX rounding account and a settling leg on a foreign
+  monetary account, alone there for its fact (`posting_rule_legs_invalid`), and a settling leg needs a realised FX account
+  (`fx_realised_account_missing`).
+- A share is rounded half to even to the currency's minor unit.
+
+### 10.4 A sample amount (fact)
+
+`{code, amount, currency_code, position_reference?, functional_per_unit_rate?, branch_id?}`. The facts must be exactly
+the ones the legs name. A foreign currency needs a rate, and a leg on a control account a position reference. The page
+sends no `branch_id`. A submission's facts are checked as a posting would be, and **not stored**: the approver never sees
+them. With role legs and no mapping set, only the arithmetic is checked.
+
+### 10.5 Checks, first failure wins
+
+| Act            | Order                                                                                                                                                                                           |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create version | permission, 404, one in progress (`posting_rule_version_in_progress`), legs and accounts                                                                                                        |
+| amend          | permission, 404, author (`posting_rule_not_the_maker`), draft (`posting_rule_version_not_editable`), version (`posting_rule_version_stale`), legs and accounts                                  |
+| submit         | permission, 404, state (`posting_rule_transition_not_allowed`), author, shape, accounts and currencies, facts present (`posting_rule_preview_required`), mapping set, facts fit, balance        |
+| approve        | permission, 404, state, second person (`posting_rule_self_approval`), shape, accounts, currencies, mapping sets (`mapping_set_shape_conflict`), rivals (`posting_rule_selector_overlap`), dates |
+| reject         | permission, reason, 404, state; no second-person check                                                                                                                                          |
+| cancel         | either permission, reason, 404, state, approve code when not the author (`forbidden`)                                                                                                           |
+| retire         | permission, reason, last day (`posting_rule_effective_to_required`), 404, state, not the approver (`posting_rule_self_approval`), dates                                                         |
+
+All codes have the `accounting.` prefix except `forbidden`. The dates of an approval are `posting_rule_window_invalid`:
+409 when the version starts on or before the current one's start or over a closed window, 422 when it would close the
+current version on or before the business date, or take days another rule has already answered for. The mapping-set check
+covers only approved sets that map **every** role; a version whose roles no set maps is approved without a word. Only
+`PATCH` takes a `row_version`.

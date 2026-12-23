@@ -425,6 +425,15 @@ describe('ListToolbar', () => {
     expect(push).toHaveBeenCalledWith('/admin/audit', { scroll: false });
   });
 
+  it('drops the params a search names in the same navigation (a cursor of the old search)', async () => {
+    search = 'cursor=abc&trail=%5B%5D&size=10';
+    const user = userEvent.setup();
+    const fields = SEARCH_FIELDS.map((field) => ({ ...field, clears: ['cursor', 'trail'] }));
+    renderWithProviders(<ListToolbar fields={fields} resultLabel="1 rule" timeZone={NAIROBI} />);
+    await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'west{Enter}');
+    expect(push).toHaveBeenCalledWith('/admin/audit?size=10&q=west', { scroll: false });
+  });
+
   it('commits the moment the native clear (x) empties the box, without waiting for blur (V9)', async () => {
     search = 'q=west';
     const user = userEvent.setup();

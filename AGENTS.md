@@ -164,7 +164,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   named exception: a picker's option set and a name lookup, not a data-listing directory — no licence
   for an unbounded list (plan `docs/superpowers/plans/2026-12-16-accounting-04-manual-journals.md`,
   R6; AG-8). The account mapping set form's 18 role pickers (`modules/accounting/mapping-sets`) reuse
-  the same read, filtered to the accounts each role allows.
+  the same read, filtered to the accounts each role allows, and so do the posting rule version form's leg
+  pickers (`modules/accounting/posting-rules`), whose Mapping set picker reads one page of 100 approved sets by
+  code, saying so when there are more (plan
+  `docs/superpowers/plans/2026-12-23-accounting-completion-07b-posting-rules.md`). A version record also reads
+  its rule's newest 100 versions to say what an approval replaces.
   The posted-journal search's and the report pages' Branch filter (`modules/accounting/posted-journals/posted-service.ts`'s
   `postedBranchOptions`, the same options for `journal.view` (posted journals) and
   `accounting_report.view` (reports): for a reader holding the code tenant-wide, the branch index
