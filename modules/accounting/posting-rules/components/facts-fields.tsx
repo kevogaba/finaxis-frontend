@@ -4,6 +4,7 @@ import { Controller, useWatch, type Control, type FieldValues, type Path } from 
 import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { formatAmount } from '@/lib/accounting/money';
@@ -20,19 +21,29 @@ const FIELDS = {
 interface FactFieldsProps {
   control: Control<FactsFormValues>;
   index: number;
-  prompt: FactPrompt;
+  /** What the legs say about the amount; absent where the person names it (the dry run). */
+  prompt?: FactPrompt;
+  /** Shows Remove. */
+  onRemove?: () => void;
   functionalCurrency: string | null;
 }
 
 /** One sample amount: how much, in which currency, at which rate, and for which position. */
-export function FactFields({ control, index, prompt, functionalCurrency }: FactFieldsProps) {
+export function FactFields({
+  control,
+  index,
+  prompt,
+  onRemove,
+  functionalCurrency,
+}: FactFieldsProps) {
+  const needsReference = prompt?.needsReference ?? false;
   const fact = useWatch({ control, name: `facts.${index}` });
   // With the organisation's currency unknown the rate stays on offer and the platform decides.
   const foreign = functionalCurrency === null || fact.currencyCode.trim() !== functionalCurrency;
   const value = functionalCurrency !== null && foreign ? factValue(fact, functionalCurrency) : '';
   const headingId = `fact-${String(index)}-heading`;
   const text = (
-    name: 'amount' | 'currencyCode' | 'rate' | 'positionReference',
+    name: 'code' | 'amount' | 'currencyCode' | 'rate' | 'positionReference',
     label: string,
     options: { help?: string; required?: boolean; decimal?: boolean; maxLength?: number },
   ) => (
@@ -46,7 +57,9 @@ export function FactFields({ control, index, prompt, functionalCurrency }: FactF
           value={field.value}
           onChange={(event) => {
             const typed = event.target.value;
-            field.onChange(name === 'currencyCode' ? typed.toUpperCase() : typed);
+            field.onChange(
+              name === 'currencyCode' || name === 'code' ? typed.toUpperCase() : typed,
+            );
           }}
           onBlur={field.onBlur}
           inputRef={field.ref}
@@ -69,15 +82,28 @@ export function FactFields({ control, index, prompt, functionalCurrency }: FactF
       aria-labelledby={headingId}
       sx={{ display: 'grid', gap: 3, p: 4, border: 1, borderColor: 'divider', borderRadius: 2 }}
     >
-      <Typography
-        id={headingId}
-        component="h3"
-        variant="h6"
-        sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
-      >
-        {prompt.code}
-      </Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
+        <Typography
+          id={headingId}
+          component="h3"
+          variant="h6"
+          sx={{ fontFamily: prompt ? 'monospace' : undefined, overflowWrap: 'anywhere' }}
+        >
+          {prompt?.code ?? `Amount ${String(index + 1)}`}
+        </Typography>
+        {onRemove && (
+          <Button size="small" onClick={onRemove} aria-describedby={headingId}>
+            Remove
+          </Button>
+        )}
+      </Box>
       <Box sx={FIELDS}>
+        {!prompt &&
+          text('code', 'Amount code', {
+            required: true,
+            maxLength: 64,
+            help: 'As the legs name it, e.g. PRINCIPAL.',
+          })}
         {text('amount', 'Amount', { required: true, decimal: true })}
         {text('currencyCode', 'Currency', { required: true, maxLength: 3 })}
         {foreign &&
@@ -92,9 +118,9 @@ export function FactFields({ control, index, prompt, functionalCurrency }: FactF
                   : `Worth ${formatAmount(value, functionalCurrency)}.`,
           })}
         {text('positionReference', 'Position reference', {
-          required: prompt.needsReference,
+          required: needsReference,
           maxLength: 200,
-          help: prompt.needsReference
+          help: needsReference
             ? 'Posts to a control account, so give a loan, deposit or share account number.'
             : 'Needed only when a leg posts to a control account.',
         })}

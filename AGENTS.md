@@ -56,6 +56,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   reducer must wrap its call in `try/catch`, call `unstable_rethrow(error)` first so a
   redirect/`notFound()` keeps propagating, and only then return a safe synthesized failure — an
   escaped rejection reaches `app/error.tsx` and loses the dialog's typed input and idempotency key.
+  The posting rule preview and dry run (`modules/accounting/posting-rules`'s `useSimulation`) are the one
+  exception to the key rule: they write nothing, so each run sends a new key, or the platform would
+  replay the earlier answer.
 - When one submit fans out to several backend writes (granting several permissions), derive each
   write's `Idempotency-Key` from the form's minted key and the item (`derivedKey` in `lib/api/derived-key.ts`; first used in
   `modules/administration/roles/role-actions.ts`), never a fresh random key, so a retry replays the
@@ -168,7 +171,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   pickers (`modules/accounting/posting-rules`), whose Mapping set picker reads one page of 100 approved sets by
   code, saying so when there are more (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-07b-posting-rules.md`). A version record also reads
-  its rule's newest 100 versions to say what an approval replaces.
+  its rule's newest 100 versions to say what an approval replaces, and the dry run to start from the one in force.
   The posted-journal search's and the report pages' Branch filter (`modules/accounting/posted-journals/posted-service.ts`'s
   `postedBranchOptions`, the same options for `journal.view` (posted journals) and
   `accounting_report.view` (reports): for a reader holding the code tenant-wide, the branch index

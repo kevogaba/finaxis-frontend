@@ -8,13 +8,21 @@ import {
   trimTrailingZeros,
 } from '@/lib/accounting/money';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import { EVENT_CODE_PATTERN } from './posting-rule-query';
+import { ruleFields } from './rule-form-schema';
 
 /** One sample amount. The platform calls it a fact: the event supplies it, a leg draws on it. */
 const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
 const RATE = /^\d{1,10}(\.\d{1,10})?$/;
 
 const factFormSchema = z.object({
-  code: z.string(),
+  code: z
+    .string()
+    .trim()
+    .regex(
+      EVENT_CODE_PATTERN,
+      'Use up to 64 capital letters, digits and underscores, starting with a letter.',
+    ),
   amount: z.string().trim(),
   currencyCode: z
     .string()
@@ -70,6 +78,19 @@ export function factsFormSchema(functionalCurrency: string | null) {
 }
 
 export type FactsFormValues = z.infer<ReturnType<typeof factsFormSchema>>;
+
+export const POSTING_DATE_REQUIRED = 'Choose the posting date.';
+
+/** The dry run's form: the event and the date as well, because the platform picks the rule. */
+export function dryRunFormSchema(functionalCurrency: string | null) {
+  return factsFormSchema(functionalCurrency).extend({
+    eventCode: ruleFields.eventCode,
+    productClass: ruleFields.productClass,
+    postingDate: z.iso.date({ error: POSTING_DATE_REQUIRED }),
+  });
+}
+
+export type DryRunFormValues = z.infer<ReturnType<typeof dryRunFormSchema>>;
 
 const blankAsNull = (value: string) => (value === '' ? null : value);
 

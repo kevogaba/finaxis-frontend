@@ -20,7 +20,7 @@ import {
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { accountRefusal, requireExchangeShape, requireShape, simulate } from '../rule-engine.mts';
-import type { Fact } from '../rule-engine.mts';
+import type { Fact, Simulation } from '../rule-engine.mts';
 import { ACCOUNTING_SCENARIO_IDS } from '../scenarios.mts';
 import type { FakePostingRule, FakeRuleLeg, FakeRuleVersion, RunState } from '../state.mts';
 import { ACCOUNT_ROLE_NAMES, mappingSetsOf } from './account-mappings.mts';
@@ -31,7 +31,8 @@ import { chartOf, glAccountIdForCode } from './gl-accounts.mts';
  * completion contract section 10). Keyset lists; a full last page still gives a cursor.
  *
  * Not modelled: rate limits, a lost concurrent write (`posting_rule_version_stale` comes only from a
- * PATCH's `row_version`), a fact's branch, and what `rule-engine.mts` names.
+ * PATCH's `row_version`), a fact's branch, and what `rule-engine.mts` names. A preview and a dry run
+ * answer in either mode; the pages always ask for `REPORT_PROBLEM`.
  *
  * Seed (per run, on first use): 12 rules, ids `postingRuleSeedId(1)` to `(12)`, in code order; the
  * versions' ids are `ruleVersionSeedId(rule, version)`.
@@ -653,6 +654,92 @@ function move(version: FakeRuleVersion, status: string, reason: string | null): 
   version.rowVersion += 1;
 }
 
+/** The one rule and version that answer the event on the date (`PostingRuleResolver`): the rule with
+ * the most dimensions set wins, and two as specific are a tie. */
+function governing(
+  state: RunState,
+  event: string,
+  product: string | null,
+  currency: string,
+  on: string,
+): FakeRuleVersion {
+  const { rules, versions } = rulesOf(state);
+  const answers = rules
+    .filter(
+      (rule) =>
+        rule.eventCode === event &&
+        (rule.productClass === null || rule.productClass === product) &&
+        (rule.currencyCode === null || rule.currencyCode === currency),
+    )
+    .flatMap((rule) => {
+      const version = versions.find(
+        (candidate) =>
+          candidate.ruleId === rule.id &&
+          isApproved(candidate) &&
+          candidate.effectiveFrom <= on &&
+          (candidate.effectiveTo === null || candidate.effectiveTo >= on),
+      );
+      return version ? [{ version, rank: specificity(rule) }] : [];
+    })
+    .sort((a, b) => b.rank - a.rank);
+  const [best, next] = answers;
+  if (!best) throw refuse(422, 'posting_rule_not_found', 'No posting rule answers the event.');
+  if (next?.rank === best.rank) {
+    throw refuse(409, 'posting_rule_ambiguous', 'Two posting rules answer the event.');
+  }
+  return best.version;
+}
+
+/** The one currency the facts share, or the functional currency when they are mixed. */
+function factsCurrency(facts: readonly Fact[]): string {
+  const currencies = [...new Set(facts.map((fact) => fact.currencyCode))];
+  return currencies.length === 1 && currencies[0] ? currencies[0] : GREENFIELD_FUNCTIONAL_CURRENCY;
+}
+
+function modeOf(body: Record<string, unknown>, byDefault: string): string {
+  const mode = body.mode ?? byDefault;
+  if (mode !== 'STRICT' && mode !== 'REPORT_PROBLEM') throw invalidJson();
+  return mode;
+}
+
+/** What a version would post. Role legs with no set give no legs, only the problem. */
+function trial(
+  state: RunState,
+  version: FakeRuleVersion,
+  facts: readonly Fact[],
+  setId: string | null,
+  mode: string,
+): Simulation {
+  requireShape(version.legs);
+  const resolved = resolveRoles(state, version.legs, setId);
+  if (resolved !== null && setId !== null) requireCurrencies(state, resolved);
+  const result: Simulation =
+    resolved === null
+      ? {
+          legs: [],
+          problem: {
+            code: 'accounting.mapping_set_required',
+            detail: 'A version with role legs is previewed through a mapping set.',
+          },
+        }
+      : simulate(resolved, facts, accountOf(state), GREENFIELD_FUNCTIONAL_CURRENCY);
+  if (result.problem && mode === 'STRICT') {
+    throw problem(422, result.problem.code, result.problem.detail);
+  }
+  return result;
+}
+
+/** `facts` on a preview or a dry run: 1 to 50. */
+function requiredFacts(body: Record<string, unknown>): Fact[] {
+  const facts = factsOf(body.facts);
+  if (facts.length === 0) {
+    throw validationFailed('Validation failed.', [
+      violation('facts', 'Size', 'size must be between 1 and 50'),
+    ]);
+  }
+  return facts;
+}
+
 const RULES = '/api/v1/accounting/posting-rules';
 const VERSIONS = '/api/v1/accounting/posting-rule-versions';
 const VIEW = 'posting_rule.view';
@@ -792,6 +879,58 @@ export const postingRuleRoutes: readonly Route[] = [
       },
       201,
     );
+  }),
+
+  route('POST', `${RULES}/dry-run`, async (context) => {
+    const access = ruleAccess(context, [VIEW]);
+    const body = objectBody(await readBody(context.req), [
+      'event_code',
+      'product_class',
+      'posting_date',
+      'facts',
+      'mode',
+      'mapping_set_id',
+    ]);
+    const event = required(text(body, 'event_code', 'event_code', 64, EVENT_CODE), 'event_code');
+    const product = text(body, 'product_class', 'product_class', 64, /^[A-Z][A-Z0-9_:.-]{0,63}$/);
+    const on = dateOf(body.posting_date);
+    const facts = requiredFacts(body);
+    const mode = modeOf(body, 'STRICT');
+    const setId = mappingSetId(body);
+    requirePermission(access, VIEW);
+    sendIdempotent(context, body, () => {
+      // The set must exist before a rule is looked for; its status is checked when it is used.
+      if (setId !== null && !mappingSetsOf(context.state).some((set) => set.id === setId)) {
+        throw refuse(404, 'mapping_set_not_found', 'Mapping set not found.');
+      }
+      const version = governing(context.state, event, product, factsCurrency(facts), on);
+      return {
+        posting_rule_version_id: version.id,
+        ...trial(context.state, version, facts, setId, mode),
+      };
+    });
+  }),
+
+  route('POST', `${VERSIONS}/:version_id/preview`, async (context) => {
+    const access = ruleAccess(context, [VIEW]);
+    const id = idParam(context, 'version_id');
+    const body = objectBody(await readBody(context.req), ['facts', 'mode', 'mapping_set_id']);
+    const facts = requiredFacts(body);
+    const mode = modeOf(body, 'REPORT_PROBLEM');
+    const setId = mappingSetId(body);
+    requirePermission(access, VIEW);
+    sendIdempotent(context, body, () => {
+      const version = versionOr404(context.state, id);
+      const rule = ruleOr404(context.state, version.ruleId);
+      return {
+        version: summaryWire(version),
+        rule: ruleWire(rule),
+        functional_currency: GREENFIELD_FUNCTIONAL_CURRENCY,
+        selector_matches_facts_currency:
+          rule.currencyCode === null || rule.currencyCode === factsCurrency(facts),
+        ...trial(context.state, version, facts, setId, mode),
+      };
+    });
   }),
 
   route('POST', `${RULES}/:rule_id/versions`, async (context) => {

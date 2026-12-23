@@ -41,6 +41,10 @@ vi.mock('@/modules/accounting/posting-rules/posting-rule-actions', () => ({
   rejectOrCancelRuleVersionAction: vi.fn(),
   retireRuleVersionAction: vi.fn(),
 }));
+vi.mock('@/modules/accounting/posting-rules/simulation-actions', () => ({
+  previewVersionAction: vi.fn(),
+  dryRunAction: vi.fn(),
+}));
 vi.mock('@/modules/administration/business-date/business-date-service', () => ({
   getBusinessDate,
 }));
@@ -74,6 +78,8 @@ const { default: NewVersionPage } = await import('./[ruleId]/versions/new/page')
 const { default: VersionPage } = await import('./[ruleId]/versions/[versionId]/page');
 const { default: EditPage } = await import('./[ruleId]/versions/[versionId]/edit/page');
 const { default: SubmitPage } = await import('./[ruleId]/versions/[versionId]/submit/page');
+const { default: PreviewPage } = await import('./[ruleId]/versions/[versionId]/preview/page');
+const { default: DryRunPage } = await import('./dry-run/page');
 
 const RULE = '11111111-1111-4111-8111-111111111111';
 const VERSION = '22222222-2222-4222-8222-222222222222';
@@ -307,5 +313,41 @@ describe('rule version pages', () => {
     service.getRuleVersion.mockResolvedValue(version({ ruleId: VERSION }));
     renderWithProviders(<>{await NewVersionPage(props)}</>);
     expect(screen.getByText(/couldn't read the version to copy/)).toBeVisible();
+  });
+});
+
+describe('preview and dry run', () => {
+  it('previews any version for a reader, and not one whose legs can never balance', async () => {
+    signIn(VIEW);
+    const { unmount } = renderWithProviders(<>{await PreviewPage(ids)}</>);
+    expect(screen.getByRole('group', { name: 'PAID' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Mapping set' })).toBeVisible();
+    // A reader without a view of the chart never asks for the accounts.
+    expect(service.ruleAccounts).not.toHaveBeenCalled();
+    unmount();
+    service.getRuleVersion.mockResolvedValue({ ...version(), legs: version().legs.slice(0, 1) });
+    renderWithProviders(<>{await PreviewPage(ids)}</>);
+    expect(screen.getByText(/There is no credit leg/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Preview' })).toBeNull();
+  });
+
+  it('starts a dry run from the rule and its version in force, on the business date', async () => {
+    const { unmount } = renderWithProviders(<>{await DryRunPage(query({ rule: RULE }))}</>);
+    expect(screen.getByRole('textbox', { name: /Event code/ })).toHaveValue('SAVINGS_DEPOSIT');
+    expect(screen.getByLabelText(/Posting date/)).toHaveValue('2026-09-07');
+    expect(screen.getByRole('textbox', { name: /Amount code/ })).toHaveValue('PAID');
+    unmount();
+    renderWithProviders(<>{await DryRunPage(query({ rule: 'nonsense' }))}</>);
+    expect(screen.getByRole('textbox', { name: /Event code/ })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: /Currency/ })).toHaveValue('KES');
+  });
+
+  it('refuses both without the permission', async () => {
+    signIn(['gl_account.view']);
+    const { unmount } = renderWithProviders(<>{await PreviewPage(ids)}</>);
+    expect(screen.getByText(/don't have permission/i)).toBeVisible();
+    unmount();
+    renderWithProviders(<>{await DryRunPage(query())}</>);
+    expect(screen.getByText(/don't have permission/i)).toBeVisible();
   });
 });

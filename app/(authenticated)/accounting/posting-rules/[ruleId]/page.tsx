@@ -141,7 +141,18 @@ export default async function PostingRulePage({ params, searchParams }: PostingR
         eyebrow="Accounting · Posting rule"
         title={rule.name}
         subtitle={rule.code}
-        actions={newVersion}
+        actions={
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 2 }}>
+            <Button
+              component={NextLink}
+              href={`/accounting/posting-rules/dry-run?rule=${rule.id}`}
+              variant="outlined"
+            >
+              Dry run
+            </Button>
+            {newVersion}
+          </Box>
+        }
       />
       <Box sx={{ display: 'grid', gap: 3, mt: 3 }}>
         {note && <Alert severity={note.severity}>{note.text}</Alert>}

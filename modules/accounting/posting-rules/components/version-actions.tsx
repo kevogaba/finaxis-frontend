@@ -75,6 +75,7 @@ interface VersionActionsProps {
   earliestLastDay: string;
   /** The version whose legs start the next one; absent when this person can't start one. */
   copyHref?: string;
+  previewHref: string;
   contextOrganisationId?: string;
 }
 
@@ -87,6 +88,7 @@ export function VersionActions({
   approvalWarnings,
   earliestLastDay,
   copyHref,
+  previewHref,
   contextOrganisationId,
 }: VersionActionsProps) {
   const notify = useToast();
@@ -186,6 +188,9 @@ export function VersionActions({
           '& > *': { flexGrow: { xs: 1, md: 0 } },
         }}
       >
+        <Button component={NextLink} href={previewHref} variant="outlined">
+          Preview
+        </Button>
         {copyHref && (
           <Button component={NextLink} href={copyHref} variant="outlined">
             Start the next version from this

@@ -224,6 +224,79 @@ test('a foreign sale is copied to the next version and submitted at a rate', asy
   await expect(statusChip(page, 'Pending approval').first()).toBeVisible();
 });
 
+test('a reader previews a foreign sale, sees the first problem, then what it would post', async ({
+  context,
+  page,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'accounting-rules-as-accountant');
+  await enter(page, versionPath(3, 1), 'Version 1');
+  await link(page, 'Preview').click();
+  await expect(heading(page, 'Preview version 1')).toBeVisible();
+  const field = (code: string, name: RegExp) =>
+    main(page).getByRole('group', { name: code }).getByRole('textbox', { name });
+  await field('KES_RECEIVED', /^Amount/).fill('1295');
+  await field('USD_SOLD', /^Amount/).fill('10');
+  await field('USD_SOLD', /Exchange rate/).fill('130');
+  await button(page, 'Preview').click();
+  await expect(mainText(page, /A posting would be refused\. Debits and credits/)).toBeVisible();
+  await field('USD_SOLD', /Exchange rate/).fill('129.5');
+  await expect(mainText(page, /You changed the form after this result/)).toBeVisible();
+  await field('USD_SOLD', /Exchange rate/).press('Enter');
+  await expect(mainText(page, /no problem was found/)).toBeVisible();
+  const lines = main(page).getByRole('table', { name: 'Lines' });
+  await expect(lines.getByRole('row')).toHaveCount(3);
+  await expect(lines.getByRole('row').nth(2)).toContainText('129.5');
+  await expect(mainText(page, /adds the realised gain or loss/)).toBeVisible();
+});
+
+test('a dry run finds the version in force on the date, or says that none is', async ({
+  context,
+  page,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'accounting-rules-reader');
+  await enter(page, rulePath(1), 'Cash deposit');
+  await link(page, 'Dry run').click();
+  await expect(heading(page, 'Dry run')).toBeVisible();
+  const text = (name: RegExp) => main(page).getByRole('textbox', { name });
+  await expect(text(/^Event code/)).toHaveValue('SAVINGS_DEPOSIT');
+  await expect(text(/^Amount code/)).toHaveValue('DEPOSIT');
+  // This reader can see neither the business date nor the organisation's currency.
+  await text(/^Currency/).fill('KES');
+  const date = main(page).getByLabel(/Posting date/);
+  await date.fill('2026-09-07');
+  const amount = main(page)
+    .getByRole('group', { name: 'Amount 1' })
+    .getByRole('textbox', { name: /^Amount(?! code)/ });
+  await amount.fill('500');
+  await button(page, 'Run').click();
+  await expect(mainText(page, /needs a position reference/)).toBeVisible();
+  await text(/^Position reference/).fill('SAV-0001');
+  await button(page, 'Run').click();
+  await expect(mainText(page, /no problem was found/)).toBeVisible();
+  await expect(link(page, 'DEPOSIT, version 2')).toBeVisible();
+
+  await date.fill('2025-12-31');
+  await button(page, 'Run').click();
+  await expect(mainText(page, /No approved rule answers this event on this date/)).toBeVisible();
+});
+
+test('a version with roles previews through an approved mapping set', async ({
+  context,
+  page,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'accounting-rules-as-all-roles');
+  await enter(page, versionPath(1, 3), 'Version 3');
+  await link(page, 'Preview').click();
+  const amount = main(page).getByRole('textbox', { name: /^Amount/ });
+  await amount.fill('500');
+  await button(page, 'Preview').click();
+  await expect(mainText(page, /choose a mapping set/)).toBeVisible();
+  await main(page).getByRole('combobox', { name: 'Mapping set' }).click();
+  await clickMuiOption(page.getByRole('option', { name: /KE-LOANS-1/ }));
+  await button(page, 'Preview').click();
+  await expect(mainText(page, /no account for one of the roles/)).toBeVisible();
+});
+
 test.describe('accessibility', () => {
   for (const a11yCase of A11Y_CASES) {
     for (const [name, path, title] of [
@@ -232,6 +305,8 @@ test.describe('accessibility', () => {
       ['version', versionPath(5, 1), 'Version 1'],
       ['form', `${rulePath(3)}/versions/new?from=${ruleVersionSeedId(3, 1)}`, 'New version'],
       ['submission', `${versionPath(4, 1)}/submit`, 'Submit version 1'],
+      ['preview', `${versionPath(3, 1)}/preview`, 'Preview version 1'],
+      ['dry run', `${RULES}/dry-run?rule=${postingRuleSeedId(3)}`, 'Dry run'],
     ] as const) {
       test(`the ${name} has no serious violations (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
         context,
