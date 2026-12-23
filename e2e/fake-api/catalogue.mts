@@ -5,7 +5,7 @@ type GrantScope = 'TENANT' | 'PLATFORM';
  * The platform's 95 permission codes at `2e6453a`, plus `config_change.view` (V60, #504), `regulatory_pack.view` (V59, #503), the pack lifecycle's `regulatory_pack.propose` and `.approve` (V59 block, #509),
  * `regulatory_policy.view` (V65, #512), the three `authority_limit.*` codes (V63, #508) and the three
  * tenant `business_calendar.*` codes and the platform's `market_holiday.manage` (V62, #507; the fake
- * serves its platform holiday routes, `routes/market-holidays.mts`), and V61's `tenant_data_key.view` and `.rotate` (#505; the fake serves `routes/data-keys.mts`): 111 codes, one per line: code, `kind`, `grant_scope`, risk, module, the views
+ * serves its platform holiday routes, `routes/market-holidays.mts`), and V61's `tenant_data_key.view` and `.rotate` (#505; the fake serves `routes/data-keys.mts`): 113 codes (with V56's two `balance_watch_threshold` codes), one per line: code, `kind`, `grant_scope`, risk, module, the views
  * `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for none), then the
  * name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and V45, V53 and V54,
  * and V59 and V65 for the last two lines; kinds, scopes and pairs from V22 and those later files. V21 made
@@ -109,6 +109,8 @@ exchange_rate_tolerance.propose MUTATION TENANT  HIGH     accounting exchange_ra
 exchange_rate_tolerance.approve MUTATION TENANT  HIGH     accounting exchange_rate.view        Approve exchange rate tolerance
 fx_revaluation.view            VIEW     TENANT   LOW      accounting -                         View FX revaluation
 fx_revaluation.run             MUTATION TENANT   MEDIUM   accounting fx_revaluation.view,gl_account.view,journal.view Run FX revaluation
+balance_watch_threshold.propose MUTATION TENANT   MEDIUM   accounting gl_account.view           Propose a balance watch threshold
+balance_watch_threshold.approve MUTATION TENANT   MEDIUM   accounting gl_account.view           Approve a balance watch threshold
 regulatory_pack.view           VIEW     PLATFORM LOW      regulatory -                         View regulatory packs
 regulatory_policy.view         VIEW     TENANT   LOW      regulatory -                         View the regulatory profile
 authority_limit.view           VIEW     TENANT   LOW      iam        -                         View authority limits
