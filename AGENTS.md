@@ -241,6 +241,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   as unknown) are a twenty-first, named exception: a bounded preview and a lookup, not a data-listing
   directory, so no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-04b-tolerances.md`, Tasks 2, 4 and 5).
+  The FX revaluation preview (`/accounting/fx-revaluations/periods/[periodId]`, `getRevaluationPreview`:
+  one row for each foreign-currency account and branch with a balance) is a twenty-second, named exception: the
+  platform answers it whole, as the figures one run would post; no licence for an unbounded list. The runs
+  and a run's lines are paginated (plan
+  `docs/superpowers/plans/2026-12-23-accounting-completion-05-fx-revaluation.md`, Task 2).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

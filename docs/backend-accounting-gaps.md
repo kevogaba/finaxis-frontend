@@ -296,3 +296,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   record can't say why. Ask: a reason on retire.
 - **AG-48: a journal refused by the check doesn't say which line, rate or band was involved.** Ask: the line number,
   the approved rate and its date in the refusal.
+- **AG-49: the revaluation preview doesn't report every refusal.** It names missing rates, but not a missing
+  `FX_REVALUATION` account, a closed period or one that hasn't ended. Ask: the first refusal on the preview.
+- **AG-50: a run's lines don't name their accounts.** `account_code` is always null there, though the preview sets
+  it, so the record joins the chart and shows a short id without `gl_account.view`. Ask: set it on runs too.

@@ -55,6 +55,7 @@ describe('accountingNavigationItems', () => {
       'Posted journals',
       'Reports',
       'Exchange rates',
+      'FX revaluations',
       'Approvals',
     ]);
     expect(

@@ -65,6 +65,8 @@ const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
     label: 'Approve and retire exchange rate tolerances',
     codes: ['exchange_rate_tolerance.approve'],
   },
+  { id: 'revaluation.read', label: 'View FX revaluations', codes: ['fx_revaluation.view'] },
+  { id: 'revaluation.run', label: 'Run FX revaluations', codes: ['fx_revaluation.run'] },
 ];
 
 /**
