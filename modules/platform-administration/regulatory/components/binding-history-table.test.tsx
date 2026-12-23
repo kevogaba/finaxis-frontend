@@ -74,7 +74,7 @@ describe('BindingHistoryTable', () => {
     expect(within(refused as HTMLElement).getByText('—')).toBeInTheDocument();
   });
 
-  it('falls back to the bare code and a short id when a name is not known', () => {
+  it('falls back to the bare code and "Unnamed person" when a name is not known, never an id fragment', () => {
     renderWithProviders(
       <BindingHistoryTable
         rows={[
@@ -93,7 +93,10 @@ describe('BindingHistoryTable', () => {
       />,
     );
     expect(screen.getByText('KE-SASRA-DT')).toBeInTheDocument();
-    expect(screen.getByText('77777777')).toBeInTheDocument();
+    const row = screen.getByText('KE-SASRA-DT').closest('tr');
+    if (row === null) throw new Error('the row of the pack is not rendered');
+    expect(within(row).getAllByText('Unnamed person').length).toBeGreaterThan(0);
+    expect(screen.queryByText('77777777')).not.toBeInTheDocument();
   });
 
   it('shows the decision column only when a row has actions', () => {

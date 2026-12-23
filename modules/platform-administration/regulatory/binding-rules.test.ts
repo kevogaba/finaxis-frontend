@@ -7,9 +7,12 @@ import {
   INSTITUTION_APPROVAL_NOTE,
   institutionZone,
   isOperatingStatus,
+  isSeedActor,
   packLabel,
   personLabel,
   REQUESTER_NOTE,
+  SEED_APPROVER_ID,
+  SEED_AUTHOR_ID,
 } from './binding-rules';
 import type { RegulatoryBinding } from './binding-contract';
 
@@ -108,11 +111,20 @@ describe('labels and statuses', () => {
 describe('personLabel', () => {
   const names = new Map([[OTHER, 'Wanjiku Kamau']]);
 
-  it('names the caller "You", another person by name, a stranger by a short id, and no one as a dash', () => {
+  it('names the caller "You", another person by name, a stranger "Unnamed person", and no one as a dash', () => {
     expect(personLabel(CALLER, CALLER, names)).toBe('You');
     expect(personLabel(OTHER, CALLER, names)).toBe('Wanjiku Kamau');
-    expect(personLabel('55555555-5555-4555-8555-555555555555', CALLER, names)).toBe('55555555');
+    expect(personLabel('55555555-5555-4555-8555-555555555555', CALLER, names)).toBe(
+      'Unnamed person',
+    );
     expect(personLabel(null, CALLER, names)).toBe('—');
+  });
+
+  it('labels the migration sentinels by their seed role, never by a name or an id fragment', () => {
+    expect(personLabel(SEED_AUTHOR_ID, CALLER, new Map())).toBe('Platform seed (author)');
+    expect(personLabel(SEED_APPROVER_ID, CALLER, new Map())).toBe('Platform seed (approver)');
+    expect(isSeedActor(SEED_AUTHOR_ID)).toBe(true);
+    expect(isSeedActor(OTHER)).toBe(false);
   });
 });
 

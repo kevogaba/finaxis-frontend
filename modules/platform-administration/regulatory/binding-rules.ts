@@ -1,5 +1,4 @@
 import { can, type PermissionHolder } from '@/auth/permissions';
-import { shortId } from '@/lib/format';
 import type { BindingStatus, RegulatoryBinding } from './binding-contract';
 
 /**
@@ -77,15 +76,38 @@ export function bindingOffers(
   }));
 }
 
-/** A person's label in the history: "You" for the caller, else their name or a short id, or a dash. */
+/**
+ * The migration sentinels that act on seeded packs and the bootstrap binding (ADR 0060 Q1, V64 and
+ * V67): the author and the approver. Neither is a user, so neither is looked up.
+ */
+export const SEED_AUTHOR_ID = '00000000-0000-0000-0511-000000000001';
+export const SEED_APPROVER_ID = '00000000-0000-0000-0511-000000000002';
+
+const SEED_LABELS: ReadonlyMap<string, string> = new Map([
+  [SEED_AUTHOR_ID, 'Platform seed (author)'],
+  [SEED_APPROVER_ID, 'Platform seed (approver)'],
+]);
+
+/** Whether [id] is one of the migration sentinels; a caller filters these out before a user lookup. */
+export const isSeedActor = (id: string): boolean => SEED_LABELS.has(id);
+
+/** The label of an actor no name resolved for: a sentence, never a fragment of an id. */
+export const UNNAMED_PERSON = 'Unnamed person';
+
+/**
+ * A person's label in a history: a migration sentinel by its seed label, "You" for the caller, else
+ * their name, else {@link UNNAMED_PERSON}; a dash for no one.
+ */
 export function personLabel(
   id: string | null,
   callerId: string | null,
   names: ReadonlyMap<string, string>,
 ): string {
   if (id === null) return '—';
+  const seed = SEED_LABELS.get(id);
+  if (seed !== undefined) return seed;
   if (id === callerId) return 'You';
-  return names.get(id) ?? shortId(id);
+  return names.get(id) ?? UNNAMED_PERSON;
 }
 
 /**

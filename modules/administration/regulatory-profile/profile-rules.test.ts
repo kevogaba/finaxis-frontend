@@ -31,6 +31,10 @@ describe('formatParameterValue', () => {
     expect(formatParameterValue(['SATURDAY', 'SUNDAY'], 'ENUM')).toBe('SATURDAY, SUNDAY');
   });
 
+  it('reads an empty list as None, never as a blank cell', () => {
+    expect(formatParameterValue([], 'LANGUAGE_LIST')).toBe('None');
+  });
+
   it('formats a MONEY value from its decimal string with the currency code, never as a Number', () => {
     expect(
       formatParameterValue({ amount: '5000000', currency: 'KES' }, 'MONEY').replace('\u00a0', ' '),

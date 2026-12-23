@@ -986,6 +986,19 @@ function marketHolidaysScenario(holidayCodes: readonly string[]): RunState {
   };
 }
 
+/** The platform operator with the given pack codes added to the administrator role. */
+function regulatoryPacksScenario(codes: readonly string[]): RunState {
+  const state = platformOperator();
+  return {
+    ...state,
+    roles: state.roles.map((candidate) =>
+      candidate.id === IDS.platformAdminRole
+        ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
+        : candidate,
+    ),
+  };
+}
+
 function businessCalendarScenario(): RunState {
   const state = greenfieldTenant();
   return {
@@ -3958,6 +3971,21 @@ const BUILDERS = {
   'market-holidays': () =>
     marketHolidaysScenario(['business_calendar.view', 'market_holiday.manage']),
   'market-holidays-read-only': () => marketHolidaysScenario(['business_calendar.view']),
+  // Platform #513, ADR 0060 W1, W2: the platform's packs and their versions. The read-only caller
+  // holds the view; the other holds no pack code, so the gate refuses it.
+  'regulatory-packs': () => regulatoryPacksScenario(['regulatory_pack.view']),
+  'regulatory-packs-denied': () => regulatoryPacksScenario([]),
+  // A tenant caller who holds the view: the platform's own context check is what refuses it.
+  'regulatory-packs-tenant': () => {
+    const state = greenfieldTenant();
+    return {
+      ...state,
+      roles: state.roles.map((role) => ({
+        ...role,
+        permissions: [...role.permissions, 'regulatory_pack.view'],
+      })),
+    };
+  },
   'business-calendar-branch-proposer': () =>
     businessCalendarBranchProposerScenario({ suspended: false, noBranchIndex: false }),
   'business-calendar-branch-suspended': () =>
