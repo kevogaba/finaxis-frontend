@@ -16,6 +16,8 @@ import {
   MANUAL_JOURNAL_STATUSES,
   manualJournalTone,
   NORMAL_BALANCES,
+  OPENING_BATCH_STATUSES,
+  openingBatchTone,
   POSTING_SIDES,
   periodStatusTone,
   STATEMENT_SECTIONS,
@@ -26,6 +28,16 @@ import {
 const values = (table: readonly { value: string }[]) => table.map((entry) => entry.value);
 
 describe('accounting reference data (contract B.4)', () => {
+  it('pins the opening batch statuses, with a tone for each', () => {
+    expect(OPENING_BATCH_STATUSES.map(({ value }) => [value, openingBatchTone(value)])).toEqual([
+      ['DRAFT', 'info'],
+      ['PENDING_APPROVAL', 'warning'],
+      ['POSTED', 'success'],
+      ['CANCELLED', 'default'],
+      ['REVERSED', 'warning'],
+    ]);
+  });
+
   it('pins each table to the backend enum values, in the contract order', () => {
     expect(values(ACCOUNT_CLASSES)).toEqual(['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE']);
     expect(values(ACCOUNT_USAGES)).toEqual(['HEADER', 'POSTABLE']);

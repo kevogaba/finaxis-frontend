@@ -104,7 +104,7 @@ const REVERSE_FAILURES = (postingDateSent: boolean): Failures => ({
   },
   opening_journal_not_reversible: {
     formError:
-      "An opening journal can't be reversed on its own, only with its whole opening batch.",
+      "An opening journal can't be reversed on its own. Reverse the whole batch from Opening balances.",
   },
   // ADR 0060 W5: the reverser's limit on the original's functional debit total (no amount named).
   authority_limit_exceeded: { formError: AUTHORITY_LIMIT_EXCEEDED_MESSAGE },

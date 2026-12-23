@@ -38,7 +38,7 @@ describe('holdsAccountingCode journal mutations (R2)', () => {
 });
 
 describe('ACCOUNTING_VIEW_CODES', () => {
-  it('lists the eight accounting view codes', () => {
+  it('lists the nine accounting view codes', () => {
     expect([...ACCOUNTING_VIEW_CODES].sort()).toEqual(
       [
         'accounting_report.view',
@@ -47,6 +47,7 @@ describe('ACCOUNTING_VIEW_CODES', () => {
         'fx_revaluation.view',
         'gl_account.view',
         'journal.view',
+        'opening_balance.view',
         'posting_rule.view',
         'reconciliation.view',
       ].sort(),

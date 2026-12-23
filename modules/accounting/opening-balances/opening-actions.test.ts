@@ -1,0 +1,243 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActionResult } from '@/lib/api/action-result';
+import { BATCH_ID, CASH, openingBatch } from './opening-fixtures';
+
+const { apiPatch, apiPost, apiPut, readOpeningBatch, redirect } = vi.hoisted(() => ({
+  apiPatch: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  apiPost: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  apiPut: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  readOpeningBatch: vi.fn<(id: string) => Promise<unknown>>(),
+  redirect: vi.fn((to: string) => {
+    throw new Error(`NEXT_REDIRECT:${to}`);
+  }),
+}));
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => redirect(to) as unknown,
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('NEXT_REDIRECT')) throw error;
+  },
+}));
+vi.mock('next/cache', () => ({ refresh: vi.fn() }));
+vi.mock('@/lib/api/tenant-api', () => ({ apiPatch, apiPost, apiPut }));
+vi.mock('./opening-service', () => ({ readOpeningBatch }));
+// The real one reads the request; this keeps its contract: validate, run, and turn a refusal into
+// a failure with its code, letting a redirect through.
+vi.mock('@/lib/api/action-result', () => ({
+  runServerAction: async (
+    schema: { safeParse: (value: unknown) => { success: boolean; data?: unknown } },
+    formData: FormData,
+    run: (input: unknown) => Promise<void>,
+  ): Promise<ActionResult> => {
+    const parsed = schema.safeParse(Object.fromEntries(formData));
+    const failure = (code: string | null) => ({
+      ok: false as const,
+      formError: 'generic',
+      fieldErrors: {},
+      code,
+      requestId: null,
+    });
+    if (!parsed.success) return failure('invalid_input');
+    try {
+      await run(parsed.data);
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof BackendApiError) return failure(error.code);
+      throw error;
+    }
+  },
+}));
+
+const { BackendApiError } = await import('@/auth/backend-api');
+const actions = await import('./opening-actions');
+
+const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+const COLLECTION = '/api/v1/accounting/opening-balances';
+const PATH = `${COLLECTION}/${BATCH_ID}`;
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  Object.entries({ idempotencyKey: KEY, rowVersion: '3', ...values }).forEach(([name, value]) => {
+    data.set(name, value);
+  });
+  return data;
+}
+const refuse = (code: string, rowProblems?: ConstructorParameters<typeof BackendApiError>[1]) =>
+  new BackendApiError(409, { code: `accounting.${code}`, ...rowProblems });
+function failed(result: ActionResult) {
+  if (result.ok) throw new Error('expected a failure');
+  return result;
+}
+
+const LINES = JSON.stringify([
+  { account_id: CASH, currency: 'KES', side: 'DEBIT', amount: '100.00' },
+]);
+const CREATED = {
+  id: BATCH_ID,
+  opening_date: '31-08-2026',
+  description: null,
+  functional_currency_code: 'KES',
+  status: 'DRAFT',
+  status_reason: null,
+  created_by: CASH,
+  submitted_by: null,
+  submitted_at: null,
+  decided_by: null,
+  decided_at: null,
+  posting_request_id: null,
+  reversed_by: null,
+  reversed_at: null,
+  reversal_posting_request_id: null,
+  row_version: 0,
+  total_debit: null,
+  total_credit: null,
+  line_count: null,
+};
+
+describe('opening balance actions', () => {
+  beforeEach(() => {
+    [apiPatch, apiPost, apiPut, readOpeningBatch].forEach((mock) => {
+      mock.mockReset();
+      mock.mockResolvedValue({});
+    });
+  });
+
+  it('creates with only what was given, and goes to the record', async () => {
+    apiPost.mockResolvedValueOnce(CREATED);
+    await expect(
+      actions.createOpeningBatchAction(null, form({ openingDate: '', description: '' })),
+    ).rejects.toThrow(`NEXT_REDIRECT:/accounting/opening-balances/${BATCH_ID}`);
+    expect(apiPost).toHaveBeenCalledWith(COLLECTION, {}, KEY);
+  });
+
+  it('names the date refusal on its field', async () => {
+    apiPost.mockRejectedValueOnce(refuse('opening_date_not_before_business_date'));
+    const result = failed(
+      await actions.createOpeningBatchAction(
+        null,
+        form({ openingDate: '2026-09-07', description: '' }),
+      ),
+    );
+    expect(apiPost.mock.calls[0]?.[1]).toEqual({ opening_date: '07-09-2026' });
+    expect(result.fieldErrors.openingDate).toContain('before the organisation');
+  });
+
+  it.each([
+    ['opening_batch_exists', /already has opening balances/],
+    ['opening_after_first_journal', /Other journals have already been posted/],
+    ['functional_currency_unavailable', /no functional currency/],
+  ])('names %s when creating', async (code, sentence) => {
+    apiPost.mockRejectedValueOnce(refuse(code));
+    const result = failed(
+      await actions.createOpeningBatchAction(null, form({ openingDate: '', description: '' })),
+    );
+    expect(result.formError).toMatch(sentence);
+  });
+
+  it('sends a blank description, because that is what clears it', async () => {
+    await actions.amendOpeningBatchAction(
+      BATCH_ID,
+      null,
+      form({ openingDate: '2026-08-31', description: ' ' }),
+    );
+    expect(apiPatch).toHaveBeenCalledWith(
+      PATH,
+      { row_version: 3, opening_date: '31-08-2026', description: '' },
+      KEY,
+    );
+  });
+
+  it('replaces the whole set under the version it was read with', async () => {
+    await expect(
+      actions.replaceOpeningLinesAction(BATCH_ID, null, form({ lines: LINES })),
+    ).rejects.toThrow('NEXT_REDIRECT');
+    expect(apiPut).toHaveBeenCalledWith(
+      `${PATH}/lines`,
+      { row_version: 3, lines: JSON.parse(LINES) as unknown },
+      KEY,
+    );
+  });
+
+  it('sends nothing for lines that are not lines', async () => {
+    for (const lines of ['', '[]', '{"a":1}', '[{"amount":"1"}]']) {
+      failed(await actions.replaceOpeningLinesAction(BATCH_ID, null, form({ lines })));
+    }
+    expect(apiPut).not.toHaveBeenCalled();
+  });
+
+  it('hands back the rows the platform refused', async () => {
+    const rowProblems = { rows: [{ row: 1, code: 'branch_unknown' as const }], more: 0 };
+    apiPut.mockRejectedValueOnce(refuse('opening_lines_invalid', { rowProblems }));
+    const result = failed(
+      await actions.replaceOpeningLinesAction(BATCH_ID, null, form({ lines: LINES })),
+    );
+    expect(result).toMatchObject({
+      rowProblems,
+      formError: expect.stringContaining('nothing was saved'),
+    });
+  });
+
+  it('submits with no reason, after checking the version', async () => {
+    readOpeningBatch.mockResolvedValueOnce(openingBatch());
+    const result = await actions.openingTransitionAction(BATCH_ID, 'submit', null, form({}));
+    expect(result.ok).toBe(true);
+    expect(apiPost).toHaveBeenCalledWith(`${PATH}/submit`, {}, KEY);
+  });
+
+  it('will not approve a version the page did not show', async () => {
+    readOpeningBatch.mockResolvedValueOnce(
+      openingBatch({ status: 'PENDING_APPROVAL', rowVersion: 4 }),
+    );
+    const result = failed(
+      await actions.openingTransitionAction(BATCH_ID, 'approve', null, form({})),
+    );
+    expect(result.formError).toContain('Refresh and check them before you decide');
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('lets the platform answer once the batch has moved on, so a retry replays', async () => {
+    readOpeningBatch.mockResolvedValueOnce(openingBatch({ status: 'POSTED', rowVersion: 4 }));
+    expect((await actions.openingTransitionAction(BATCH_ID, 'approve', null, form({}))).ok).toBe(
+      true,
+    );
+    expect(apiPost).toHaveBeenCalledTimes(1);
+  });
+
+  it('needs a reason to reject, reverse or cancel an abandoned draft', async () => {
+    for (const action of ['reject', 'reverse', 'cancelStranded'] as const) {
+      failed(await actions.openingTransitionAction(BATCH_ID, action, null, form({ reason: ' ' })));
+    }
+    expect(apiPost).not.toHaveBeenCalled();
+    await actions.openingTransitionAction(
+      BATCH_ID,
+      'cancelStranded',
+      null,
+      form({ reason: ' They left ' }),
+    );
+    expect(apiPost).toHaveBeenCalledWith(`${PATH}/cancel-stranded`, { reason: 'They left' }, KEY);
+  });
+
+  it.each([
+    ['submit', 'opening_batch_unbalanced', /must be equal/],
+    ['submit', 'inter_branch_account_missing', /inter-branch designation/],
+    ['submit', 'opening_subledger_detail_unavailable', /control account/],
+    ['approve', 'opening_batch_unbalanced', /You can reject the batch/],
+    ['approve', 'opening_batch_self_approval', /someone else must decide/],
+    ['reverse', 'opening_batch_self_reversal', /someone else must reverse/],
+    ['reverse', 'opening_after_first_journal', /can't be reversed any more/],
+  ] as const)('names the %s refusal %s', async (action, code, sentence) => {
+    readOpeningBatch.mockResolvedValueOnce(openingBatch({ status: 'OTHER' }));
+    apiPost.mockRejectedValueOnce(refuse(code));
+    const result = failed(
+      await actions.openingTransitionAction(BATCH_ID, action, null, form({ reason: 'A reason' })),
+    );
+    expect(result.formError).toMatch(sentence);
+  });
+
+  it('turns an unexpected error into a safe failure', async () => {
+    apiPost.mockRejectedValueOnce(new Error('ECONNRESET 10.0.0.1'));
+    const result = failed(
+      await actions.openingTransitionAction(BATCH_ID, 'cancel', null, form({})),
+    );
+    expect(result.formError).toBe('Something went wrong. Try again in a moment.');
+  });
+});

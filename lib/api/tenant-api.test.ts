@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 const get = vi.fn();
+const getFresh = vi.fn();
 const post = vi.fn();
 const put = vi.fn();
 const patch = vi.fn();
@@ -12,6 +13,7 @@ vi.mock('@/auth/backend-api', async (importOriginal) => {
     ...actual,
     backendApi: {
       get: (...args: unknown[]) => get(...args) as unknown,
+      getFresh: (...args: unknown[]) => getFresh(...args) as unknown,
       post: (...args: unknown[]) => post(...args) as unknown,
       put: (...args: unknown[]) => put(...args) as unknown,
       patch: (...args: unknown[]) => patch(...args) as unknown,
@@ -29,12 +31,13 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(() => Promise.resolve(new Headers({ 'x-test': '1' }))),
 }));
 
-const { apiGet, apiPost, apiPut, apiPatch, apiDelete } = await import('./tenant-api');
+const { apiGet, apiGetFresh, apiPost, apiPut, apiPatch, apiDelete } = await import('./tenant-api');
 
 const SCHEMA = z.object({ timezone: z.string() });
 
 beforeEach(() => {
   get.mockReset();
+  getFresh.mockReset();
   post.mockReset();
   put.mockReset();
   patch.mockReset();
@@ -68,6 +71,19 @@ describe('apiGet', () => {
     get.mockResolvedValue({ timezone: 42 });
 
     await expect(apiGet('/api/v1/tenant', SCHEMA)).rejects.toThrow();
+  });
+});
+
+describe('apiGetFresh', () => {
+  it('reads through backendApi.getFresh and parses the answer', async () => {
+    readContextToken.mockResolvedValue('ctx-token');
+    getFresh.mockResolvedValue({ timezone: 'Africa/Nairobi' });
+
+    await expect(apiGetFresh('/api/v1/tenant', SCHEMA)).resolves.toEqual({
+      timezone: 'Africa/Nairobi',
+    });
+    expect(getFresh).toHaveBeenCalledWith('/api/v1/tenant', expect.any(Headers), 'ctx-token');
+    expect(get).not.toHaveBeenCalled();
   });
 });
 

@@ -26,6 +26,15 @@ export async function apiGet<S extends z.ZodType>(path: string, schema: S): Prom
   return schema.parse(await backendApi.get<unknown>(path, requestHeaders, contextToken));
 }
 
+/** `apiGet` for a read that must see changes made since an identical read in the same render. */
+export async function apiGetFresh<S extends z.ZodType>(
+  path: string,
+  schema: S,
+): Promise<z.output<S>> {
+  const { requestHeaders, contextToken } = await contextRequest();
+  return schema.parse(await backendApi.getFresh<unknown>(path, requestHeaders, contextToken));
+}
+
 /** GET a context-scoped file the platform streams, unparsed. Failures are `BackendApiError`s. */
 export async function apiGetStream(path: string): Promise<Response> {
   const { requestHeaders, contextToken } = await contextRequest();

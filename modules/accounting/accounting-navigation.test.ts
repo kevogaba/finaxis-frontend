@@ -45,16 +45,20 @@ describe('accountingNavigationItems', () => {
     });
   });
 
-  it('places Manual journals, Posted journals, Reports and Approvals after Fiscal calendar, in that order', () => {
+  it('places the other pages after Fiscal calendar, in that order', () => {
     expect(accountingNavigationItems.map((item) => item.label)).toEqual([
       'Overview',
       'Chart of accounts',
       'Fiscal calendar',
+      'Opening balances',
       'Manual journals',
       'Posted journals',
       'Reports',
       'Approvals',
     ]);
+    expect(
+      accountingNavigationItems.find((item) => item.href === '/accounting/opening-balances'),
+    ).toMatchObject({ requiresAny: ['opening_balance.view'], tenantWide: true });
     const journals = accountingNavigationItems.find(
       (item) => item.href === '/accounting/manual-journals',
     );

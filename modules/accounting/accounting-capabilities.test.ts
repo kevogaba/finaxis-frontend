@@ -28,6 +28,13 @@ describe('accountingCapabilities', () => {
     ]);
   });
 
+  it('names preparing and approving opening balances', () => {
+    const codes = ['opening_balance.prepare', 'opening_balance.approve'];
+    expect(
+      summary({ permissions: codes, tenantPermissions: codes }).map(([label]) => label),
+    ).toEqual(['Prepare opening balances', 'Approve opening balances']);
+  });
+
   it('gives an approver-only holder only the approval entries', () => {
     const holder: PermissionHolder = {
       permissions: ['gl_account.approve', 'journal.approve'],

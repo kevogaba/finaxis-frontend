@@ -1,6 +1,7 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
+import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import AssessmentOutlined from '@mui/icons-material/AssessmentOutlined';
@@ -27,6 +28,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Fiscal calendar',
     icon: CalendarMonthOutlined,
     requiresAny: ['fiscal_period.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/opening-balances',
+    label: 'Opening balances',
+    icon: FlagOutlined,
+    requiresAny: ['opening_balance.view'],
     tenantWide: true,
   },
   {

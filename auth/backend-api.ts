@@ -2,6 +2,11 @@ import 'server-only';
 import { auth } from '@/auth/auth';
 import { serverEnv } from '@/config/env.server';
 import { getE2eAccessToken } from '@/auth/e2e-test-mode';
+import {
+  parseRowProblems,
+  ROW_PROBLEM_REFUSALS,
+  type RowProblems,
+} from '@/lib/accounting/row-problems';
 
 const CONTEXT_HEADER = 'X-Active-Organisation-Context';
 const UNAUTHENTICATED_STATUS = 401;
@@ -16,16 +21,23 @@ export class BackendApiError extends Error {
   readonly problem: SafeBackendProblem;
   readonly code: string | null;
   readonly requestId: string | null;
+  /** The rows an opening-balance refusal names, as numbers and known codes; never its text. */
+  readonly rowProblems: RowProblems | null;
 
   constructor(
     readonly status: number,
-    details: { code?: string | null; requestId?: string | null } = {},
+    details: {
+      code?: string | null;
+      requestId?: string | null;
+      rowProblems?: RowProblems | null;
+    } = {},
   ) {
     super(`Platform API request failed with status ${status}.`);
     this.name = 'BackendApiError';
     this.problem = { status, title: 'Platform API request failed.' };
     this.code = details.code ?? null;
     this.requestId = details.requestId ?? null;
+    this.rowProblems = details.rowProblems ?? null;
   }
 }
 
@@ -36,7 +48,7 @@ function toBackendApiError(status: number): BackendApiError {
 /** Reads only the safe, stable fields of a problem+json body; anything else is ignored. */
 async function problemDetails(
   response: Response,
-): Promise<{ code: string | null; requestId: string | null }> {
+): Promise<{ code: string | null; requestId: string | null; rowProblems?: RowProblems | null }> {
   // Falls back to the response header whenever the body itself doesn't carry a request id —
   // a non-object body, an object body missing `request_id`, or one that fails to parse at all.
   const headerRequestId = response.headers.get('x-request-id');
@@ -52,7 +64,12 @@ async function problemDetails(
       'request_id' in body && typeof body.request_id === 'string'
         ? body.request_id
         : headerRequestId;
-    return { code, requestId };
+    // The one read of a `detail`: strictly parsed rows of two refusals, and nothing otherwise.
+    const rowProblems =
+      code !== null && ROW_PROBLEM_REFUSALS.includes(code) && 'detail' in body
+        ? parseRowProblems(body.detail)
+        : null;
+    return { code, requestId, rowProblems };
   } catch {
     return { code: null, requestId: headerRequestId };
   }
@@ -182,6 +199,15 @@ export async function backendStream(
 export const backendApi = {
   get<T>(path: string, headers: Headers, contextToken?: string): Promise<T> {
     return request<T>(path, headers, { method: 'GET' }, contextToken);
+  },
+
+  /**
+   * A GET that always reaches the platform. `no-store` stops caching between requests, but Next
+   * still answers an identical GET in the same render from memory; passing a signal opts out.
+   */
+  getFresh<T>(path: string, headers: Headers, contextToken?: string): Promise<T> {
+    const { signal } = new AbortController();
+    return request<T>(path, headers, { method: 'GET', signal }, contextToken);
   },
 
   post<T>(

@@ -207,10 +207,63 @@ function seedChart(): FakeGlAccount[] {
   });
 }
 
+/** How many plain accounts an opening-balance run adds, so that its draft spans several pages. */
+export const OPENING_EXTRA_ACCOUNTS = 130;
+export const OPENING_INTER_BRANCH_ID = 'e4000000-0000-4000-8000-000000000999';
+export const openingExtraAccountId = (n: number): string => glAccountSeedId(1000 + n);
+
+/** The accounts only an opening-balance run has: the inter-branch account and many plain ones. */
+function openingChartAccounts(): FakeGlAccount[] {
+  const account = (
+    values: Pick<FakeGlAccount, 'id' | 'code' | 'name' | 'accountClass' | 'designation'>,
+  ): FakeGlAccount => ({
+    ...values,
+    usage: 'POSTABLE',
+    status: 'ACTIVE',
+    parentAccountId: null,
+    description: null,
+    isContraAccount: false,
+    manualPostingAllowed: values.designation === null,
+    isControlAccount: false,
+    controlSubledgerKind: null,
+    currencyCode: 'KES',
+    isMonetary: monetaryDefault(values.accountClass, values.designation),
+    statusReason: null,
+    rowVersion: 2,
+    createdBy: SEED_MAKER,
+    submittedBy: SEED_MAKER,
+    approvedBy: SEED_APPROVER,
+    createdAt: SEED_TIME,
+    updatedAt: SEED_TIME,
+  });
+  return [
+    account({
+      id: OPENING_INTER_BRANCH_ID,
+      code: '2000-9.9',
+      name: 'Inter-branch settlement',
+      accountClass: 'LIABILITY',
+      designation: 'INTER_BRANCH',
+    }),
+    ...Array.from({ length: OPENING_EXTRA_ACCOUNTS }, (_, index) => {
+      const n = String(index + 1).padStart(3, '0');
+      return account({
+        id: openingExtraAccountId(index + 1),
+        code: `1900-${n}`,
+        name: `Branch equipment ${n}`,
+        accountClass: 'ASSET',
+        designation: null,
+      });
+    }),
+  ];
+}
+
 /** The run's chart, seeded on first use (`RunState.glAccounts` is absent until then). */
 export function chartOf(state: RunState): FakeGlAccount[] {
   if (state.glAccounts === undefined) {
-    state.glAccounts = seedChart();
+    state.glAccounts = [
+      ...seedChart(),
+      ...(state.openingSeed === undefined ? [] : openingChartAccounts()),
+    ].sort(byCode);
     const retained = state.glAccounts.find((account) => account.code === YEAR_END_RETAINED);
     if (state.atYearEnd && retained) retained.designation = 'RETAINED_EARNINGS';
   }

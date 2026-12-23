@@ -74,6 +74,14 @@ export async function openRecord(page: Page, table: string, name: string): Promi
 export async function expectNoSeriousOrCriticalViolations(page: Page): Promise<void> {
   // A client navigation streams the title in after the content, so wait for it before scanning.
   await expect(page).toHaveTitle(/.+/);
+  // MUI fades a dialog in and out on its container, and axe blends that opacity into colour contrast.
+  await expect
+    .poll(() =>
+      page
+        .locator('.MuiDialog-container')
+        .evaluateAll((all) => all.every((one) => getComputedStyle(one).opacity === '1')),
+    )
+    .toBe(true);
   const results = await new AxeBuilder({ page }).analyze();
   expect(
     results.violations.filter((violation) =>

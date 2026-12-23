@@ -255,3 +255,26 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-30: a close request isn't checked until it is approved.** A year-end request with no retained earnings
   account is accepted, then refused to the second person. Ask: run the readiness checks on the request too, or a
   read that answers them.
+- **AG-31: an opening batch doesn't return its journals after approval.** `journals` is set only in the answer
+  to approve and reverse, although the operations guide says `GET /{id}` has them, and the journal search has no
+  entry-type or posting-request filter. The record looks through the journals of the opening date and compares
+  their posting request. Ask: `journals` on `GET /{id}`, or a `posting_request_id` filter on the search.
+- **AG-32: opening lines carry ids only and are replaced as a whole.** Editing 2,000 lines takes 20 reads and
+  one save of everything, a changed line can't be sent alone, and lines can't be cleared. Ask: account and
+  branch codes and names on a line, and a way to change, add or remove one.
+- **AG-33: row problems are text.** `opening_lines_invalid` puts at most 20 row numbers and codes in `detail`,
+  one per row. The frontend parses them strictly. Ask: a structured list (`row`, `code`), all rows included.
+- **AG-34: nothing can be checked before submit.** Balance, the period, control accounts and the inter-branch
+  account are only judged there, and nothing says whether an organisation can still open. Ask: a dry run, and a
+  read that says whether a batch may be created.
+- **AG-35: submit, approve and reject take no `row_version`.** A checker could approve lines newer than the ones
+  on screen. The frontend reads the batch again first, which narrows the window without closing it. Ask: an
+  optional `row_version` on the three.
+- **AG-36: a batch's history is thin.** No names, no created time, no totals per branch, no reversal reason and
+  no history route. Ask: the actors' names, `created_at`, the reversal reason and the transition log.
+- **AG-37: a maker can't withdraw a pending batch.** Only a checker's rejection frees it. Ask: a withdraw act for
+  the maker.
+- **AG-38: `accounting_draft.cancel` doesn't imply `opening_balance.view`.** A custom role can hold the right to
+  cancel an abandoned batch without being able to see it. Ask: pair the view.
+- **AG-39: control accounts can't be opened.** No module answers for sub-ledger detail yet, so submit refuses
+  every such line. Ask: the first sub-ledger module's opening detail.

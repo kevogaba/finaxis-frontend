@@ -206,7 +206,9 @@ app/
 │   │                            # revisions, create and edit-draft wizard) and the approvals area
 │   │                            # (approvals/), and posted journals: the keyset search inside a required
 │   │                            # date window (journals/), the entry-number jump (journals/find/) and the
-│   │                            # record with its lines, lineage and Reverse ([journalId]/); each slice
+│   │                            # record with its lines, lineage and Reverse ([journalId]/), and opening
+│   │                            # balances (opening-balances/: list, record, and lines/, the table editor
+│   │                            # over the whole set); each slice
 │   │                            # adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account
@@ -298,7 +300,9 @@ modules/
 │                                # service, rules, the reversal's Server Action, components), with the
 │                                # shared reference data, and reports (reports/: contract, query, service,
 │                                # rules, URL helpers and the statement, roll-up, ledger and balance
-│                                # components; slice 6, read side)
+│                                # components; slice 6, read side), and opening balances
+│                                # (opening-balances/: contract, query, service, rules, actions, the
+│                                # line editor's arithmetic and components)
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution

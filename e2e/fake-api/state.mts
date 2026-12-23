@@ -351,6 +351,39 @@ export interface FakeJournalEntry {
   request: FakePostingRequest;
 }
 
+/** One line of an opening batch. Amounts and rates are decimal strings at storage scale. */
+export interface FakeOpeningLine {
+  /** Null is the head office. */
+  branchId: string | null;
+  accountId: string;
+  currency: string;
+  side: string;
+  amount: string;
+  exchangeRate: string;
+  functionalAmount: string;
+  subledgerItemCount: number | null;
+}
+
+/** An opening-balance batch (completion contract, section 4). `openingDate` is ISO here. */
+export interface FakeOpeningBatch {
+  id: string;
+  openingDate: string;
+  description: string | null;
+  status: string;
+  statusReason: string | null;
+  createdBy: string;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  postingRequestId: string | null;
+  reversedBy: string | null;
+  reversedAt: string | null;
+  reversalPostingRequestId: string | null;
+  rowVersion: number;
+  lines: FakeOpeningLine[];
+}
+
 /** A fiscal year (contract C.3). Dates are ISO `yyyy-MM-dd` here; the wire is `dd-MM-yyyy`. */
 export interface FakeFiscalYear {
   id: string;
@@ -538,6 +571,13 @@ export interface RunState {
   journalEntrySequence?: number;
   /** The run's posted entries (routes/journals.mts), seeded with the manual journals (ledger.mts). */
   journalEntries?: FakeJournalEntry[];
+  /** Which opening-balance batches the run starts with, and that its ledger is empty (opening
+   * balances come before any other journal). Absent: no batch, and the ordinary seeded ledger. */
+  openingSeed?: 'empty' | 'draft' | 'pending' | 'posted';
+  /** Someone saves the batch while its lines are first read, so its version moves once, mid-read. */
+  openingMovesOnLinesRead?: boolean;
+  /** The opening-balance batches (routes/opening-balances.mts), seeded on its first route call. */
+  openingBatches?: FakeOpeningBatch[];
 }
 
 const runs = new Map<string, RunState>();

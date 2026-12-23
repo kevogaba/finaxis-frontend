@@ -88,6 +88,20 @@ describe('JournalLineageCard', () => {
     );
   });
 
+  it.each([
+    ['/accounting/opening-balances/b1', 1],
+    [null, 0],
+  ])('names an opening batch as its source, linked to %s', (openingBatchHref, links) => {
+    renderWithProviders(
+      <JournalLineageCard
+        lineage={lineage({ sourceEntityType: 'OPENING_BALANCE_BATCH' })}
+        links={{ manualJournal: null, openingBatchHref, numbers: new Map() }}
+      />,
+    );
+    expect(screen.getByText('Opening balances')).toBeInTheDocument();
+    expect(screen.queryAllByRole('link', { name: 'Opening balances' })).toHaveLength(links);
+  });
+
   it('names a reversal source as Reversal of journal 1003', () => {
     renderWithProviders(
       <JournalLineageCard

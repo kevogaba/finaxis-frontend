@@ -56,7 +56,8 @@ export interface ReversalContext {
 const NOT_REVERSIBLE: Readonly<Record<string, string | undefined>> = {
   CLOSING:
     "A year-end closing journal can't be reversed. Reopen the year's final period and close it again.",
-  OPENING: "An opening journal can't be reversed on its own, only with its whole opening batch.",
+  OPENING:
+    "An opening journal can't be reversed on its own. Reverse the whole batch from Opening balances.",
 };
 
 /**
