@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   requireBranchPermission,
   requireContext,
@@ -6,6 +6,7 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
+import { countExport, csvCell } from '../csv.mts';
 import { problem, sendJson, UUID } from '../http.mts';
 import {
   businessDateIsoOf,
@@ -49,11 +50,32 @@ import { ensureManualJournalsSeeded } from './manual-journals.mts';
  * run's entry count at the read: an entry added since then whose line sits inside the window at or
  * before the cursor makes the cursor stale (`422 accounting.report_cursor_stale`, R19).
  *
- * Not modelled (the fake's limits): the rate limits (`accounting-report`, `tenant-export`),
+ * Not modelled (the fake's limits): the `accounting-report` rate limit,
  * `accounting.trial_balance_unbalanced` and `accounting.balance_sheet_unbalanced` (the fake ledger always
- * balances), the 4096-character cap's growth with write concurrency, and the export
- * (`accounting.report_export_too_large`).
+ * balances), and the 4096-character cap's growth with write concurrency.
  */
+
+const EXPORT_CODE = 'accounting_report.export';
+/** The CSV's columns, in the platform's order. */
+const EXPORT_COLUMNS = [
+  'account_id',
+  'account_code',
+  'account_name',
+  'account_class',
+  'opening_signed',
+  'debit_movement',
+  'credit_movement',
+  'closing_signed',
+  'closing_debit',
+  'closing_credit',
+  'account_currency_code',
+  'account_currency_opening_signed',
+  'account_currency_debit_movement',
+  'account_currency_credit_movement',
+  'account_currency_closing_signed',
+] as const;
+/** The text columns, which carry the spreadsheet formula guard; amounts don't. */
+const TEXT_COLUMNS: ReadonlySet<string> = new Set(['account_code', 'account_name']);
 
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
@@ -367,7 +389,7 @@ function subtreeOf(chart: readonly FakeGlAccount[], rootId: string): Set<string>
 
 /** A trial balance line and its closing figure (functional, units), for the totals. */
 interface TrialLine {
-  wire: Record<string, unknown>;
+  wire: Record<string, string>;
   closing: bigint;
 }
 
@@ -550,6 +572,43 @@ export const reportRoutes: readonly Route[] = [
           : wireUnits(-credits.reduce((total, line) => total + line.closing, ZERO_UNITS)),
       balanced: true,
     });
+  }),
+
+  // TrialBalanceExportController: the export code with its view, at the branch or tenant-wide, before any
+  // lookup; the file has no totals, window or branch, and always includes closing journals.
+  route('GET', '/api/v1/accounting/reports/trial-balance/export', (context) => {
+    const access = reportAccess(context);
+    const { query, state } = context;
+    const from = wireDateParam(query, 'from');
+    const to = wireDateParam(query, 'to');
+    const periodId = uuidParam(query, 'fiscal_period_id');
+    const branchId = uuidParam(query, 'branch_id');
+
+    if (branchId === null) requirePermission(access, EXPORT_CODE);
+    else requireBranchPermission(access, EXPORT_CODE, branchId);
+    const span = spanOf(state, { periodId, from, to });
+    requireBranchInOrganisation(access, branchId);
+    const lines = trialBalanceLines(state, branchId, span, false);
+    if (lines.length > (state.reportExportCap ?? 10_000)) {
+      throw problem(
+        400,
+        'accounting.report_export_too_large',
+        'Too many accounts for one export. Name a branch to export fewer.',
+      );
+    }
+    countExport(state);
+    const rows = lines.map(({ wire }) =>
+      EXPORT_COLUMNS.map((column) =>
+        TEXT_COLUMNS.has(column) ? csvCell(wire[column] ?? null) : wire[column],
+      ).join(','),
+    );
+    context.res.writeHead(200, {
+      'Content-Type': 'text/csv;charset=UTF-8',
+      'Content-Disposition': `attachment; filename="trial-balance-${wireOfIso(span.from)}-${wireOfIso(span.to)}.csv"`,
+      'Cache-Control': 'no-store',
+      'X-Request-Id': randomUUID(),
+    });
+    context.res.end(`${[EXPORT_COLUMNS.join(','), ...rows].join('\r\n')}\r\n`);
   }),
 
   route('GET', '/api/v1/accounting/reports/account-rollup', (context) => {

@@ -5,7 +5,8 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
-import { canTenantWide } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
+import { canAllAtBranch, canTenantWide } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
@@ -28,6 +29,7 @@ import { getFiscalPeriod } from '@/modules/accounting/fiscal/fiscal-service';
 import { completeWindow, windowProblem } from '@/modules/accounting/posted-journals/posted-query';
 import { ReportNotes } from '@/modules/accounting/reports/components/report-notes';
 import { ReportScopeLine } from '@/modules/accounting/reports/components/report-scope-line';
+import { TrialBalanceExport } from '@/modules/accounting/reports/components/trial-balance-export';
 import { TrialBalanceTable } from '@/modules/accounting/reports/components/trial-balance-table';
 import { loadReportContext } from '@/modules/accounting/reports/report-context';
 import { parsePeriodicReportQuery } from '@/modules/accounting/reports/report-query';
@@ -51,6 +53,7 @@ const FORBIDDEN_DESCRIPTION = 'Reports need the report view permission.';
 const EXCLUDE_CLOSING = 'exclude_closing_journals';
 const BEFORE_CLOSING_NOTE =
   'Year-end closing journals dated in this window are left out, so income and expense show their balances before the close. The other reports and the account ledgers include them, except the income statement.';
+const EXPORT_CODE = 'accounting_report.export';
 const NO_PERIOD_NAME = 'the chosen period';
 
 /** The span the report covers: one fiscal period, or an ISO window with both ends. */
@@ -70,7 +73,10 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
   const requested = parsePeriodicReportQuery(params);
   const excludeClosing = params.get(EXCLUDE_CLOSING) === 'true';
   const context = await loadReportContext();
-  const header = <PageHeader eyebrow={EYEBROW} title={TITLE} description={DESCRIPTION} />;
+  const headerWith = (actions?: ReactNode) => (
+    <PageHeader eyebrow={EYEBROW} title={TITLE} description={DESCRIPTION} actions={actions} />
+  );
+  const header = headerWith();
 
   if (context.kind === 'forbidden') {
     return (
@@ -144,9 +150,14 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
   const branchLabel = branch.branchId === null ? 'All branches' : (branchName ?? 'this branch');
 
   /** The page around a toolbar and a body: the header, the filters, the notes, then the body. */
-  const frame = (body: ReactNode, chips: readonly ToolbarChip[], resultLabel: string) => (
+  const frame = (
+    body: ReactNode,
+    chips: readonly ToolbarChip[],
+    resultLabel: string,
+    actions?: ReactNode,
+  ) => (
     <>
-      {header}
+      {headerWith(actions)}
       <ListNavigationProvider>
         <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
           <ListToolbar
@@ -252,6 +263,14 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
       branch_id: branch.branchId,
     });
   const accountCount = report.lines.length;
+  // The platform checks both codes for the branch the report names, or tenant-wide without one.
+  const mayExport = canAllAtBranch(context.holder, withViews([EXPORT_CODE]), branch.branchId);
+  const exportQuery = new URLSearchParams(
+    span.kind === 'period'
+      ? { fiscal_period_id: span.fiscalPeriodId }
+      : { from: span.from, to: span.to },
+  );
+  if (branch.branchId !== null) exportQuery.set('branch_id', branch.branchId);
 
   return frame(
     <>
@@ -282,5 +301,8 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
     </>,
     chips,
     `${accountCount} ${accountCount === 1 ? 'account' : 'accounts'} on this report`,
+    mayExport ? (
+      <TrialBalanceExport query={exportQuery.toString()} includesClosing={excludeClosing} />
+    ) : undefined,
   );
 }

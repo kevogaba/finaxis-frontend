@@ -251,6 +251,20 @@ describe('trial balance page', () => {
     );
   });
 
+  it('offers the export only to a holder of the export code, for the report on the page', async () => {
+    resolved(TENANT);
+    await show(`fiscal_period_id=${PERIOD_ID}`);
+    expect(screen.queryByRole('button', { name: 'Export CSV' })).toBeNull();
+  });
+
+  it('shows Export CSV to a tenant-wide holder', async () => {
+    resolved(['accounting_report.view', 'accounting_report.export']);
+    await show(`fiscal_period_id=${PERIOD_ID}&exclude_closing_journals=true`);
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toHaveAccessibleDescription(
+      'The file includes the closing journals.',
+    );
+  });
+
   it('drops any other value of the closing journals filter from the URL', async () => {
     resolved(TENANT);
     expect(await redirectTo(`fiscal_period_id=${PERIOD_ID}&exclude_closing_journals=yes`)).toBe(

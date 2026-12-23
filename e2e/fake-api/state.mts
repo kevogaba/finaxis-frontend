@@ -236,6 +236,7 @@ export interface FakeGlAccount {
   controlSubledgerKind: string | null;
   currencyCode: string;
   designation: string | null;
+  balanceWatch: string | null;
   isMonetary: boolean;
   statusReason: string | null;
   rowVersion: number;
@@ -496,6 +497,20 @@ export interface FakeExchangeRate {
   rowVersion: number;
 }
 
+/** A balance-watch threshold (routes/balance-watch-thresholds.mts); the amount has six decimals. */
+export interface FakeBalanceWatchThreshold {
+  id: string;
+  watchKind: 'SUSPENSE' | 'CLEARING';
+  amount: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
 /** One balance a revaluation run looked at, at storage scale. */
 export interface FakeRevaluationLine {
   accountId: string;
@@ -587,8 +602,10 @@ export interface RunState {
   idempotency: Map<string, { fingerprint: string; status: number; body: unknown }>;
   /** The audit export's row cap (the platform's is 10,000); a scenario lowers it. */
   auditExportCap?: number;
-  /** When each audit export ran, for the platform's `tenant-export` limit of 5 a minute. */
-  auditExportTimes?: number[];
+  /** The trial balance export's account cap (the platform's is 10,000); a scenario lowers it. */
+  reportExportCap?: number;
+  /** When each export ran, for the platform's `tenant-export` limit of 5 a minute. */
+  exportTimes?: number[];
   /** Mutations that fail with a lock timeout before one succeeds. */
   lockTimeoutsRemaining: number;
   /** Stored tenant settings only; an unset catalogue key shows its default, and `base_currency`
@@ -604,6 +621,10 @@ export interface RunState {
   exchangeRateTolerances?: FakeExchangeRateTolerance[];
   /** The reference exchange rates (routes/exchange-rates.mts), seeded by the rates scenarios only. */
   exchangeRates?: FakeExchangeRate[];
+  /** The balance-watch thresholds; none is seeded outside the balance-watch scenarios. */
+  balanceWatchThresholds?: FakeBalanceWatchThreshold[];
+  /** The account the balance-watch scenarios seed as watched for suspense, by code. */
+  watchedAccountCode?: string;
   /** The FX revaluation runs, oldest first; none is seeded. */
   revaluationRuns?: FakeRevaluationRun[];
   /** Seeds an account that holds FX_REVALUATION (routes/gl-accounts.mts). */

@@ -14,6 +14,7 @@ import {
   ACCOUNT_CLASSES,
   ACCOUNT_USAGES,
   CONTROL_SUBLEDGER_KINDS,
+  BALANCE_WATCH_KINDS,
   DESIGNATIONS,
   GL_ACCOUNT_STATUSES,
   labelFor,
@@ -81,6 +82,10 @@ export function AccountRecord({ account, ancestry }: AccountRecordProps) {
     {
       label: 'Designation',
       value: account.designation ? labelFor(DESIGNATIONS, account.designation) : '—',
+    },
+    {
+      label: 'Balance watch',
+      value: account.balanceWatch ? labelFor(BALANCE_WATCH_KINDS, account.balanceWatch) : '—',
     },
     { label: 'Monetary', value: yesNo(account.isMonetary) },
     { label: 'Account ID', value: <CopyIdButton value={account.id} label="Account ID" /> },

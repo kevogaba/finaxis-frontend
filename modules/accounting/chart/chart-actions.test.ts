@@ -73,6 +73,7 @@ const WIRE_ACCOUNT = {
   control_subledger_kind: null,
   currency_code: 'KES',
   designation: null,
+  balance_watch: null,
   is_monetary: true,
   status_reason: null,
   row_version: 0,
@@ -97,6 +98,7 @@ const CREATE_FIELDS = {
   controlSubledgerKind: '',
   currencyCode: '',
   designation: '',
+  balanceWatch: '',
 };
 
 describe('chart actions', () => {
@@ -161,6 +163,7 @@ describe('chart actions', () => {
           is_control_account: false,
           control_subledger_kind: null,
           designation: null,
+          balance_watch: null,
         },
         KEY,
       );
@@ -177,6 +180,7 @@ describe('chart actions', () => {
             parentAccountId: PARENT,
             currencyCode: 'USD',
             designation: 'FX_ROUNDING',
+            balanceWatch: 'CLEARING',
             isMonetary: 'false',
             manualPostingAllowed: 'on',
           }),
@@ -187,6 +191,7 @@ describe('chart actions', () => {
         parent_account_id: PARENT,
         currency_code: 'USD',
         designation: 'FX_ROUNDING',
+        balance_watch: 'CLEARING',
         is_monetary: false,
         manual_posting_allowed: true,
       });

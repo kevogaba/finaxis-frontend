@@ -8,6 +8,7 @@ import type {
   FakeBranchAssignment,
   FakeBusinessDateEvent,
   FakeAuthorityLimit,
+  FakeBalanceWatchThreshold,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeMembership,
@@ -3867,6 +3868,54 @@ function fxRevaluationActingAs(
   };
 }
 
+/** Completion slice 6: account `1000-1.2` is watched for suspense, with one threshold of each
+ * decided kind and a clearing one the approver proposed that waits for approval. */
+function balanceWatchActingAs(codes: readonly string[]): () => RunState {
+  return () => {
+    const state = withBaselineGrants(accountingActingAs('allRoles')(), [
+      ...codes,
+      'settings.view',
+      'user.view',
+      'branch.view',
+      'business_date.view',
+    ]);
+    state.watchedAccountCode = '1000-1.2';
+    const accountant = RATE_MEMBERS.accountant.user;
+    const approver = RATE_MEMBERS.approver.user;
+    const caller = RATE_MEMBERS.allRoles.user;
+    const seeds: Partial<FakeBalanceWatchThreshold>[] = [
+      { amount: '2500.000000', status: 'SUPERSEDED', decidedBy: approver },
+      { amount: '5000.000000', status: 'APPROVED', decidedBy: approver },
+      {
+        amount: '1.000000',
+        status: 'REJECTED',
+        decidedBy: approver,
+        decisionReason: 'Too low to be useful.',
+      },
+      { watchKind: 'CLEARING', amount: '10000.000000', proposedBy: approver },
+      { amount: '7500.500000', proposedBy: caller },
+    ];
+    state.balanceWatchThresholds = seeds.map((seed, index) => ({
+      id: balanceWatchThresholdSeedId(index + 1),
+      watchKind: 'SUSPENSE',
+      amount: '0.000000',
+      status: 'PENDING',
+      proposedBy: accountant,
+      proposedAt: `2026-09-0${index + 1}T07:00:00Z`,
+      decidedBy: null,
+      decidedAt: seed.decidedBy ? `2026-09-0${index + 1}T09:30:00Z` : null,
+      decisionReason: null,
+      rowVersion: seed.decidedBy ? 1 : 0,
+      ...seed,
+    }));
+    return state;
+  };
+}
+
+/** The balance-watch scenarios' thresholds, oldest first, from 1. */
+export const balanceWatchThresholdSeedId = (position: number) =>
+  `0b5e0000-0000-4000-8000-${String(position).padStart(12, '0')}`;
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4519,6 +4568,13 @@ const BUILDERS = {
     ['fx_revaluation.view', 'fx_revaluation.run'],
     { account: false },
   ),
+  'balance-watch-as-approver': balanceWatchActingAs([
+    'balance_watch_threshold.propose',
+    'balance_watch_threshold.approve',
+  ]),
+  'balance-watch-as-reader': balanceWatchActingAs([]),
+  'accounting-as-report-exporter': () =>
+    withBaselineGrants(accountingActingAs('controller')(), ['accounting_report.export']),
   'exchange-rates-empty': exchangeRatesActingAs(
     'accountant',
     ['exchange_rate.view', 'exchange_rate.propose'],

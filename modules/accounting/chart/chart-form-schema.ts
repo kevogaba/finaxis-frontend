@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  BALANCE_WATCH_KINDS,
   ACCOUNT_CLASSES,
   ACCOUNT_USAGES,
   CONTROL_SUBLEDGER_KINDS,
@@ -65,6 +66,7 @@ export const accountFormSchema = z.object({
     .pipe(z.string().refine((value) => value === '' || /^[A-Z]{3}$/.test(value), CURRENCY_MESSAGE))
     .optional(),
   designation: optionalFrom(DESIGNATIONS, 'Choose a designation.').optional(),
+  balanceWatch: optionalFrom(BALANCE_WATCH_KINDS, 'Choose what to watch.').optional(),
   isMonetary: flag,
 });
 
@@ -83,6 +85,7 @@ export const accountEditFormSchema = accountFormSchema.extend({
   usage: keptCode.min(1, 'Choose a usage.'),
   controlSubledgerKind: keptCode.optional(),
   designation: keptCode.optional(),
+  balanceWatch: keptCode.optional(),
 });
 
 /**

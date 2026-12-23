@@ -300,3 +300,8 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   `FX_REVALUATION` account, a closed period or one that hasn't ended. Ask: the first refusal on the preview.
 - **AG-50: a run's lines don't name their accounts.** `account_code` is always null there, though the preview sets
   it, so the record joins the chart and shows a short id without `gl_account.view`. Ask: set it on runs too.
+- **AG-51: nothing lists the accounts over their balance-watch threshold.** Only the scheduled sweep measures it, as
+  counts in metrics. The chart has no `balance_watch` filter either. Ask: a paged read of watched accounts with
+  their balance and threshold.
+- **AG-52: the trial balance export can't leave closing journals out,** though the report can. Ask:
+  `exclude_closing_journals` on the export.

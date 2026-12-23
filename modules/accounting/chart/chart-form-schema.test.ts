@@ -13,6 +13,7 @@ const draft = {
   controlSubledgerKind: '',
   currencyCode: '',
   designation: '',
+  balanceWatch: '',
   isMonetary: 'true',
 };
 
@@ -96,6 +97,7 @@ describe('reference codes the table does not list', () => {
     accountClass: 'NEW_CLASS',
     usage: 'SUSPENSE_LEDGER',
     designation: 'NEW_DESIGNATION',
+    balanceWatch: 'NEW_WATCH',
     controlSubledgerKind: 'NEW_KIND',
   };
 

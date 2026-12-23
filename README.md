@@ -306,8 +306,9 @@ modules/
 │                                # components; slice 6, read side), opening balances
 │                                # (opening-balances/: contract, query, service, rules, actions, the
 │                                # line editor's arithmetic and components), the reference exchange
-│                                # rates and their tolerances (exchange-rates/) and the period-end FX
-│                                # revaluation (fx-revaluations/)
+│                                # rates and their tolerances (exchange-rates/), the period-end FX
+│                                # revaluation (fx-revaluations/), and the balance-watch thresholds
+│                                # (balance-watch/)
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution

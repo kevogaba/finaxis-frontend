@@ -424,3 +424,37 @@ A run posts one `REVALUATION` journal for each branch with an adjustment, dated 
 adjusted account gets a line with a zero amount in its own currency. A repeat always records a new run and posts
 only the difference. Closing the period, or approving a close request, answers 409
 `fx_revaluation_closing_rate_missing` or `fx_revaluation_not_current`.
+
+## 8. Trial balance export and balance watch
+
+### 8.1 Export
+
+`GET /reports/trial-balance/export` takes the trial balance's own window and `branch_id`, but not
+`exclude_closing_journals`: closing journals are always in the file. It needs `accounting_report.export` and its
+view, at the branch when one is named. The answer is a whole CSV file (not streamed), named
+`trial-balance-<from>-<to>.csv`, with one row per account and no totals, window or branch.
+
+Refusals: 400 `report_export_too_large` (more than 10,000 accounts), 429 `rate_limit_exceeded` (five a minute,
+shared with the audit export) with `Retry-After`, and the report's own window refusals.
+
+### 8.2 The tag
+
+`balance_watch` on an account is `SUSPENSE`, `CLEARING` or null. Only a postable asset or liability that is not a
+control account takes it, and never one designated `INTER_BRANCH`. On `PATCH`, null clears it and an absent field
+keeps it. An active account may change it at once, with no second person. Refused shape: 422
+`gl_account_balance_watch_invalid`.
+
+### 8.3 Thresholds
+
+`/balance-watch-thresholds`: list (`status`, `page`, `size`; newest proposal first), read, propose, `approve`,
+`reject`, `withdraw`. Reads use `gl_account.view`; the rest `balance_watch_threshold.propose` or `.approve`.
+
+- **Response:** `id`, `watch_kind`, `threshold_amount` (functional currency, not named), `status` (`PENDING`,
+  `APPROVED`, `REJECTED`, `WITHDRAWN`, `SUPERSEDED`), `proposed_by`, `proposed_at`, `decided_by`, `decided_at`,
+  `decision_reason`, `row_version`.
+- **Propose:** `watch_kind` and `threshold_amount` (`^\d{1,17}(\.\d{1,6})?$`; zero is allowed).
+- One pending and one approved threshold for each kind. Approving supersedes the approved one. Nothing retires it.
+- An account is over when its balance across all branches, on either side, is strictly greater.
+
+Codes (`balance_watch_threshold_…`): 404 `not_found`; 409 `pending`, `not_pending`; 422 `invalid`,
+`reason_required`, `reason_too_long`; 403 `self_approval`, `not_the_proposer`.
