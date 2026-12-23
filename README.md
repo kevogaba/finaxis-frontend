@@ -681,10 +681,27 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   versions, newest first, filtered by status; a version's record shows its facts and who proposed,
   submitted and approved it, the changes from the version before it (the platform's diff, or every
   parameter as new for a first version) and its parameters by key (`/api/v1/platform/regulatory-packs`,
-  platform #513, ADR 0060 W1, W2). `regulatory_pack.view`, platform organisation only, reads everything;
-  there is no write here (the lifecycle comes next). A parameter's value is shown by its type from the
-  stored JSON, never through a number. Known limit: the fake's version fixtures are fixed, so the
-  diffs and the pending and withdrawn versions here are the fake's, not the platform's.
+  platform #513, ADR 0060 W1, W2). `regulatory_pack.view`, platform organisation only, reads everything.
+  A pack with no version in preparation offers "Propose a version" (`regulatory_pack.propose`, with
+  `regulatory_pack.view`), which opens `.../versions/new`, prefilled from the latest APPROVED version's
+  parameters. A version in preparation is amended on `.../versions/{id}/edit` (a draft, by its author,
+  parameters only). A draft's author submits, withdraws or edits it; a pending version's checker
+  (`regulatory_pack.approve`, with the view) approves it (which replaces the open approved version),
+  returns it to its author or rejects it, each with a reason of up to 500 characters. The author and
+  the submitter of a pending version see why they cannot decide it. The form sends an untouched row
+  exactly as it was read (its value and its citation, untrimmed), and values are encoded per type (an
+  INTEGER is the only JSON number; money, decimals and percentages are strings; a yes-or-no is a JSON
+  boolean). An ENUM is either "One of a set" (a string) or "Several of a set" (an array, even with one
+  member or none); a stored type this form does not know is kept as stored and shown read-only. Keys
+  and citations are counted in UTF-16 units (the request DTO's length), a summary and a reason in code
+  points (the service's), so no value passes through `Number`. The platform's refusals
+  are named on the field they concern (the start date, the summary) or in the form alert with their
+  request reference, with one alert each. The fake serves the seven writes against each run's own versions
+  (`e2e/fake-api/routes/regulatory-packs.mts`), in the platform's check order. Known limit: the fake's
+  version fixtures are fixed, so the diffs and the withdrawn versions here are the fake's, not the
+  platform's, and its parameter checks are an approximation of the catalogue (the platform's catalogue
+  holds the key and value rules); it requires the four keys every licence class carries in a set, and
+  it stamps every write with one fixed instant rather than the wall clock.
 - Configuration changes (`/admin/configuration-changes`, `modules/administration/configuration-changes/`)
   lists who changed which configuration value, when, and from what to what, newest first
   (`GET /api/v1/tenant/configuration-changes`, platform #504, `config_change.view`, tenant-wide).

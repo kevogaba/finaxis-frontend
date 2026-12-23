@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
@@ -18,6 +21,7 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import { PageHeader } from '@/components/shell/page-header';
+import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
@@ -31,6 +35,7 @@ import { PACK_VERSION_STATUSES } from '@/modules/platform-administration/regulat
 import {
   PACK_STATUS_LABELS,
   PACK_VERSION_STATUS_LABELS,
+  proposeOffer,
 } from '@/modules/platform-administration/regulatory/pack-rules';
 import {
   isPackId,
@@ -74,9 +79,10 @@ export default async function RegulatoryPackPage({
 
   const urlParams = toSearchParams(await searchParams);
   const query = parsePackVersionListQuery(urlParams);
-  const [pack, versions] = await Promise.all([
+  const [pack, versions, newest] = await Promise.all([
     load(getRegulatoryPack(packId)),
     load(listPackVersions(packId, query)),
+    load(listPackVersions(packId, { page: 0, size: 1 })),
   ]);
 
   if (!pack.ok) {
@@ -135,6 +141,18 @@ export default async function RegulatoryPackPage({
     },
   ];
   const total = versions.value.page.totalItems;
+  // The newest version is the open one when a version is in preparation (one at a time, the highest number).
+  const newestItem = newest.ok ? (newest.value.items[0] ?? null) : null;
+  const open =
+    newestItem !== null &&
+    (newestItem.status === 'DRAFT' || newestItem.status === 'PENDING_APPROVAL')
+      ? { id: newestItem.id, versionNumber: newestItem.versionNumber, status: newestItem.status }
+      : null;
+  const propose = proposeOffer({
+    packStatus: pack.value.status,
+    canPropose: canAllTenantWide(holder, withViews(['regulatory_pack.propose'])),
+    openVersion: open,
+  });
 
   return (
     <>
@@ -160,6 +178,22 @@ export default async function RegulatoryPackPage({
           />
         </SectionCard>
         <SectionCard title="Versions">
+          <Box sx={{ display: 'grid', gap: 2, justifyItems: 'start', px: 4.5, pt: 2 }}>
+            {propose.enabled ? (
+              <Button
+                component={NextLink}
+                href={`${path}/versions/new`}
+                variant="contained"
+                size="small"
+              >
+                Propose a version
+              </Button>
+            ) : (
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {propose.reason}
+              </Typography>
+            )}
+          </Box>
           <ListNavigationProvider>
             <Box sx={{ overflow: 'hidden', position: 'relative' }}>
               <ListToolbar

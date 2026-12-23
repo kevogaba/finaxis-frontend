@@ -999,6 +999,31 @@ function regulatoryPacksScenario(codes: readonly string[]): RunState {
   };
 }
 
+/**
+ * The checker's run: the operator holds view and approve but not propose, and the pending version is
+ * another person's, so the operator may decide it. The author is named by a user row.
+ */
+function regulatoryPackCheckerScenario(): RunState {
+  const state = regulatoryPacksScenario(['regulatory_pack.view', 'regulatory_pack.approve']);
+  const other = TENANT_SCENARIO_IDS.otherOperator;
+  return {
+    ...state,
+    users: [
+      ...state.users,
+      {
+        id: other,
+        username: 'otieno.wafula',
+        email: 'otieno.wafula@platform.example',
+        displayName: 'Otieno Wafula',
+        status: 'ACTIVE',
+        keycloakSubject: 'otieno-wafula',
+      },
+    ],
+    // The pending version's author is another person (routes/regulatory-packs.mts applies it).
+    regulatoryPackPendingAuthor: other,
+  };
+}
+
 function businessCalendarScenario(): RunState {
   const state = greenfieldTenant();
   return {
@@ -3975,6 +4000,14 @@ const BUILDERS = {
   // holds the view; the other holds no pack code, so the gate refuses it.
   'regulatory-packs': () => regulatoryPacksScenario(['regulatory_pack.view']),
   'regulatory-packs-denied': () => regulatoryPacksScenario([]),
+  // The author's run: the operator proposes, amends, submits, withdraws and approves (not their own).
+  'regulatory-pack-author': () =>
+    regulatoryPacksScenario([
+      'regulatory_pack.view',
+      'regulatory_pack.propose',
+      'regulatory_pack.approve',
+    ]),
+  'regulatory-pack-checker': () => regulatoryPackCheckerScenario(),
   // A tenant caller who holds the view: the platform's own context check is what refuses it.
   'regulatory-packs-tenant': () => {
     const state = greenfieldTenant();

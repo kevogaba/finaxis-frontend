@@ -1,13 +1,24 @@
-import { requireAuthority, requireContext, requirePlatformContext } from '../access.mts';
-import { pageOf, problem, sendJson } from '../http.mts';
+import { randomUUID } from 'node:crypto';
+import {
+  requireAuthority,
+  requireContext,
+  requirePermission,
+  requirePlatformContext,
+} from '../access.mts';
+import type { AccessContext } from '../access.mts';
+import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '../http.mts';
+import { sendIdempotentWith } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import { UUID_PATTERN, wireDate } from './business-calendar.mts';
+import type { RunState } from '../state.mts';
+import { FAKE_TODAY } from './market-holidays.mts';
+import { isRealDate, UUID_PATTERN, wireDate } from './business-calendar.mts';
 
 /**
  * The platform's regulatory packs and their versions, read only (platform #513, ADR 0060 W1, W2;
- * `docs/api/foundation-api.md`, "Regulatory Packs (Platform, #513)"). The writes come with the
- * lifecycle; the fake answers only the reads here.
+ * `docs/api/foundation-api.md`, "Regulatory Packs (Platform, #513)"). The seven acts on a version
+ * (propose, amend, submit, withdraw, return, reject, approve) are here too, against the run's own
+ * versions (`versionStore`).
  *
  * The order of checks mirrors the platform's controller and service:
  *
@@ -270,7 +281,19 @@ export const REGULATORY_PACK_VERSIONS: readonly FakePackVersion[] = [
     'APPROVED',
     '2027-01-01',
     null,
-    [MONEY('1750000', 'TZS', 'GN 675 of 2019, reg 11(1)(b) (as amended)'), WEEKEND('ADR 0060 Q16')],
+    [
+      LANGUAGES(['en', 'sw']),
+      DEFAULT_LANGUAGE('en'),
+      CURRENCY('TZS', 'GN 675 of 2019'),
+      {
+        key: 'market_timezone',
+        valueType: 'TIMEZONE',
+        value: 'Africa/Dar_es_Salaam',
+        citation: 'GN 675 of 2019',
+      },
+      MONEY('1750000', 'TZS', 'GN 675 of 2019, reg 11(1)(b) (as amended)'),
+      WEEKEND('ADR 0060 Q16'),
+    ],
   ),
   version(
     '18100000-0000-4000-8000-000000000203',
@@ -398,8 +421,28 @@ function wireDetail(item: FakePackVersion) {
   };
 }
 
-const versionsOf = (packId: string) =>
-  REGULATORY_PACK_VERSIONS.filter((item) => item.packId === packId);
+/**
+ * The run's versions: the fixtures, copied on first use so a write changes only its own run. A
+ * scenario that needs other versions sets `regulatoryPackVersions` itself.
+ */
+function versionStore(state: RunState): FakePackVersion[] {
+  if (state.regulatoryPackVersions === undefined) {
+    state.regulatoryPackVersions = REGULATORY_PACK_VERSIONS.map((item) => structuredClone(item));
+    const author = state.regulatoryPackPendingAuthor;
+    if (author !== undefined) {
+      for (const item of state.regulatoryPackVersions) {
+        if (item.id === PENDING_VERSION_ID) {
+          item.proposedBy = author;
+          item.submittedBy = author;
+        }
+      }
+    }
+  }
+  return state.regulatoryPackVersions;
+}
+
+const versionsOf = (state: RunState, packId: string) =>
+  versionStore(state).filter((item) => item.packId === packId);
 
 /** Newest version number first: the platform's order for a pack's versions. */
 const newestFirst = (a: FakePackVersion, b: FakePackVersion) => b.versionNumber - a.versionNumber;
@@ -411,8 +454,8 @@ function findPack(packId: string): FakeRegulatoryPack {
   return pack;
 }
 
-function findVersion(packId: string, versionId: string): FakePackVersion {
-  const item = REGULATORY_PACK_VERSIONS.find(
+function findVersion(state: RunState, packId: string, versionId: string): FakePackVersion {
+  const item = versionStore(state).find(
     (candidate) => candidate.id === versionId && candidate.packId === packId,
   );
   if (item === undefined) {
@@ -422,8 +465,8 @@ function findVersion(packId: string, versionId: string): FakePackVersion {
 }
 
 /** The predecessor: the APPROVED or SUPERSEDED version with the latest start strictly before this one's. */
-function predecessorOf(item: FakePackVersion): FakePackVersion | null {
-  const earlier = versionsOf(item.packId)
+function predecessorOf(state: RunState, item: FakePackVersion): FakePackVersion | null {
+  const earlier = versionsOf(state, item.packId)
     .filter(
       (candidate) =>
         (candidate.status === 'APPROVED' || candidate.status === 'SUPERSEDED') &&
@@ -535,7 +578,7 @@ function listVersions(context: RouteContext): void {
     throw invalidParameter('status');
   requirePaging(query);
   findPack(packId);
-  const versions = versionsOf(packId)
+  const versions = versionsOf(context.state, packId)
     .filter((item) => !status || item.status === status)
     .sort(newestFirst);
   sendJson(context.res, 200, pageOf(versions.map(wireVersion), query));
@@ -548,7 +591,7 @@ function getVersion(context: RouteContext): void {
   requireAuthority(access, VIEW_CODES);
   requirePlatformContext(access);
   findPack(packId);
-  sendJson(context.res, 200, wireDetail(findVersion(packId, versionId)));
+  sendJson(context.res, 200, wireDetail(findVersion(context.state, packId, versionId)));
 }
 
 function diffVersion(context: RouteContext): void {
@@ -560,10 +603,10 @@ function diffVersion(context: RouteContext): void {
   requireAuthority(access, VIEW_CODES);
   requirePlatformContext(access);
   findPack(packId);
-  const item = findVersion(packId, versionId);
+  const item = findVersion(context.state, packId, versionId);
   let baseline: FakePackVersion | null;
   if (against === null) {
-    baseline = predecessorOf(item);
+    baseline = predecessorOf(context.state, item);
   } else {
     if (against === versionId) {
       sendJson(context.res, 200, {
@@ -573,12 +616,454 @@ function diffVersion(context: RouteContext): void {
       });
       return;
     }
-    baseline = findVersion(packId, against);
+    baseline = findVersion(context.state, packId, against);
   }
   sendJson(context.res, 200, {
     version_id: versionId,
     against_version_id: baseline?.id ?? null,
     differences: differencesOf(item, baseline),
+  });
+}
+
+/** The catalogue's keys and the type each takes, as the fixtures write them (the platform's catalogue). */
+const CATALOGUE: ReadonlyMap<string, string> = new Map([
+  ...REGULATORY_PACK_VERSIONS.flatMap((item) =>
+    item.parameters.map((parameter) => [parameter.key, parameter.valueType] as const),
+  ),
+  // No fixture version holds it, but the platform's catalogue does (a TIMEZONE every class requires).
+  ['market_timezone', 'TIMEZONE'] as const,
+]);
+
+/** KE-SASRA-NWDT v3, the pending version the checker decides (V64's fixture). */
+const PENDING_VERSION_ID = '18100000-0000-4000-8000-000000000403';
+const PROPOSE_CODE = 'regulatory_pack.propose';
+const APPROVE_CODE = 'regulatory_pack.approve';
+/** The digest a submission records; the fixtures' content is the one the fake approves. */
+const SUBMITTED_DIGEST = DIGEST;
+const MAX_PARAMETERS = 100;
+const MAX_REASON = 500;
+/** The fixed instant the fake stamps on a write, so a run's rows are the same on every replay. */
+const FAKE_INSTANT = `${FAKE_TODAY}T09:00:00.000Z`;
+const MAX_SUMMARY = 2000;
+const WIRE_DATE_PATTERN = /^(\d{2})-(\d{2})-(\d{4})$/;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A `dd-MM-yyyy` date read as ISO, refused (400) when it is not a real day. */
+function dateOf(wire: string): string {
+  const match = WIRE_DATE_PATTERN.exec(wire);
+  if (match === null || !isRealDate(Number(match[3]), Number(match[2]), Number(match[1]))) {
+    throw problem(400, 'validation_failed', 'effective_from must be a real dd-MM-yyyy date.');
+  }
+  return `${match[3]}-${match[2]}-${match[1]}`;
+}
+
+/** The body's parameters, shape-checked (400) before the service's catalogue checks (422). */
+function wireParametersOf(value: unknown): FakePackParameter[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_PARAMETERS) {
+    throw problem(400, 'validation_failed', 'parameters must hold 1 to 100 entries.');
+  }
+  return value.map((entry) => {
+    if (
+      !isRecord(entry) ||
+      typeof entry.parameter_key !== 'string' ||
+      entry.parameter_key.trim() === '' ||
+      typeof entry.value_type !== 'string' ||
+      entry.value === undefined ||
+      typeof entry.source_citation !== 'string' ||
+      entry.source_citation.trim() === ''
+    ) {
+      throw problem(400, 'validation_failed', 'A parameter is missing a field.');
+    }
+    return {
+      key: entry.parameter_key,
+      valueType: entry.value_type,
+      value: entry.value,
+      citation: entry.source_citation,
+    };
+  });
+}
+
+/** Whether a stored value fits its type, approximating the platform's value rules. */
+function valueFits(valueType: string, value: unknown): boolean {
+  switch (valueType) {
+    case 'BOOLEAN':
+      return typeof value === 'boolean';
+    case 'INTEGER':
+      return typeof value === 'number' && Number.isInteger(value);
+    case 'DECIMAL':
+    case 'PERCENT':
+      return typeof value === 'string' && /^-?\d{1,20}(\.\d+)?$/.test(value);
+    case 'MONEY':
+      return (
+        isRecord(value) &&
+        Object.keys(value).length === 2 &&
+        typeof value.amount === 'string' &&
+        /^\d+(\.\d+)?$/.test(value.amount) &&
+        typeof value.currency === 'string' &&
+        /^[A-Z]{3}$/.test(value.currency)
+      );
+    case 'MONTH_DAY':
+      return typeof value === 'string' && /^\d{2}-\d{2}$/.test(value);
+    case 'LANGUAGE':
+      return typeof value === 'string' && /^[a-z]{2}$/.test(value);
+    case 'LANGUAGE_LIST':
+      return (
+        Array.isArray(value) &&
+        value.length > 0 &&
+        value.every((code) => typeof code === 'string' && /^[a-z]{2}$/.test(code))
+      );
+    case 'CURRENCY':
+      return typeof value === 'string' && /^[A-Z]{3}$/.test(value);
+    case 'TIMEZONE':
+      return typeof value === 'string' && value !== '';
+    case 'ENUM':
+      return (
+        typeof value === 'string' ||
+        (Array.isArray(value) && value.every((member) => typeof member === 'string'))
+      );
+    default:
+      return false;
+  }
+}
+
+/** The keys every licence class must carry (the platform's `EVERY_CLASS` entries). */
+const REQUIRED_KEYS: readonly string[] = [
+  'supported_languages',
+  'default_language',
+  'market_currency',
+  'market_timezone',
+];
+
+/**
+ * The service's catalogue check, parameter by parameter: an unknown key, a type the catalogue does not
+ * give that key, then a value that does not fit its type; then every required key must be present.
+ */
+function checkedParameters(parameters: readonly FakePackParameter[]): FakePackParameter[] {
+  parameters.forEach((parameter) => {
+    const expected = CATALOGUE.get(parameter.key);
+    if (expected === undefined) {
+      throw problem(
+        422,
+        'regulatory.parameter_key_unknown',
+        'A parameter key is not in the catalogue.',
+      );
+    }
+    if (expected !== parameter.valueType) {
+      throw problem(
+        422,
+        'regulatory.parameter_value_type_mismatch',
+        'A parameter is stored with a type other than the catalogue gives its key.',
+      );
+    }
+    if (!valueFits(expected, parameter.value)) {
+      throw problem(
+        422,
+        'regulatory.parameter_value_invalid',
+        'A parameter value is malformed for its type.',
+      );
+    }
+  });
+  const present = new Set(parameters.map((parameter) => parameter.key));
+  if (REQUIRED_KEYS.some((key) => !present.has(key))) {
+    throw problem(
+      422,
+      'regulatory.parameter_required_missing',
+      'A parameter every licence class requires is missing.',
+    );
+  }
+  return [...parameters];
+}
+
+/** A reason of 1 to 500 code points that is not only whitespace (422 otherwise). */
+function reasonOf(raw: unknown): string {
+  const reason = isRecord(raw) ? raw.reason : undefined;
+  if (typeof reason !== 'string' || reason.trim() === '') {
+    throw problem(422, 'regulatory.pack_version_reason_required', 'A reason is required.');
+  }
+  if (Array.from(reason).length > MAX_REASON) {
+    throw problem(422, 'regulatory.pack_version_reason_too_long', 'The reason is too long.');
+  }
+  return reason;
+}
+
+/** The request body of a write that takes an optional body; a missing body is `{}`. */
+function bodyOf(raw: unknown, keys: readonly string[]): Record<string, unknown> {
+  return raw === null || raw === undefined ? {} : objectBody(raw, keys);
+}
+
+/** The gate of a write: the caller's context, the named permission, then the platform context. */
+function writeAccess(context: RouteContext, code: string): AccessContext {
+  const access = requireContext(context);
+  requirePermission(access, code);
+  requirePlatformContext(access);
+  return access;
+}
+
+/** The pack, which the writes check after their own version lookups where the platform does. */
+function activePack(packId: string): FakeRegulatoryPack {
+  const pack = findPack(packId);
+  if (pack.status !== 'ACTIVE') {
+    throw problem(409, 'regulatory.pack_retired', 'The regulatory pack is retired.');
+  }
+  return pack;
+}
+
+/** A version the act is legal on: its id (404, of this pack) and its status (409). */
+function versionIn(state: RunState, packId: string, versionId: string, status: FakeVersionStatus) {
+  const item = findVersion(state, packId, versionId);
+  if (item.status !== status) {
+    throw problem(
+      409,
+      'regulatory.pack_version_transition_not_allowed',
+      'The act does not apply to this status.',
+    );
+  }
+  return item;
+}
+
+/** A checker is never the author or the submitter of the version (403). */
+function requireChecker(access: AccessContext, item: FakePackVersion): void {
+  if (item.proposedBy === access.claims.userId) {
+    throw problem(
+      403,
+      'regulatory.pack_version_checker_is_author',
+      'The author cannot decide this version.',
+    );
+  }
+  if (item.submittedBy === access.claims.userId) {
+    throw problem(
+      403,
+      'regulatory.pack_version_checker_is_submitter',
+      'The submitter cannot decide this version.',
+    );
+  }
+}
+
+/** Only the author may amend, submit or withdraw (403). */
+function requireAuthor(access: AccessContext, item: FakePackVersion): void {
+  if (item.proposedBy !== access.claims.userId) {
+    throw problem(
+      403,
+      'regulatory.pack_version_not_author',
+      'Only the author can change this version.',
+    );
+  }
+}
+
+/** The start must fall after today (the fake pins today; see market-holidays.mts). */
+function requireFuture(iso: string): void {
+  if (iso <= FAKE_TODAY) {
+    throw problem(
+      422,
+      'regulatory.pack_version_effective_from_not_future',
+      'The start must be after today.',
+    );
+  }
+}
+
+/** The latest APPROVED version of the pack, the one an approval supersedes. */
+function approvedOf(state: RunState, packId: string): FakePackVersion | undefined {
+  return versionsOf(state, packId)
+    .filter((item) => item.status === 'APPROVED')
+    .sort((a, b) =>
+      a.effectiveFrom < b.effectiveFrom ? 1 : a.effectiveFrom > b.effectiveFrom ? -1 : 0,
+    )[0];
+}
+
+function requireAfterApproved(state: RunState, packId: string, iso: string): void {
+  const predecessor = approvedOf(state, packId);
+  if (predecessor !== undefined && predecessor.effectiveFrom >= iso) {
+    throw problem(
+      422,
+      'regulatory.pack_version_starts_before_predecessor',
+      'The start must follow the version it replaces.',
+    );
+  }
+}
+
+/** The day before an ISO date. */
+function dayBefore(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+/** `POST .../versions`: the service's order is the pack, no open version, the catalogue, the dates. */
+async function proposeVersion(context: RouteContext): Promise<void> {
+  const packId = idOf(context, 'pack_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['effective_from', 'change_summary', 'parameters']);
+  const effectiveFromWire = stringField(body, 'effective_from', { required: true }) ?? '';
+  const summary = stringField(body, 'change_summary', { required: true }) ?? '';
+  if (summary.trim() === '' || summary.length > MAX_SUMMARY) {
+    throw problem(400, 'validation_failed', 'change_summary must be 1 to 2000 characters.');
+  }
+  const parameters = wireParametersOf(body.parameters);
+  const effectiveFrom = dateOf(effectiveFromWire);
+  const access = writeAccess(context, PROPOSE_CODE);
+  sendIdempotentWith(context, raw, () => {
+    activePack(packId);
+    if (
+      versionsOf(context.state, packId).some(
+        (item) => item.status === 'DRAFT' || item.status === 'PENDING_APPROVAL',
+      )
+    ) {
+      throw problem(
+        409,
+        'regulatory.pack_version_in_preparation',
+        'A version of this pack is still in preparation.',
+      );
+    }
+    const checked = checkedParameters(parameters);
+    requireFuture(effectiveFrom);
+    requireAfterApproved(context.state, packId, effectiveFrom);
+    const number =
+      Math.max(0, ...versionsOf(context.state, packId).map((item) => item.versionNumber)) + 1;
+    const item: FakePackVersion = {
+      id: randomUUID(),
+      packId,
+      versionNumber: number,
+      status: 'DRAFT',
+      statusReason: null,
+      effectiveFrom,
+      effectiveTo: null,
+      changeSummary: summary,
+      parameterRevision: 1,
+      contentDigest: null,
+      proposedBy: access.claims.userId,
+      submittedBy: null,
+      submittedAt: null,
+      approvedBy: null,
+      approvedAt: null,
+      parameters: checked,
+    };
+    versionStore(context.state).push(item);
+    return { status: 201, body: wireVersion(item) };
+  });
+}
+
+/** `PATCH .../versions/{id}`: a draft's parameters, as its author; an unchanged set answers unchanged. */
+async function amendVersion(context: RouteContext): Promise<void> {
+  const packId = idOf(context, 'pack_id');
+  const versionId = idOf(context, 'version_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['parameters']);
+  const parameters = wireParametersOf(body.parameters);
+  const access = writeAccess(context, PROPOSE_CODE);
+  sendIdempotentWith(context, raw, () => {
+    const current = versionIn(context.state, packId, versionId, 'DRAFT');
+    requireAuthor(access, current);
+    activePack(packId);
+    const checked = checkedParameters(parameters);
+    const sameSet = JSON.stringify(current.parameters) === JSON.stringify(checked);
+    if (!sameSet) {
+      current.parameterRevision += 1;
+      current.parameters = checked;
+    }
+    return { status: 200, body: wireVersion(current) };
+  });
+}
+
+/** `POST .../submit`: a draft goes to a checker, with its content digest. */
+async function submitVersion(context: RouteContext): Promise<void> {
+  const packId = idOf(context, 'pack_id');
+  const versionId = idOf(context, 'version_id');
+  const raw = await readBody(context.req);
+  const access = writeAccess(context, PROPOSE_CODE);
+  sendIdempotentWith(context, raw ?? {}, () => {
+    const current = versionIn(context.state, packId, versionId, 'DRAFT');
+    requireAuthor(access, current);
+    activePack(packId);
+    requireFuture(current.effectiveFrom);
+    current.status = 'PENDING_APPROVAL';
+    current.contentDigest = SUBMITTED_DIGEST;
+    current.submittedBy = access.claims.userId;
+    current.submittedAt = FAKE_INSTANT;
+    return { status: 200, body: wireVersion(current) };
+  });
+}
+
+/** `POST .../withdraw`: a draft is cancelled by its author, with a reason. Allowed on a retired pack. */
+async function withdrawVersion(context: RouteContext): Promise<void> {
+  const packId = idOf(context, 'pack_id');
+  const versionId = idOf(context, 'version_id');
+  const raw = await readBody(context.req);
+  const body = bodyOf(raw, ['reason']);
+  const access = writeAccess(context, PROPOSE_CODE);
+  sendIdempotentWith(context, raw ?? {}, () => {
+    const reason = reasonOf(body);
+    const current = versionIn(context.state, packId, versionId, 'DRAFT');
+    requireAuthor(access, current);
+    current.status = 'CANCELLED';
+    current.statusReason = reason;
+    return { status: 200, body: wireVersion(current) };
+  });
+}
+
+/** `POST .../return`: a checker sends a submitted version back to its author, with a reason. */
+async function returnVersion(context: RouteContext): Promise<void> {
+  const packId = idOf(context, 'pack_id');
+  const versionId = idOf(context, 'version_id');
+  const raw = await readBody(context.req);
+  const body = bodyOf(raw, ['reason']);
+  const access = writeAccess(context, APPROVE_CODE);
+  sendIdempotentWith(context, raw ?? {}, () => {
+    const current = versionIn(context.state, packId, versionId, 'PENDING_APPROVAL');
+    requireChecker(access, current);
+    findPack(packId);
+    current.statusReason = reasonOf(body);
+    current.status = 'DRAFT';
+    current.contentDigest = null;
+    current.submittedBy = null;
+    current.submittedAt = null;
+    return { status: 200, body: wireVersion(current) };
+  });
+}
+
+/** `POST .../reject`: a checker rejects a submitted version, with a reason. Terminal. */
+async function rejectVersion(context: RouteContext): Promise<void> {
+  const packId = idOf(context, 'pack_id');
+  const versionId = idOf(context, 'version_id');
+  const raw = await readBody(context.req);
+  const body = bodyOf(raw, ['reason']);
+  const access = writeAccess(context, APPROVE_CODE);
+  sendIdempotentWith(context, raw ?? {}, () => {
+    const current = versionIn(context.state, packId, versionId, 'PENDING_APPROVAL');
+    requireChecker(access, current);
+    findPack(packId);
+    current.statusReason = reasonOf(body);
+    current.status = 'REJECTED';
+    return { status: 200, body: wireVersion(current) };
+  });
+}
+
+/**
+ * `POST .../approve`: the checker approves; the version it replaces is superseded the day before. The
+ * order is the service's: the version, the checker, the pack (409 retired), the digest, the start
+ * (after today), then the predecessor's start.
+ */
+async function approveVersion(context: RouteContext): Promise<void> {
+  const packId = idOf(context, 'pack_id');
+  const versionId = idOf(context, 'version_id');
+  const raw = await readBody(context.req);
+  const access = writeAccess(context, APPROVE_CODE);
+  sendIdempotentWith(context, raw ?? {}, () => {
+    const current = versionIn(context.state, packId, versionId, 'PENDING_APPROVAL');
+    requireChecker(access, current);
+    activePack(packId);
+    requireFuture(current.effectiveFrom);
+    requireAfterApproved(context.state, packId, current.effectiveFrom);
+    const predecessor = approvedOf(context.state, packId);
+    if (predecessor !== undefined) {
+      predecessor.status = 'SUPERSEDED';
+      predecessor.effectiveTo = dayBefore(current.effectiveFrom);
+    }
+    current.status = 'APPROVED';
+    current.approvedBy = access.claims.userId;
+    current.approvedAt = FAKE_INSTANT;
+    return { status: 200, body: wireVersion(current) };
   });
 }
 
@@ -589,4 +1074,31 @@ export const regulatoryPackRoutes: Route[] = [
   route('GET', '/api/v1/platform/regulatory-packs/:pack_id/versions', listVersions),
   route('GET', '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id', getVersion),
   route('GET', '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id/diff', diffVersion),
+  route('POST', '/api/v1/platform/regulatory-packs/:pack_id/versions', proposeVersion),
+  route('PATCH', '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id', amendVersion),
+  route(
+    'POST',
+    '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id/submit',
+    submitVersion,
+  ),
+  route(
+    'POST',
+    '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id/withdraw',
+    withdrawVersion,
+  ),
+  route(
+    'POST',
+    '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id/return',
+    returnVersion,
+  ),
+  route(
+    'POST',
+    '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id/reject',
+    rejectVersion,
+  ),
+  route(
+    'POST',
+    '/api/v1/platform/regulatory-packs/:pack_id/versions/:version_id/approve',
+    approveVersion,
+  ),
 ];
