@@ -10,8 +10,22 @@ const CASH = '0c000000-0000-4000-8000-000000000001';
 const SALES = '0c000000-0000-4000-8000-000000000002';
 
 const OPTIONS: AccountOption[] = [
-  { id: CASH, code: '1000', name: 'Cash on hand', currencyCode: 'KES', available: true },
-  { id: SALES, code: '4000', name: 'Sales revenue', currencyCode: 'KES', available: true },
+  {
+    id: CASH,
+    code: '1000',
+    name: 'Cash on hand',
+    currencyCode: 'KES',
+    isMonetary: true,
+    available: true,
+  },
+  {
+    id: SALES,
+    code: '4000',
+    name: 'Sales revenue',
+    currencyCode: 'KES',
+    isMonetary: true,
+    available: true,
+  },
 ];
 
 const VALUES: JournalFormValues = {

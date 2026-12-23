@@ -29,7 +29,7 @@ postable, non-control account in the functional currency, and:
 ### 1.3 Fields
 
 - **GL account** (request and response): `balance_watch` (`SUSPENSE`, `CLEARING`, nullable). Slice 6.
-- **Manual journal line** (request and response): `settles_at_carrying` (bool, default `false`). Plan 1b.
+- **Manual journal line** (request and response): `settles_at_carrying` (bool, default `false`). Section 2.
 - **Trial balance** (query): `exclude_closing_journals` (bool, default `false`). Slice 2.
 - **Reversal response:** `journals` (`{journal_entry_id, entry_number, branch_id?}[]`, primary first). A
   journal posted across branches is reversed as a whole, and `reversed_journal_entry_id` is then its
@@ -79,3 +79,27 @@ one is, or that no year is due.
 
 `current_earnings` is the profit not yet closed to retained earnings: since the last year-end close, or
 since the first posting when no year has been closed.
+
+## 2. Manual journals: `settles_at_carrying`
+
+A flagged line settles part or all of a foreign monetary balance. The maker enters the market rate, and
+the draft balances at that rate. On approval the platform posts the line at the value the books carry and
+adds one line for the difference on the `FX_REALISED` account. The posted journal can therefore have more
+lines, and other functional amounts, than the draft.
+
+- Request: `settles_at_carrying` (bool, default `false`). Response: always present, on revision lines too.
+- `PATCH` `lines` replaces the whole set, so leaving the flag out clears it.
+
+Every refusal is 422 with the `accounting.` prefix. The first three are checked in this order on create,
+amend, submit and approve, after the account checks and before the line's currency and rate.
+
+| Code                             | Raised when                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------- |
+| `settlement_not_reducing`        | the account isn't monetary, or is in the functional currency                           |
+| `settlement_lines_not_combined`  | two flagged lines are on one account                                                   |
+| `fx_realised_account_missing`    | no live account holds the `FX_REALISED` designation                                    |
+| `settlement_not_reducing`        | approve only: the line doesn't reduce the journal branch's balance, or is more than it |
+| `settlement_carrying_value_zero` | approve only: the carried value rounds to zero                                         |
+
+The maker can't see the realised gain or loss, or an over-settlement, before approval: the platform has no
+preview for a manual journal (gap AG-28).

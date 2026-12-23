@@ -257,6 +257,8 @@ export interface FakeManualJournalLine {
   narrative: string | null;
   functionalPerUnitRate: string | null;
   functionalAmount: string | null;
+  /** Absent on a seeded line, which reads as `false`. */
+  settlesAtCarrying?: boolean;
 }
 
 /** A manual journal (contract D.4). Dates are ISO here; the wire is `dd-MM-yyyy`. `createdBy` and

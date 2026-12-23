@@ -373,6 +373,44 @@ test.describe('manual journals: the wizard', () => {
     ).toHaveValue('1295.00');
   });
 
+  test('saves a line that settles at the carrying value, and an edit keeps it', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-all-roles');
+    await enter(page, NEW_JOURNAL, NEW_JOURNAL_HEADING);
+
+    const main = page.getByRole('main');
+    await fillHeaderAndContinue(page, 'Collect USD', 'Collect the USD balance');
+    await chooseAccount(page, 1, /^1000-1\.2 · /);
+    await main.getByRole('textbox', { name: 'Amount 1', exact: true }).fill('1320.00');
+    await chooseAccount(page, 2, /^1000-3\.2 · /);
+    await main.getByRole('textbox', { name: 'Amount 2', exact: true }).fill('10.00');
+    await main.getByRole('textbox', { name: 'Exchange rate 2', exact: true }).fill('132');
+    await main.getByRole('checkbox', { name: 'Settles at the carrying value, line 2' }).check();
+    await mainButton(page, 'Continue').click();
+    await expect(mainText(page, 'Settles at the carrying value')).toBeVisible();
+    await mainButton(page, 'Save draft').click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Collect USD' })).toBeVisible();
+    await expect(mainText(page, 'Settles at the carrying value')).toBeVisible();
+
+    await mainLink(page, 'Edit').click();
+    await main
+      .getByRole('textbox', { name: 'Title', exact: true })
+      .fill('Collect USD from the bank');
+    await mainButton(page, 'Continue').click();
+    await expect(
+      main.getByRole('checkbox', { name: 'Settles at the carrying value, line 2' }),
+    ).toBeChecked();
+    await mainButton(page, 'Continue').click();
+    await mainButton(page, 'Save draft').click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Collect USD from the bank' }),
+    ).toBeVisible();
+    await expect(mainText(page, 'Settles at the carrying value')).toBeVisible();
+  });
+
   test('edits its own draft All roles draft: changes the title, adds a third and fourth line, saves, and the Revisions tab shows revision 1', async ({
     context,
     page,

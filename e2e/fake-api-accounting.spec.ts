@@ -1381,6 +1381,47 @@ test.describe('fake API manual journals (slice 4, contract D)', () => {
     });
   });
 
+  test('settles_at_carrying is kept on a foreign monetary line, and refused on a functional one or twice on one account', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-accountant', null);
+    const save = (lines: unknown[]) =>
+      request.post(MANUAL_JOURNALS, {
+        headers: withKey(headers),
+        data: { title: 'Collect USD', narrative: 'Collect USD', lines },
+      });
+    const credit = (code: string, currency: string, extra: Record<string, unknown> = {}) => ({
+      side: 'CREDIT',
+      account_id: glAccountIdForCode(code),
+      amount: '10.00',
+      currency_code: currency,
+      settles_at_carrying: true,
+      ...extra,
+    });
+    const debit = {
+      side: 'DEBIT',
+      account_id: glAccountIdForCode('1000-1.2'),
+      amount: '10.00',
+      currency_code: 'KES',
+    };
+
+    const saved = await save([debit, credit('1000-3.2', 'USD')]);
+    expect(saved.status()).toBe(201);
+    const { lines } = (await saved.json()) as { lines: { settles_at_carrying: boolean }[] };
+    expect(lines.map((line) => line.settles_at_carrying)).toEqual([false, true]);
+
+    expect(await problemOf(await save([debit, credit('4000-1.2', 'KES')]))).toMatchObject({
+      status: 422,
+      body: { code: 'accounting.settlement_not_reducing' },
+    });
+    expect(
+      await problemOf(await save([debit, credit('1000-3.2', 'USD'), credit('1000-3.2', 'USD')])),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'accounting.settlement_lines_not_combined' },
+    });
+  });
+
   test('submitting 37 (no rate) is 422 exchange_rate_required', async ({ request }) => {
     const headers = await contextFor(request, 'accounting-as-accountant', null);
     expect(

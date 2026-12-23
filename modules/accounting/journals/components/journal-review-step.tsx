@@ -55,6 +55,7 @@ export function JournalReviewStep({
     narrative: line.narrative === undefined || line.narrative === '' ? null : line.narrative,
     functionalPerUnitRate: line.rate === '' ? null : line.rate,
     functionalAmount: line.functionalAmount === '' ? null : line.functionalAmount,
+    settlesAtCarrying: line.settlesAtCarrying ?? false,
   }));
 
   const header: { label: string; value: ReactNode }[] = [

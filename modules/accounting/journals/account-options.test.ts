@@ -115,8 +115,22 @@ describe('journalAccountOptions', () => {
       account({ id: uuid(2), code: '2000', isControlAccount: true }),
     ]);
     expect(service.journalAccountOptions(index)).toEqual([
-      { id: uuid(1), code: '1000', name: 'Cash', currencyCode: 'KES', available: true },
-      { id: uuid(3), code: '3000', name: 'Cash', currencyCode: 'KES', available: true },
+      {
+        id: uuid(1),
+        code: '1000',
+        name: 'Cash',
+        currencyCode: 'KES',
+        isMonetary: true,
+        available: true,
+      },
+      {
+        id: uuid(3),
+        code: '3000',
+        name: 'Cash',
+        currencyCode: 'KES',
+        isMonetary: true,
+        available: true,
+      },
     ]);
   });
 

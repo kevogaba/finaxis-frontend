@@ -243,3 +243,9 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   forged or stale token shows page one with its own note.
 - **Current earnings** are the profit not yet closed to retained earnings. Platform #370 added the year-end
   close, so they restart after each one; before the first close they run from the first posting.
+
+## Accounting completion notes (platform `16e5e4f`)
+
+- **AG-28: a manual journal has no preview.** A settlement line's realised gain or loss, an over-settlement and
+  a rate outside the tolerance only show on submit or approve. Ask: a preview route like the posting rules' one,
+  answering the lines as they would post and the first refusal.

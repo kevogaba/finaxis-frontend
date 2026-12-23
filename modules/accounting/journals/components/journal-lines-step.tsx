@@ -13,6 +13,9 @@ import {
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormHelperText from '@mui/material/FormHelperText';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -35,6 +38,7 @@ const blankLine = (side: 'DEBIT' | 'CREDIT'): JournalLineFormValues => ({
   narrative: '',
   rate: '',
   functionalAmount: '',
+  settlesAtCarrying: false,
 });
 
 /** A field error's message, when the error carries one (an array of row errors carries none). */
@@ -124,6 +128,8 @@ export function JournalLinesStep({
 
   /** A chosen account sets the line's currency; a functional-currency account drops the rate pair. */
   const chooseAccount = (index: number, option: AccountOption | null) => {
+    // The flag belongs to the balance of the account it was set on.
+    setValue(`lines.${index}.settlesAtCarrying`, false);
     if (option === null) {
       setValue(`lines.${index}.currencyCode`, '');
       return;
@@ -160,6 +166,10 @@ export function JournalLinesStep({
           // Unknown: every line shows both rate inputs. Known: only a foreign line does (R9).
           const foreign =
             !known || (row.currencyCode !== '' && row.currencyCode !== functionalCurrency);
+          const monetary =
+            options.find((option) => option.id === row.accountId)?.isMonetary ?? false;
+          // A saved flag always shows, so it can be cleared.
+          const settles = row.settlesAtCarrying === true || (known && foreign && monetary);
           return (
             <Box key={field.id} role="group" aria-label={`Line ${number}`} sx={ROW_CARD}>
               <Box sx={ROW_FIELDS}>
@@ -300,6 +310,40 @@ export function JournalLinesStep({
                   )}
                 />
               </Box>
+              {settles && (
+                <Controller
+                  name={`lines.${index}.settlesAtCarrying`}
+                  control={control}
+                  render={({ field: flag }) => (
+                    <Box>
+                      <FormControlLabel
+                        label="Settles at the carrying value"
+                        control={
+                          <Checkbox
+                            checked={flag.value === true}
+                            onChange={(event) => {
+                              flag.onChange(event.target.checked);
+                            }}
+                            onBlur={flag.onBlur}
+                            slotProps={{
+                              input: {
+                                ref: flag.ref,
+                                'aria-label': `Settles at the carrying value, line ${number}`,
+                                'aria-describedby': `${limitId}-settles-${number}`,
+                              },
+                            }}
+                          />
+                        }
+                      />
+                      <FormHelperText id={`${limitId}-settles-${number}`}>
+                        For paying or collecting a foreign balance. Enter today&apos;s rate:
+                        approval posts the line at the value in the books and adds the realised gain
+                        or loss.
+                      </FormHelperText>
+                    </Box>
+                  )}
+                />
+              )}
               <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <Button
                   size="small"

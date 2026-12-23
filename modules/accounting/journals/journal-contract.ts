@@ -23,6 +23,8 @@ const lineWireSchema = z.object({
   narrative: z.string().nullable(),
   functional_per_unit_rate: decimalSchema.nullable(),
   functional_amount: decimalSchema.nullable(),
+  /** Required, never defaulted: an edit replaces every line, so a lost flag would be cleared. */
+  settles_at_carrying: z.boolean(),
 });
 
 export const manualJournalLineSchema = lineWireSchema.transform((line) => ({
@@ -40,6 +42,7 @@ export const manualJournalLineSchema = lineWireSchema.transform((line) => ({
       : trimTrailingZeros(line.functional_per_unit_rate),
   functionalAmount:
     line.functional_amount === null ? null : trimToMinorUnit(line.functional_amount, 'USD'),
+  settlesAtCarrying: line.settles_at_carrying,
 }));
 
 export type ManualJournalLine = z.output<typeof manualJournalLineSchema>;

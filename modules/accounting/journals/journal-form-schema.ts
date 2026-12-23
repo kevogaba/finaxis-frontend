@@ -60,6 +60,8 @@ const lineSchema = z
       .refine((value) => value === '' || (AMOUNT_PATTERN.test(value) && isPositiveAmount(value)), {
         error: AMOUNT_MESSAGE,
       }),
+    /** Settles a foreign monetary balance at its carried value (platform ADR 0058). */
+    settlesAtCarrying: z.boolean().default(false),
   })
   .superRefine((line, ctx) => {
     // The decimal places the line's currency allows: checked only on a well-formed amount.
@@ -232,6 +234,7 @@ export function formValuesFromJournal(
         functionalAmount: inFunctional
           ? ''
           : trimToMinorUnit(line.functionalAmount ?? '', functionalCurrency ?? 'USD'),
+        settlesAtCarrying: line.settlesAtCarrying,
       };
     }),
   };

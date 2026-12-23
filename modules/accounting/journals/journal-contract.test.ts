@@ -19,6 +19,7 @@ const line = (overrides: Record<string, unknown> = {}) => ({
   narrative: null,
   functional_per_unit_rate: '1',
   functional_amount: '100.00',
+  settles_at_carrying: false,
   ...overrides,
 });
 
@@ -51,6 +52,17 @@ describe('manual journal contract (D.4)', () => {
     );
     expect(parsed.lines[0]).toMatchObject({ amount: '1000.00', functionalAmount: '1000.00' });
     expect(parsed.lines[1]).toMatchObject({ amount: '1.125', functionalAmount: '1.125' });
+  });
+
+  it('keeps the settlement flag, and refuses a line without it rather than reading it as off', () => {
+    const parsed = manualJournalSchema.parse(
+      journal({ lines: [line({ settles_at_carrying: true }), line({ line_number: 2 })] }),
+    );
+    expect(parsed.lines.map((entry) => entry.settlesAtCarrying)).toEqual([true, false]);
+    expect(
+      manualJournalSchema.safeParse(journal({ lines: [line({ settles_at_carrying: undefined })] }))
+        .success,
+    ).toBe(false);
   });
 
   it('trims the zeros of a storage-scale rate (1.0000000000 is 1)', () => {
