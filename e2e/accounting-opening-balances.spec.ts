@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { openingBatchSeedId } from './fake-api/routes/opening-balances.mts';
 import {
@@ -18,6 +19,7 @@ import { authenticate, clickMuiOption, selectMuiOption } from './support/auth';
 const LIST = '/accounting/opening-balances';
 const RECORD = `${LIST}/${openingBatchSeedId(1)}`;
 const LINES = `${RECORD}/lines`;
+const IMPORT = `${RECORD}/import`;
 const LIST_HEADING = 'Opening balances';
 const RECORD_HEADING = /^Opening balances as of/;
 const LINES_TABLE = 'Opening balance lines';
@@ -207,6 +209,73 @@ test('names the line the platform refuses, and keeps what was typed', async ({
   await expect(field(page, 'Amount in USD, line 1')).toHaveValue('0.01');
 });
 
+const CSV_HEADER =
+  'account_code,branch_code,currency,direction,amount,exchange_rate,subledger_item_count';
+
+async function chooseFile(page: Page, rows: readonly string[], header = CSV_HEADER) {
+  await main(page)
+    .getByLabel('CSV file', { exact: true })
+    .setInputFiles({
+      name: 'balances.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from([header, ...rows, ''].join('\r\n')),
+    });
+}
+
+test('imports a CSV file, correcting the rows that are refused', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'opening-draft-as-preparer');
+  await enter(page, RECORD, RECORD_HEADING);
+  await main(page).getByRole('link', { name: 'Import CSV' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Import CSV' })).toBeVisible();
+  await expect(
+    mainText(page, 'This draft has 131 lines. Importing a file replaces all of them.'),
+  ).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await button(page, 'Download template').click();
+  const template = await download;
+  expect(template.suggestedFilename()).toBe('opening-balances-template.csv');
+  expect(await readFile(await template.path(), 'utf8')).toBe(`${CSV_HEADER}\r\n`);
+
+  // The browser stops a wrong header; nothing is sent.
+  await chooseFile(page, [], CSV_HEADER.replaceAll(',', ';'));
+  await expect(main(page).getByRole('alert').filter({ hasText: 'semicolons' })).toBeFocused();
+  await expect(button(page, 'Import and replace lines')).toBeDisabled();
+
+  const chooser = page.waitForEvent('filechooser');
+  await button(page, 'Choose another file').focus();
+  await page.keyboard.press('Enter');
+  await chooser;
+
+  await chooseFile(page, ['9999,,KES,DEBIT,500.00,,', '3000-1.1,,KES,CREDIT,500.00,,']);
+  await expect(mainText(page, 'balances.csv: 2 lines after the header.')).toBeVisible();
+  await button(page, 'Import and replace lines').click();
+  const refused = bodyRows(page, 'Rows to correct');
+  await expect(refused).toHaveCount(1);
+  // The header is row 1, as a spreadsheet shows it.
+  await expect(refused.first()).toHaveText(/^2This account isn't in the chart of accounts/);
+
+  await chooseFile(page, ['1000-1.2,,KES,DEBIT,500.00,,', '3000-1.1,,KES,CREDIT,500.00,,']);
+  await expect(refused).toHaveCount(0);
+  await button(page, 'Import and replace lines').click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(bodyRows(page, LINES_TABLE)).toHaveCount(2);
+  await expect(button(page, 'Submit for approval')).toBeEnabled();
+});
+
+test('the approvals page lists the batch that is waiting', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'opening-pending-as-approver');
+  await enter(page, '/accounting/approvals', 'Approvals');
+  const waiting = bodyRows(page, 'Opening balances waiting for approval');
+  await expect(waiting).toHaveCount(1);
+  await waiting.first().getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(button(page, 'Approve and post')).toBeEnabled();
+});
+
 test('approves, warning that it posts, and links the journals both ways', async ({
   page,
   context,
@@ -304,6 +373,11 @@ for (const a11yCase of A11Y_CASES) {
     await field(page, 'Amount in KES, line 1').fill('');
     await button(page, 'Save lines').click();
     await expect(main(page).getByRole('table', { name: 'Lines to correct' })).toBeVisible();
+    await scan();
+    await page.goto(IMPORT);
+    await chooseFile(page, ['9999,,KES,DEBIT,500.00,,']);
+    await button(page, 'Import and replace lines').click();
+    await expect(bodyRows(page, 'Rows to correct')).toHaveCount(1);
     await scan();
   });
 }

@@ -6,6 +6,7 @@ export interface AccountingApprovalsAccess {
   journals: boolean;
   accounts: boolean;
   periods: boolean;
+  openingBalances: boolean;
 }
 
 export function accountingApprovalsAccess(holder: PermissionHolder): AccountingApprovalsAccess {
@@ -13,11 +14,12 @@ export function accountingApprovalsAccess(holder: PermissionHolder): AccountingA
     journals: canAllTenantWide(holder, withViews(['journal.approve'])),
     accounts: canAllTenantWide(holder, withViews(['gl_account.approve'])),
     periods: canAllTenantWide(holder, withViews(['fiscal_period.close'])),
+    openingBalances: canAllTenantWide(holder, withViews(['opening_balance.approve'])),
   };
 }
 
 export function hasAccountingApprovals(access: AccountingApprovalsAccess): boolean {
-  return access.journals || access.accounts || access.periods;
+  return access.journals || access.accounts || access.periods || access.openingBalances;
 }
 
 /**

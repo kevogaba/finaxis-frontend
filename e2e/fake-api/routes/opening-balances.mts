@@ -51,7 +51,7 @@ import type { Dec } from './manual-journals.mts';
 /**
  * Opening balances (`OpeningBalanceController`; completion contract, section 4), with the refusals
  * in the platform's order. Not modelled, because nothing in the run can cause them: the currency
- * changing under a batch, the FX rounding line, a journal total over 17 digits, sub-ledger detail
+ * changing under a batch, the FX rounding line, a journal total over 17 digits, a request body over the platform's limit, sub-ledger detail
  * that disagrees, and the engine's own races. A posted seed's journals exist only once an
  * opening-balance route has been called (the batches are seeded then).
  */
@@ -74,6 +74,11 @@ const LINE_KEYS = [
   'exchange_rate',
   'subledger_item_count',
 ];
+const MAX_CSV = 524_288;
+const CSV_HEADER =
+  'account_code,branch_code,currency,direction,amount,exchange_rate,subledger_item_count';
+const CSV_NUMBER = /^[0-9]{1,17}(\.[0-9]{1,10})?$/;
+const CSV_COUNT = /^[0-9]{1,9}$/;
 const ONE = '1.0000000000';
 const ZERO: Dec = { units: BigInt(0), scale: 0 };
 
@@ -371,7 +376,7 @@ function makersDraft(
 // --- Lines ------------------------------------------------------------------------------------
 
 interface LineInput {
-  /** The number a refusal names: the line's position. */
+  /** The number a refusal names: the line's position, or its row in an imported file. */
   row: number;
   branchId: string | null;
   account: FakeGlAccount | undefined;
@@ -515,6 +520,63 @@ function judgeLine(
     functionalAmount,
     subledgerItemCount: input.subledgerItemCount,
   };
+}
+
+/** `OpeningCsvParser`: the header is row 1, and each row reports its first problem. */
+function csvInputs(
+  state: RunState,
+  organisationId: string,
+  csv: string,
+): { inputs: LineInput[]; problems: RowProblem[] } {
+  const [header, ...rows] = csv
+    .replace(/^\uFEFF/, '')
+    .replaceAll('\r', '')
+    .replace(/\n$/, '')
+    .split('\n');
+  if (header !== CSV_HEADER) {
+    return { inputs: [], problems: [{ row: 1, code: 'header_invalid' }] };
+  }
+  const accounts = new Map(chartOf(state).map((account) => [account.code, account]));
+  const branches = new Map(
+    state.branches
+      .filter((branch) => branch.organisationId === organisationId)
+      .map((branch) => [branch.code, branch.id]),
+  );
+  const inputs: LineInput[] = [];
+  const problems: RowProblem[] = [];
+  rows.forEach((text, index) => {
+    const row = index + 2;
+    const cells = text.split(',').map((cell) => cell.trim());
+    const [code = '', branch = '', currency = '', side = '', amount = '', rate = '', count = ''] =
+      cells;
+    const wrong = text.includes('"')
+      ? 'quote_not_supported'
+      : cells.length !== 7
+        ? 'column_count'
+        : side !== 'DEBIT' && side !== 'CREDIT'
+          ? 'direction_invalid'
+          : !CSV_NUMBER.test(amount) ||
+              (rate !== '' && !CSV_NUMBER.test(rate)) ||
+              (count !== '' && !(CSV_COUNT.test(count) && Number(count) > 0))
+            ? 'number_invalid'
+            : null;
+    if (wrong !== null) {
+      problems.push({ row, code: wrong });
+      return;
+    }
+    inputs.push({
+      row,
+      // An unknown code is judged after the account, so it is kept as an id no branch has.
+      branchId: branch === '' ? null : (branches.get(branch) ?? 'unknown'),
+      account: accounts.get(code),
+      currency,
+      side,
+      amount,
+      exchangeRate: rate === '' ? null : rate,
+      subledgerItemCount: count === '' ? null : Number(count),
+    });
+  });
+  return { inputs, problems };
 }
 
 // --- Submit and approve (contract section 4) --------------------------------------------------
@@ -898,6 +960,40 @@ export const openingBalanceRoutes: readonly Route[] = [
         inputs,
       );
       if (problems.length > 0) throw rowProblems('opening_lines_invalid', problems);
+      batch.lines = lines;
+      batch.rowVersion += 1;
+      return batchWire(caller, batch);
+    });
+  }),
+  route('POST', `${BASE}/:batch_id/import`, async (context) => {
+    const caller = access(context, 'opening_balance.prepare');
+    const body = objectBody(await readBody(context.req), ['row_version', 'csv']);
+    const rowVersion = rowVersionField(body);
+    const csv = stringField(body, 'csv', { required: false });
+    if (csv === null || csv.length < 1 || csv.length > MAX_CSV) {
+      throw problem(400, 'validation_failed', 'Validation failed.', [
+        csv === null
+          ? { field: 'csv', code: 'NotNull', message: 'must not be null' }
+          : { field: 'csv', code: 'Size', message: 'size must be between 1 and 524288' },
+      ]);
+    }
+    sendIdempotent(context, body, () => {
+      const batch = makersDraft(context, caller, rowVersion);
+      const parsed = csvInputs(context.state, caller.organisation.id, csv);
+      if (parsed.problems.length > 0) throw rowProblems('opening_import_invalid', parsed.problems);
+      if (parsed.inputs.length === 0) {
+        throw refuse(422, 'opening_batch_empty', 'The file has no lines.');
+      }
+      if (parsed.inputs.length > MAX_LINES) {
+        throw refuse(422, 'opening_batch_too_large', 'The file has more than 2000 lines.');
+      }
+      const { lines, problems } = judgeLines(
+        context.state,
+        caller.organisation.id,
+        caller.organisation.baseCurrencyCode,
+        parsed.inputs,
+      );
+      if (problems.length > 0) throw rowProblems('opening_import_invalid', problems);
       batch.lines = lines;
       batch.rowVersion += 1;
       return batchWire(caller, batch);

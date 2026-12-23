@@ -62,7 +62,12 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     href: '/accounting/approvals',
     label: 'Approvals',
     icon: FactCheckOutlined,
-    requiresAny: ['journal.approve', 'gl_account.approve', 'fiscal_period.close'],
+    requiresAny: [
+      'journal.approve',
+      'gl_account.approve',
+      'fiscal_period.close',
+      'opening_balance.approve',
+    ],
     tenantWide: true,
   },
 ];

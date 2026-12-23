@@ -223,7 +223,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `row_version`; the editor pages them in the browser, 25 at a time. Its pickers are option sets: the
   chart up to 2,000 accounts, saying so when there are more, and the branch index. The record's Posted
   journals are the opening date's first page of journals, at most 20 openings compared, with a link to
-  the paginated search. None is a data-listing directory, so no licence for an unbounded list. The
+  the paginated search. The approvals
+  page's opening balances are the batches with status `PENDING_APPROVAL`, at most one per organisation.
+  None is a data-listing directory, so no licence for an unbounded list. The
   batch list and the record's lines are paginated like any directory (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-03a-opening-balances.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where

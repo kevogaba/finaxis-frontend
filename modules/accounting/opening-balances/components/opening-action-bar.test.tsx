@@ -62,8 +62,12 @@ describe('OpeningActionBar', () => {
     expect([id, action, formData?.get('rowVersion')]).toEqual([BATCH_ID, 'approve', '7']);
   });
 
-  it('links Edit lines to the editor', () => {
-    show([allow('editLines')]);
+  it('links to the editor and the import', () => {
+    show([allow('editLines'), allow('importLines')]);
+    expect(screen.getByRole('link', { name: 'Import CSV' })).toHaveAttribute(
+      'href',
+      `/accounting/opening-balances/${BATCH_ID}/import`,
+    );
     expect(screen.getByRole('link', { name: 'Edit lines' })).toHaveAttribute(
       'href',
       `/accounting/opening-balances/${BATCH_ID}/lines`,

@@ -262,7 +262,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-32: opening lines carry ids only and are replaced as a whole.** Editing 2,000 lines takes 20 reads and
   one save of everything, a changed line can't be sent alone, and lines can't be cleared. Ask: account and
   branch codes and names on a line, and a way to change, add or remove one.
-- **AG-33: row problems are text.** `opening_lines_invalid` puts at most 20 row numbers and codes in `detail`,
+- **AG-33: row problems are text.** `opening_lines_invalid` and `opening_import_invalid` put at most 20 row numbers and codes in `detail`,
   one per row. The frontend parses them strictly. Ask: a structured list (`row`, `code`), all rows included.
 - **AG-34: nothing can be checked before submit.** Balance, the period, control accounts and the inter-branch
   account are only judged there, and nothing says whether an organisation can still open. Ask: a dry run, and a
@@ -278,3 +278,6 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   cancel an abandoned batch without being able to see it. Ask: pair the view.
 - **AG-39: control accounts can't be opened.** No module answers for sub-ledger detail yet, so submit refuses
   every such line. Ask: the first sub-ledger module's opening detail.
+- **AG-40: opening balances have no template or export route.** The frontend writes the template from the header
+  in the contract, so a new column would break it silently, and a batch's lines can't be downloaded to correct in
+  a spreadsheet. Ask: a template route, and a CSV export of a batch's lines in the import's format.

@@ -167,6 +167,7 @@ Base path `/api/v1/accounting/opening-balances`. Codes have the `accounting.` pr
 | `POST /`                     | `opening_balance.prepare` | `{opening_date?, description?}`              | `201` batch and `Location`         |
 | `PATCH /{id}`                | `opening_balance.prepare` | `{row_version, opening_date?, description?}` | batch                              |
 | `PUT /{id}/lines`            | `opening_balance.prepare` | `{row_version, lines}`                       | batch                              |
+| `POST /{id}/import`          | `opening_balance.prepare` | `{row_version, csv}`                         | batch                              |
 | `POST /{id}/submit`          | `opening_balance.prepare` | none                                         | batch, `PENDING_APPROVAL`          |
 | `POST /{id}/approve`         | `opening_balance.approve` | `{reason?}`                                  | batch, `POSTED`, with `journals`   |
 | `POST /{id}/reject`          | `opening_balance.approve` | `{reason}`                                   | batch, `DRAFT`                     |
@@ -206,7 +207,7 @@ Line: `line_number`, `branch_id`? (null is head office), `account_id`, `currency
 - `lines` holds 1 to 2,000 lines and replaces the whole set, so lines can't be cleared. A line has
   `branch_id`?, `account_id`, `currency`, `side`, `amount` (`^\d{1,17}(\.\d{1,6})?$`), `exchange_rate`?
   (`^\d{1,10}(\.\d{1,10})?$`, needed for a foreign line) and `subledger_item_count`? (at least 1).
-- `row_version` is compared only by `PATCH` and `PUT lines`; the other acts refuse the field.
+- `row_version` is compared only by `PATCH`, `PUT lines` and `import`; the other acts refuse the field.
 - Only the maker (`created_by`) changes, submits or cancels a draft. Neither the maker nor the submitter
   approves or rejects. The approver doesn't reverse; the maker may.
 
@@ -256,3 +257,30 @@ no journal other than openings and their reversals; the ordinary journal reversa
 | `opening_reversal_reason_required`           |  422 | reverse                                          |
 | `draft_cancel_reason_required`, `…_too_long` |  422 | cancel-stranded                                  |
 | `reason_too_long`                            |  422 | approve, reject, cancel, reverse                 |
+
+### 4.6 Import
+
+`csv` is the file's text in the JSON body: 1 to 524,288 characters. The whole body is at most 1,048,576 bytes
+(413 `request_body_too_large`, no prefix). It replaces every line, with the maker's checks of `PUT lines`.
+
+The first row is exactly:
+
+```
+account_code,branch_code,currency,direction,amount,exchange_rate,subledger_item_count
+```
+
+- A byte-order mark, CRLF and one line break at the end are accepted. Another blank row is `column_count`.
+- Cells are trimmed. Codes match exactly, case included. A blank `branch_code` is the head office, a blank
+  `exchange_rate` is 1 for a functional line, and a blank count is none.
+- Row 1 is the header, so the first line is row 2. The refusals use the row, while later ones from submit and
+  approve use the line number.
+
+Refusals, in order:
+
+1. 422 `opening_import_invalid` with the layout problems only, the first of each row: `header_invalid` (alone, as
+   row 1), `quote_not_supported`, `column_count`, `direction_invalid`, `number_invalid` (amount or rate not
+   `^[0-9]{1,17}(\.[0-9]{1,10})?$`; count not a whole number from 1 to 999,999,999).
+2. 422 `opening_batch_empty` (no lines) or `opening_batch_too_large` (over 2,000).
+3. 422 `opening_import_invalid` with the line rules of 4.3.
+
+So a corrected file can be refused again for something new. The text has the form in 4.3.

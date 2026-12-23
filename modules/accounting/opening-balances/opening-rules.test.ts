@@ -40,6 +40,7 @@ describe('opening balance rules', () => {
   it('gives the maker the draft', () => {
     expect(names(openingActions(preparer, openingBatch(), MAKER))).toEqual([
       'editLines',
+      'importLines',
       'editDetails',
       'submit',
       'cancel',

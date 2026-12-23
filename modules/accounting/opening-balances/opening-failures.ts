@@ -98,6 +98,21 @@ export const LINES_FAILURES: Failures = {
   request_body_too_large: say('There is too much to save at once. Use fewer or shorter lines.'),
 };
 
+const IMPORT_TOO_LARGE = say(
+  'This file is too large. It can hold up to 524,288 characters and 2,000 lines.',
+);
+
+export const IMPORT_FAILURES: Failures = {
+  ...COMMON,
+  ...DRAFT,
+  opening_import_invalid: say(
+    "Some rows were not accepted, so nothing was imported. Correct the file and choose it again. It's checked again from the start, so other problems can still show.",
+  ),
+  opening_batch_empty: say('This file has a header but no lines, so nothing was imported.'),
+  opening_batch_too_large: IMPORT_TOO_LARGE,
+  request_body_too_large: IMPORT_TOO_LARGE,
+};
+
 /** What submit and approve both check (contract section 4). The remedy differs, so approve adds one. */
 const CONTENT: Readonly<Record<string, string>> = {
   opening_currency_changed:

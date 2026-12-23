@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
+import { MAKER, openingBatch } from '@/modules/accounting/opening-balances/opening-fixtures';
 import type { ManualJournalSummary } from '@/modules/accounting/journals/journal-contract';
 
 const getCurrentContextProfile = vi.fn();
@@ -18,7 +19,13 @@ vi.mock('@/modules/accounting/journals/journal-service', () => ({
     resolveBranchNames(ids, profile) as unknown,
 }));
 
+const listOpeningBatches = vi.fn();
+vi.mock('@/modules/accounting/opening-balances/opening-service', () => ({
+  listOpeningBatches: (query: unknown) => listOpeningBatches(query) as unknown,
+}));
+
 vi.mock('@/lib/api/lookups', () => ({
+  resolveUserNames: () => Promise.resolve(new Map([[MAKER, 'Ama Accountant']])),
   getOrganisationTimeZone: () => Promise.resolve('UTC'),
 }));
 
@@ -114,7 +121,45 @@ describe('Accounting approvals page', () => {
     expect(headings[0]).toHaveTextContent('Approvals');
   });
 
-  it('is forbidden with none of the three codes', async () => {
+  describe('opening balances', () => {
+    const APPROVE = ['opening_balance.approve', 'opening_balance.view', 'journal.view'];
+
+    it('lists the batch waiting, with a link to decide it', async () => {
+      resolved(APPROVE);
+      listOpeningBatches.mockResolvedValue({
+        items: [openingBatch({ status: 'PENDING_APPROVAL' })],
+      });
+      await show();
+      expect(listOpeningBatches).toHaveBeenCalledWith({
+        page: 0,
+        size: 10,
+        status: 'PENDING_APPROVAL',
+      });
+      const table = screen.getByRole('table', { name: 'Opening balances waiting for approval' });
+      expect(within(table).getByRole('link')).toHaveAttribute(
+        'href',
+        expect.stringMatching(/^\/accounting\/opening-balances\//),
+      );
+      expect(within(table).getByText('Ama Accountant')).toBeInTheDocument();
+      expect(listManualJournals).not.toHaveBeenCalled();
+    });
+
+    it('says when none is waiting, and when the list could not be read', async () => {
+      resolved(APPROVE);
+      listOpeningBatches.mockResolvedValueOnce({ items: [] });
+      const { unmount } = await show();
+      expect(screen.getByText('No opening balances are waiting.')).toBeInTheDocument();
+      unmount();
+      listOpeningBatches.mockRejectedValueOnce(new BackendApiError(503));
+      await show();
+      expect(screen.queryByText('No opening balances are waiting.')).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('region', { name: 'Opening balances waiting for approval' }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('is forbidden with none of the codes', async () => {
     resolved(['journal.view', 'gl_account.view']);
     await show();
     expect(screen.getByText("You don't have permission")).toBeInTheDocument();

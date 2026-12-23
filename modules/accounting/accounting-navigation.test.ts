@@ -72,7 +72,12 @@ describe('accountingNavigationItems', () => {
     );
     expect(approvals).toMatchObject({
       label: 'Approvals',
-      requiresAny: ['journal.approve', 'gl_account.approve', 'fiscal_period.close'],
+      requiresAny: [
+        'journal.approve',
+        'gl_account.approve',
+        'fiscal_period.close',
+        'opening_balance.approve',
+      ],
       tenantWide: true,
     });
   });
