@@ -160,7 +160,7 @@ function updateFields(body: Record<string, unknown>) {
   const violations: Violation[] = [];
   const blank = (field: string) =>
     violations.push({ field, code: 'Pattern', message: 'must not be blank' });
-  if (name !== null && name.trim() === '') blank('branch_name');
+  if (name?.trim() === '') blank('branch_name');
   if (name !== null && (name.length < 2 || name.length > 100)) {
     violations.push({
       field: 'branch_name',
@@ -168,7 +168,7 @@ function updateFields(body: Record<string, unknown>) {
       message: 'size must be between 2 and 100',
     });
   }
-  if (timezone !== null && timezone.trim() === '') blank('timezone');
+  if (timezone?.trim() === '') blank('timezone');
   if (violations.length > 0) {
     throw problem(400, 'validation_failed', 'Validation failed.', violations);
   }

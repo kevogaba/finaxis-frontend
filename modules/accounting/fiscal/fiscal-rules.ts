@@ -74,11 +74,7 @@ export function periodActionState(
   if (period.status === 'LOCKED') return { allowed: false, reason: LOCKED_REASON };
   const gate = STATUS_GATE[action];
   if (period.status !== gate.status) return { allowed: false, reason: gate.reason };
-  if (
-    (action === 'close' || action === 'requestClose') &&
-    pending !== null &&
-    pending.status === 'PENDING'
-  ) {
+  if ((action === 'close' || action === 'requestClose') && pending?.status === 'PENDING') {
     return { allowed: false, reason: PENDING_REASON };
   }
   if (!periodActionPermitted(holder, action)) return { allowed: false, reason: PERMISSION_REASON };

@@ -46,7 +46,7 @@ export function AccountRecord({
 }: AccountRecordProps) {
   const actions = availableAccountActions(user.userStatus, holder);
   // The backend's ids on both sides, compared in one case (Ruling 6).
-  const self = signedInUserId !== null && user.id.toLowerCase() === signedInUserId.toLowerCase();
+  const self = user.id.toLowerCase() === signedInUserId?.toLowerCase();
   const blocked = blockedAccountActions(actions, { self });
   const note = accountActionsNote(user.userStatus, holder);
   const onboarding = onboardingState(user.membershipStatus, user.userStatus);
