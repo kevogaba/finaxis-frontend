@@ -25,6 +25,7 @@ import {
   selectOrganisationRequest,
 } from '@/components/context/context-api';
 import { nextStepAfterOrganisation } from '@/components/context/use-context-selection';
+import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
 import type { WorkspaceId } from './workspace';
 
 /** Discovery pages are 25 long, so this bounds the platform lookup at 100 organisations. */
@@ -120,6 +121,7 @@ export function AppSwitcher({
   viewsAccounting = false,
 }: AppSwitcherProps) {
   const router = useRouter();
+  const { guard } = useUnsavedChangesGuard();
   const notify = useToast();
   const popoverId = useId();
   const titleId = useId();
@@ -154,7 +156,9 @@ export function AppSwitcher({
   const openAdministration = () => {
     close();
     if (currentModuleId === 'accounting') {
-      router.push('/admin');
+      guard(() => {
+        router.push('/admin');
+      });
     } else if (currentModuleId !== 'administration') {
       onOpenContextSwitcher();
     }
@@ -163,15 +167,13 @@ export function AppSwitcher({
   const openAccounting = () => {
     close();
     if (currentModuleId !== 'accounting') {
-      router.push('/accounting');
+      guard(() => {
+        router.push('/accounting');
+      });
     }
   };
 
   const openPlatform = async (name: string) => {
-    if (currentModuleId === 'platform-administration') {
-      close();
-      return;
-    }
     setSwitching(true);
     // Only the organisation POST can leave the switch stranded: once it succeeds the platform
     // organisation is already committed (spec §6.5), so a failed auto-pin below must never reach
@@ -308,7 +310,14 @@ export function AppSwitcher({
                 icon={DomainOutlined}
                 selected={currentModuleId === 'platform-administration'}
                 onClick={() => {
-                  void openPlatform(platform.displayName);
+                  if (currentModuleId === 'platform-administration') {
+                    close();
+                    return;
+                  }
+                  // Before the switch, not after it: the first request already moves the context.
+                  guard(() => {
+                    void openPlatform(platform.displayName);
+                  });
                 }}
               />
             )}

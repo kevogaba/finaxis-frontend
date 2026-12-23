@@ -13,6 +13,7 @@ import { useForm, useWatch, type FieldErrors, type Path } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod';
 import Alert from '@mui/material/Alert';
 import { WizardForm, type WizardStep } from '@/components/data-display/wizard-form';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { inviteUser } from '../invite-actions';
@@ -222,6 +223,7 @@ export function InviteUserWizard({
           roleAssignments: [{ ...EMPTY_ROLE_ROW, scopeType: 'BRANCH' }],
         },
   });
+  useUnsavedForm(control);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {

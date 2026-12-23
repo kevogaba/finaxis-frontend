@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, SyntheticEvent } from 'react';
 import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -13,6 +13,7 @@ import Typography from '@mui/material/Typography';
 import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import KeyboardArrowDownOutlined from '@mui/icons-material/KeyboardArrowDownOutlined';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
 import type { FinaxisUser } from '@/auth/auth.types';
 import { initialsOf } from './initials';
 
@@ -23,6 +24,7 @@ interface UserMenuProps {
 export function UserMenu({ user }: UserMenuProps) {
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const { guard } = useUnsavedChangesGuard();
   const menuId = useId();
   const open = Boolean(anchorEl);
   // WCAG 2.5.3: the accessible name contains the visible text, in order. The avatar shows the
@@ -110,7 +112,11 @@ export function UserMenu({ user }: UserMenuProps) {
           method="POST"
           action="/api/auth/logout"
           sx={{ px: 1, py: 0.5 }}
-          onSubmit={() => {
+          onSubmit={(event: SyntheticEvent<HTMLFormElement>) => {
+            // With unsaved changes, `submit()` below runs once the person confirms; it raises no
+            // second submit event. With none it runs at once, as the native submission did.
+            event.preventDefault();
+            const form = event.currentTarget;
             // Disabling the submit button must happen in onSubmit, not
             // onClick: a browser's native form-submission algorithm checks
             // whether the submitter is disabled as part of the click's
@@ -122,7 +128,13 @@ export function UserMenu({ user }: UserMenuProps) {
             // /api/auth/logout. jsdom-based unit tests don't reproduce this
             // spec behavior, so this only surfaces in a real browser (see
             // e2e/keycloak-smoke.spec.ts).
-            setIsSigningOut(true);
+            guard(
+              () => {
+                setIsSigningOut(true);
+                form.submit();
+              },
+              { unloads: true },
+            );
           }}
         >
           <Button

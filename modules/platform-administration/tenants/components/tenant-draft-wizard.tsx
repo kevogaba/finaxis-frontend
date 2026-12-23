@@ -30,6 +30,7 @@ import Typography from '@mui/material/Typography';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { SectionCard } from '@/components/data-display/section-card';
 import { WizardForm, type WizardStep } from '@/components/data-display/wizard-form';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { isoToBusinessDate } from '@/lib/business-date';
@@ -400,6 +401,7 @@ export function TenantDraftWizard({
     ),
     defaultValues: defaults,
   });
+  useUnsavedForm(control);
   // The Country's packs: requested from the Country's change handler (never an effect), see
   // useCountryPacks. The page's stored-country answer (amend) is the starting view.
   const { view, request } = useCountryPacks({

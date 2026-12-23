@@ -11,6 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { formatBusinessDate } from '@/lib/format';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { nextBusinessDateIso } from '@/lib/business-date';
@@ -76,6 +77,7 @@ export function BusinessCalendarProposeForm({
     resolver: zodResolver(closureFormSchema),
     defaultValues: { scope: defaultScope, closureDate: '', reason: '' },
   });
+  useUnsavedForm(control);
   const submitRef = useRef<HTMLButtonElement>(null);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {

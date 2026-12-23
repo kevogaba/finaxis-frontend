@@ -15,8 +15,9 @@ tabs redrew the whole page. Only Accounting had a loading state, and it replaced
 One header, one spacing, one tab behaviour and one loading state in Accounting, Administration,
 Platform administration and Profile, kept that way by shared parts, lint rules and documentation.
 
-Not in scope: new backend features, new permissions, and an unsaved-changes warning. Who may do what
-does not change; only what is shown does.
+Not in scope: new backend features and new permissions. The unsaved-changes warning came later, on its
+own (`docs/ui-patterns.md`, "Unsaved changes"). Who may do what does not change; only what is shown
+does.
 
 ## Approaches
 

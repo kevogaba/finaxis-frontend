@@ -9,6 +9,7 @@ import Typography from '@mui/material/Typography';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
 import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedChanges } from '@/components/navigation/unsaved-changes';
 import { importOpeningLinesAction } from '../opening-actions';
 import {
   CSV_TOO_LARGE,
@@ -84,6 +85,8 @@ export function OpeningImportForm({
   const input = useRef<HTMLInputElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState<Chosen | null>(null);
+  // Only a file that could be imported: one that is refused is not work to lose.
+  useUnsavedChanges(chosen?.problem === null);
   const [reading, setReading] = useState<File | null>(null);
   const latest = useRef<File | null>(null);
   const [state, dispatch, pending] = useActionState<
@@ -151,7 +154,7 @@ export function OpeningImportForm({
           {failure?.code === 'accounting.opening_batch_stale' && (
             <>
               {' '}
-              <NextLink href={`/accounting/opening-balances/${batchId}`}>
+              <NextLink href={`/accounting/opening-balances/${batchId}`} dropsChanges>
                 Open the latest version
               </NextLink>
             </>
@@ -207,6 +210,7 @@ export function OpeningImportForm({
             component={NextLink}
             href={`/accounting/opening-balances/${batchId}`}
             variant="outlined"
+            dropsChanges
           >
             Leave without importing
           </Button>

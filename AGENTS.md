@@ -25,6 +25,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   act on it), blocks spaced by `PageStack`, header and tabs in a `layout.tsx`, tab pages in
   `TabContent` (never a `loading.tsx` beside that layout: the header would go stale), and a section
   `loading.tsx` with `RouteSkeleton`. ESLint's "UI patterns" rules enforce it.
+- Every form holds its unsaved changes with one line, `useUnsavedForm(control)` or
+  `useUnsavedChanges(unsaved)` (`components/navigation/unsaved-changes.tsx`), every link is
+  `components/navigation/next-link.tsx`, and a control that leaves the page without a link goes
+  through `guard` (`docs/ui-patterns.md`, "Unsaved changes").
 - Use MUI theme tokens instead of raw colors — add values to `theme/tokens.ts` (and their types to
   `theme/theme.types.ts`, wiring them in `theme/create-finaxis-theme.ts`) rather than hardcoding
   hex/rgba values in components; the contrast gate in `theme/tokens.test.ts` covers new pairs.

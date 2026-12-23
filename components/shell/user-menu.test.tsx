@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
@@ -66,20 +66,16 @@ describe('UserMenu', () => {
   it('disables the log-out action after the first click to prevent duplicate submissions', async () => {
     const user = userEvent.setup();
     renderWithProviders(<UserMenu user={USER} />);
-    // jsdom can't submit a form to another page: cancel the native submission after React's
-    // handler has run, as a browser would leave this page.
-    const keepPage = (event: Event) => {
-      event.preventDefault();
-    };
-    document.addEventListener('submit', keepPage);
-    try {
-      await user.click(screen.getByRole('button', { name: /jane muthoni/i }));
-      const logOutButton = screen.getByRole('button', { name: /log out/i });
-      await user.click(logOutButton);
+    // jsdom has no form submission.
+    const submit = vi
+      .spyOn(HTMLFormElement.prototype, 'submit')
+      .mockImplementation(() => undefined);
+    await user.click(screen.getByRole('button', { name: /jane muthoni/i }));
+    const logOutButton = screen.getByRole('button', { name: /log out/i });
+    await user.click(logOutButton);
 
-      expect(logOutButton).toBeDisabled();
-    } finally {
-      document.removeEventListener('submit', keepPage);
-    }
+    expect(logOutButton).toBeDisabled();
+    expect(submit).toHaveBeenCalledOnce();
+    submit.mockRestore();
   });
 });
