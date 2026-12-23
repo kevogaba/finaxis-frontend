@@ -196,7 +196,7 @@ describe('reverseJournalAction', () => {
 
   it.each([
     ['closing_journal_not_reversible', /year-end closing journal can't be reversed/],
-    ['opening_journal_not_reversible', /only with its whole opening batch/],
+    ['opening_journal_not_reversible', /Reverse the whole batch from Opening balances/],
   ])('422 accounting.%s is named', async (code, sentence) => {
     apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
     const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));

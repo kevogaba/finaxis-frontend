@@ -24,15 +24,20 @@ export const DRAFT_ACCOUNT_CEILING = 200;
 
 export interface ChartIndex {
   accounts: ReadonlyMap<string, GlAccount>;
-  /** Page 5 still had a `next_cursor`: the index holds the first 500 accounts by code, not all. */
+  /** The last page read still had a `next_cursor`: the index holds the first accounts by code, not all. */
   truncated: boolean;
 }
 
-/** One scan per request: the wizard and the record share it. A failed read throws (settle with `load`). */
-export const getChartIndex = cache(async (): Promise<ChartIndex> => {
+/**
+ * One scan per request and ceiling: the wizard and the record share it. A failed read throws (settle
+ * with `load`). The opening-balance editor passes a higher `pageCeiling`, as an opening may name any
+ * account of the chart.
+ */
+export const getChartIndex = cache(async (pageCeiling?: number): Promise<ChartIndex> => {
+  const ceiling = pageCeiling ?? ACCOUNT_OPTION_PAGE_CEILING;
   const accounts = new Map<string, GlAccount>();
   let cursor: string | null = null;
-  for (let page = 0; page < ACCOUNT_OPTION_PAGE_CEILING; page += 1) {
+  for (let page = 0; page < ceiling; page += 1) {
     const result = await listGlAccounts({
       cursor,
       trail: [],

@@ -26,6 +26,7 @@ import {
   resolveBranchNames,
 } from '@/modules/accounting/journals/journal-service';
 import { canReadManualJournals } from '@/modules/accounting/journals/journal-rules';
+import { canReadOpeningBalances } from '@/modules/accounting/opening-balances/opening-rules';
 import type { GlAccount } from '@/modules/accounting/chart/chart-contract';
 import { JournalLineageCard } from '@/modules/accounting/posted-journals/components/journal-lineage-card';
 import { JournalTypeChip } from '@/modules/accounting/posted-journals/components/journal-type-chip';
@@ -162,6 +163,13 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
               : `Manual journal ${shortId(manualSourceId)}`,
         };
 
+  const openingBatchHref =
+    source?.sourceModule === 'accounting' &&
+    source.sourceEntityType === 'OPENING_BALANCE_BATCH' &&
+    canReadOpeningBalances(holder)
+      ? `/accounting/opening-balances/${source.sourceEntityId}`
+      : null;
+
   const branchName = record.branchId === null ? null : (branchNames.get(record.branchId) ?? null);
   const branchLabel =
     record.branchId === null
@@ -230,7 +238,10 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
             />
           </Box>
         </Paper>
-        <JournalLineageCard lineage={lineage} links={{ manualJournal, numbers }} />
+        <JournalLineageCard
+          lineage={lineage}
+          links={{ manualJournal, openingBatchHref, numbers }}
+        />
       </Box>
     </>
   );

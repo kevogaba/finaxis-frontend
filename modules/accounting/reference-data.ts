@@ -89,6 +89,15 @@ export const MANUAL_JOURNAL_STATUSES: ReferenceTable = [
   { value: 'CANCELLED', label: 'Cancelled' },
 ];
 
+/** `OpeningBatchStatus`, `domain/OpeningBalanceModel.kt` (completion contract, section 4). */
+export const OPENING_BATCH_STATUSES: ReferenceTable = [
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'PENDING_APPROVAL', label: 'Waiting for approval' },
+  { value: 'POSTED', label: 'Posted' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+  { value: 'REVERSED', label: 'Reversed' },
+];
+
 /** `StatementSection`, `application/reporting/FinancialStatementModels.kt` (contract F.3). */
 export const STATEMENT_SECTIONS: ReferenceTable = [
   { value: 'ASSETS', label: 'Assets' },
@@ -202,6 +211,19 @@ const MANUAL_JOURNAL_TONES: Readonly<Record<string, StatusTone>> = {
 /** The chip tone of a manual journal status; an unknown status is neutral. */
 export function manualJournalTone(status: string): StatusTone {
   return MANUAL_JOURNAL_TONES[status] ?? 'default';
+}
+
+const OPENING_BATCH_TONES: Readonly<Record<string, StatusTone>> = {
+  DRAFT: 'info',
+  PENDING_APPROVAL: 'warning',
+  POSTED: 'success',
+  CANCELLED: 'default',
+  REVERSED: 'warning',
+};
+
+/** The chip tone of an opening-balance batch status; an unknown status is neutral. */
+export function openingBatchTone(status: string): StatusTone {
+  return OPENING_BATCH_TONES[status] ?? 'default';
 }
 
 const JOURNAL_ENTRY_TYPE_TONES: Readonly<Record<string, StatusTone>> = {

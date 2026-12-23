@@ -78,14 +78,20 @@ export function fractionDigitsOf(value: string): number {
   return parseAmount(value).scale;
 }
 
+/** Building an `Intl.NumberFormat` is slow, and an opening batch converts up to 2,000 lines at once. */
+const fractionDigits = new Map<string, number>();
+
 /** The minor-unit digits of a currency (`KES` 2, `UGX` 0), as `Intl` resolves them. */
 export function currencyFractionDigits(currencyCode: string): number {
-  return (
+  const known = fractionDigits.get(currencyCode);
+  if (known !== undefined) return known;
+  const digits =
     new Intl.NumberFormat('en', {
       style: 'currency',
       currency: currencyCode,
-    }).resolvedOptions().maximumFractionDigits ?? 2
-  );
+    }).resolvedOptions().maximumFractionDigits ?? 2;
+  fractionDigits.set(currencyCode, digits);
+  return digits;
 }
 
 /**

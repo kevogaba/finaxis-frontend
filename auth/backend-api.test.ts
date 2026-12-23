@@ -47,6 +47,19 @@ describe('backendApi', () => {
     );
   });
 
+  it.each([
+    ['accounting.opening_lines_invalid', { rows: [{ row: 4, code: 'account_unknown' }], more: 0 }],
+    ['accounting.manual_journal_lines_invalid', null],
+  ])('reads row problems from the detail of %s only where known', async (code, rowProblems) => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ code, detail: 'Row 4: account_unknown.' }), { status: 422 }),
+    );
+    await expect(backendApi.get('/api/v1/x', requestHeaders)).rejects.toMatchObject({
+      code,
+      rowProblems,
+    });
+  });
+
   it('adds bearer authentication and avoids a double slash for GET requests', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ items: [] }), { status: 200 }));
 
@@ -68,6 +81,18 @@ describe('backendApi', () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(new Headers(init.headers).get('X-Active-Organisation-Context')).toBe('signed-context');
+  });
+
+  it('gives only a fresh GET the signal that keeps Next from answering it from memory', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(new Response('{}', { status: 200 })));
+
+    await backendApi.get('/api/v1/x', requestHeaders, 'signed-context');
+    await backendApi.getFresh('/api/v1/x', requestHeaders, 'signed-context');
+
+    const [plain, fresh] = fetchMock.mock.calls.map((call) => (call as [string, RequestInit])[1]);
+    expect(plain?.signal).toBeUndefined();
+    expect(fresh?.signal).toBeInstanceOf(AbortSignal);
+    expect(new Headers(fresh?.headers).get('X-Active-Organisation-Context')).toBe('signed-context');
   });
 
   it('sends JSON and a fresh UUID idempotency key for POST requests', async () => {

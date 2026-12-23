@@ -117,7 +117,7 @@ describe('reversalState (R6, then R5)', () => {
     ],
     [
       'OPENING',
-      "An opening journal can't be reversed on its own, only with its whole opening batch.",
+      "An opening journal can't be reversed on its own. Reverse the whole batch from Opening balances.",
     ],
   ])('a %s journal is blocked before the reversed and branch checks', (entryType, reason) => {
     expect(

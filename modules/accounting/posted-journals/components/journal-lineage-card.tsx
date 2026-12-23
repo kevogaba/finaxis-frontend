@@ -14,6 +14,8 @@ import type { JournalLineage } from '../posted-contract';
 export interface JournalLineageLinks {
   /** The manual journal a `MANUAL_JOURNAL` source names: its link (`null` without access) and label. */
   manualJournal: { href: string | null; label: string } | null;
+  /** The page of the opening batch an `OPENING_BALANCE_BATCH` source names; `null` without access. */
+  openingBatchHref?: string | null;
   /** The entry numbers of the linked journals, by id; a missing one shows a short id. */
   numbers: ReadonlyMap<string, string>;
 }
@@ -66,6 +68,14 @@ export function JournalLineageCard({ lineage, links }: JournalLineageCardProps) 
           {manual.label}
         </Link>
       );
+  } else if (fromAccounting && request.sourceEntityType === 'OPENING_BALANCE_BATCH') {
+    source = links.openingBatchHref ? (
+      <Link component={NextLink} href={links.openingBatchHref}>
+        Opening balances
+      </Link>
+    ) : (
+      'Opening balances'
+    );
   } else if (fromAccounting && request.sourceEntityType === 'JOURNAL_REVERSAL') {
     const number = numberOf(request.sourceEntityId);
     source = (

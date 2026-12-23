@@ -3604,6 +3604,34 @@ function accountingAllRolesWithPriorPeriod(): RunState {
   return withBaselineGrants(accountingActingAs('allRoles')(), ['journal.post_prior_period']);
 }
 
+const OPENING_READS = ['opening_balance.view', 'branch.view', 'business_date.view', 'user.view'];
+
+/**
+ * Completion slice 3: a member of a tenant that hasn't traded yet (an empty ledger), with the
+ * opening-balance batches `seed` names. The codes go on the baseline role; only the actor acts.
+ */
+function openingActingAs(
+  member: AccountingMemberKey,
+  seed: NonNullable<RunState['openingSeed']>,
+  codes: readonly string[],
+): () => RunState {
+  return () => ({
+    ...withBaselineGrants(accountingActingAs(member)(), [...OPENING_READS, ...codes]),
+    openingSeed: seed,
+    journalEntries: [],
+    manualJournals: [],
+    manualJournalRevisions: [],
+  });
+}
+
+/** Slice 3: the preparer of a tenant that has traded, so it can no longer open its books. */
+function openingAfterTrading(): RunState {
+  return withBaselineGrants(accountingActingAs('accountant')(), [
+    ...OPENING_READS,
+    'opening_balance.prepare',
+  ]);
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4202,6 +4230,30 @@ const BUILDERS = {
   'accounting-branch-report-viewer': branchReportViewer,
   'accounting-as-controller-with-reads': accountingControllerWithReads,
   'accounting-as-all-roles-with-prior-period': accountingAllRolesWithPriorPeriod,
+  // Completion slice 3: opening balances, by who acts and what the tenant already has.
+  'opening-empty-as-preparer': openingActingAs('accountant', 'empty', ['opening_balance.prepare']),
+  'opening-draft-as-preparer': openingActingAs('accountant', 'draft', ['opening_balance.prepare']),
+  'opening-moving-as-preparer': () => ({
+    ...openingActingAs('accountant', 'draft', ['opening_balance.prepare'])(),
+    openingMovesOnLinesRead: true,
+  }),
+  'opening-draft-as-administrator': openingActingAs('allRoles', 'draft', [
+    'opening_balance.prepare',
+    'opening_balance.approve',
+    'opening_balance.reverse',
+  ]),
+  'opening-pending-as-preparer': openingActingAs('accountant', 'pending', [
+    'opening_balance.prepare',
+  ]),
+  'opening-pending-as-approver': openingActingAs('approver', 'pending', [
+    'opening_balance.approve',
+  ]),
+  'opening-posted-as-administrator': openingActingAs('allRoles', 'posted', [
+    'opening_balance.prepare',
+    'opening_balance.approve',
+    'opening_balance.reverse',
+  ]),
+  'opening-after-trading-as-preparer': openingAfterTrading,
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

@@ -150,3 +150,109 @@ approving a request, posts one `CLOSING` journal per scope, dated that day, then
 A boolean, default `false`. It leaves out the closing journals dated inside the window only; those of earlier
 years always count. The income statement always leaves its window's closing journals out. The balance sheet
 always includes them.
+
+## 4. Opening balances
+
+Base path `/api/v1/accounting/opening-balances`. Codes have the `accounting.` prefix unless shown. Source:
+`OpeningBalanceController`, `OpeningBatchPreparationService`, `OpeningBatchPostingService`,
+`OpeningBatchValidator`, `OpeningLinePolicy`, `V71`.
+
+### 4.1 Routes
+
+| Route                        | Permission                | Body                                         | Answers                            |
+| ---------------------------- | ------------------------- | -------------------------------------------- | ---------------------------------- |
+| `GET /`                      | `opening_balance.view`    | query `page`, `size`, `status`               | page of batches, newest first      |
+| `GET /{id}`                  | `opening_balance.view`    |                                              | batch **with totals**              |
+| `GET /{id}/lines`            | `opening_balance.view`    | query `page`, `size`                         | page of lines, by `line_number`    |
+| `POST /`                     | `opening_balance.prepare` | `{opening_date?, description?}`              | `201` batch and `Location`         |
+| `PATCH /{id}`                | `opening_balance.prepare` | `{row_version, opening_date?, description?}` | batch                              |
+| `PUT /{id}/lines`            | `opening_balance.prepare` | `{row_version, lines}`                       | batch                              |
+| `POST /{id}/submit`          | `opening_balance.prepare` | none                                         | batch, `PENDING_APPROVAL`          |
+| `POST /{id}/approve`         | `opening_balance.approve` | `{reason?}`                                  | batch, `POSTED`, with `journals`   |
+| `POST /{id}/reject`          | `opening_balance.approve` | `{reason}`                                   | batch, `DRAFT`                     |
+| `POST /{id}/cancel`          | `opening_balance.prepare` | `{reason?}`                                  | batch, `CANCELLED`                 |
+| `POST /{id}/cancel-stranded` | `accounting_draft.cancel` | `{reason}`                                   | batch, `CANCELLED`                 |
+| `POST /{id}/reverse`         | `opening_balance.reverse` | `{reason}`                                   | batch, `REVERSED`, with `journals` |
+
+- Every permission is checked across the organisation, with its paired views. There is no session-branch
+  requirement: a batch is approved and reversed from any branch.
+- `size` is 1 to 100, default 25. Out of range: 422 `history_page_invalid`. An unknown `status`: 400
+  `invalid_parameter`.
+- Unknown body fields are refused with 400 `invalid_json`.
+
+### 4.2 Batch and line
+
+Batch, every key always present: `id`, `opening_date`, `description`?, `functional_currency_code`, `status`
+(`DRAFT`, `PENDING_APPROVAL`, `POSTED`, `CANCELLED`, `REVERSED`), `status_reason`?, `created_by`,
+`submitted_by`?, `submitted_at`?, `decided_by`?, `decided_at`?, `posting_request_id`?, `reversed_by`?,
+`reversed_at`?, `reversal_posting_request_id`?, `row_version`, `total_debit`?, `total_credit`?,
+`line_count`?, `journals`?.
+
+- The totals and `line_count` are null except on `GET /{id}`. `journals` is null except in the answer to
+  approve and reverse, so a later read never shows it.
+- Draft, pending and posted batches are all "open": there can be one. A new one may follow a cancelled or
+  reversed one.
+- A rejected batch is a `DRAFT` with `decided_by` set. It keeps its lines, and `status_reason` holds the
+  reason until it is submitted again.
+- The reversal's reason isn't on the batch.
+
+Line: `line_number`, `branch_id`? (null is head office), `account_id`, `currency`, `side`, `amount`,
+`exchange_rate`, `functional_amount`, `subledger_item_count`?. Ids only: no codes or names.
+
+### 4.3 Writes
+
+- `opening_date` must be before the business date. Left out on create, it is the day before it. On `PATCH`,
+  absent or null keeps a value and a blank `description` clears it. The limit is 500 characters.
+- `lines` holds 1 to 2,000 lines and replaces the whole set, so lines can't be cleared. A line has
+  `branch_id`?, `account_id`, `currency`, `side`, `amount` (`^\d{1,17}(\.\d{1,6})?$`), `exchange_rate`?
+  (`^\d{1,10}(\.\d{1,10})?$`, needed for a foreign line) and `subledger_item_count`? (at least 1).
+- `row_version` is compared only by `PATCH` and `PUT lines`; the other acts refuse the field.
+- Only the maker (`created_by`) changes, submits or cancels a draft. Neither the maker nor the submitter
+  approves or rejects. The approver doesn't reverse; the maker may.
+
+Line rules, the first failure of each line, in this order: `account_unknown`, `account_not_postable`,
+`account_restricted` (the `INTER_BRANCH` account), `branch_unknown`, `currency_mismatch`, `amount_invalid`
+(zero, or too many decimals), `rate_invalid`, `amount_invalid` (over 17 digits once converted),
+`rounds_to_zero`, `duplicate_account` (the account and branch of an earlier valid line). The converted
+amount rounds once, half to even. An account closed to manual journals is admitted.
+
+One bad line refuses the set: 422 `opening_lines_invalid`, with the problems only as text in `detail`:
+`Row 4: account_unknown. Row 9: rate_invalid.`, at most 20, then ` and 5 more.`. The row is the line number.
+
+### 4.4 Checks at submit and again at approve
+
+In order: 409 `opening_currency_changed`; 409 `business_date_unavailable`; 422
+`opening_date_not_before_business_date`; 409 `fiscal_period_not_found`, `fiscal_period_not_yet_open`,
+`fiscal_period_closed`; 409 `opening_after_first_journal`; 422 `opening_batch_empty` (under two lines); 422
+`opening_lines_invalid`; 409 `branch_not_postable`; 422 `fx_rounding_line_invalid`; 422
+`opening_batch_unbalanced` (the whole batch, not each branch); 422 `journal_total_too_large`; 409
+`inter_branch_account_missing` (lines on more than one branch); 422 `opening_subledger_detail_unavailable`;
+422 `opening_subledger_detail_mismatch`.
+
+No module answers for sub-ledger detail at this commit, so **every line on a control account is refused at
+submit**, although it saves.
+
+Approve posts one journal per branch, dated the opening date, with `entry_type` `OPENING`. A branch that
+doesn't balance alone gets one more line, on the inter-branch account. Reversing needs the period open and
+no journal other than openings and their reversals; the ordinary journal reversal refuses an opening with
+422 `opening_journal_not_reversible`.
+
+### 4.5 Other refusals
+
+| Code                                         | HTTP | Raised by                                        |
+| -------------------------------------------- | ---: | ------------------------------------------------ |
+| `opening_batch_not_found`                    |  404 | every route with an id                           |
+| `opening_batch_exists`                       |  409 | create                                           |
+| `opening_after_first_journal`                |  409 | create, submit, approve, reverse                 |
+| `functional_currency_unavailable`            |  409 | create, approve, reverse                         |
+| `opening_description_too_long`               |  422 | create, `PATCH`                                  |
+| `opening_batch_not_the_maker`                |  403 | `PATCH`, `PUT lines`, submit, cancel             |
+| `opening_batch_not_editable`                 |  409 | the same four, when it isn't a draft             |
+| `opening_batch_stale`                        |  409 | `PATCH`, `PUT lines`, or a lost concurrent write |
+| `opening_batch_transition_not_allowed`       |  409 | approve, reject, cancel-stranded, reverse        |
+| `opening_batch_self_approval`                |  403 | approve, reject                                  |
+| `opening_batch_self_reversal`                |  403 | reverse                                          |
+| `opening_reject_reason_required`             |  422 | reject                                           |
+| `opening_reversal_reason_required`           |  422 | reverse                                          |
+| `draft_cancel_reason_required`, `…_too_long` |  422 | cancel-stranded                                  |
+| `reason_too_long`                            |  422 | approve, reject, cancel, reverse                 |

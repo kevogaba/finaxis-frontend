@@ -121,16 +121,16 @@ const atStorageScale = (value: string): string => {
 };
 
 /** The scale of an amount once trailing zeros are stripped (`MoneyPolicy` uses `stripTrailingZeros`). */
-const strippedScale = (value: string): number =>
+export const strippedScale = (value: string): number =>
   (value.split('.')[1] ?? '').replace(/0+$/, '').length;
 
 /** A decimal string as units of 10^-scale. */
-interface Dec {
+export interface Dec {
   units: bigint;
   scale: number;
 }
 
-function decOf(text: string): Dec {
+export function decOf(text: string): Dec {
   const negative = text.startsWith('-');
   const digits = negative ? text.slice(1) : text;
   const [whole = '', fraction = ''] = digits.split('.');
@@ -143,7 +143,7 @@ const ONE: Dec = { units: BigInt(1), scale: 0 };
 /** The units of `d` at a scale no smaller than its own. */
 const unitsAt = (d: Dec, scale: number): bigint => d.units * TEN ** BigInt(scale - d.scale);
 
-function compareDec(a: Dec, b: Dec): number {
+export function compareDec(a: Dec, b: Dec): number {
   const scale = Math.max(a.scale, b.scale);
   const x = unitsAt(a, scale);
   const y = unitsAt(b, scale);
@@ -155,15 +155,16 @@ function addDec(a: Dec, b: Dec): Dec {
   return { units: unitsAt(a, scale) + unitsAt(b, scale), scale };
 }
 
-const sumOf = (values: readonly Dec[]): Dec => values.reduce(addDec, { units: ZERO, scale: 0 });
+export const sumOf = (values: readonly Dec[]): Dec =>
+  values.reduce(addDec, { units: ZERO, scale: 0 });
 
-const multiplyDec = (a: Dec, b: Dec): Dec => ({
+export const multiplyDec = (a: Dec, b: Dec): Dec => ({
   units: a.units * b.units,
   scale: a.scale + b.scale,
 });
 
 /** A non-negative decimal rounded to `minor` places, halves to even (`MoneyPolicy.roundToMinorUnit`). */
-function roundHalfEven(d: Dec, minor: number): Dec {
+export function roundHalfEven(d: Dec, minor: number): Dec {
   if (d.scale <= minor) return { units: unitsAt(d, minor), scale: minor };
   const divisor = TEN ** BigInt(d.scale - minor);
   let quotient = d.units / divisor;
@@ -174,7 +175,7 @@ function roundHalfEven(d: Dec, minor: number): Dec {
   return { units: quotient, scale: minor };
 }
 
-const minorOf = (currencyCode: string): number => MINOR_UNITS[currencyCode] ?? 2;
+export const minorOf = (currencyCode: string): number => MINOR_UNITS[currencyCode] ?? 2;
 
 /** A wire date (`dd-MM-yyyy`) as ISO, or null when it is not a date that exists. */
 function isoOfWire(wire: string): string | null {
