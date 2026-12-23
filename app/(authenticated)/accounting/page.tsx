@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import Box from '@mui/material/Box';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { accountingCapabilities } from '@/modules/accounting/accounting-capabilities';
@@ -21,9 +21,9 @@ export default async function AccountingOverviewPage() {
         title="Accounting"
         description="Your accounting workspace: the chart, journals, periods and reports open here as they ship."
       />
-      <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <PageStack>
         <CapabilitiesCard capabilities={capabilities} />
-      </Box>
+      </PageStack>
     </>
   );
 }

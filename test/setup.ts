@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
+
+// findBy*/waitFor give up after 1 s by default. Re-rendering a large MUI form takes longer than that
+// when every worker is busy, the same cost vitest.config.ts's testTimeout allows for.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

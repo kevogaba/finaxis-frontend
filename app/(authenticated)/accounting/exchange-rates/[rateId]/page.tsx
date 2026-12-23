@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import CurrencyExchangeOutlined from '@mui/icons-material/CurrencyExchangeOutlined';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
@@ -9,6 +8,8 @@ import { permissionHolder } from '@/auth/permissions';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import type { HeaderAction } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
@@ -25,7 +26,7 @@ import {
   canReadRates,
   personLabel,
   proposeCorrectionHref,
-  rateDecisionOffers,
+  openRateDecisions,
   RATES_PATH,
   ratesForDayHref,
   rateText,
@@ -77,13 +78,11 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
 
   const rate = result.value;
   const callerId = profile.user_id;
-  const offers = rateDecisionOffers(rate, callerId, holder);
+  const { open, note } = openRateDecisions(rate, callerId, holder);
   const [names, inForce] = await Promise.all([
     resolveUserNames([rate.proposedBy, ...(rate.decidedBy === null ? [] : [rate.decidedBy])]),
     // Read only for someone who can approve: it words the approval.
-    offers.some((offer) => offer.kind === 'approve')
-      ? findRateInForce(rate)
-      : { known: false as const },
+    open.includes('approve') ? findRateInForce(rate) : { known: false as const },
   ]);
   const actedBy = (userId: string, at: string | null) => {
     const who = personLabel(userId, callerId, names);
@@ -116,13 +115,17 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
       : [{ label: 'Reason for rejecting', value: rate.decisionReason }]),
   ];
 
-  const mayCorrect = rate.status === 'APPROVED' && canProposeRates(holder);
-  const note =
+  const statusText =
     rate.status === 'APPROVED'
       ? "This is the rate in force. An approved rate can't be revoked, only replaced by an approved correction for the same day."
       : rate.status === 'SUPERSEDED'
         ? 'A later approved correction replaced this rate, so it is no longer used.'
         : undefined;
+
+  const links: HeaderAction[] =
+    rate.status === 'APPROVED' && canProposeRates(holder)
+      ? [{ id: 'correct', label: 'Propose a correction', href: proposeCorrectionHref(rate) }]
+      : [];
 
   return (
     <>
@@ -134,17 +137,25 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
         subtitle={rateText(rate)}
         status={<ExchangeRateStatusChip status={rate.status} />}
         actions={
-          mayCorrect ? (
-            <Button component={NextLink} href={proposeCorrectionHref(rate)} variant="outlined">
-              Propose a correction
-            </Button>
+          open.length > 0 || links.length > 0 ? (
+            <RateDecisionActions
+              rateId={rate.id}
+              subject={rateTitle(rate)}
+              decisions={open}
+              links={links}
+              approveDescription={approveRateDescription(rate, inForce)}
+              contextOrganisationId={
+                selected.kind === 'resolved' ? selected.context.organization.id : undefined
+              }
+            />
           ) : undefined
         }
+        note={note}
       />
-      <Box sx={{ display: 'grid', gap: 4, mt: 4 }}>
+      <PageStack>
         <SectionCard
           title="Details"
-          description={note}
+          description={statusText}
           actions={
             <Button component={NextLink} href={ratesForDayHref(rate)} size="small">
               All rates for this day
@@ -153,22 +164,7 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
         >
           <DescriptionList items={items} />
         </SectionCard>
-        {offers.length > 0 && (
-          <SectionCard
-            title="Decide"
-            description="The person who proposed a rate can withdraw it. A different person approves or rejects it."
-          >
-            <RateDecisionActions
-              rateId={rate.id}
-              offers={offers}
-              approveDescription={approveRateDescription(rate, inForce)}
-              contextOrganisationId={
-                selected.kind === 'resolved' ? selected.context.organization.id : undefined
-              }
-            />
-          </SectionCard>
-        )}
-      </Box>
+      </PageStack>
     </>
   );
 }

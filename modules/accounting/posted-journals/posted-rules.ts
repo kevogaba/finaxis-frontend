@@ -42,14 +42,12 @@ export function canPostPriorPeriod(holder: PermissionHolder): boolean {
   return canAllTenantWide(holder, withViews(['journal.post_prior_period']));
 }
 
-/** The selected context a reversal is judged against, and the journal's references resolved for it. */
+/** The selected context a reversal is judged against. */
 export interface ReversalContext {
   /** The selected branch's id, or `null` at All branches. */
   selectedBranchId: string | null;
   /** The name of the journal's branch, when the caller resolved it (R5's sentence). */
   branchName: string | null;
-  /** The entry number of the journal that reversed this one, when it could be read (R6). */
-  reversedByNumber: string | null;
 }
 
 /** Entry types the platform never reverses one by one (`JournalReversalService`), and what to do. */
@@ -61,43 +59,33 @@ const NOT_REVERSIBLE: Readonly<Record<string, string | undefined>> = {
 };
 
 /**
- * Whether the journal can be reversed from the selected context. The refusals come in R6's order
- * (a reversal, a closing or opening journal, then an already-reversed journal) and then R5's branch rule, which is the only one
- * that sets `changeBranch`. Self-reversal is not pre-empted: the wire carries no poster (AG-18).
+ * Whether the journal can be reversed from the selected context, and the note for a holder who
+ * must do something else first. The refusals come in R6's order (a reversal, a closing or opening
+ * journal, then an already-reversed journal) and then R5's branch rule. Self-reversal is not
+ * pre-empted: the wire carries no poster (AG-18).
  */
 export function reversalState(
   journal: Pick<PostedJournal, 'entryType' | 'branchId' | 'reversedByJournalEntryId'>,
   context: ReversalContext,
-): { allowed: boolean; reason?: string; changeBranch?: boolean } {
-  if (journal.entryType === 'REVERSAL') {
-    return {
-      allowed: false,
-      reason: "A reversal can't be reversed. Post a new journal to correct it.",
-    };
-  }
+): { open: boolean; note?: string } {
+  if (journal.entryType === 'REVERSAL') return { open: false };
 
   const notReversible = NOT_REVERSIBLE[journal.entryType];
-  if (notReversible !== undefined) return { allowed: false, reason: notReversible };
+  if (notReversible !== undefined) return { open: false, note: notReversible };
 
-  if (journal.reversedByJournalEntryId !== null) {
+  if (journal.reversedByJournalEntryId !== null) return { open: false };
+
+  if (journal.branchId !== null && journal.branchId !== context.selectedBranchId) {
     return {
-      allowed: false,
-      reason:
-        context.reversedByNumber === null
-          ? 'This journal is already reversed.'
-          : `This journal is already reversed by journal ${context.reversedByNumber}.`,
+      open: false,
+      note:
+        context.branchName === null
+          ? 'This journal was posted to a branch. Select that branch to reverse it.'
+          : `This journal was posted to ${context.branchName}. Select ${context.branchName} to reverse it.`,
     };
   }
 
-  if (journal.branchId !== null && journal.branchId !== context.selectedBranchId) {
-    const reason =
-      context.branchName === null
-        ? 'This journal was posted to a branch. Select that branch to reverse it.'
-        : `This journal was posted to ${context.branchName}. Select ${context.branchName} to reverse it.`;
-    return { allowed: false, reason, changeBranch: true };
-  }
-
-  return { allowed: true };
+  return { open: true };
 }
 
 /** The reversal dialog's posting-date rule (R7). */

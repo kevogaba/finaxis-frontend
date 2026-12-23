@@ -1,12 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import type { CloseRequest } from '../fiscal-contract';
-import { CloseRequestCard, type RequestDecisionView } from './close-request-card';
-
-vi.mock('../fiscal-actions', () => ({
-  closeRequestDecisionAction: vi.fn(),
-}));
+import { CloseRequestCard } from './close-request-card';
 
 const CALLER = '5a5a5a5a-0000-4000-8000-000000000001';
 const OTHER = '9f9f9f9f-0000-4000-8000-000000000002';
@@ -23,34 +19,13 @@ const REQUEST: CloseRequest = {
   decisionReason: null,
   rowVersion: 1,
 };
-const DECISIONS: RequestDecisionView[] = [
-  { decision: 'approve', allowed: true },
-  { decision: 'reject', allowed: true },
-  {
-    decision: 'withdraw',
-    allowed: false,
-    reason: 'Only the person who asked for this close can withdraw it.',
-  },
-];
-
-function renderCard(request: CloseRequest, callerId: string | null, decisions = DECISIONS) {
+function renderCard(request: CloseRequest, callerId: string | null) {
   renderWithProviders(
-    <CloseRequestCard
-      periodName="March 2026"
-      request={request}
-      callerId={callerId}
-      timeZone="Africa/Nairobi"
-      decisions={decisions}
-      contextOrganisationId="org-1"
-    />,
+    <CloseRequestCard request={request} callerId={callerId} timeZone="Africa/Nairobi" />,
   );
 }
 
 describe('CloseRequestCard', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it('names the caller as You, ignoring letter case', () => {
     renderCard({ ...REQUEST, requestedBy: CALLER.toUpperCase() }, CALLER);
 
@@ -63,19 +38,9 @@ describe('CloseRequestCard', () => {
     expect(screen.getByText(`Another member (${OTHER.slice(0, 8)})`)).toBeInTheDocument();
   });
 
-  it('blocks Approve for the requester with the sentence that says so', () => {
-    renderCard(REQUEST, OTHER, [
-      {
-        decision: 'approve',
-        allowed: false,
-        reason: 'You asked for this close. A different person must decide it.',
-      },
-    ]);
+  it('holds no buttons: the decisions are in the header', () => {
+    renderCard(REQUEST, CALLER);
 
-    const approve = screen.getByRole('button', { name: 'Approve and close' });
-    expect(approve).toBeDisabled();
-    expect(approve).toHaveAccessibleDescription(
-      'You asked for this close. A different person must decide it.',
-    );
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

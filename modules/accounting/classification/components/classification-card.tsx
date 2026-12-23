@@ -1,11 +1,9 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { SectionCard } from '@/components/data-display/section-card';
-import NextLink from '@/components/navigation/next-link';
 import type { Loaded } from '@/lib/api/load';
 import { CLASSIFICATION_SCHEMES, labelFor } from '../../reference-data';
 import type { Classification } from '../classification-contract';
@@ -15,23 +13,12 @@ interface ClassificationCardProps {
   held: Loaded<readonly Classification[]>;
   /** The required schemes with no line in force, or why they couldn't be read. */
   missing: Loaded<readonly string[]>;
-  /** Undefined when the reader can't change the lines. */
-  editHref?: string;
 }
 
 /** An account's reporting lines on its record. Server Component. */
-export function ClassificationCard({ held, missing, editHref }: ClassificationCardProps) {
+export function ClassificationCard({ held, missing }: ClassificationCardProps) {
   return (
-    <SectionCard
-      title="Reporting lines"
-      actions={
-        editHref && held.ok ? (
-          <Button component={NextLink} href={editHref} variant="outlined" size="small">
-            Change reporting lines
-          </Button>
-        ) : undefined
-      }
-    >
+    <SectionCard title="Reporting lines">
       {!held.ok ? (
         <ErrorState problem={held.problem} />
       ) : (

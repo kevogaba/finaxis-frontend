@@ -1,34 +1,28 @@
 'use client';
 
 import { useId, useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Checkbox from '@mui/material/Checkbox';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
-import { BlockedButton } from '@/components/data-display/blocked-button';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
-import { periodTransitionAction } from '../fiscal-actions';
-import type { PeriodAction } from '../fiscal-rules';
-
-/** A period action the holder may take, and whether the period's state lets it run now (R10). */
-export interface PeriodActionView {
-  action: PeriodAction;
-  allowed: boolean;
-  /** Why it is blocked: shown under the disabled button. */
-  reason?: string;
-}
+import { closeRequestDecisionAction, periodTransitionAction } from '../fiscal-actions';
+import type { PeriodAction, RequestDecision } from '../fiscal-rules';
 
 interface PeriodActionsProps {
   periodId: string;
   /** Named by each dialog's title. */
   periodName: string;
-  /** Each action the holder may see, in the order shown. */
-  actions: readonly PeriodActionView[];
+  /** What the period lets the holder do now (`availablePeriodActions`). */
+  actions: readonly PeriodAction[];
+  /** The pending close request and what the caller may decide on it. */
+  request?: { id: string; decisions: readonly RequestDecision[] } | null;
+  /** The period's reports: always in the menu. */
+  links?: readonly HeaderAction[];
   /** The fiscal year this period's close also closes, or `null` for an ordinary period. */
   closesYear?: string | null;
   /** The organisation the page rendered for (sent with each submit). */
@@ -43,7 +37,6 @@ interface ActionCopy {
   tone: 'primary' | 'error';
 }
 
-/** Open takes no reason (ConfirmDialog); the rest need one (ReasonDialog). */
 const DESTRUCTIVE: readonly PeriodAction[] = ['lock'];
 
 const CLOSES_YEAR =
@@ -105,6 +98,52 @@ function copyFor(action: PeriodAction, name: string, closesYear: string | null =
   }
 }
 
+interface DecisionCopy {
+  label: string;
+  title: string;
+  description: string;
+  success: string;
+}
+
+function decisionCopyFor(
+  decision: RequestDecision,
+  name: string,
+  closesYear: string | null = null,
+): DecisionCopy {
+  switch (decision) {
+    case 'approve':
+      return {
+        label: 'Approve and close',
+        title:
+          closesYear === null
+            ? `Approve and close ${name}?`
+            : `Approve and close ${name} and ${closesYear}?`,
+        description:
+          closesYear === null
+            ? 'The period closes now.'
+            : 'The period and the year close now. Income and expense balances move to retained earnings in closing journals, which can never be reversed.',
+        success:
+          closesYear === null
+            ? 'Request approved: the period is closed'
+            : 'Request approved: the fiscal year is closed',
+      };
+    case 'reject':
+      return {
+        label: 'Reject',
+        title: `Reject the close request for ${name}?`,
+        description: 'The period stays open, and its author can ask again.',
+        success: 'Request rejected',
+      };
+    case 'withdraw':
+      return {
+        label: 'Withdraw request',
+        title: `Withdraw the close request for ${name}?`,
+        description: 'The period stays open.',
+        success: 'Request withdrawn',
+      };
+  }
+}
+
 /** The close-before-end checkbox a close or a close request carries (`closeBeforePeriodEnd`). */
 function CloseBeforeEndField({ message }: { message: string | undefined }) {
   const helperId = useId();
@@ -129,56 +168,90 @@ function CloseBeforeEndField({ message }: { message: string | undefined }) {
   );
 }
 
+/** The next step, its counterpart, and the rest: the first of each that is open goes to a button. */
+const PRIMARY: readonly PeriodAction[] = ['open', 'close'];
+const SECONDARY: readonly PeriodAction[] = ['requestClose', 'reopen'];
+
 /**
- * The period record's action bar. Each action confirms in a dialog that mints its own idempotency
- * key and keeps the typed reason after a failure; a blocked action stays visible, disabled, with
- * its reason. Its Server Action is bound here, so no function crosses from a Server Component.
+ * The period record's header actions (docs/ui-patterns.md). Each confirms in a dialog that mints
+ * its own idempotency key and keeps the typed reason after a failure. Their Server Actions are
+ * bound here, so no function crosses from a Server Component.
  */
 export function PeriodActions({
   periodId,
   periodName,
   actions,
+  request = null,
+  links = [],
   closesYear = null,
   contextOrganisationId,
 }: PeriodActionsProps) {
   const notify = useToast();
-  const [open, setOpen] = useState<PeriodAction | null>(null);
+  const [open, setOpen] = useState<PeriodAction | RequestDecision | null>(null);
+
+  const item = (id: PeriodAction | RequestDecision, label: string, danger = false) => ({
+    id,
+    label,
+    danger,
+    onSelect: () => {
+      setOpen(id);
+    },
+  });
+  const decisions = (request?.decisions ?? []).map((id) =>
+    item(id, decisionCopyFor(id, periodName).label),
+  );
+  const steps = actions.map((id) =>
+    item(id, copyFor(id, periodName).label, DESTRUCTIVE.includes(id)),
+  );
+  const pick = (ids: readonly string[], from: readonly HeaderAction[]) =>
+    from.find((action) => ids.includes(action.id)) ?? null;
+  const primary = pick(['approve'], decisions) ?? pick(PRIMARY, steps);
+  const requestClose = pick(['requestClose'], steps);
+  // With no Close of your own, asking for one is the next step.
+  const lead = primary ?? requestClose;
+  const secondary =
+    pick(['reject', 'withdraw'], decisions) ??
+    pick(
+      SECONDARY,
+      steps.filter((action) => action !== lead),
+    );
 
   return (
     <>
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-end',
-          gap: 2,
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        {actions.map((view) =>
-          view.allowed ? (
-            <Button
-              key={view.action}
-              variant={DESTRUCTIVE.includes(view.action) ? 'outlined' : 'contained'}
-              color={DESTRUCTIVE.includes(view.action) ? 'error' : 'primary'}
-              onClick={() => {
-                setOpen(view.action);
-              }}
-            >
-              {copyFor(view.action, periodName).label}
-            </Button>
-          ) : (
-            <BlockedButton
-              key={view.action}
-              label={copyFor(view.action, periodName).label}
-              reason={view.reason ?? ''}
-            />
-          ),
-        )}
-      </Box>
-      {actions.map((view) => {
-        const action = view.action;
+      <HeaderActions
+        subject={periodName}
+        primary={lead}
+        secondary={secondary}
+        more={[
+          ...links,
+          ...[...decisions, ...steps].filter((action) => action !== lead && action !== secondary),
+        ]}
+      />
+      {request?.decisions.map((decision) => {
+        const copy = decisionCopyFor(decision, periodName, closesYear);
+        const shared = {
+          open: open === decision,
+          title: copy.title,
+          description: copy.description,
+          confirmLabel: copy.label,
+          action: (previous: ActionResult | null, formData: FormData) =>
+            closeRequestDecisionAction(request.id, decision, previous, formData),
+          onClose: () => {
+            setOpen(null);
+          },
+          onSuccess: () => {
+            setOpen(null);
+            notify(copy.success);
+          },
+          contextOrganisationId,
+        };
+        return decision === 'reject' ? (
+          <ReasonDialog key={decision} {...shared} reason="required" />
+        ) : (
+          <ConfirmDialog key={decision} {...shared} />
+        );
+      })}
+      {actions.map((action) => {
         const copy = copyFor(action, periodName, closesYear);
         const bound = (previous: ActionResult | null, formData: FormData) =>
           periodTransitionAction(periodId, action, previous, formData);

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import CurrencyExchangeOutlined from '@mui/icons-material/CurrencyExchangeOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -9,6 +10,8 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
+import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
@@ -26,9 +29,10 @@ import { RunRevaluation } from '@/modules/accounting/fx-revaluations/components/
 import {
   canReadRevaluations,
   canRunRevaluation,
+  openRun,
   periodRunsHref,
+  REVALUATIONS_PATH,
   revaluationState,
-  runBlock,
 } from '@/modules/accounting/fx-revaluations/revaluation-rules';
 import { getRevaluationPreview } from '@/modules/accounting/fx-revaluations/revaluation-service';
 import { journalLineAccountNames } from '@/modules/accounting/journals/account-options';
@@ -103,31 +107,32 @@ export default async function PeriodRevaluationPage({ params }: PeriodRevaluatio
     today === null ? null : fromWireDate(today) >= fromWireDate(preview.revaluationDate);
   const knownPeriod = period?.ok ? period.value : null;
   const mayPropose = canProposeRates(holder);
+  const run = canRunRevaluation(holder)
+    ? openRun({ state, periodStatus: knownPeriod?.status ?? null, ended })
+    : null;
   const total = preview.linesConsidered;
 
   return (
     <>
-      <PageHeader
+      <RecordHero
+        back={{ href: REVALUATIONS_PATH, label: 'Back to FX revaluations' }}
+        avatar={{ kind: 'icon', icon: <CurrencyExchangeOutlined /> }}
         eyebrow={EYEBROW}
         title={TITLE}
-        description={`${knownPeriod === null ? 'The period' : knownPeriod.name}, revalued at the closing rates for ${date}. These figures come from what is posted now and change until a run.`}
+        subtitle={`${knownPeriod === null ? 'The period' : knownPeriod.name}, revalued at the closing rates for ${date}`}
         actions={
-          canRunRevaluation(holder) ? (
+          run?.open ? (
             <RunRevaluation
               periodId={periodId}
               date={date}
               adjusted={preview.linesAdjusted}
-              blockedReason={runBlock({
-                state,
-                periodStatus: knownPeriod?.status ?? null,
-                ended,
-              })}
               contextOrganisationId={resolved.context.organization.id}
             />
           ) : undefined
         }
+        note={run?.note}
       />
-      <Box sx={{ display: 'grid', gap: 3 }}>
+      <PageStack>
         {state === 'missingRates' && (
           <Alert severity="warning">
             {`There is no approved closing rate for ${date} for ${preview.missingRateCurrencies.join(', ')}. The period can't be revalued or closed without one. `}
@@ -166,6 +171,7 @@ export default async function PeriodRevaluationPage({ params }: PeriodRevaluatio
         )}
         <SectionCard
           title={LINES}
+          description="These figures come from what is posted now and change until a run."
           actions={
             <Button component={NextLink} href={periodRunsHref(periodId)} size="small">
               Past runs for this period
@@ -185,7 +191,7 @@ export default async function PeriodRevaluationPage({ params }: PeriodRevaluatio
             <Box sx={{ px: 4, py: 4 }}>There are no balances to show.</Box>
           )}
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

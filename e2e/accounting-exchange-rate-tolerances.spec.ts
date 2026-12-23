@@ -17,7 +17,7 @@ import { authenticate, selectMuiOption } from './support/auth';
 // approver, the EUR one by the all-roles member.
 
 const TOLERANCES = '/accounting/exchange-rates/tolerances';
-const HEADING = 'Exchange rate tolerances';
+const HEADING = 'Exchange rates';
 const NEW_HEADING = 'Propose an exchange rate tolerance';
 const PENDING_TABLE = 'Exchange rate tolerances waiting for approval';
 const DEFAULT_PENDING = `${TOLERANCES}/${RATE_TOLERANCE_IDS.defaultPending}`;
@@ -43,13 +43,15 @@ test('the tab beside the rates explains the check and lists the tolerances', asy
   await main(page).getByRole('tab', { name: 'Rates' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(tab).toBeFocused();
+  // The header lives in the layout: switching tabs keeps it, rather than drawing it again.
+  const title = await page.getByRole('heading', { level: 1, name: HEADING }).elementHandle();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeVisible();
   await expect(tab).toHaveAttribute('aria-current', 'page');
   await expect(
     mainText(page, /^Journals are being checked\. The default tolerance is 0\.5%/),
   ).toBeVisible();
   await expect(rowsOf(page, 'Tolerances')).toHaveCount(7);
+  expect(await title.evaluate((node) => node.isConnected)).toBe(true);
   await selectMuiOption(page, 'Status', /Waiting for approval/);
   await expect(page).toHaveURL(/status=PENDING/);
   await expect(rowsOf(page, 'Tolerances')).toHaveCount(3);
@@ -71,7 +73,10 @@ test('before the first default, the page says that nothing is checked, and one c
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Default tolerance' })).toBeVisible();
   await expect(statusChip(page, 'Waiting for approval')).toBeVisible();
-  await expect(button(page, 'Approve')).toBeDisabled();
+  await expect(
+    mainText(page, 'You proposed this tolerance, so someone else must approve or reject it.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   await button(page, 'Withdraw').click();
   await dialog(page).getByRole('button', { name: 'Withdraw', exact: true }).click();
   await expect(statusChip(page, 'Withdrawn')).toBeVisible();
@@ -102,7 +107,10 @@ test('approving a replacement names the one it retires', async ({ context, page 
   await dialog(page).getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(statusChip(page, 'Approved')).toBeVisible();
   // Its approver may not retire it.
-  await expect(button(page, 'Retire')).toBeDisabled();
+  await expect(
+    mainText(page, 'You approved this tolerance, so someone else must retire it.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retire', exact: true })).toHaveCount(0);
   await visit(page, `${TOLERANCES}?status=RETIRED`, HEADING);
   await expect(rowsOf(page, 'Tolerances')).toHaveCount(3);
 });
@@ -113,10 +121,13 @@ test('whoever approved the one in force sees why they cannot approve its replace
 }, testInfo) => {
   await authenticate(context, testInfo, 'rate-tolerances-as-approver');
   await enter(page, DEFAULT_PENDING, 'Default tolerance');
-  await expect(button(page, 'Approve')).toBeDisabled();
-  await expect(button(page, 'Approve')).toHaveAccessibleDescription(
-    'You approved the tolerance this one replaces, so someone else must approve it.',
-  );
+  await expect(
+    mainText(
+      page,
+      'You approved the tolerance this one replaces, so someone else must approve it.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   await button(page, 'Reject').click();
   await dialog(page).getByRole('textbox', { name: 'Reason for rejecting' }).fill('Too narrow');
   await dialog(page).getByRole('button', { name: 'Reject', exact: true }).click();

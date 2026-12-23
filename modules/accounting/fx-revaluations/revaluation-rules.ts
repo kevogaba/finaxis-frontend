@@ -34,28 +34,30 @@ export function revaluationState(
   return preview.linesAdjusted === 0 ? 'current' : 'due';
 }
 
-const PERIOD_BLOCKS: Readonly<Record<string, string>> = {
+const PERIOD_NOTES: Readonly<Record<string, string>> = {
   FUTURE: "This period isn't open yet.",
   CLOSED: 'This period is closed. Reopen it to run a revaluation.',
-  LOCKED: "This period is locked, so it can't be revalued.",
 };
 
 /**
- * Why a run is blocked, or null. `periodStatus` and `ended` are null when the reader may not read
- * them; the platform then decides. A run with nothing to adjust would only add an empty record.
+ * Whether a run can start now, and the step it waits for when that is worth saying. `periodStatus`
+ * and `ended` are null when the reader may not read them; the platform then decides. A run needs
+ * something to adjust, since any other would only add an empty record: the page says which it is.
  */
-export function runBlock(input: {
+export function openRun(input: {
   state: RevaluationState;
   periodStatus: string | null;
   ended: boolean | null;
-}): string | null {
-  const period = input.periodStatus === null ? undefined : PERIOD_BLOCKS[input.periodStatus];
-  if (period !== undefined) return period;
-  if (input.ended === false) {
-    return 'You can run this once the business date reaches the last day of the period.';
-  }
-  if (input.state === 'missingRates') return 'Approve the missing closing rates first.';
-  return input.state === 'due' ? null : 'There is nothing to adjust.';
+}): { open: boolean; note?: string } {
+  // With nothing to adjust, no step would open a run.
+  if (input.state === 'none' || input.state === 'current') return { open: false };
+  if (input.periodStatus === 'LOCKED') return { open: false };
+  const note =
+    PERIOD_NOTES[input.periodStatus ?? ''] ??
+    (input.ended === false
+      ? 'You can run this once the business date reaches the last day of the period.'
+      : undefined);
+  return note === undefined ? { open: input.state === 'due' } : { open: false, note };
 }
 
 /** `Gain KES 400.00`, `Loss KES 400.00` or `No change`: the sign is always in words. */

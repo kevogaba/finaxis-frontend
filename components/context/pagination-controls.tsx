@@ -1,6 +1,4 @@
-import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
+import TablePagination from '@mui/material/TablePagination';
 import type { BrowserPageMetadata } from '@/auth/context-browser-dto';
 
 interface PaginationControlsProps {
@@ -10,6 +8,7 @@ interface PaginationControlsProps {
   page: BrowserPageMetadata;
 }
 
+/** Pages a selection list that keeps its state outside the URL. Shown only when there is more. */
 export function PaginationControls({
   ariaLabel,
   disabled,
@@ -21,38 +20,24 @@ export function PaginationControls({
   }
 
   return (
-    <Stack
-      aria-label={ariaLabel}
+    <TablePagination
       component="nav"
-      direction="row"
-      spacing={1}
-      sx={{ alignItems: 'center', justifyContent: 'space-between' }}
-    >
-      <Button
-        disabled={disabled || !page.hasPrevious}
-        onClick={() => {
-          onPageChange(page.number - 1);
-        }}
-        size="small"
-        type="button"
-        variant="outlined"
-      >
-        Previous
-      </Button>
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        Page {page.number + 1} of {Math.max(page.totalPages, 1)}
-      </Typography>
-      <Button
-        disabled={disabled || !page.hasNext}
-        onClick={() => {
-          onPageChange(page.number + 1);
-        }}
-        size="small"
-        type="button"
-        variant="outlined"
-      >
-        Next
-      </Button>
-    </Stack>
+      aria-label={ariaLabel}
+      count={page.totalItems}
+      page={page.number}
+      rowsPerPage={page.size}
+      rowsPerPageOptions={[]}
+      disabled={disabled}
+      onPageChange={(_event, next) => {
+        onPageChange(next);
+      }}
+      slotProps={{
+        // The server's own word on where the list ends.
+        actions: {
+          previousButton: { disabled: disabled || !page.hasPrevious },
+          nextButton: { disabled: disabled || !page.hasNext },
+        },
+      }}
+    />
   );
 }

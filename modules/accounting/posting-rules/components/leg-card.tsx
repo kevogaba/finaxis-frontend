@@ -46,7 +46,7 @@ interface LegCardProps {
   trigger: UseFormTrigger<VersionFormValues>;
   index: number;
   accounts: readonly LegAccount[];
-  removable: boolean;
+  atMinimum: boolean;
   onRemove: () => void;
 }
 
@@ -57,7 +57,7 @@ export function LegCard({
   trigger,
   index,
   accounts,
-  removable,
+  atMinimum,
   onRemove,
 }: LegCardProps) {
   const headingId = useId();
@@ -245,7 +245,7 @@ export function LegCard({
         <Button
           size="small"
           aria-label={`Remove leg ${index + 1}`}
-          disabled={!removable}
+          disabled={atMinimum}
           onClick={onRemove}
         >
           Remove

@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   notFoundHeading,
   rowsOf,
@@ -29,7 +30,7 @@ test.describe('FX revaluation', () => {
   test('goes from the period to a posted run, once', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'fx-revaluation-as-runner');
     await enter(page, `/accounting/fiscal/periods/${AUGUST}`, 'August 2026');
-    await main(page).getByRole('link', { name: 'FX revaluation', exact: true }).click();
+    await headerMenuItem(page, 'August 2026', 'FX revaluation');
     await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeVisible();
     await expect(mainText(page, /1 balance needs adjusting/)).toBeVisible();
     const line = main(page).getByRole('row', { name: /1000-3\.2/ });
@@ -50,8 +51,8 @@ test.describe('FX revaluation', () => {
 
     await page.goto(PREVIEW);
     await expect(mainText(page, /already matches its closing rate/)).toBeVisible();
-    await expect(runButton(page)).toBeDisabled();
-    await expect(runButton(page)).toHaveAccessibleDescription('There is nothing to adjust.');
+    await expect(mainText(page, /There is nothing to adjust\.$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Run revaluation' })).toHaveCount(0);
     await main(page).getByRole('link', { name: 'Past runs for this period' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'FX revaluations' })).toBeVisible();
     await expect(rowsOf(page, 'FX revaluations')).toHaveCount(2);
@@ -64,10 +65,8 @@ test.describe('FX revaluation', () => {
   }, testInfo) => {
     await authenticate(context, testInfo, 'fx-revaluation-missing-rate');
     await enter(page, PREVIEW, HEADING);
-    await expect(runButton(page)).toBeDisabled();
-    await expect(runButton(page)).toHaveAccessibleDescription(
-      'Approve the missing closing rates first.',
-    );
+    await expect(mainText(page, /can't be revalued or closed without one/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Run revaluation' })).toHaveCount(0);
     await main(page).getByRole('link', { name: 'Propose a closing rate for USD' }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Propose exchange rates' }),
@@ -89,12 +88,17 @@ test.describe('FX revaluation', () => {
     await expect(dialog.getByRole('alert')).toContainText('FX revaluation designation');
   });
 
-  test('explains a period that is closed or still running', async ({ context, page }, testInfo) => {
+  test('leaves the run out of a period with nothing to revalue, and says when one is still running', async ({
+    context,
+    page,
+  }, testInfo) => {
     await authenticate(context, testInfo, 'fx-revaluation-as-runner');
     await enter(page, `${LIST}/periods/${fiscalPeriodSeedId(2026, 7)}`, HEADING);
-    await expect(runButton(page)).toHaveAccessibleDescription(/This period is closed/);
+    await expect(mainText(page, /^No foreign-currency balances need revaluing/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Run revaluation' })).toHaveCount(0);
     await page.goto(`${LIST}/periods/${fiscalPeriodSeedId(2026, 9)}`);
-    await expect(runButton(page)).toHaveAccessibleDescription(/last day of the period/);
+    await expect(mainText(page, /reaches the last day of the period\.$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Run revaluation' })).toHaveCount(0);
   });
 
   test('a reader sees the preview without the run, and unknown ids are not found', async ({

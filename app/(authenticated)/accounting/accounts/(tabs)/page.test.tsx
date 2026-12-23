@@ -34,20 +34,26 @@ vi.mock('@/lib/api/load', async () => {
   };
 });
 
-const { push, router, search } = vi.hoisted(() => {
+const { push, router, search, pathname } = vi.hoisted(() => {
   const push = vi.fn();
-  return { push, router: { push, replace: vi.fn(), refresh: vi.fn() }, search: { value: '' } };
+  return {
+    push,
+    router: { push, replace: vi.fn(), refresh: vi.fn() },
+    search: { value: '' },
+    pathname: { value: '/accounting/accounts' },
+  };
 });
 vi.mock('next/navigation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/navigation')>();
   return {
     ...actual,
-    usePathname: () => '/accounting/accounts',
+    usePathname: () => pathname.value,
     useRouter: () => router,
     useSearchParams: () => new URLSearchParams(search.value),
   };
 });
 
+const { default: ChartTabsLayout } = await import('./layout');
 const { default: ChartPage } = await import('./page');
 
 function account(code: string, id: string, overrides: Partial<GlAccount> = {}): GlAccount {
@@ -98,7 +104,9 @@ function page(
 async function show(query = '') {
   const params = Promise.resolve(Object.fromEntries(new URLSearchParams(query)));
   search.value = query;
-  return renderWithProviders(<>{await ChartPage({ searchParams: params })}</>);
+  return renderWithProviders(
+    await ChartTabsLayout({ children: await ChartPage({ searchParams: params }) }),
+  );
 }
 
 const VIEW = ['gl_account.view'];
@@ -108,6 +116,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   push.mockReset();
   search.value = '';
+  pathname.value = '/accounting/accounts';
   listGlAccounts.mockReset();
 });
 
@@ -141,9 +150,9 @@ describe('Chart of accounts page', () => {
     listGlAccounts.mockResolvedValue(page(FIRST_PAGE, '1100'));
     await show();
     const nav = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(nav).getByText('Showing 2')).toBeInTheDocument();
-    expect(within(nav).getByRole('button', { name: 'Next page' })).toBeEnabled();
-    expect(within(nav).getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    expect(within(nav).getByText('1–2 of more than 2')).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Go to next page' })).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: 'Go to previous page' })).toBeDisabled();
   });
 
   it('passes the control filter to the read and offers it in the toolbar', async () => {
@@ -215,8 +224,8 @@ describe('Chart of accounts page', () => {
     expect(screen.getByText('No more accounts.')).toBeInTheDocument();
     expect(screen.queryByText('No accounts yet')).toBeNull();
     const nav = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(nav).getByRole('button', { name: 'Next page' })).toBeDisabled();
-    expect(within(nav).getByRole('button', { name: 'Previous page' })).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: 'Go to next page' })).toBeDisabled();
+    expect(within(nav).getByRole('button', { name: 'Go to previous page' })).toBeEnabled();
   });
 
   it('shows No accounts yet with a New account link to a holder who may create one', async () => {
@@ -243,5 +252,38 @@ describe('Chart of accounts page', () => {
     await show('control=false');
     expect(screen.getByText('No accounts match this filter.')).toBeInTheDocument();
     expect(screen.queryByText('No accounts yet')).toBeNull();
+  });
+});
+
+describe('Chart of accounts tabs', () => {
+  const THRESHOLDS = '/accounting/accounts/balance-watch';
+  const layout = async () => renderWithProviders(await ChartTabsLayout({ children: null }));
+  const tabs = () => screen.queryAllByRole('tab').map((tab) => tab.textContent);
+
+  it('shows the three tabs to someone who may read them', async () => {
+    resolved(VIEW);
+    await layout();
+    expect(tabs()).toEqual(['Accounts', 'Unclassified accounts', 'Balance watch']);
+  });
+
+  it('shows no tab without gl_account.view', async () => {
+    resolved(['fiscal_period.view']);
+    await layout();
+    expect(tabs()).toEqual([]);
+  });
+
+  it('shows the action of the open tab, and only to someone who may take it', async () => {
+    resolved([...CREATOR, 'balance_watch_threshold.propose']);
+    pathname.value = THRESHOLDS;
+    const { unmount } = await layout();
+    expect(screen.getByRole('link', { name: 'Propose threshold' })).toHaveAttribute(
+      'href',
+      `${THRESHOLDS}/new`,
+    );
+    expect(screen.queryByRole('link', { name: 'New account' })).toBeNull();
+    unmount();
+    resolved(CREATOR);
+    await layout();
+    expect(screen.queryByRole('link', { name: 'Propose threshold' })).toBeNull();
   });
 });

@@ -3,8 +3,8 @@ import {
   adjustmentText,
   canReadRevaluations,
   canRunRevaluation,
+  openRun,
   revaluationState,
-  runBlock,
 } from './revaluation-rules';
 
 const RUN = ['fx_revaluation.run', 'fx_revaluation.view', 'gl_account.view', 'journal.view'];
@@ -30,20 +30,29 @@ describe('revaluationState', () => {
   });
 });
 
-describe('runBlock', () => {
+describe('openRun', () => {
   const due = { state: 'due', periodStatus: 'OPEN', ended: true } as const;
-  it('allows a due run, and leaves what it cannot read to the platform', () => {
-    expect(runBlock(due)).toBeNull();
-    expect(runBlock({ state: 'due', periodStatus: null, ended: null })).toBeNull();
+  it('opens a due run, and leaves what it cannot read to the platform', () => {
+    expect(openRun(due)).toEqual({ open: true });
+    expect(openRun({ state: 'due', periodStatus: null, ended: null })).toEqual({ open: true });
   });
-  it('names the first thing to fix', () => {
-    expect(runBlock({ ...due, periodStatus: 'CLOSED', ended: false })).toMatch(/Reopen it/);
-    expect(runBlock({ ...due, periodStatus: 'LOCKED' })).toMatch(/locked/);
-    expect(runBlock({ ...due, periodStatus: 'FUTURE' })).toMatch(/isn't open/);
-    expect(runBlock({ ...due, ended: false })).toMatch(/last day/);
-    expect(runBlock({ ...due, state: 'missingRates' })).toMatch(/closing rates/);
-    expect(runBlock({ ...due, state: 'current' })).toMatch(/nothing to adjust/);
-    expect(runBlock({ ...due, state: 'none' })).toMatch(/nothing to adjust/);
+  it('says which step a run waits for, the period first', () => {
+    const waits = (note: RegExp) => ({
+      open: false,
+      note: expect.stringMatching(note) as string,
+    });
+    expect(openRun({ ...due, periodStatus: 'CLOSED', ended: false })).toEqual(waits(/Reopen it/));
+    expect(openRun({ ...due, periodStatus: 'FUTURE' })).toEqual(waits(/isn't open/));
+    expect(openRun({ ...due, ended: false })).toEqual(waits(/last day/));
+    expect(openRun({ ...due, state: 'missingRates', ended: false })).toEqual(waits(/last day/));
+  });
+  it('leaves a run out, with no note, when the period is locked or nothing can be adjusted', () => {
+    expect(openRun({ ...due, periodStatus: 'LOCKED' })).toEqual({ open: false });
+    // The page's own notice names the missing rates.
+    expect(openRun({ ...due, state: 'missingRates' })).toEqual({ open: false });
+    for (const state of ['current', 'none'] as const) {
+      expect(openRun({ ...due, state, ended: false })).toEqual({ open: false });
+    }
   });
 });
 

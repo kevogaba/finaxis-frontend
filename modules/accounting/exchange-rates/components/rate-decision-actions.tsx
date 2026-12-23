@@ -1,13 +1,18 @@
 'use client';
 
+import type { HeaderAction } from '@/components/data-display/header-actions';
 import { approveRateAction, rejectRateAction, withdrawRateAction } from '../rate-actions';
-import type { DecisionOffer } from '../rate-rules';
+import type { RateDecision } from '../rate-rules';
 import { DecisionActions, type DecisionAct } from './decision-actions';
 
 interface RateDecisionActionsProps {
   rateId: string;
-  /** From `rateDecisionOffers`: only what the caller may take, each blocked one with its reason. */
-  offers: readonly DecisionOffer[];
+  /** Names the header's menu. */
+  subject: string;
+  /** What the caller may do now, from `openRateDecisions`. */
+  decisions: readonly RateDecision[];
+  /** Other places to go from here: always in the menu. */
+  links?: readonly HeaderAction[];
   /** What approving does, naming the rate it replaces (`approveRateDescription`). */
   approveDescription: string;
   contextOrganisationId?: string;
@@ -16,11 +21,13 @@ interface RateDecisionActionsProps {
 /** Approve, reject and withdraw on a pending exchange rate. */
 export function RateDecisionActions({
   rateId,
-  offers,
+  subject,
+  decisions,
+  links,
   approveDescription,
   contextOrganisationId,
 }: RateDecisionActionsProps) {
-  const copy: Record<DecisionOffer['kind'], Omit<DecisionAct, 'kind' | 'blockedReason'>> = {
+  const copy: Record<RateDecision, Omit<DecisionAct, 'kind'>> = {
     approve: {
       label: 'Approve',
       title: 'Approve this exchange rate?',
@@ -51,14 +58,12 @@ export function RateDecisionActions({
   };
   return (
     <DecisionActions
+      subject={subject}
       idField="rateId"
       recordId={rateId}
       contextOrganisationId={contextOrganisationId}
-      acts={offers.map((offer) => ({
-        ...copy[offer.kind],
-        kind: offer.kind,
-        blockedReason: offer.reason,
-      }))}
+      acts={decisions.map((kind) => ({ ...copy[kind], kind }))}
+      links={links}
     />
   );
 }

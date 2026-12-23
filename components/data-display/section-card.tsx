@@ -11,7 +11,8 @@ interface SectionCardProps {
   children: ReactNode;
 }
 
-/** Bordered surface with a header row (prototype `.surface` + `.surface-head`). */
+/** Bordered surface with a header row (prototype `.surface` + `.surface-head`). Positioned, so a
+ * `ListNavigationProgress` inside it sits on its top edge. */
 export function SectionCard({
   title,
   description,
@@ -21,7 +22,11 @@ export function SectionCard({
 }: SectionCardProps) {
   const headingId = useId();
   return (
-    <Paper component="section" aria-labelledby={headingId} sx={{ overflow: 'hidden' }}>
+    <Paper
+      component="section"
+      aria-labelledby={headingId}
+      sx={{ position: 'relative', overflow: 'hidden' }}
+    >
       <Box
         sx={{
           minHeight: 56,

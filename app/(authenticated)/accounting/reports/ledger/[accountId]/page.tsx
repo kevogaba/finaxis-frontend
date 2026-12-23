@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import { canTenantWide } from '@/auth/permissions';
 import { CursorPaginationBar } from '@/components/data-display/cursor-pagination-bar';
 import { ErrorState } from '@/components/data-display/error-state';
@@ -15,7 +14,7 @@ import {
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
-import NextLink from '@/components/navigation/next-link';
+import { RecordHero } from '@/components/data-display/record-hero';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { toSearchParams } from '@/lib/api/query-string';
@@ -83,18 +82,7 @@ export default async function AccountLedgerPage({ params, searchParams }: Accoun
   const accountId = routeAccountId.toLowerCase();
 
   const context = await loadReportContext();
-  const header = (
-    <PageHeader
-      eyebrow={EYEBROW}
-      title="Account ledger"
-      description={DESCRIPTION}
-      actions={
-        <Link component={NextLink} href="/accounting/reports" underline="hover">
-          Back to reports
-        </Link>
-      }
-    />
-  );
+  const header = <PageHeader eyebrow={EYEBROW} title="Account ledger" description={DESCRIPTION} />;
   if (context.kind === 'forbidden') {
     return (
       <>
@@ -235,19 +223,13 @@ export default async function AccountLedgerPage({ params, searchParams }: Accoun
 
   return (
     <>
-      <PageHeader
-        eyebrow={EYEBROW}
+      <RecordHero
+        back={{ href: '/accounting/reports', label: 'Back to reports' }}
+        avatar={{ kind: 'icon', icon: <MenuBookOutlined /> }}
+        eyebrow={`${EYEBROW} · Account ledger`}
         title={`Ledger of ${accountLabel}`}
-        description={DESCRIPTION}
-        actions={
-          <Link component={NextLink} href="/accounting/reports" underline="hover">
-            Back to reports
-          </Link>
-        }
+        subtitle={`${formatBusinessDate(page.fromDate, 'short')} to ${formatBusinessDate(page.toDate, 'short')} · ${branchLabel}`}
       />
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-        {`${formatBusinessDate(page.fromDate, 'short')} to ${formatBusinessDate(page.toDate, 'short')} · ${branchLabel}`}
-      </Typography>
       <ListNavigationProvider>
         <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
           <ListToolbar

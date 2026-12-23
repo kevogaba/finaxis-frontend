@@ -15,6 +15,7 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { PageStack } from '@/components/data-display/page-stack';
 import {
   dryRunFormSchema,
   type DryRunFormValues,
@@ -89,8 +90,10 @@ export function DryRunForm({
     />
   );
 
+  const atLimit = fields.length >= MAX_FACTS;
+
   return (
-    <Box sx={{ display: 'grid', gap: 3 }}>
+    <PageStack>
       <Paper>
         <Box
           component="form"
@@ -163,7 +166,7 @@ export function DryRunForm({
             <Box>
               <Button
                 variant="outlined"
-                disabled={fields.length >= MAX_FACTS}
+                disabled={atLimit}
                 onClick={() => {
                   append(blankFact({ code: '', currencyCode: functionalCurrency ?? '' }));
                 }}
@@ -180,6 +183,6 @@ export function DryRunForm({
         </Box>
       </Paper>
       {state && !pending && <SimulationResult state={state} outdated={ranWith !== now} />}
-    </Box>
+    </PageStack>
   );
 }

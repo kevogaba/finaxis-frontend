@@ -2,32 +2,29 @@
 
 import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
-import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
 import { amendOpeningBatchAction, openingTransitionAction } from '../opening-actions';
 import type { OpeningTransition } from '../opening-failures';
-import type { OpeningAction, OpeningActionView } from '../opening-rules';
+import type { OpeningAction } from '../opening-rules';
 import { OpeningDetailFields } from './opening-detail-fields';
 
 const LABELS: Readonly<Record<OpeningAction, string>> = {
   editLines: 'Edit lines',
-  importLines: 'Import CSV',
+  importLines: 'Import lines',
   editDetails: 'Edit details',
   submit: 'Submit for approval',
-  cancel: 'Cancel batch',
+  cancel: 'Cancel draft',
   cancelStranded: 'Cancel abandoned draft',
   approve: 'Approve and post',
   reject: 'Reject',
   reverse: 'Reverse batch',
 };
 
-const PRIMARY: readonly OpeningAction[] = ['submit', 'approve'];
 const DESTRUCTIVE: readonly OpeningAction[] = ['cancel', 'cancelStranded', 'reverse'];
 
 /** What the platform checks at submit and not before, so nobody is surprised by it (contract 6). */
@@ -46,15 +43,16 @@ interface OpeningActionBarProps {
   batchId: string;
   /** Sent with submit and approve, so content newer than the page isn't acted on unseen. */
   rowVersion: number;
-  actions: readonly OpeningActionView[];
+  /** What the reader may do now (`openingNextSteps`). */
+  actions: readonly OpeningAction[];
   /** The draft's details as Edit details opens them; the date is ISO. */
   details: { openingDate: string; description: string };
   contextOrganisationId?: string;
 }
 
 /**
- * The record's actions. Each opens a dialog that mints its own idempotency key and keeps what was
- * typed after a refusal; one that can't be taken stays, disabled, with its reason.
+ * The record's header actions. Each opens a page, or a dialog that mints its own idempotency key and
+ * keeps what was typed after a refusal.
  */
 export function OpeningActionBar({
   batchId,
@@ -65,8 +63,26 @@ export function OpeningActionBar({
 }: OpeningActionBarProps) {
   const notify = useToast();
   const [open, setOpen] = useState<OpeningAction | null>(null);
-  const has = (action: OpeningAction) =>
-    actions.some((view) => view.action === action && view.allowed);
+  const has = (action: OpeningAction) => actions.includes(action);
+  const link = (action: OpeningAction, page: string): HeaderAction | null =>
+    has(action)
+      ? {
+          id: action,
+          label: LABELS[action],
+          href: `/accounting/opening-balances/${batchId}/${page}`,
+        }
+      : null;
+  const button = (action: OpeningAction): HeaderAction | null =>
+    has(action)
+      ? {
+          id: action,
+          label: LABELS[action],
+          danger: DESTRUCTIVE.includes(action),
+          onSelect: () => {
+            setOpen(action);
+          },
+        }
+      : null;
 
   const shared = (action: OpeningAction, success: string) => ({
     open: open === action,
@@ -87,46 +103,17 @@ export function OpeningActionBar({
 
   return (
     <>
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-end',
-          gap: 2,
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        {actions.map(({ action, allowed, reason }) => {
-          if (!allowed) {
-            return <BlockedButton key={action} label={LABELS[action]} reason={reason ?? ''} />;
-          }
-          if (action === 'editLines' || action === 'importLines') {
-            return (
-              <Button
-                key={action}
-                component={NextLink}
-                href={`/accounting/opening-balances/${batchId}/${action === 'editLines' ? 'lines' : 'import'}`}
-                variant="outlined"
-              >
-                {LABELS[action]}
-              </Button>
-            );
-          }
-          return (
-            <Button
-              key={action}
-              variant={PRIMARY.includes(action) ? 'contained' : 'outlined'}
-              color={DESTRUCTIVE.includes(action) ? 'error' : 'primary'}
-              onClick={() => {
-                setOpen(action);
-              }}
-            >
-              {LABELS[action]}
-            </Button>
-          );
-        })}
-      </Box>
+      <HeaderActions
+        subject="opening balances"
+        primary={button('submit') ?? button('approve')}
+        secondary={link('editLines', 'lines') ?? button('reject') ?? button('reverse')}
+        more={[
+          link('importLines', 'import'),
+          button('editDetails'),
+          button('cancel'),
+          button('cancelStranded'),
+        ].filter((item) => item !== null)}
+      />
       {has('editDetails') && (
         <ReasonDialog
           {...shared('editDetails', 'Details saved')}

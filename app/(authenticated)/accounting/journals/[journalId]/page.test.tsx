@@ -252,26 +252,38 @@ describe('posted journal record page', () => {
     expect(screen.getByRole('button', { name: 'Reverse' })).toBeEnabled();
   });
 
-  it('blocks Reverse for a REVERSAL and for a reversed journal naming its reversal number', async () => {
+  it('offers no Reverse on a REVERSAL or a reversed journal', async () => {
     resolved(['journal.view', 'journal.reverse']);
     getPostedJournal.mockResolvedValue(journal({ entryType: 'REVERSAL' }));
     const { unmount } = renderWithProviders(
       <>{await PostedJournalPage({ params: Promise.resolve({ journalId: JOURNAL_ID }) })}</>,
     );
-    expect(screen.getByRole('button', { name: 'Reverse' })).toBeDisabled();
-    expect(
-      screen.getByText("A reversal can't be reversed. Post a new journal to correct it."),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reverse' })).toBeNull();
     unmount();
 
-    resolved(['journal.view', 'journal.reverse']);
     getPostedJournal.mockResolvedValue(journal({ reversedByJournalEntryId: REVERSAL_ID }));
     resolveJournalNumbers.mockResolvedValue(new Map([[REVERSAL_ID, '1005']]));
     await render();
-    expect(screen.getByRole('button', { name: 'Reverse' })).toBeDisabled();
-    expect(
-      screen.getByText('This journal is already reversed by journal 1005.'),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reverse' })).toBeNull();
+    expect(screen.getByText('Reversed')).toBeInTheDocument();
+  });
+
+  it('says which branch to select, only to a holder who may reverse', async () => {
+    const note = 'This journal was posted to a branch. Select that branch to reverse it.';
+    getPostedJournal.mockResolvedValue(
+      journal({ branchId: '0196c8a3-0000-7000-8000-00000000000a' }),
+    );
+    resolved(['journal.view', 'journal.reverse']);
+    const { unmount } = renderWithProviders(
+      <>{await PostedJournalPage({ params: Promise.resolve({ journalId: JOURNAL_ID }) })}</>,
+    );
+    expect(screen.queryByRole('button', { name: 'Reverse' })).toBeNull();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    unmount();
+
+    resolved(['journal.view']);
+    await render();
+    expect(screen.queryByText(note)).toBeNull();
   });
 
   it('reads no chart without gl_account.view and shows the note', async () => {

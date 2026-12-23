@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  availablePeriodActions,
+  availableRequestDecisions,
   canAddPeriod,
   canCreateFiscalYear,
   closesFiscalYear,
   yearEndState,
   periodActionPermitted,
-  periodActionState,
-  periodActionVisible,
-  requestDecisionState,
 } from './fiscal-rules';
 
 /** Every code held tenant-wide and in the selected context. */
@@ -47,141 +46,52 @@ describe('periodActionPermitted', () => {
   });
 });
 
-describe('periodActionState', () => {
-  it('allows each action on its status when the holder may take it', () => {
-    expect(periodActionState(ALL, FUTURE, 'open', null)).toEqual({ allowed: true });
-    expect(periodActionState(ALL, OPEN, 'close', null)).toEqual({ allowed: true });
-    expect(periodActionState(ALL, OPEN, 'requestClose', null)).toEqual({ allowed: true });
-    expect(periodActionState(ALL, CLOSED, 'reopen', null)).toEqual({ allowed: true });
-    expect(periodActionState(ALL, CLOSED, 'lock', null)).toEqual({ allowed: true });
+describe('availablePeriodActions', () => {
+  it.each([
+    [FUTURE, ['open']],
+    [OPEN, ['close', 'requestClose']],
+    [CLOSED, ['reopen', 'lock']],
+    [LOCKED, []],
+  ])('offers only what $status allows', (period, actions) => {
+    expect(availablePeriodActions(ALL, period, null, 'unknown')).toEqual(actions);
   });
 
-  it('gives the status sentence for each action on a wrong status', () => {
-    expect(periodActionState(ALL, OPEN, 'open', null)).toEqual({
-      allowed: false,
-      reason: 'Only a future period can be opened.',
-    });
-    expect(periodActionState(ALL, FUTURE, 'close', null)).toEqual({
-      allowed: false,
-      reason: 'Only an open period can be closed.',
-    });
-    expect(periodActionState(ALL, FUTURE, 'requestClose', null)).toEqual({
-      allowed: false,
-      reason: 'Only an open period can be closed.',
-    });
-    expect(periodActionState(ALL, OPEN, 'reopen', null)).toEqual({
-      allowed: false,
-      reason: 'Only a closed period can be reopened.',
-    });
-    expect(periodActionState(ALL, OPEN, 'lock', null)).toEqual({
-      allowed: false,
-      reason: 'Only a closed period can be locked.',
-    });
+  it('offers no close while a request is pending, and nothing else changes', () => {
+    expect(availablePeriodActions(ALL, OPEN, pending(OTHER), 'unknown')).toEqual([]);
+    expect(availablePeriodActions(ALL, CLOSED, pending(OTHER), 'unknown')).toEqual([
+      'reopen',
+      'lock',
+    ]);
   });
 
-  it('says a locked period is locked for good, whatever the action', () => {
-    for (const action of ['open', 'close', 'requestClose', 'reopen', 'lock'] as const) {
-      expect(periodActionState(ALL, LOCKED, action, null)).toEqual({
-        allowed: false,
-        reason: 'This period is locked for good.',
-      });
-    }
+  it("follows the tenant's switch (R1)", () => {
+    expect(availablePeriodActions(ALL, OPEN, null, 'on')).toEqual(['requestClose']);
+    expect(availablePeriodActions(ALL, OPEN, null, 'off')).toEqual(['close']);
   });
 
-  it('blocks close and request close while a close request is pending', () => {
-    const waiting = { allowed: false, reason: 'A close request is waiting for a decision.' };
-    expect(periodActionState(ALL, OPEN, 'close', pending(OTHER))).toEqual(waiting);
-    expect(periodActionState(ALL, OPEN, 'requestClose', pending(OTHER))).toEqual(waiting);
-  });
-
-  it('does not block open, reopen or lock with a pending request', () => {
-    expect(periodActionState(ALL, CLOSED, 'reopen', pending(OTHER))).toEqual({ allowed: true });
-  });
-
-  it('gives the code sentence when the status allows the action but the code is missing', () => {
-    const none = wide(['fiscal_period.view']);
-    expect(periodActionState(none, OPEN, 'close', null)).toEqual({
-      allowed: false,
-      reason: "Your role doesn't allow this.",
-    });
+  it('leaves out what the holder may not do', () => {
+    const viewer = wide(['fiscal_period.view']);
+    expect(availablePeriodActions(viewer, OPEN, null, 'unknown')).toEqual([]);
   });
 });
 
-describe('periodActionVisible (the tenant switch, R1)', () => {
-  it('shows only Request close when the switch is on', () => {
-    expect(periodActionVisible(ALL, 'close', 'on')).toBe(false);
-    expect(periodActionVisible(ALL, 'requestClose', 'on')).toBe(true);
+describe('availableRequestDecisions', () => {
+  it('lets a different person approve or reject, and the requester only withdraw', () => {
+    expect(availableRequestDecisions(ALL, pending(OTHER), ME)).toEqual(['approve', 'reject']);
+    expect(availableRequestDecisions(ALL, pending(ME.toUpperCase()), ME)).toEqual(['withdraw']);
   });
 
-  it('shows only Close period when the switch is off', () => {
-    expect(periodActionVisible(ALL, 'close', 'off')).toBe(true);
-    expect(periodActionVisible(ALL, 'requestClose', 'off')).toBe(false);
+  it('treats an unknown caller as not the requester', () => {
+    expect(availableRequestDecisions(ALL, pending(OTHER), null)).toEqual(['approve', 'reject']);
   });
 
-  it('shows both when the switch is unknown', () => {
-    expect(periodActionVisible(ALL, 'close', 'unknown')).toBe(true);
-    expect(periodActionVisible(ALL, 'requestClose', 'unknown')).toBe(true);
-  });
-
-  it('hides an action the code does not allow, whatever the switch', () => {
-    const none = wide(['fiscal_period.view']);
-    expect(periodActionVisible(none, 'close', 'unknown')).toBe(false);
-  });
-});
-
-describe('requestDecisionState', () => {
-  const request = (status: string, requestedBy: string) => ({ status, requestedBy });
-
-  it('lets a different person approve, reject or withdraw their own request as the requester', () => {
-    expect(requestDecisionState(ALL, request('PENDING', OTHER), 'approve', ME)).toEqual({
-      allowed: true,
-    });
-    expect(requestDecisionState(ALL, request('PENDING', OTHER), 'reject', ME)).toEqual({
-      allowed: true,
-    });
-    expect(requestDecisionState(ALL, request('PENDING', ME), 'withdraw', ME)).toEqual({
-      allowed: true,
-    });
-  });
-
-  it('refuses the requester to approve or reject, whatever the id case', () => {
-    const asked = request('PENDING', ME.toUpperCase());
-    expect(requestDecisionState(ALL, asked, 'approve', ME)).toEqual({
-      allowed: false,
-      reason: 'You asked for this close. A different person must decide it.',
-    });
-    expect(requestDecisionState(ALL, asked, 'reject', ME)).toEqual({
-      allowed: false,
-      reason: 'You asked for this close. A different person must decide it.',
-    });
-  });
-
-  it('lets only the requester withdraw', () => {
-    expect(requestDecisionState(ALL, request('PENDING', OTHER), 'withdraw', ME)).toEqual({
-      allowed: false,
-      reason: 'Only the person who asked for this close can withdraw it.',
-    });
-  });
-
-  it('blocks every decision on a request that is already decided', () => {
-    for (const decision of ['approve', 'reject', 'withdraw'] as const) {
-      expect(requestDecisionState(ALL, request('APPROVED', OTHER), decision, ME)).toEqual({
-        allowed: false,
-        reason: 'This request has already been decided.',
-      });
-    }
-  });
-
-  it('needs fiscal_period.close with its view tenant-wide', () => {
-    expect(
-      requestDecisionState(wide(['fiscal_period.view']), request('PENDING', OTHER), 'approve', ME),
-    ).toEqual({ allowed: false, reason: "Your role doesn't allow this." });
-  });
-
-  it('treats a missing caller id as not the requester', () => {
-    expect(requestDecisionState(ALL, request('PENDING', OTHER), 'approve', null)).toEqual({
-      allowed: true,
-    });
+  it('offers nothing without a pending request or without fiscal_period.close', () => {
+    const viewer = wide(['fiscal_period.view']);
+    expect(availableRequestDecisions(ALL, null, ME)).toEqual([]);
+    expect(availableRequestDecisions(ALL, { status: 'APPROVED', requestedBy: OTHER }, ME)).toEqual(
+      [],
+    );
+    expect(availableRequestDecisions(viewer, pending(OTHER), ME)).toEqual([]);
   });
 });
 
@@ -193,16 +103,13 @@ describe('year and period creation', () => {
 
   it('blocks adding a period to a fully divided year', () => {
     const divided = { status: { fullyDivided: true } };
-    expect(canAddPeriod(ALL, divided)).toEqual({
-      allowed: false,
-      reason: 'This year is already divided into periods.',
-    });
+    expect(canAddPeriod(ALL, divided)).toBe(false);
   });
 
   it('allows adding a period to a year with a slot left, for a holder with the code', () => {
-    expect(canAddPeriod(ALL, { status: { fullyDivided: false } })).toEqual({ allowed: true });
-    expect(canAddPeriod(wide(['fiscal_period.view']), { status: { fullyDivided: false } })).toEqual(
-      { allowed: false, reason: "Your role doesn't allow this." },
+    expect(canAddPeriod(ALL, { status: { fullyDivided: false } })).toBe(true);
+    expect(canAddPeriod(wide(['fiscal_period.view']), { status: { fullyDivided: false } })).toBe(
+      false,
     );
   });
 });

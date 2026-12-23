@@ -2,16 +2,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { PeriodActions, type PeriodActionView } from './period-actions';
+import type { PeriodAction, RequestDecision } from '../fiscal-rules';
+import { PeriodActions } from './period-actions';
 
-const { periodTransitionAction } = vi.hoisted(() => ({
+const { closeRequestDecisionAction, periodTransitionAction } = vi.hoisted(() => ({
+  closeRequestDecisionAction: vi.fn(),
   periodTransitionAction: vi.fn(),
 }));
 vi.mock('../fiscal-actions', () => ({
+  closeRequestDecisionAction: (...args: unknown[]) =>
+    closeRequestDecisionAction(...args) as unknown,
   periodTransitionAction: (...args: unknown[]) => periodTransitionAction(...args) as unknown,
 }));
 
 const PERIOD_ID = '22222222-2222-4222-8222-222222222222';
+const REQUEST_ID = '33333333-3333-4333-8333-333333333333';
 const NOT_ENDED = {
   ok: false,
   formError: "This period hasn't ended yet. Tick “Close before the period ends” to close it early.",
@@ -27,13 +32,19 @@ const NETWORK = {
   requestId: null,
 } as const;
 
-function renderActions(actions: PeriodActionView[], closesYear: string | null = null) {
+function renderActions(
+  actions: PeriodAction[],
+  closesYear: string | null = null,
+  decisions: RequestDecision[] = [],
+) {
   renderWithProviders(
     <PeriodActions
       periodId={PERIOD_ID}
       periodName="March 2026"
       actions={actions}
       closesYear={closesYear}
+      request={decisions.length > 0 ? { id: REQUEST_ID, decisions } : null}
+      links={[{ id: 'tb', label: 'Trial balance', href: '/tb' }]}
       contextOrganisationId="org-1"
     />,
   );
@@ -42,46 +53,68 @@ function renderActions(actions: PeriodActionView[], closesYear: string | null = 
 describe('PeriodActions', () => {
   beforeEach(() => {
     periodTransitionAction.mockReset();
+    closeRequestDecisionAction.mockReset();
   });
 
-  it('renders a blocked action disabled with its reason', () => {
-    renderActions([
-      { action: 'close', allowed: false, reason: 'Only an open period can be closed.' },
+  /** The buttons in the header, the menu's last. */
+  const buttons = () => screen.getAllByRole('button').map((node) => node.textContent);
+
+  it('puts the close first and asking for one beside it, with the reports in the menu', async () => {
+    const user = userEvent.setup();
+    renderActions(['close', 'requestClose']);
+
+    expect(buttons()).toEqual(['Request close', 'Close period', '']);
+    await user.click(screen.getByRole('button', { name: 'More actions for March 2026' }));
+    expect(screen.getByRole('menuitem', { name: 'Trial balance' })).toHaveAttribute('href', '/tb');
+  });
+
+  it('makes Request close the one button when it is the only way to close', () => {
+    renderActions(['requestClose']);
+
+    expect(buttons()).toEqual(['Request close', '']);
+  });
+
+  it('keeps Lock, which is for good, last in the menu', async () => {
+    const user = userEvent.setup();
+    renderActions(['reopen', 'lock']);
+
+    expect(buttons()).toEqual(['Reopen period', '']);
+    await user.click(screen.getByRole('button', { name: 'More actions for March 2026' }));
+    expect(screen.getAllByRole('menuitem').map((node) => node.textContent)).toEqual([
+      'Trial balance',
+      'Lock period',
     ]);
-
-    const close = screen.getByRole('button', { name: 'Close period' });
-    expect(close).toBeDisabled();
-    expect(close).toHaveAccessibleDescription('Only an open period can be closed.');
   });
 
-  it('shows Close period and not Request close when the switch is off', () => {
-    renderActions([{ action: 'close', allowed: true }]);
+  it('decides the pending request from the header', async () => {
+    const user = userEvent.setup();
+    closeRequestDecisionAction.mockResolvedValueOnce({ ok: true });
+    renderActions([], null, ['approve', 'reject']);
 
-    expect(screen.getByRole('button', { name: 'Close period' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Request close' })).toBeNull();
+    expect(buttons()).toEqual(['Reject', 'Approve and close', '']);
+    await user.click(screen.getByRole('button', { name: 'Approve and close' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve and close March 2026?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Approve and close' }));
+    await waitFor(() => {
+      expect(closeRequestDecisionAction).toHaveBeenCalledWith(
+        REQUEST_ID,
+        'approve',
+        null,
+        expect.any(FormData),
+      );
+    });
   });
 
-  it('shows Request close only when the switch is on', () => {
-    renderActions([{ action: 'requestClose', allowed: true }]);
+  it('gives the requester Withdraw and no decision', () => {
+    renderActions([], null, ['withdraw']);
 
-    expect(screen.getByRole('button', { name: 'Request close' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Close period' })).toBeNull();
-  });
-
-  it('shows both when the switch is unknown', () => {
-    renderActions([
-      { action: 'close', allowed: true },
-      { action: 'requestClose', allowed: true },
-    ]);
-
-    expect(screen.getByRole('button', { name: 'Close period' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Request close' })).toBeEnabled();
+    expect(buttons()).toEqual(['Withdraw request', '']);
   });
 
   it('the close dialog sends closeBeforePeriodEnd when ticked and keeps the reason after a named failure', async () => {
     const user = userEvent.setup();
     periodTransitionAction.mockResolvedValueOnce(NOT_ENDED).mockResolvedValueOnce({ ok: true });
-    renderActions([{ action: 'close', allowed: true }]);
+    renderActions(['close']);
 
     await user.click(screen.getByRole('button', { name: 'Close period' }));
     const dialog = await screen.findByRole('dialog');
@@ -124,7 +157,7 @@ describe('PeriodActions', () => {
     'on the last period, %s says it closes the year and offers no early close',
     async (action, label, title) => {
       const user = userEvent.setup();
-      renderActions([{ action, allowed: true }], 'FY 2026');
+      renderActions([action], 'FY 2026');
       await user.click(screen.getByRole('button', { name: label }));
 
       const dialog = screen.getByRole('dialog', { name: title });
@@ -136,7 +169,7 @@ describe('PeriodActions', () => {
 
   it('reopening the last period says the closing journals stay', async () => {
     const user = userEvent.setup();
-    renderActions([{ action: 'reopen', allowed: true }], 'FY 2026');
+    renderActions(['reopen'], 'FY 2026');
     await user.click(screen.getByRole('button', { name: 'Reopen period' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('posts only the difference');
   });
@@ -144,7 +177,7 @@ describe('PeriodActions', () => {
   it('reuses the dialog idempotency key on a retry', async () => {
     const user = userEvent.setup();
     periodTransitionAction.mockResolvedValueOnce(NETWORK).mockResolvedValueOnce({ ok: true });
-    renderActions([{ action: 'reopen', allowed: true }]);
+    renderActions(['reopen']);
 
     await user.click(screen.getByRole('button', { name: 'Reopen period' }));
     const dialog = await screen.findByRole('dialog');

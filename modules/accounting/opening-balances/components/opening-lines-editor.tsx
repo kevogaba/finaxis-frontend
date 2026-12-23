@@ -5,7 +5,6 @@ import { unstable_rethrow } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Pagination from '@mui/material/Pagination';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -13,6 +12,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import TablePagination from '@mui/material/TablePagination';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddOutlined from '@mui/icons-material/AddOutlined';
@@ -368,7 +368,8 @@ export function OpeningLinesEditor({
                 branches={branches}
                 problems={problems?.get(line.key)}
                 refusal={refusals.byKey.get(line.key)}
-                canRemove={!pending && lines.length > 1}
+                atMinimum={lines.length <= 1}
+                pending={pending}
                 onChange={change}
                 onRemove={remove}
               />
@@ -390,17 +391,20 @@ export function OpeningLinesEditor({
           }}
         >
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {`Showing ${String((current - 1) * PAGE_LINES + 1)} to ${String(
-              (current - 1) * PAGE_LINES + visible.length,
-            )} of ${String(shown.length)} lines. Saving saves all of them.`}
+            Saving saves every line, not only this page.
           </Typography>
-          <Pagination
-            count={pages}
-            page={current}
-            onChange={(_event, value) => {
-              setPage(value);
-            }}
+          <TablePagination
+            component="nav"
             aria-label="Pages of lines"
+            count={shown.length}
+            page={current - 1}
+            rowsPerPage={PAGE_LINES}
+            rowsPerPageOptions={[]}
+            showFirstButton
+            showLastButton
+            onPageChange={(_event, next) => {
+              setPage(next + 1);
+            }}
           />
         </Box>
       )}

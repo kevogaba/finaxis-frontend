@@ -1,25 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import AddOutlined from '@mui/icons-material/AddOutlined';
-import EditOutlined from '@mui/icons-material/EditOutlined';
-import { BlockedButton } from '@/components/data-display/blocked-button';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
-import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
 import { transitionAccountAction } from '../chart-actions';
 import { REASON_REQUIRED, type AccountAction } from '../chart-rules';
-
-/** An action the holder may take, and whether the account's status lets it run now. */
-export interface AccountActionView {
-  action: AccountAction;
-  allowed: boolean;
-  /** Why it is blocked: shown under the disabled button. */
-  reason?: string;
-}
 
 type Transition = Exclude<AccountAction, 'edit'>;
 
@@ -81,93 +68,59 @@ function copyFor(action: Transition, code: string): TransitionCopy {
 
 interface AccountActionsProps {
   accountId: string;
+  /** Names the header's menu. */
+  name: string;
   /** Named by each dialog's title. */
   code: string;
-  /** Each action the holder may see, in the order shown. Edit is a link when it is allowed. */
-  actions: readonly AccountActionView[];
+  /** What the account lets the holder do now (`availableAccountActions`). */
+  actions: readonly AccountAction[];
+  /** Other places to go from here: always in the menu. */
+  links?: readonly HeaderAction[];
   /** The organisation the page rendered for (sent with each submit). */
   contextOrganisationId?: string;
-  /** Where Add child account goes (the create form, parent prefilled); absent when not offered. */
-  addChildHref?: string;
 }
 
 /**
- * The record's action bar. Each transition confirms in a dialog that mints its own idempotency key
- * and keeps the typed reason after a failure; a blocked action stays visible, disabled, with its
- * reason. Its server action is bound here, so no function crosses from a Server Component.
+ * The record's header actions (docs/ui-patterns.md): Submit or Approve is the next step, and Edit or
+ * Reject its counterpart. Each transition confirms in a dialog that mints its own idempotency key
+ * and keeps the typed reason after a failure. Its server action is bound here, so no function
+ * crosses from a Server Component.
  */
 export function AccountActions({
   accountId,
+  name,
   code,
   actions,
+  links = [],
   contextOrganisationId,
-  addChildHref,
 }: AccountActionsProps) {
   const notify = useToast();
   const [open, setOpen] = useState<Transition | null>(null);
-  const transitions = actions.filter(
-    (view): view is AccountActionView & { action: Transition } => view.action !== 'edit',
-  );
-  const edit = actions.find((view) => view.action === 'edit');
+  const transitions = actions.filter((action): action is Transition => action !== 'edit');
+  const item = (action: Transition): HeaderAction => ({
+    id: action,
+    label: copyFor(action, code).label,
+    danger: DESTRUCTIVE.includes(action),
+    onSelect: () => {
+      setOpen(action);
+    },
+  });
+  const next = transitions.find((action) => action === 'submit' || action === 'approve');
+  const counterpart: HeaderAction | null = transitions.includes('reject')
+    ? item('reject')
+    : actions.includes('edit')
+      ? { id: 'edit', label: 'Edit', href: `/accounting/accounts/${accountId}/edit` }
+      : null;
 
   return (
     <>
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-end',
-          gap: 2,
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        {addChildHref && (
-          <Button
-            component={NextLink}
-            href={addChildHref}
-            variant="outlined"
-            startIcon={<AddOutlined />}
-          >
-            Add child account
-          </Button>
-        )}
-        {edit &&
-          (edit.allowed ? (
-            <Button
-              component={NextLink}
-              href={`/accounting/accounts/${accountId}/edit`}
-              variant="outlined"
-              startIcon={<EditOutlined />}
-            >
-              Edit
-            </Button>
-          ) : (
-            <BlockedButton label="Edit" reason={edit.reason ?? ''} startIcon={<EditOutlined />} />
-          ))}
-        {transitions.map((view) =>
-          view.allowed ? (
-            <Button
-              key={view.action}
-              variant={DESTRUCTIVE.includes(view.action) ? 'outlined' : 'contained'}
-              color={DESTRUCTIVE.includes(view.action) ? 'error' : 'primary'}
-              onClick={() => {
-                setOpen(view.action);
-              }}
-            >
-              {copyFor(view.action, code).label}
-            </Button>
-          ) : (
-            <BlockedButton
-              key={view.action}
-              label={copyFor(view.action, code).label}
-              reason={view.reason ?? ''}
-            />
-          ),
-        )}
-      </Box>
-      {transitions.map((view) => {
-        const action = view.action;
+      <HeaderActions
+        subject={name}
+        primary={next && item(next)}
+        secondary={counterpart}
+        more={[...links, ...transitions.filter((action) => DESTRUCTIVE.includes(action)).map(item)]}
+      />
+      {transitions.map((action) => {
         const copy = copyFor(action, code);
         const bound = (previous: ActionResult | null, formData: FormData) =>
           transitionAccountAction(accountId, action, previous, formData);

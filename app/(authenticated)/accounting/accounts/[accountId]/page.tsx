@@ -6,6 +6,8 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import type { HeaderAction } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
@@ -13,11 +15,9 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
 import {
-  accountActionPermitted,
-  accountActionState,
+  availableAccountActions,
   canCreateAccount,
   isAccountNotFound,
-  type AccountAction,
 } from '@/modules/accounting/chart/chart-rules';
 import { getAncestry, getGlAccount } from '@/modules/accounting/chart/chart-service';
 import { canReadThresholds, watchText } from '@/modules/accounting/balance-watch/threshold-rules';
@@ -33,10 +33,7 @@ import {
   readRequirements,
 } from '@/modules/accounting/classification/classification-service';
 import { ClassificationCard } from '@/modules/accounting/classification/components/classification-card';
-import {
-  AccountActions,
-  type AccountActionView,
-} from '@/modules/accounting/chart/components/account-actions';
+import { AccountActions } from '@/modules/accounting/chart/components/account-actions';
 import { AccountRecord } from '@/modules/accounting/chart/components/account-record';
 import { AccountBalanceCard } from '@/modules/accounting/reports/components/account-balance-card';
 import { balanceScope } from '@/modules/accounting/reports/report-rules';
@@ -52,23 +49,14 @@ import {
 export const metadata: Metadata = { title: 'Account record' };
 
 const EYEBROW = 'Accounting · Account record';
-/** The transitions, in the order the action bar shows them. */
-const TRANSITIONS: readonly AccountAction[] = [
-  'submit',
-  'approve',
-  'reject',
-  'deactivate',
-  'cancel',
-];
 
 interface AccountRecordPageProps {
   params: Promise<{ accountId: string }>;
 }
 
 /**
- * The account record (`/accounting/accounts/[accountId]`): a hero with the status and the action
- * bar, then the details and the hierarchy. An action the holder may take but the status blocks is
- * shown disabled with its reason.
+ * The account record (`/accounting/accounts/[accountId]`): a hero with the status and the
+ * actions open now, then the details, the hierarchy, the reporting lines and the balance.
  */
 export default async function AccountRecordPage({ params }: AccountRecordPageProps) {
   const { accountId } = await params;
@@ -130,21 +118,23 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
           balance.value.functionalCurrencyCode,
         )
       : null;
-  const actions: AccountActionView[] = [
-    ...(accountActionPermitted(holder, 'edit')
-      ? [{ action: 'edit' as const, ...accountActionState(holder, record, 'edit') }]
-      : []),
-    ...TRANSITIONS.filter((action) => accountActionPermitted(holder, action)).map((action) => ({
-      action,
-      ...accountActionState(holder, record, action),
-    })),
-  ];
+  const actions = availableAccountActions(holder, record);
   const contextOrganisationId = resolved?.context.organization.id;
-  // A child needs an active parent (the platform refuses any other, gl_account_parent_not_active).
-  const addChildHref =
-    canCreateAccount(holder) && record.status === 'ACTIVE'
-      ? `/accounting/accounts/new?parent=${record.id}`
-      : undefined;
+  const links: HeaderAction[] = [
+    ...(canClassify(holder) && classifyBlocked(record) === null
+      ? [{ id: 'reporting-lines', label: 'Reporting lines', href: classifyHref(record.id) }]
+      : []),
+    // A child needs an active parent (the platform refuses any other, gl_account_parent_not_active).
+    ...(canCreateAccount(holder) && record.status === 'ACTIVE'
+      ? [
+          {
+            id: 'add-child',
+            label: 'Add child account',
+            href: `/accounting/accounts/new?parent=${record.id}`,
+          },
+        ]
+      : []),
+  ];
   const status = labelFor(GL_ACCOUNT_STATUSES, record.status);
 
   return (
@@ -159,55 +149,51 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
           <StatusChip value={record.status} label={status} tone={statusTone(record.status)} />
         }
         actions={
-          // Undefined, not an empty element: RecordHero renders its actions band whenever it is
-          // set, which would leave an empty band when the holder may act on nothing here.
-          actions.length > 0 || addChildHref ? (
+          actions.length > 0 || links.length > 0 ? (
             <AccountActions
               accountId={record.id}
+              name={record.name}
               code={record.code}
               actions={actions}
+              links={links}
               contextOrganisationId={contextOrganisationId}
-              addChildHref={addChildHref}
             />
           ) : undefined
         }
       />
-      <AccountRecord account={record} ancestry={ancestry} />
-      {held !== null && requirements !== null && (
-        <ClassificationCard
-          held={held}
-          missing={
-            requirements.ok
-              ? {
-                  ok: true,
-                  value: held.ok
-                    ? missingSchemes(record, requirements.value.requiredSchemes, held.value)
-                    : [],
-                }
-              : requirements
-          }
-          editHref={
-            canClassify(holder) && classifyBlocked(record) === null
-              ? classifyHref(record.id)
-              : undefined
-          }
-        />
-      )}
-      {scope !== null && balance !== null && (
-        <AccountBalanceCard
-          balance={balance.ok ? balance.value : null}
-          failure={balance.ok ? null : balanceFailure(balance.problem.code)}
-          watch={watch}
-          branchLabel={
-            scope.branchId === null
-              ? 'All branches'
-              : (resolved?.profile.selected_branch?.name ?? 'This branch')
-          }
-          ledgerHref={reportHref(`/accounting/reports/ledger/${record.id}`, {
-            branch_id: scope.branchId,
-          })}
-        />
-      )}
+      <PageStack>
+        <AccountRecord account={record} ancestry={ancestry} />
+        {held !== null && requirements !== null && (
+          <ClassificationCard
+            held={held}
+            missing={
+              requirements.ok
+                ? {
+                    ok: true,
+                    value: held.ok
+                      ? missingSchemes(record, requirements.value.requiredSchemes, held.value)
+                      : [],
+                  }
+                : requirements
+            }
+          />
+        )}
+        {scope !== null && balance !== null && (
+          <AccountBalanceCard
+            balance={balance.ok ? balance.value : null}
+            failure={balance.ok ? null : balanceFailure(balance.problem.code)}
+            watch={watch}
+            branchLabel={
+              scope.branchId === null
+                ? 'All branches'
+                : (resolved?.profile.selected_branch?.name ?? 'This branch')
+            }
+            ledgerHref={reportHref(`/accounting/reports/ledger/${record.id}`, {
+              branch_id: scope.branchId,
+            })}
+          />
+        )}
+      </PageStack>
     </>
   );
 }

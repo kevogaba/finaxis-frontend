@@ -6,7 +6,7 @@ import {
   bandText,
   checkStateText,
   retireToleranceDescription,
-  toleranceDecisionOffers,
+  openToleranceDecisions,
   toleranceTitle,
   type ApprovedTolerances,
 } from './tolerance-rules';
@@ -66,52 +66,47 @@ describe('texts', () => {
   });
 });
 
-describe('toleranceDecisionOffers', () => {
-  it('blocks the proposer from approving and rejecting, and lets them withdraw', () => {
-    const offers = toleranceDecisionOffers({ ...PENDING, proposedBy: ME }, known(), ME, BOTH);
-    expect(offers.map((offer) => [offer.kind, offer.reason !== null])).toEqual([
-      ['approve', true],
-      ['reject', true],
-      ['withdraw', false],
-    ]);
+describe('openToleranceDecisions', () => {
+  it('never lets the proposer decide, and opens withdraw to them with the reason', () => {
+    expect(openToleranceDecisions({ ...PENDING, proposedBy: ME }, known(), ME, BOTH)).toEqual({
+      open: ['withdraw'],
+      note: 'You proposed this tolerance, so someone else must approve or reject it.',
+    });
   });
 
-  it('blocks only the approval for whoever approved the one in force', () => {
-    expect(toleranceDecisionOffers(PENDING, known(approvedBy(ME)), ME, APPROVER)).toEqual([
-      {
-        kind: 'approve',
-        reason: 'You approved the tolerance this one replaces, so someone else must approve it.',
-      },
-      { kind: 'reject', reason: null },
-    ]);
+  it('leaves whoever approved the one in force only the rejection', () => {
+    expect(openToleranceDecisions(PENDING, known(approvedBy(ME)), ME, APPROVER)).toEqual({
+      open: ['reject'],
+      note: 'You approved the tolerance this one replaces, so someone else must approve it.',
+    });
   });
 
   it('ignores another currency’s approver, and an unread one', () => {
     const usd = approvedBy(ME, { currencyCode: 'USD' });
     for (const approved of [known(usd, approvedBy(THIRD)), UNKNOWN]) {
-      const [approve] = toleranceDecisionOffers(PENDING, approved, ME, APPROVER);
-      expect(approve).toEqual({ kind: 'approve', reason: null });
+      expect(openToleranceDecisions(PENDING, approved, ME, APPROVER)).toEqual({
+        open: ['approve', 'reject'],
+      });
     }
   });
 
-  it('offers retiring to anyone who can approve but its approver, its proposer included', () => {
-    const retire = (row: Tolerance) => toleranceDecisionOffers(row, UNKNOWN, ME, APPROVER);
-    expect(retire(approvedBy(OTHER, { proposedBy: ME }))).toEqual([
-      { kind: 'retire', reason: null },
-    ]);
-    expect(retire(approvedBy(ME))).toEqual([
-      {
-        kind: 'retire',
-        reason: 'You approved this tolerance, so someone else must retire it.',
-      },
-    ]);
+  it('opens retiring to anyone who can approve but its approver, its proposer included', () => {
+    const retire = (row: Tolerance) => openToleranceDecisions(row, UNKNOWN, ME, APPROVER);
+    expect(retire(approvedBy(OTHER, { proposedBy: ME }))).toEqual({ open: ['retire'] });
+    expect(retire(approvedBy(ME))).toEqual({
+      open: [],
+      note: 'You approved this tolerance, so someone else must retire it.',
+    });
   });
 
-  it('offers nothing on a closed one, or to a reader', () => {
-    expect(toleranceDecisionOffers({ ...PENDING, status: 'RETIRED' }, known(), ME, BOTH)).toEqual(
-      [],
+  it('opens nothing on a closed one, or to a reader', () => {
+    const reader = wide(['exchange_rate.view']);
+    const nothing = { open: [] };
+    expect(openToleranceDecisions({ ...PENDING, status: 'RETIRED' }, known(), ME, BOTH)).toEqual(
+      nothing,
     );
-    expect(toleranceDecisionOffers(PENDING, known(), ME, wide(['exchange_rate.view']))).toEqual([]);
+    expect(openToleranceDecisions(PENDING, known(), ME, reader)).toEqual(nothing);
+    expect(openToleranceDecisions(approvedBy(ME), UNKNOWN, ME, reader)).toEqual(nothing);
   });
 });
 

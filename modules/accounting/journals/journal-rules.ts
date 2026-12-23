@@ -34,33 +34,26 @@ export interface JournalContext {
 
 const PRIOR_PERIOD_CODE = 'journal.post_prior_period';
 
-const TERMINAL_REASON: Record<string, string> = {
-  POSTED: "A posted journal can't change. A correction is a reversal of the posted journal.",
-  CANCELLED: 'This journal is cancelled.',
-};
+const RATE_NOTE =
+  'Every foreign-currency line needs its exchange rate before the journal can be submitted.';
 
-const PENDING_CANCEL_REASON =
-  'A journal waiting for approval is rejected back to draft before it can be cancelled.';
+/** Said on the edit page to a holder who may write journals but can't read the chart. */
+export const WRITE_NEEDS_CHART =
+  'Writing journal lines needs read access to the chart of accounts.';
 
-/** The status an action needs and the sentence shown when it is not there (R17). */
-const STATUS_GATE: Record<JournalAction, { statuses: readonly string[]; reason: string }> = {
-  edit: {
-    statuses: ['DRAFT'],
-    reason:
-      'Only a draft can be edited. A journal waiting for approval returns to draft when it is rejected.',
-  },
-  submit: { statuses: ['DRAFT'], reason: 'Only a draft can be submitted.' },
-  approve: {
-    statuses: ['PENDING_APPROVAL'],
-    reason: 'Only a journal waiting for approval can be approved.',
-  },
-  reject: {
-    statuses: ['PENDING_APPROVAL'],
-    reason: 'Only a journal waiting for approval can be rejected.',
-  },
-  cancel: { statuses: ['DRAFT'], reason: 'Only a draft can be cancelled.' },
-  cancelStranded: { statuses: ['DRAFT'], reason: 'Only a draft can be cancelled.' },
-};
+/** Why the journal can't be edited in its status (R17), or `null` for a draft. */
+export function notEditableReason(status: string): string | null {
+  switch (status) {
+    case 'DRAFT':
+      return null;
+    case 'POSTED':
+      return "A posted journal can't change. A correction is a reversal of the posted journal.";
+    case 'CANCELLED':
+      return 'This journal is cancelled.';
+    default:
+      return 'Only a draft can be edited. A journal waiting for approval returns to draft when it is rejected.';
+  }
+}
 
 /** Reading the manual journals needs `journal.view` tenant-wide (R1). */
 export function canReadManualJournals(holder: PermissionHolder): boolean {
@@ -72,66 +65,62 @@ export function journalActionPermitted(holder: PermissionHolder, action: Journal
   return canAllTenantWide(holder, withViews([JOURNAL_ACTION_CODE[action]]));
 }
 
+/** Whether approving `journal` is open in `context`: its branch (R4), then its date (R15). */
+function approval(
+  holder: PermissionHolder,
+  journal: Pick<ManualJournal, 'branchId' | 'postingDate'>,
+  context: JournalContext,
+): { open: boolean; note?: string } {
+  if (journal.branchId !== null && journal.branchId !== context.selectedBranchId) {
+    const name = context.branchName ?? 'a branch';
+    return { open: false, note: `This journal belongs to ${name}. Select ${name} to approve it.` };
+  }
+  if (journal.postingDate === null || context.businessDate === null) return { open: true };
+
+  // ISO yyyy-MM-dd strings order the same as the dates they stand for.
+  const posting = fromWireDate(journal.postingDate);
+  const business = fromWireDate(context.businessDate);
+  if (posting > business) {
+    return {
+      open: false,
+      note: "This journal is dated after today's business date, so it can't be approved yet.",
+    };
+  }
+  return {
+    open: posting === business || canAllTenantWide(holder, withViews([PRIOR_PERIOD_CODE])),
+  };
+}
+
 /**
- * Whether the holder may run `action` on `journal` in `context`: the terminal and status gates
- * first (R17), then the action's code and views tenant-wide, then submit's rate check (R16), approve's
- * branch (R4) and dates (R15). A maker's or approver's own refusals stay with the server (R5).
+ * What the holder may do with `journal` in `context` now, and the note for a holder whose next
+ * step waits on something else. The status decides first (R17), then each action's code and views
+ * tenant-wide, then submit's rate check (R16) and approve's branch and dates (R4, R15). A maker's
+ * or approver's own refusals stay with the server (R5): the wire carries no maker.
  */
-export function journalActionState(
+export function journalNextSteps(
   holder: PermissionHolder,
   journal: Pick<ManualJournal, 'status' | 'branchId' | 'postingDate' | 'lines'>,
-  action: JournalAction,
   context: JournalContext,
-): { allowed: boolean; reason?: string } {
-  const terminal = TERMINAL_REASON[journal.status];
-  if (terminal !== undefined) return { allowed: false, reason: terminal };
-
-  const gate = STATUS_GATE[action];
-  if (!gate.statuses.includes(journal.status)) {
-    const pendingCancel =
-      journal.status === 'PENDING_APPROVAL' && (action === 'cancel' || action === 'cancelStranded');
-    return { allowed: false, reason: pendingCancel ? PENDING_CANCEL_REASON : gate.reason };
+): { actions: JournalAction[]; note?: string } {
+  if (journal.status === 'DRAFT') {
+    const actions: JournalAction[] = canWriteJournals(holder) ? ['edit'] : [];
+    const maySubmit = journalActionPermitted(holder, 'submit');
+    const rated = journal.lines.every((line) => line.functionalPerUnitRate !== null);
+    if (maySubmit && rated) actions.push('submit');
+    const cancel = journalCancelAction(holder);
+    if (cancel !== null) actions.push(cancel);
+    return { actions, ...(maySubmit && !rated ? { note: RATE_NOTE } : {}) };
   }
 
-  if (!journalActionPermitted(holder, action)) {
-    return { allowed: false, reason: "Your role doesn't allow this." };
-  }
-
-  if (action === 'submit' && journal.lines.some((line) => line.functionalPerUnitRate === null)) {
+  if (journal.status === 'PENDING_APPROVAL' && journalActionPermitted(holder, 'approve')) {
+    const { open, note } = approval(holder, journal, context);
     return {
-      allowed: false,
-      reason:
-        'Every foreign-currency line needs its exchange rate before the journal can be submitted.',
+      actions: open ? ['approve', 'reject'] : ['reject'],
+      ...(note === undefined ? {} : { note }),
     };
   }
 
-  if (action === 'approve') {
-    if (journal.branchId !== null && journal.branchId !== context.selectedBranchId) {
-      const name = context.branchName ?? 'a branch';
-      return {
-        allowed: false,
-        reason: `This journal belongs to ${name}. Select ${name} to approve it.`,
-      };
-    }
-
-    if (journal.postingDate !== null && context.businessDate !== null) {
-      // ISO yyyy-MM-dd strings order the same as the dates they stand for.
-      const posting = fromWireDate(journal.postingDate);
-      const business = fromWireDate(context.businessDate);
-      if (posting > business) {
-        return { allowed: false, reason: "This journal is dated after today's business date." };
-      }
-      if (posting < business && !canAllTenantWide(holder, withViews([PRIOR_PERIOD_CODE]))) {
-        return {
-          allowed: false,
-          reason:
-            "This journal is dated before today's business date; approving it needs the prior-period permission.",
-        };
-      }
-    }
-  }
-
-  return { allowed: true };
+  return { actions: [] };
 }
 
 /**
@@ -149,19 +138,6 @@ export function journalCancelAction(holder: PermissionHolder): 'cancel' | 'cance
  * Whether the holder may write journals (create, edit): the create code tenant-wide (R7) and read
  * access to the chart of accounts tenant-wide, which the wizard needs for each line's account.
  */
-export function canWriteJournals(holder: PermissionHolder): {
-  visible: boolean;
-  allowed: boolean;
-  reason?: string;
-} {
-  const visible = journalActionPermitted(holder, 'edit');
-  if (!visible) return { visible: false, allowed: false };
-  if (!canTenantWide(holder, 'gl_account.view')) {
-    return {
-      visible: true,
-      allowed: false,
-      reason: 'Writing journal lines needs read access to the chart of accounts.',
-    };
-  }
-  return { visible: true, allowed: true };
+export function canWriteJournals(holder: PermissionHolder): boolean {
+  return journalActionPermitted(holder, 'edit') && canTenantWide(holder, 'gl_account.view');
 }

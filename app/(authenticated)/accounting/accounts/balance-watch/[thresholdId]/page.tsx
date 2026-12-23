@@ -1,17 +1,16 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import type { HeaderAction } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
-import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
@@ -22,7 +21,7 @@ import {
   approveThresholdDescription,
   canProposeThresholds,
   canReadThresholds,
-  thresholdDecisionOffers,
+  openThresholdDecisions,
   THRESHOLDS_PATH,
   thresholdText,
   thresholdTitle,
@@ -89,7 +88,7 @@ export default async function ThresholdPage({ params }: ThresholdPageProps) {
 
   const threshold = result.value;
   const callerId = resolved.profile.user_id;
-  const offers = thresholdDecisionOffers(threshold, callerId, holder);
+  const { open, note } = openThresholdDecisions(threshold, callerId, holder);
   const names = await resolveUserNames(
     [threshold.proposedBy, threshold.decidedBy].filter((id) => id !== null),
   );
@@ -119,6 +118,17 @@ export default async function ThresholdPage({ params }: ThresholdPageProps) {
       : [{ label: 'Reason for rejecting', value: threshold.decisionReason }]),
   ];
 
+  const links: HeaderAction[] =
+    threshold.status === 'APPROVED' && canProposeThresholds(holder)
+      ? [
+          {
+            id: 'replace',
+            label: 'Propose a replacement',
+            href: `${THRESHOLDS_PATH}/new?kind=${threshold.watchKind}`,
+          },
+        ]
+      : [];
+
   return (
     <>
       <RecordHero
@@ -129,35 +139,24 @@ export default async function ThresholdPage({ params }: ThresholdPageProps) {
         subtitle={thresholdText(threshold.amount, currency)}
         status={<ExchangeRateStatusChip status={threshold.status} />}
         actions={
-          threshold.status === 'APPROVED' && canProposeThresholds(holder) ? (
-            <Button
-              component={NextLink}
-              href={`${THRESHOLDS_PATH}/new?kind=${threshold.watchKind}`}
-              variant="outlined"
-            >
-              Propose a replacement
-            </Button>
-          ) : undefined
-        }
-      />
-      <Box sx={{ display: 'grid', gap: 4, mt: 4 }}>
-        <SectionCard title="Details">
-          <DescriptionList items={items} />
-        </SectionCard>
-        {offers.length > 0 && (
-          <SectionCard
-            title="Decide"
-            description="The person who proposed a threshold can withdraw it. A different person approves or rejects it."
-          >
+          open.length > 0 || links.length > 0 ? (
             <ThresholdDecisionActions
               thresholdId={threshold.id}
-              offers={offers}
+              subject={thresholdTitle(threshold)}
+              decisions={open}
+              links={links}
               approveDescription={approveThresholdDescription(threshold, approved, currency)}
               contextOrganisationId={resolved.context.organization.id}
             />
-          </SectionCard>
-        )}
-      </Box>
+          ) : undefined
+        }
+        note={note}
+      />
+      <PageStack>
+        <SectionCard title="Details">
+          <DescriptionList items={items} />
+        </SectionCard>
+      </PageStack>
     </>
   );
 }

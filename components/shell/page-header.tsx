@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { PAGE_GAP } from '@/components/data-display/page-stack';
 
 interface PageHeaderProps {
   eyebrow?: string;
@@ -11,7 +12,8 @@ interface PageHeaderProps {
 
 /**
  * Page heading (prototype `.page-heading`): eyebrow, the page's only h1, description, and
- * right-aligned actions. Server-Component-safe — pass actions as elements, never callbacks.
+ * right-aligned actions. Server-Component-safe — pass
+ * `HeaderActions` (or a client component that renders it) as `actions`.
  */
 export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
   return (
@@ -22,7 +24,7 @@ export function PageHeader({ eyebrow, title, description, actions }: PageHeaderP
         alignItems: { xs: 'flex-start', sm: 'flex-end' },
         justifyContent: 'space-between',
         gap: 5,
-        mb: 5,
+        mb: PAGE_GAP,
       }}
     >
       <Box sx={{ minWidth: 0 }}>

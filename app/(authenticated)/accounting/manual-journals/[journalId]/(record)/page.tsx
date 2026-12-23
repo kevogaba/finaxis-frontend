@@ -2,10 +2,11 @@ import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
+import { PageStack } from '@/components/data-display/page-stack';
+import { SectionCard } from '@/components/data-display/section-card';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
@@ -74,26 +75,25 @@ export default async function ManualJournalDetailsPage({ params }: ManualJournal
         : null;
 
   return (
-    <Paper sx={{ overflow: 'hidden' }}>
+    <PageStack>
       {reason !== null && (
-        <Box sx={{ px: 4.5, pt: 3 }}>
-          <Alert severity="info" role="note">
-            {reason}
-          </Alert>
-        </Box>
+        <Alert severity="info" role="note">
+          {reason}
+        </Alert>
       )}
-      <JournalHeaderFacts journal={record} branchLabel={branchLabel} />
-      <Typography component="h2" variant="h6" sx={{ px: 4.5, pt: 3 }}>
-        Lines
-      </Typography>
-      <Box sx={{ px: 4.5, pb: 4.5, pt: 2 }}>
-        <JournalLinesTable
-          lines={record.lines}
-          accounts={accounts}
-          functionalCurrency={functionalCurrency}
-          note={holdsChart ? undefined : NOTE_NO_CHART}
-        />
-      </Box>
-    </Paper>
+      <SectionCard title="Details">
+        <JournalHeaderFacts journal={record} branchLabel={branchLabel} />
+      </SectionCard>
+      <SectionCard title="Lines">
+        <Box sx={{ p: 4 }}>
+          <JournalLinesTable
+            lines={record.lines}
+            accounts={accounts}
+            functionalCurrency={functionalCurrency}
+            note={holdsChart ? undefined : NOTE_NO_CHART}
+          />
+        </Box>
+      </SectionCard>
+    </PageStack>
   );
 }

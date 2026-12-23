@@ -27,15 +27,6 @@ const ACTION_CODE: Readonly<Record<OpeningAction, string>> = {
   reverse: 'opening_balance.reverse',
 };
 
-export interface ActionState {
-  allowed: boolean;
-  reason?: string;
-}
-
-export interface OpeningActionView extends ActionState {
-  action: OpeningAction;
-}
-
 /** Reading opening balances needs `opening_balance.view` tenant-wide. */
 export function canReadOpeningBalances(holder: PermissionHolder): boolean {
   return canTenantWide(holder, 'opening_balance.view');
@@ -56,99 +47,76 @@ export function isRejectedDraft(batch: Pick<OpeningBatch, 'status' | 'decidedBy'
   return batch.status === 'DRAFT' && batch.decidedBy !== null;
 }
 
-const ALLOWED: ActionState = { allowed: true };
-const blocked = (reason: string): ActionState => ({ allowed: false, reason });
-
-const NOT_THE_MAKER: Partial<Record<OpeningAction, string>> = {
-  editLines: 'Only the person who created this draft can change its lines.',
-  importLines: 'Only the person who created this draft can change its lines.',
-  editDetails: 'Only the person who created this draft can change it.',
-  submit: 'Only the person who created this draft can submit it.',
-  cancel:
-    'Only the person who created this draft can cancel it. If they no longer can, an administrator can cancel it for them.',
-};
+/** Why another preparer can't open a draft's lines. */
+export const NOT_THE_MAKER = 'Only the person who created this draft can change its lines.';
 
 type JudgedBatch = Pick<
   OpeningBatch,
   'status' | 'createdBy' | 'submittedBy' | 'decidedBy' | 'lineCount' | 'totalDebit' | 'totalCredit'
 >;
 
-function submitState(batch: JudgedBatch): ActionState {
+/** Why a draft isn't ready to submit, or `null` when it is. */
+function submitNote(batch: JudgedBatch): string | null {
   if ((batch.lineCount ?? 0) < OPENING_MIN_LINES) {
-    return blocked('Add at least two lines before you submit.');
+    return 'Add at least two lines before you submit.';
   }
   if (
     batch.totalDebit !== null &&
     batch.totalCredit !== null &&
     compareAmounts(batch.totalDebit, batch.totalCredit) !== 0
   ) {
-    return blocked('Debits and credits must be equal before you submit.');
+    return 'Debits and credits must be equal before you submit.';
   }
-  return ALLOWED;
+  return null;
 }
 
-/** Whether `userId` may take `action` now, with the reason when they may not. */
-export function openingActionState(
+/**
+ * What the reader may do with the batch now, and the note when the next step waits on something
+ * else. A draft is its maker's alone, except that an administrator may cancel it (`cancelStranded`);
+ * the maker and the submitter never decide, and the approver never reverses.
+ */
+export function openingNextSteps(
+  holder: PermissionHolder,
   batch: JudgedBatch,
-  action: OpeningAction,
   userId: string,
-): ActionState {
-  switch (action) {
-    case 'editLines':
-    case 'importLines':
-    case 'editDetails':
-    case 'cancel':
-    case 'submit': {
-      if (batch.createdBy !== userId) return blocked(NOT_THE_MAKER[action] ?? '');
-      return action === 'submit' ? submitState(batch) : ALLOWED;
+): { actions: OpeningAction[]; note?: string } {
+  const isMaker = batch.createdBy === userId;
+  switch (batch.status) {
+    case 'DRAFT': {
+      const stranded: OpeningAction[] = openingActionPermitted(holder, 'cancelStranded')
+        ? ['cancelStranded']
+        : [];
+      if (!canPrepareOpeningBalances(holder)) return { actions: stranded };
+      if (!isMaker) {
+        return {
+          actions: stranded,
+          note: 'Only the person who created this draft can change or submit it; if they no longer can, an administrator can cancel it.',
+        };
+      }
+      const note = submitNote(batch);
+      return note === null
+        ? { actions: ['editLines', 'importLines', 'editDetails', 'submit', 'cancel'] }
+        : { actions: ['editLines', 'importLines', 'editDetails', 'cancel'], note };
     }
-    case 'approve':
-    case 'reject':
-      return batch.createdBy === userId || batch.submittedBy === userId
-        ? blocked('You prepared these opening balances, so someone else must decide.')
-        : ALLOWED;
-    case 'reverse':
+    case 'PENDING_APPROVAL': {
+      const decides = openingActionPermitted(holder, 'approve');
+      if (isMaker || (decides && batch.submittedBy === userId)) {
+        return {
+          actions: [],
+          note: 'You prepared these opening balances, so someone else must approve them; if something is wrong, ask an approver to reject them.',
+        };
+      }
+      return { actions: decides ? ['approve', 'reject'] : [] };
+    }
+    case 'POSTED':
+      if (!openingActionPermitted(holder, 'reverse')) return { actions: [] };
       return batch.decidedBy === userId
-        ? blocked('You approved these opening balances, so someone else must reverse them.')
-        : ALLOWED;
-    case 'cancelStranded':
-      return ALLOWED;
+        ? {
+            actions: [],
+            note: 'You approved these opening balances, so someone else must reverse them.',
+          }
+        : { actions: ['reverse'] };
+    default:
+      return { actions: [] };
   }
-}
-
-const BY_STATUS: Readonly<Record<string, readonly OpeningAction[]>> = {
-  DRAFT: ['editLines', 'editDetails', 'submit'],
-  PENDING_APPROVAL: ['approve', 'reject'],
-  POSTED: ['reverse'],
-};
-
-/**
- * The one cancel a draft offers: its maker's own, or an administrator's for someone else's draft.
- * A maker who can no longer prepare is offered the administrator's when they hold it.
- */
-function cancelAction(
-  holder: PermissionHolder,
-  batch: JudgedBatch,
-  userId: string,
-): 'cancel' | 'cancelStranded' {
-  const own = batch.createdBy === userId && openingActionPermitted(holder, 'cancel');
-  return !own && openingActionPermitted(holder, 'cancelStranded') ? 'cancelStranded' : 'cancel';
-}
-
-/**
- * The actions the record shows: those the status takes and the holder's role covers. One the holder
- * may not take on this batch (a two-person rule, or a draft that isn't ready) stays, with its reason.
- */
-export function openingActions(
-  holder: PermissionHolder,
-  batch: JudgedBatch,
-  userId: string,
-): OpeningActionView[] {
-  const offered: OpeningAction[] = [...(BY_STATUS[batch.status] ?? [])];
-  if (batch.status === 'DRAFT') offered.push(cancelAction(holder, batch, userId));
-  // Edit lines gives the same reason, so one of the two is enough for someone else's draft.
-  if (batch.status === 'DRAFT' && batch.createdBy === userId) offered.splice(1, 0, 'importLines');
-  return offered
-    .filter((action) => openingActionPermitted(holder, action))
-    .map((action) => ({ action, ...openingActionState(batch, action, userId) }));
 }

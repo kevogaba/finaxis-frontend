@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
@@ -118,9 +119,12 @@ export default async function ReportingLinesPage({ params }: ReportingLinesPageP
       {heading}
       <Paper>
         {more && (
-          <Alert severity="info" sx={{ m: 4.5, mb: 0 }}>
-            Your regulatory pack has more than 1,000 lines. Only the first 1,000 can be chosen here.
-          </Alert>
+          <Box sx={{ px: 4.5, pt: 4.5 }}>
+            <Alert severity="info">
+              Your regulatory pack has more than 1,000 lines. Only the first 1,000 can be chosen
+              here.
+            </Alert>
+          </Box>
         )}
         <ClassificationForm
           accountId={account.id}

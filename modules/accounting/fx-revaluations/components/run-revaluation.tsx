@@ -1,10 +1,8 @@
 'use client';
 
-import { useId, useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { runRevaluationAction } from '../revaluation-actions';
 
 interface RunRevaluationProps {
@@ -13,45 +11,32 @@ interface RunRevaluationProps {
   date: string;
   /** Balances with an adjustment to post. */
   adjusted: number;
-  /** Why the run is blocked, in text under the disabled button; null when it isn't. */
-  blockedReason: string | null;
   contextOrganisationId?: string;
 }
 
-/** Runs the revaluation the page previews. Success opens the run's record. */
+/** Runs the revaluation the page previews, when one can start. Success opens the run's record. */
 export function RunRevaluation({
   periodId,
   date,
   adjusted,
-  blockedReason,
   contextOrganisationId,
 }: RunRevaluationProps) {
-  const reasonId = useId();
   const [open, setOpen] = useState(false);
   const close = () => {
     setOpen(false);
   };
   return (
-    <Box sx={{ display: 'grid', gap: 1, justifyItems: { xs: 'start', sm: 'end' }, maxWidth: 320 }}>
-      <Button
-        variant="contained"
-        disabled={blockedReason !== null}
-        aria-describedby={blockedReason === null ? undefined : reasonId}
-        onClick={() => {
-          setOpen(true);
+    <>
+      <HeaderActions
+        subject={`the revaluation on ${date}`}
+        primary={{
+          id: 'run',
+          label: 'Run revaluation',
+          onSelect: () => {
+            setOpen(true);
+          },
         }}
-      >
-        Run revaluation
-      </Button>
-      {blockedReason !== null && (
-        <Typography
-          id={reasonId}
-          variant="body2"
-          sx={{ color: 'text.secondary', textAlign: { sm: 'right' } }}
-        >
-          {blockedReason}
-        </Typography>
-      )}
+      />
       <ConfirmDialog
         open={open}
         title="Run this revaluation?"
@@ -64,6 +49,6 @@ export function RunRevaluation({
       >
         <input type="hidden" name="periodId" value={periodId} />
       </ConfirmDialog>
-    </Box>
+    </>
   );
 }

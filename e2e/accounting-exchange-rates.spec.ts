@@ -233,10 +233,11 @@ test.describe('exchange rates: deciding', () => {
   }, testInfo) => {
     await authenticate(context, testInfo, 'exchange-rates-as-both');
     await enter(page, EUR_PENDING, 'EUR daily rate for Mon, 7 Sep 2026');
-    await expect(button(page, 'Approve')).toBeDisabled();
-    await expect(button(page, 'Approve')).toHaveAccessibleDescription(
-      'You proposed this rate, so someone else must approve or reject it.',
-    );
+    await expect(
+      mainText(page, 'You proposed this rate, so someone else must approve or reject it.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
     await button(page, 'Withdraw').click();
     await dialog(page).getByRole('button', { name: 'Withdraw', exact: true }).click();
     await expect(statusChip(page, 'Withdrawn')).toBeVisible();

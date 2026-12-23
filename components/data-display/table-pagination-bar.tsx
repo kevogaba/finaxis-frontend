@@ -19,7 +19,8 @@ export function TablePaginationBar({
 
   return (
     <TablePagination
-      component="div"
+      component="nav"
+      aria-label="Pagination"
       count={page.totalItems}
       page={page.number}
       rowsPerPage={page.size}

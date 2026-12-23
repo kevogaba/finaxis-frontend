@@ -9,7 +9,11 @@ import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
-import { accountActionState, isAccountNotFound } from '@/modules/accounting/chart/chart-rules';
+import {
+  accountStatusAllows,
+  availableAccountActions,
+  isAccountNotFound,
+} from '@/modules/accounting/chart/chart-rules';
 import { getGlAccount } from '@/modules/accounting/chart/chart-service';
 import { AccountForm } from '@/modules/accounting/chart/components/account-form';
 
@@ -60,13 +64,19 @@ export default async function EditAccountPage({ params }: EditAccountPageProps) 
     );
   }
 
-  const state = accountActionState(holder, account.value, 'edit');
-  if (!state.allowed) {
+  if (!availableAccountActions(holder, account.value).includes('edit')) {
     return (
       <>
         {header}
         <Paper>
-          <ForbiddenState title="This account can't be edited" description={state.reason} />
+          <ForbiddenState
+            title="This account can't be edited"
+            description={
+              accountStatusAllows(account.value, 'edit')
+                ? "Your role doesn't allow this."
+                : 'Only a draft or an active account can be edited.'
+            }
+          />
         </Paper>
       </>
     );

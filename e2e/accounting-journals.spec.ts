@@ -38,7 +38,6 @@ const SELF_APPROVAL =
 const NOT_THE_MAKER = 'Only the person who created this draft can edit it.';
 const RATE_REQUIRED =
   'Every foreign-currency line needs its exchange rate before the journal can be submitted.';
-const PRIOR_PERIOD = 'approving it needs the prior-period permission.';
 const HEAD_OFFICE_SELECT = /Select Head Office to approve it\./;
 
 /** The seeded titles that are not "Posted journal NN", by journal number. */
@@ -125,6 +124,11 @@ const expectTitles = (page: Page, titles: readonly string[], table = LIST_TABLE)
 
 const pager = (page: Page): Locator =>
   page.getByRole('main').getByRole('navigation', { name: 'Pagination' });
+/** A press while a page still loads is ignored, so each turn waits for its page. */
+const turnPage = async (page: Page, button: Locator) => {
+  await button.click();
+  await expect(pager(page)).toHaveAttribute('aria-busy', 'false');
+};
 const nextPage = (page: Page) => pager(page).getByRole('button', { name: 'Next page' });
 const previousPage = (page: Page) => pager(page).getByRole('button', { name: 'Previous page' });
 
@@ -161,13 +165,13 @@ test.describe('manual journals: the list', () => {
     await enter(page, JOURNALS, JOURNALS_HEADING);
 
     await expectTitles(page, PAGE_ONE);
-    await expect(mainText(page, 'Showing 20', { exact: true })).toBeVisible();
+    await expect(mainText(page, '1–20 of more than 20', { exact: true })).toBeVisible();
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expectTitles(page, PAGE_TWO);
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expectTitles(page, PAGE_THREE);
-    await expect(mainText(page, 'Showing 5', { exact: true })).toBeVisible();
+    await expect(mainText(page, '41–45 of 45', { exact: true })).toBeVisible();
     // The last page is short, so the backend returns no cursor and Next is disabled.
     await expect(nextPage(page)).toBeDisabled();
 
@@ -176,9 +180,9 @@ test.describe('manual journals: the list', () => {
     const trail = new URL(page.url()).searchParams.get('trail');
     expect(JSON.parse(trail ?? 'null')).toEqual(['', manualJournalSeedId(26)]);
 
-    await previousPage(page).click();
+    await turnPage(page, previousPage(page));
     await expectTitles(page, PAGE_TWO);
-    await previousPage(page).click();
+    await turnPage(page, previousPage(page));
     await expectTitles(page, PAGE_ONE);
     await expect(nextPage(page)).toBeEnabled();
 
@@ -297,14 +301,14 @@ test.describe('manual journals: the record', () => {
     ).toHaveCount(2);
   });
 
-  test("USD fee awaiting rate shows Submit disabled with R16's sentence", async ({
+  test("USD fee awaiting rate offers no Submit, and says why with R16's sentence", async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-all-roles');
     await enter(page, journalPath(37), 'USD fee awaiting rate');
 
-    await expect(mainButton(page, 'Submit for approval')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
     await expect(mainText(page, RATE_REQUIRED)).toBeVisible();
   });
 });
@@ -484,6 +488,34 @@ test.describe('manual journals: the wizard', () => {
 });
 
 test.describe('manual journals: approval', () => {
+  // Reached through links, so the browser holds a prefetched copy of the record's header.
+  test('a journal opened from the list and submitted shows its new status and actions, then and on return', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-all-roles');
+    await enter(page, JOURNALS, JOURNALS_HEADING);
+    const heading = page.getByRole('heading', { level: 1, name: 'All roles draft' });
+    const expectWaiting = async () => {
+      await expect(statusChip(page, 'Waiting for approval')).toBeVisible();
+      await expect(mainButton(page, 'Approve')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
+    };
+
+    await mainLink(page, 'All roles draft').click();
+    await expect(heading).toBeVisible();
+    await mainButton(page, 'Submit for approval').click();
+    await confirm(page, 'Submit for approval').click();
+    await expectWaiting();
+
+    await mainLink(page, 'Back to manual journals').click();
+    await expect(page.getByRole('heading', { level: 1, name: JOURNALS_HEADING })).toBeVisible();
+    await mainLink(page, 'All roles draft').click();
+    await expect(heading).toBeVisible();
+    await expectWaiting();
+  });
+
   test('approves Office supplies and it is Posted with a posted journal id', async ({
     context,
     page,
@@ -498,27 +530,27 @@ test.describe('manual journals: approval', () => {
     await expect(mainText(page, 'Posted journal', { exact: true })).toBeVisible();
   });
 
-  test("Head Office petty cash shows Approve disabled with 'Select Head Office to approve it.' and a Change branch link", async ({
+  test('Head Office petty cash offers no Approve and says to select Head Office', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-approver-with-reads');
     await enter(page, journalPath(42), 'Head Office petty cash');
 
-    await expect(mainButton(page, 'Approve')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(mainButton(page, 'Reject')).toBeEnabled();
     await expect(mainText(page, HEAD_OFFICE_SELECT)).toBeVisible();
-    await expect(mainLink(page, 'Change branch')).toBeVisible();
   });
 
-  test('August accrual correction shows Approve disabled for the prior-period permission', async ({
+  test('August accrual correction offers no Approve without the prior-period permission', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-approver-with-reads');
     await enter(page, journalPath(44), 'August accrual correction');
 
-    await expect(mainButton(page, 'Approve')).toBeDisabled();
-    await expect(mainText(page, PRIOR_PERIOD)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(mainButton(page, 'Reject')).toBeEnabled();
   });
 
   test('rejects Office supplies after the reason is required; it returns to Draft with the reason shown', async ({

@@ -2,13 +2,14 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
+import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
@@ -175,11 +176,9 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
     record.branchId === null
       ? 'All branches'
       : (branchName ?? `Branch ${shortId(record.branchId)}`);
-  const reversedByNumber =
-    record.reversedByJournalEntryId === null
-      ? null
-      : (numbers.get(record.reversedByJournalEntryId) ?? null);
-  const reversal = reversalState(record, { selectedBranchId, branchName, reversedByNumber });
+  const reversal = canReverseJournals(holder)
+    ? reversalState(record, { selectedBranchId, branchName })
+    : null;
   const dateRule = reversalDateRule(
     record,
     business.ok ? business.value.date : null,
@@ -203,19 +202,19 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
           </Box>
         }
         actions={
-          canReverseJournals(holder) ? (
+          reversal?.open ? (
             <ReverseJournalButton
               journalId={record.id}
               entryNumber={record.entryNumber}
-              state={reversal}
               date={dateRule}
               contextOrganisationId={resolved.context.organization.id}
             />
           ) : undefined
         }
+        note={reversal?.note}
       />
-      <Box sx={{ display: 'grid', gap: 3 }}>
-        <Paper sx={{ overflow: 'hidden' }}>
+      <PageStack>
+        <SectionCard title="Details">
           <PostedJournalFacts
             journal={record}
             branchLabel={branchLabel}
@@ -226,10 +225,9 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
                 : null
             }
           />
-          <Typography component="h2" variant="h6" sx={{ px: 4.5, pt: 3 }}>
-            Lines
-          </Typography>
-          <Box sx={{ px: 4.5, pb: 4.5, pt: 2 }}>
+        </SectionCard>
+        <SectionCard title="Lines">
+          <Box sx={{ p: 4 }}>
             <JournalLinesTable
               lines={record.lines}
               accounts={accounts}
@@ -237,12 +235,12 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
               note={holdsChart ? undefined : NOTE_NO_CHART}
             />
           </Box>
-        </Paper>
+        </SectionCard>
         <JournalLineageCard
           lineage={lineage}
           links={{ manualJournal, openingBatchHref, numbers }}
         />
-      </Box>
+      </PageStack>
     </>
   );
 }

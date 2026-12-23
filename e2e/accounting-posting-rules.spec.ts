@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   statusChip,
 } from './support/admin';
@@ -153,7 +154,7 @@ test('a version someone else approved is retired with a last day', async ({
 }, testInfo) => {
   await authenticate(context, testInfo, 'accounting-rules-as-all-roles');
   await enter(page, versionPath(7, 1), 'Version 1');
-  await button(page, 'Retire').click();
+  await headerMenuItem(page, 'Version 1', 'Retire');
   await dialog(page)
     .getByLabel(/Last day in force/)
     .fill('2026-09-30');
@@ -201,7 +202,7 @@ test('a foreign sale is copied to the next version and submitted at a rate', asy
 }, testInfo) => {
   await authenticate(context, testInfo, 'accounting-rules-as-accountant');
   await enter(page, versionPath(3, 1), 'Version 1');
-  await link(page, 'Start the next version from this').click();
+  await headerMenuItem(page, 'Version 1', 'Start the next version from this');
   await expect(heading(page, 'New version')).toBeVisible();
   await expect(leg(page, 2).getByRole('checkbox', { name: /Settles a foreign/ })).toBeChecked();
   await main(page)
@@ -286,7 +287,7 @@ test('a version with roles previews through an approved mapping set', async ({
 }, testInfo) => {
   await authenticate(context, testInfo, 'accounting-rules-as-all-roles');
   await enter(page, versionPath(1, 3), 'Version 3');
-  await link(page, 'Preview').click();
+  await headerMenuItem(page, 'Version 3', 'Preview');
   const amount = main(page).getByRole('textbox', { name: /^Amount/ });
   await amount.fill('500');
   await button(page, 'Preview').click();

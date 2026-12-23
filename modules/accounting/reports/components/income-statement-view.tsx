@@ -1,6 +1,6 @@
-import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { DescriptionList } from '@/components/data-display/description-list';
+import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { absoluteAmount, formatAmount, formatDecimal, signedSide } from '@/lib/accounting/money';
 import type { IncomeStatement, IncomeStatementSection } from '../report-contract';
@@ -34,7 +34,7 @@ export function IncomeStatementView({ statement, currency, ledgerHref }: IncomeS
   const netText = currency === null ? formatDecimal(magnitude) : formatAmount(magnitude, currency);
 
   return (
-    <Box sx={{ display: 'grid', gap: 3 }}>
+    <PageStack>
       <SectionCard title="Income">
         <StatementSectionTable
           caption="Income"
@@ -72,6 +72,6 @@ export function IncomeStatementView({ statement, currency, ledgerHref }: IncomeS
           </Typography>
         )}
       </SectionCard>
-    </Box>
+    </PageStack>
   );
 }

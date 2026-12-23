@@ -6,6 +6,7 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
+import { PageStack } from '@/components/data-display/page-stack';
 import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
@@ -83,7 +84,7 @@ export default async function SubmitRuleVersionPage({ params }: SubmitVersionPag
         title={`Submit version ${String(version.number)}`}
         description={`Of ${rule.value.code}. Enter a sample for each amount the legs use: debits and credits must be equal for it to be accepted. The samples aren't kept, so the approver doesn't see them.`}
       />
-      <Box sx={{ display: 'grid', gap: 3 }}>
+      <PageStack>
         <ShapeProblems problems={problems} />
         {!versions.ok && (
           <Alert severity="warning">
@@ -115,7 +116,7 @@ export default async function SubmitRuleVersionPage({ params }: SubmitVersionPag
             />
           </Paper>
         )}
-      </Box>
+      </PageStack>
     </>
   );
 }

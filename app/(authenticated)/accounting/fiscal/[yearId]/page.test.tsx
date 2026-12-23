@@ -270,13 +270,12 @@ describe('Fiscal year record page', () => {
     expect(screen.queryByRole('link', { name: 'Add the first period' })).toBeNull();
   });
 
-  it('shows Add period blocked with its reason on a fully divided year', async () => {
+  it('leaves Add period out of a fully divided year', async () => {
     resolved(CREATOR);
     getFiscalYear.mockResolvedValue(yearOf());
     await show();
     expect(screen.queryByRole('link', { name: 'Add period' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add period' })).toBeDisabled();
-    expect(screen.getByText('This year is already divided into periods.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add period' })).toBeNull();
   });
 
   it('hides Add period without fiscal_period.open', async () => {

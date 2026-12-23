@@ -17,6 +17,7 @@ import {
   ListBusyRegion,
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
@@ -43,7 +44,7 @@ import { parseOpeningLinePaging } from '@/modules/accounting/opening-balances/op
 import {
   canReadOpeningBalances,
   isRejectedDraft,
-  openingActions,
+  openingNextSteps,
 } from '@/modules/accounting/opening-balances/opening-rules';
 import {
   getOpeningBatch,
@@ -67,11 +68,11 @@ function StatusNote({ batch, userId }: { batch: OpeningBatch; userId: string }) 
     );
   }
   if (batch.status === 'PENDING_APPROVAL') {
+    // The maker is told in the header that someone else decides.
+    if (batch.createdBy === userId) return null;
     return (
       <Alert severity="info" role="note">
-        {batch.createdBy === userId
-          ? "Someone else must approve these. You can't change or withdraw them while they wait. If something is wrong, ask an approver to reject them."
-          : 'These are waiting for approval. Check the lines and totals before you decide.'}
+        These are waiting for approval. Check the lines and totals before you decide.
       </Alert>
     );
   }
@@ -154,7 +155,7 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
   );
 
   const userId = resolved.profile.user_id;
-  const actions = openingActions(holder, batch, userId);
+  const next = openingNextSteps(holder, batch, userId);
   const lineCount = batch.lineCount ?? 0;
 
   return (
@@ -167,21 +168,20 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
         subtitle={batch.description ?? undefined}
         status={<OpeningStatusChip status={batch.status} />}
         actions={
-          actions.length > 0 ? (
-            <OpeningActionBar
-              batchId={batch.id}
-              rowVersion={batch.rowVersion}
-              actions={actions}
-              details={{
-                openingDate: fromWireDate(batch.openingDate),
-                description: batch.description ?? '',
-              }}
-              contextOrganisationId={resolved.context.organization.id}
-            />
-          ) : undefined
+          <OpeningActionBar
+            batchId={batch.id}
+            rowVersion={batch.rowVersion}
+            actions={next.actions}
+            details={{
+              openingDate: fromWireDate(batch.openingDate),
+              description: batch.description ?? '',
+            }}
+            contextOrganisationId={resolved.context.organization.id}
+          />
         }
+        note={next.note}
       />
-      <Box sx={{ display: 'grid', gap: 3, mt: 3 }}>
+      <PageStack>
         <StatusNote batch={batch} userId={userId} />
         <SectionCard title="Details">
           <OpeningFacts batch={batch} people={people} timeZone={timeZone} />
@@ -234,7 +234,7 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
             </ListBusyRegion>
           </SectionCard>
         </ListNavigationProvider>
-      </Box>
+      </PageStack>
     </>
   );
 }

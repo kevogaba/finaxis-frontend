@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
@@ -142,7 +143,7 @@ describe('manual journal record layout', () => {
     ).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
-  it('computes Approve as blocked at All branches for a Head Office journal, with a Change branch link', async () => {
+  it('offers no Approve at All branches for a Head Office journal, and says which branch to select', async () => {
     resolved(ALL_CHART, [], null);
     getManualJournal.mockResolvedValue(
       journal({ status: 'PENDING_APPROVAL', branchId: HEAD_OFFICE, postingDate: '07-09-2026' }),
@@ -150,14 +151,11 @@ describe('manual journal record layout', () => {
     resolveBranchNames.mockResolvedValue(new Map([[HEAD_OFFICE, 'Head Office']]));
     await render();
 
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
     expect(
       screen.getByText('This journal belongs to Head Office. Select Head Office to approve it.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change branch' })).toHaveAttribute(
-      'href',
-      '/select-context',
-    );
   });
 
   it('names an unresolved branch by its short id, as the header does, not as "a branch" (R4)', async () => {
@@ -168,7 +166,8 @@ describe('manual journal record layout', () => {
     resolveBranchNames.mockResolvedValue(new Map());
     await render();
 
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
     expect(
       screen.getByText(
         `This journal belongs to Branch ${HEAD_OFFICE.slice(0, 8)}. Select Branch ${HEAD_OFFICE.slice(0, 8)} to approve it.`,
@@ -176,7 +175,7 @@ describe('manual journal record layout', () => {
     ).toBeInTheDocument();
   });
 
-  it('enables Approve from the journal’s own branch, and a null-branch journal from anywhere', async () => {
+  it('offers Approve from the journal’s own branch, and a null-branch journal from anywhere', async () => {
     resolved(ALL_CHART, [], { id: HEAD_OFFICE, name: 'Head Office' });
     getManualJournal.mockResolvedValue(
       journal({ status: 'PENDING_APPROVAL', branchId: HEAD_OFFICE, postingDate: '07-09-2026' }),
@@ -196,6 +195,7 @@ describe('manual journal record layout', () => {
   });
 
   it('shows only Cancel to a maker-capable holder, and only Cancel stranded to one without create (S4-5)', async () => {
+    const user = userEvent.setup();
     resolved([
       'journal.view',
       'journal.create_manual',
@@ -206,8 +206,9 @@ describe('manual journal record layout', () => {
     const first = renderWithProviders(
       await RecordLayout({ children: null, params: Promise.resolve({ journalId: JOURNAL_ID }) }),
     );
-    expect(screen.getByRole('button', { name: 'Cancel journal' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cancel stranded draft' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'More actions for Accrual for July' }));
+    expect(screen.getByRole('menuitem', { name: 'Cancel journal' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Cancel stranded draft' })).toBeNull();
     first.unmount();
 
     resolved(['journal.view', 'accounting_draft.cancel', 'gl_account.view']);
@@ -225,15 +226,13 @@ describe('manual journal record layout', () => {
     expect(getGlAccount).not.toHaveBeenCalled();
   });
 
-  it('blocks Edit with the chart reason when gl_account.view is missing', async () => {
+  it('offers no Edit when gl_account.view is missing', async () => {
     resolved(['journal.view', 'journal.create_manual']);
     getManualJournal.mockResolvedValue(journal({}));
     await render();
 
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(
-      screen.getByText('Writing journal lines needs read access to the chart of accounts.'),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Cancel journal' })).toBeInTheDocument();
   });
 
   it('renders the record tabs and the children', async () => {

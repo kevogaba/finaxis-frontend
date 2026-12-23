@@ -1,30 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import EditOutlined from '@mui/icons-material/EditOutlined';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
-import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
 import { journalTransitionAction } from '../journal-actions';
 import type { JournalAction } from '../journal-rules';
 
-/** A transition the holder may take, and whether the journal's state lets it run now. */
-export interface JournalActionView {
-  action: Exclude<JournalAction, 'edit'>;
-  allowed: boolean;
-  /** Why it is blocked: shown under the disabled button. */
-  reason?: string;
-  /** Approve is blocked by the branch: offers the way to the branch selection (R4). */
-  changeBranch?: boolean;
-}
-
-type Transition = JournalActionView['action'];
+type Transition = Exclude<JournalAction, 'edit'>;
 
 interface TransitionCopy {
   label: string;
@@ -88,87 +73,52 @@ interface JournalActionsProps {
   journalId: string;
   /** Named by each dialog's title. */
   title: string;
-  /** The transitions the holder may see, in the order shown. */
-  actions: readonly JournalActionView[];
-  /** The record's edit page, when Edit is shown. */
-  editHref: string | null;
-  /** Edit as the holder may take it: `null` when the holder may not see it at all. */
-  edit: { allowed: boolean; reason?: string } | null;
+  /** What the holder may do now (`journalNextSteps`). */
+  actions: readonly JournalAction[];
+  /** The record's edit page. */
+  editHref: string;
   /** The organisation the page rendered for (sent with each submit). */
   contextOrganisationId?: string;
 }
 
 /**
- * The record's action bar. Each transition confirms in a dialog that mints its own idempotency key
- * and keeps the typed input after a named failure; a blocked action stays visible, disabled, with
- * its reason. The server action is bound here, so no function crosses from a Server Component.
+ * The record's header actions. Each transition confirms in a dialog that mints its own idempotency
+ * key and keeps the typed input after a named failure. The server action is bound here, so no
+ * function crosses from a Server Component.
  */
 export function JournalActions({
   journalId,
   title,
   actions,
   editHref,
-  edit,
   contextOrganisationId,
 }: JournalActionsProps) {
   const notify = useToast();
   const [open, setOpen] = useState<Transition | null>(null);
 
+  const transitions = actions.filter((action) => action !== 'edit');
+  const button = (action: Transition): HeaderAction | null =>
+    transitions.includes(action)
+      ? {
+          id: action,
+          label: copyFor(action, title).label,
+          danger: DESTRUCTIVE.includes(action),
+          onSelect: () => {
+            setOpen(action);
+          },
+        }
+      : null;
+  const edit = actions.includes('edit') ? { id: 'edit', label: 'Edit', href: editHref } : null;
+
   return (
     <>
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-end',
-          gap: 2,
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        {edit &&
-          (edit.allowed && editHref !== null ? (
-            <Button
-              component={NextLink}
-              href={editHref}
-              variant="outlined"
-              startIcon={<EditOutlined />}
-            >
-              Edit
-            </Button>
-          ) : (
-            <BlockedButton label="Edit" reason={edit.reason ?? ''} startIcon={<EditOutlined />} />
-          ))}
-        {actions.map((view) => {
-          const copy = copyFor(view.action, title);
-          if (!view.allowed) {
-            return (
-              <Box key={view.action} sx={{ display: 'grid', gap: 0.5, justifyItems: 'start' }}>
-                <BlockedButton label={copy.label} reason={view.reason ?? ''} />
-                {view.changeBranch && (
-                  <Link component={NextLink} href="/select-context" variant="body2">
-                    Change branch
-                  </Link>
-                )}
-              </Box>
-            );
-          }
-          return (
-            <Button
-              key={view.action}
-              variant={DESTRUCTIVE.includes(view.action) ? 'outlined' : 'contained'}
-              color={DESTRUCTIVE.includes(view.action) ? 'error' : 'primary'}
-              onClick={() => {
-                setOpen(view.action);
-              }}
-            >
-              {copy.label}
-            </Button>
-          );
-        })}
-      </Box>
-      {actions.map((view) => {
-        const action = view.action;
+      <HeaderActions
+        subject={title}
+        primary={button('submit') ?? button('approve')}
+        secondary={edit ?? button('reject')}
+        more={[button('cancel'), button('cancelStranded')].filter((item) => item !== null)}
+      />
+      {transitions.map((action) => {
         const copy = copyFor(action, title);
         const bound = (previous: ActionResult | null, formData: FormData) =>
           journalTransitionAction(journalId, action, previous, formData);

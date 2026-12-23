@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -14,7 +14,6 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
@@ -58,9 +57,7 @@ export default async function RevaluationsPage({ searchParams }: RevaluationsPag
       description="At the end of a period, foreign-currency balances are restated at the approved closing rate, and the difference is posted as a gain or a loss."
       actions={
         allowed && next !== null ? (
-          <Button component={NextLink} href={next.href} variant="contained">
-            {next.label}
-          </Button>
+          <HeaderActions subject="FX revaluations" primary={{ id: 'next', ...next }} />
         ) : undefined
       }
     />

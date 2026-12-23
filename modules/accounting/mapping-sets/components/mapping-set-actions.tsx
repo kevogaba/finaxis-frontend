@@ -2,25 +2,13 @@
 
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
-import EditOutlined from '@mui/icons-material/EditOutlined';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
-import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
 import { transitionMappingSetAction } from '../mapping-actions';
 import type { MappingSetAction, MappingSetTransition } from '../mapping-rules';
-
-export interface MappingSetActionView {
-  action: MappingSetAction;
-  allowed: boolean;
-  /** Why it is blocked: shown under the disabled button. */
-  reason?: string;
-}
 
 interface Copy {
   label: string;
@@ -95,7 +83,8 @@ interface MappingSetActionsProps {
   setId: string;
   code: string;
   rowVersion: number;
-  actions: readonly MappingSetActionView[];
+  /** What the reader may do now (`mappingSetNextSteps`). */
+  actions: readonly MappingSetAction[];
   /** The names of the roles this set leaves without an account. */
   missingRoles: readonly string[];
   /** Offered to a person who may create sets: the way to correct an approved one. */
@@ -103,8 +92,7 @@ interface MappingSetActionsProps {
   contextOrganisationId?: string;
 }
 
-/** The record's action bar. Each dialog mints its own idempotency key; a blocked action stays
- * visible, disabled, with its reason. */
+/** The record's header actions. Each dialog mints its own idempotency key. */
 export function MappingSetActions({
   setId,
   code,
@@ -118,40 +106,31 @@ export function MappingSetActions({
   const [open, setOpen] = useState<MappingSetTransition | null>(null);
   const warning = missingRolesWarning(missingRoles);
 
-  const button = (view: MappingSetActionView) => {
-    if (view.action === 'edit') {
-      return view.allowed ? (
-        <Button
-          key="edit"
-          component={NextLink}
-          href={`/accounting/mapping-sets/${setId}/edit`}
-          variant="outlined"
-          startIcon={<EditOutlined />}
-        >
-          Edit
-        </Button>
-      ) : (
-        <BlockedButton key="edit" label="Edit" reason={view.reason ?? ''} />
-      );
-    }
-    const action = view.action;
+  const transitions = actions.filter((action) => action !== 'edit');
+
+  const button = (action: MappingSetTransition): HeaderAction | null => {
+    if (!transitions.includes(action)) return null;
     const copy = copyFor(action, code);
-    if (!view.allowed) {
-      return <BlockedButton key={action} label={copy.label} reason={view.reason ?? ''} />;
-    }
-    return (
-      <Button
-        key={action}
-        variant={copy.reason ? 'outlined' : 'contained'}
-        color={copy.destructive ? 'error' : 'primary'}
-        onClick={() => {
-          setOpen(action);
-        }}
-      >
-        {copy.label}
-      </Button>
-    );
+    return {
+      id: action,
+      label: copy.label,
+      danger: copy.destructive,
+      onSelect: () => {
+        setOpen(action);
+      },
+    };
   };
+  const edit = actions.includes('edit')
+    ? { id: 'edit', label: 'Edit', href: `/accounting/mapping-sets/${setId}/edit` }
+    : null;
+  const copy = mayCopy
+    ? {
+        id: 'copy',
+        label: 'Copy to a new set',
+        href: `/accounting/mapping-sets/new?from=${setId}`,
+      }
+    : null;
+  const secondary = edit ?? button('return') ?? copy;
 
   const dialog = (action: MappingSetTransition) => {
     const copy = copyFor(action, code);
@@ -193,29 +172,15 @@ export function MappingSetActions({
 
   return (
     <>
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-end',
-          gap: 2,
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        {mayCopy && (
-          <Button
-            component={NextLink}
-            href={`/accounting/mapping-sets/new?from=${setId}`}
-            variant="outlined"
-            startIcon={<ContentCopyOutlined />}
-          >
-            Copy to a new set
-          </Button>
+      <HeaderActions
+        subject={code}
+        primary={button('submit') ?? button('approve')}
+        secondary={secondary}
+        more={[secondary === copy ? null : copy, button('cancel'), button('retire')].filter(
+          (item) => item !== null,
         )}
-        {actions.map(button)}
-      </Box>
-      {actions.map((view) => (view.action === 'edit' ? null : dialog(view.action)))}
+      />
+      {transitions.map(dialog)}
     </>
   );
 }

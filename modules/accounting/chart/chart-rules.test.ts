@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountActionState, canCreateAccount, REASON_REQUIRED } from './chart-rules';
+import { availableAccountActions, canCreateAccount, REASON_REQUIRED } from './chart-rules';
 
 /** Every code held tenant-wide and in the selected context. */
 const wide = (permissions: readonly string[]) => ({ permissions, tenantPermissions: permissions });
@@ -7,7 +7,7 @@ const DRAFT = { status: 'DRAFT' };
 const PENDING = { status: 'PENDING_APPROVAL' };
 const ACTIVE = { status: 'ACTIVE' };
 
-describe('accountActionState', () => {
+describe('availableAccountActions', () => {
   const everything = wide([
     'gl_account.view',
     'gl_account.update',
@@ -18,36 +18,17 @@ describe('accountActionState', () => {
     'journal.view',
   ]);
 
-  it('allows each action on its status when the holder has its code and views tenant-wide', () => {
-    expect(accountActionState(everything, DRAFT, 'edit')).toEqual({ allowed: true });
-    expect(accountActionState(everything, ACTIVE, 'edit')).toEqual({ allowed: true });
-    expect(accountActionState(everything, DRAFT, 'submit')).toEqual({ allowed: true });
-    expect(accountActionState(everything, DRAFT, 'cancel')).toEqual({ allowed: true });
-    expect(accountActionState(everything, PENDING, 'approve')).toEqual({ allowed: true });
-    expect(accountActionState(everything, PENDING, 'reject')).toEqual({ allowed: true });
-    expect(accountActionState(everything, ACTIVE, 'deactivate')).toEqual({ allowed: true });
+  it('offers what the status allows when the holder has each code and its views tenant-wide', () => {
+    expect(availableAccountActions(everything, DRAFT)).toEqual(['edit', 'submit', 'cancel']);
+    expect(availableAccountActions(everything, PENDING)).toEqual(['approve', 'reject']);
+    expect(availableAccountActions(everything, ACTIVE)).toEqual(['edit', 'deactivate']);
+    for (const status of ['INACTIVE', 'CANCELLED', 'SOMETHING_NEW']) {
+      expect(availableAccountActions(everything, { status })).toEqual([]);
+    }
   });
 
-  it('gives a plain reason for each status that does not allow the action', () => {
-    expect(accountActionState(everything, PENDING, 'edit')).toEqual({
-      allowed: false,
-      reason: 'Only a draft or an active account can be edited.',
-    });
-    expect(accountActionState(everything, DRAFT, 'approve')).toEqual({
-      allowed: false,
-      reason: 'This account is not awaiting approval.',
-    });
-    expect(accountActionState(everything, DRAFT, 'deactivate')).toEqual({
-      allowed: false,
-      reason: 'Only an active account can be deactivated.',
-    });
-  });
-
-  it('blocks approve when the holder has the code but not its view (ADR 0030 pair)', () => {
-    const codeOnly = wide(['gl_account.approve']);
-    const result = accountActionState(codeOnly, PENDING, 'approve');
-    expect(result.allowed).toBe(false);
-    expect(result.reason).toEqual(expect.any(String));
+  it('leaves out approve when the holder has the code but not its view (ADR 0030 pair)', () => {
+    expect(availableAccountActions(wide(['gl_account.approve']), PENDING)).toEqual([]);
   });
 
   it('does not count a branch-only grant: the platform checks these tenant-wide', () => {
@@ -56,19 +37,15 @@ describe('accountActionState', () => {
       tenantPermissions: [],
       branchPermissions: { 'gl_account.approve': ['branch-a'], 'gl_account.view': ['branch-a'] },
     };
-    expect(accountActionState(branchOnly, PENDING, 'approve').allowed).toBe(false);
+    expect(availableAccountActions(branchOnly, PENDING)).toEqual([]);
   });
 
   it('needs the journal view as well for a draft cancel', () => {
-    const noJournal = wide(['accounting_draft.cancel', 'gl_account.view']);
-    expect(accountActionState(noJournal, DRAFT, 'cancel').allowed).toBe(false);
-  });
-
-  it('reports the status before the permission when both fail', () => {
-    expect(accountActionState(wide([]), ACTIVE, 'submit')).toEqual({
-      allowed: false,
-      reason: 'This account is not a draft.',
-    });
+    const noJournal = ['accounting_draft.cancel', 'gl_account.view'];
+    expect(availableAccountActions(wide(noJournal), DRAFT)).toEqual([]);
+    expect(availableAccountActions(wide([...noJournal, 'journal.view']), DRAFT)).toEqual([
+      'cancel',
+    ]);
   });
 });
 

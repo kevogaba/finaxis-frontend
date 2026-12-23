@@ -10,15 +10,8 @@ const VIEW = 'account_mapping.view';
 const PROPOSE = 'account_mapping.propose';
 const APPROVE = 'account_mapping.approve';
 
-/** The status each action needs. */
-const STATUS: Record<MappingSetAction, string> = {
-  edit: 'DRAFT',
-  submit: 'DRAFT',
-  approve: 'PENDING_APPROVAL',
-  return: 'PENDING_APPROVAL',
-  cancel: 'DRAFT',
-  retire: 'APPROVED',
-};
+/** Why another preparer can't work on a draft. */
+export const ONLY_AUTHOR = 'Only the person who created this draft can change or submit it.';
 
 /** Every mapping route checks its code and the paired views tenant-wide. */
 const holds = (holder: PermissionHolder, code: string) =>
@@ -32,68 +25,42 @@ export function canProposeMappingSet(holder: PermissionHolder): boolean {
   return holds(holder, PROPOSE);
 }
 
-/** Whether the action is worth showing to this person at all. Cancel takes either code; the person
- * rule below narrows it. */
-export function mappingSetActionPermitted(
-  holder: PermissionHolder,
-  action: MappingSetAction,
-): boolean {
-  switch (action) {
-    case 'edit':
-    case 'submit':
-      return holds(holder, PROPOSE);
-    case 'cancel':
-      return holds(holder, PROPOSE) || holds(holder, APPROVE);
-    case 'approve':
-    case 'return':
-    case 'retire':
-      return holds(holder, APPROVE);
-  }
-}
-
-/** Why this person may not act on this set, in the platform's order after the status. */
-function personBlock(
-  holder: PermissionHolder,
-  set: MappingSet,
-  action: MappingSetAction,
-  callerId: string | null,
-): string | null {
-  const isAuthor = isSameUser(set.createdBy, callerId);
-  switch (action) {
-    case 'edit':
-      return isAuthor ? null : 'Only the person who created this draft can change it.';
-    case 'submit':
-      return isAuthor ? null : 'Only the person who created this draft can submit it.';
-    case 'cancel':
-      return isAuthor || holds(holder, APPROVE)
-        ? null
-        : 'Only the person who created this draft, or an approver, can cancel it.';
-    case 'approve':
-      return isAuthor || isSameUser(set.submittedBy, callerId)
-        ? 'You prepared this set, so someone else must approve it.'
-        : null;
-    case 'retire':
-      return isSameUser(set.decidedBy, callerId)
-        ? 'You approved this set, so someone else must retire it.'
-        : null;
-    case 'return':
-      return null;
-  }
-}
-
 /**
- * Whether `action` can run now on this set by this person, and why not. `null` when the set's status
- * or the person's role rules it out altogether, so it isn't shown. The platform decides again.
+ * What this person may do with the set now, and the note when the next step is someone else's.
+ * The status and the role rule an action in, then the platform's person checks: a draft is changed
+ * and submitted by its author, never approved by its author or submitter, and never retired by its
+ * approver. A return has no second-person check. The platform decides again.
  */
-export function mappingSetActionState(
+export function mappingSetNextSteps(
   holder: PermissionHolder,
   set: MappingSet,
-  action: MappingSetAction,
   callerId: string | null,
-): { allowed: true } | { allowed: false; reason: string } | null {
-  if (set.status !== STATUS[action] || !mappingSetActionPermitted(holder, action)) return null;
-  const reason = personBlock(holder, set, action, callerId);
-  return reason === null ? { allowed: true } : { allowed: false, reason };
+): { actions: MappingSetAction[]; note?: string } {
+  const proposes = holds(holder, PROPOSE);
+  const approves = holds(holder, APPROVE);
+  const isAuthor = isSameUser(set.createdBy, callerId);
+
+  if (set.status === 'DRAFT') {
+    if (proposes && isAuthor) return { actions: ['edit', 'submit', 'cancel'] };
+    return {
+      actions: approves ? ['cancel'] : [],
+      ...(proposes ? { note: ONLY_AUTHOR } : {}),
+    };
+  }
+  if (set.status === 'PENDING_APPROVAL' && approves) {
+    return isAuthor || isSameUser(set.submittedBy, callerId)
+      ? {
+          actions: ['return'],
+          note: 'You prepared this set, so someone else must approve it.',
+        }
+      : { actions: ['approve', 'return'] };
+  }
+  if (set.status === 'APPROVED' && approves) {
+    return isSameUser(set.decidedBy, callerId)
+      ? { actions: [], note: 'You approved this set, so someone else must retire it.' }
+      : { actions: ['retire'] };
+  }
+  return { actions: [] };
 }
 
 export function isMappingSetNotFound(code: string | null): boolean {

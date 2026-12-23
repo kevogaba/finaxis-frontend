@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   statusChip,
 } from './support/admin';
@@ -72,6 +73,11 @@ const expectCodes = (page: Page, codes: readonly string[]) =>
 const pager = (page: Page): Locator =>
   page.getByRole('main').getByRole('navigation', { name: 'Pagination' });
 
+/** A press while a page still loads is ignored, so each turn waits for its page. */
+const turnPage = async (page: Page, button: Locator) => {
+  await button.click();
+  await expect(pager(page)).toHaveAttribute('aria-busy', 'false');
+};
 const nextPage = (page: Page) => pager(page).getByRole('button', { name: 'Next page' });
 const previousPage = (page: Page) => pager(page).getByRole('button', { name: 'Previous page' });
 
@@ -99,7 +105,7 @@ test.describe('chart of accounts: the list', () => {
     await enter(page, CHART, CHART_HEADING);
 
     await expectCodes(page, PAGE_ONE);
-    await expect(mainText(page, 'Showing 20', { exact: true })).toBeVisible();
+    await expect(mainText(page, '1–20 of more than 20', { exact: true })).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: 'New account' })).toHaveCount(
       0,
     );
@@ -112,21 +118,21 @@ test.describe('chart of accounts: the list', () => {
     await authenticate(context, testInfo, 'accounting-as-approver');
     await enter(page, CHART, CHART_HEADING);
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expectCodes(page, PAGE_TWO);
     await expect(page).toHaveURL(/cursor=2000-3\.2/);
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expectCodes(page, PAGE_THREE);
-    await expect(mainText(page, 'Showing 19', { exact: true })).toBeVisible();
+    await expect(mainText(page, '41–59 of 59', { exact: true })).toBeVisible();
     // The last page is short, so the backend returns no cursor and Next is disabled.
     await expect(nextPage(page)).toBeDisabled();
     const trail = new URL(page.url()).searchParams.get('trail');
     expect(JSON.parse(trail ?? 'null')).toEqual(['', '2000-3.2']);
 
-    await previousPage(page).click();
+    await turnPage(page, previousPage(page));
     await expectCodes(page, PAGE_TWO);
-    await previousPage(page).click();
+    await turnPage(page, previousPage(page));
     await expectCodes(page, PAGE_ONE);
     await expect(nextPage(page)).toBeEnabled();
 
@@ -139,7 +145,7 @@ test.describe('chart of accounts: the list', () => {
     await authenticate(context, testInfo, 'accounting-as-approver');
     await enter(page, CHART, CHART_HEADING);
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expectCodes(page, PAGE_TWO);
     await page.reload();
     await expectCodes(page, PAGE_TWO);
@@ -185,7 +191,7 @@ test.describe('chart of accounts: the list', () => {
     await selectMuiOption(page, 'Control', /^Control accounts$/);
     await expect(page).toHaveURL(/control=true/);
     await expectCodes(page, CONTROL_CODES);
-    await expect(mainText(page, 'Showing 5', { exact: true })).toBeVisible();
+    await expect(mainText(page, '1–5 of 5', { exact: true })).toBeVisible();
     await expect(nextPage(page)).toBeDisabled();
 
     await selectMuiOption(page, 'Control', /^All accounts$/);
@@ -311,7 +317,7 @@ test.describe('chart of accounts: the all-roles member', () => {
     await expect(statusChip(page, 'Active')).toBeVisible();
 
     // Its approver may not deactivate it: the refusal is named and the typed reason is kept.
-    await heroAction(page, 'Deactivate').click();
+    await headerMenuItem(page, ACCOUNT.pendingIncome.heading, 'Deactivate');
     const reason = dialog(page).getByRole('textbox', { name: 'Reason', exact: true });
     await reason.fill('Superseded by the 2027 income chart');
     await confirm(page, 'Deactivate').click();
@@ -321,7 +327,7 @@ test.describe('chart of accounts: the all-roles member', () => {
 
     // A seeded account this member did not approve: deactivated.
     await visit(page, recordPath(ACCOUNT.activeLeaf.id), ACCOUNT.activeLeaf.heading);
-    await heroAction(page, 'Deactivate').click();
+    await headerMenuItem(page, ACCOUNT.activeLeaf.heading, 'Deactivate');
     await dialog(page)
       .getByRole('textbox', { name: 'Reason', exact: true })
       .fill('Closed in the branch consolidation');
@@ -336,12 +342,19 @@ test.describe('chart of accounts: the approver', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-approver');
-    await enter(page, recordPath(ACCOUNT.pendingIncome.id), ACCOUNT.pendingIncome.heading);
+    // Opened through a link, so the header comes from Next's prefetch and must still refresh.
+    await enter(page, CHART, CHART_HEADING);
+    await page.getByRole('main').getByRole('button', { name: 'Next page' }).click();
+    await page.getByRole('main').getByRole('link', { name: ACCOUNT.pendingIncome.code }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: ACCOUNT.pendingIncome.heading }),
+    ).toBeVisible();
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
 
     await heroAction(page, 'Approve').click();
     await confirm(page, 'Approve').click();
     await expect(statusChip(page, 'Active')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   });
 
   test('requires a reason to reject, then returns the account to draft', async ({

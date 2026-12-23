@@ -2,14 +2,14 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import type { HeaderAction } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -25,10 +25,7 @@ import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions
 import { CloseEvidenceCard } from '@/modules/accounting/fiscal/components/close-evidence-card';
 import { CloseRequestCard } from '@/modules/accounting/fiscal/components/close-request-card';
 import { CloseRequestHistory } from '@/modules/accounting/fiscal/components/close-request-history';
-import {
-  PeriodActions,
-  type PeriodActionView,
-} from '@/modules/accounting/fiscal/components/period-actions';
+import { PeriodActions } from '@/modules/accounting/fiscal/components/period-actions';
 import {
   DEFAULT_CLOSE_REQUEST_PAGE_SIZE,
   parseHistoryQuery,
@@ -44,14 +41,11 @@ import {
   readPeriodCloseSwitch,
 } from '@/modules/accounting/fiscal/fiscal-service';
 import {
+  availablePeriodActions,
+  availableRequestDecisions,
   closesFiscalYear,
   periodActionPermitted,
-  periodActionState,
-  periodActionVisible,
-  requestDecisionPermitted,
-  requestDecisionState,
-  type PeriodAction,
-  type RequestDecision,
+  REQUESTER_WAITS,
 } from '@/modules/accounting/fiscal/fiscal-rules';
 import {
   canReadRevaluations,
@@ -63,14 +57,11 @@ import {
   labelFor,
   periodStatusTone,
 } from '@/modules/accounting/reference-data';
-import type { RequestDecisionView } from '@/modules/accounting/fiscal/components/close-request-card';
 import { canReadReports } from '@/modules/accounting/reports/report-rules';
 
 export const metadata: Metadata = { title: 'Fiscal period' };
 
 const EYEBROW = 'Accounting · Fiscal period';
-const PERIOD_ACTIONS: readonly PeriodAction[] = ['open', 'close', 'requestClose', 'reopen', 'lock'];
-const DECISIONS: readonly RequestDecision[] = ['approve', 'reject', 'withdraw'];
 const NOTE_ON = "Your organisation closes periods by request and a second person's approval.";
 
 interface PeriodRecordPageProps {
@@ -89,8 +80,8 @@ function historyHref(periodId: string, page: number, size: number): string {
 
 /**
  * The period record (`/accounting/fiscal/periods/[periodId]`): the hero with the status and the
- * period's actions, then the pending close request, the close evidence and the close-request
- * history. A close action the status or a pending request blocks is shown disabled with its reason.
+ * actions open now, then the pending close request, the close evidence and the close-request
+ * history.
  */
 export default async function FiscalPeriodRecordPage({
   params,
@@ -166,45 +157,30 @@ export default async function FiscalPeriodRecordPage({
   }
   const pendingRequest = pending.value;
 
-  const actions: PeriodActionView[] = PERIOD_ACTIONS.filter((action) =>
-    periodActionVisible(holder, action, switchState),
-  ).map((action) => ({
-    action,
-    ...periodActionState(holder, record, action, pendingRequest),
-  }));
-  const decisions: RequestDecisionView[] =
-    pendingRequest !== null && requestDecisionPermitted(holder)
-      ? DECISIONS.map((decision) => ({
-          decision,
-          ...requestDecisionState(holder, pendingRequest, decision, callerId),
-        }))
-      : [];
+  const actions = availablePeriodActions(holder, record, pendingRequest, switchState);
+  const decisions = availableRequestDecisions(holder, pendingRequest, callerId);
   // Unknown when the year read failed: the dialogs then say only what holds for any period.
   const closesYear = year.ok && closesFiscalYear(record, year.value) ? year.value.name : null;
   // R21: the period's trial balance and income statement, for a holder who reads reports.
-  const reportLinks = canReadReports(holder) ? (
-    <>
-      <Button
-        component={NextLink}
-        href={`/accounting/reports/trial-balance?fiscal_period_id=${record.id}`}
-        variant="outlined"
-      >
-        Trial balance
-      </Button>
-      <Button
-        component={NextLink}
-        href={`/accounting/reports/income-statement?fiscal_period_id=${record.id}`}
-        variant="outlined"
-      >
-        Income statement
-      </Button>
-    </>
-  ) : null;
-  const revaluationLink = canReadRevaluations(holder) ? (
-    <Button component={NextLink} href={periodRevaluationHref(record.id)} variant="outlined">
-      FX revaluation
-    </Button>
-  ) : null;
+  const links: HeaderAction[] = [
+    ...(canReadReports(holder)
+      ? [
+          {
+            id: 'trial-balance',
+            label: 'Trial balance',
+            href: `/accounting/reports/trial-balance?fiscal_period_id=${record.id}`,
+          },
+          {
+            id: 'income-statement',
+            label: 'Income statement',
+            href: `/accounting/reports/income-statement?fiscal_period_id=${record.id}`,
+          },
+        ]
+      : []),
+    ...(canReadRevaluations(holder)
+      ? [{ id: 'fx-revaluation', label: 'FX revaluation', href: periodRevaluationHref(record.id) }]
+      : []),
+  ];
   const yearLink = year.ok
     ? { href: `/accounting/fiscal/${year.value.id}`, label: `Back to ${year.value.name}` }
     : { href: '/accounting/fiscal', label: 'Back to fiscal calendar' };
@@ -225,70 +201,55 @@ export default async function FiscalPeriodRecordPage({
           />
         }
         actions={
-          actions.length > 0 || reportLinks !== null || revaluationLink !== null ? (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
-              {reportLinks}
-              {revaluationLink}
-              {actions.length > 0 && (
-                <PeriodActions
-                  periodId={record.id}
-                  periodName={record.name}
-                  actions={actions}
-                  closesYear={closesYear}
-                  contextOrganisationId={contextOrganisationId}
-                />
-              )}
-            </Box>
-          ) : undefined
+          <PeriodActions
+            periodId={record.id}
+            periodName={record.name}
+            actions={actions}
+            request={pendingRequest === null ? null : { id: pendingRequest.id, decisions }}
+            links={links}
+            closesYear={closesYear}
+            contextOrganisationId={contextOrganisationId}
+          />
         }
+        note={decisions.includes('withdraw') ? REQUESTER_WAITS : undefined}
       />
-      {switchState === 'on' && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          {NOTE_ON}
-        </Alert>
-      )}
-      {closesYear !== null && record.status === 'OPEN' && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          {`This is the last period of ${closesYear}, so closing it closes the year. `}
-          <Link
-            component={NextLink}
-            href={`/accounting/fiscal/${record.fiscalYearId}`}
-            underline="always"
-          >
-            See what the year-end close will post
-          </Link>
-        </Alert>
-      )}
-      {pendingRequest !== null && (
-        <CloseRequestCard
-          periodName={record.name}
-          request={pendingRequest}
-          callerId={callerId}
-          timeZone={timeZone}
-          closesYear={closesYear}
-          decisions={decisions}
-          contextOrganisationId={contextOrganisationId}
-        />
-      )}
-      {evidence.ok ? (
-        <CloseEvidenceCard evidence={evidence.value} />
-      ) : (
-        <SectionCard title="Close evidence">
-          <ErrorState problem={evidence.problem} />
-        </SectionCard>
-      )}
-      {history.ok ? (
-        <CloseRequestHistory
-          requests={history.value.items}
-          page={history.value.page}
-          callerId={callerId}
-          timeZone={timeZone}
-        />
-      ) : (
-        <SectionCard title="Close requests">
-          <ErrorState problem={history.problem} />
-        </SectionCard>
-      )}
+      <PageStack>
+        {switchState === 'on' && <Alert severity="info">{NOTE_ON}</Alert>}
+        {closesYear !== null && record.status === 'OPEN' && (
+          <Alert severity="info">
+            {`This is the last period of ${closesYear}, so closing it closes the year. `}
+            <Link
+              component={NextLink}
+              href={`/accounting/fiscal/${record.fiscalYearId}`}
+              underline="always"
+            >
+              See what the year-end close will post
+            </Link>
+          </Alert>
+        )}
+        {pendingRequest !== null && (
+          <CloseRequestCard request={pendingRequest} callerId={callerId} timeZone={timeZone} />
+        )}
+        {evidence.ok ? (
+          <CloseEvidenceCard evidence={evidence.value} />
+        ) : (
+          <SectionCard title="Close evidence">
+            <ErrorState problem={evidence.problem} />
+          </SectionCard>
+        )}
+        {history.ok ? (
+          <CloseRequestHistory
+            requests={history.value.items}
+            page={history.value.page}
+            callerId={callerId}
+            timeZone={timeZone}
+          />
+        ) : (
+          <SectionCard title="Close requests">
+            <ErrorState problem={history.problem} />
+          </SectionCard>
+        )}
+      </PageStack>
     </>
   );
 }

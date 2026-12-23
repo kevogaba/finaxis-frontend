@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   statusChip,
 } from './support/admin';
@@ -26,10 +27,7 @@ const PERIODS_TABLE = 'Periods';
 const HISTORY_TABLE = 'Close requests';
 
 const NOTE_ON = "Your organisation closes periods by request and a second person's approval.";
-const SELF_DECISION = 'You asked for this close. A different person must decide it.';
-const WITHDRAW_NOT_REQUESTER = 'Only the person who asked for this close can withdraw it.';
-const LOCKED_FOR_GOOD = 'This period is locked for good.';
-const PENDING_REASON = 'A close request is waiting for a decision.';
+const REQUESTER_WAITS = 'You asked for this close, so someone else must approve or reject it.';
 const NOT_ENDED = "This period hasn't ended yet.";
 const PREVIOUS_OPEN = 'An earlier period is still open.';
 const REOPEN_SELF = 'You closed this period, so a different person must reopen it.';
@@ -44,7 +42,7 @@ const PERIOD_ACTION_NAMES = [
   'Reopen period',
   'Lock period',
 ] as const;
-const DECISION_NAMES = ['Approve and close', 'Reject', 'Withdraw'] as const;
+const DECISION_NAMES = ['Approve and close', 'Reject', 'Withdraw request'] as const;
 
 /** The 24 seeded years, newest first (the list sorts by start date, descending). */
 const YEAR_CODES = Array.from({ length: 24 }, (_, index) => `FY${String(2028 - index)}`);
@@ -210,16 +208,16 @@ test.describe('fiscal calendar: the all-roles member', () => {
     await expect(mainText(page, 'Debit total', { exact: true })).toBeVisible();
   });
 
-  test("is shown Withdraw disabled on the controller's request", async ({
+  test("isn't offered Withdraw on the controller's request", async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-all-roles');
     await enter(page, periodPath(AUGUST), 'August 2026');
 
-    await expect(mainButton(page, 'Withdraw')).toBeDisabled();
-    await expect(mainText(page, WITHDRAW_NOT_REQUESTER).first()).toBeVisible();
     await expect(mainButton(page, 'Approve and close')).toBeEnabled();
+    await expect(mainButton(page, 'Reject')).toBeEnabled();
+    await expect(page.getByText('Withdraw request')).toHaveCount(0);
   });
 
   test('rejects the pending request with a reason, after the reason is required', async ({
@@ -262,7 +260,7 @@ test.describe('fiscal calendar: the all-roles member', () => {
     await expect(reasonBox(page)).toHaveValue('September books complete');
   });
 
-  test("requests September's close, sees itself as the requester with Approve disabled, and withdraws it", async ({
+  test("requests September's close, is told someone else must decide it, and withdraws it", async ({
     context,
     page,
   }, testInfo) => {
@@ -275,13 +273,13 @@ test.describe('fiscal calendar: the all-roles member', () => {
 
     await expect(mainText(page, 'Pending close request')).toBeVisible();
     await expect(mainText(page, 'You', { exact: true }).first()).toBeVisible();
-    await expect(mainButton(page, 'Approve and close')).toBeDisabled();
-    await expect(mainText(page, SELF_DECISION).first()).toBeVisible();
-    await expect(mainButton(page, 'Close period')).toBeDisabled();
-    await expect(mainText(page, PENDING_REASON).first()).toBeVisible();
+    await expect(mainText(page, REQUESTER_WAITS)).toBeVisible();
+    for (const name of ['Approve and close', 'Reject', 'Close period', 'Request close']) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
 
-    await mainButton(page, 'Withdraw').click();
-    await confirm(page, 'Withdraw').click();
+    await mainButton(page, 'Withdraw request').click();
+    await confirm(page, 'Withdraw request').click();
     await expect(page.getByText('Pending close request')).toHaveCount(0);
     await expect(historyTable(page).getByText('Withdrawn', { exact: true })).toBeVisible();
   });
@@ -306,22 +304,21 @@ test.describe('fiscal calendar: the all-roles member', () => {
     await expect(reasonBox(page)).toHaveValue('July needs a correction');
   });
 
-  test('locks June with a reason, after which every action says the period is locked for good', async ({
+  test('locks June with a reason, after which no action is left', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-all-roles');
     await enter(page, periodPath(JUNE), 'June 2026');
 
-    await mainButton(page, 'Lock period').click();
+    await headerMenuItem(page, 'June 2026', 'Lock period');
     await reasonBox(page).fill('June is final');
     await confirm(page, 'Lock period').click();
     await expect(statusChip(page, 'Locked')).toBeVisible();
 
     for (const name of PERIOD_ACTION_NAMES) {
-      await expect(mainButton(page, name)).toBeDisabled();
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
     }
-    await expect(mainText(page, LOCKED_FOR_GOOD).first()).toBeVisible();
   });
 
   test('opens October', async ({ context, page }, testInfo) => {
@@ -480,18 +477,17 @@ test.describe('fiscal calendar: maker-checker on', () => {
     await expect(mainText(page, NOTE_ON)).toBeVisible();
   });
 
-  test('is refused approving its own seeded August request with the named message', async ({
+  test('is told someone else must decide its own seeded August request', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-close-approval-as-controller');
     await enter(page, periodPath(AUGUST), 'August 2026');
 
-    // The page disables the requester's own decisions and names why (R3).
-    await expect(mainButton(page, 'Approve and close')).toBeDisabled();
-    await expect(mainButton(page, 'Reject')).toBeDisabled();
-    await expect(mainText(page, SELF_DECISION).first()).toBeVisible();
-    await expect(mainButton(page, 'Withdraw')).toBeEnabled();
+    // The requester can't decide it (R3): the header says so, and offers only Withdraw.
+    await expect(mainText(page, REQUESTER_WAITS)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve and close' })).toHaveCount(0);
+    await expect(mainButton(page, 'Withdraw request')).toBeEnabled();
   });
 });
 

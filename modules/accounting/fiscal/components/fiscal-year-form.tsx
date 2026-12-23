@@ -169,6 +169,8 @@ export function FiscalYearForm({ contextOrganisationId, cancelHref }: FiscalYear
     defaultValues: defaultsFor(),
   });
   const rows = useFieldArray({ control, name: 'periods' });
+  const atMinimum = rows.fields.length <= 1;
+  const atLimit = rows.fields.length >= MAX_PERIODS;
   const kind = useWatch({ control, name: 'kind' });
 
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
@@ -426,7 +428,7 @@ export function FiscalYearForm({ contextOrganisationId, cancelHref }: FiscalYear
                   <Button
                     variant="text"
                     color="error"
-                    disabled={rows.fields.length <= 1}
+                    disabled={atMinimum}
                     onClick={() => {
                       rows.remove(index);
                     }}
@@ -446,7 +448,7 @@ export function FiscalYearForm({ contextOrganisationId, cancelHref }: FiscalYear
           <Box>
             <Button
               variant="outlined"
-              disabled={rows.fields.length >= MAX_PERIODS}
+              disabled={atLimit}
               onClick={() => {
                 const previousEnd = getValues(`periods.${rows.fields.length - 1}.endDate`);
                 rows.append({ ...BLANK_ROW, startDate: dayAfter(previousEnd) });

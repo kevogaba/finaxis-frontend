@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
-import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
@@ -15,8 +15,8 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { OpeningCsvGuide } from '@/modules/accounting/opening-balances/components/opening-csv-guide';
 import { OpeningImportForm } from '@/modules/accounting/opening-balances/components/opening-import-form';
 import {
+  NOT_THE_MAKER,
   canPrepareOpeningBalances,
-  openingActionState,
 } from '@/modules/accounting/opening-balances/opening-rules';
 import {
   isOpeningBatchNotFound,
@@ -74,11 +74,12 @@ export default async function ImportOpeningLinesPage({ params }: ImportOpeningLi
   }
   const batch = read.value;
   if (batch.status !== 'DRAFT') return refused(<Typography>{NOT_A_DRAFT}</Typography>);
-  const state = openingActionState(batch, 'importLines', resolved.profile.user_id);
-  if (!state.allowed) return refused(<Typography>{state.reason}</Typography>);
+  if (batch.createdBy !== resolved.profile.user_id) {
+    return refused(<Typography>{NOT_THE_MAKER}</Typography>);
+  }
 
   return framed(
-    <Box sx={{ display: 'grid', gap: 3 }}>
+    <PageStack>
       <Paper sx={{ p: { xs: 3, md: 4.5 } }}>
         <OpeningImportForm
           batchId={batch.id}
@@ -88,6 +89,6 @@ export default async function ImportOpeningLinesPage({ params }: ImportOpeningLi
         />
       </Paper>
       <OpeningCsvGuide />
-    </Box>,
+    </PageStack>,
   );
 }

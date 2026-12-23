@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import AltRouteOutlined from '@mui/icons-material/AltRouteOutlined';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
@@ -10,6 +9,7 @@ import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
@@ -21,18 +21,14 @@ import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions
 import { requesterLabel } from '@/modules/accounting/fiscal/components/request-people';
 import { unmappedRoleLabels } from '@/modules/accounting/mapping-sets/account-roles';
 import { MappedAccountsTable } from '@/modules/accounting/mapping-sets/components/mapped-accounts-table';
-import {
-  MappingSetActions,
-  type MappingSetActionView,
-} from '@/modules/accounting/mapping-sets/components/mapping-set-actions';
+import { MappingSetActions } from '@/modules/accounting/mapping-sets/components/mapping-set-actions';
 import { MappingSetStatusChip } from '@/modules/accounting/mapping-sets/components/mapping-set-status-chip';
 import type { MappingSet } from '@/modules/accounting/mapping-sets/mapping-contract';
 import {
   canProposeMappingSet,
   canReadMappingSets,
   isMappingSetNotFound,
-  mappingSetActionState,
-  type MappingSetAction,
+  mappingSetNextSteps,
 } from '@/modules/accounting/mapping-sets/mapping-rules';
 import {
   getMappingSet,
@@ -43,14 +39,6 @@ import {
 export const metadata: Metadata = { title: 'Mapping set' };
 
 const EYEBROW = 'Accounting · Account mapping set';
-const ACTIONS: readonly MappingSetAction[] = [
-  'edit',
-  'submit',
-  'approve',
-  'return',
-  'cancel',
-  'retire',
-];
 const UNREAD = "We couldn't read this set's accounts, so it can't be approved. Refresh the page.";
 
 interface MappingSetPageProps {
@@ -115,13 +103,9 @@ export default async function MappingSetPage({ params }: MappingSetPageProps) {
     readsChart && mappings.ok
       ? await mappedAccounts(mappings.value.map((mapping) => mapping.accountId))
       : new Map<string, never>();
-  const actions = ACTIONS.flatMap((action): MappingSetActionView[] => {
-    const state = mappingSetActionState(holder, set, action, callerId);
-    if (state === null) return [];
-    // Never approve blind: the approver has to see which account each role gets.
-    if (action === 'approve' && !mappings.ok) return [{ action, allowed: false, reason: UNREAD }];
-    return [{ action, ...state }];
-  });
+  const next = mappingSetNextSteps(holder, set, callerId);
+  // Never approve blind: the approver has to see which account each role gets.
+  const blind = !mappings.ok && next.actions.includes('approve');
   const by = (person: string | null, at: string | null) => {
     if (person === null || at === null) return '—';
     const when = formatInstant(at, timeZone);
@@ -154,7 +138,7 @@ export default async function MappingSetPage({ params }: MappingSetPageProps) {
             setId={set.id}
             code={set.code}
             rowVersion={set.rowVersion}
-            actions={actions}
+            actions={blind ? next.actions.filter((action) => action !== 'approve') : next.actions}
             missingRoles={
               mappings.ok ? unmappedRoleLabels(mappings.value.map((mapping) => mapping.role)) : []
             }
@@ -162,8 +146,9 @@ export default async function MappingSetPage({ params }: MappingSetPageProps) {
             contextOrganisationId={resolved?.context.organization.id}
           />
         }
+        note={blind ? UNREAD : next.note}
       />
-      <Box sx={{ display: 'grid', gap: 3, mt: 3 }}>
+      <PageStack>
         {note && <Alert severity="info">{note}</Alert>}
         {set.statusReason && (
           <Alert severity={set.status === 'DRAFT' ? 'warning' : 'info'}>
@@ -187,7 +172,7 @@ export default async function MappingSetPage({ params }: MappingSetPageProps) {
         <SectionCard title="Details">
           <DescriptionList items={details} />
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

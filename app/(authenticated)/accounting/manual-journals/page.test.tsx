@@ -176,14 +176,11 @@ describe('manual journals page', () => {
     expect(screen.queryByText('No manual journals yet')).not.toBeInTheDocument();
   });
 
-  it('blocks New journal, with its reason, without gl_account.view', async () => {
+  it('offers no New journal without gl_account.view', async () => {
     resolved(['journal.view', 'journal.create_manual']);
     await show();
 
-    expect(screen.getByRole('button', { name: 'New journal' })).toBeDisabled();
-    expect(
-      screen.getByText('Writing journal lines needs read access to the chart of accounts.'),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'New journal' })).toBeNull();
   });
 
   it('links New journal to the new-journal route with gl_account.view', async () => {

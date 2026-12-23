@@ -202,11 +202,11 @@ describe('posting rule record', () => {
     );
   });
 
-  it('warns when nothing is in force, and blocks a second version in preparation', async () => {
+  it('warns when nothing is in force, and offers no second version in preparation', async () => {
     service.listRuleVersions.mockResolvedValue(pageOf([summary({ status: 'DRAFT' })]));
     await showRule();
     expect(screen.getByText(/^No version is in force/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'New version' })).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'New version' })).toBeNull();
     expect(screen.getByText(/Version 2 is in preparation/)).toBeVisible();
   });
 
@@ -223,20 +223,29 @@ describe('posting rule record', () => {
     expect(screen.queryByText(/is in force on/)).toBeNull();
   });
 
-  it('still blocks a second version in preparation from a later page', async () => {
+  it('still offers no second version in preparation from a later page', async () => {
     const draft = summary({ id: RULE, number: 30, status: 'DRAFT' });
     service.listRuleVersions.mockImplementation((_id, { cursor }: { cursor: string | null }) =>
       Promise.resolve(pageOf([cursor === null ? draft : summary()])),
     );
     await showRule({ cursor: 'next' });
-    expect(screen.getByRole('button', { name: 'New version' })).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'New version' })).toBeNull();
     expect(screen.getByText(/Version 30 is in preparation/)).toBeVisible();
+  });
+
+  it('tells a reader who writes no versions nothing about one in preparation', async () => {
+    signIn(VIEW);
+    service.listRuleVersions.mockResolvedValue(pageOf([summary({ status: 'DRAFT' })]));
+    await showRule();
+    expect(screen.queryByRole('link', { name: 'New version' })).toBeNull();
+    expect(screen.queryByText(/is in preparation/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Dry run' })).toBeVisible();
   });
 
   it('starts no version while the newest one is unknown', async () => {
     service.listRuleVersions.mockRejectedValue(new BackendApiError(503));
     await showRule();
-    expect(screen.getByRole('button', { name: 'New version' })).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'New version' })).toBeNull();
     expect(screen.getByText(/couldn't read the newest version/)).toBeVisible();
   });
 
@@ -274,7 +283,10 @@ describe('rule version pages', () => {
   it('offers the next version from an approved one, never an edit', async () => {
     await showVersion();
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Start the next version from this' })).toBeVisible();
+    screen.getByRole('button', { name: 'More actions for Version 2' }).click();
+    expect(
+      await screen.findByRole('menuitem', { name: 'Start the next version from this' }),
+    ).toBeVisible();
     await expect(EditPage(ids)).rejects.toThrow('NEXT_REDIRECT');
     await expect(SubmitPage(ids)).rejects.toThrow('NEXT_REDIRECT');
   });

@@ -2,17 +2,17 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import CurrencyExchangeOutlined from '@mui/icons-material/CurrencyExchangeOutlined';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
@@ -116,16 +116,17 @@ export default async function RevaluationRunPage({
         title={`FX revaluation for ${date}`}
         subtitle={`Run ${run.runNumber} for this period`}
         actions={
-          <Button
-            component={NextLink}
-            href={periodRevaluationHref(run.fiscalPeriodId)}
-            variant="outlined"
-          >
-            Preview this period again
-          </Button>
+          <HeaderActions
+            subject={`FX revaluation for ${date}`}
+            secondary={{
+              id: 'preview',
+              label: 'Preview this period again',
+              href: periodRevaluationHref(run.fiscalPeriodId),
+            }}
+          />
         }
       />
-      <Box sx={{ display: 'grid', gap: 4, mt: 4 }}>
+      <PageStack>
         <SectionCard title="Details">
           <DescriptionList
             items={[
@@ -158,7 +159,7 @@ export default async function RevaluationRunPage({
           )}
           {page.totalItems > 0 && <TablePaginationBar page={page} />}
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

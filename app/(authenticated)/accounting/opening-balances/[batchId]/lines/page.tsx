@@ -18,8 +18,8 @@ import {
   openingBranchOptions,
 } from '@/modules/accounting/opening-balances/opening-accounts';
 import {
+  NOT_THE_MAKER,
   canPrepareOpeningBalances,
-  openingActionState,
 } from '@/modules/accounting/opening-balances/opening-rules';
 import {
   isOpeningBatchNotFound,
@@ -95,8 +95,9 @@ export default async function EditOpeningLinesPage({ params }: EditOpeningLinesP
   }
   const { batch, lines } = read.value;
   if (batch.status !== 'DRAFT') return refused(<Typography>{NOT_A_DRAFT}</Typography>);
-  const state = openingActionState(batch, 'editLines', resolved.profile.user_id);
-  if (!state.allowed) return refused(<Typography>{state.reason}</Typography>);
+  if (batch.createdBy !== resolved.profile.user_id) {
+    return refused(<Typography>{NOT_THE_MAKER}</Typography>);
+  }
 
   const [accounts, branches] = await Promise.all([
     load(openingAccountOptions(lines.map((line) => line.accountId))),

@@ -286,9 +286,9 @@ describe('AccountLedgerPage', () => {
     await show(`${WINDOW}&cursor=${CURSOR}`);
 
     const nav = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(nav).getByRole('button', { name: 'First page' })).toBeDisabled();
-    expect(within(nav).queryByRole('button', { name: 'Previous page' })).toBeNull();
-    expect(within(nav).getByRole('button', { name: 'Next page' })).toBeEnabled();
+    expect(within(nav).getByRole('button', { name: 'Go to first page' })).toBeDisabled();
+    expect(within(nav).queryByRole('button', { name: 'Go to previous page' })).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'Go to next page' })).toBeEnabled();
   });
 
   it('a 4000-character cursor is accepted and sent', async () => {

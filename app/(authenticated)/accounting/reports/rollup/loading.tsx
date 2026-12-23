@@ -1,15 +1,6 @@
-import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Skeleton from '@mui/material/Skeleton';
+import { PageSkeleton } from '@/components/data-display/page-skeletons';
 
-/** The roll-up's route-level loading state: a toolbar-shaped and a table-shaped placeholder. */
+/** A report is a filtered table, not a record. */
 export default function Loading() {
-  return (
-    <Paper role="status" aria-live="polite" aria-label="Loading account roll-up" sx={{ p: 3 }}>
-      <Box sx={{ display: 'grid', gap: 2 }}>
-        <Skeleton variant="rounded" height={56} />
-        <Skeleton variant="rounded" height={320} />
-      </Box>
-    </Paper>
-  );
+  return <PageSkeleton shape="list" />;
 }

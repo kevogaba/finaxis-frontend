@@ -1,6 +1,6 @@
 'use client';
 
-import type { DecisionOffer } from '../rate-rules';
+import type { HeaderAction } from '@/components/data-display/header-actions';
 import {
   approveToleranceAction,
   rejectToleranceAction,
@@ -12,8 +12,12 @@ import { DecisionActions, type DecisionAct } from './decision-actions';
 
 interface ToleranceDecisionActionsProps {
   toleranceId: string;
-  /** From `toleranceDecisionOffers`: only what the caller may take, blocked ones with a reason. */
-  offers: readonly DecisionOffer<ToleranceDecision>[];
+  /** Names the header's menu. */
+  subject: string;
+  /** What the caller may do now, from `openToleranceDecisions`. */
+  decisions: readonly ToleranceDecision[];
+  /** Other places to go from here: always in the menu. */
+  links?: readonly HeaderAction[];
   approveDescription: string;
   retireDescription: string;
   contextOrganisationId?: string;
@@ -22,12 +26,14 @@ interface ToleranceDecisionActionsProps {
 /** Approve, reject and withdraw on a pending tolerance; retire on the one in force. */
 export function ToleranceDecisionActions({
   toleranceId,
-  offers,
+  subject,
+  decisions,
+  links,
   approveDescription,
   retireDescription,
   contextOrganisationId,
 }: ToleranceDecisionActionsProps) {
-  const copy: Record<ToleranceDecision, Omit<DecisionAct, 'kind' | 'blockedReason'>> = {
+  const copy: Record<ToleranceDecision, Omit<DecisionAct, 'kind'>> = {
     approve: {
       label: 'Approve',
       title: 'Approve this tolerance?',
@@ -67,14 +73,12 @@ export function ToleranceDecisionActions({
   };
   return (
     <DecisionActions
+      subject={subject}
       idField="toleranceId"
       recordId={toleranceId}
       contextOrganisationId={contextOrganisationId}
-      acts={offers.map((offer) => ({
-        ...copy[offer.kind],
-        kind: offer.kind,
-        blockedReason: offer.reason,
-      }))}
+      acts={decisions.map((kind) => ({ ...copy[kind], kind }))}
+      links={links}
     />
   );
 }

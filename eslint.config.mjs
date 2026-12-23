@@ -5,6 +5,43 @@ import tseslint from 'typescript-eslint';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import prettierConfig from 'eslint-config-prettier';
 
+// MUI v9 silently drops a dotted palette path in the `color` prop of Typography, Box, Stack,
+// Grid and DialogContentText (no colour rule is emitted, so the text inherits its parent's;
+// Box, Stack and Grid also leak it onto the DOM as a `color` attribute), while
+// `sx={{ color: 'text.secondary' }}` works everywhere. TruncatedText forwards `color` to a
+// Typography, so it is covered too (it takes `textSecondary`/`textPrimary`). MuiLink still
+// honours a dotted `color`, so it is deliberately not listed, and a literal palette path
+// anywhere else (an `sx` colour, a theme slot) is the supported spelling.
+const DOTTED_COLOR = {
+  selector:
+    "JSXOpeningElement[name.name=/^(Typography|TruncatedText|Box|Stack|Grid|DialogContentText)$/] > JSXAttribute[name.name='color'] Literal[value=/^[a-z]+\\./]",
+  message:
+    'MUI v9 drops a dotted palette path in the color prop of Typography, Box, Stack, Grid and DialogContentText: use sx={{ color: ... }} (TruncatedText: color="textSecondary" or "textPrimary").',
+};
+
+// The areas that follow docs/ui-patterns.md.
+const UI_PATTERN_FILES = ['app/(authenticated)/accounting/**/*.tsx', 'modules/accounting/**/*.tsx'];
+
+const HEADER_ACTIONS = ['Button', 'IconButton'].map((name) => ({
+  selector: `JSXOpeningElement[name.name=/^(RecordHero|PageHeader)$/] > JSXAttribute[name.name='actions'] JSXOpeningElement[name.name='${name}']`,
+  message:
+    'A header shows its actions through HeaderActions: one filled, one outlined, the rest in the menu (docs/ui-patterns.md, Header actions).',
+}));
+
+// A button may be disabled only while its own request runs, or at an editor's row limit.
+const DISABLED_ACTION = {
+  selector:
+    "JSXOpeningElement[name.name=/^(Button|IconButton)$/] > JSXAttribute[name.name='disabled']:not(:has(Identifier[name=/^(pending|atLimit|atMinimum)$/]))",
+  message:
+    "Don't show an action nobody can take: leave it out, and say why in RecordHero's note if the reader can act on it (docs/ui-patterns.md, No disabled actions).",
+};
+
+const PAGE_MARGIN = {
+  selector: "JSXAttribute[name.name='sx'] Property[key.name=/^(mb|mt|my)$/]",
+  message:
+    'Pages set no vertical margin: put the blocks in a PageStack (docs/ui-patterns.md, Spacing and cards).',
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -47,22 +84,42 @@ const eslintConfig = defineConfig([
     },
   },
   {
-    // MUI v9 silently drops a dotted palette path in the `color` prop of Typography, Box, Stack,
-    // Grid and DialogContentText (no colour rule is emitted, so the text inherits its parent's;
-    // Box, Stack and Grid also leak it onto the DOM as a `color` attribute), while
-    // `sx={{ color: 'text.secondary' }}` works everywhere. TruncatedText forwards `color` to a
-    // Typography, so it is covered too (it takes `textSecondary`/`textPrimary`). MuiLink still
-    // honours a dotted `color`, so it is deliberately not listed, and a literal palette path
-    // anywhere else (an `sx` colour, a theme slot) is the supported spelling.
     files: ['**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', DOTTED_COLOR] },
+  },
+  // UI patterns (docs/ui-patterns.md). `no-restricted-syntax` replaces rather than merges, so each
+  // block repeats the ones it still needs.
+  {
+    files: UI_PATTERN_FILES,
+    ignores: ['**/*.test.tsx'],
+    rules: { 'no-restricted-syntax': ['error', DOTTED_COLOR, ...HEADER_ACTIONS, DISABLED_ACTION] },
+  },
+  {
+    files: UI_PATTERN_FILES.filter((glob) => glob.startsWith('app/')).flatMap((glob) => [
+      glob.replace('*.tsx', 'page.tsx'),
+      glob.replace('*.tsx', 'layout.tsx'),
+    ]),
     rules: {
       'no-restricted-syntax': [
         'error',
+        DOTTED_COLOR,
+        ...HEADER_ACTIONS,
+        DISABLED_ACTION,
+        PAGE_MARGIN,
+      ],
+    },
+  },
+  {
+    files: UI_PATTERN_FILES.filter((glob) => glob.startsWith('app/')).map((glob) =>
+      glob.replace('*.tsx', 'page.tsx'),
+    ),
+    rules: {
+      'no-restricted-imports': [
+        'error',
         {
-          selector:
-            "JSXOpeningElement[name.name=/^(Typography|TruncatedText|Box|Stack|Grid|DialogContentText)$/] > JSXAttribute[name.name='color'] Literal[value=/^[a-z]+\\./]",
+          name: '@/components/data-display/record-tabs',
           message:
-            'MUI v9 drops a dotted palette path in the color prop of Typography, Box, Stack, Grid and DialogContentText: use sx={{ color: ... }} (TruncatedText: color="textSecondary" or "textPrimary").',
+            'Tabs live in a layout.tsx, so switching keeps them (docs/ui-patterns.md, Tabs).',
         },
       ],
     },

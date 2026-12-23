@@ -1,22 +1,19 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import AddOutlined from '@mui/icons-material/AddOutlined';
 import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { CursorPaginationBar } from '@/components/data-display/cursor-pagination-bar';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
-import NextLink from '@/components/navigation/next-link';
 import { parseCursorPaging } from '@/lib/api/cursor-paging';
 import { load } from '@/lib/api/load';
 import { toSearchParams } from '@/lib/api/query-string';
@@ -103,35 +100,19 @@ export default async function PostingRulePage({ params, searchParams }: PostingR
   const items = versions.ok ? versions.value.items : [];
   const newestRead = latest ?? versions;
   const newest = newestRead.ok ? newestRead.value.items[0] : undefined;
-  const note =
+  const today =
     versions.ok && cursor === null
       ? todayNote(items, versions.value.nextCursor === null, businessDate)
       : null;
   // Newest first, and a rule has one version in preparation at most, so it is the newest.
   const inProgress = newest !== undefined && isInProgress(newest.status) ? newest : null;
   const base = `/accounting/posting-rules/${rule.id}`;
-  const newVersion = canWriteVersions(holder) ? (
-    !newestRead.ok ? (
-      <BlockedButton
-        label="New version"
-        reason="We couldn't read the newest version, so we can't tell whether one is in preparation. Reload the page."
-      />
-    ) : inProgress ? (
-      <BlockedButton
-        label="New version"
-        reason={`Version ${String(inProgress.number)} is in preparation. Finish or cancel it first.`}
-      />
-    ) : (
-      <Button
-        component={NextLink}
-        href={`${base}/versions/new${newest ? `?from=${newest.id}` : ''}`}
-        variant="contained"
-        startIcon={<AddOutlined />}
-      >
-        New version
-      </Button>
-    )
-  ) : undefined;
+  const writes = canWriteVersions(holder);
+  const waits = !newestRead.ok
+    ? "We couldn't read the newest version, so we can't tell whether one is in preparation. Reload the page."
+    : inProgress
+      ? `Version ${String(inProgress.number)} is in preparation. Finish or cancel it before you start another.`
+      : null;
 
   return (
     <>
@@ -142,20 +123,28 @@ export default async function PostingRulePage({ params, searchParams }: PostingR
         title={rule.name}
         subtitle={rule.code}
         actions={
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 2 }}>
-            <Button
-              component={NextLink}
-              href={`/accounting/posting-rules/dry-run?rule=${rule.id}`}
-              variant="outlined"
-            >
-              Dry run
-            </Button>
-            {newVersion}
-          </Box>
+          <HeaderActions
+            subject={rule.name}
+            primary={
+              writes && waits === null
+                ? {
+                    id: 'new-version',
+                    label: 'New version',
+                    href: `${base}/versions/new${newest ? `?from=${newest.id}` : ''}`,
+                  }
+                : null
+            }
+            secondary={{
+              id: 'dry-run',
+              label: 'Dry run',
+              href: `/accounting/posting-rules/dry-run?rule=${rule.id}`,
+            }}
+          />
         }
+        note={writes && waits !== null ? waits : undefined}
       />
-      <Box sx={{ display: 'grid', gap: 3, mt: 3 }}>
-        {note && <Alert severity={note.severity}>{note.text}</Alert>}
+      <PageStack>
+        {today && <Alert severity={today.severity}>{today.text}</Alert>}
         <NotUsedYet />
         <SectionCard
           title="Versions"
@@ -206,7 +195,7 @@ export default async function PostingRulePage({ params, searchParams }: PostingR
             ]}
           />
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

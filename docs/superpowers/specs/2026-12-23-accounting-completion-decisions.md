@@ -3,7 +3,9 @@
 Choices made while delivering the
 [accounting completion slices](../plans/2026-12-23-accounting-completion-00-index.md). The owner asked for
 autonomous delivery: recommendations are followed and recorded here, and only what truly needs the owner
-is raised. Scope decisions are in the [gap review](2026-12-23-accounting-gap-review.md).
+is raised. Scope decisions are in the [gap review](2026-12-23-accounting-gap-review.md). Where a row says
+an action shows disabled (4b-2, 5-2, 7-1), [UI patterns](../../ui-patterns.md) has since replaced it: the
+action is left out.
 
 | #    | Decision                                                                                                                                        | By      | Why                                                                                                       | Cost if wrong                               |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------- |

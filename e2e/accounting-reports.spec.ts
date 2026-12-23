@@ -10,6 +10,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
 } from './support/admin';
 import { authenticate, selectMuiOption } from './support/auth';
@@ -108,6 +109,11 @@ const ledgerBodyRows = (page: Page): Locator => ledgerTable(page).locator('tbody
 /** The pagination bar of the ledger. */
 const pager = (page: Page): Locator => main(page).getByRole('navigation', { name: 'Pagination' });
 const firstPage = (page: Page) => pager(page).getByRole('button', { name: 'First page' });
+/** A press while a page still loads is ignored, so each turn waits for its page. */
+const turnPage = async (page: Page, button: Locator) => {
+  await button.click();
+  await expect(pager(page)).toHaveAttribute('aria-busy', 'false');
+};
 const nextPage = (page: Page) => pager(page).getByRole('button', { name: 'Next page' });
 
 /** The Accounting navigation, in the shell. */
@@ -307,7 +313,7 @@ test.describe('reports: trial balance', () => {
     await authenticate(context, testInfo, 'accounting-as-all-roles');
     await enter(page, `${FISCAL}/periods/${fiscalPeriodSeedId(2026, 8)}`, 'August 2026');
 
-    await mainLink(page, 'Trial balance').click();
+    await headerMenuItem(page, 'August 2026', 'Trial balance');
     await expect(page).toHaveURL(/fiscal_period_id=/);
     await expect(page.getByRole('heading', { level: 1, name: TRIAL_HEADING })).toBeVisible();
     await expect(mainText(page, 'Fiscal period: August 2026')).toBeVisible();
@@ -341,14 +347,14 @@ test.describe('reports: ledger', () => {
     const first = ledgerBodyRows(page).nth(1);
     await expect(cellsOf(first).nth(0)).toHaveText('1008');
     await expect(cellsOf(first).last()).toHaveText('KES 108.00 Dr');
-    await expect(mainText(page, 'Showing 20', { exact: true })).toBeVisible();
+    await expect(mainText(page, '1–20 of more than 20', { exact: true })).toBeVisible();
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expect(mainText(page, 'Showing 20', { exact: true })).toBeVisible();
     await expect(
       ledgerBodyRows(page).first().getByRole('rowheader', { name: 'Brought forward' }),
     ).toBeVisible();
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
 
     await expect(mainText(page, 'Showing 4', { exact: true })).toBeVisible();
     await expect(nextPage(page)).toBeDisabled();
@@ -356,7 +362,7 @@ test.describe('reports: ledger', () => {
     await expect(closing.getByRole('rowheader', { name: 'Closing balance' })).toBeVisible();
     await expect(cellsOf(closing).last()).toHaveText(`KES ${LEAF_CLOSING} Dr`);
 
-    await firstPage(page).click();
+    await turnPage(page, firstPage(page));
     await expect(page).not.toHaveURL(/cursor=/);
     await expect(cellsOf(ledgerBodyRows(page).nth(1)).nth(0)).toHaveText('1008');
   });
@@ -365,7 +371,7 @@ test.describe('reports: ledger', () => {
     await authenticate(context, testInfo, 'accounting-as-controller');
     await open(page, `${ledgerPath(ACCOUNT.leaf)}?${WINDOW}`, 'Ledger of 1000-1.2');
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expect(page).toHaveURL(/cursor=/);
     const pageTwo = page.url();
 
@@ -403,7 +409,7 @@ test.describe('reports: ledger', () => {
     await expect(mainText(page, NOTE_INVALID_CURSOR)).toBeVisible();
     await expect(cellsOf(ledgerBodyRows(page).nth(1)).nth(0)).toHaveText('1008');
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expect(
       ledgerBodyRows(page).first().getByRole('rowheader', { name: 'Brought forward' }),
     ).toBeVisible();
@@ -467,12 +473,12 @@ test.describe('reports: ledger', () => {
     expect(trialClosing).toContain(LEAF_CLOSING);
 
     await visit(page, `${ledgerPath(ACCOUNT.leaf)}?${WINDOW}`, 'Ledger of 1000-1.2');
-    await nextPage(page).click();
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
+    await turnPage(page, nextPage(page));
     await expect(mainText(page, 'Showing 4', { exact: true })).toBeVisible();
     await expect(cellsOf(ledgerBodyRows(page).last()).last()).toContainText(LEAF_CLOSING);
 
-    await firstPage(page).click();
+    await turnPage(page, firstPage(page));
     await mainLink(page, '1008').click();
     await expect(page).toHaveURL(new RegExp(`${entryPath(8)}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Journal 1008' })).toBeVisible();

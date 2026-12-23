@@ -6,6 +6,7 @@ import Box from '@mui/material/Box';
 import Tab from '@mui/material/Tab';
 import Tabs, { tabsClasses } from '@mui/material/Tabs';
 import NextLink from '@/components/navigation/next-link';
+import { PAGE_GAP } from './page-stack';
 
 /** MUI's tab scroll animation lasts `transitions.duration.standard` (300 ms), plus a margin. */
 const SCROLL_ANIMATION_MS = 350;
@@ -91,7 +92,7 @@ export function RecordTabs({ label, tabs }: RecordTabsProps) {
   }, [active]);
 
   return (
-    <Box component="nav" aria-label={label} ref={navRef} sx={{ mt: 3.5, mb: 4 }}>
+    <Box component="nav" aria-label={label} ref={navRef} sx={{ mb: PAGE_GAP }}>
       <Tabs value={active} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
         {tabs.map((tab) => (
           <Tab
