@@ -83,6 +83,8 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'exchange_rate_tolerance.propose': ['exchange_rate.view'],
   'exchange_rate_tolerance.approve': ['exchange_rate.view'],
   'fx_revaluation.run': ['fx_revaluation.view', 'gl_account.view', 'journal.view'],
+  'balance_watch_threshold.propose': ['gl_account.view'],
+  'balance_watch_threshold.approve': ['gl_account.view'],
   'business_calendar.propose': ['business_calendar.view'],
   'business_calendar.approve': ['business_calendar.view'],
   'market_holiday.manage': ['business_calendar.view'],
