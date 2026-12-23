@@ -1,6 +1,7 @@
 import type { Route } from '../router.mts';
 import { exchangeRateToleranceRoutes } from './exchange-rate-tolerances.mts';
 import { balanceWatchThresholdRoutes } from './balance-watch-thresholds.mts';
+import { classificationRoutes } from './classifications.mts';
 import { exchangeRateRoutes } from './exchange-rates.mts';
 import { accountMappingRoutes } from './account-mappings.mts';
 import { fiscalCalendarRoutes } from './fiscal-calendar.mts';
@@ -26,4 +27,5 @@ export const accountingRoutes: readonly Route[] = [
   ...exchangeRateToleranceRoutes,
   ...balanceWatchThresholdRoutes,
   ...fxRevaluationRoutes,
+  ...classificationRoutes,
 ];

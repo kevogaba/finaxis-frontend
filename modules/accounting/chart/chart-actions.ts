@@ -150,6 +150,11 @@ const TRANSITION_COMMON: Failures = {
   system_actor_refused: { formError: "A system account can't make this change." },
 };
 
+const UNCLASSIFIED: Named = {
+  formError:
+    'Your regulatory pack requires reporting lines that this account lacks. Its author sets them on the account record, under Reporting lines.',
+};
+
 type Transition = Exclude<AccountAction, 'edit'>;
 
 /**
@@ -178,10 +183,12 @@ const TRANSITION_FAILURES: Record<Transition, Failures> = {
   submit: {
     ...TRANSITION_COMMON,
     gl_account_not_the_maker: { formError: "Only the account's author can submit it." },
+    gl_account_unclassified: UNCLASSIFIED,
   },
   approve: {
     ...TRANSITION_COMMON,
     gl_account_self_approval: { formError: "You can't approve an account you submitted." },
+    gl_account_unclassified: UNCLASSIFIED,
   },
   reject: { ...TRANSITION_COMMON },
   deactivate: {

@@ -244,7 +244,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **Current earnings** are the profit not yet closed to retained earnings. Platform #370 added the year-end
   close, so they restart after each one; before the first close they run from the first posting.
 
-## Accounting completion notes (platform `16e5e4f`)
+## Accounting completion notes (platform `643be2c`)
 
 - **AG-28: a manual journal has no preview.** A settlement line's realised gain or loss, an over-settlement and
   a rate outside the tolerance only show on submit or approve. Ask: a preview route like the posting rules' one,
@@ -321,3 +321,10 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   be corrected or archived. Submit, approve, reject, cancel and retire take no `row_version` (as AG-54). Ask: the people
   and times on a version, a list of versions by status, a catalogue from the product modules, an archive act, and an
   optional `row_version`.
+- **AG-56: saving an account's reporting lines takes no `row_version`.** It replaces the whole set, so two people can
+  overwrite each other. The frontend reads the set again first, which narrows the window without closing it. Ask: a
+  version on the read and the save.
+- **AG-57: no regulatory pack has reporting lines yet** (platform #525). Until one does, the pages say there is nothing
+  to choose. Ask: the first pack's lines.
+- **AG-58: a refused submit or approve doesn't say which statement or return lacks a line.** Ask: the missing schemes on
+  `gl_account_unclassified`.
