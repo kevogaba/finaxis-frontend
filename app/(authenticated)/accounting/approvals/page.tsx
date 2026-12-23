@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
@@ -17,7 +18,7 @@ import {
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
-import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { toSearchParams } from '@/lib/api/query-string';
 import { shortId } from '@/lib/format';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
@@ -37,10 +38,13 @@ import {
   listManualJournals,
   resolveBranchNames,
 } from '@/modules/accounting/journals/journal-service';
+import { OpeningBatchesTable } from '@/modules/accounting/opening-balances/components/opening-batches-table';
+import { listOpeningBatches } from '@/modules/accounting/opening-balances/opening-service';
 
 export const metadata: Metadata = { title: 'Approvals' };
 
 const NOTE_INVALID_CURSOR = 'That page link is no longer valid, so the first page is shown.';
+const OPENING_HEADING_ID = 'approvals-opening-heading';
 const JOURNALS_HEADING_ID = 'approvals-journals-heading';
 
 interface ApprovalsPageProps {
@@ -48,7 +52,7 @@ interface ApprovalsPageProps {
 }
 
 /**
- * The accounting approvals area (`/accounting/approvals`): the manual journals waiting for a
+ * The accounting approvals area (`/accounting/approvals`): the opening balances and manual journals waiting for a
  * decision, one cursor page at a time, and a pointer to where chart accounts and period closes are
  * decided. The layout has already gated the workspace.
  */
@@ -65,7 +69,7 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
     <PageHeader
       eyebrow={accountingWorkspace.name}
       title="Approvals"
-      description="Manual journals waiting for a decision. Accounts and period closes are decided on their own pages."
+      description="Manual journals and opening balances waiting for a decision. Accounts and period closes are decided on their own pages."
     />
   );
 
@@ -83,9 +87,49 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
   return (
     <>
       {header}
-      {access.journals ? await journalsSection({ requested, timeZone, profile }) : null}
-      <DecidedElsewhereCard accounts={access.accounts} periods={access.periods} />
+      <Box sx={{ display: 'grid', gap: 3 }}>
+        {access.openingBalances ? await openingBalancesSection() : null}
+        {access.journals ? await journalsSection({ requested, timeZone, profile }) : null}
+        <DecidedElsewhereCard accounts={access.accounts} periods={access.periods} />
+      </Box>
     </>
+  );
+}
+
+/**
+ * The opening balances waiting for approval. An organisation has at most one open batch, so one row
+ * is all there can be.
+ */
+async function openingBalancesSection() {
+  const result = await load(listOpeningBatches({ page: 0, size: 10, status: 'PENDING_APPROVAL' }));
+  const framed = (content: ReactNode) => (
+    <Paper component="section" aria-labelledby={OPENING_HEADING_ID} sx={{ overflow: 'hidden' }}>
+      <Box sx={{ px: 4, py: 3 }}>
+        <Typography id={OPENING_HEADING_ID} component="h2" variant="h5">
+          Opening balances waiting for approval
+        </Typography>
+      </Box>
+      {content}
+    </Paper>
+  );
+  if (!result.ok) return framed(<ErrorState problem={result.problem} />);
+  const batches = result.value.items;
+  if (batches.length === 0) {
+    return framed(
+      <Box sx={{ px: 4, pb: 4, textAlign: 'center' }}>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          No opening balances are waiting.
+        </Typography>
+      </Box>,
+    );
+  }
+  const people = await resolveUserNames(batches.map((batch) => batch.createdBy));
+  return framed(
+    <OpeningBatchesTable
+      batches={batches}
+      people={people}
+      caption="Opening balances waiting for approval"
+    />,
   );
 }
 

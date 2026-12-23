@@ -5,6 +5,7 @@ import { OPENING_MIN_LINES, type OpeningBatch } from './opening-contract';
 
 export type OpeningAction =
   | 'editLines'
+  | 'importLines'
   | 'editDetails'
   | 'submit'
   | 'cancel'
@@ -16,6 +17,7 @@ export type OpeningAction =
 /** The mutation code the platform checks for each action, always tenant-wide. */
 const ACTION_CODE: Readonly<Record<OpeningAction, string>> = {
   editLines: 'opening_balance.prepare',
+  importLines: 'opening_balance.prepare',
   editDetails: 'opening_balance.prepare',
   submit: 'opening_balance.prepare',
   cancel: 'opening_balance.prepare',
@@ -59,6 +61,7 @@ const blocked = (reason: string): ActionState => ({ allowed: false, reason });
 
 const NOT_THE_MAKER: Partial<Record<OpeningAction, string>> = {
   editLines: 'Only the person who created this draft can change its lines.',
+  importLines: 'Only the person who created this draft can change its lines.',
   editDetails: 'Only the person who created this draft can change it.',
   submit: 'Only the person who created this draft can submit it.',
   cancel:
@@ -92,6 +95,7 @@ export function openingActionState(
 ): ActionState {
   switch (action) {
     case 'editLines':
+    case 'importLines':
     case 'editDetails':
     case 'cancel':
     case 'submit': {
@@ -142,6 +146,8 @@ export function openingActions(
 ): OpeningActionView[] {
   const offered: OpeningAction[] = [...(BY_STATUS[batch.status] ?? [])];
   if (batch.status === 'DRAFT') offered.push(cancelAction(holder, batch, userId));
+  // Edit lines gives the same reason, so one of the two is enough for someone else's draft.
+  if (batch.status === 'DRAFT' && batch.createdBy === userId) offered.splice(1, 0, 'importLines');
   return offered
     .filter((action) => openingActionPermitted(holder, action))
     .map((action) => ({ action, ...openingActionState(batch, action, userId) }));

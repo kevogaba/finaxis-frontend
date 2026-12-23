@@ -14,6 +14,7 @@ import {
   AMEND_FAILURES,
   CREATE_FAILURES,
   DESCRIPTION_TOO_LONG,
+  IMPORT_FAILURES,
   LINES_FAILURES,
   namedFailure,
   REASON_MIN,
@@ -22,6 +23,7 @@ import {
   type OpeningActionResult,
   type OpeningTransition,
 } from './opening-failures';
+import { OPENING_CSV_MAX_LENGTH } from './opening-csv';
 import { rowProblemSummary } from './opening-problems';
 import { readOpeningBatch } from './opening-service';
 
@@ -151,21 +153,20 @@ const lineSchema = z.strictObject({
   subledger_item_count: z.number().int().min(1).optional(),
 });
 
+const jsonText = z.string().transform((text, context): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    context.addIssue({ code: 'custom', message: UNEXPECTED });
+    return z.NEVER;
+  }
+});
+
 const linesInput = z.object({
   idempotencyKey,
   batchId,
   rowVersion,
-  lines: z
-    .string()
-    .transform((text, context): unknown => {
-      try {
-        return JSON.parse(text);
-      } catch {
-        context.addIssue({ code: 'custom', message: UNEXPECTED });
-        return z.NEVER;
-      }
-    })
-    .pipe(z.array(lineSchema).min(1).max(OPENING_MAX_LINES)),
+  lines: jsonText.pipe(z.array(lineSchema).min(1).max(OPENING_MAX_LINES)),
 });
 
 /** PUT /lines: the whole set, replacing what the batch held, under the row version the editor read. */
@@ -189,6 +190,38 @@ export async function replaceOpeningLinesAction(
       redirect(`${RECORDS}/${input.batchId}`);
     });
     return refusal.attach(namedFailure(result, LINES_FAILURES));
+  });
+}
+
+const importInput = z.object({
+  idempotencyKey,
+  batchId,
+  rowVersion,
+  // As JSON, because a form field's own line breaks are rewritten on the way.
+  csv: jsonText.pipe(z.string().min(1).max(OPENING_CSV_MAX_LENGTH)),
+});
+
+/** POST /import: the file's text as it is, replacing every line. The platform judges its rows. */
+export async function importOpeningLinesAction(
+  id: string,
+  _previous: OpeningActionResult | null,
+  formData: FormData,
+): Promise<OpeningActionResult> {
+  formData.set('batchId', id);
+  return settle(async () => {
+    const refusal = rowProblemCapture();
+    const result = await runServerAction(importInput, formData, async (input) => {
+      await refusal.run(() =>
+        apiPost(
+          `${COLLECTION}/${input.batchId}/import`,
+          { row_version: input.rowVersion, csv: input.csv },
+          input.idempotencyKey,
+        ),
+      );
+      refresh();
+      redirect(`${RECORDS}/${input.batchId}`);
+    });
+    return refusal.attach(namedFailure(result, IMPORT_FAILURES));
   });
 }
 

@@ -208,7 +208,7 @@ app/
 │   │                            # date window (journals/), the entry-number jump (journals/find/) and the
 │   │                            # record with its lines, lineage and Reverse ([journalId]/), and opening
 │   │                            # balances (opening-balances/: list, record, and lines/, the table editor
-│   │                            # over the whole set); each slice
+│   │                            # over the whole set, and import/, the CSV import); each slice
 │   │                            # adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account

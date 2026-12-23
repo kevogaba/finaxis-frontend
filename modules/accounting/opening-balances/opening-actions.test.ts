@@ -176,6 +176,42 @@ describe('opening balance actions', () => {
     });
   });
 
+  it('imports the text exactly as it was read', async () => {
+    const csv = '\uFEFFaccount_code\r\n1000,,KES\n';
+    await expect(
+      actions.importOpeningLinesAction(BATCH_ID, null, form({ csv: JSON.stringify(csv) })),
+    ).rejects.toThrow('NEXT_REDIRECT');
+    expect(apiPost).toHaveBeenCalledWith(`${PATH}/import`, { row_version: 3, csv }, KEY);
+  });
+
+  it('sends no import that is empty, too long or not text', async () => {
+    for (const csv of ['', '""', '7', JSON.stringify('x'.repeat(524_289))]) {
+      failed(await actions.importOpeningLinesAction(BATCH_ID, null, form({ csv })));
+    }
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['opening_import_invalid', /nothing was imported/],
+    ['opening_batch_empty', /a header but no lines/],
+    ['opening_batch_too_large', /2,000 lines/],
+    ['opening_batch_stale', /changed after you opened/],
+  ])('names the import refusal %s', async (code, sentence) => {
+    apiPost.mockRejectedValueOnce(refuse(code));
+    const result = failed(
+      await actions.importOpeningLinesAction(BATCH_ID, null, form({ csv: '"a"' })),
+    );
+    expect(result.formError).toMatch(sentence);
+  });
+
+  it('hands back the rows an import was refused for', async () => {
+    const rowProblems = { rows: [{ row: 4, code: 'column_count' as const }], more: 2 };
+    apiPost.mockRejectedValueOnce(refuse('opening_import_invalid', { rowProblems }));
+    expect(
+      failed(await actions.importOpeningLinesAction(BATCH_ID, null, form({ csv: '"a"' }))),
+    ).toMatchObject({ rowProblems });
+  });
+
   it('submits with no reason, after checking the version', async () => {
     readOpeningBatch.mockResolvedValueOnce(openingBatch());
     const result = await actions.openingTransitionAction(BATCH_ID, 'submit', null, form({}));

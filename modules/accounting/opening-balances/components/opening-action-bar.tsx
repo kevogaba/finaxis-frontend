@@ -17,6 +17,7 @@ import { OpeningDetailFields } from './opening-detail-fields';
 
 const LABELS: Readonly<Record<OpeningAction, string>> = {
   editLines: 'Edit lines',
+  importLines: 'Import CSV',
   editDetails: 'Edit details',
   submit: 'Submit for approval',
   cancel: 'Cancel batch',
@@ -100,12 +101,12 @@ export function OpeningActionBar({
           if (!allowed) {
             return <BlockedButton key={action} label={LABELS[action]} reason={reason ?? ''} />;
           }
-          if (action === 'editLines') {
+          if (action === 'editLines' || action === 'importLines') {
             return (
               <Button
                 key={action}
                 component={NextLink}
-                href={`/accounting/opening-balances/${batchId}/lines`}
+                href={`/accounting/opening-balances/${batchId}/${action === 'editLines' ? 'lines' : 'import'}`}
                 variant="outlined"
               >
                 {LABELS[action]}

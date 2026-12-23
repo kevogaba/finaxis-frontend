@@ -24,6 +24,7 @@ describe('accountingApprovalsAccess', () => {
       journals: false,
       accounts: false,
       periods: false,
+      openingBalances: false,
     });
   });
 
@@ -32,27 +33,38 @@ describe('accountingApprovalsAccess', () => {
       journals: true,
       accounts: false,
       periods: false,
+      openingBalances: false,
     });
     expect(accountingApprovalsAccess(wide(['gl_account.approve', 'gl_account.view']))).toEqual({
       journals: false,
       accounts: true,
       periods: false,
+      openingBalances: false,
     });
     expect(accountingApprovalsAccess(wide(['fiscal_period.close', 'fiscal_period.view']))).toEqual({
       journals: false,
       accounts: false,
       periods: true,
+      openingBalances: false,
     });
+  });
+});
+
+describe('opening balances access', () => {
+  it('needs the approve code with both of its views', () => {
+    const codes = ['opening_balance.approve', 'opening_balance.view', 'journal.view'];
+    expect(accountingApprovalsAccess(wide(codes)).openingBalances).toBe(true);
+    expect(accountingApprovalsAccess(wide(codes.slice(0, 2))).openingBalances).toBe(false);
   });
 });
 
 describe('hasAccountingApprovals', () => {
   it('is false when no flag is set and true when any is', () => {
-    expect(hasAccountingApprovals({ journals: false, accounts: false, periods: false })).toBe(
-      false,
-    );
-    expect(hasAccountingApprovals({ journals: false, accounts: false, periods: true })).toBe(true);
-    expect(hasAccountingApprovals({ journals: true, accounts: false, periods: false })).toBe(true);
+    const none = { journals: false, accounts: false, periods: false, openingBalances: false };
+    expect(hasAccountingApprovals(none)).toBe(false);
+    for (const flag of ['journals', 'accounts', 'periods', 'openingBalances'] as const) {
+      expect(hasAccountingApprovals({ ...none, [flag]: true })).toBe(true);
+    }
   });
 });
 

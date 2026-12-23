@@ -338,3 +338,68 @@ test('the two-person rules, and reversing the whole batch', async ({ request }) 
   // An opening and its reversal don't count as trading, so a new batch may start.
   expect((await reverser.post(BATCHES, {})).status()).toBe(201);
 });
+
+test.describe('import', () => {
+  const HEADER =
+    'account_code,branch_code,currency,direction,amount,exchange_rate,subledger_item_count';
+  const file = (...rows: string[]) => [HEADER, ...rows].join('\n');
+
+  test("replaces every line, reading a spreadsheet's line ends and mark", async ({ request }) => {
+    const caller = await run(request, 'opening-draft-as-preparer');
+    const csv = `\uFEFF${file('1000-1.2,,KES,DEBIT,129.50,,', ' 3000-1.1 ,,KES,CREDIT,129.50,1,7')}\n`;
+    const response = await caller.post(`${SEEDED}/import`, {
+      row_version: 4,
+      csv: csv.replaceAll('\n', '\r\n'),
+    });
+    expect(response.status()).toBe(200);
+    expect(((await response.json()) as Batch).row_version).toBe(5);
+    const { items } = (await (await caller.get(`${SEEDED}/lines`)).json()) as { items: unknown[] };
+    expect(items).toMatchObject([
+      { line_number: 1, account_id: CASH, branch_id: null, side: 'DEBIT', amount: '129.500000' },
+      { line_number: 2, account_id: EQUITY, side: 'CREDIT', subledger_item_count: 7 },
+    ]);
+  });
+
+  test('reports the rows of the file, and layout problems before any rule', async ({ request }) => {
+    const caller = await run(request, 'opening-draft-as-preparer');
+    const send = (csv: string) => caller.post(`${SEEDED}/import`, { row_version: 4, csv });
+    const code = 'opening_import_invalid';
+    await refused(await send('code\n1'), 422, code, 'Row 1: header_invalid.');
+    const unknown = '9999,,KES,DEBIT,1.00,,';
+    await refused(
+      await send(
+        file(
+          unknown,
+          '1000-1.2,,KES,DEBIT,"1,000",,',
+          '1000-1.2,,KES,DEBIT,1',
+          '1000-1.2,,KES,debit,1.00,,',
+          '1000-1.2,,KES,DEBIT,-1.00,,',
+        ),
+      ),
+      422,
+      code,
+      'Row 3: quote_not_supported. Row 4: column_count. Row 5: direction_invalid. Row 6: number_invalid.',
+    );
+    await refused(
+      await send(file(unknown, '1000-1.2,NOPE,KES,DEBIT,1.00,,', '1000-3.2,,USD,DEBIT,1.00,,')),
+      422,
+      code,
+      'Row 2: account_unknown. Row 3: branch_unknown. Row 4: rate_invalid.',
+    );
+    const many = (count: number) => file(...Array.from({ length: count }, () => unknown));
+    const listed = Array.from({ length: 20 }, (_, n) => `Row ${String(n + 2)}: account_unknown.`);
+    await refused(await send(many(25)), 422, code, `${listed.join(' ')} and 5 more.`);
+    await refused(await send(HEADER), 422, 'opening_batch_empty');
+    await refused(await send(many(2001)), 422, 'opening_batch_too_large');
+    await refused(
+      await caller.post(`${SEEDED}/import`, { row_version: 3, csv: HEADER }),
+      409,
+      'opening_batch_stale',
+    );
+    await refused(
+      await caller.post(`${SEEDED}/import`, { row_version: 4, csv: '' }),
+      400,
+      'validation_failed',
+    );
+  });
+});
