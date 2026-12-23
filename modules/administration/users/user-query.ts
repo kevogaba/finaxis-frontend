@@ -9,10 +9,17 @@ import {
 
 export const DEFAULT_USER_PAGE_SIZE = 10;
 
+/** An explicit sort, sent only by a caller that needs one (a picker); the directory never sends it. */
+export interface UserListSort {
+  by: 'displayName';
+  dir: 'ASC' | 'DESC';
+}
+
 export interface UserListQuery {
   q?: string;
   userStatus?: UserStatus;
   membershipStatus?: MembershipStatus;
+  sort?: UserListSort;
   page: number;
   size: number;
 }
@@ -41,6 +48,8 @@ export function userListApiPath(query: UserListQuery): string {
     q: query.q,
     user_status: query.userStatus,
     membership_status: query.membershipStatus,
+    sort_by: query.sort?.by,
+    sort_dir: query.sort?.dir,
     page: query.page,
     size: query.size,
   })}`;

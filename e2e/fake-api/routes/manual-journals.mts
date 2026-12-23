@@ -19,6 +19,7 @@ import type {
   RunState,
 } from '../state.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
+import { functionalDebitTotal, requireWithinLimit } from './authority-limits.mts';
 import { chartOf, glAccountIdForCode } from './gl-accounts.mts';
 
 /**
@@ -1026,6 +1027,15 @@ function approveJournal(
   }
   const today = businessDateOf(state, access.organisation.id);
   if (today === null) throw businessDateUnavailable();
+  // The approver's limit is judged before the posting's own checks (ManualJournalService: under the
+  // draft's lock, after the maker and branch checks, before the engine posts).
+  requireWithinLimit(
+    access,
+    'JOURNAL_APPROVE',
+    functionalDebitTotal(journal.lines),
+    access.organisation.baseCurrencyCode,
+    today,
+  );
   const posting = journal.postingDate ?? today;
   if (posting > today) throw postingDateInFuture();
   if (posting < today) requirePermission(access, 'journal.post_prior_period');

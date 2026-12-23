@@ -40,6 +40,8 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'membership.reactivate': ['membership.view'],
   'membership.revoke': ['membership.view'],
   'membership.update': ['membership.view'],
+  'authority_limit.propose': ['authority_limit.view'],
+  'authority_limit.approve': ['authority_limit.view'],
   'role.create': ['role.view'],
   'role.update': ['role.view'],
   'role.activate': ['role.view'],

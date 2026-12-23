@@ -62,6 +62,18 @@ describe('administrationNavigationItems', () => {
     expect(labels(['regulatory_policy.view'], [])).toEqual(['Overview']);
   });
 
+  // GET /tenant/authority-limits checks authority_limit.view tenant-wide (#508).
+  it('lists Authority limits right after Roles & permissions, for a tenant-wide holder only', () => {
+    const all = administrationNavigationItems.map((item) => item.label);
+    expect(all[all.indexOf('Roles & permissions') + 1]).toBe('Authority limits');
+    const limits = administrationNavigationItems.find((item) => item.label === 'Authority limits');
+    expect(limits?.href).toBe('/admin/authority-limits');
+    expect(limits?.requiresAny).toEqual(['authority_limit.view']);
+    expect(limits?.tenantWide).toBe(true);
+    expect(labels(['authority_limit.view'])).toEqual(['Overview', 'Authority limits']);
+    expect(labels(['authority_limit.view'], [])).toEqual(['Overview']);
+  });
+
   it('shows the Approval queue to a holder of either decision, and only then', () => {
     expect(labels(['user.approve'])).toEqual(['Overview', 'Approval queue']);
     expect(labels(['branch.approve', 'branch.view'])).toEqual([

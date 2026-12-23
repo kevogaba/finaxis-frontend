@@ -25,6 +25,7 @@ import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeJournalEntry, FakeJournalLine } from '../state.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
+import { functionalDebitTotal, requireWithinLimit } from './authority-limits.mts';
 import { ensureManualJournalsSeeded } from './manual-journals.mts';
 
 /**
@@ -248,6 +249,18 @@ function reverse(
   }
   if (original.branchId !== null && original.branchId !== access.claims.branchId) {
     throw branchMismatch();
+  }
+  // The reverser's limit is judged before the replay branch (JournalReversalService: every control
+  // runs under the advisory lock, so a retry is held to what the original was).
+  const judgedOn = businessDateIsoOf(state, access.organisation.id);
+  if (judgedOn !== null) {
+    requireWithinLimit(
+      access,
+      'JOURNAL_REVERSE',
+      functionalDebitTotal(original.lines),
+      original.functionalCurrencyCode,
+      judgedOn,
+    );
   }
 
   const existing = entriesOf(state).find((entry) => entry.reversesJournalEntryId === original.id);

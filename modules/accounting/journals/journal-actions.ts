@@ -4,6 +4,7 @@ import { refresh } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
+import { AUTHORITY_LIMIT_EXCEEDED_MESSAGE } from '@/lib/api/problem';
 import { apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { toWireDate } from '@/lib/accounting/wire-date';
@@ -223,6 +224,8 @@ const TRANSITION_FAILURES: Record<JournalTransition, Failures> = {
       formError:
         "The posting date is after today's business date. Reject the journal so its maker can change the date.",
     },
+    // ADR 0060 W5: the approver's limit on the journal's functional debit total (no amount named).
+    authority_limit_exceeded: { formError: AUTHORITY_LIMIT_EXCEEDED_MESSAGE },
     transaction_date_in_future: {
       formError:
         'The transaction date is in the future. Reject the journal so its maker can change it.',

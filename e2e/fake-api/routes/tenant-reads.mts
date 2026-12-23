@@ -93,6 +93,24 @@ export function userSummaryWire(access: AccessContext, user: FakeUser, membershi
 }
 
 /** `/tenant/users` and `/platform/tenants/{id}/users`: newest first (reverse seed order). */
+/** `sort_by` on the tenant user list: the named field, `sort_dir` (ASC by default) applies. */
+function sortUserRows<T extends { user: { displayName: string; username: string; email: string } }>(
+  rows: readonly T[],
+  query: URLSearchParams,
+): T[] {
+  const { key, descending } = sortKey<T>(
+    query,
+    {
+      displayName: (row) => row.user.displayName,
+      username: (row) => row.user.username,
+      email: (row) => row.user.email,
+    },
+    { by: 'displayName', dir: 'ASC' },
+  );
+  const direction = descending ? -1 : 1;
+  return [...rows].sort((a, b) => direction * key(a).localeCompare(key(b)));
+}
+
 export function institutionUserPage(
   access: AccessContext,
   organisationId: string,
@@ -119,8 +137,11 @@ export function institutionUserPage(
     )
     // ponytail: "newest user first" = reverse seed order; the fake keeps no user creation time.
     .reverse();
+  // `sort_by` (the platform's `displayName`, `username` or `email`) sorts the page's rows; without it
+  // the list stays newest first.
+  const sorted = query.has('sort_by') ? sortUserRows(rows, query) : rows;
   return pageOf(
-    rows.map(({ user, membership }) => userSummaryWire(access, user, membership)),
+    sorted.map(({ user, membership }) => userSummaryWire(access, user, membership)),
     query,
   );
 }

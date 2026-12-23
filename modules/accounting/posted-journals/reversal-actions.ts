@@ -3,6 +3,7 @@
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
+import { AUTHORITY_LIMIT_EXCEEDED_MESSAGE } from '@/lib/api/problem';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { toWireDate } from '@/lib/accounting/wire-date';
@@ -97,6 +98,8 @@ const REVERSE_FAILURES = (postingDateSent: boolean): Failures => ({
   ...FIELD_CAUSES,
   forbidden: forbiddenFailure(postingDateSent),
   reversal_not_reversible: { formError: REVERSAL_NOT_REVERSIBLE },
+  // ADR 0060 W5: the reverser's limit on the original's functional debit total (no amount named).
+  authority_limit_exceeded: { formError: AUTHORITY_LIMIT_EXCEEDED_MESSAGE },
   journal_already_reversed: { formError: ALREADY_REVERSED },
   posting_request_conflict: { formError: ALREADY_REVERSED },
   journal_self_reversal: {

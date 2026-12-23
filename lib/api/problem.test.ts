@@ -246,6 +246,118 @@ describe('describeProblem', () => {
     });
   });
 
+  it.each([
+    [
+      403,
+      'iam.authority_limit_platform_organisation',
+      'Wrong workspace',
+      'Authority limits are set for an institution, not the platform. Switch to an institution to set one.',
+    ],
+    [
+      422,
+      'iam.authority_limit_subject_invalid',
+      'Check the details',
+      'Choose the role or person this limit is for.',
+    ],
+    [
+      409,
+      'iam.authority_limit_role_archived',
+      'Role archived',
+      "This role is archived, so it can't take a limit. Choose another role.",
+    ],
+    [
+      422,
+      'iam.authority_limit_user_not_member',
+      'Not a member',
+      'This person is no longer a member of this institution. Choose another person.',
+    ],
+    [
+      422,
+      'iam.authority_limit_currency_not_functional',
+      'Check the details',
+      "Limits are set in this institution's currency. Refresh the page and try again.",
+    ],
+    [
+      422,
+      'iam.authority_limit_amount_invalid',
+      'Check the details',
+      'Enter an amount of zero or more, with up to 17 digits before the point and 6 after it.',
+    ],
+    [
+      422,
+      'iam.authority_limit_window_invalid',
+      'Check the details',
+      "The end date can't be before the start date.",
+    ],
+    [
+      422,
+      'iam.authority_limit_effective_from_past',
+      'Check the details',
+      "The start date can't be before today's business date.",
+    ],
+    [
+      422,
+      'iam.authority_limit_starts_before_predecessor',
+      'Check the details',
+      'The start must be later than the start of the limit it replaces. Choose a later date.',
+    ],
+    [
+      422,
+      'iam.authority_limit_reason_required',
+      'Give a reason',
+      'Give a reason for this decision.',
+    ],
+    [
+      422,
+      'iam.authority_limit_reason_too_long',
+      'Reason too long',
+      'Keep the reason under 500 characters.',
+    ],
+    [
+      409,
+      'iam.authority_limit_pending_exists',
+      'Already pending',
+      'A pending limit already exists for this subject, act and currency. Decide or withdraw it first.',
+    ],
+    [
+      409,
+      'iam.authority_limit_not_pending',
+      'No longer pending',
+      'This limit is no longer pending. Refresh to see its status.',
+    ],
+    [
+      409,
+      'iam.authority_limit_business_date_missing',
+      'No business date',
+      "This institution has no business date yet, so a limit can't be judged. Ask an administrator.",
+    ],
+    [
+      403,
+      'iam.authority_limit_self_decision',
+      'Someone else must decide',
+      'You proposed this limit, so someone else must decide it.',
+    ],
+    [
+      403,
+      'iam.authority_limit_not_proposer',
+      'Only the proposer can withdraw',
+      'Only the person who proposed this limit can withdraw it.',
+    ],
+    [
+      403,
+      'accounting.authority_limit_exceeded',
+      'Above your limit',
+      'This amount is above your authority limit.',
+    ],
+  ])('explains %i %s by its code', (status, code, title, message) => {
+    expect(describeProblem(new BackendApiError(status, { code, requestId: 'req-8' }))).toEqual({
+      title,
+      message,
+      code,
+      requestId: 'req-8',
+    });
+  });
+
   it('never exposes an arbitrary error message, and still mints a support reference and logs it', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

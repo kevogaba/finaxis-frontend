@@ -4,6 +4,7 @@ import { problem, respondToError, sendJson } from './http.mts';
 import { matchRoute } from './router.mts';
 import type { Route } from './router.mts';
 import { accountingRoutes } from './routes/accounting.mts';
+import { authorityLimitRoutes } from './routes/authority-limits.mts';
 import { approvalCountRoutes } from './routes/approval-counts.mts';
 import { authRoutes } from './routes/auth.mts';
 import { auditRoutes } from './routes/audit.mts';
@@ -25,6 +26,7 @@ const routes: Route[] = [
   ...authRoutes,
   ...platformTenantRoutes,
   ...regulatoryPackRoutes,
+  ...authorityLimitRoutes,
   ...regulatoryProfileRoutes,
   ...tenantReadRoutes,
   ...auditRoutes,
