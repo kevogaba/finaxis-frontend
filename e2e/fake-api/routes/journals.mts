@@ -84,6 +84,18 @@ const reversalReasonTooLong = () =>
   problem(422, 'accounting.reversal_reason_too_long', 'The reason is longer than 500 characters.');
 const notReversible = () =>
   problem(422, 'accounting.reversal_not_reversible', 'This journal cannot be reversed.');
+const closingNotReversible = () =>
+  problem(
+    422,
+    'accounting.closing_journal_not_reversible',
+    'A year-end closing journal is not reversed.',
+  );
+const openingNotReversible = () =>
+  problem(
+    422,
+    'accounting.opening_journal_not_reversible',
+    'An opening journal is not reversed on its own.',
+  );
 const reversalDateBeforeOriginal = () =>
   problem(
     422,
@@ -122,6 +134,13 @@ const postingRetriesExhausted = () =>
     'accounting.posting_retries_exhausted',
     'The ledger was busy. Retry the request; it is safe to retry.',
   );
+
+/** `PostedJournalResponse`: one journal of a reversal, which this fake never spreads over branches. */
+const journalRef = (entry: FakeJournalEntry) => ({
+  journal_entry_id: entry.id,
+  entry_number: entry.entryNumber,
+  branch_id: entry.branchId,
+});
 
 /**
  * The browser trigger for `posting_retries_exhausted`: reversing this seeded branchless manual
@@ -243,6 +262,8 @@ function reverse(
   const original = entriesOf(state).find((entry) => entry.id === journalId);
   if (original === undefined) throw notFound();
   if (original.entryType === 'REVERSAL') throw notReversible();
+  if (original.entryType === 'CLOSING') throw closingNotReversible();
+  if (original.entryType === 'OPENING') throw openingNotReversible();
   if (original.postedBy === actor || original.preparedBy === actor) throw selfReversal();
   if (requestedIso !== null && requestedIso < original.postingDate) {
     throw reversalDateBeforeOriginal();
@@ -271,6 +292,7 @@ function reverse(
       body: {
         reversal: entryWire(state, existing),
         reversed_journal_entry_id: original.id,
+        journals: [journalRef(existing)],
         replayed: true,
       },
     };
@@ -330,6 +352,7 @@ function reverse(
     body: {
       reversal: entryWire(state, reversal),
       reversed_journal_entry_id: original.id,
+      journals: [journalRef(reversal)],
       replayed: false,
     },
   };

@@ -5,7 +5,7 @@ type GrantScope = 'TENANT' | 'PLATFORM';
  * The platform's 95 permission codes at `2e6453a`, plus `config_change.view` (V60, #504), `regulatory_pack.view` (V59, #503), the pack lifecycle's `regulatory_pack.propose` and `.approve` (V59 block, #509),
  * `regulatory_policy.view` (V65, #512), the three `authority_limit.*` codes (V63, #508) and the three
  * tenant `business_calendar.*` codes and the platform's `market_holiday.manage` (V62, #507; the fake
- * serves its platform holiday routes, `routes/market-holidays.mts`), and V61's `tenant_data_key.view` and `.rotate` (#505; the fake serves `routes/data-keys.mts`): 113 codes (with V56's two `balance_watch_threshold` codes), one per line: code, `kind`, `grant_scope`, risk, module, the views
+ * serves its platform holiday routes, `routes/market-holidays.mts`), and V61's `tenant_data_key.view` and `.rotate` (#505; the fake serves `routes/data-keys.mts`): with V56's two `balance_watch_threshold` codes and the eight of V69 to V71 (account mapping, inter-branch and opening balances), 121 codes, one per line: code, `kind`, `grant_scope`, risk, module, the views
  * `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for none), then the
  * name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and V45, V53 and V54,
  * and V59 and V65 for the last two lines; kinds, scopes and pairs from V22 and those later files. V21 made
@@ -127,6 +127,14 @@ regulatory_pack.propose MUTATION PLATFORM HIGH   regulatory regulatory_pack.view
 regulatory_pack.approve MUTATION PLATFORM HIGH   regulatory regulatory_pack.view    Approve regulatory pack version
 tenant_data_key.view VIEW     PLATFORM LOW      regulatory -                         View tenant data keys
 tenant_data_key.rotate MUTATION PLATFORM CRITICAL regulatory tenant_data_key.view    Rotate tenant data key
+account_mapping.view VIEW     TENANT   LOW      accounting -                         View account mapping sets
+account_mapping.propose MUTATION TENANT   MEDIUM   accounting account_mapping.view,gl_account.view Propose an account mapping set
+account_mapping.approve MUTATION TENANT   HIGH     accounting account_mapping.view,gl_account.view Approve an account mapping set
+journal.post_inter_branch MUTATION TENANT   MEDIUM   accounting journal.view              Post a journal in another branch
+opening_balance.view VIEW     TENANT   LOW      accounting -                         View opening balances
+opening_balance.prepare MUTATION TENANT   MEDIUM   accounting gl_account.view,opening_balance.view Prepare opening balances
+opening_balance.approve MUTATION TENANT   HIGH     accounting journal.view,opening_balance.view Approve opening balances
+opening_balance.reverse MUTATION TENANT   HIGH     accounting journal.view,opening_balance.view Reverse opening balances
 `;
 
 export interface CatalogueEntry {

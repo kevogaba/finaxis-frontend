@@ -241,6 +241,5 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   offered only to a tenant-wide reader.
 - **AG-7 (note):** the ledger's cursor handling is now R7: one token in the URL, no `trail`, and an expired,
   forged or stale token shows page one with its own note.
-- **Current earnings** are since inception until platform #370 adds a year-end close. The balance sheet's
-  "Current earnings" line says so on the page, and the income statement's net income equals it over the same
-  window until then.
+- **Current earnings** are the profit not yet closed to retained earnings. Platform #370 added the year-end
+  close, so they restart after each one; before the first close they run from the first posting.

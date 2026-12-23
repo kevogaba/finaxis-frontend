@@ -98,6 +98,14 @@ const REVERSE_FAILURES = (postingDateSent: boolean): Failures => ({
   ...FIELD_CAUSES,
   forbidden: forbiddenFailure(postingDateSent),
   reversal_not_reversible: { formError: REVERSAL_NOT_REVERSIBLE },
+  closing_journal_not_reversible: {
+    formError:
+      "A year-end closing journal can't be reversed. Reopen the year's final period and close it again.",
+  },
+  opening_journal_not_reversible: {
+    formError:
+      "An opening journal can't be reversed on its own, only with its whole opening batch.",
+  },
   // ADR 0060 W5: the reverser's limit on the original's functional debit total (no amount named).
   authority_limit_exceeded: { formError: AUTHORITY_LIMIT_EXCEEDED_MESSAGE },
   journal_already_reversed: { formError: ALREADY_REVERSED },

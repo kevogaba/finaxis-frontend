@@ -47,6 +47,9 @@ export const GL_ACCOUNT_STATUSES: ReferenceTable = [
 export const DESIGNATIONS: ReferenceTable = [
   { value: 'FX_ROUNDING', label: 'FX rounding' },
   { value: 'FX_REVALUATION', label: 'FX revaluation' },
+  { value: 'FX_REALISED', label: 'Realised FX gain or loss' },
+  { value: 'RETAINED_EARNINGS', label: 'Retained earnings' },
+  { value: 'INTER_BRANCH', label: 'Inter-branch' },
 ];
 
 /** `ControlSubledgerKind`, `SubledgerProofProvider.kt`. */
@@ -89,6 +92,8 @@ export const JOURNAL_ENTRY_TYPES: ReferenceTable = [
   { value: 'MANUAL', label: 'Manual' },
   { value: 'REVERSAL', label: 'Reversal' },
   { value: 'REVALUATION', label: 'FX revaluation' },
+  { value: 'CLOSING', label: 'Year-end closing' },
+  { value: 'OPENING', label: 'Opening balances' },
 ];
 
 /** `PostingRequestStatus`, `domain/LedgerModel.kt` (contract E.4). */

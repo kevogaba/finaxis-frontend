@@ -1,7 +1,8 @@
 /**
  * The platform's `permission_view_requirement` pairs (ADR 0030): each MUTATION code and the VIEW
  * codes a role or caller holding it must also hold, at the same scope. Transcribed from the
- * platform migrations V22, V32, V33, V34, V39, V41, V45, V53, V54, V61 and V62; the catalogue route
+ * platform migrations V22, V32, V33, V34, V39, V41, V45, V53, V54, V61, V62 and V69
+ * to V71; the catalogue route
  * that publishes them needs `permission.view`, which most roles lack, so the gates read this copy
  * instead.
  * `e2e/fake-api-roles.spec.ts` pins it against the fake API's catalogue, which mirrors the
@@ -71,6 +72,12 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'journal.approve': ['journal.view'],
   'journal.reverse': ['journal.view'],
   'journal.post_prior_period': ['journal.view'],
+  'journal.post_inter_branch': ['journal.view'],
+  'opening_balance.prepare': ['gl_account.view', 'opening_balance.view'],
+  'opening_balance.approve': ['journal.view', 'opening_balance.view'],
+  'opening_balance.reverse': ['journal.view', 'opening_balance.view'],
+  'account_mapping.propose': ['account_mapping.view', 'gl_account.view'],
+  'account_mapping.approve': ['account_mapping.view', 'gl_account.view'],
   'posting_rule.create': ['posting_rule.view'],
   'posting_rule.update': ['posting_rule.view'],
   'posting_rule.submit': ['posting_rule.view'],

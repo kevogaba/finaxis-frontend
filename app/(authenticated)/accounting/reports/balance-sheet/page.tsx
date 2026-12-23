@@ -33,8 +33,7 @@ export const metadata: Metadata = { title: 'Balance sheet' };
 
 const EYEBROW = accountingWorkspace.name;
 const PATH = '/accounting/reports/balance-sheet';
-const DESCRIPTION =
-  'Assets, liabilities and equity as of a date, with current earnings since the first posting.';
+const DESCRIPTION = 'Assets, liabilities and equity as of a date, with earnings not yet closed.';
 const FORBIDDEN_DESCRIPTION = 'Reports need the report view permission.';
 
 interface BalanceSheetPageProps {

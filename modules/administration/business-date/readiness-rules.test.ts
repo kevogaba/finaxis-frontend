@@ -60,6 +60,15 @@ describe('readiness labels', () => {
     );
   });
 
+  it('labels the year-end account check without claiming one exists when it only passes', () => {
+    expect(readinessLabel(only('retained_earnings_account_designated', 'PASS'))).toBe(
+      'Nothing missing for the year-end close',
+    );
+    expect(readinessLabel(only('retained_earnings_account_designated', 'WARN'))).toBe(
+      'A fiscal year is due to close, but no active account has the retained earnings designation',
+    );
+  });
+
   it('reads an unknown code generically', () => {
     expect(readinessLabel(only('some_new_check', 'FAIL'))).toBe('Check some new check');
   });

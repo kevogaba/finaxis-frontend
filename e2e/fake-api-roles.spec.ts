@@ -544,17 +544,17 @@ test.describe('fake API roles (contract §E.3)', () => {
       headers,
     });
     expect(await critical.json()).toMatchObject({ page: { total_items: 17 } });
-    // The fake's 113 codes (V56's two balance-watch codes, the platform's 95 at 2e6453a, plus the two V61 data-key codes (#505), plus config_change.view (V60),
+    // The fake's 121 codes (the eight of V69 to V71, V56's two balance-watch codes, the platform's 95 at 2e6453a, plus the two V61 data-key codes (#505), plus config_change.view (V60),
     // regulatory_pack.view (V59), regulatory_policy.view (V65), the three authority_limit codes
     // (V63), the three tenant business_calendar codes (V62), market_holiday.manage (V62) and the two
     // regulatory_binding codes (V65, #513) and the two regulatory_pack lifecycle codes (#509));
-    // V21 deprecated branch.activate, so 112 are ACTIVE.
+    // V21 deprecated branch.activate, so 120 are ACTIVE.
     const all = await request.get(api('/tenant/permissions?size=100'), { headers });
-    expect(await all.json()).toMatchObject({ page: { total_items: 113 } });
+    expect(await all.json()).toMatchObject({ page: { total_items: 121 } });
     const active = await request.get(api('/tenant/permissions?status=ACTIVE&size=100'), {
       headers,
     });
-    expect(await active.json()).toMatchObject({ page: { total_items: 112 } });
+    expect(await active.json()).toMatchObject({ page: { total_items: 120 } });
     const invite = await request.get(api('/tenant/permissions?q=user.invite'), { headers });
     expect(await invite.json()).toMatchObject({
       items: [
@@ -593,7 +593,7 @@ test.describe('fake API roles (contract §E.3)', () => {
       ),
     );
     const catalogue = { items: [...first.items, ...rest.flatMap((page) => page.items)] };
-    expect(catalogue.items).toHaveLength(113);
+    expect(catalogue.items).toHaveLength(121);
     const mutations = catalogue.items.filter((item) => item.kind === 'MUTATION');
     expect(mutations).toHaveLength(Object.keys(PERMISSION_VIEWS).length);
     for (const item of catalogue.items) {

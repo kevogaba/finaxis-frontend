@@ -258,6 +258,28 @@ test.describe('chart of accounts: the all-roles member', () => {
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
   });
 
+  test('refuses the retained earnings designation on an income account, then creates it on an equity one', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-all-roles');
+    await enter(page, `${CHART}/new`, 'New account');
+
+    const main = page.getByRole('main');
+    await main.getByRole('textbox', { name: 'Code', exact: true }).fill('RETAINED');
+    await main.getByRole('textbox', { name: 'Name', exact: true }).fill('Retained earnings');
+    await selectMuiOption(page, 'Account class', /^Income$/);
+    await selectMuiOption(page, 'Usage', /^Postable$/);
+    await selectMuiOption(page, 'Designation', /^Retained earnings$/);
+    await main.getByRole('button', { name: 'Create draft' }).click();
+    await expect(mainText(page, /This account can't hold this designation/)).toBeVisible();
+
+    await selectMuiOption(page, 'Account class', /^Equity$/);
+    await main.getByRole('button', { name: 'Create draft' }).click();
+    await expect(page).toHaveURL(/\/accounting\/accounts\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Retained earnings/);
+  });
+
   test('renames an active account on the edit page, where only name, description and monetary are editable', async ({
     context,
     page,

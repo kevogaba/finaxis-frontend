@@ -416,6 +416,35 @@ describe('chart actions', () => {
       });
     });
 
+    it.each([
+      [
+        'fx_realised_account_in_use',
+        "This is the realised FX account, so it can't be deactivated.",
+      ],
+      [
+        'retained_earnings_account_in_use',
+        "This is the retained earnings account, so it can't be deactivated.",
+      ],
+      [
+        'inter_branch_account_in_use',
+        "This is the inter-branch account, so it can't be deactivated.",
+      ],
+      [
+        'gl_account_referenced_by_mapping_set',
+        'An approved account mapping set uses this account.',
+      ],
+    ])('names a deactivation refused with accounting.%s', async (code, formError) => {
+      apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
+      expect(
+        await actions.transitionAccountAction(
+          ID,
+          'deactivate',
+          null,
+          form({ idempotencyKey: KEY, reason: 'Retiring it' }),
+        ),
+      ).toMatchObject({ formError });
+    });
+
     it('explains a non-author submit without echoing the backend text', async () => {
       apiPost.mockRejectedValueOnce(new ApiFailure('accounting.gl_account_not_the_maker'));
       expect(

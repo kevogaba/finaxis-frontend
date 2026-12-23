@@ -194,6 +194,15 @@ describe('reverseJournalAction', () => {
     );
   });
 
+  it.each([
+    ['closing_journal_not_reversible', /year-end closing journal can't be reversed/],
+    ['opening_journal_not_reversible', /only with its whole opening batch/],
+  ])('422 accounting.%s is named', async (code, sentence) => {
+    apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
+    const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));
+    expect(result.formError).toMatch(sentence);
+  });
+
   it('403 accounting.authority_limit_exceeded is named, with no amount', async () => {
     apiPost.mockRejectedValueOnce(new ApiFailure('accounting.authority_limit_exceeded'));
     const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));

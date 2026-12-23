@@ -229,6 +229,27 @@ describe('fiscal actions', () => {
     });
   });
 
+  it("names a year that doesn't fit the regulatory pack", async () => {
+    apiPost.mockRejectedValueOnce(new ApiFailure('accounting.fiscal_year_not_statutory'));
+    expect(
+      await actions.createFiscalYearAction(
+        null,
+        form({
+          idempotencyKey: KEY,
+          code: 'FY2027',
+          name: 'Year 2027',
+          kind: 'UNDIVIDED',
+          startDate: '2027-04-01',
+          endDate: '2028-03-31',
+        }),
+      ),
+    ).toMatchObject({
+      ok: false,
+      formError:
+        "These dates don't fit the financial year your regulatory pack sets. The year must end the day before the pack's start date. A week pattern can't be used, and only a first or transition year may be shorter.",
+    });
+  });
+
   describe('addFiscalPeriodAction', () => {
     it('posts name, start_date and end_date as dd-MM-yyyy and returns to the year', async () => {
       apiPost.mockResolvedValueOnce({});
@@ -351,6 +372,45 @@ describe('fiscal actions', () => {
         ok: false,
         formError: 'An earlier period is still open. Close it first.',
       });
+    });
+
+    it.each([
+      [
+        'close',
+        'fiscal_year_has_open_period',
+        'This is the last period of the fiscal year, and another period of the year is still open. Close every other period first.',
+      ],
+      [
+        'close',
+        'retained_earnings_account_missing',
+        'This is the last period of the fiscal year, and closing it needs an active account with the Retained earnings designation. Set one up in the chart of accounts first.',
+      ],
+      [
+        'close',
+        'year_end_close_scope_too_large',
+        'More than 2,000 income and expense accounts in one branch need closing, which is more than the platform allows. Contact support.',
+      ],
+      [
+        'reopen',
+        'fiscal_year_closed',
+        "This fiscal year is closed. Reopen the year's last period first.",
+      ],
+      [
+        'reopen',
+        'fiscal_year_followed_by_closed_year',
+        'A later fiscal year already has closed periods. Reopen those first, latest first.',
+      ],
+    ] as const)('names a %s refused with accounting.%s', async (action, code, formError) => {
+      apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
+
+      expect(
+        await actions.periodTransitionAction(
+          PERIOD,
+          action,
+          null,
+          form({ idempotencyKey: KEY, reason: 'Year end' }),
+        ),
+      ).toMatchObject({ ok: false, formError });
     });
 
     it('names a reopen refused as self-approval and leaves the reason field empty', async () => {

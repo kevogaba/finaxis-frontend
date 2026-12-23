@@ -113,7 +113,7 @@ describe('StatementSectionTable', () => {
         currency="KES"
         extraRows={[
           {
-            label: 'Current earnings (profit since the first posting; no year-end close yet)',
+            label: 'Current earnings (profit not yet closed to retained earnings)',
             amount: '134215.00',
           },
         ]}

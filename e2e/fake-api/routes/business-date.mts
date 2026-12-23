@@ -62,7 +62,7 @@ interface Check {
   count?: number;
 }
 
-/** The platform's seven checks in its order (`CobReadiness`), `detail` included though the UI
+/** The platform's eight checks in its order (`CobReadiness`), `detail` included though the UI
  * never shows it, and `count` only on the three accounting-fed checks (omitted otherwise). */
 function readinessChecks(record: FakeBusinessDate): Check[] {
   const input = record.readiness;
@@ -119,6 +119,12 @@ function readinessChecks(record: FakeBusinessDate): Check[] {
       detail: input?.nextPeriodBlocked
         ? 'No fiscal period covers the next business date.'
         : "Accounting is not in use; the next business date's period is not checked.",
+    },
+    {
+      code: 'retained_earnings_account_designated',
+      severity: 'ADVISORY',
+      status: 'PASS',
+      detail: 'No fiscal year is due to close; no retained-earnings account is needed yet.',
     },
   ];
 }

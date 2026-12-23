@@ -37,7 +37,13 @@ describe('accounting reference data (contract B.4)', () => {
       'CANCELLED',
     ]);
     expect(values(NORMAL_BALANCES)).toEqual(['DEBIT', 'CREDIT']);
-    expect(values(DESIGNATIONS)).toEqual(['FX_ROUNDING', 'FX_REVALUATION']);
+    expect(values(DESIGNATIONS)).toEqual([
+      'FX_ROUNDING',
+      'FX_REVALUATION',
+      'FX_REALISED',
+      'RETAINED_EARNINGS',
+      'INTER_BRANCH',
+    ]);
     expect(values(CONTROL_SUBLEDGER_KINDS)).toEqual([
       'SAVINGS_DEPOSITS',
       'SHARE_CAPITAL',
@@ -54,6 +60,9 @@ describe('accounting reference data (contract B.4)', () => {
     expect(labelFor(ACCOUNT_USAGES, 'POSTABLE')).toBe('Postable');
     expect(labelFor(DESIGNATIONS, 'FX_ROUNDING')).toBe('FX rounding');
     expect(labelFor(DESIGNATIONS, 'FX_REVALUATION')).toBe('FX revaluation');
+    expect(labelFor(DESIGNATIONS, 'FX_REALISED')).toBe('Realised FX gain or loss');
+    expect(labelFor(DESIGNATIONS, 'RETAINED_EARNINGS')).toBe('Retained earnings');
+    expect(labelFor(DESIGNATIONS, 'INTER_BRANCH')).toBe('Inter-branch');
     expect(labelFor(GL_ACCOUNT_STATUSES, 'PENDING_APPROVAL')).toBe('Pending approval');
     expect(labelFor(CONTROL_SUBLEDGER_KINDS, 'ACCRUED_INTEREST_RECEIVABLE')).toBe(
       'Accrued interest receivable',
@@ -152,7 +161,14 @@ describe('manual journal reference data (contract D.5)', () => {
 
 describe('posted journal reference data (contract E.4)', () => {
   it('pins the entry types and posting request statuses to E.4, in the contract order', () => {
-    expect(values(JOURNAL_ENTRY_TYPES)).toEqual(['STANDARD', 'MANUAL', 'REVERSAL', 'REVALUATION']);
+    expect(values(JOURNAL_ENTRY_TYPES)).toEqual([
+      'STANDARD',
+      'MANUAL',
+      'REVERSAL',
+      'REVALUATION',
+      'CLOSING',
+      'OPENING',
+    ]);
     expect(values(POSTING_REQUEST_STATUSES)).toEqual(['PENDING', 'POSTED']);
   });
 
@@ -161,6 +177,8 @@ describe('posted journal reference data (contract E.4)', () => {
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'MANUAL')).toBe('Manual');
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'REVERSAL')).toBe('Reversal');
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'REVALUATION')).toBe('FX revaluation');
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'CLOSING')).toBe('Year-end closing');
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'OPENING')).toBe('Opening balances');
     expect(labelFor(POSTING_REQUEST_STATUSES, 'PENDING')).toBe('Pending');
     expect(labelFor(POSTING_REQUEST_STATUSES, 'POSTED')).toBe('Posted');
   });
