@@ -30,7 +30,10 @@ import {
 } from '@/modules/platform-administration/checker/checker-rules';
 import { readActiveMembers } from '@/modules/platform-administration/checker/checker-service';
 import { CheckerNote } from '@/modules/platform-administration/checker/components/checker-note';
-import { MemberApproveButton } from '@/modules/platform-administration/checker/components/checker-row-actions';
+import {
+  MemberApproveButton,
+  RowNote,
+} from '@/modules/platform-administration/checker/components/checker-row-actions';
 import { parseInstitutionId } from '@/modules/platform-administration/tenants/institution-id';
 import { getTenant } from '@/modules/platform-administration/tenants/tenant-service';
 import { INSTITUTION_USERS_DESCRIPTION } from '@/modules/platform-administration/users/account-rules';
@@ -131,11 +134,11 @@ export default async function UsersTab({ params, searchParams }: UsersTabProps) 
   }
 
   const total = users.value.page.totalItems;
-  // Each row's Approve; the column shows only when a row has one.
+  // Each row's Approve, or who gives it; the column shows only when a row has one.
   const approvals = new Map(
     (checking && opening !== 'closed' ? users.value.items : []).flatMap((user) => {
       const approval = memberApproval(user, callerId);
-      return approval ? [[user.id, approval] as const] : [];
+      return approval.open || approval.note !== null ? [[user.id, approval] as const] : [];
     }),
   );
 
@@ -171,13 +174,13 @@ export default async function UsersTab({ params, searchParams }: UsersTabProps) 
                   approvals.size > 0
                     ? (user) => {
                         const approval = approvals.get(user.id);
+                        if (approval?.note) return <RowNote text={approval.note} />;
                         return (
                           approval && (
                             <MemberApproveButton
                               tenantId={tenantId}
                               membershipId={user.membershipId}
                               name={user.displayName}
-                              blocked={approval.blocked}
                               contextOrganisationId={resolved?.context.organization.id}
                             />
                           )

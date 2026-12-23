@@ -63,7 +63,7 @@ const wide = (permissions: readonly string[]) => ({ permissions, tenantPermissio
 describe('onboardingState', () => {
   it.each([
     // The spec §10.5 table.
-    ['PENDING_APPROVAL', 'DRAFT', 'AWAITING_APPROVAL', 'Awaiting approval', 'warning'],
+    ['PENDING_APPROVAL', 'DRAFT', 'AWAITING_APPROVAL', 'Pending approval', 'warning'],
     [
       'PENDING_APPROVAL',
       'PROVISIONING_IDP',
@@ -76,7 +76,7 @@ describe('onboardingState', () => {
     ['SUSPENDED', 'ACTIVE', 'SUSPENDED', 'Suspended', 'error'],
     ['REVOKED', 'DRAFT', 'REVOKED', 'Revoked', 'error'],
     // Beyond the table: an existing global account awaiting approval, and blocked accounts.
-    ['PENDING_APPROVAL', 'ACTIVE', 'AWAITING_APPROVAL', 'Awaiting approval', 'warning'],
+    ['PENDING_APPROVAL', 'ACTIVE', 'AWAITING_APPROVAL', 'Pending approval', 'warning'],
     ['ACTIVE', 'SUSPENDED', 'ACCOUNT_BLOCKED', 'Account suspended', 'error'],
     ['ACTIVE', 'DEACTIVATED', 'ACCOUNT_BLOCKED', 'Account deactivated', 'error'],
     ['ACTIVE', 'DRAFT', 'ACCOUNT_NOT_READY', 'Account not ready', 'warning'],
@@ -116,7 +116,7 @@ describe('onboardingState', () => {
   });
 
   // Every pair written out literally from the plan's Ruling 4 (the spec's six rows, "Account
-  // <status>" for a blocked account, "Awaiting approval" for any other pending account, "Account not
+  // <status>" for a blocked account, "Pending approval" for any other pending account, "Account not
   // ready" for an active membership whose account is neither INVITED nor ACTIVE), never derived
   // from the rule under test. Typed as a full record, so a new status fails the typecheck here.
   const EXPECTED_KEY: Record<MembershipStatus, Record<UserStatus, OnboardingKey>> = {
@@ -182,8 +182,8 @@ describe('onboardingState', () => {
   );
 
   it.each([
-    ['PENDING_APPROVAL', 'PENDING_APPROVAL', 'AWAITING_APPROVAL', 'Awaiting approval', 'warning'],
-    ['PENDING_APPROVAL', 'INVITED', 'AWAITING_APPROVAL', 'Awaiting approval', 'warning'],
+    ['PENDING_APPROVAL', 'PENDING_APPROVAL', 'AWAITING_APPROVAL', 'Pending approval', 'warning'],
+    ['PENDING_APPROVAL', 'INVITED', 'AWAITING_APPROVAL', 'Pending approval', 'warning'],
     ['ACTIVE', 'PENDING_APPROVAL', 'ACCOUNT_NOT_READY', 'Account not ready', 'warning'],
     ['ACTIVE', 'PROVISIONING_IDP', 'ACCOUNT_NOT_READY', 'Account not ready', 'warning'],
   ] as const)('%s + %s → %s (label and tone)', (membership, user, key, label, tone) => {
@@ -198,7 +198,7 @@ describe('onboardingState with the invitation (BG-11)', () => {
     ['IN_PROGRESS', 'IDENTITY_IN_PROGRESS', 'Identity in progress', 'warning'],
     ['FAILED', 'IDENTITY_FAILED', 'Identity failed', 'error'],
     // No approval of this life queued it yet (a re-invite, ADR 0037): it waits for one.
-    ['AWAITING_APPROVAL', 'AWAITING_APPROVAL', 'Awaiting approval', 'warning'],
+    ['AWAITING_APPROVAL', 'AWAITING_APPROVAL', 'Pending approval', 'warning'],
     // A dispatch that just succeeded, before the account moved on: still in progress.
     ['COMPLETED', 'IDENTITY_IN_PROGRESS', 'Identity in progress', 'warning'],
     ['NOT_REQUIRED', 'IDENTITY_IN_PROGRESS', 'Identity in progress', 'warning'],
@@ -681,7 +681,7 @@ describe('invitationFacts (BG-11)', () => {
   it.each([
     ['COMPLETED', 'Completed'],
     ['NOT_REQUIRED', 'Not required'],
-    ['AWAITING_APPROVAL', 'Awaiting approval'],
+    ['AWAITING_APPROVAL', 'Pending approval'],
   ] as const)('gives a %s invitation no attempts, however many it counts', (status, value) => {
     expect(
       invitationFacts(
@@ -698,7 +698,7 @@ describe('invitationFacts (BG-11)', () => {
         { status: 'AWAITING_APPROVAL', attempts: 0, lastErrorCode: null, updatedAt: null },
         ZONE,
       ),
-    ).toEqual([{ label: LABEL, value: 'Awaiting approval' }]);
+    ).toEqual([{ label: LABEL, value: 'Pending approval' }]);
     expect(
       invitationFacts(
         { status: 'NOT_REQUIRED', attempts: 0, lastErrorCode: null, updatedAt: null },

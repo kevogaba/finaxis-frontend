@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '@/lib/format';
 import { formatAmount, trimToMinorUnit } from '@/lib/accounting/money';
 import type { UserListQuery } from '../users/user-query';
 import type { AuthorityOperationClass, AuthoritySubjectType } from './authority-limit-contract';
@@ -23,7 +24,7 @@ export function formatLimitAmount(amount: string, currencyCode: string): string 
 
 /** An open-ended window reads as Open; a closed one as its last day. */
 export function endLabel(effectiveTo: string | null): string {
-  return effectiveTo ?? 'Open';
+  return effectiveTo === null ? 'Open' : formatBusinessDate(effectiveTo, 'short');
 }
 
 /** A subject's name when it could be read, else its id: the wire carries ids only. */

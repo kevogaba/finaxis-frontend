@@ -1,23 +1,22 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import { focusRecordTitle } from '@/components/data-display/focus-record-title';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { FormAction } from '@/lib/api/action-result';
 import { deactivateAccount, reactivateAccount, suspendAccount } from '../account-actions';
 import type { AccountAction } from '../account-rules';
+import { EditProfileDialog } from './edit-profile-dialog';
 
 interface ActionCopy {
   label: string;
   title: string;
   description: string;
   reason: 'optional' | 'required';
-  /** Irreversible: an error-toned trigger and an alertdialog. */
+  /** Irreversible: an alertdialog. */
   destructive: boolean;
   success: string;
   action: FormAction;
@@ -64,139 +63,64 @@ function copyFor(id: AccountAction, name: string): ActionCopy {
 
 interface AccountLifecycleActionsProps {
   userId: string;
+  /** For the dialog titles. */
   userName: string;
-  /** Typed back to confirm Deactivate; the Server Action compares it with what the form sends. */
+  /** Typed back to confirm a deactivate. */
   username: string;
+  /** The actions open to the caller now (`accountActions`). */
   actions: readonly AccountAction[];
-  /** The offered actions that are contextually blocked, each with the caption that says why. */
-  blocked: Partial<Record<AccountAction, string>>;
-  /** Why the hero has no action the holder's codes suggest (Ruling 5). */
-  note: string | null;
+  /** The profile as the page read it, when the caller may edit it (`canEditProfile`). */
+  profile?: { displayName: string; phone: string | null };
+  /** Links to related pages: always in the menu. */
+  links?: readonly HeaderAction[];
   /** I2: the organisation the page rendered for; forwarded to each dialog as a hidden field. */
   contextOrganisationId?: string;
 }
 
-/** The record hero's global account lifecycle (spec §11.2, §11.3): availability comes from
- * `availableAccountActions`, the blocked ones from `blockedAccountActions`. */
+/** An account's header actions (docs/ui-patterns.md): the global lifecycle and Edit profile. */
 export function AccountLifecycleActions({
   userId,
   userName,
   username,
   actions,
-  blocked,
-  note,
+  profile,
+  links = [],
   contextOrganisationId,
 }: AccountLifecycleActionsProps) {
   const notify = useToast();
-  const [open, setOpen] = useState<AccountAction | null>(null);
-  const buttonRefs = useRef(new Map<string, HTMLButtonElement | null>());
-  // 08's I3: a successful transition swaps the whole action set (`refresh()`), unmounting the
-  // trigger that had focus. `succeededRef` holds which action just succeeded, set only by a real
-  // success below, so the effect runs the recovery once per transition. It keys on the set's
-  // contents (`actionKey`), not the array: the server hands back a new array on every render.
-  const succeededRef = useRef<string | null>(null);
-  const actionKey = actions.join(',');
+  const [open, setOpen] = useState<AccountAction | 'edit' | null>(null);
 
-  useEffect(() => {
-    const succeeded = succeededRef.current;
-    if (succeeded === null) return;
-    succeededRef.current = null;
-
-    // A blocked action is disabled and can't take focus (`focus()` on it is a no-op), so
-    // "enabled" is read off the live DOM node, not re-derived from `blocked` here.
-    const focusable = (id: string): HTMLButtonElement | null => {
-      const node = buttonRefs.current.get(id);
-      return node && node.isConnected && !node.disabled ? node : null;
-    };
-    const current = actionKey === '' ? [] : actionKey.split(',');
-    let target = current.includes(succeeded) ? focusable(succeeded) : null;
-    for (const id of current) {
-      if (target) break;
-      target = focusable(id);
-    }
-    if (target) {
-      target.focus();
-    } else {
-      focusRecordTitle();
-    }
-  }, [actionKey]);
-
-  // A success that leaves neither an action nor a note unmounts this component (AccountRecord drops
-  // it), so the same fallback runs from the cleanup instead. After Deactivate the note keeps it
-  // mounted, and the effect above moves focus to the title. Aliasing the ref object reads its live
-  // value at unmount time, which react-hooks/exhaustive-deps allows.
-  useEffect(() => {
-    const successRef = succeededRef;
-    return () => {
-      if (successRef.current !== null) focusRecordTitle();
-    };
-  }, []);
-
-  // One caption per distinct reason, then the note: visible text, not a tooltip, because a
-  // disabled button can't take focus to reveal one.
-  const captions = [
-    ...new Set([...actions.flatMap((id) => blocked[id] ?? []), ...(note ? [note] : [])]),
-  ];
-  const captionId = (text: string) => `account-action-blocked-${captions.indexOf(text)}`;
+  const item = (id: AccountAction | 'edit', label: string) => ({
+    id,
+    label,
+    danger: id === 'suspend' || id === 'deactivate',
+    onSelect: () => {
+      setOpen(id);
+    },
+  });
+  const steps = actions.map((id) => item(id, copyFor(id, userName).label));
 
   return (
     <>
-      <Box
-        // The nested flex context RecordHero's own actions box needs (08's V6): an explicit
-        // flex-end so a full-width caption doesn't leave the buttons at the left edge, and the
-        // hero's mobile rule (`'& > *': flexGrow`, ≤ md) re-applied to this box's children. The cap
-        // (from md, where the hero is a row) makes a long caption wrap here: uncapped, its one-line
-        // width sized this box and squeezed the title column, so the name wrapped and the email
-        // broke mid-word.
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: 2,
-          maxWidth: { md: 320 },
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        {actions.map((id, index) => {
-          const reason = blocked[id];
-          return (
-            <Button
-              key={id}
-              ref={(node) => {
-                buttonRefs.current.set(id, node);
-              }}
-              variant={index === 0 ? 'contained' : 'outlined'}
-              color={copyFor(id, userName).destructive ? 'error' : 'primary'}
-              disabled={reason !== undefined}
-              // The hero's row lets this box shrink to its min-content, one word of a label, so an
-              // unpinned label wrapped onto two lines (gate finding I1), as ReasonDialog's buttons don't.
-              sx={{ whiteSpace: 'nowrap' }}
-              aria-describedby={reason === undefined ? undefined : captionId(reason)}
-              onClick={() => {
-                setOpen(id);
-              }}
-            >
-              {copyFor(id, userName).label}
-            </Button>
-          );
-        })}
-        {captions.map((text, index) => (
-          <Typography
-            key={text}
-            variant="caption"
-            id={`account-action-blocked-${index}`}
-            sx={{
-              color: 'text.secondary',
-              flexBasis: '100%',
-              textAlign: 'right',
-              textWrap: 'pretty',
-            }}
-          >
-            {text}
-          </Typography>
-        ))}
-      </Box>
+      <HeaderActions
+        subject={userName}
+        primary={steps.find((step) => step.id === 'reactivate')}
+        secondary={profile && item('edit', 'Edit profile')}
+        more={[...links, ...steps.filter((step) => step.danger)]}
+      />
+      {profile && (
+        <EditProfileDialog
+          open={open === 'edit'}
+          userId={userId}
+          userName={userName}
+          displayName={profile.displayName}
+          phone={profile.phone}
+          contextOrganisationId={contextOrganisationId}
+          onClose={() => {
+            setOpen(null);
+          }}
+        />
+      )}
       {actions.map((id) => {
         const copy = copyFor(id, userName);
         return (
@@ -214,7 +138,6 @@ export function AccountLifecycleActions({
               setOpen(null);
             }}
             onSuccess={() => {
-              succeededRef.current = id;
               setOpen(null);
               notify(copy.success);
             }}

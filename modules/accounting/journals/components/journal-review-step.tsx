@@ -30,7 +30,7 @@ interface JournalReviewStepProps {
 
 const dateOrNotSet = (iso: string): ReactNode => {
   const wire = isoToBusinessDate(iso);
-  return wire === null ? NOT_SET : formatBusinessDate(wire, 'long');
+  return wire === null ? NOT_SET : formatBusinessDate(wire, 'short');
 };
 
 /** The review step: the header and the lines as they will be saved, each with a way back (R11). */

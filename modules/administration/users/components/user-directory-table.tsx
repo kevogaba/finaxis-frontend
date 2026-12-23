@@ -29,7 +29,7 @@ interface UserDirectoryTableProps {
   /** Where a user's record lives: 10's own by default; layer 17 passes the platform's. */
   basePath?: string;
   /** BG-28: the `invitation` of rows that await an identity, by user id (`readRowInvitations`), so
-   * a re-invited member reads Awaiting approval. A row without one keeps its status-only label. */
+   * a re-invited member reads Pending approval. A row without one keeps its status-only label. */
   invitations?: Readonly<Record<string, InvitationStatus>>;
   /** A last "Actions" column, a row's own controls (the platform checker's Approve, BG-02). Server
    * Component: this function prop never crosses to the client — keep it that way. */

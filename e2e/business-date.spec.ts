@@ -34,7 +34,7 @@ test.describe('business date', () => {
 
     // Positive control for the read-only gating test below: the rail link is scoped to the
     // Administration nav landmark, since an unscoped match would also hit the app-bar chip (its
-    // accessible name is "Mon, 7 Sep 2026 · Business date · Open", a substring match on "Business
+    // accessible name is "7 Sep 2026 · Business date · Open", a substring match on "Business
     // date").
     await expect(
       page
@@ -46,9 +46,7 @@ test.describe('business date', () => {
     await expect(hero(page).getByText('Open', { exact: true })).toBeVisible();
     await expect(historyRows(page)).toHaveCount(5); // header + 4
     await expect(
-      page
-        .getByRole('banner')
-        .getByRole('link', { name: 'Mon, 7 Sep 2026 · Business date · Open' }),
+      page.getByRole('banner').getByRole('link', { name: '7 Sep 2026 · Business date · Open' }),
     ).toBeVisible();
   });
 
@@ -67,7 +65,7 @@ test.describe('business date', () => {
 
       const chip = page
         .getByRole('banner')
-        .getByRole('link', { name: 'Mon, 7 Sep 2026 · Business date · Open' });
+        .getByRole('link', { name: '7 Sep 2026 · Business date · Open' });
       await expect(chip).toBeVisible();
       const status = chip.getByText('Open', { exact: true });
       await expect(status).toBeVisible();
@@ -210,9 +208,7 @@ test.describe('business date', () => {
     await expect(dialog).toBeHidden();
 
     await expect(hero(page).getByText('Tuesday, 8 September 2026')).toBeVisible();
-    await expect(
-      page.getByRole('banner').getByRole('link', { name: /Tue, 8 Sep 2026/ }),
-    ).toBeVisible();
+    await expect(page.getByRole('banner').getByRole('link', { name: /8 Sep 2026/ })).toBeVisible();
   });
 
   test('retries a busy lock with the same request and records one change', async ({
@@ -335,7 +331,7 @@ test.describe('business date', () => {
     // own icon lost SSR. The needle is MUI's chip-icon slot class: a production build carries no
     // `data-testid` on MUI icons (MUI adds those in development only).
     const pageHtml = await (await page.request.get('/admin/business-date')).text();
-    const chipName = pageHtml.indexOf('aria-label="Mon, 7 Sep 2026 · Business date · Open"');
+    const chipName = pageHtml.indexOf('aria-label="7 Sep 2026 · Business date · Open"');
     expect(chipName).toBeGreaterThan(-1);
     const chipHtml = pageHtml.slice(
       pageHtml.lastIndexOf('<a', chipName),
@@ -345,7 +341,7 @@ test.describe('business date', () => {
 
     const chip = page
       .getByRole('banner')
-      .getByRole('link', { name: 'Mon, 7 Sep 2026 · Business date · Open' });
+      .getByRole('link', { name: '7 Sep 2026 · Business date · Open' });
     await expect(chip).toBeVisible();
     // The production signal of a mismatch: the hydrated chip no longer says what the server sent,
     // because React replaced the server's markup with its own client render. The server's text is

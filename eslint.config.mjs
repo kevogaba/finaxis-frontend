@@ -19,13 +19,8 @@ const DOTTED_COLOR = {
     'MUI v9 drops a dotted palette path in the color prop of Typography, Box, Stack, Grid and DialogContentText: use sx={{ color: ... }} (TruncatedText: color="textSecondary" or "textPrimary").',
 };
 
-// The areas that follow docs/ui-patterns.md.
-const UI_PATTERN_FILES = [
-  'app/(authenticated)/accounting/**/*.tsx',
-  'app/(authenticated)/admin/**/*.tsx',
-  'modules/accounting/**/*.tsx',
-  'modules/administration/**/*.tsx',
-];
+// Every signed-in page and module follows docs/ui-patterns.md.
+const UI_PATTERN_FILES = ['app/(authenticated)/**/*.tsx', 'modules/**/*.tsx'];
 
 const HEADER_ACTIONS = ['Button', 'IconButton'].map((name) => ({
   selector: `JSXOpeningElement[name.name=/^(RecordHero|PageHeader)$/] > JSXAttribute[name.name='actions'] JSXOpeningElement[name.name='${name}']`,

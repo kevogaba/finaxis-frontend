@@ -88,7 +88,7 @@ describe('configuration change rows', () => {
       links,
     );
     expect(row).toMatchObject({
-      date: '07 Sep 2026',
+      date: '7 Sep 2026',
       time: '10:59',
       actorLabel: 'Jane Wanjiru',
       actorFilterHref: `/admin/configuration-changes?actorId=${JANE}`,

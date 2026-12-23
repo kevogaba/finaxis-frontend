@@ -38,7 +38,7 @@ const westlandsHome: UserBranchAssignmentRow = {
   assignmentId: HOME_ASSIGNMENT,
   branchName: 'Westlands Branch',
   assignmentType: 'HOME',
-  assignedAt: '02 Nov 2026 · 10:30',
+  assignedAt: '2 Nov 2026 · 10:30',
   revocable: true,
 };
 const headOfficeOperate: UserBranchAssignmentRow = {
@@ -108,7 +108,7 @@ describe('UserBranchAssignmentsTable', () => {
     expect(westlandsBranch).toHaveTextContent(/^Westlands Branch$/);
     // The type is worded, never the raw HOME.
     expect(westlandsType).toHaveTextContent(/^Home$/);
-    expect(westlandsAssigned).toHaveTextContent(/^02 Nov 2026 · 10:30$/);
+    expect(westlandsAssigned).toHaveTextContent(/^2 Nov 2026 · 10:30$/);
     const [headOfficeBranch, headOfficeType, headOfficeAssigned] = within(
       rowOf('Head Office'),
     ).getAllByRole('cell');

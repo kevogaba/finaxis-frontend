@@ -72,11 +72,11 @@ describe('RecentActivitySection', () => {
       'listitem',
     );
     expect(rows.map((row) => row.textContent)).toEqual([
-      'Invited userBackend Jane Manager · 07 Sep 2026 · 10:59',
-      'Started close of businessSystem · 07 Sep 2026 · 10:59',
+      'Invited userBackend Jane Manager · 7 Sep 2026 · 10:59',
+      'Started close of businessSystem · 7 Sep 2026 · 10:59',
     ]);
     expect(
-      within(card()).getByRole('link', { name: 'View event: Invited user, 07 Sep 2026 10:59' }),
+      within(card()).getByRole('link', { name: 'View event: Invited user, 7 Sep 2026 10:59' }),
     ).toHaveAttribute('href', '/admin/audit?event=14f10000-0000-4000-8000-0000000000a1');
     expect(within(card()).getByRole('link', { name: 'View all activity' })).toHaveAttribute(
       'href',
@@ -90,7 +90,7 @@ describe('RecentActivitySection', () => {
 
     expect(reads.resolveUserNames).not.toHaveBeenCalled();
     expect(within(card()).getByRole('listitem')).toHaveTextContent(
-      'Invited user14d10000 · 07 Sep 2026 · 10:59',
+      'Invited user14d10000 · 7 Sep 2026 · 10:59',
     );
   });
 
@@ -101,7 +101,7 @@ describe('RecentActivitySection', () => {
     expect(reads.getOrganisationTimeZone).not.toHaveBeenCalled();
     expect(card()).toHaveTextContent('The latest events. Times in UTC.');
     expect(within(card()).getByRole('listitem')).toHaveTextContent(
-      'Invited userBackend Jane Manager · 07 Sep 2026 · 07:59',
+      'Invited userBackend Jane Manager · 7 Sep 2026 · 07:59',
     );
   });
 

@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
@@ -11,6 +10,7 @@ import { withViews } from '@/auth/permission-views';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -18,7 +18,6 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
@@ -72,11 +71,12 @@ export default async function MarketHolidaysPage({ searchParams }: MarketHoliday
     );
   }
 
-  const addButton = canAllTenantWide(holder, withViews(['market_holiday.manage'])) ? (
-    <Button component={NextLink} href={`${PATH}/new`} variant="contained">
-      Add holiday
-    </Button>
-  ) : null;
+  const actions = canAllTenantWide(holder, withViews(['market_holiday.manage'])) ? (
+    <HeaderActions
+      subject="Market holidays"
+      primary={{ id: 'add', label: 'Add holiday', href: `${PATH}/new` }}
+    />
+  ) : undefined;
 
   const query = parseMarketHolidayQuery(params);
   const window = holidayWindowProblem(query.from, query.to);
@@ -84,7 +84,7 @@ export default async function MarketHolidaysPage({ searchParams }: MarketHoliday
   if (holidays && !holidays.ok) {
     return (
       <>
-        {header(addButton)}
+        {header(actions)}
         <Paper>
           {holidays.problem.code === 'forbidden' ? (
             <ForbiddenState />
@@ -127,7 +127,7 @@ export default async function MarketHolidaysPage({ searchParams }: MarketHoliday
 
   return (
     <>
-      {header(addButton)}
+      {header(actions)}
       <ListNavigationProvider>
         <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
           <ListToolbar

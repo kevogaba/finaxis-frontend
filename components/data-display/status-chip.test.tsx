@@ -6,6 +6,8 @@ import { humanizeEnum, StatusChip, statusTone } from './status-chip';
 describe('status chip', () => {
   it('humanizes backend enums', () => {
     expect(humanizeEnum('PENDING_APPROVAL')).toBe('Pending approval');
+    expect(humanizeEnum('PENDING')).toBe('Pending approval');
+    expect(humanizeEnum('AWAITING_APPROVAL')).toBe('Pending approval');
     expect(humanizeEnum('ACTIVE')).toBe('Active');
     expect(humanizeEnum('PROVISIONING_IDP')).toBe('Provisioning idp');
   });

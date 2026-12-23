@@ -1,0 +1,33 @@
+import { describe, expect, it, vi } from 'vitest';
+import { screen } from '@testing-library/react';
+import { renderWithProviders } from '@/test/test-utils';
+import { AppLoading } from './app-loading';
+
+const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
+vi.mock('next/navigation', () => ({ usePathname: () => usePathname() as string }));
+
+describe('AppLoading', () => {
+  it.each([
+    ['/platform-admin', 'overview'],
+    ['/admin/users', 'list'],
+    ['/accounting/journals/17', 'record'],
+    ['/platform-admin/tenants/new', 'form'],
+    ['/profile/roles', 'record'],
+  ])('shows the shape of the signed-in page at %s: %s', (pathname, shape) => {
+    usePathname.mockReturnValue(pathname);
+    renderWithProviders(<AppLoading />);
+
+    expect(screen.getByRole('status', { name: 'Loading page' })).toHaveAttribute(
+      'data-skeleton',
+      shape,
+    );
+  });
+
+  it.each(['/', '/login', '/select-context'])('shows a spinner with no shell at %s', (pathname) => {
+    usePathname.mockReturnValue(pathname);
+    renderWithProviders(<AppLoading />);
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.queryByRole('status', { name: 'Loading page' })).toBeNull();
+  });
+});

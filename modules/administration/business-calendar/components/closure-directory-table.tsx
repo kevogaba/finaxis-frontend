@@ -5,6 +5,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import { formatBusinessDate } from '@/lib/format';
 import NextLink from '@/components/navigation/next-link';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -50,7 +51,7 @@ export function ClosureDirectoryTable({ rows }: { rows: readonly ClosureRow[] })
                   variant="body2"
                   sx={{ fontWeight: 700 }}
                 >
-                  {closure.closureDate}
+                  {formatBusinessDate(closure.closureDate, 'short')}
                   <LinkPendingIndicator />
                 </Link>
               </TableCell>

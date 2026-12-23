@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -15,6 +14,8 @@ import {
   ListBusyRegion,
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
+import { PageStack } from '@/components/data-display/page-stack';
+import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import { serverEnv } from '@/config/env.server';
@@ -22,7 +23,6 @@ import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { toQueryString, toSearchParams } from '@/lib/api/query-string';
 import { NameCell } from '@/modules/profile/components/name-cell';
-import { ProfileSection } from '@/modules/profile/components/profile-section';
 import { SwitchContextButton } from '@/modules/profile/components/switch-context-button';
 import { listMyOrganisations, requireProfile } from '@/modules/profile/profile-service';
 
@@ -57,8 +57,8 @@ export default async function ProfileContextsPage({ searchParams }: ProfileConte
   const branchesTitle = 'Branches';
 
   return (
-    <Stack spacing={4}>
-      <ProfileSection
+    <PageStack>
+      <SectionCard
         title="Organisations"
         description="Where you hold an active membership. Switching re-checks your access and never grants more."
         actions={
@@ -109,9 +109,9 @@ export default async function ProfileContextsPage({ searchParams }: ProfileConte
         ) : (
           <ErrorState problem={organisations.problem} />
         )}
-      </ProfileSection>
+      </SectionCard>
 
-      <ProfileSection
+      <SectionCard
         title={branchesTitle}
         description={`You're working at ${branchLabel} in ${user.organization.name}. Use Switch context above to change branch; only active branches can be chosen.`}
       >
@@ -147,7 +147,7 @@ export default async function ProfileContextsPage({ searchParams }: ProfileConte
             </Table>
           </TableContainer>
         )}
-      </ProfileSection>
-    </Stack>
+      </SectionCard>
+    </PageStack>
   );
 }

@@ -5,7 +5,6 @@ import { BackendApiError } from '@/auth/backend-api';
 import type { SelectedContextProfile } from '@/auth/context-service';
 import {
   accountScopeNote,
-  ACCOUNT_DEACTIVATED_NOTE,
   OWN_ACCOUNT,
 } from '@/modules/platform-administration/users/account-rules';
 import { renderWithProviders } from '@/test/test-utils';
@@ -124,6 +123,14 @@ async function show(tenantId = T, userId = ESI) {
 }
 
 const button = (name: string) => screen.queryByRole('button', { name });
+/** The header menu's items; none without a menu. Leaves the menu open. */
+async function menuItems(): Promise<(string | null)[]> {
+  const more = screen.queryByRole('button', { name: 'More actions for Esi Mensah' });
+  if (!more) return [];
+  await userEvent.setup().click(more);
+  return screen.getAllByRole('menuitem').map((item) => item.textContent);
+}
+
 const FALLBACK_EYEBROW = 'Platform administration · Institution user';
 
 beforeEach(() => {
@@ -236,34 +243,31 @@ describe('InstitutionUserPage: the institution read is only a label', () => {
     expect(screen.queryByText(/Acme/)).toBeNull();
     expect(screen.queryByText(/null|undefined/)).toBeNull();
     // The record and its actions still show: a failed label never blocks the account's lifecycle.
-    expect(button('Suspend account')).toBeEnabled();
+    expect(await menuItems()).toContain('Suspend account');
   });
 });
 
 describe('InstitutionUserPage: your own account', () => {
-  it("disables Suspend and Deactivate on your own record, comparing the profile's id with the read's", async () => {
+  it("offers no Suspend or Deactivate on your own record, comparing the profile's id with the read's", async () => {
     // The profile's id in upper case, the read's in lower: one case on both sides (Ruling 6).
     setup({ signedInAs: ESI.toUpperCase() });
 
     await show();
 
-    for (const name of ['Suspend account', 'Deactivate account']) {
-      expect(button(name)).toBeDisabled();
-      expect(button(name)).toHaveAccessibleDescription(OWN_ACCOUNT);
-    }
     expect(screen.getAllByText(OWN_ACCOUNT)).toHaveLength(1);
+    expect(button('Suspend account')).toBeNull();
+    expect(await menuItems()).toEqual([]);
   });
 
-  it("leaves them enabled on someone else's record, though the URL names this person (the control)", async () => {
+  it("offers them on someone else's record, though the URL names this person (the control)", async () => {
     // The URL's id is Esi's and so is the read's; only the profile's id decides, so a page that
-    // compared the URL's id with the read's would disable these.
+    // compared the URL's id with the read's would hide these.
     setup({ signedInAs: ME });
 
     await show(T, ESI);
 
-    expect(button('Suspend account')).toBeEnabled();
-    expect(button('Deactivate account')).toBeEnabled();
     expect(screen.queryByText(OWN_ACCOUNT)).toBeNull();
+    expect(await menuItems()).toEqual(['View account', 'Suspend account', 'Deactivate account']);
   });
 });
 
@@ -273,17 +277,16 @@ describe('InstitutionUserPage: what the holder can do', () => {
 
     await show();
 
-    expect(button('Suspend account')).toBeEnabled();
-    expect(button('Deactivate account')).toBeNull();
+    expect(await menuItems()).toEqual(['View account', 'Suspend account']);
   });
 
-  it('says why there is no action on a deactivated account for a holder of an account code', async () => {
+  it('offers no account action on a deactivated account', async () => {
     setup({ userStatus: 'DEACTIVATED' });
 
     await show();
 
-    expect(screen.getByText(ACCOUNT_DEACTIVATED_NOTE)).toBeVisible();
-    expect(screen.queryByRole('button', { name: /account$/ })).toBeNull();
+    expect(screen.getAllByText('Account deactivated')[0]).toBeVisible();
+    expect(screen.queryByRole('button', { name: /account$|^More actions/ })).toBeNull();
   });
 
   it('shows neither actions nor a note to a holder of no account code', async () => {
@@ -294,7 +297,7 @@ describe('InstitutionUserPage: what the holder can do', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Esi Mensah' })).toBeInTheDocument();
     expect(button('Suspend account')).toBeNull();
     expect(button('Deactivate account')).toBeNull();
-    expect(screen.queryByText(ACCOUNT_DEACTIVATED_NOTE)).toBeNull();
+    expect(screen.queryByText(OWN_ACCOUNT)).toBeNull();
   });
 
   it('shows the record with no actions when the context did not resolve', async () => {
@@ -312,7 +315,8 @@ describe('InstitutionUserPage: what the holder can do', () => {
     setup();
     await show();
 
-    await user.click(screen.getByRole('button', { name: 'Suspend account' }));
+    await menuItems();
+    await user.click(screen.getByRole('menuitem', { name: 'Suspend account' }));
 
     const dialog = await screen.findByRole('dialog', { name: "Suspend Esi Mensah's account?" });
     const hidden = (name: string) =>
@@ -354,7 +358,8 @@ describe('InstitutionUserPage: a holder of user.view without tenant.view', () =>
 
     await show();
 
-    expect(screen.getByRole('link', { name: 'View account' })).toHaveAttribute(
+    await menuItems();
+    expect(screen.getByRole('menuitem', { name: 'View account' })).toHaveAttribute(
       'href',
       `/platform-admin/users/${ESI}`,
     );

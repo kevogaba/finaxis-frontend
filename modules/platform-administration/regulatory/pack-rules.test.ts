@@ -13,7 +13,7 @@ describe('PACK_VERSION_STATUS_LABELS', () => {
       'SUPERSEDED',
     ]);
     expect(PACK_VERSION_STATUS_LABELS.CANCELLED).toBe('Withdrawn');
-    expect(PACK_VERSION_STATUS_LABELS.PENDING_APPROVAL).toBe('Awaiting approval');
+    expect(PACK_VERSION_STATUS_LABELS.PENDING_APPROVAL).toBe('Pending approval');
   });
 });
 

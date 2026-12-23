@@ -46,11 +46,13 @@ test.describe('platform checker: members (BG-02)', () => {
       ),
     ).toBeVisible();
     // Jane invited Halima: the platform checker is never the maker.
-    const halima = page.getByRole('button', { name: 'Approve Halima Said', exact: true });
-    await expect(halima).toBeDisabled();
-    await expect(halima).toHaveAccessibleDescription(
-      'You invited this user, so another administrator must approve them.',
-    );
+    await expect(
+      page
+        .getByRole('table', { name: 'Users' })
+        .getByRole('row', { name: /Halima Said/ })
+        .getByText('You invited this user, so another administrator must approve them.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve Halima Said' })).toHaveCount(0);
 
     const dialog = await open(page, 'Approve Otieno Ouma', 'Approve Otieno Ouma?');
     await expect(dialog).toContainText(
@@ -116,11 +118,15 @@ test.describe('platform checker: branches (BG-02)', () => {
       ),
     ).toBeVisible();
     // Jane submitted Eldoret: she may withdraw it, never activate it.
-    const eldoret = page.getByRole('button', { name: 'Activate Eldoret Branch', exact: true });
-    await expect(eldoret).toBeDisabled();
-    await expect(eldoret).toHaveAccessibleDescription(
-      'You created or submitted this branch, so another administrator must activate it.',
-    );
+    await expect(
+      page
+        .getByRole('table', { name: 'Branches' })
+        .getByRole('row', { name: /Eldoret Branch/ })
+        .getByText(
+          'You created or submitted this branch, so another administrator must activate it.',
+        ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Activate Eldoret Branch' })).toHaveCount(0);
 
     const dialog = await open(page, 'Activate Nakuru Branch', 'Activate Nakuru Branch?');
     await dialog.getByRole('button', { name: 'Activate', exact: true }).click();
@@ -150,13 +156,11 @@ test.describe('platform checker: branches (BG-02)', () => {
     );
     await submit.getByRole('button', { name: 'Submit for approval', exact: true }).click();
     await expect(toast(page, 'Submitted for approval')).toBeVisible();
-    // Its submitter now: Withdraw takes focus, and Activate is disabled.
+    // Its submitter now: Withdraw takes focus, and Activate is gone.
     await expect(
       page.getByRole('button', { name: 'Withdraw Kisumu Branch', exact: true }),
     ).toBeFocused();
-    await expect(
-      page.getByRole('button', { name: 'Activate Kisumu Branch', exact: true }),
-    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Activate Kisumu Branch' })).toHaveCount(0);
 
     const send = await open(
       page,

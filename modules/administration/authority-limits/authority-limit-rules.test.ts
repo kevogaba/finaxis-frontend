@@ -37,7 +37,7 @@ describe('authority limit rules', () => {
 
   it('shows an open-ended window as Open and a closed one as its last day', () => {
     expect(endLabel(null)).toBe('Open');
-    expect(endLabel('31-12-2026')).toBe('31-12-2026');
+    expect(endLabel('31-12-2026')).toBe('31 Dec 2026');
   });
 
   it('shows a resolved name, and falls back to the id when the name could not be read', () => {

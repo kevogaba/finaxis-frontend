@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -7,10 +6,11 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import { EmptyState } from '@/components/data-display/empty-state';
+import { PageStack } from '@/components/data-display/page-stack';
+import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { NameCell } from '@/modules/profile/components/name-cell';
 import { PermissionGroups } from '@/modules/profile/components/permission-groups';
-import { ProfileSection } from '@/modules/profile/components/profile-section';
 import { groupPermissions } from '@/modules/profile/profile-rules';
 import { requireProfile } from '@/modules/profile/profile-service';
 
@@ -22,8 +22,8 @@ export default async function ProfileRolesPage() {
   const where = `${user.organization.name} · ${context.branch?.name ?? 'All branches'}`;
 
   return (
-    <Stack spacing={4}>
-      <ProfileSection
+    <PageStack>
+      <SectionCard
         title="Roles"
         description="Every role assigned to you in this organisation, at any scope. A disabled role grants nothing."
       >
@@ -51,9 +51,9 @@ export default async function ProfileRolesPage() {
             </Table>
           </TableContainer>
         )}
-      </ProfileSection>
+      </SectionCard>
 
-      <ProfileSection
+      <SectionCard
         title="Effective permissions"
         description={`What you can do in ${where}. Branch-scoped grants count only while their branch is selected.`}
       >
@@ -62,7 +62,7 @@ export default async function ProfileRolesPage() {
         ) : (
           <PermissionGroups groups={groups} />
         )}
-      </ProfileSection>
-    </Stack>
+      </SectionCard>
+    </PageStack>
   );
 }

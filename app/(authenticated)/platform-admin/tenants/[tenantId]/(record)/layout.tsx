@@ -10,15 +10,15 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
+import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { TenantLifecycleActions } from '@/modules/platform-administration/tenants/components/tenant-lifecycle-actions';
 import { canManagePlatformSettings } from '@/modules/platform-administration/tenants/platform-setting-rules';
 import { isInstitutionId } from '@/modules/platform-administration/tenants/institution-id';
 import {
-  availableTenantActions,
-  blockedTenantActions,
   countryLabel,
+  tenantActions,
 } from '@/modules/platform-administration/tenants/tenant-rules';
 import { getTenant } from '@/modules/platform-administration/tenants/tenant-service';
 
@@ -60,7 +60,7 @@ export default async function TenantRecordLayout({ children, params }: TenantRec
   const record = tenant.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
   const holder = { permissions: resolved?.profile.permissions ?? [] };
-  const actions = availableTenantActions(record.status, holder);
+  const { actions, note } = tenantActions(record, holder, resolved?.profile.user_id ?? null);
   const base = `/platform-admin/tenants/${tenantId}`;
 
   return (
@@ -81,11 +81,11 @@ export default async function TenantRecordLayout({ children, params }: TenantRec
               tenantName={record.displayName}
               tenantCode={record.tenantCode}
               actions={actions}
-              blocked={blockedTenantActions(actions, record, resolved?.profile.user_id ?? null)}
               contextOrganisationId={resolved?.context.organization.id}
             />
           ) : undefined
         }
+        note={note ?? undefined}
       />
       <RecordTabs
         label={`${record.displayName} sections`}
@@ -110,7 +110,7 @@ export default async function TenantRecordLayout({ children, params }: TenantRec
             : []),
         ]}
       />
-      {children}
+      <TabContent>{children}</TabContent>
     </>
   );
 }

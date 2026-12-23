@@ -5,10 +5,11 @@ import Grid from '@mui/material/Grid';
 import { auth } from '@/auth/auth';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList } from '@/components/data-display/description-list';
+import { PAGE_GAP } from '@/components/data-display/page-stack';
+import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { formatInstant } from '@/lib/format';
-import { ProfileSection } from '@/modules/profile/components/profile-section';
 import { requireProfile } from '@/modules/profile/profile-service';
 
 export const metadata: Metadata = { title: 'Profile' };
@@ -25,9 +26,9 @@ export default async function ProfileOverviewPage() {
   const signedIn = formatInstant(new Date(session.session.createdAt).toISOString(), timeZone);
 
   return (
-    <Grid container spacing={4}>
+    <Grid container spacing={PAGE_GAP}>
       <Grid size={{ xs: 12, lg: 6 }}>
-        <ProfileSection title="Identity" description="Your account, from the identity provider.">
+        <SectionCard title="Identity" description="Your account, from the identity provider.">
           <DescriptionList
             columns={1}
             items={[
@@ -37,10 +38,10 @@ export default async function ProfileOverviewPage() {
               { label: 'Signed in', value: `${signedIn.date} · ${signedIn.time} (${timeZone})` },
             ]}
           />
-        </ProfileSection>
+        </SectionCard>
       </Grid>
       <Grid size={{ xs: 12, lg: 6 }}>
-        <ProfileSection title="Active context" description="Where your actions apply right now.">
+        <SectionCard title="Active context" description="Where your actions apply right now.">
           <DescriptionList
             columns={1}
             items={[
@@ -58,7 +59,7 @@ export default async function ProfileOverviewPage() {
               { label: 'Membership', value: <StatusChip value={user.membershipStatus} /> },
             ]}
           />
-        </ProfileSection>
+        </SectionCard>
       </Grid>
     </Grid>
   );

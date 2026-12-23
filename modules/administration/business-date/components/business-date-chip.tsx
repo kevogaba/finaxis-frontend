@@ -7,7 +7,7 @@ import NextLink from '@/components/navigation/next-link';
 import type { StatusTone } from '@/components/data-display/status-chip';
 
 interface BusinessDateChipProps {
-  /** "Mon, 7 Sep 2026 · Business date" — may ellipsize under width pressure. */
+  /** "7 Sep 2026 · Business date" — may ellipsize under width pressure. */
   dateLabel: string;
   /** "Open" / "Closing" / "Closed" — must stay readable; colour alone can't carry it (WCAG 1.4.1). */
   statusLabel: string;

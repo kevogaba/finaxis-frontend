@@ -99,7 +99,7 @@ describe('RecordAuditTab', () => {
       'true',
     );
     expect(
-      screen.getByRole('link', { name: 'View event: Invited user, 07 Sep 2026 10:59' }),
+      screen.getByRole('link', { name: 'View event: Invited user, 7 Sep 2026 10:59' }),
     ).toHaveAttribute('href', `/admin/audit?entityType=USER&entityId=${USER_ID}&event=e1`);
   });
 
@@ -116,7 +116,7 @@ describe('RecordAuditTab', () => {
     );
     expect(listAuditEvents).toHaveBeenLastCalledWith({ page: 1, size: 20, actorId: USER_ID });
     expect(
-      screen.getByRole('link', { name: 'View event: Invited user, 07 Sep 2026 10:59' }),
+      screen.getByRole('link', { name: 'View event: Invited user, 7 Sep 2026 10:59' }),
     ).toHaveAttribute('href', `/admin/audit?actorId=${USER_ID}&event=e1`);
 
     listAuditEvents.mockResolvedValueOnce(pageOf([]));

@@ -22,7 +22,7 @@ describe('AuditEventDrawer', () => {
         closeHref="/admin/configuration-changes"
         detail={{
           title: 'Changed · audit_retention_days',
-          occurred: '07 Sep 2026 · 09:00 (Africa/Nairobi)',
+          occurred: '7 Sep 2026 · 09:00 (Africa/Nairobi)',
           facts: [{ label: 'Column', value: 'audit_retention_days' }],
           before: '2555',
           after: '3650',
@@ -39,7 +39,7 @@ describe('AuditEventDrawer', () => {
         closeHref="/admin/audit"
         detail={{
           title: 'Invited user',
-          occurred: '07 Sep 2026 · 10:28 (Africa/Nairobi)',
+          occurred: '7 Sep 2026 · 10:28 (Africa/Nairobi)',
           facts: [],
           before: null,
           after: null,
@@ -58,7 +58,7 @@ describe('AuditEventDrawer', () => {
         closeHref="/admin/audit?entityType=USER"
         detail={{
           title: 'Invited user',
-          occurred: '07 Sep 2026 · 10:28 (Africa/Nairobi)',
+          occurred: '7 Sep 2026 · 10:28 (Africa/Nairobi)',
           facts: [
             { label: 'Actor', value: 'Grace Nduku' },
             { label: 'Reason', value: 'New teller' },
@@ -74,7 +74,7 @@ describe('AuditEventDrawer', () => {
     expect(screen.getByText('Grace Nduku')).toBeInTheDocument();
     expect(screen.getByText(/"status": "DRAFT"/)).toBeInTheDocument();
     expect(screen.getByText('No previous state recorded.')).toBeInTheDocument();
-    expect(screen.getByText('07 Sep 2026 · 10:28 (Africa/Nairobi)')).toBeInTheDocument();
+    expect(screen.getByText('7 Sep 2026 · 10:28 (Africa/Nairobi)')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
     expect(push).toHaveBeenCalledWith('/admin/audit?entityType=USER', { scroll: false });

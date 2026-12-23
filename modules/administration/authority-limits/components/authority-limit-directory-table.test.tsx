@@ -80,7 +80,7 @@ describe('authority limit directory table', () => {
 
     const second = within(table).getByRole('row', { name: /Reverse journals/ });
     expect(second).toHaveTextContent('50,000.50');
-    expect(second).toHaveTextContent('30-06-2027');
-    expect(second).toHaveTextContent('Pending');
+    expect(second).toHaveTextContent('30 Jun 2027');
+    expect(second).toHaveTextContent('Pending approval');
   });
 });

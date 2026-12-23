@@ -1,5 +1,4 @@
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -11,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -21,16 +21,13 @@ import { isPlatformOrganisation } from '@/config/application-context';
 import { formatInstant } from '@/lib/format';
 import { userStatusLabel } from '@/modules/administration/users/user-rules';
 import {
-  accountActionsNote,
+  accountActions,
   accountChipLabel,
   accountScopeNote,
-  availableAccountActions,
-  blockedAccountActions,
   canEditProfile,
 } from '../account-rules';
 import type { GlobalUserDetail } from '../global-user-contract';
 import { AccountLifecycleActions } from './account-lifecycle-actions';
-import { EditProfileButton } from './edit-profile-button';
 
 // At most 320 px, and at most 60% of the viewport: a long institution name truncates inside its
 // cell instead of widening the page at 375 px.
@@ -53,7 +50,7 @@ function instantLabel(iso: string): string {
 }
 
 /** An account across every institution (BG-10, spec §11.3): the global lifecycle in the hero
- * (Rulings 5–7), the profile with Edit profile (BG-17), and the institutions the account belongs
+ * (Rulings 5–7), Edit profile (BG-17), and the institutions the account belongs
  * to. Its phone and last sign-in read "—" and "Never" when the platform has none. */
 export function GlobalAccountRecord({
   user,
@@ -66,11 +63,10 @@ export function GlobalAccountRecord({
   // An institution's user record also reads the institution (`tenant.view`): without it a row is
   // text, not a link to a page that would refuse (and be audited as a denial).
   const institutionLinks = canTenantWide(holder, 'tenant.view');
-  const actions = availableAccountActions(user.userStatus, holder);
   // The backend's ids on both sides, compared in one case (Ruling 6).
   const self = user.id.toLowerCase() === signedInUserId?.toLowerCase();
-  const blocked = blockedAccountActions(actions, { self });
-  const note = accountActionsNote(user.userStatus, holder);
+  const { actions, note } = accountActions({ status: user.userStatus, self }, holder);
+  const editable = canEditProfile(user.userStatus, holder);
   const items: DescriptionItem[] = [
     { label: 'Display name', value: user.displayName },
     { label: 'Username', value: user.username },
@@ -96,34 +92,23 @@ export function GlobalAccountRecord({
         status={<StatusChip value={user.userStatus} label={accountChipLabel(user.userStatus)} />}
         actions={
           // Undefined, not an empty component: RecordHero renders its actions box whenever truthy.
-          actions.length > 0 || note ? (
+          actions.length > 0 || editable ? (
             <AccountLifecycleActions
               userId={user.id}
               userName={user.displayName}
               username={user.username}
               actions={actions}
-              blocked={blocked}
-              note={note}
+              profile={
+                editable ? { displayName: user.displayName, phone: user.phoneE164 } : undefined
+              }
               contextOrganisationId={contextOrganisationId}
             />
           ) : undefined
         }
+        note={note ?? undefined}
       />
-      <Box sx={{ mt: 4, display: 'grid', gap: 4 }}>
-        <SectionCard
-          title="Account"
-          actions={
-            canEditProfile(user.userStatus, holder) ? (
-              <EditProfileButton
-                userId={user.id}
-                userName={user.displayName}
-                displayName={user.displayName}
-                phone={user.phoneE164}
-                contextOrganisationId={contextOrganisationId}
-              />
-            ) : undefined
-          }
-        >
+      <PageStack>
+        <SectionCard title="Details">
           <Alert severity="info" role="note" sx={{ mx: 4.5, mt: 3.5 }}>
             {accountScopeNote('platform')}
           </Alert>
@@ -207,7 +192,7 @@ export function GlobalAccountRecord({
             </Typography>
           )}
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

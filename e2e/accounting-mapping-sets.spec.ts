@@ -48,7 +48,7 @@ test('the list pages, filters by status and keeps both in the URL', async ({
   await expect(codes(page)).toHaveText(['OLD-2025', 'OLD-2026']);
   await expect(page).toHaveURL(/page=1/);
 
-  await selectMuiOption(page, 'Status', /^Waiting for approval$|^Pending approval$/);
+  await selectMuiOption(page, 'Status', /^Pending approval$/);
   await expect(codes(page)).toHaveText(['KE-LOANS-2', 'KE-SHARES-1']);
   await expect(page).toHaveURL(/status=PENDING_APPROVAL/);
   expect(page.url()).not.toContain('page=1');

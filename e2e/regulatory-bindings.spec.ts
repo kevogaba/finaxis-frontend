@@ -62,7 +62,7 @@ test.describe('regulatory pack bindings (platform #513)', () => {
     await page.getByRole('button', { name: 'Request pack' }).click();
 
     await expect(page).toHaveURL(/\/platform-admin\/tenants\/[^/]+\/regulatory-pack$/);
-    await expect(statusChip(page, 'Awaiting approval')).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
     await expect(mainText(page, 'A request is already awaiting approval.')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Regulatory pack history table' })).toContainText(
       'KE-SASRA-DT',
@@ -86,32 +86,36 @@ test.describe('regulatory pack bindings (platform #513)', () => {
     await expect(statusChip(page, 'Approved')).toBeVisible();
   });
 
-  test('keeps the request button disabled while a request awaits its decision', async ({
+  test('offers no new request while one awaits its decision', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'regulatory-bindings');
     await openPackTab(page, 'Kilimo Bora SACCO');
 
-    const request = page.getByRole('button', { name: 'Request a pack' });
-    await expect(request).toBeDisabled();
     await expect(mainText(page, 'A request is already awaiting approval.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Request a pack' })).toHaveCount(0);
   });
 
-  test("shows a draft institution's pending pack with its decisions disabled, and no request", async ({
+  test("shows a draft institution's pending pack with no decision and no request", async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'regulatory-bindings');
     await openPackTab(page, 'Umoja Teachers SACCO');
 
-    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Reject', exact: true })).toBeDisabled();
     await expect(
-      mainText(page, "Decided with the institution's own approval.").first(),
+      page
+        .getByRole('region', { name: 'Regulatory pack history table' })
+        .getByText("Decided with the institution's own approval."),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Request a pack' })).toHaveCount(0);
+    // By row: the institution's own Approve and Reject are the header's.
+    await expect(
+      page
+        .getByRole('region', { name: 'Regulatory pack history table' })
+        .getByRole('button', { name: /^(Approve|Reject)$/ }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Request a pack' })).toHaveCount(0);
   });
 
   test('rejects a request with a reason, and keeps the reason on the record', async ({

@@ -233,7 +233,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(daniel.getByRole('cell').nth(4)).toHaveText('Provisioning identity');
     await expect(
       rowsOf(page, 'Users').filter({ hasText: 'Amina Odhiambo' }).getByRole('cell').nth(2),
-    ).toHaveText('Awaiting approval');
+    ).toHaveText('Pending approval');
 
     await page.getByRole('link', { name: 'Clear filters' }).click();
     await expect(mainText(page, '13 users', { exact: true })).toBeVisible();
@@ -310,7 +310,7 @@ test.describe('users: directory and lifecycle', () => {
     await enterUser(page, USERS.amina, 'Amina Odhiambo');
 
     // Before: awaiting approval, and Approve on offer with its form guards.
-    await expect(hero(page).getByText('Awaiting approval', { exact: true })).toBeVisible();
+    await expect(hero(page).getByText('Pending approval', { exact: true })).toBeVisible();
     await expect(
       hero(page).getByText('Membership pending approval', { exact: true }),
     ).toBeVisible();
@@ -329,7 +329,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(
       hero(page).getByText('Membership pending approval', { exact: true }),
     ).toBeVisible();
-    await expect(hero(page).getByText('Awaiting approval', { exact: true })).toHaveCount(0);
+    await expect(hero(page).getByText('Pending approval', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     // Approve left, so focus lands on the first action that remains.
     await expect(page.getByRole('button', { name: 'Reject & revoke', exact: true })).toBeFocused();
@@ -357,7 +357,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(toast(page, 'Approval recorded')).toBeVisible();
     await expect(hero(page).getByText('Membership active', { exact: true })).toBeVisible();
     await expect(hero(page).getByText('Active', { exact: true })).toBeVisible();
-    await expect(hero(page).getByText('Awaiting approval', { exact: true })).toHaveCount(0);
+    await expect(hero(page).getByText('Pending approval', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^(Approve|Reject & revoke)$/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Edit membership' })).toBeFocused();
     const menu = await openHeaderMenu(page, 'Brian Kiprono');
@@ -449,7 +449,7 @@ test.describe('users: directory and lifecycle', () => {
     await authenticate(context, testInfo, 'users');
     // This tab renders Amina awaiting approval, with Reject & revoke on offer for that state.
     await enterUser(page, USERS.amina, 'Amina Odhiambo');
-    await expect(hero(page).getByText('Awaiting approval', { exact: true })).toBeVisible();
+    await expect(hero(page).getByText('Pending approval', { exact: true })).toBeVisible();
 
     // Another tab of the same browser context (same run, same session) approves her. She has no
     // sign-in identity, so the answer is a 202: the membership stays pending and only she moves on
@@ -536,7 +536,7 @@ test.describe('users: directory and lifecycle', () => {
     // Her provisioning succeeded in August.
     await expect(fact(page, 'Identity provisioning')).toHaveText('Completed');
     const lastUpdate = fact(page, 'Last update (Africa/Nairobi)');
-    await expect(lastUpdate).toHaveText('02 Aug 2026 · 12:00');
+    await expect(lastUpdate).toHaveText('2 Aug 2026 · 12:00');
 
     const resend = async () => {
       await headerMenuItem(page, 'Esther Njoki', 'Resend invitation');
@@ -553,7 +553,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(toast(page, 'Invitation resent')).toBeVisible();
     // The refreshed record: the resend moved the last update, and the platform's extra attempt is
     // no failure, so no count is shown.
-    await expect(lastUpdate).not.toHaveText('02 Aug 2026 · 12:00');
+    await expect(lastUpdate).not.toHaveText('2 Aug 2026 · 12:00');
     await expect(fact(page, 'Identity provisioning')).toHaveText('Completed');
     // The same actions remain, so focus returns to the menu Resend was chosen from.
     await expect(page.getByRole('button', { name: 'More actions for Esther Njoki' })).toBeFocused();
@@ -714,7 +714,7 @@ test.describe('users: directory and lifecycle', () => {
 
     // Seeded `2026-07-01T08:00:00Z`: 11:00 in the organisation's zone, though the browser is UTC.
     await openUser(page, USERS.felix, 'Felix Omondi');
-    await expect(fact(page, 'First invited (Africa/Nairobi)')).toHaveText('01 Jul 2026 · 11:00');
+    await expect(fact(page, 'First invited (Africa/Nairobi)')).toHaveText('1 Jul 2026 · 11:00');
     // BG-17: the seed numbers everyone ever active, Felix fourth; the system invited him.
     await expect(fact(page, 'Member no.')).toHaveText('4');
     await expect(fact(page, 'Last invited by')).toHaveText('—');
@@ -1466,7 +1466,7 @@ test.describe('users: accessibility', () => {
       await applyA11yCase(page, a11yCase);
       await authenticate(context, testInfo, 'users-reinvited');
       await enterUser(page, REINVITED.kamau, 'Kamau Njoroge');
-      await expect(statusChip(page, 'Awaiting approval')).toBeVisible();
+      await expect(statusChip(page, 'Pending approval')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeEnabled();
       await expectA11yCaseApplied(page, a11yCase);
       await expectNoSeriousOrCriticalViolations(page);

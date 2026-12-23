@@ -8,6 +8,7 @@ const TONES: Record<string, StatusTone> = {
   COMPLETED: 'success',
   OPEN: 'success',
   APPROVED: 'success',
+  PENDING: 'warning',
   PENDING_APPROVAL: 'warning',
   PENDING_ACTIVATION: 'warning',
   DRAFT: 'warning',
@@ -43,7 +44,12 @@ export function statusTone(value: string): StatusTone {
   return TONES[value] ?? 'default';
 }
 
+/** Every status that waits on a second person's decision reads the same. */
+const PENDING_DECISION = ['PENDING', 'AWAITING_APPROVAL'];
+
+/** An enum in words. */
 export function humanizeEnum(value: string): string {
+  if (PENDING_DECISION.includes(value)) return 'Pending approval';
   const words = value.toLowerCase().replace(/_/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

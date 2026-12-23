@@ -26,7 +26,7 @@ import { BindingHistoryTable } from '@/modules/platform-administration/regulator
 import { listTenantBindings } from '@/modules/platform-administration/regulatory/binding-service';
 import { parseBindingListQuery } from '@/modules/platform-administration/regulatory/binding-query';
 import {
-  bindingOffers,
+  bindingDecision,
   canRequestBinding,
   institutionZone,
   isSeedActor,
@@ -46,6 +46,15 @@ interface RegulatoryPackTabProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+/** Why an action isn't here: someone else decides first. */
+function Note({ children }: { children: string }) {
+  return (
+    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+      {children}
+    </Typography>
+  );
+}
+
 /**
  * An institution's regulatory pack history, newest request first (ADR 0060 W3). The layout holds
  * the hero; a holder of `regulatory_pack.view` reads the list, and a holder of the request code sees
@@ -62,7 +71,7 @@ export default async function RegulatoryPackTab({ params, searchParams }: Regula
     load(getTenant(tenantId)),
     getCurrentContextProfile(),
     load(listTenantBindings(tenantId, query)),
-    // One row is enough: the request button is disabled while any request awaits its decision.
+    // One row is enough: no other pack can be requested while any request awaits its decision.
     load(listTenantBindings(tenantId, { page: 0, size: 1, status: 'PENDING_APPROVAL' })),
   ]);
   const resolved = selected.kind === 'resolved' ? selected : null;
@@ -86,42 +95,25 @@ export default async function RegulatoryPackTab({ params, searchParams }: Regula
     );
   }
 
-  // A failed pending read leaves the button enabled: the platform then refuses a second request.
+  // A failed pending read leaves the button there: the platform then refuses a second request.
   const awaiting = pending.ok && pending.value.items.length > 0;
-  const requestButton = canRequestBinding(tenant.value.status, holder) ? (
-    awaiting ? (
-      <Box sx={{ display: 'grid', gap: 1, justifyItems: 'end' }}>
-        <Button
-          variant="contained"
-          startIcon={<AddOutlined />}
-          disabled
-          aria-describedby={`${tenantId}-pending-request`}
-        >
-          Request a pack
-        </Button>
-        <Typography
-          id={`${tenantId}-pending-request`}
-          variant="caption"
-          sx={{ color: 'text.secondary' }}
-        >
-          {PENDING_REQUEST_NOTE}
-        </Typography>
-      </Box>
-    ) : (
-      <Button
-        component={NextLink}
-        href={`${path}/request`}
-        variant="contained"
-        startIcon={<AddOutlined />}
-      >
-        Request a pack
-      </Button>
-    )
-  ) : undefined;
+  const requestable = canRequestBinding(tenant.value.status, holder);
+  const requestAction = !requestable ? undefined : awaiting ? (
+    <Note>{PENDING_REQUEST_NOTE}</Note>
+  ) : (
+    <Button
+      component={NextLink}
+      href={`${path}/request`}
+      variant="contained"
+      startIcon={<AddOutlined />}
+    >
+      Request a pack
+    </Button>
+  );
 
   if (!bindings.ok) {
     return (
-      <SectionCard title="Regulatory pack" description={DESCRIPTION} actions={requestButton}>
+      <SectionCard title="Regulatory pack" description={DESCRIPTION} actions={requestAction}>
         {bindings.problem.code === 'forbidden' ? (
           <ForbiddenState />
         ) : (
@@ -155,24 +147,23 @@ export default async function RegulatoryPackTab({ params, searchParams }: Regula
   const timeZone = institutionZone(tenant.value.timezone);
   const contextOrganisationId = resolved?.context.organization.id;
   const rows = bindings.value.items.map((binding) => {
-    const offers = bindingOffers(binding, callerId, holder, tenant.value.status);
+    const decision = bindingDecision(binding, callerId, holder, tenant.value.status);
     return {
       binding,
-      actions:
-        offers.length > 0 ? (
-          <BindingDecisionActions
-            tenantId={tenantId}
-            bindingId={binding.id}
-            offers={offers}
-            contextOrganisationId={contextOrganisationId}
-          />
-        ) : null,
+      actions: decision.open ? (
+        <BindingDecisionActions
+          tenantId={tenantId}
+          bindingId={binding.id}
+          contextOrganisationId={contextOrganisationId}
+        />
+      ) : decision.note !== null ? (
+        <Note>{decision.note}</Note>
+      ) : null,
     };
   });
-  const requestable = canRequestBinding(tenant.value.status, holder);
 
   return (
-    <SectionCard title="Regulatory pack" description={DESCRIPTION} actions={requestButton}>
+    <SectionCard title="Regulatory pack" description={DESCRIPTION} actions={requestAction}>
       {bindings.value.items.length === 0 ? (
         <Box sx={{ p: 4.5 }}>
           <EmptyState

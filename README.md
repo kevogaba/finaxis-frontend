@@ -687,8 +687,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   change takes a start date; an initial pack takes none); a holder of `regulatory_binding.approve`
   approves or rejects a pending request, and the requester never decides its own. Both need
   `regulatory_pack.view`. The platform has no withdraw: a mistaken request is rejected. A pending
-  request blocks another (the button says so), and an institution that is not operating shows its
-  pending request with both decisions disabled, since its own approval decides it. Statuses read
+  request blocks another (a note says so), and an institution that is not operating shows its
+  pending request with a note in place of both decisions, since its own approval decides it. Statuses read
   "Approved" and "Replaced", with the period, as a change may be future-dated.
 - Institution data keys (the institution record's Data keys tab,
   `app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/data-keys`, and
@@ -849,7 +849,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   - The create is posted first, and only after a 500 does one lookup (one page of 100 matches)
     name a duplicate tenant code; the platform now answers a duplicate with 409 `conflict`, so the
     code isn't named (BG-07). A retry with the same idempotency key replays.
-  - Approve, Return for changes and Reject are disabled, with the reason, for the request's
+  - Approve, Return for changes and Reject are left out, with a note, for the request's
     `requested_by` and `submitted_by`, which the Overview names; no institution switch relaxes the
     platform's own checker. Someone who amended the draft is refused an approval or a rejection by
     the platform, by name, but may return it (BG-08).
@@ -870,7 +870,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     offers Approve on each pending member; while it has no active branch besides its head office,
     its Branches tab offers Submit on a draft and Return and Activate on a pending branch. Each
     window is one bounded read of the institution's ACTIVE rows (`size=1`): open while there are
-    none, or one the system made (`created_by` null). Approve is disabled for the member's inviter
+    none, or one the system made (`created_by` null). Approve is left out for the member's inviter
     and the member themself, and Activate for the branch's creator or latest submitter, who may
     withdraw it instead, even once the window has closed; a closed window's tab says the
     institution approves its own. A failed window read is shown above the list (a warning note,

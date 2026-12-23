@@ -112,7 +112,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
   }
 
   const total = users.value.page.totalItems;
-  // BG-28: a re-invited member whose account was never provisioned reads Awaiting approval.
+  // BG-28: a re-invited member whose account was never provisioned reads Pending approval.
   const invitations = await readRowInvitations(users.value.items, holder);
 
   return (

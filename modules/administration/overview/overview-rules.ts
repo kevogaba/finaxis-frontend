@@ -266,7 +266,7 @@ export interface ActivityRow {
   id: string;
   action: string;
   actor: string;
-  /** `07 Sep 2026 · 10:59`, in the organisation's timezone. */
+  /** `7 Sep 2026 · 10:59`, in the organisation's timezone. */
   when: string;
   /** The audit trail with this event's drawer open. */
   href: string;

@@ -283,7 +283,7 @@ function TenantDraftReview({
       ? labelOf(packOptions, values.regulatoryPackCode)
       : NOT_SET,
     businessDate: businessDate
-      ? formatBusinessDate(businessDate, 'long')
+      ? formatBusinessDate(businessDate, 'short')
       : amend
         ? 'Unchanged'
         : "Today in the institution's timezone",

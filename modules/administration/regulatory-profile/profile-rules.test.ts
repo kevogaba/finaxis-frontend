@@ -90,7 +90,7 @@ describe('marketName', () => {
 describe('versionEndLabel', () => {
   it('reads an open version as Open and a closed one as its last day', () => {
     expect(versionEndLabel(null)).toBe('Open');
-    expect(versionEndLabel('31-12-2026')).toBe('31-12-2026');
+    expect(versionEndLabel('31-12-2026')).toBe('31 Dec 2026');
   });
 });
 

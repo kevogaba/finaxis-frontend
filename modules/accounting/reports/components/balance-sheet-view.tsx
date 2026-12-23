@@ -88,7 +88,7 @@ export function BalanceSheetView({ sheet, ledgerHref }: BalanceSheetViewProps) {
   return (
     <PageStack>
       <Typography component="h2" variant="h5">
-        As of {formatBusinessDate(sheet.asOfDate, 'long')}
+        As of {formatBusinessDate(sheet.asOfDate, 'short')}
       </Typography>
       {sections.map((entry) => (
         <SectionCard key={entry.title} title={entry.title} headingLevel="h3">

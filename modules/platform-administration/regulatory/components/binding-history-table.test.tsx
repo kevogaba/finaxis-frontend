@@ -44,7 +44,8 @@ describe('BindingHistoryTable', () => {
     expect(region).toHaveAttribute('tabindex', '0');
     expect(within(region).getByText('Kenya NWDT (KE-SASRA-NWDT)')).toBeInTheDocument();
     expect(within(region).getByText('Approved')).toBeInTheDocument();
-    expect(within(region).getByText('Thu, 1 Jan 2026')).toBeInTheDocument();
+    // The period's start; the request was made the same day.
+    expect(within(region).getAllByText('1 Jan 2026')).toHaveLength(2);
     expect(within(region).getByText('You')).toBeInTheDocument();
     expect(within(region).getByText('Wanjiku Kamau')).toBeInTheDocument();
   });
@@ -68,7 +69,7 @@ describe('BindingHistoryTable', () => {
         actions: null,
       },
     ]);
-    expect(screen.getByText('Mon, 1 Mar 2027')).toBeInTheDocument();
+    expect(screen.getByText('1 Mar 2027')).toBeInTheDocument();
     const refused = screen.getByText('Wrong licence.').closest('tr');
     expect(refused).not.toBeNull();
     expect(within(refused as HTMLElement).getByText('—')).toBeInTheDocument();

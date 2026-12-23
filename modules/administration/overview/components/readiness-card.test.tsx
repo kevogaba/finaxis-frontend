@@ -120,7 +120,7 @@ describe('ReadinessSection', () => {
         .map((heading) => heading.textContent),
     ).toEqual(['Institution profile', 'Branches', 'People', 'Onboarding', 'Business date']);
     expect(within(card).getAllByText('Ready')).toHaveLength(5);
-    expect(itemOf('Business date')).toHaveTextContent('Open for Mon, 7 Sep 2026.');
+    expect(itemOf('Business date')).toHaveTextContent('Open for 7 Sep 2026.');
   });
 
   it('links each item to the page where it is dealt with (Ruling 12)', async () => {
@@ -217,7 +217,7 @@ describe('ReadinessSection', () => {
     await show();
 
     expect(within(itemOf('People')).getByText('Needs attention', { exact: true })).toBeVisible();
-    expect(itemOf('Business date')).toHaveTextContent('Closed for Mon, 7 Sep 2026.');
+    expect(itemOf('Business date')).toHaveTextContent('Closed for 7 Sep 2026.');
     expect(screen.getByText('3 of 5 ready')).toBeInTheDocument();
   });
 

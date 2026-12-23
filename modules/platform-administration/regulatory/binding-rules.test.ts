@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bindingOffers,
+  bindingDecision,
   BINDING_STATUS_LABELS,
   canDecideBinding,
   canRequestBinding,
@@ -60,43 +60,45 @@ describe('canDecideBinding', () => {
   });
 });
 
-describe('bindingOffers', () => {
-  it('offers approve and reject to a checker other than the requester', () => {
-    const offers = bindingOffers(pending(OTHER), CALLER, APPROVE, 'ACTIVE');
-    expect(offers).toEqual([
-      { kind: 'approve', enabled: true, reason: null },
-      { kind: 'reject', enabled: true, reason: null },
-    ]);
-  });
-
-  it('disables both for the requester, each with the reason said once', () => {
-    const offers = bindingOffers(pending(CALLER), CALLER, APPROVE, 'ACTIVE');
-    expect(offers.map((offer) => offer.enabled)).toEqual([false, false]);
-    expect(offers.map((offer) => offer.reason)).toEqual([REQUESTER_NOTE, REQUESTER_NOTE]);
-  });
-
-  it('disables both for an institution that is not operating, with its own approval as the reason', () => {
-    for (const status of ['DRAFT', 'PENDING_APPROVAL']) {
-      const offers = bindingOffers(pending(OTHER), CALLER, APPROVE, status);
-      expect(offers.map((offer) => offer.enabled)).toEqual([false, false]);
-      expect(offers.map((offer) => offer.reason)).toEqual([
-        INSTITUTION_APPROVAL_NOTE,
-        INSTITUTION_APPROVAL_NOTE,
-      ]);
+describe('bindingDecision', () => {
+  it('is open to a checker other than the requester', () => {
+    for (const status of ['ACTIVE', 'SUSPENDED']) {
+      expect(bindingDecision(pending(OTHER), CALLER, APPROVE, status)).toEqual({
+        open: true,
+        note: null,
+      });
     }
   });
 
-  it('offers nothing without the approve code, or for a binding not awaiting a decision', () => {
-    expect(bindingOffers(pending(OTHER), CALLER, REQUEST, 'ACTIVE')).toEqual([]);
+  it('is closed to the requester, saying someone else must decide', () => {
+    expect(bindingDecision(pending(CALLER), CALLER, APPROVE, 'ACTIVE')).toEqual({
+      open: false,
+      note: REQUESTER_NOTE,
+    });
+  });
+
+  it('is closed for an institution that is not operating, whose own approval settles it', () => {
+    for (const status of ['DRAFT', 'PENDING_APPROVAL']) {
+      expect(bindingDecision(pending(OTHER), CALLER, APPROVE, status)).toEqual({
+        open: false,
+        note: INSTITUTION_APPROVAL_NOTE,
+      });
+    }
+  });
+
+  it('is closed, with nothing said, without the approve code or a decision to make', () => {
+    const closed = { open: false, note: null };
+    expect(bindingDecision(pending(OTHER), CALLER, REQUEST, 'ACTIVE')).toEqual(closed);
+    expect(bindingDecision(pending(CALLER), CALLER, REQUEST, 'ACTIVE')).toEqual(closed);
     expect(
-      bindingOffers({ ...pending(OTHER), status: 'ACTIVE' }, CALLER, APPROVE, 'ACTIVE'),
-    ).toEqual([]);
+      bindingDecision({ ...pending(OTHER), status: 'ACTIVE' }, CALLER, APPROVE, 'ACTIVE'),
+    ).toEqual(closed);
   });
 });
 
 describe('labels and statuses', () => {
   it('names every status, with ACTIVE as "Approved" and ENDED as "Replaced"', () => {
-    expect(BINDING_STATUS_LABELS.PENDING_APPROVAL).toBe('Awaiting approval');
+    expect(BINDING_STATUS_LABELS.PENDING_APPROVAL).toBe('Pending approval');
     expect(BINDING_STATUS_LABELS.ACTIVE).toBe('Approved');
     expect(BINDING_STATUS_LABELS.ENDED).toBe('Replaced');
   });

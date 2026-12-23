@@ -29,7 +29,7 @@ test.describe('business calendar (list and record)', () => {
     await expect(table.getByRole('row')).toHaveCount(4);
 
     const rows = table.getByRole('row');
-    await expect(rows.nth(1)).toContainText('05-10-2026');
+    await expect(rows.nth(1)).toContainText('5 Oct 2026');
     await expect(rows.nth(1)).toContainText('Whole institution');
     await expect(rows.nth(1)).toContainText('Systems migration weekend');
     await expect(rows.nth(1)).toContainText('Approved');
@@ -54,7 +54,7 @@ test.describe('business calendar (list and record)', () => {
       .getByRole('table', { name: 'Public holidays' });
     await expect(table.getByRole('row')).toHaveCount(8);
     await expect(table).toContainText("New Year's Day");
-    await expect(table).toContainText('25-12-2027');
+    await expect(table).toContainText('25 Dec 2027');
     await expect(table).not.toContainText('Independence Day');
     await expect(table).not.toContainText('Withdrawn fixture holiday');
   });
@@ -70,7 +70,7 @@ test.describe('business calendar (list and record)', () => {
     await expect(page).toHaveURL(/\/admin\/business-calendar\/holidays\?from=2027-12-01$/);
     await expect(
       page.getByRole('main').getByRole('table', { name: 'Public holidays' }),
-    ).toContainText('25-12-2027');
+    ).toContainText('25 Dec 2027');
   });
 
   test('keeps a status filter in the URL and lists only the matching closures', async ({
@@ -108,10 +108,10 @@ test.describe('business calendar (list and record)', () => {
     await authenticate(context, testInfo, 'business-calendar');
     await enter(page);
 
-    await page.getByRole('main').getByRole('link', { name: '12-10-2026' }).click();
+    await page.getByRole('main').getByRole('link', { name: '12 Oct 2026' }).click();
     await expect(page).toHaveURL(new RegExp(`/closures/${BUSINESS_CALENDAR_IDS.westlands}$`));
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Closure on 12-10-2026' }),
+      page.getByRole('heading', { level: 1, name: 'Closure on 12 Oct 2026' }),
     ).toBeVisible();
 
     const main = page.getByRole('main');
@@ -144,7 +144,7 @@ test.describe('business calendar (list and record)', () => {
     await expect(page.getByRole('main').getByText("You don't have permission")).toBeVisible();
     await page.goto(WESTLANDS_CLOSURE);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Closure on 12-10-2026' }),
+      page.getByRole('heading', { level: 1, name: 'Closure on 12 Oct 2026' }),
     ).toBeVisible();
   });
 

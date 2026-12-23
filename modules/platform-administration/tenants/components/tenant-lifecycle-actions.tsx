@@ -1,14 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
-import { focusRecordTitle } from '@/components/data-display/focus-record-title';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
-import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import type { FormAction } from '@/lib/api/action-result';
 import { APPROVAL_REMARK } from '@/modules/administration/approvals/approval-copy';
@@ -35,7 +32,7 @@ interface ActionCopy {
    * "What needs to change"). */
   reasonLabel?: string;
   reasonHelperText?: string;
-  /** Irreversible: an error-toned trigger and dialog. */
+  /** Irreversible: an error-toned dialog. */
   destructive: boolean;
   success: string;
   action: FormAction;
@@ -67,7 +64,7 @@ function copyFor(id: DialogAction, name: string): ActionCopy {
         action: approveTenant,
       };
     case 'return':
-      // Platform #181 (BG-01): the recoverable decision, so outlined and never error-toned.
+      // Platform #181 (BG-01): the recoverable decision, so never error-toned.
       return {
         label: 'Return for changes',
         title: `Return ${name} for changes?`,
@@ -130,120 +127,55 @@ interface TenantLifecycleActionsProps {
   /** Typed back before a deprovision (CRITICAL, spec §11.2). */
   tenantCode: string;
   actions: readonly TenantLifecycleAction[];
-  /** The offered actions shown disabled, each with the caption that says why (BG-08). */
-  blocked?: Partial<Record<TenantLifecycleAction, string>>;
   /** I2: the organisation the page rendered for. */
   contextOrganisationId?: string;
 }
 
-/** The record hero's lifecycle (spec §11.2): availability comes from `availableTenantActions`. */
+const PRIMARY: readonly TenantLifecycleAction[] = ['submit', 'approve', 'reactivate'];
+const SECONDARY: readonly TenantLifecycleAction[] = ['amend', 'return'];
+/** They end or undo the institution: red, and last in the menu. */
+const DANGER: readonly TenantLifecycleAction[] = ['reject', 'suspend', 'deprovision'];
+
+/** The record header's lifecycle (spec §11.2): availability comes from `tenantActions`. */
 export function TenantLifecycleActions({
   tenantId,
   tenantName,
   tenantCode,
   actions,
-  blocked = {},
   contextOrganisationId,
 }: TenantLifecycleActionsProps) {
   const notify = useToast();
   const [open, setOpen] = useState<DialogAction | null>(null);
-  const buttonRefs = useRef(new Map<string, HTMLElement | null>());
-  // 08's I3: a success swaps the action set (refresh()). Focus the same action if it is still
-  // offered, else the first one, else the title. `succeededRef` is set only by a real success;
-  // the effect keys on the set's contents, not the array the server re-sends on every render.
-  const succeededRef = useRef<string | null>(null);
-  const actionKey = actions.join(',');
 
-  useEffect(() => {
-    const succeeded = succeededRef.current;
-    if (succeeded === null) return;
-    succeededRef.current = null;
-    const current = actionKey === '' ? [] : actionKey.split(',');
-    const target = [succeeded, ...current]
-      .filter((id) => current.includes(id))
-      .map((id) => buttonRefs.current.get(id))
-      // A disabled decision (its maker's, BG-08) can't take focus: focus() on it is a no-op.
-      .find((node) => node?.isConnected && !(node instanceof HTMLButtonElement && node.disabled));
-    if (target) target.focus();
-    else focusRecordTitle();
-  }, [actionKey]);
-
-  // Reject and Deprovision empty the set, so the layout unmounts this component: the same
-  // fallback runs from the cleanup (aliasing the ref object reads its live value, as in 08).
-  useEffect(() => {
-    const successRef = succeededRef;
-    return () => {
-      if (successRef.current !== null) focusRecordTitle();
-    };
-  }, []);
-
+  const items = actions.map((id): HeaderAction =>
+    id === 'amend'
+      ? { id, label: 'Amend draft', href: `/platform-admin/tenants/${tenantId}/amend` }
+      : {
+          id,
+          label: copyFor(id, tenantName).label,
+          danger: DANGER.includes(id),
+          onSelect: () => {
+            setOpen(id);
+          },
+        },
+  );
+  const pick = (ids: readonly string[]) => items.find((item) => ids.includes(item.id));
   const dialogActions = actions.filter((id): id is DialogAction => id !== 'amend');
-  const captions = [...new Set(actions.flatMap((id) => blocked[id] ?? []))];
-  const captionId = (text: string) => `tenant-action-blocked-${captions.indexOf(text)}`;
 
   return (
     <>
-      {actions.map((id, index) => {
-        const variant = index === 0 ? 'contained' : 'outlined';
-        const register = (node: HTMLElement | null) => {
-          buttonRefs.current.set(id, node);
-        };
-        if (id === 'amend') {
-          return (
-            <Button
-              key={id}
-              ref={register}
-              component={NextLink}
-              href={`/platform-admin/tenants/${tenantId}/amend`}
-              variant={variant}
-            >
-              Amend draft
-            </Button>
-          );
-        }
-        const copy = copyFor(id, tenantName);
-        const reason = blocked[id];
-        return (
-          <Button
-            key={id}
-            ref={register}
-            variant={variant}
-            color={copy.destructive ? 'error' : 'primary'}
-            disabled={reason !== undefined}
-            aria-describedby={reason === undefined ? undefined : captionId(reason)}
-            onClick={() => {
-              setOpen(id);
-            }}
-          >
-            {copy.label}
-          </Button>
-        );
-      })}
-      {captions.map((text, index) => (
-        // Visible text, not a tooltip: a disabled button can't take focus to reveal one. Capped
-        // from md, so a long caption wraps instead of squeezing the title column.
-        <Typography
-          key={text}
-          id={`tenant-action-blocked-${index}`}
-          variant="caption"
-          sx={{
-            color: 'text.secondary',
-            flexBasis: '100%',
-            maxWidth: { md: 320 },
-            ml: 'auto',
-            textAlign: 'right',
-          }}
-        >
-          {text}
-        </Typography>
-      ))}
+      <HeaderActions
+        subject={tenantName}
+        primary={pick(PRIMARY)}
+        secondary={pick(SECONDARY)}
+        more={items.filter((item) => item.danger)}
+      />
       {dialogActions.map((id) => {
         const copy = copyFor(id, tenantName);
         const close = () => {
           setOpen(null);
         };
         const succeed = () => {
-          succeededRef.current = id;
           setOpen(null);
           notify(copy.success);
         };

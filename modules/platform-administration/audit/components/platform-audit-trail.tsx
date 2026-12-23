@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
@@ -10,6 +11,7 @@ import {
   ListBusyRegion,
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
+import { SectionCard } from '@/components/data-display/section-card';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import { load } from '@/lib/api/load';
@@ -98,6 +100,15 @@ function prettyJson(value: string | null): string | null {
   }
 }
 
+/** The log's card: titled as a tab of an institution's record, bare under the platform page's title. */
+function Surface({ scope, children }: { scope: PlatformAuditScope; children: ReactNode }) {
+  return scope.kind === 'institution' ? (
+    <SectionCard title="Audit">{children}</SectionCard>
+  ) : (
+    <Paper sx={{ overflow: 'hidden', position: 'relative' }}>{children}</Paper>
+  );
+}
+
 /** Branches the "Branch acted on" select lists (one page, by name). */
 const BRANCH_OPTION_LIMIT = 100;
 
@@ -127,13 +138,13 @@ export async function PlatformAuditTrail({ scope, params, path }: PlatformAuditT
 
   if (!events.ok) {
     return (
-      <Paper>
+      <Surface scope={scope}>
         {events.problem.code === 'forbidden' ? (
           <ForbiddenState />
         ) : (
           <ErrorState problem={events.problem} />
         )}
-      </Paper>
+      </Surface>
     );
   }
 
@@ -252,7 +263,7 @@ export async function PlatformAuditTrail({ scope, params, path }: PlatformAuditT
 
   return (
     <ListNavigationProvider>
-      <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
+      <Surface scope={scope}>
         <AuditFilters
           entityType={query.entityType}
           action={query.action}
@@ -285,7 +296,7 @@ export async function PlatformAuditTrail({ scope, params, path }: PlatformAuditT
           )}
           <TablePaginationBar page={events.value.page} />
         </ListBusyRegion>
-      </Paper>
+      </Surface>
       {drawer && (
         <AuditEventDrawer detail={drawer} closeHref={hrefWith(path, params, { event: null })} />
       )}

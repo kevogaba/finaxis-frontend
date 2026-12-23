@@ -12,6 +12,7 @@ import { can, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { KpiTile } from '@/components/data-display/kpi-tile';
 import type { StatusTone } from '@/components/data-display/status-chip';
+import { PAGE_GAP, PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { serverEnv } from '@/config/env.server';
 import { load, type Loaded } from '@/lib/api/load';
@@ -100,47 +101,48 @@ export default async function PlatformOverviewPage() {
   return (
     <>
       {header}
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 3,
-          gridTemplateColumns: {
-            xs: 'minmax(0, 1fr)',
-            sm: 'repeat(2, minmax(0, 1fr))',
-            lg: 'repeat(5, minmax(0, 1fr))',
-          },
-          mb: 4,
-        }}
-      >
-        {active &&
-          tile(
-            'active',
-            tileValue(active, (count) => count),
-            'success',
-            <CheckCircleOutlined />,
-          )}
-        {pending &&
-          tile('pending', tileValue(pending, total), 'warning', <HourglassEmptyOutlined />)}
-        {drafts && tile('drafts', tileValue(drafts, total), 'info', <EditNoteOutlined />)}
-        {suspended &&
-          tile(
-            'suspended',
-            tileValue(suspended, (count) => count),
-            'error',
-            <PauseCircleOutlined />,
-          )}
-        {operators &&
-          tile(
-            'operators',
-            tileValue(operators, (count) => count),
-            'default',
-            <AdminPanelSettingsOutlined />,
-            operatorsLink
-              ? `${KPI.operators.href}&organisationId=${serverEnv.PLATFORM_ORGANISATION_ID.toLowerCase()}`
-              : null,
-          )}
-      </Box>
-      {pending && drafts && <AttentionCard view={attentionView(pending, drafts)} />}
+      <PageStack>
+        <Box
+          sx={{
+            display: 'grid',
+            gap: PAGE_GAP,
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr)',
+              sm: 'repeat(2, minmax(0, 1fr))',
+              lg: 'repeat(5, minmax(0, 1fr))',
+            },
+          }}
+        >
+          {active &&
+            tile(
+              'active',
+              tileValue(active, (count) => count),
+              'success',
+              <CheckCircleOutlined />,
+            )}
+          {pending &&
+            tile('pending', tileValue(pending, total), 'warning', <HourglassEmptyOutlined />)}
+          {drafts && tile('drafts', tileValue(drafts, total), 'info', <EditNoteOutlined />)}
+          {suspended &&
+            tile(
+              'suspended',
+              tileValue(suspended, (count) => count),
+              'error',
+              <PauseCircleOutlined />,
+            )}
+          {operators &&
+            tile(
+              'operators',
+              tileValue(operators, (count) => count),
+              'default',
+              <AdminPanelSettingsOutlined />,
+              operatorsLink
+                ? `${KPI.operators.href}&organisationId=${serverEnv.PLATFORM_ORGANISATION_ID.toLowerCase()}`
+                : null,
+            )}
+        </Box>
+        {pending && drafts && <AttentionCard view={attentionView(pending, drafts)} />}
+      </PageStack>
     </>
   );
 }

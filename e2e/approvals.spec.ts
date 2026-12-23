@@ -156,7 +156,7 @@ test.describe('approvals: the queue', () => {
     const daniel = rowsOf(page, 'Users').filter({ hasText: 'Daniel Mutua' });
     await expect(daniel.getByText('Identity failed', { exact: true })).toBeVisible();
     await expect(daniel.getByText('Provisioning identity', { exact: true })).toHaveCount(1);
-    await expect(daniel).not.toContainText('Awaiting approval');
+    await expect(daniel.getByRole('cell').nth(2)).not.toHaveText('Pending approval');
 
     // The rail opens /admin/approvals, which opens the first tab the holder can see.
     await page.goto('/admin/approvals');
@@ -217,7 +217,7 @@ test.describe('approvals: the queue', () => {
     await enterQueue(page);
 
     const kamau = rowsOf(page, 'Users').filter({ hasText: 'Kamau Njoroge' });
-    await expect(kamau.getByRole('cell').nth(2)).toHaveText('Awaiting approval');
+    await expect(kamau.getByRole('cell').nth(2)).toHaveText('Pending approval');
     await expect(kamau.getByRole('cell').nth(4)).toHaveText('Provisioning identity');
     const daniel = rowsOf(page, 'Users').filter({ hasText: 'Daniel Mutua' });
     await expect(daniel.getByRole('cell').nth(2)).toHaveText('Identity failed');
@@ -229,7 +229,7 @@ test.describe('approvals: the queue', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Users & access' })).toBeVisible();
     await expect(
       rowsOf(page, 'Users').filter({ hasText: 'Kamau Njoroge' }).getByRole('cell').nth(2),
-    ).toHaveText('Awaiting approval');
+    ).toHaveText('Pending approval');
     await page.goto('/admin');
     const approvals = region(page, 'Pending approvals');
     await expect(

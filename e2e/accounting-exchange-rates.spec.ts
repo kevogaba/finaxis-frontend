@@ -27,8 +27,8 @@ const USD_APPROVED = `${RATES}/${EXCHANGE_RATE_IDS.usdApproved}`;
 const USD_CORRECTION = `${RATES}/${EXCHANGE_RATE_IDS.usdCorrection}`;
 const USD_PENDING = `${RATES}/${EXCHANGE_RATE_IDS.usdPending}`;
 const EUR_PENDING = `${RATES}/${EXCHANGE_RATE_IDS.eurPending}`;
-const SEPT_4 = 'USD daily rate for Fri, 4 Sep 2026';
-const SEPT_7 = 'USD daily rate for Mon, 7 Sep 2026';
+const SEPT_4 = 'USD daily rate for 4 Sep 2026';
+const SEPT_7 = 'USD daily rate for 7 Sep 2026';
 
 const enter = (page: Page, pathname: string, heading: string) =>
   enterAdmin(page, pathname, { heading, branch: null });
@@ -64,7 +64,7 @@ test.describe('exchange rates: list', () => {
     await expect(page).toHaveURL(/page=1/);
     await expect(rowsOf(page, TABLE)).toHaveCount(11);
 
-    await selectMuiOption(page, 'Status', /Waiting for approval/);
+    await selectMuiOption(page, 'Status', /Pending approval/);
     await expect(page).toHaveURL(/status=PENDING/);
     await expect(page).not.toHaveURL(/page=/);
     await expect(rowsOf(page, TABLE)).toHaveCount(4);
@@ -232,7 +232,7 @@ test.describe('exchange rates: deciding', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'exchange-rates-as-both');
-    await enter(page, EUR_PENDING, 'EUR daily rate for Mon, 7 Sep 2026');
+    await enter(page, EUR_PENDING, 'EUR daily rate for 7 Sep 2026');
     await expect(
       mainText(page, 'You proposed this rate, so someone else must approve or reject it.'),
     ).toBeVisible();
@@ -294,7 +294,7 @@ test.describe('exchange rates: accessibility', () => {
       await button(page, 'Propose 2 rates').click();
       await expect(field(page, 'Currency 1')).toHaveAttribute('aria-invalid', 'true');
       await check();
-      await visit(page, EUR_PENDING, 'EUR daily rate for Mon, 7 Sep 2026');
+      await visit(page, EUR_PENDING, 'EUR daily rate for 7 Sep 2026');
       await check();
       await visit(page, '/accounting/approvals', 'Approvals');
       await expect(table(page, PENDING_TABLE)).toBeVisible();

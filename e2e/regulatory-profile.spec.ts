@@ -30,7 +30,7 @@ test.describe('regulatory profile', () => {
     );
     await expect(pack).toContainText('Kenya');
     // Version 1 ends on 31-12-2026; an open-ended version is covered by the fake API spec.
-    await expect(pack).toContainText('31-12-2026');
+    await expect(pack).toContainText('31 Dec 2026');
 
     const languages = page.getByRole('main').getByRole('region', { name: 'Languages' });
     await expect(languages).toContainText('English (default)');

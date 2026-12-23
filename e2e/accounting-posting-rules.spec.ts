@@ -117,16 +117,16 @@ test('an approver sees what a version replaces, and the old one keeps its last d
   await authenticate(context, testInfo, 'accounting-rules-as-approver');
   await enter(page, versionPath(1, 3), 'Version 3');
   await button(page, 'Approve').click();
-  await expect(dialog(page)).toContainText('It takes over from version 2 on Fri, 1 Jan 2027');
+  await expect(dialog(page)).toContainText('It takes over from version 2 on 1 Jan 2027');
   await expect(dialog(page)).toContainText('It uses account roles: Cash');
   await dialog(page).getByRole('button', { name: 'Approve' }).click();
   await expect(statusChip(page, 'Approved').first()).toBeVisible();
-  await expect(mainText(page, /takes over on Fri, 1 Jan 2027/)).toBeVisible();
+  await expect(mainText(page, /takes over on 1 Jan 2027/)).toBeVisible();
 
   await link(page, 'Back to DEPOSIT').click();
   await expect(mainText(page, /^Version 2 is in force on the business date/)).toBeVisible();
   const replaced = main(page).getByRole('row').filter({ hasText: 'Replaced' }).first();
-  await expect(replaced).toContainText('In force until Thu, 31 Dec 2026');
+  await expect(replaced).toContainText('In force until 31 Dec 2026');
 });
 
 test('an approver is warned of a start date the platform refuses, then returns the version', async ({
@@ -163,7 +163,7 @@ test('a version someone else approved is retired with a last day', async ({
     .fill('No longer used');
   await dialog(page).getByRole('button', { name: 'Retire' }).click();
   await expect(statusChip(page, 'Retired').first()).toBeVisible();
-  await expect(mainText(page, /still answers until Wed, 30 Sept? 2026/)).toBeVisible();
+  await expect(mainText(page, /still answers until 30 Sept? 2026/)).toBeVisible();
 });
 
 test('the author changes a returned draft with the keyboard alone', async ({

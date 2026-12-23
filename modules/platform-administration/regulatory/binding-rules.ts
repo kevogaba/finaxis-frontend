@@ -6,7 +6,7 @@ import type { BindingStatus, RegulatoryBinding } from './binding-contract';
  * so the row says when it starts and whether it has started only through its period.
  */
 export const BINDING_STATUS_LABELS: Record<BindingStatus, string> = {
-  PENDING_APPROVAL: 'Awaiting approval',
+  PENDING_APPROVAL: 'Pending approval',
   ACTIVE: 'Approved',
   ENDED: 'Replaced',
   REJECTED: 'Rejected',
@@ -33,47 +33,41 @@ export function canDecideBinding(holder: PermissionHolder): boolean {
   return can(holder, 'regulatory_binding.approve') && can(holder, 'regulatory_pack.view');
 }
 
-/** The reason said once under a requester's disabled decisions (the platform's 403). */
+/** Said to the requester in place of the decisions (the platform's 403). */
 export const REQUESTER_NOTE = 'You chose this regulatory pack, so someone else must decide.';
 
 /**
- * The reason said once under the decisions of a pending binding whose institution is not operating
+ * Said in place of the decisions on a pending binding whose institution is not operating
  * (a draft or one awaiting its own approval): the platform refuses a decision there
  * (`regulatory.binding_tenant_not_operating`), and the institution's own approval settles it.
  */
 export const INSTITUTION_APPROVAL_NOTE = "Decided with the institution's own approval.";
 
-/** Said under the Request button while a request of this institution awaits its decision. */
+/** Said in place of the Request button while a request of this institution awaits its decision. */
 export const PENDING_REQUEST_NOTE = 'A request is already awaiting approval.';
 
-export interface BindingOffer {
-  kind: 'approve' | 'reject';
-  enabled: boolean;
-  /** Why an offer is disabled, said under the buttons; null when enabled. */
-  reason: string | null;
-}
-
 /**
- * The decisions a caller may take on a binding: none unless it awaits a decision and the caller
- * may decide. A pending binding of an institution that is not operating is shown with both decisions
- * disabled, never hidden. The requester sees both disabled with the reason too: a second person must
- * decide, which the platform enforces (`regulatory.binding_checker_is_requester`).
+ * Whether the caller may approve or reject a binding now, and the note shown when someone else must
+ * act: a pending binding of an institution that is not operating is settled by the institution's own
+ * approval, and a requester's by a second person (`regulatory.binding_checker_is_requester`). A
+ * binding that awaits no decision, or a caller who may not decide, gets neither.
  */
-export function bindingOffers(
+export function bindingDecision(
   binding: RegulatoryBinding,
   callerId: string | null,
   holder: PermissionHolder,
   institutionStatus: string,
-): BindingOffer[] {
-  if (binding.status !== 'PENDING_APPROVAL' || !canDecideBinding(holder)) return [];
-  const blocked = !isOperatingStatus(institutionStatus);
-  const requester = callerId !== null && binding.requestedBy === callerId;
-  const reason = blocked ? INSTITUTION_APPROVAL_NOTE : requester ? REQUESTER_NOTE : null;
-  return (['approve', 'reject'] as const).map((kind) => ({
-    kind,
-    enabled: reason === null,
-    reason,
-  }));
+): { open: boolean; note: string | null } {
+  if (binding.status !== 'PENDING_APPROVAL' || !canDecideBinding(holder)) {
+    return { open: false, note: null };
+  }
+  if (!isOperatingStatus(institutionStatus)) {
+    return { open: false, note: INSTITUTION_APPROVAL_NOTE };
+  }
+  if (callerId !== null && binding.requestedBy === callerId) {
+    return { open: false, note: REQUESTER_NOTE };
+  }
+  return { open: true, note: null };
 }
 
 /**

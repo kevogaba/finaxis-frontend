@@ -13,7 +13,7 @@ import { BINDING_STATUS_LABELS, packLabel, personLabel } from '../binding-rules'
 
 export interface BindingHistoryRow {
   binding: RegulatoryBinding;
-  /** The decision buttons for a binding awaiting one, or null: a row shows none otherwise. */
+  /** The decision buttons of a binding awaiting one, or who decides it; null otherwise. */
   actions: ReactNode | null;
 }
 

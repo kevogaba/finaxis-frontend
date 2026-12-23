@@ -12,9 +12,6 @@ export { currencyLabel };
 export type TenantLifecycleAction =
   'amend' | 'submit' | 'approve' | 'return' | 'reject' | 'suspend' | 'reactivate' | 'deprovision';
 
-/** Hero order: the first action is the contained primary (tenant-lifecycle-actions.tsx), so the
- * forward action leads and an edit-like Amend follows, outlined. A pending request's recoverable
- * Return comes before its final Reject, as a branch's Return follows its Activate. */
 const ACTIONS_BY_STATUS: Record<TenantStatus, readonly TenantLifecycleAction[]> = {
   DRAFT: ['submit', 'amend'],
   PENDING_APPROVAL: ['approve', 'return', 'reject'],
@@ -39,48 +36,56 @@ const PERMISSION: Record<TenantLifecycleAction, string> = {
   deprovision: 'tenant.deprovision',
 };
 
-/**
- * Spec §11.2's hero lifecycle. Every tenant mutation reads the record back, so it also needs
- * `tenant.view` (BG-31). The request's makers see Approve, Return for changes and Reject disabled
- * (`blockedTenantActions`); an amender's refusal is explained when it comes (BG-08).
- */
-export function availableTenantActions(
-  status: TenantStatus,
-  holder: PermissionHolder,
-): TenantLifecycleAction[] {
-  if (!can(holder, 'tenant.view')) return [];
-  return ACTIONS_BY_STATUS[status].filter((action) => can(holder, PERMISSION[action]));
-}
+type TenantGate = Pick<
+  TenantDetail,
+  'requestedBy' | 'submittedBy' | 'status' | 'regulatoryPackCode'
+>;
 
-export const TENANT_MAKER_BLOCKED =
+export const TENANT_MAKER_NOTE =
   'You requested or submitted this institution, so another platform administrator must decide it.';
 
 /** A draft with no regulatory pack cannot be submitted (the platform's `binding_required`). */
 export const TENANT_PACK_REQUIRED = 'Add a regulatory pack before submitting.';
 
-/** BG-08 (TenantCheckerRule): its requester and its submitter never approve, return or reject it,
- * and no tenant switch relaxes the platform's own checker. An amender may still return it (the
- * platform refuses them only an approval or a rejection, by name). `callerId` null (no profile):
- * nothing blocks the makers. A draft with no regulatory pack blocks Submit with its reason. */
-export function blockedTenantActions(
-  actions: readonly TenantLifecycleAction[],
-  tenant: Pick<TenantDetail, 'requestedBy' | 'submittedBy' | 'status' | 'regulatoryPackCode'>,
+const DECISIONS: readonly TenantLifecycleAction[] = ['approve', 'return', 'reject'];
+
+/** Why an action the status and the holder's codes allow is closed to this caller, or null. */
+function blockedBy(
+  action: TenantLifecycleAction,
+  tenant: TenantGate,
   callerId: string | null,
-): Partial<Record<TenantLifecycleAction, string>> {
-  const blocked: Partial<Record<TenantLifecycleAction, string>> = {};
-  if (actions.includes('submit') && tenant.status === 'DRAFT' && !tenant.regulatoryPackCode) {
-    blocked.submit = TENANT_PACK_REQUIRED;
+): string | null {
+  if (action === 'submit' && !tenant.regulatoryPackCode) return TENANT_PACK_REQUIRED;
+  if (
+    DECISIONS.includes(action) &&
+    callerId !== null &&
+    isMaker([tenant.requestedBy?.id, tenant.submittedBy?.id], callerId)
+  ) {
+    return TENANT_MAKER_NOTE;
   }
-  const maker =
-    callerId !== null && isMaker([tenant.requestedBy?.id, tenant.submittedBy?.id], callerId);
-  if (maker) {
-    for (const action of actions) {
-      if (action === 'approve' || action === 'return' || action === 'reject') {
-        blocked[action] = TENANT_MAKER_BLOCKED;
-      }
-    }
-  }
-  return blocked;
+  return null;
+}
+
+/**
+ * Spec §11.2's hero lifecycle: the actions open to the caller now, and the sentence that explains
+ * a closed one. Every tenant mutation reads the record back, so it also needs `tenant.view`
+ * (BG-31). BG-08 (TenantCheckerRule): its requester and its submitter never approve, return or
+ * reject it, and no tenant switch relaxes that. An amender may still return it, and the platform's
+ * refusal of their approval is explained when it comes. `callerId` null (no profile) blocks
+ * nobody.
+ */
+export function tenantActions(
+  tenant: TenantGate,
+  holder: PermissionHolder,
+  callerId: string | null,
+): { actions: TenantLifecycleAction[]; note: string | null } {
+  if (!can(holder, 'tenant.view')) return { actions: [], note: null };
+  const held = ACTIONS_BY_STATUS[tenant.status].filter((action) => can(holder, PERMISSION[action]));
+  const reasons = held.map((action) => blockedBy(action, tenant, callerId));
+  return {
+    actions: held.filter((_, index) => reasons[index] === null),
+    note: reasons.find((reason) => reason !== null) ?? null,
+  };
 }
 
 /** Contract §E.2: a retry needs a FAILED bootstrap (else 409), and it reads the tenant back. */
@@ -97,7 +102,7 @@ export function canRetryBootstrap(
 
 const BOOTSTRAP_LABELS: Record<BootstrapStatus, string> = {
   DRAFT: 'Not started',
-  PENDING_ACTIVATION: 'Waiting for approval',
+  PENDING_ACTIVATION: 'Pending approval',
   QUEUED: 'Queued',
   PROVISIONING_IDENTITY: 'Setting up the first administrator',
   COMPLETED: 'Completed',

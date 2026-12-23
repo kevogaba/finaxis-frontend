@@ -105,7 +105,7 @@ export const CONTROL_SUBLEDGER_KINDS: ReferenceTable = [
 /** `ManualJournalStatus`, `domain/ManualJournalModel.kt` (contract D.5). */
 export const MANUAL_JOURNAL_STATUSES: ReferenceTable = [
   { value: 'DRAFT', label: 'Draft' },
-  { value: 'PENDING_APPROVAL', label: 'Waiting for approval' },
+  { value: 'PENDING_APPROVAL', label: 'Pending approval' },
   { value: 'POSTED', label: 'Posted' },
   { value: 'CANCELLED', label: 'Cancelled' },
 ];
@@ -113,7 +113,7 @@ export const MANUAL_JOURNAL_STATUSES: ReferenceTable = [
 /** `OpeningBatchStatus`, `domain/OpeningBalanceModel.kt` (completion contract, section 4). */
 export const OPENING_BATCH_STATUSES: ReferenceTable = [
   { value: 'DRAFT', label: 'Draft' },
-  { value: 'PENDING_APPROVAL', label: 'Waiting for approval' },
+  { value: 'PENDING_APPROVAL', label: 'Pending approval' },
   { value: 'POSTED', label: 'Posted' },
   { value: 'CANCELLED', label: 'Cancelled' },
   { value: 'REVERSED', label: 'Reversed' },
@@ -178,7 +178,7 @@ export const FISCAL_PERIOD_STATUSES: ReferenceTable = [
 
 /** `FiscalPeriodCloseRequestStatus`, `application/FiscalPeriodCloseRequestPorts.kt` (contract C.4). */
 export const CLOSE_REQUEST_STATUSES: ReferenceTable = [
-  { value: 'PENDING', label: 'Pending' },
+  { value: 'PENDING', label: 'Pending approval' },
   { value: 'APPROVED', label: 'Approved' },
   { value: 'REJECTED', label: 'Rejected' },
   { value: 'WITHDRAWN', label: 'Withdrawn' },
@@ -265,7 +265,7 @@ export const EXCHANGE_RATE_TYPES: ReferenceTable = [
 
 /** `ExchangeRateStatus`, `domain/ExchangeRateModel.kt`. */
 export const EXCHANGE_RATE_STATUSES: ReferenceTable = [
-  { value: 'PENDING', label: 'Waiting for approval' },
+  { value: 'PENDING', label: 'Pending approval' },
   { value: 'APPROVED', label: 'Approved' },
   { value: 'REJECTED', label: 'Rejected' },
   { value: 'WITHDRAWN', label: 'Withdrawn' },
@@ -274,7 +274,7 @@ export const EXCHANGE_RATE_STATUSES: ReferenceTable = [
 
 /** `ExchangeRateToleranceStatus`, `domain/ExchangeRateModel.kt`. */
 export const EXCHANGE_RATE_TOLERANCE_STATUSES: ReferenceTable = [
-  { value: 'PENDING', label: 'Waiting for approval' },
+  { value: 'PENDING', label: 'Pending approval' },
   { value: 'APPROVED', label: 'Approved' },
   { value: 'REJECTED', label: 'Rejected' },
   { value: 'WITHDRAWN', label: 'Withdrawn' },

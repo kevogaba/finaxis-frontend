@@ -30,7 +30,7 @@ describe('BusinessDateIndicator', () => {
     getBusinessDate.mockResolvedValueOnce({ date: '07-09-2026', status: 'OPEN' });
     renderWithProviders(<>{await BusinessDateIndicator()}</>);
 
-    const link = screen.getByRole('link', { name: 'Mon, 7 Sep 2026 · Business date · Open' });
+    const link = screen.getByRole('link', { name: '7 Sep 2026 · Business date · Open' });
     expect(link).toHaveAttribute('href', '/admin/business-date');
     expect(within(link).getByTestId('EventOutlinedIcon')).toBeInTheDocument();
   });

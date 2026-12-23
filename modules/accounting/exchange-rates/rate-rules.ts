@@ -25,7 +25,7 @@ export function rateText(
   return `${trimTrailingZeros(rate.rate)} ${rate.functionalCurrencyCode} per 1 ${rate.currencyCode}`;
 }
 
-/** `USD daily rate for Fri, 4 Sep 2026`. */
+/** `USD daily rate for 4 Sep 2026`. */
 export function rateTitle(rate: Pick<ExchangeRate, 'currencyCode' | 'rateType' | 'rateDate'>) {
   const type = labelFor(EXCHANGE_RATE_TYPES, rate.rateType).toLowerCase();
   return `${rate.currencyCode} ${type} rate for ${formatBusinessDate(rate.rateDate, 'short')}`;

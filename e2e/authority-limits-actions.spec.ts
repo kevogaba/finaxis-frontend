@@ -55,7 +55,7 @@ test.describe('authority limits (propose, approve, reject, withdraw)', () => {
 
     await expect(page).toHaveURL(/\/admin\/authority-limits\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name: ROLE_TITLE })).toBeVisible();
-    await expect(statusChip(page, 'Pending')).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
     await expect(mainText(page, 'KES 300,000.00', { exact: true })).toBeVisible();
   });
 
@@ -81,7 +81,7 @@ test.describe('authority limits (propose, approve, reject, withdraw)', () => {
     await authenticate(context, testInfo, 'authority-limits-actions');
     await enterAdmin(page, `${PATH}/${CHECKER_APPROVE}`, { heading: ROLE_TITLE });
 
-    await expect(statusChip(page, 'Pending')).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
     await page.getByRole('main').getByRole('button', { name: 'Approve', exact: true }).click();
     const dialog = openDialog(page);
     await expect(dialog.getByText('Approve this limit?')).toBeVisible();

@@ -48,10 +48,8 @@ describe('rateText', () => {
 
 describe('rateTitle', () => {
   it('names the currency, the type and the day', () => {
-    expect(rateTitle(RATE)).toBe('USD daily rate for Fri, 4 Sep 2026');
-    expect(rateTitle({ ...RATE, rateType: 'CLOSING' })).toBe(
-      'USD closing rate for Fri, 4 Sep 2026',
-    );
+    expect(rateTitle(RATE)).toBe('USD daily rate for 4 Sep 2026');
+    expect(rateTitle({ ...RATE, rateType: 'CLOSING' })).toBe('USD closing rate for 4 Sep 2026');
   });
 });
 
@@ -101,7 +99,7 @@ describe('approveRateDescription', () => {
   it('names the rate it replaces', () => {
     const inForce = { ...RATE, rate: '129.2500000000', status: 'APPROVED' };
     expect(approveRateDescription(RATE, { known: true, rate: inForce })).toBe(
-      "129.5 KES per 1 USD becomes the USD daily rate for Fri, 4 Sep 2026. It replaces the approved rate of 129.25 KES per 1 USD, which is then marked superseded. An approved rate can't be revoked, only replaced by a correction.",
+      "129.5 KES per 1 USD becomes the USD daily rate for 4 Sep 2026. It replaces the approved rate of 129.25 KES per 1 USD, which is then marked superseded. An approved rate can't be revoked, only replaced by a correction.",
     );
   });
 

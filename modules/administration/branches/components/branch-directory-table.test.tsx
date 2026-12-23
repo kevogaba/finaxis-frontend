@@ -64,7 +64,7 @@ describe('BranchDirectoryTable', () => {
     expect(screen.getByText('Operations')).toBeInTheDocument();
     expect(screen.getByText('Service centre')).toBeInTheDocument();
     expect(screen.getByText('Suspended')).toBeInTheDocument();
-    expect(screen.getByText('01 Jul 2026')).toBeInTheDocument();
+    expect(screen.getByText('1 Jul 2026')).toBeInTheDocument();
   });
 
   it('keeps the Created date on one line and drops the misleading row hover (V5, V8)', () => {
@@ -77,7 +77,7 @@ describe('BranchDirectoryTable', () => {
       />,
     );
 
-    expect(screen.getByText('01 Jul 2026')).toHaveStyle({ whiteSpace: 'nowrap' });
+    expect(screen.getByText('1 Jul 2026')).toHaveStyle({ whiteSpace: 'nowrap' });
     const row = screen.getByRole('link', { name: 'Westlands Branch' }).closest('tr');
     expect(row).not.toHaveClass('MuiTableRow-hover');
   });

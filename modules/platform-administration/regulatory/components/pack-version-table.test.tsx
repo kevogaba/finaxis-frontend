@@ -60,12 +60,12 @@ describe('PackVersionTable', () => {
       `/platform-admin/regulatory-packs/${PACK_ID}/versions/18100000-0000-4000-8000-000000000402`,
     );
     expect(current[1]).toHaveTextContent(/^Approved$/);
-    expect(current[2]).toHaveTextContent(/^Fri, 1 Jan 2027$/);
+    expect(current[2]).toHaveTextContent(/^1 Jan 2027$/);
     expect(current[3]).toHaveTextContent(/^Open$/);
     expect(current[4]).toHaveTextContent(/^Weekend days and the capital amount$/);
 
     const superseded = cellsAt(rows, 2);
     expect(superseded[1]).toHaveTextContent(/^Superseded$/);
-    expect(superseded[3]).toHaveTextContent(/^Thu, 31 Dec 2026$/);
+    expect(superseded[3]).toHaveTextContent(/^31 Dec 2026$/);
   });
 });

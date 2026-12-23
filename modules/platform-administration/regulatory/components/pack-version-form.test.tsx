@@ -149,7 +149,7 @@ describe('PackVersionForm', () => {
       effectiveFrom: '2027-01-01',
       changeSummary: 'Liquidity ratio update',
       rows,
-      factsNote: 'Takes effect on Friday, 1 January 2027. Summary: Liquidity ratio update',
+      factsNote: 'Takes effect on 1 Jan 2027. Summary: Liquidity ratio update',
     });
 
     expect(screen.queryByLabelText(/Takes effect on/)).not.toBeInTheDocument();

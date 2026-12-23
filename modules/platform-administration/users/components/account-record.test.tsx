@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
 import type { UserSummary } from '@/modules/administration/users/user-contract';
 import { renderWithProviders } from '@/test/test-utils';
@@ -59,6 +60,14 @@ function fact(label: string): HTMLElement {
   return value;
 }
 
+/** The header menu's items; none without a menu. Leaves the menu open. */
+async function menuItems(): Promise<(string | null)[]> {
+  const more = screen.queryByRole('button', { name: 'More actions for Esi Mensah' });
+  if (!more) return [];
+  await userEvent.setup().click(more);
+  return screen.getAllByRole('menuitem').map((item) => item.textContent);
+}
+
 describe('AccountRecord', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -86,60 +95,52 @@ describe('AccountRecord', () => {
     expect(fact('Membership in Acme SACCO')).toHaveTextContent('Active');
   });
 
-  it('offers the actions by status and code, and none without a code', () => {
+  it('offers the actions by status and code in the menu, and only the account link without a code', async () => {
     const { unmount } = show();
-
-    expect(screen.getByRole('button', { name: 'Suspend account' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Deactivate account' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Reactivate account' })).toBeNull();
+    expect(await menuItems()).toEqual(['View account', 'Suspend account', 'Deactivate account']);
     unmount();
 
-    // `user.view` alone shows the record: no action, and no note about actions either.
+    // `user.view` alone shows the record: the link, no action, and nothing about actions.
     show({ permissions: ['user.view'] });
-    expect(screen.queryByRole('button', { name: /account$/ })).toBeNull();
-    expect(screen.queryByText(/deactivated/i)).toBeNull();
-    expect(screen.queryByText(/Only an active account/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'View account' })).toHaveAttribute(
+      'href',
+      `/platform-admin/users/${ESI}`,
+    );
+    expect(await menuItems()).toEqual([]);
+    expect(screen.queryByText(OWN_ACCOUNT)).toBeNull();
   });
 
-  it('offers Reactivate alone for a suspended account', () => {
+  it('makes Reactivate the one lifecycle action of a suspended account', async () => {
     show({ user: { userStatus: 'SUSPENDED' } });
 
     expect(screen.getByRole('button', { name: 'Reactivate account' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Suspend account' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Deactivate account' })).toBeNull();
+    expect(await menuItems()).toEqual(['View account']);
   });
 
-  it('says a deactivated account is final, with no action', () => {
+  it('offers no lifecycle action on a deactivated account, whose status says why', async () => {
     show({ user: { userStatus: 'DEACTIVATED' } });
 
+    expect(screen.getAllByText('Account deactivated')[0]).toBeVisible();
     expect(screen.queryByRole('button', { name: /account$/ })).toBeNull();
-    expect(
-      screen.getByText("This account is deactivated. The platform can't reactivate it."),
-    ).toBeVisible();
+    expect(await menuItems()).toEqual([]);
   });
 
-  it('disables Suspend and Deactivate on your own record, comparing ids in one case', () => {
+  it('offers no Suspend or Deactivate on your own record, comparing ids in one case, and says why', async () => {
     show({ signedInUserId: ESI.toUpperCase() });
 
-    for (const name of ['Suspend account', 'Deactivate account']) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(OWN_ACCOUNT);
-    }
     expect(screen.getAllByText(OWN_ACCOUNT)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /account$/ })).toBeNull();
+    expect(await menuItems()).toEqual([]);
   });
 
-  it("leaves another person's account actionable", () => {
-    show({ signedInUserId: '17000000-0000-4000-8000-0000000000ef' });
+  it.each([
+    ["another person's account", '17000000-0000-4000-8000-0000000000ef'],
+    ["an account when the signed-in person can't be told", null],
+  ])('leaves %s actionable', async (_case, signedInUserId) => {
+    show({ signedInUserId });
 
-    expect(screen.getByRole('button', { name: 'Suspend account' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Deactivate account' })).toBeEnabled();
-  });
-
-  it("doesn't block anything when the signed-in person can't be told (a null id)", () => {
-    show({ signedInUserId: null });
-
-    expect(screen.getByRole('button', { name: 'Suspend account' })).toBeEnabled();
+    expect(await menuItems()).toContain('Suspend account');
+    expect(screen.queryByText(OWN_ACCOUNT)).toBeNull();
   });
 
   it('words a provisioning account', () => {

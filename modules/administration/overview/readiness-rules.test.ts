@@ -164,9 +164,9 @@ describe('Onboarding', () => {
 
 describe('Business date', () => {
   it.each([
-    ['OPEN', 'ready', 'Open for Mon, 7 Sep 2026.'],
-    ['CLOSING', 'attention', 'Close of business is in progress for Mon, 7 Sep 2026.'],
-    ['CLOSED', 'attention', 'Closed for Mon, 7 Sep 2026.'],
+    ['OPEN', 'ready', 'Open for 7 Sep 2026.'],
+    ['CLOSING', 'attention', 'Close of business is in progress for 7 Sep 2026.'],
+    ['CLOSED', 'attention', 'Closed for 7 Sep 2026.'],
   ] as const)('reads %s as %s', (status, state, detail) => {
     expect(businessDateItem(ok({ date: '07-09-2026', status }))).toMatchObject({ state, detail });
   });
@@ -193,7 +193,7 @@ describe('Business date', () => {
     ).toMatchObject({
       state: 'attention',
       detail:
-        'Open for Mon, 7 Sep 2026. Not ready for close of business: 2 manual journals waiting for approval.',
+        'Open for 7 Sep 2026. Not ready for close of business: 2 manual journals waiting for approval.',
     });
   });
 

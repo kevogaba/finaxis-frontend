@@ -182,7 +182,7 @@ describe('Exchange rate record', () => {
     getExchangeRate.mockResolvedValue(RATE);
     await record();
     expect(
-      screen.getByRole('heading', { level: 1, name: 'USD daily rate for Fri, 4 Sep 2026' }),
+      screen.getByRole('heading', { level: 1, name: 'USD daily rate for 4 Sep 2026' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     expect(findRateInForce).toHaveBeenCalledTimes(1);

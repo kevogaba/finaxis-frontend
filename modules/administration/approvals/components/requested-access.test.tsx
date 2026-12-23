@@ -141,7 +141,7 @@ describe('RequestedAccess', () => {
     expect(branches).toHaveAttribute('tabindex', '0');
     // The embedded name and the date, in the organisation's time zone (BG-09).
     expect(within(branches).getByText('Westlands Branch')).toBeInTheDocument();
-    expect(within(branches).getByText('02 Nov 2026 · 10:30')).toBeInTheDocument();
+    expect(within(branches).getByText('2 Nov 2026 · 10:30')).toBeInTheDocument();
     // Nothing here can be revoked: this page decides the request, it doesn't edit access.
     expect(screen.queryByRole('button', { name: /Revoke/ })).toBeNull();
     // The card and the two scrolling tables are the only regions (each found by its own name above).

@@ -2,17 +2,14 @@ import { can, canAll, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import type { ActorRef } from '@/lib/api/wire';
 import { userApprovalState } from '@/modules/administration/approvals/approval-rules';
-import { isMaker, isSameUser } from '@/modules/administration/approvals/maker-checker';
+import { isSameUser } from '@/modules/administration/approvals/maker-checker';
 import type { BranchStatus } from '@/modules/administration/branches/branch-contract';
 import {
   pendingBranchAction,
   type SendBackAction,
 } from '@/modules/administration/branches/branch-rules';
 import type { MembershipStatus, UserStatus } from '@/modules/administration/users/user-contract';
-import {
-  accountBlockedNote,
-  USER_MAKER_CHECKER_BLOCKED,
-} from '@/modules/administration/users/user-rules';
+import { USER_MAKER_CHECKER_BLOCKED } from '@/modules/administration/users/user-rules';
 import type { TenantStatus } from '../tenants/tenant-contract';
 
 /**
@@ -67,20 +64,22 @@ interface MemberRow {
   createdBy: ActorRef;
 }
 
-/** A row's Approve: `null` when it isn't offered (decided, or already approved into identity
- * provisioning, BG-11), else the caption that disables it, or `null` for none. The platform checker
- * is never the maker or the beneficiary, whatever the institution's switch (`MembershipCheckerRule`).
- * `callerId` null (no profile): nothing blocks, and the platform decides. */
+/** Whether a row's Approve is open, and the note when only someone else may give it. A row that is
+ * decided, already approved into identity provisioning (BG-11), or whose account is blocked, gets
+ * neither. The platform checker is never the maker or the beneficiary, whatever the institution's
+ * switch (`MembershipCheckerRule`). `callerId` null (no profile): the platform decides. */
 export function memberApproval(
   row: MemberRow,
   callerId: string | null,
-): { blocked: string | null } | null {
-  const state = userApprovalState(row.membershipStatus, row.userStatus);
-  if (state !== 'awaiting' && state !== 'blocked') return null;
-  if (state === 'blocked') return { blocked: accountBlockedNote(row.userStatus) };
-  if (isSameUser(row.createdBy?.id, callerId)) return { blocked: USER_MAKER_CHECKER_BLOCKED };
-  if (isSameUser(row.id, callerId)) return { blocked: OWN_MEMBERSHIP_APPROVAL };
-  return { blocked: null };
+): { open: boolean; note: string | null } {
+  if (userApprovalState(row.membershipStatus, row.userStatus) !== 'awaiting') {
+    return { open: false, note: null };
+  }
+  if (isSameUser(row.createdBy?.id, callerId)) {
+    return { open: false, note: USER_MAKER_CHECKER_BLOCKED };
+  }
+  if (isSameUser(row.id, callerId)) return { open: false, note: OWN_MEMBERSHIP_APPROVAL };
+  return { open: true, note: null };
 }
 
 // ── Branches ─────────────────────────────────────────────────────────────────────────────────────
@@ -114,40 +113,43 @@ interface BranchContext {
   callerId: string | null;
 }
 
+export const PLATFORM_ACTIVATE_BLOCKED =
+  'You created or submitted this branch, so another administrator must activate it.';
+
 /**
  * `PlatformTenantBranchController`: submit (`branch.create`), activate (`branch.approve`) and return
  * (`branch.approve`) are the checker's, bounded by the window. A pending branch's creator or latest
  * submitter withdraws it instead (`branch.create`), which the window doesn't bound: taking back
- * one's own request grants nothing. Every route reads the branch back, so all need `branch.view`.
+ * one's own request grants nothing. They never activate it (`lifecycle.approver_is_branch_maker`),
+ * and the note says so; an editor's refusal is explained when it comes, since nothing exposes who
+ * edited. Every route reads the branch back, so all need `branch.view`.
  */
 export function checkerBranchActions(
   branch: BranchRow,
   { tenantStatus, window, holder, callerId }: BranchContext,
-): CheckerBranchAction[] {
-  if (!BRANCH_STATES.includes(tenantStatus) || !can(holder, 'branch.view')) return [];
+): { actions: CheckerBranchAction[]; note: string | null } {
+  const none = { actions: [], note: null };
+  if (!BRANCH_STATES.includes(tenantStatus) || !can(holder, 'branch.view')) return none;
   const open = window !== 'closed';
-  if (branch.status === 'DRAFT') return open && can(holder, 'branch.create') ? ['submit'] : [];
-  if (branch.status !== 'PENDING_APPROVAL') return [];
-  const actions: CheckerBranchAction[] = [];
-  const sendBack = callerId === null ? 'return' : pendingBranchAction(branch, callerId);
-  if (
-    sendBack === 'withdraw' ? can(holder, 'branch.create') : open && can(holder, 'branch.approve')
-  ) {
-    actions.push(sendBack);
+  if (branch.status === 'DRAFT') {
+    return open && can(holder, 'branch.create') ? { actions: ['submit'], note: null } : none;
   }
-  if (open && tenantStatus === 'ACTIVE' && can(holder, 'branch.approve')) actions.push('activate');
-  return actions;
-}
-
-export const PLATFORM_ACTIVATE_BLOCKED =
-  'You created or submitted this branch, so another administrator must activate it.';
-
-/** The platform route also refuses the submitter (`lifecycle.approver_is_branch_maker`), and no
- * switch relaxes it. An editor's refusal is explained when it comes: nothing exposes who edited. */
-export function activateBlocked(branch: BranchRow, callerId: string | null): string | null {
-  return callerId !== null && isMaker([branch.createdBy?.id, branch.submittedBy?.id], callerId)
-    ? PLATFORM_ACTIVATE_BLOCKED
-    : null;
+  if (branch.status !== 'PENDING_APPROVAL') return none;
+  const approves = open && can(holder, 'branch.approve');
+  const activates = approves && tenantStatus === 'ACTIVE';
+  if (callerId !== null && pendingBranchAction(branch, callerId) === 'withdraw') {
+    return {
+      actions: can(holder, 'branch.create') ? ['withdraw'] : [],
+      note: activates ? PLATFORM_ACTIVATE_BLOCKED : null,
+    };
+  }
+  return {
+    actions: [
+      ...(approves ? (['return'] as const) : []),
+      ...(activates ? (['activate'] as const) : []),
+    ],
+    note: null,
+  };
 }
 
 // ── The tabs' notes ──────────────────────────────────────────────────────────────────────────────

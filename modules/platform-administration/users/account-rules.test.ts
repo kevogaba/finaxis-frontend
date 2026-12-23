@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { USER_STATUSES, type UserStatus } from '@/modules/administration/users/user-contract';
 import {
-  ACCOUNT_DEACTIVATED_NOTE,
-  ACCOUNT_NOT_ACTIONABLE_NOTE,
-  accountActionsNote,
+  accountActions,
   accountChipLabel,
   accountScopeNote,
-  availableAccountActions,
-  blockedAccountActions,
   canEditProfile,
   membershipChipLabel,
   PHONE_E164,
@@ -29,55 +25,50 @@ const EXPECTED: Record<UserStatus, AccountAction[]> = {
   ARCHIVED: [],
 };
 
+/** The actions on someone else's account. */
+const open = (status: UserStatus, holder: { permissions: string[] }) =>
+  accountActions({ status, self: false }, holder);
+
 describe('account rules', () => {
   it.each(USER_STATUSES.map((status) => [status, EXPECTED[status]] as const))(
-    'offers each status its actions: %s → %j',
+    'offers each status its actions, and says nothing: %s → %j',
     (status, expected) => {
-      expect(availableAccountActions(status, ALL)).toEqual(expected);
+      expect(open(status, ALL)).toEqual({ actions: expected, note: null });
     },
   );
 
   it("needs each action's own code and user.view, which it implies (ADR 0030)", () => {
     const holder = (...codes: string[]) => ({ permissions: ['user.view', ...codes] });
-    expect(availableAccountActions('ACTIVE', holder('user.suspend'))).toEqual(['suspend']);
-    expect(availableAccountActions('ACTIVE', holder('user.deactivate'))).toEqual(['deactivate']);
-    expect(availableAccountActions('ACTIVE', holder('user.activate'))).toEqual([]);
-    expect(availableAccountActions('SUSPENDED', holder('user.suspend', 'user.deactivate'))).toEqual(
-      [],
-    );
-    expect(availableAccountActions('SUSPENDED', holder('user.activate'))).toEqual(['reactivate']);
-    expect(availableAccountActions('ACTIVE', holder())).toEqual([]);
+    expect(open('ACTIVE', holder('user.suspend')).actions).toEqual(['suspend']);
+    expect(open('ACTIVE', holder('user.deactivate')).actions).toEqual(['deactivate']);
+    expect(open('ACTIVE', holder('user.activate')).actions).toEqual([]);
+    expect(open('SUSPENDED', holder('user.suspend', 'user.deactivate')).actions).toEqual([]);
+    expect(open('SUSPENDED', holder('user.activate')).actions).toEqual(['reactivate']);
+    expect(open('ACTIVE', holder()).actions).toEqual([]);
     // The mutation without its view.
-    expect(availableAccountActions('ACTIVE', { permissions: ['user.suspend'] })).toEqual([]);
+    expect(open('ACTIVE', { permissions: ['user.suspend'] }).actions).toEqual([]);
   });
 
-  it('blocks Suspend and Deactivate on your own account only', () => {
-    expect(blockedAccountActions(['suspend', 'deactivate'], { self: true })).toEqual({
-      suspend: OWN_ACCOUNT,
-      deactivate: OWN_ACCOUNT,
+  it('closes Suspend and Deactivate on your own account, and says who can', () => {
+    const own = { actions: [], note: OWN_ACCOUNT };
+    expect(accountActions({ status: 'ACTIVE', self: true }, ALL)).toEqual(own);
+    expect(
+      accountActions(
+        { status: 'ACTIVE', self: true },
+        { permissions: ['user.view', 'user.deactivate'] },
+      ),
+    ).toEqual(own);
+  });
+
+  it('says nothing about your own account when no action would be yours anyway', () => {
+    expect(
+      accountActions({ status: 'ACTIVE', self: true }, { permissions: ['user.view'] }),
+    ).toEqual({ actions: [], note: null });
+    // Reactivate never needs it: a suspended account can't be signed in.
+    expect(accountActions({ status: 'SUSPENDED', self: true }, ALL)).toEqual({
+      actions: ['reactivate'],
+      note: null,
     });
-    expect(blockedAccountActions(['suspend', 'deactivate'], { self: false })).toEqual({});
-    // Reactivate never needs it (a suspended account can't be signed in), and only offered actions
-    // get a caption.
-    expect(blockedAccountActions(['reactivate'], { self: true })).toEqual({});
-    expect(blockedAccountActions(['deactivate'], { self: true })).toEqual({
-      deactivate: OWN_ACCOUNT,
-    });
-  });
-
-  it.each([
-    ['DEACTIVATED', ACCOUNT_DEACTIVATED_NOTE],
-    ['INVITED', ACCOUNT_NOT_ACTIONABLE_NOTE],
-    ['PROVISIONING_IDP', ACCOUNT_NOT_ACTIONABLE_NOTE],
-    ['LOCKED', ACCOUNT_NOT_ACTIONABLE_NOTE],
-    ['ACTIVE', null],
-    ['SUSPENDED', null],
-  ] as const)('explains a %s account with no action: %j', (status, note) => {
-    expect(accountActionsNote(status, ALL)).toBe(note);
-  });
-
-  it('says nothing to a holder without any account code', () => {
-    expect(accountActionsNote('DEACTIVATED', { permissions: ['user.view'] })).toBeNull();
   });
 
   it('words the hero chips and the scope notes', () => {

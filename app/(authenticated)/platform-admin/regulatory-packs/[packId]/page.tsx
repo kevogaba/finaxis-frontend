@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
+import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
@@ -17,11 +16,13 @@ import {
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
+import { HeaderActions } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
+import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import { PageHeader } from '@/components/shell/page-header';
-import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
@@ -35,7 +36,7 @@ import { PACK_VERSION_STATUSES } from '@/modules/platform-administration/regulat
 import {
   PACK_STATUS_LABELS,
   PACK_VERSION_STATUS_LABELS,
-  proposeOffer,
+  proposal,
 } from '@/modules/platform-administration/regulatory/pack-rules';
 import {
   isPackId,
@@ -44,6 +45,7 @@ import {
 
 export const metadata: Metadata = { title: 'Regulatory pack' };
 
+const EYEBROW = 'Platform administration · Regulatory pack';
 const VIEW = 'regulatory_pack.view';
 
 interface RegulatoryPackPageProps {
@@ -69,7 +71,7 @@ export default async function RegulatoryPackPage({
   if (!canTenantWide(holder, VIEW)) {
     return (
       <>
-        <PageHeader eyebrow="Platform administration" title="Regulatory pack" />
+        <PageHeader eyebrow={EYEBROW} title="Regulatory pack" />
         <Paper>
           <ForbiddenState />
         </Paper>
@@ -88,7 +90,7 @@ export default async function RegulatoryPackPage({
   if (!pack.ok) {
     return (
       <>
-        <PageHeader eyebrow="Platform administration" title="Regulatory pack" />
+        <PageHeader eyebrow={EYEBROW} title="Regulatory pack" />
         <Paper>
           {pack.problem.code === 'forbidden' ? (
             <ForbiddenState />
@@ -100,11 +102,39 @@ export default async function RegulatoryPackPage({
     );
   }
 
+  // The newest version is the open one when a version is in preparation (one at a time, the highest number).
+  const newestItem = newest.ok ? (newest.value.items[0] ?? null) : null;
+  const propose = proposal({
+    packStatus: pack.value.status,
+    canPropose: canAllTenantWide(holder, withViews(['regulatory_pack.propose'])),
+    openVersion:
+      newestItem?.status === 'DRAFT' || newestItem?.status === 'PENDING_APPROVAL'
+        ? newestItem
+        : null,
+  });
   const header = (
-    <PageHeader
-      eyebrow="Regulatory packs"
+    <RecordHero
+      back={{ href: '/platform-admin/regulatory-packs', label: 'Back to regulatory packs' }}
+      avatar={{ kind: 'icon', icon: <GavelOutlined /> }}
+      eyebrow={EYEBROW}
       title={pack.value.name}
-      description="The pack's versions, newest first. A version is proposed by one person and checked by a second."
+      subtitle={`${pack.value.packCode} · ${countryLabel(pack.value.marketCode)}`}
+      status={
+        <StatusChip value={pack.value.status} label={PACK_STATUS_LABELS[pack.value.status]} />
+      }
+      actions={
+        propose.open ? (
+          <HeaderActions
+            subject={pack.value.name}
+            primary={{
+              id: 'propose',
+              label: 'Propose a version',
+              href: `${path}/versions/new`,
+            }}
+          />
+        ) : undefined
+      }
+      note={propose.note ?? undefined}
     />
   );
 
@@ -141,24 +171,12 @@ export default async function RegulatoryPackPage({
     },
   ];
   const total = versions.value.page.totalItems;
-  // The newest version is the open one when a version is in preparation (one at a time, the highest number).
-  const newestItem = newest.ok ? (newest.value.items[0] ?? null) : null;
-  const open =
-    newestItem !== null &&
-    (newestItem.status === 'DRAFT' || newestItem.status === 'PENDING_APPROVAL')
-      ? { id: newestItem.id, versionNumber: newestItem.versionNumber, status: newestItem.status }
-      : null;
-  const propose = proposeOffer({
-    packStatus: pack.value.status,
-    canPropose: canAllTenantWide(holder, withViews(['regulatory_pack.propose'])),
-    openVersion: open,
-  });
 
   return (
     <>
       {header}
-      <Box sx={{ display: 'grid', gap: 4 }}>
-        <SectionCard title="Pack">
+      <PageStack>
+        <SectionCard title="Details">
           <DescriptionList
             items={[
               { label: 'Pack code', value: pack.value.packCode },
@@ -177,23 +195,10 @@ export default async function RegulatoryPackPage({
             ]}
           />
         </SectionCard>
-        <SectionCard title="Versions">
-          <Box sx={{ display: 'grid', gap: 2, justifyItems: 'start', px: 4.5, pt: 2 }}>
-            {propose.enabled ? (
-              <Button
-                component={NextLink}
-                href={`${path}/versions/new`}
-                variant="contained"
-                size="small"
-              >
-                Propose a version
-              </Button>
-            ) : (
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {propose.reason}
-              </Typography>
-            )}
-          </Box>
+        <SectionCard
+          title="Versions"
+          description="Newest first. A version is proposed by one person and checked by a second."
+        >
           <ListNavigationProvider>
             <Box sx={{ overflow: 'hidden', position: 'relative' }}>
               <ListToolbar
@@ -216,7 +221,7 @@ export default async function RegulatoryPackPage({
             </Box>
           </ListNavigationProvider>
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

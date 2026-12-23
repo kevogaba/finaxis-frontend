@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
@@ -23,7 +23,7 @@ import {
 } from '../checker-actions';
 import { CHECKER_AUDIT_NOTE, type CheckerBranchAction } from '../checker-rules';
 
-/** A row's buttons, wrapping under each other in a narrow cell, the caption under them. */
+/** A row's buttons, wrapping under each other in a narrow cell, the note under them. */
 const ROW_SX = {
   display: 'flex',
   flexWrap: 'wrap',
@@ -32,13 +32,12 @@ const ROW_SX = {
   maxWidth: 240,
 } as const;
 
-/** Visible text, not a tooltip: a disabled button can't take focus to reveal one. */
-function Caption({ id, text }: { id: string; text: string }) {
+/** Why a row's decision isn't here: someone else takes it. */
+export function RowNote({ text }: { text: string }) {
   return (
     <Typography
-      id={id}
       variant="caption"
-      sx={{ color: 'text.secondary', flexBasis: '100%', textWrap: 'pretty' }}
+      sx={{ display: 'block', color: 'text.secondary', maxWidth: 240, textWrap: 'pretty' }}
     >
       {text}
     </Typography>
@@ -62,8 +61,6 @@ interface MemberApproveButtonProps {
   tenantId: string;
   membershipId: string;
   name: string;
-  /** Why the platform would refuse this caller (`memberApproval`): shown disabled with it. */
-  blocked: string | null;
   /** I2: the organisation the page rendered for; forwarded to `ReasonDialog` as a hidden field. */
   contextOrganisationId?: string;
 }
@@ -73,11 +70,9 @@ export function MemberApproveButton({
   tenantId,
   membershipId,
   name,
-  blocked,
   contextOrganisationId,
 }: MemberApproveButtonProps) {
   const notify = useToast();
-  const captionId = useId();
   const [open, setOpen] = useState(false);
   const succeededRef = useFocusTitleOnUnmount();
   // Ruling 10: the approval's echo says which way it went; the wrapper keeps it for the toast.
@@ -95,15 +90,12 @@ export function MemberApproveButton({
         size="small"
         variant="contained"
         aria-label={`Approve ${name}`}
-        disabled={blocked !== null}
-        aria-describedby={blocked === null ? undefined : captionId}
         onClick={() => {
           setOpen(true);
         }}
       >
         {copy.label}
       </Button>
-      {blocked !== null && <Caption id={captionId} text={blocked} />}
       <ReasonDialog
         open={open}
         title={copy.title}
@@ -208,8 +200,8 @@ interface BranchCheckerActionsProps {
   name: string;
   /** `checkerBranchActions`, in the row's order. */
   actions: readonly CheckerBranchAction[];
-  /** Why Activate is disabled for this caller (`activateBlocked`), or null. */
-  activateBlocked: string | null;
+  /** Who else must activate the branch, or null. */
+  note: string | null;
   contextOrganisationId?: string;
 }
 
@@ -220,24 +212,23 @@ export function BranchCheckerActions({
   branchId,
   name,
   actions,
-  activateBlocked,
+  note,
   contextOrganisationId,
 }: BranchCheckerActionsProps) {
   const notify = useToast();
-  const captionId = useId();
   const [open, setOpen] = useState<CheckerBranchAction | null>(null);
   const buttonRefs = useRef(new Map<string, HTMLButtonElement | null>());
   const succeededRef = useFocusTitleOnUnmount();
   const actionKey = actions.join(',');
 
-  // A Submit leaves the row with Withdraw and Activate, so the component stays: focus goes to the
-  // first enabled action still offered, else the record title (DecisionBar's rule).
+  // A Submit leaves the row with Withdraw, so the component stays: focus goes to the first action
+  // still offered, else the record title (DecisionBar's rule).
   useEffect(() => {
     if (!succeededRef.current) return;
     succeededRef.current = false;
     const target = (actionKey === '' ? [] : actionKey.split(','))
       .map((id) => buttonRefs.current.get(id))
-      .find((node) => node?.isConnected && !node.disabled);
+      .find((node) => node?.isConnected);
     if (target) target.focus();
     else focusRecordTitle();
   }, [actionKey, succeededRef]);
@@ -246,7 +237,6 @@ export function BranchCheckerActions({
     <Box sx={ROW_SX}>
       {actions.map((id) => {
         const copy = branchCopy(id, name);
-        const blocked = id === 'activate' && activateBlocked !== null;
         return (
           <Button
             key={id}
@@ -256,8 +246,6 @@ export function BranchCheckerActions({
             size="small"
             variant={id === 'submit' || id === 'activate' ? 'contained' : 'outlined'}
             aria-label={copy.accessibleName}
-            disabled={blocked}
-            aria-describedby={blocked ? captionId : undefined}
             onClick={() => {
               setOpen(id);
             }}
@@ -266,9 +254,7 @@ export function BranchCheckerActions({
           </Button>
         );
       })}
-      {actions.includes('activate') && activateBlocked !== null && (
-        <Caption id={captionId} text={activateBlocked} />
-      )}
+      {note !== null && <RowNote text={note} />}
       {actions.map((id) => {
         const copy = branchCopy(id, name);
         return (
