@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
-import { decisionOffers, type DecisionInput } from './authority-limit-decision-rules';
+import { openLimitDecisions, type DecisionInput } from './authority-limit-decision-rules';
 
 const CALLER = '0b000000-0000-4000-8000-0000000000aa';
 const OTHER = '0b000000-0000-4000-8000-0000000000bb';
@@ -30,75 +30,67 @@ function pending(overrides: Partial<DecisionInput> = {}): DecisionInput {
   };
 }
 
-const kinds = (input: DecisionInput) => decisionOffers(input).map((offer) => offer.kind);
+const PROPOSER_NOTE = 'You proposed this limit, so someone else must decide it.';
 
 describe('authority limit decisions', () => {
-  it('offers approve and reject to a second person with the approve code, never withdraw', () => {
-    expect(decisionOffers(pending())).toEqual([
-      { kind: 'approve', enabled: true, reason: null },
-      { kind: 'reject', enabled: true, reason: null },
-    ]);
+  it('opens approve and reject to a second person with the approve code, never withdraw', () => {
+    expect(openLimitDecisions(pending())).toEqual({ decisions: ['approve', 'reject'], note: null });
   });
 
-  it('offers nothing once a limit is no longer pending', () => {
-    expect(decisionOffers(pending({ status: 'APPROVED' }))).toEqual([]);
-    expect(decisionOffers(pending({ status: 'REJECTED' }))).toEqual([]);
-    expect(decisionOffers(pending({ status: 'WITHDRAWN' }))).toEqual([]);
-    expect(decisionOffers(pending({ status: 'SUPERSEDED' }))).toEqual([]);
+  it('opens nothing, and says nothing, once a limit is no longer pending', () => {
+    for (const status of ['APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'] as const) {
+      expect(openLimitDecisions(pending({ status, proposedBy: CALLER }))).toEqual({
+        decisions: [],
+        note: null,
+      });
+    }
   });
 
-  it('offers no approve or reject to a holder without the approve code', () => {
-    expect(kinds(pending({ holder: proposer }))).toEqual([]);
-  });
-
-  it('disables approve and reject for the proposer, with the reason, and offers withdraw', () => {
-    const offers = decisionOffers(pending({ proposedBy: CALLER, holder: administrator }));
-    expect(offers).toEqual([
-      {
-        kind: 'approve',
-        enabled: false,
-        reason: 'You proposed this limit, so someone else must decide it.',
-      },
-      {
-        kind: 'reject',
-        enabled: false,
-        reason: 'You proposed this limit, so someone else must decide it.',
-      },
-      { kind: 'withdraw', enabled: true, reason: null },
-    ]);
-  });
-
-  it('offers withdraw only to the proposer, and only with the propose code', () => {
-    expect(kinds(pending({ proposedBy: CALLER, holder: proposer }))).toEqual(['withdraw']);
-    expect(kinds(pending({ proposedBy: OTHER, holder: proposer }))).toEqual([]);
-  });
-
-  it('blocks approve on the caller’s own subject without user.assign_self, and not reject', () => {
-    const offers = decisionOffers(pending({ subjectIsCaller: true }));
-    expect(offers[0]).toEqual({
-      kind: 'approve',
-      enabled: false,
-      reason:
-        'This limit is on you or a role you hold, so approving it needs the permission to assign access to yourself.',
+  it('opens no approve or reject to a holder without the approve code, and says nothing', () => {
+    expect(openLimitDecisions(pending({ holder: proposer }))).toEqual({
+      decisions: [],
+      note: null,
     });
-    expect(offers[1]).toEqual({ kind: 'reject', enabled: true, reason: null });
   });
 
-  it('enables approve on the caller’s own subject with user.assign_self tenant-wide', () => {
-    const withSelf = holder([
-      'authority_limit.view',
-      'authority_limit.approve',
-      'user.view',
-      'user.assign_self',
-    ]);
-    const offers = decisionOffers(pending({ subjectIsCaller: true, holder: withSelf }));
-    expect(offers[0]).toEqual({ kind: 'approve', enabled: true, reason: null });
+  it('leaves approve and reject out for the proposer, with the reason, and opens withdraw', () => {
+    for (const holds of [administrator, proposer]) {
+      expect(openLimitDecisions(pending({ proposedBy: CALLER, holder: holds }))).toEqual({
+        decisions: ['withdraw'],
+        note: PROPOSER_NOTE,
+      });
+    }
+  });
+
+  it('opens withdraw only with the propose code', () => {
+    expect(openLimitDecisions(pending({ proposedBy: CALLER, holder: approver }))).toEqual({
+      decisions: [],
+      note: PROPOSER_NOTE,
+    });
+    expect(openLimitDecisions(pending({ proposedBy: CALLER, holder: holder([]) }))).toEqual({
+      decisions: [],
+      note: null,
+    });
+  });
+
+  it('leaves approve out on the caller’s own subject without user.assign_self, and not reject', () => {
+    expect(openLimitDecisions(pending({ subjectIsCaller: true }))).toEqual({
+      decisions: ['reject'],
+      note: 'This limit is on you or a role you hold, so approving it needs the permission to assign access to yourself.',
+    });
+  });
+
+  it('opens approve on the caller’s own subject with user.assign_self tenant-wide', () => {
+    expect(openLimitDecisions(pending({ subjectIsCaller: true, holder: administrator }))).toEqual({
+      decisions: ['approve', 'reject'],
+      note: null,
+    });
   });
 
   it('keeps the proposer reason ahead of the self reason', () => {
-    const offers = decisionOffers(
-      pending({ proposedBy: CALLER, subjectIsCaller: true, holder: approver }),
-    );
-    expect(offers[0]?.reason).toBe('You proposed this limit, so someone else must decide it.');
+    expect(
+      openLimitDecisions(pending({ proposedBy: CALLER, subjectIsCaller: true, holder: approver }))
+        .note,
+    ).toBe(PROPOSER_NOTE);
   });
 });

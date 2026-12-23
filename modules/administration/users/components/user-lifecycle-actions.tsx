@@ -1,12 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
-import { focusRecordTitle } from '@/components/data-display/focus-record-title';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { FormAction } from '@/lib/api/action-result';
@@ -24,9 +20,7 @@ import {
 } from '../membership-actions';
 import type { UserStatus } from '../user-contract';
 import type { MembershipAction } from '../user-rules';
-
-/** The self-approval note, which describes the decision it relaxes. */
-const WARNING_ID = 'user-lifecycle-warning';
+import { EditMembershipDialog, type MembershipEdit } from './edit-membership-dialog';
 
 interface ActionCopy {
   label: string;
@@ -40,7 +34,7 @@ interface ActionCopy {
   /** The reason field's label and helper text, when not "Reason" (Approve's remark). */
   reasonLabel?: string;
   reasonHelperText?: string;
-  /** Destructive: an error-toned trigger and dialog. */
+  /** Destructive: an alertdialog. */
   destructive: boolean;
   success: string;
   action: FormAction;
@@ -131,13 +125,10 @@ interface UserLifecycleActionsProps {
   /** From the user read, which always carries it (BG-09). */
   membershipId: string;
   userName: string;
+  /** What is open to the holder now (`openMembershipActions`). */
   actions: readonly MembershipAction[];
-  /** The offered actions that are contextually blocked, each with the caption that says why. */
-  blocked: Partial<Record<MembershipAction, string>>;
-  /** Why the hero has no actions the holder's codes suggest (Ruling 7). */
-  note: string | null;
-  /** Said above the actions: the inviter approving while maker-checker is off (BG-08). */
-  warning?: string | null;
+  /** The Edit membership dialog's values, when the holder may edit it. */
+  edit?: MembershipEdit | null;
   /** The user's account status as the page rendered it. Reject & revoke sends it back so the action
    * can tell a 202 approval (user now provisioning, membership still pending) from a stale tab. */
   userStatus?: UserStatus;
@@ -145,148 +136,69 @@ interface UserLifecycleActionsProps {
   contextOrganisationId?: string;
 }
 
-/** The record hero's membership lifecycle (spec §10.5): availability comes from
- * `availableMembershipActions`, the blocked ones from `blockedMembershipActions`. */
+/** Where each action sits in the header; the rest are in the menu, the dangerous ones in red.
+ * Retry provisioning takes Approve's place once creating the identity failed, never beside it. */
+const PRIMARY: readonly MembershipAction[] = ['approve', 'retry', 'reactivate'];
+const DANGER: readonly MembershipAction[] = ['suspend', 'revoke'];
+
+/** The user record's header actions (spec §10.5, docs/ui-patterns.md). */
 export function UserLifecycleActions({
   membershipId,
   userName,
   actions,
-  blocked,
-  note,
-  warning = null,
+  edit = null,
   userStatus,
   contextOrganisationId,
 }: UserLifecycleActionsProps) {
   const notify = useToast();
-  const [open, setOpen] = useState<MembershipAction | null>(null);
-  const buttonRefs = useRef(new Map<string, HTMLButtonElement | null>());
-  // 08's I3: a successful transition swaps the whole action set (`refresh()`), unmounting the
-  // trigger that had focus. `succeededRef` holds the action that just succeeded and the set it was
-  // offered in, set only by a real success below. The refresh hands this component a new `actions`
-  // array (the server's props, even for the same set; nothing on the client re-creates it), so the
-  // effect below runs once per refresh, and the first after a success consumes it. Focus moves only
-  // when that refresh changed the set. One that left it alone (Resend) keeps focus on the trigger,
-  // which the closing dialog restores, and leaves nothing for a later refresh, or leaving the
-  // record, to act on.
-  const succeededRef = useRef<{ id: MembershipAction; offered: string } | null>(null);
-  const actionKey = actions.join(',');
-
-  useEffect(() => {
-    const succeeded = succeededRef.current;
-    if (succeeded === null) return;
-    succeededRef.current = null;
-    const current = [...actions];
-    if (current.join(',') === succeeded.offered) return;
-
-    // A blocked action is disabled and can't take focus (`focus()` on it is a no-op), so
-    // "enabled" is read off the live DOM node, not re-derived from `blocked` here.
-    const focusable = (id: string): HTMLButtonElement | null => {
-      const node = buttonRefs.current.get(id);
-      return node && node.isConnected && !node.disabled ? node : null;
-    };
-    let target = current.includes(succeeded.id) ? focusable(succeeded.id) : null;
-    for (const id of current) {
-      if (target) break;
-      target = focusable(id);
-    }
-    if (target) {
-      target.focus();
-    } else {
-      focusRecordTitle();
-    }
-  }, [actions]);
-
-  // A success that empties the set (Reject, Revoke) unmounts this component before the effect
-  // above runs for a new render, so the same fallback runs from the cleanup instead. Aliasing the
-  // ref object reads its live value at unmount time, which react-hooks/exhaustive-deps allows.
-  useEffect(() => {
-    const successRef = succeededRef;
-    return () => {
-      if (successRef.current !== null) focusRecordTitle();
-    };
-  }, []);
-
-  // One caption per distinct reason, then the note: visible text, not a tooltip, because a
-  // disabled button can't take focus to reveal one.
-  const captions = [
-    ...new Set([...actions.flatMap((id) => blocked[id] ?? []), ...(note ? [note] : [])]),
-  ];
-  const captionId = (text: string) => `user-action-blocked-${captions.indexOf(text)}`;
+  const [open, setOpen] = useState<MembershipAction | 'edit' | null>(null);
+  const items = actions.map((id) => ({
+    id,
+    label: copyFor(id, userName).label,
+    danger: DANGER.includes(id),
+    onSelect: () => {
+      setOpen(id);
+    },
+  }));
+  const primary = items.find((item) => PRIMARY.includes(item.id));
+  const reject = items.find((item) => item.id === 'reject');
+  const editItem: HeaderAction | null = edit && {
+    id: 'edit',
+    label: 'Edit membership',
+    onSelect: () => {
+      setOpen('edit');
+    },
+  };
 
   return (
     <>
-      <Box
-        // The nested flex context RecordHero's own actions box needs (08's V6): an explicit
-        // flex-end so a full-width caption doesn't leave the buttons at the left edge, and the
-        // hero's mobile rule (`'& > *': flexGrow`, ≤ md) re-applied to this box's children. The cap
-        // (from md, where the hero is a row) makes a long caption wrap here: uncapped, its one-line
-        // width sized this box and squeezed the title column, so the name wrapped and the email
-        // broke mid-word.
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          gap: 2,
-          maxWidth: { md: 320 },
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        {warning && actions.length > 0 && (
-          <Alert id={WARNING_ID} severity="warning" role="note" sx={{ flexBasis: '100%' }}>
-            {warning}
-          </Alert>
-        )}
-        {actions.map((id, index) => {
-          const reason = blocked[id];
-          return (
-            <Button
-              key={id}
-              ref={(node) => {
-                buttonRefs.current.set(id, node);
-              }}
-              variant={index === 0 ? 'contained' : 'outlined'}
-              color={copyFor(id, userName).destructive ? 'error' : 'primary'}
-              disabled={reason !== undefined}
-              aria-describedby={
-                reason !== undefined
-                  ? captionId(reason)
-                  : // The self-approval note describes the decision it relaxes.
-                    warning && id === 'approve'
-                    ? WARNING_ID
-                    : undefined
-              }
-              onClick={() => {
-                setOpen(id);
-              }}
-            >
-              {copyFor(id, userName).label}
-            </Button>
-          );
-        })}
-        {captions.map((text, index) => (
-          <Typography
-            key={text}
-            variant="caption"
-            id={`user-action-blocked-${index}`}
-            sx={{
-              color: 'text.secondary',
-              flexBasis: '100%',
-              textAlign: 'right',
-              textWrap: 'pretty',
-            }}
-          >
-            {text}
-          </Typography>
-        ))}
-      </Box>
+      <HeaderActions
+        subject={userName}
+        primary={primary}
+        secondary={reject ?? editItem}
+        more={[
+          ...(reject && editItem ? [editItem] : []),
+          ...items.filter((item) => item !== primary && item !== reject),
+        ]}
+      />
+      {edit && (
+        <EditMembershipDialog
+          {...edit}
+          open={open === 'edit'}
+          onClose={() => {
+            setOpen(null);
+          }}
+          membershipId={membershipId}
+          userName={userName}
+          contextOrganisationId={contextOrganisationId}
+        />
+      )}
       {actions.map((id) => {
         const copy = copyFor(id, userName);
         const close = () => {
           setOpen(null);
         };
         const succeed = () => {
-          succeededRef.current = { id, offered: actionKey };
           setOpen(null);
           notify(copy.success);
         };

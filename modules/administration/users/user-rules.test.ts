@@ -14,7 +14,6 @@ import {
   INVITATION_ERROR_COPY,
   INVITATION_RETRY_COPY,
   NO_ACTIVE_ROLES,
-  NO_MEMBERSHIP_VIEW,
   OWN_ACCESS,
   OWN_MEMBERSHIP,
   RETRY_CONFLICT,
@@ -26,7 +25,7 @@ import {
   type OnboardingKey,
   accountBlockedNote,
   availableMembershipActions,
-  blockedMembershipActions,
+  openMembershipActions,
   branchAssignmentCount,
   branchAssignmentsEmptyState,
   canAssignUserBranch,
@@ -34,7 +33,6 @@ import {
   canEditMembership,
   invitationErrorText,
   invitationFacts,
-  membershipActionsNote,
   awaitsIdentity,
   onboardingProgress,
   onboardingState,
@@ -48,6 +46,7 @@ import {
   scopedAssignmentView,
   userStatusLabel,
 } from './user-rules';
+import { SELF_APPROVAL_NOTE_USERS } from '@/modules/administration/approvals/maker-checker';
 
 const ALL = [
   'membership.view',
@@ -56,12 +55,6 @@ const ALL = [
   'membership.reactivate',
   'membership.revoke',
   'user.view',
-];
-const LIFECYCLE = [
-  'user.approve',
-  'membership.suspend',
-  'membership.reactivate',
-  'membership.revoke',
 ];
 const FULL = ['Done', 'Done', 'Done', 'Done'];
 /** Every code held tenant-wide. */
@@ -466,7 +459,7 @@ describe('availableMembershipActions', () => {
     ).toEqual([]);
   });
 
-  it('keeps Approve for a blocked account, leaving the disabled caption to blockedMembershipActions', () => {
+  it('keeps Approve for a blocked account, leaving its refusal to openMembershipActions', () => {
     expect(
       availableMembershipActions(
         { membershipStatus: 'PENDING_APPROVAL', userStatus: 'LOCKED' },
@@ -577,12 +570,12 @@ describe('Retry provisioning and Resend invitation (BG-11)', () => {
 
   it('never blocks Retry or Resend: neither is a decision (no maker-checker, no own-record rule)', () => {
     expect(
-      blockedMembershipActions(['retry', 'resend', 'reject'], {
+      openMembershipActions(['retry', 'resend', 'reject'], {
         ...provisioning('FAILED'),
         self: true,
         makerGate: 'blocked',
       }),
-    ).toEqual({});
+    ).toEqual({ actions: ['retry', 'resend', 'reject'], note: null });
   });
 
   it('words every failure code, and an unknown or missing one as unrecorded', () => {
@@ -723,98 +716,89 @@ describe('invitationFacts (BG-11)', () => {
   });
 });
 
-describe('blockedMembershipActions', () => {
+describe('openMembershipActions', () => {
   const subject = {
     membershipStatus: 'ACTIVE',
     userStatus: 'ACTIVE',
     self: false,
     makerGate: 'allowed',
   } as const;
+  const pending = {
+    ...subject,
+    membershipStatus: 'PENDING_APPROVAL',
+    userStatus: 'DRAFT',
+  } as const;
 
-  it('disables Suspend and Revoke on your own record, with the reason', () => {
-    expect(blockedMembershipActions(['suspend', 'revoke'], { ...subject, self: true })).toEqual({
-      suspend: OWN_MEMBERSHIP,
-      revoke: OWN_MEMBERSHIP,
+  it('leaves Suspend and Revoke out on your own record, with the reason', () => {
+    expect(openMembershipActions(['suspend', 'revoke'], { ...subject, self: true })).toEqual({
+      actions: [],
+      note: OWN_MEMBERSHIP,
     });
-    expect(blockedMembershipActions(['suspend', 'revoke'], { ...subject, self: false })).toEqual(
-      {},
-    );
+    expect(openMembershipActions(['reactivate', 'revoke'], { ...subject, self: true })).toEqual({
+      actions: ['reactivate'],
+      note: OWN_MEMBERSHIP,
+    });
+    expect(openMembershipActions(['suspend', 'revoke'], subject)).toEqual({
+      actions: ['suspend', 'revoke'],
+      note: null,
+    });
     expect(OWN_MEMBERSHIP).toBe(
       "You can't suspend or revoke your own membership. Ask another administrator.",
     );
   });
 
-  it("disables only Approve for the user's inviter and for a blocked account", () => {
-    const pending = {
-      ...subject,
-      membershipStatus: 'PENDING_APPROVAL',
-      userStatus: 'DRAFT',
-    } as const;
+  it("leaves out only Approve for the user's inviter and for a blocked account", () => {
     expect(
-      blockedMembershipActions(['approve', 'reject'], { ...pending, makerGate: 'blocked' }),
-    ).toEqual({ approve: USER_MAKER_CHECKER_BLOCKED });
-    // Maker-checker off, or unreadable: the inviter keeps Approve (decision Q4).
+      openMembershipActions(['approve', 'reject'], { ...pending, makerGate: 'blocked' }),
+    ).toEqual({ actions: ['reject'], note: USER_MAKER_CHECKER_BLOCKED });
+    // Maker-checker off, or unreadable: the inviter keeps Approve (decision Q4), warned.
     expect(
-      blockedMembershipActions(['approve'], { ...pending, makerGate: 'allowed-self-approval' }),
-    ).toEqual({});
+      openMembershipActions(['approve'], { ...pending, makerGate: 'allowed-self-approval' }),
+    ).toEqual({ actions: ['approve'], note: SELF_APPROVAL_NOTE_USERS });
     expect(
-      blockedMembershipActions(['approve', 'reject'], { ...pending, userStatus: 'LOCKED' }),
+      openMembershipActions(['approve', 'reject'], { ...pending, userStatus: 'LOCKED' }),
     ).toEqual({
-      approve: "Their account is locked on the platform, so this membership can't be approved.",
+      actions: ['reject'],
+      note: "Their account is locked on the platform, so this membership can't be approved.",
     });
   });
 
   it('names the blocked account before the inviter when both apply', () => {
     expect(
-      blockedMembershipActions(['approve', 'reject'], {
-        ...subject,
-        membershipStatus: 'PENDING_APPROVAL',
+      openMembershipActions(['approve', 'reject'], {
+        ...pending,
         userStatus: 'SUSPENDED',
         makerGate: 'blocked',
       }),
-    ).toEqual({ approve: accountBlockedNote('SUSPENDED') });
+    ).toEqual({ actions: ['reject'], note: accountBlockedNote('SUSPENDED') });
   });
 
-  it('blocks nothing for an ordinary pending user, and only the actions each flag names', () => {
-    const pending = {
-      ...subject,
-      membershipStatus: 'PENDING_APPROVAL',
-      userStatus: 'DRAFT',
-    } as const;
-    expect(blockedMembershipActions(['approve', 'reject'], pending)).toEqual({});
+  it('leaves everything open for an ordinary pending user, and says nothing about an action nobody offered', () => {
+    expect(openMembershipActions(['approve', 'reject'], pending)).toEqual({
+      actions: ['approve', 'reject'],
+      note: null,
+    });
     // Own record and inviter flags only ever matter for the actions they name.
     expect(
-      blockedMembershipActions(['reject'], { ...pending, self: true, makerGate: 'blocked' }),
-    ).toEqual({});
+      openMembershipActions(['reject'], { ...pending, self: true, makerGate: 'blocked' }),
+    ).toEqual({ actions: ['reject'], note: null });
     expect(
-      blockedMembershipActions(['reactivate'], { ...subject, self: true, makerGate: 'blocked' }),
-    ).toEqual({});
-    expect(blockedMembershipActions([], { ...subject, self: true })).toEqual({});
+      openMembershipActions(['reactivate'], { ...subject, self: true, makerGate: 'blocked' }),
+    ).toEqual({ actions: ['reactivate'], note: null });
+    expect(openMembershipActions([], { ...subject, self: true })).toEqual({
+      actions: [],
+      note: null,
+    });
   });
 
-  it('never blocks Approve or Reject on your own record', () => {
-    const pending = {
-      ...subject,
-      membershipStatus: 'PENDING_APPROVAL',
-      userStatus: 'ACTIVE',
-    } as const;
-    expect(blockedMembershipActions(['approve', 'reject'], { ...pending, self: true })).toEqual({});
-  });
-});
-
-describe('membershipActionsNote', () => {
-  it('says nothing to a holder with no lifecycle code at all', () => {
-    expect(membershipActionsNote({ permissions: [] })).toBeNull();
-    expect(membershipActionsNote({ permissions: ['membership.view', 'user.view'] })).toBeNull();
-  });
-
-  it.each(LIFECYCLE)('tells %s without membership.view why nothing is offered', (code) => {
-    expect(membershipActionsNote({ permissions: [code] })).toBe(NO_MEMBERSHIP_VIEW);
-  });
-
-  // BG-09: the user read carries the membership's id, so there is no lookup to miss or fail.
-  it('says nothing once the holder can view memberships', () => {
-    expect(membershipActionsNote({ permissions: ['membership.view', 'user.approve'] })).toBeNull();
+  it('never leaves out Approve or Reject on your own record alone', () => {
+    expect(
+      openMembershipActions(['approve', 'reject'], {
+        ...pending,
+        userStatus: 'ACTIVE',
+        self: true,
+      }),
+    ).toEqual({ actions: ['approve', 'reject'], note: null });
   });
 });
 
@@ -999,8 +983,8 @@ describe('plain data', () => {
         const subject = { membershipStatus, userStatus, self: true, makerGate: 'blocked' as const };
         const actions = availableMembershipActions(subject, wide(ALL));
         expect(roundTrip(actions), label).toEqual(actions);
-        const blocked = blockedMembershipActions(actions, subject);
-        expect(roundTrip(blocked), label).toEqual(blocked);
+        const open = openMembershipActions(actions, subject);
+        expect(roundTrip(open), label).toEqual(open);
       }
     }
   });

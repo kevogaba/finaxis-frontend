@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { EditMembershipButton } from './edit-membership-button';
+import { EditMembershipDialog } from './edit-membership-dialog';
 
 const { updateMembership } = vi.hoisted(() => ({ updateMembership: vi.fn() }));
 vi.mock('@/modules/administration/users/membership-actions', () => ({
@@ -27,19 +28,38 @@ const BRANCHES = [
   { id: WESTLANDS, label: 'Westlands Branch (WESTLANDS)' },
 ];
 
-function renderButton(primaryBranchId: string | null = WESTLANDS) {
-  return renderWithProviders(
-    <EditMembershipButton
-      membershipId={MEMBERSHIP}
-      userName="Felix Omondi"
-      membershipType="STAFF"
-      primaryBranchId={primaryBranchId}
-      branches={BRANCHES}
-      branchHint={HINT}
-      contextOrganisationId={ORG}
-    />,
+/** The header owns the trigger (UserLifecycleActions); here a plain button stands in for it. */
+function Host({ primaryBranchId }: { primaryBranchId: string | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Edit membership
+      </button>
+      <EditMembershipDialog
+        open={open}
+        onClose={() => {
+          setOpen(false);
+        }}
+        membershipId={MEMBERSHIP}
+        userName="Felix Omondi"
+        membershipType="STAFF"
+        primaryBranchId={primaryBranchId}
+        branches={BRANCHES}
+        branchHint={HINT}
+        contextOrganisationId={ORG}
+      />
+    </>
   );
 }
+
+const renderDialog = (primaryBranchId: string | null = WESTLANDS) =>
+  renderWithProviders(<Host primaryBranchId={primaryBranchId} />);
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Edit membership' }));
@@ -62,10 +82,10 @@ const submitted = (call: number) => {
   return Object.fromEntries(formData?.entries() ?? []);
 };
 
-describe('EditMembershipButton', () => {
+describe('EditMembershipDialog', () => {
   it('opens on the membership as read, with the two fields and no reason', async () => {
     const user = userEvent.setup();
-    renderButton();
+    renderDialog();
 
     const dialog = await openDialog(user);
 
@@ -90,7 +110,7 @@ describe('EditMembershipButton', () => {
 
   it('shows None for a member with no primary branch', async () => {
     const user = userEvent.setup();
-    renderButton(null);
+    renderDialog(null);
 
     const dialog = await openDialog(user);
 
@@ -102,7 +122,7 @@ describe('EditMembershipButton', () => {
   it('posts the choices beside the values it opened with, the key and the organisation', async () => {
     const user = userEvent.setup();
     updateMembership.mockResolvedValue({ ok: true });
-    renderButton();
+    renderDialog();
 
     const dialog = await openDialog(user);
     await choose(user, dialog, 'Membership type', 'Auditor');
@@ -136,7 +156,7 @@ describe('EditMembershipButton', () => {
         requestId: 'req-9',
       })
       .mockResolvedValueOnce({ ok: true });
-    renderButton();
+    renderDialog();
 
     const dialog = await openDialog(user);
     await choose(user, dialog, 'Membership type', 'Admin');
@@ -164,7 +184,7 @@ describe('EditMembershipButton', () => {
   it('mints a fresh key each time it opens', async () => {
     const user = userEvent.setup();
     updateMembership.mockResolvedValue({ ok: true });
-    renderButton();
+    renderDialog();
 
     let dialog = await openDialog(user);
     await choose(user, dialog, 'Membership type', 'Admin');

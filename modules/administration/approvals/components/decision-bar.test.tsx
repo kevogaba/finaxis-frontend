@@ -2,11 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { MAKER_CHECKER_BLOCKED } from '@/modules/administration/branches/branch-rules';
-import {
-  NO_MEMBERSHIP_VIEW,
-  USER_MAKER_CHECKER_BLOCKED,
-} from '@/modules/administration/users/user-rules';
 import { ACTIVATED_TOAST, APPROVED_TOAST, REJECTED_TOAST } from '../approval-copy';
 import type { ApprovalDecision } from '../approval-rules';
 import { DecisionBar, type DecisionSubject } from './decision-bar';
@@ -39,18 +34,12 @@ const BRANCH_NAME = 'Kericho Branch';
 interface Overrides {
   subject?: DecisionSubject;
   decisions?: readonly ApprovalDecision[];
-  blocked?: Partial<Record<ApprovalDecision, string>>;
-  note?: string | null;
-  warning?: string | null;
 }
 
 /** The hero's slot: the record title is the page's `h1`, the focus fallback's target. */
 const record = ({
   subject = { kind: 'membership', membershipId: MEMBERSHIP },
   decisions = ['approve', 'reject'],
-  blocked = {},
-  note = null,
-  warning = null,
 }: Overrides = {}) => (
   <main>
     <h1>{subject.kind === 'branch' ? BRANCH_NAME : NAME}</h1>
@@ -58,9 +47,6 @@ const record = ({
       subject={subject}
       name={subject.kind === 'branch' ? BRANCH_NAME : NAME}
       decisions={decisions}
-      blocked={blocked}
-      note={note}
-      warning={warning}
       contextOrganisationId={ORG}
     />
   </main>
@@ -77,25 +63,6 @@ function expectScoped(sent: FormData | undefined, field: 'membershipId' | 'branc
 describe('DecisionBar', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-  });
-
-  // BG-08: maker-checker off lets the maker decide, warned before the decision.
-  it('shows a self-approval warning above the decisions, which stay enabled', () => {
-    const warning = 'Maker-checker is off for user invitations. You invited this person.';
-    renderWithProviders(record({ warning }));
-
-    const note = screen.getByRole('note');
-    expect(note).toHaveTextContent(warning);
-    const approve = screen.getByRole('button', { name: 'Approve' });
-    expect(approve).toBeEnabled();
-    // The note describes the decision it relaxes.
-    expect(approve).toHaveAccessibleDescription(warning);
-    expect(note.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('shows no warning without one', () => {
-    renderWithProviders(record());
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -150,7 +117,7 @@ describe('DecisionBar', () => {
     renderWithProviders(record());
 
     const trigger = screen.getByRole('button', { name: 'Reject & revoke' });
-    expect(trigger).toHaveClass('MuiButton-outlined', 'MuiButton-colorError');
+    expect(trigger).toHaveClass('MuiButton-outlined', 'MuiButton-colorPrimary');
     await user.click(trigger);
     const dialog = screen.getByRole('alertdialog', { name: `Reject and revoke ${NAME}?` });
     expect(dialog).toHaveTextContent('They can be invited again later.');
@@ -215,27 +182,11 @@ describe('DecisionBar', () => {
     },
   );
 
-  it('disables Approve for its inviter and says why, leaving Reject & revoke enabled', () => {
-    renderWithProviders(record({ blocked: { approve: USER_MAKER_CHECKER_BLOCKED } }));
+  it('offers only what is open: no Approve beside a lone Reject & revoke', () => {
+    renderWithProviders(record({ decisions: ['reject'] }));
 
-    const approve = screen.getByRole('button', { name: 'Approve' });
-    expect(approve).toBeDisabled();
-    expect(approve).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
-    expect(screen.getByRole('button', { name: 'Reject & revoke' })).toBeEnabled();
-  });
-
-  it('disables Activate for its drafter and says why', () => {
-    renderWithProviders(
-      record({
-        subject: { kind: 'branch', branchId: BRANCH },
-        decisions: ['activate'],
-        blocked: { activate: MAKER_CHECKER_BLOCKED },
-      }),
-    );
-
-    const activate = screen.getByRole('button', { name: 'Activate' });
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAccessibleDescription(MAKER_CHECKER_BLOCKED);
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Reject & revoke' })).toBeInTheDocument();
   });
 
   it('never wraps a decision label beside a long name', () => {
@@ -244,13 +195,6 @@ describe('DecisionBar', () => {
     for (const name of ['Approve', 'Reject & revoke']) {
       expect(screen.getByRole('button', { name })).toHaveStyle({ whiteSpace: 'nowrap' });
     }
-  });
-
-  it('shows the note on its own when no decision is offered', () => {
-    renderWithProviders(record({ decisions: [], note: NO_MEMBERSHIP_VIEW }));
-
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText(NO_MEMBERSHIP_VIEW)).toBeInTheDocument();
   });
 
   it('keeps the key and the remark after a failed approval, and retries with them', async () => {
@@ -378,11 +322,11 @@ describe('DecisionBar', () => {
   });
 
   it.each([
-    ['the first enabled decision left', ['reject'], null, 'Reject & revoke'],
-    ['the record title when nothing is left to act on', [], NO_MEMBERSHIP_VIEW, NAME],
+    ['the first decision left', ['reject'], 'Reject & revoke'],
+    ['the record title when nothing is left to act on', [], NAME],
   ] as const)(
     'moves focus to %s while the bar stays mounted',
-    async (_case, decisions, note, focused) => {
+    async (_case, decisions, focused) => {
       const user = userEvent.setup({ delay: null });
       approveUser.mockResolvedValueOnce({ ok: true, outcome: 'active' });
       const { rerender } = renderWithProviders(record());
@@ -398,7 +342,7 @@ describe('DecisionBar', () => {
 
       // `refresh()` re-renders the page with the decided state: the bar stays mounted with what is
       // left, so the effect (not the unmount cleanup) returns focus.
-      rerender(record({ decisions, note }));
+      rerender(record({ decisions }));
 
       await waitFor(() => {
         expect(

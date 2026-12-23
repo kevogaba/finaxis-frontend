@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
 import { BackendApiError } from '@/auth/backend-api';
 import { SELF_APPROVAL_NOTE_USERS } from '@/modules/administration/approvals/maker-checker';
 import {
   accountBlockedNote,
-  NO_MEMBERSHIP_VIEW,
   OWN_MEMBERSHIP,
   USER_MAKER_CHECKER_BLOCKED,
 } from '@/modules/administration/users/user-rules';
@@ -21,16 +20,20 @@ const CONTEXT_NOT_SELECTED = {
 } satisfies SelectedContextProfile;
 
 const {
+  getBranchIndex,
   getCurrentContextProfile,
   getMembership,
   getUser,
+  listBranches,
   readMakerCheckerSwitch,
   redirect,
   router,
 } = vi.hoisted(() => ({
+  getBranchIndex: vi.fn(),
   getCurrentContextProfile: vi.fn(),
   getMembership: vi.fn(),
   getUser: vi.fn(),
+  listBranches: vi.fn(),
   readMakerCheckerSwitch: vi.fn(),
   redirect: vi.fn(),
   // One stable router object, as in table-pagination-bar.test.tsx.
@@ -54,6 +57,10 @@ vi.mock('@/modules/administration/users/user-service', () => ({
   getMembership: (...args: unknown[]) => getMembership(...args) as unknown,
   getUser: (...args: unknown[]) => getUser(...args) as unknown,
 }));
+vi.mock('@/lib/api/lookups', () => ({ getBranchIndex: () => getBranchIndex() as unknown }));
+vi.mock('@/modules/administration/branches/branch-service', () => ({
+  listBranches: (...args: unknown[]) => listBranches(...args) as unknown,
+}));
 vi.mock('@/modules/administration/settings/settings-service', () => ({
   readMakerCheckerSwitch: (...args: unknown[]) => readMakerCheckerSwitch(...args) as unknown,
 }));
@@ -65,6 +72,7 @@ vi.mock('@/modules/administration/users/membership-actions', () => ({
   retryInvitation: vi.fn(),
   revokeMembership: vi.fn(),
   suspendMembership: vi.fn(),
+  updateMembership: vi.fn(),
 }));
 
 const { default: UserRecordLayout } = await import('./layout');
@@ -73,6 +81,8 @@ const FELIX = '10000000-0000-4000-8000-00000000000d';
 const ME = '10000000-0000-4000-8000-0000000000aa'; // the signed-in administrator, not Felix
 const VICTOR = '10000000-0000-4000-8000-000000000001'; // someone who invited Felix
 const MEMBERSHIP = '10000000-0000-4000-8000-00000000000e';
+const WESTLANDS = '44444444-4444-4444-8444-444444444444';
+const HEAD_OFFICE = '22222222-2222-4222-8222-222222222222';
 const ORG = '55555555-5555-4555-8555-555555555555';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ALL_CODES = [
@@ -85,16 +95,25 @@ const ALL_CODES = [
   'role_assignment.view',
   'branch_assignment.view',
 ];
+const EDITOR = ['membership.update', 'membership.view'];
 const without = (...codes: string[]) => ALL_CODES.filter((code) => !codes.includes(code));
 
 interface Setup {
   permissions?: string[];
+  /** Of `permissions`, the ones held only at the selected branch (BG-33). */
+  branchOnly?: string[];
+  selectedBranch?: { id: string; name: string } | null;
   /** Codes held only at a branch, which All branches doesn't select: in `/auth/me`'s scopes, not its
    * `permissions`. */
   elsewhere?: string[];
   /** The signed-in user's own id, as `/auth/me` reports it. */
   signedInAs?: string;
   membershipStatus?: string;
+  /** The user read's `membership_type`, which decides Edit membership with the status (BG-17). */
+  membershipType?: string;
+  /** The ACTIVE branches Edit membership lists, and whether more follow; an Error rejects it. */
+  activeBranches?: { id: string; branchName: string; branchCode: string }[] | Error;
+  activeHasNext?: boolean;
   userStatus?: string;
   /** The record's inviter id (`created_by`, BG-08); null for the system, or someone hidden. */
   inviter?: string | null;
@@ -107,9 +126,17 @@ interface Setup {
 /** Programs every service the layout reads. A test names only what it varies. */
 function setup({
   permissions = ALL_CODES,
+  branchOnly = [],
+  selectedBranch = null,
   elsewhere = [],
   signedInAs = ME,
   membershipStatus = 'ACTIVE',
+  membershipType = 'STAFF',
+  activeBranches = [
+    { id: HEAD_OFFICE, branchName: 'Head Office', branchCode: 'HEAD_OFFICE' },
+    { id: WESTLANDS, branchName: 'Westlands Branch', branchCode: 'WESTLANDS' },
+  ],
+  activeHasNext = false,
   userStatus = 'ACTIVE',
   inviter = null,
   switchState = 'on',
@@ -120,12 +147,12 @@ function setup({
     profile: {
       permissions,
       permission_scopes: [
-        ...permissionScopes(permissions),
+        ...permissionScopes(permissions, branchOnly),
         ...permissionScopes(elsewhere, elsewhere),
       ],
       user_id: signedInAs,
     },
-    context: { organization: { id: ORG, name: 'Greenfield' }, branch: null },
+    context: { organization: { id: ORG, name: 'Greenfield' }, branch: selectedBranch },
   });
   getUser.mockResolvedValue({
     id: FELIX,
@@ -133,16 +160,26 @@ function setup({
     email: 'felix.omondi@greenfield.example',
     displayName: 'Felix Omondi',
     membershipStatus,
+    membershipType,
     userStatus,
     membershipId: MEMBERSHIP,
     createdBy: inviter === null ? null : { id: inviter, displayName: null },
   });
   readMakerCheckerSwitch.mockResolvedValue(switchState);
+  if (activeBranches instanceof Error) listBranches.mockRejectedValue(activeBranches);
+  else {
+    listBranches.mockResolvedValue({ items: activeBranches, page: { hasNext: activeHasNext } });
+  }
+  getBranchIndex.mockResolvedValue(
+    new Map([[WESTLANDS, { name: 'Westlands Branch', code: 'WESTLANDS' }]]),
+  );
   if (invitation instanceof Error) getMembership.mockRejectedValue(invitation);
   else {
     getMembership.mockResolvedValue({
       id: MEMBERSHIP,
       status: membershipStatus,
+      type: membershipType,
+      primaryBranchId: WESTLANDS,
       invitation:
         invitation === null
           ? null
@@ -164,6 +201,15 @@ const tabNames = () =>
     .getAllByRole('tab')
     .map((tab) => tab.textContent);
 const button = (name: string) => screen.queryByRole('button', { name });
+const MORE = 'More actions for Felix Omondi';
+async function openMenu(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: MORE }));
+  return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+}
+async function pick(user: UserEvent, name: string) {
+  await openMenu(user);
+  await user.click(screen.getByRole('menuitem', { name }));
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -231,7 +277,7 @@ describe('UserRecordLayout: the record', () => {
 
     await show();
 
-    expect(screen.getByRole('note')).toHaveTextContent(/couldn't be read, so Retry isn't offered/);
+    expect(screen.getByText(/couldn't be read, so Retry isn't offered/)).toBeInTheDocument();
   });
 
   it('names a user whose identity is still being provisioned in words, never "Provisioning idp"', async () => {
@@ -389,9 +435,7 @@ describe('UserRecordLayout: the membership actions', () => {
     await show();
 
     expect(getUser).toHaveBeenCalledTimes(1);
-    expect(button('Suspend')).toBeEnabled();
-    expect(button('Revoke')).toBeEnabled();
-    expect(screen.queryByText(NO_MEMBERSHIP_VIEW)).not.toBeInTheDocument();
+    expect(await openMenu(userEvent.setup())).toEqual(['Suspend', 'Revoke']);
   });
 
   it('carries the membership, the rendered organisation and a minted key into each dialog (rule 6)', async () => {
@@ -399,7 +443,7 @@ describe('UserRecordLayout: the membership actions', () => {
     setup();
     await show();
 
-    await user.click(screen.getByRole('button', { name: 'Suspend' }));
+    await pick(user, 'Suspend');
 
     const dialog = await screen.findByRole('dialog', { name: 'Suspend Felix Omondi?' });
     expect(hidden('membershipId', dialog)).toBe(MEMBERSHIP);
@@ -465,22 +509,24 @@ describe('UserRecordLayout: the membership actions', () => {
   });
 
   it('offers Resend invitation to an invited account with user.invite and its views', async () => {
+    const user = userEvent.setup();
     setup({
       membershipStatus: 'ACTIVE',
       userStatus: 'INVITED',
       permissions: [...ALL_CODES, 'user.invite', 'user.view'],
     });
-    await show();
+    const { unmount } = await show();
+    expect(await openMenu(user)).toEqual(['Resend invitation', 'Suspend', 'Revoke']);
+    unmount();
 
-    expect(button('Resend invitation')).toBeEnabled();
+    // Without user.view, which user.invite implies (ADR 0030), it isn't offered.
     setup({
       membershipStatus: 'ACTIVE',
       userStatus: 'INVITED',
       permissions: [...ALL_CODES, 'user.invite'],
     });
     await show();
-    // Without user.view, which user.invite implies (ADR 0030), only the first render offers it.
-    expect(screen.getAllByRole('button', { name: 'Resend invitation' })).toHaveLength(1);
+    expect(await openMenu(user)).toEqual(['Suspend', 'Revoke']);
   });
 
   it('names no expected status of any kind in a plain Revoke', async () => {
@@ -488,7 +534,7 @@ describe('UserRecordLayout: the membership actions', () => {
     setup();
     await show();
 
-    await user.click(screen.getByRole('button', { name: 'Revoke' }));
+    await pick(user, 'Revoke');
 
     const dialog = await screen.findByRole('alertdialog', {
       name: "Revoke Felix Omondi's membership?",
@@ -498,29 +544,27 @@ describe('UserRecordLayout: the membership actions', () => {
     expect(hidden('expectedUserStatus', dialog)).toBeUndefined();
   });
 
-  it('disables Suspend and Revoke on your own record, with the reason', async () => {
+  it('leaves Suspend and Revoke out on your own record, with the reason', async () => {
     setup({ signedInAs: FELIX });
 
     await show();
 
-    for (const name of ['Suspend', 'Revoke']) {
-      expect(button(name)).toBeDisabled();
-      expect(button(name)).toHaveAccessibleDescription(OWN_MEMBERSHIP);
-    }
+    // Nothing else is open to them, so the header has no action at all.
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText(OWN_MEMBERSHIP)).toBeInTheDocument();
   });
 
-  it("leaves them enabled on someone else's record (the control for the case above)", async () => {
+  it("offers them on someone else's record (the control for the case above)", async () => {
     setup({ signedInAs: ME });
 
     await show();
 
-    expect(button('Suspend')).toBeEnabled();
-    expect(button('Revoke')).toBeEnabled();
+    expect(await openMenu(userEvent.setup())).toEqual(['Suspend', 'Revoke']);
     expect(screen.queryByText(OWN_MEMBERSHIP)).not.toBeInTheDocument();
   });
 
   // BG-08: the inviter is the record's `created_by`; the switch decides (decision Q4).
-  it("disables Approve for the user's inviter while maker-checker is on, with the reason", async () => {
+  it("leaves Approve out for the user's inviter while maker-checker is on, with the reason", async () => {
     setup({ membershipStatus: 'PENDING_APPROVAL', userStatus: 'DRAFT', inviter: ME });
 
     await show();
@@ -529,13 +573,13 @@ describe('UserRecordLayout: the membership actions', () => {
       'user_invites',
       expect.objectContaining({ permissions: ALL_CODES }),
     );
-    expect(button('Approve')).toBeDisabled();
-    expect(button('Approve')).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
+    expect(button('Approve')).toBeNull();
+    expect(screen.getByText(USER_MAKER_CHECKER_BLOCKED)).toBeInTheDocument();
     // Rejecting is not approving: it stays available.
     expect(button('Reject & revoke')).toBeEnabled();
   });
 
-  it('lets the inviter approve while maker-checker is off, saying so above the actions', async () => {
+  it('lets the inviter approve while maker-checker is off, saying so', async () => {
     setup({
       membershipStatus: 'PENDING_APPROVAL',
       userStatus: 'DRAFT',
@@ -546,9 +590,7 @@ describe('UserRecordLayout: the membership actions', () => {
     await show();
 
     expect(button('Approve')).toBeEnabled();
-    expect(screen.getByRole('note')).toHaveTextContent(SELF_APPROVAL_NOTE_USERS);
-    // Tabbing to Approve reads the warning too.
-    expect(button('Approve')).toHaveAccessibleDescription(SELF_APPROVAL_NOTE_USERS);
+    expect(screen.getByText(SELF_APPROVAL_NOTE_USERS)).toBeInTheDocument();
   });
 
   it('leaves Approve enabled for the inviter when the switch can’t be read, for the platform to decide', async () => {
@@ -586,7 +628,8 @@ describe('UserRecordLayout: the membership actions', () => {
 
     await show();
 
-    expect(button('Approve')).toBeDisabled();
+    expect(button('Approve')).toBeNull();
+    expect(screen.getByText(USER_MAKER_CHECKER_BLOCKED)).toBeInTheDocument();
   });
 
   it('reads no switch when Approve is not on offer', async () => {
@@ -594,7 +637,7 @@ describe('UserRecordLayout: the membership actions', () => {
 
     await show();
 
-    expect(button('Suspend')).toBeInTheDocument(); // the hero did render its actions
+    expect(button(MORE)).toBeInTheDocument(); // the hero did render its actions
     expect(button('Approve')).not.toBeInTheDocument();
     expect(readMakerCheckerSwitch).not.toHaveBeenCalled();
   });
@@ -608,23 +651,22 @@ describe('UserRecordLayout: the membership actions', () => {
     expect(button('Reject & revoke')).toBeEnabled();
   });
 
-  it("disables Approve, with the reason, for a user whose account can't be approved", async () => {
+  it("leaves Approve out, with the reason, for a user whose account can't be approved", async () => {
     setup({ membershipStatus: 'PENDING_APPROVAL', userStatus: 'LOCKED' });
 
     await show();
 
-    expect(button('Approve')).toBeDisabled();
-    expect(button('Approve')).toHaveAccessibleDescription(accountBlockedNote('LOCKED'));
+    expect(button('Approve')).toBeNull();
+    expect(screen.getByText(accountBlockedNote('LOCKED'))).toBeInTheDocument();
   });
 
-  it('says why there are no actions without membership.view', async () => {
+  it('offers no action, and says nothing of it, without membership.view', async () => {
     setup({ permissions: without('membership.view') });
 
     await show();
 
-    expect(screen.getByText(NO_MEMBERSHIP_VIEW)).toBeInTheDocument();
-    expect(button('Suspend')).not.toBeInTheDocument();
-    expect(button('Revoke')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText(/ability to view memberships/)).toBeNull();
   });
 
   it('shows neither actions nor a note to a holder with no lifecycle code', async () => {
@@ -636,8 +678,170 @@ describe('UserRecordLayout: the membership actions', () => {
     await show();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Felix Omondi' })).toBeInTheDocument();
-    expect(button('Suspend')).not.toBeInTheDocument();
-    expect(button('Revoke')).not.toBeInTheDocument();
-    expect(screen.queryByText(NO_MEMBERSHIP_VIEW)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('UserRecordLayout: Edit membership (BG-17)', () => {
+  // No lifecycle code, so Edit membership is the only action the header can hold.
+  const VIEWS = ['membership.view', 'role_assignment.view', 'branch_assignment.view'];
+  const editButton = () => button('Edit membership');
+
+  it('is offered in the header to a tenant-wide holder of membership.update and its view', async () => {
+    setup({ permissions: [...VIEWS, 'membership.update', 'branch.view'] });
+
+    await show();
+
+    expect(editButton()).toBeInTheDocument();
+    // One page of 100 ACTIVE branches by name, as the Assign-branch drawer reads them.
+    expect(listBranches).toHaveBeenCalledWith({
+      status: 'ACTIVE',
+      sort: { by: 'branchName', dir: 'ASC' },
+      page: 0,
+      size: 100,
+    });
+  });
+
+  // Review Focus 3: a mutation held without its view, or only at the selected branch.
+  it.each([
+    ['without membership.update', { permissions: VIEWS }],
+    [
+      'with membership.update but no membership.view',
+      { permissions: ['membership.update', 'role_assignment.view'] },
+    ],
+    [
+      'with membership.update held only at the selected branch',
+      {
+        permissions: [...VIEWS, 'membership.update'],
+        branchOnly: ['membership.update'],
+        selectedBranch: { id: WESTLANDS, name: 'Westlands Branch' },
+      },
+    ],
+  ])('is not offered %s, and reads no branches', async (_case, overrides) => {
+    setup({ ...overrides });
+
+    await show();
+
+    expect(editButton()).not.toBeInTheDocument();
+    expect(listBranches).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a revoked membership', { membershipStatus: 'REVOKED' }],
+    ['a system membership', { membershipType: 'SYSTEM' }],
+  ])('is not offered for %s (422)', async (_case, overrides) => {
+    setup({ permissions: [...VIEWS, ...EDITOR, 'branch.view'], ...overrides });
+
+    await show();
+
+    expect(editButton()).not.toBeInTheDocument();
+    expect(listBranches).not.toHaveBeenCalled();
+  });
+
+  it('is offered on your own membership: the platform has no self rule here', async () => {
+    setup({ permissions: [...VIEWS, ...EDITOR], signedInAs: FELIX });
+
+    await show();
+
+    expect(editButton()).toBeInTheDocument();
+  });
+
+  it('opens on the membership as read, offering the ACTIVE branches and None', async () => {
+    const user = userEvent.setup();
+    setup({ permissions: [...VIEWS, ...EDITOR, 'branch.view'] });
+    await show();
+
+    await user.click(editButton() ?? document.body);
+    const dialog = screen.getByRole('dialog', { name: "Edit Felix Omondi's membership" });
+    expect(within(dialog).getByRole('combobox', { name: 'Membership type' })).toHaveTextContent(
+      /^Staff$/,
+    );
+    const branch = within(dialog).getByRole('combobox', { name: 'Primary branch' });
+    expect(branch).toHaveTextContent(/^Westlands Branch \(WESTLANDS\)$/);
+    expect(branch).toHaveAccessibleDescription('Shown on their record as their main branch.');
+    await user.click(branch);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'None',
+      'Head Office (HEAD_OFFICE)',
+      'Westlands Branch (WESTLANDS)',
+    ]);
+  });
+
+  it('keeps the current branch on offer when it was not listed, and says how much was', async () => {
+    const user = userEvent.setup();
+    setup({
+      permissions: [...VIEWS, ...EDITOR, 'branch.view'],
+      activeBranches: [{ id: HEAD_OFFICE, branchName: 'Head Office', branchCode: 'HEAD_OFFICE' }],
+      activeHasNext: true,
+    });
+    await show();
+
+    await user.click(editButton() ?? document.body);
+    const branch = screen.getByRole('combobox', { name: 'Primary branch' });
+    expect(branch).toHaveTextContent(/^Westlands Branch \(WESTLANDS\)$/);
+    expect(branch).toHaveAccessibleDescription(
+      'Shown on their record as their main branch. Only the first 100 active branches are listed.',
+    );
+    await user.click(branch);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'None',
+      'Head Office (HEAD_OFFICE)',
+      'Westlands Branch (WESTLANDS)',
+    ]);
+  });
+
+  it('says only the branches you can view are listed for a branch-scoped branch.view', async () => {
+    const user = userEvent.setup();
+    setup({
+      permissions: [...VIEWS, ...EDITOR, 'branch.view'],
+      branchOnly: ['branch.view'],
+    });
+    await show();
+
+    await user.click(editButton() ?? document.body);
+    expect(screen.getByRole('combobox', { name: 'Primary branch' })).toHaveAccessibleDescription(
+      'Shown on their record as their main branch. Only branches you can view are shown.',
+    );
+  });
+
+  // A failed read says so and to refresh, apart from a holder with no branch.view.
+  it.each([
+    [
+      'without branch.view, reading none',
+      [...VIEWS, ...EDITOR],
+      undefined,
+      "Branches can't be listed here, so you can keep the current primary branch or choose None.",
+    ],
+    [
+      'when the branch read failed, saying so',
+      [...VIEWS, ...EDITOR, 'branch.view'],
+      new BackendApiError(500, { requestId: 'req-branches' }),
+      "Branches couldn't be loaded. You can keep the current primary branch or choose None; refresh to try again.",
+    ],
+  ])('offers None and the current branch only %s', async (_case, permissions, failure, hint) => {
+    const user = userEvent.setup();
+    setup({ permissions, ...(failure && { activeBranches: failure }) });
+    await show();
+
+    await user.click(editButton() ?? document.body);
+    const branch = screen.getByRole('combobox', { name: 'Primary branch' });
+    expect(branch).toHaveAccessibleDescription(hint);
+    await user.click(branch);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'None',
+      'Westlands Branch (WESTLANDS)',
+    ]);
+    if (!failure) expect(listBranches).not.toHaveBeenCalled();
+  });
+
+  it('is not offered when the membership read failed', async () => {
+    setup({
+      permissions: [...VIEWS, ...EDITOR, 'branch.view'],
+      invitation: new BackendApiError(500, { requestId: 'req-2' }),
+    });
+
+    await show();
+
+    expect(editButton()).not.toBeInTheDocument();
   });
 });

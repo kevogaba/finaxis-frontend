@@ -257,9 +257,8 @@ test.describe('users invite: entry and identity', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Hassan Ali' })).toBeVisible();
     await expect(statusChip(page, 'Awaiting approval')).toBeVisible();
     // Jane re-invited him, so she is the maker now (entry 08): another administrator approves.
-    const approve = page.getByRole('button', { name: 'Approve', exact: true });
-    await expect(approve).toBeDisabled();
-    await expect(approve).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(mainText(page, USER_MAKER_CHECKER_BLOCKED)).toBeVisible();
     // BG-17: the re-invite keeps the membership's creation (ADR 0037), so the card names Jane as
     // who last invited him, beside the first invitation's date; revoked before his approval, he
     // has no member number to keep.
@@ -371,9 +370,8 @@ test.describe('users invite: sending', () => {
     await expect(page.getByRole('heading', { level: 1, name: NEEMA.name })).toBeVisible();
     await expect(statusChip(page, 'Awaiting approval')).toBeVisible();
     // Jane invited her, so the platform would refuse Jane's approval (BG-02, BG-08).
-    const approve = page.getByRole('button', { name: 'Approve', exact: true });
-    await expect(approve).toBeDisabled();
-    await expect(approve).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(mainText(page, USER_MAKER_CHECKER_BLOCKED)).toBeVisible();
     // The bell counts what the platform lets Jane decide (BG-22): her own invitation isn't hers
     // to approve while maker-checker is on, so it still reads 3. The next test proves the bell
     // refreshes, with the switch off.

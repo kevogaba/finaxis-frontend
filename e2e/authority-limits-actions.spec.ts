@@ -6,6 +6,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  statusChip,
 } from './support/admin';
 import { authenticate } from './support/auth';
 
@@ -14,6 +15,9 @@ const NEW_PATH = `${PATH}/new`;
 
 // The `authority-limits-actions` scenario: the checker's pending approve and reject proposals, and
 // Jane's own pending withdrawal (the seeded pending USER limit).
+/** A limit's record is titled by who it covers: a role, or Jane herself. */
+const ROLE_TITLE = 'Tenant admin';
+const JANE_TITLE = 'Backend Jane Manager';
 const CHECKER_APPROVE = '18500000-0000-4000-8000-000000000004';
 const CHECKER_REJECT = '18500000-0000-4000-8000-000000000005';
 const JANES_PENDING = '18500000-0000-4000-8000-000000000002';
@@ -50,9 +54,9 @@ test.describe('authority limits (propose, approve, reject, withdraw)', () => {
     await page.getByRole('main').getByRole('button', { name: 'Propose limit' }).click();
 
     await expect(page).toHaveURL(/\/admin\/authority-limits\/[0-9a-f-]{36}$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Authority limit' })).toBeVisible();
-    await expect(mainText(page, 'Pending')).toBeVisible();
-    await expect(mainText(page, 'KES 300,000.00')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: ROLE_TITLE })).toBeVisible();
+    await expect(statusChip(page, 'Pending')).toBeVisible();
+    await expect(mainText(page, 'KES 300,000.00', { exact: true })).toBeVisible();
   });
 
   test('refuses an empty amount on the form, naming the field, and proposes nothing', async ({
@@ -75,15 +79,15 @@ test.describe('authority limits (propose, approve, reject, withdraw)', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'authority-limits-actions');
-    await enterAdmin(page, `${PATH}/${CHECKER_APPROVE}`, { heading: 'Authority limit' });
+    await enterAdmin(page, `${PATH}/${CHECKER_APPROVE}`, { heading: ROLE_TITLE });
 
-    await expect(mainText(page, 'Pending')).toBeVisible();
+    await expect(statusChip(page, 'Pending')).toBeVisible();
     await page.getByRole('main').getByRole('button', { name: 'Approve', exact: true }).click();
     const dialog = openDialog(page);
     await expect(dialog.getByText('Approve this limit?')).toBeVisible();
     await dialog.getByRole('button', { name: 'Approve', exact: true }).click();
 
-    await expect(mainText(page, 'Approved')).toBeVisible();
+    await expect(statusChip(page, 'Approved')).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: 'Approve' })).toHaveCount(0);
   });
 
@@ -92,7 +96,7 @@ test.describe('authority limits (propose, approve, reject, withdraw)', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'authority-limits-actions');
-    await enterAdmin(page, `${PATH}/${CHECKER_REJECT}`, { heading: 'Authority limit' });
+    await enterAdmin(page, `${PATH}/${CHECKER_REJECT}`, { heading: ROLE_TITLE });
 
     await page.getByRole('main').getByRole('button', { name: 'Reject', exact: true }).click();
     const dialog = openDialog(page);
@@ -101,7 +105,7 @@ test.describe('authority limits (propose, approve, reject, withdraw)', () => {
       .fill('Too high for the role.');
     await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
 
-    await expect(mainText(page, 'Rejected')).toBeVisible();
+    await expect(statusChip(page, 'Rejected')).toBeVisible();
     await expect(mainText(page, 'Too high for the role.')).toBeVisible();
   });
 
@@ -110,17 +114,18 @@ test.describe('authority limits (propose, approve, reject, withdraw)', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'authority-limits-actions');
-    await enterAdmin(page, `${PATH}/${JANES_PENDING}`, { heading: 'Authority limit' });
+    await enterAdmin(page, `${PATH}/${JANES_PENDING}`, { heading: JANE_TITLE });
 
     const main = page.getByRole('main');
-    await expect(main.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
     await expect(
       mainText(page, 'You proposed this limit, so someone else must decide it.'),
     ).toBeVisible();
 
     await main.getByRole('button', { name: 'Withdraw', exact: true }).click();
     await openDialog(page).getByRole('button', { name: 'Withdraw', exact: true }).click();
-    await expect(mainText(page, 'Withdrawn')).toBeVisible();
+    await expect(statusChip(page, 'Withdrawn')).toBeVisible();
   });
 
   test.describe('accessibility', () => {

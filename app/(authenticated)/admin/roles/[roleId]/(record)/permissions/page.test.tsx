@@ -126,14 +126,13 @@ beforeEach(() => {
 });
 
 describe('RolePermissionsPage: a role you hold (#342)', () => {
-  it('shows Grant permissions disabled with the reason on a role /auth/me says you hold', async () => {
+  it('leaves Grant permissions out, with the reason, on a role /auth/me says you hold', async () => {
     setup({ profileRoles: [ROLE] });
 
     await show();
 
-    const grant = screen.getByRole('button', { name: 'Grant permissions' });
-    expect(grant).toBeDisabled();
-    expect(grant).toHaveAccessibleDescription(HELD_ROLE);
+    expect(screen.queryByRole('button', { name: 'Grant permissions' })).toBeNull();
+    expect(screen.getByText(HELD_ROLE, { exact: false })).toBeInTheDocument();
     expect(holdsRole).not.toHaveBeenCalled();
   });
 
@@ -143,17 +142,17 @@ describe('RolePermissionsPage: a role you hold (#342)', () => {
     await show();
 
     expect(holdsRole).toHaveBeenCalledWith(ROLE, ME);
-    expect(screen.getByRole('button', { name: 'Grant permissions' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Grant permissions' })).toBeNull();
+    expect(screen.getByText(HELD_ROLE, { exact: false })).toBeInTheDocument();
   });
 
-  it('blocks Grant permissions on a DISABLED role when it cannot tell whether you hold it', async () => {
+  it('leaves Grant permissions out on a DISABLED role when it cannot tell whether you hold it', async () => {
     setup({ held: null, status: 'DISABLED' });
 
     await show();
 
-    const grant = screen.getByRole('button', { name: 'Grant permissions' });
-    expect(grant).toBeDisabled();
-    expect(grant).toHaveAccessibleDescription(HELD_ROLE_UNKNOWN);
+    expect(screen.queryByRole('button', { name: 'Grant permissions' })).toBeNull();
+    expect(screen.getByText(HELD_ROLE_UNKNOWN, { exact: false })).toBeInTheDocument();
   });
 
   it('takes /auth/me as the answer for an ACTIVE role, with no extra read', async () => {
@@ -171,7 +170,7 @@ describe('RolePermissionsPage: a role you hold (#342)', () => {
     await show();
 
     expect(screen.getByRole('button', { name: 'Grant permissions' })).toBeEnabled();
-    expect(screen.queryByText(HELD_ROLE)).toBeNull();
+    expect(screen.queryByText(HELD_ROLE, { exact: false })).toBeNull();
   });
 });
 

@@ -47,7 +47,7 @@ test.describe('business calendar (list and record)', () => {
     await enter(page);
 
     await page.getByRole('main').getByRole('tab', { name: 'Holidays' }).click();
-    await expect(page).toHaveURL(/tab=holidays/);
+    await expect(page).toHaveURL(/\/admin\/business-calendar\/holidays$/);
     const table = page
       .getByRole('main')
       .getByRole('region', { name: 'Public holidays table' })
@@ -57,6 +57,20 @@ test.describe('business calendar (list and record)', () => {
     await expect(table).toContainText('25-12-2027');
     await expect(table).not.toContainText('Independence Day');
     await expect(table).not.toContainText('Withdrawn fixture holiday');
+  });
+
+  test('still opens the holidays from their earlier address, with its filters', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'business-calendar');
+    await enter(page);
+    await page.goto(`${PATH}?tab=holidays&from=2027-12-01`);
+
+    await expect(page).toHaveURL(/\/admin\/business-calendar\/holidays\?from=2027-12-01$/);
+    await expect(
+      page.getByRole('main').getByRole('table', { name: 'Public holidays' }),
+    ).toContainText('25-12-2027');
   });
 
   test('keeps a status filter in the URL and lists only the matching closures', async ({
@@ -97,14 +111,14 @@ test.describe('business calendar (list and record)', () => {
     await page.getByRole('main').getByRole('link', { name: '12-10-2026' }).click();
     await expect(page).toHaveURL(new RegExp(`/closures/${BUSINESS_CALENDAR_IDS.westlands}$`));
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Business calendar closure' }),
+      page.getByRole('heading', { level: 1, name: 'Closure on 12-10-2026' }),
     ).toBeVisible();
 
     const main = page.getByRole('main');
     await expect(main.getByText('Branch refurbishment')).toBeVisible();
-    await expect(main.getByText('Westlands Branch', { exact: true })).toBeVisible();
+    await expect(main.getByText('Westlands Branch', { exact: true })).toHaveCount(2); // header, Details
     await expect(main.getByText('Second Checker')).toBeVisible();
-    await expect(main.getByText('Closure record')).toBeVisible();
+    await expect(main.getByRole('heading', { level: 2, name: 'Details' })).toBeVisible();
     await expectNoSeriousOrCriticalViolations(page);
   });
 
@@ -130,7 +144,7 @@ test.describe('business calendar (list and record)', () => {
     await expect(page.getByRole('main').getByText("You don't have permission")).toBeVisible();
     await page.goto(WESTLANDS_CLOSURE);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Business calendar closure' }),
+      page.getByRole('heading', { level: 1, name: 'Closure on 12-10-2026' }),
     ).toBeVisible();
   });
 

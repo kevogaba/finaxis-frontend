@@ -5,8 +5,10 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   notFoundHeading,
+  openHeaderMenu,
   openRecord,
   rowsOf,
   statusChip,
@@ -32,8 +34,6 @@ const IDENTITY_PROVIDER_FAILED =
   "The identity provider refused the request. Check that it's configured, then retry.";
 const RESEND_TOO_SOON =
   'Their account was set up, or an invitation sent, moments ago. Try again in a few minutes.';
-const NO_MEMBERSHIP_VIEW =
-  "Membership actions need permission to view memberships, which your role doesn't include.";
 const OWN_MEMBERSHIP =
   "You can't suspend or revoke your own membership. Ask another administrator.";
 const OWN_ACCESS = "You can't add to your own access. A tenant administrator can.";
@@ -99,7 +99,11 @@ const dialogOf = (page: Page) => page.getByRole('alertdialog').or(page.getByRole
 
 /** A hero lifecycle action through its dialog; the caller asserts the outcome. */
 async function act(page: Page, label: string, reason?: string) {
-  await press(page.getByRole('button', { name: label, exact: true }));
+  if (label === 'Suspend' || label === 'Revoke') {
+    await headerMenuItem(page, await page.getByRole('heading', { level: 1 }).innerText(), label);
+  } else {
+    await press(page.getByRole('button', { name: label, exact: true }));
+  }
   const dialog = dialogOf(page);
   if (reason) await dialog.getByRole('textbox', { name: /^Reason/ }).fill(reason);
   await dialog.getByRole('button', { name: label, exact: true }).click();
@@ -354,13 +358,13 @@ test.describe('users: directory and lifecycle', () => {
     await expect(hero(page).getByText('Membership active', { exact: true })).toBeVisible();
     await expect(hero(page).getByText('Active', { exact: true })).toBeVisible();
     await expect(hero(page).getByText('Awaiting approval', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Revoke', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /^(Approve|Reject & revoke)$/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Edit membership' })).toBeFocused();
+    const menu = await openHeaderMenu(page, 'Brian Kiprono');
+    await expect(menu.getByRole('menuitem')).toHaveText(['Suspend', 'Revoke']);
   });
 
-  test("disables Approve for the user's inviter and explains why", async ({
+  test("leaves Approve out for the user's inviter and explains why", async ({
     context,
     page,
   }, testInfo) => {
@@ -369,9 +373,7 @@ test.describe('users: directory and lifecycle', () => {
 
     // Jane invited Carol (her record's `created_by`) and maker-checker is on, so the platform would
     // refuse her approval.
-    const approve = page.getByRole('button', { name: 'Approve', exact: true });
-    await expect(approve).toBeDisabled();
-    await expect(approve).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await expect(mainText(page, USER_MAKER_CHECKER_BLOCKED)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reject & revoke', exact: true })).toBeEnabled();
   });
@@ -537,7 +539,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(lastUpdate).toHaveText('02 Aug 2026 · 12:00');
 
     const resend = async () => {
-      await press(page.getByRole('button', { name: 'Resend invitation' }));
+      await headerMenuItem(page, 'Esther Njoki', 'Resend invitation');
       const dialog = page.getByRole('dialog', { name: "Resend Esther Njoki's invitation?" });
       await expect(dialog).toContainText(
         'The identity provider emails them a new link to verify their address and set a password. The link lasts 72 hours. Delivery depends on how the platform is set up.',
@@ -553,13 +555,28 @@ test.describe('users: directory and lifecycle', () => {
     // no failure, so no count is shown.
     await expect(lastUpdate).not.toHaveText('02 Aug 2026 · 12:00');
     await expect(fact(page, 'Identity provisioning')).toHaveText('Completed');
-    // The same actions remain, so focus returns to Resend.
-    await expect(page.getByRole('button', { name: 'Resend invitation' })).toBeFocused();
+    // The same actions remain, so focus returns to the menu Resend was chosen from.
+    await expect(page.getByRole('button', { name: 'More actions for Esther Njoki' })).toBeFocused();
 
     // Within the five-minute cooldown the platform refuses it by name: the dialog stays open.
     const again = await resend();
     await expect(again.getByText(RESEND_TOO_SOON)).toBeVisible();
     await expect(again).toBeVisible();
+  });
+
+  // The list's link prefetches the record: the header must still follow the action (the reason a
+  // tabbed layout has no `loading.tsx` beside it, docs/ui-patterns.md).
+  test('shows the new status and actions on a record opened from the directory', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'users');
+    await openDirectory(page);
+    await openRecord(page, 'Users', 'Felix Omondi');
+
+    await expect(await act(page, 'Suspend', 'Cash audit')).toBeHidden();
+    await expect(hero(page).getByText('Membership suspended', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toBeVisible();
   });
 
   test('suspends and reactivates a member, and audits both', async ({
@@ -574,7 +591,8 @@ test.describe('users: directory and lifecycle', () => {
     await expect(toast(page, 'Membership suspended')).toBeVisible();
     await expect(hero(page).getByText('Membership suspended', { exact: true })).toBeVisible();
     await expect(hero(page).getByText('Suspended', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toBeFocused();
+    // Revoke is still in the menu Suspend was chosen from, so focus stays there.
+    await expect(page.getByRole('button', { name: 'More actions for Esther Njoki' })).toBeFocused();
 
     // Reactivate's reason is optional.
     await expect(await act(page, 'Reactivate')).toBeHidden();
@@ -582,7 +600,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(hero(page).getByText('Membership active', { exact: true })).toBeVisible();
     await expect(hero(page).getByText('Awaiting first sign-in', { exact: true })).toBeVisible();
     await expect(hero(page).getByText('Suspended', { exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Edit membership' })).toBeFocused();
 
     // The default view is the user record, which the fake (like the platform, BG-16) keys both by.
     await openTab(page, 'Audit');
@@ -624,20 +642,17 @@ test.describe('users: directory and lifecycle', () => {
     await expect(page.getByRole('button', { name: 'Assign branch' })).toHaveCount(0);
   });
 
-  test('disables Suspend and Revoke on your own record', async ({ context, page }, testInfo) => {
+  test('leaves Suspend and Revoke out on your own record', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'users');
     await enterUser(page, IDS.jane, 'Backend Jane Manager');
 
-    for (const label of ['Suspend', 'Revoke']) {
-      const button = page.getByRole('button', { name: label, exact: true });
-      await expect(button).toBeDisabled();
-      await expect(button).toHaveAccessibleDescription(OWN_MEMBERSHIP);
-    }
+    // Edit membership is still theirs, and the only action: neither the menu nor a button has more.
     await expect(mainText(page, OWN_MEMBERSHIP)).toBeVisible();
+    await expect(hero(page).getByRole('button')).toHaveText(['Edit membership']);
   });
 
   // #342: `users-self` is Jane without user.assign_self (an IAM_ADMIN shape) on her own record.
-  test('disables Assign role and Assign branch on your own record, and says why', async ({
+  test('leaves Assign role and Assign branch out on your own record, and says why', async ({
     context,
     page,
   }, testInfo) => {
@@ -645,13 +660,11 @@ test.describe('users: directory and lifecycle', () => {
     await enterUser(page, IDS.jane, 'Backend Jane Manager');
 
     await openTab(page, 'Roles & access');
-    const role = page.getByRole('button', { name: 'Assign role' });
-    await expect(role).toBeDisabled();
-    await expect(role).toHaveAccessibleDescription(OWN_ACCESS);
+    await expect(mainText(page, OWN_ACCESS)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Assign role' })).toHaveCount(0);
     await openTab(page, 'Branch assignments');
-    const branch = page.getByRole('button', { name: 'Assign branch' });
-    await expect(branch).toBeDisabled();
-    await expect(branch).toHaveAccessibleDescription(OWN_ACCESS);
+    await expect(mainText(page, OWN_ACCESS)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Assign branch' })).toHaveCount(0);
 
     // Someone else's record offers both (the control).
     await openUser(page, USERS.felix, 'Felix Omondi');
@@ -719,11 +732,10 @@ test.describe('users: directory and lifecycle', () => {
   }, testInfo) => {
     await authenticate(context, testInfo, 'users');
     await enterUser(page, USERS.felix, 'Felix Omondi');
-    const card = page.getByRole('region', { name: 'Membership', exact: true });
     await expect(fact(page, 'Membership type')).toHaveText('Staff');
     await expect(fact(page, 'Primary branch')).toHaveText('Westlands Branch (WESTLANDS)');
 
-    await press(card.getByRole('button', { name: 'Edit membership' }));
+    await press(page.getByRole('button', { name: 'Edit membership' }));
     const dialog = page.getByRole('dialog', { name: "Edit Felix Omondi's membership" });
     await expectGuardFields(dialog);
     await selectMuiOption(page, 'Membership type', /^Auditor$/);
@@ -737,7 +749,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(fact(page, 'Member no.')).toHaveText('4');
 
     // Back to no primary branch: None sends null.
-    await press(card.getByRole('button', { name: 'Edit membership' }));
+    await press(page.getByRole('button', { name: 'Edit membership' }));
     await selectMuiOption(page, 'Primary branch', /^None$/);
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toHaveCount(0);
@@ -752,11 +764,7 @@ test.describe('users: directory and lifecycle', () => {
     await authenticate(context, testInfo, 'users');
     await enterUser(page, USERS.wanjiru, WANJIRU);
 
-    await press(
-      page
-        .getByRole('region', { name: 'Membership', exact: true })
-        .getByRole('button', { name: 'Edit membership' }),
-    );
+    await press(page.getByRole('button', { name: 'Edit membership' }));
     const dialog = page.getByRole('dialog', { name: /^Edit Wanjiru Njeri/ });
     await selectMuiOption(page, 'Membership type', /^Staff$/);
     await dialog.getByRole('button', { name: 'Save' }).click();
@@ -1181,7 +1189,7 @@ test.describe('users: access and audit', () => {
 });
 
 test.describe('users: gating and ids', () => {
-  test('offers no membership actions without membership.view, and says why', async ({
+  test('offers no membership actions without membership.view, and says nothing of it', async ({
     context,
     page,
   }, testInfo) => {
@@ -1192,7 +1200,8 @@ test.describe('users: gating and ids', () => {
     // Audit tab), so the absences below are settled.
     await expect(page.getByRole('tab', { name: 'Roles & access' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Audit' })).toHaveCount(0);
-    await expect(mainText(page, NO_MEMBERSHIP_VIEW)).toBeVisible();
+    await expect(hero(page).getByRole('button')).toHaveCount(0);
+    await expect(page.getByText(/Membership actions need/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^(Approve|Reject & revoke)$/ })).toHaveCount(0);
     await expect(mainText(page, NO_MEMBERSHIP_DETAILS)).toBeVisible();
 
@@ -1206,13 +1215,11 @@ test.describe('users: gating and ids', () => {
     await authenticate(context, testInfo, 'users-read-only');
     await enterUser(page, USERS.amina, 'Amina Odhiambo');
 
-    // The status still shows; no lifecycle button and no note explains a missing one.
+    // The status still shows; no action, Edit membership included (BG-17: membership.update).
     await expect(
       hero(page).getByText('Membership pending approval', { exact: true }),
     ).toBeVisible();
     await expect(hero(page).getByRole('button')).toHaveCount(0);
-    await expect(mainText(page, NO_MEMBERSHIP_VIEW)).toHaveCount(0);
-    // Nor Edit membership on its card (BG-17: membership.update).
     await expect(page.getByRole('button', { name: 'Edit membership' })).toHaveCount(0);
 
     await openTab(page, 'Roles & access');
@@ -1397,9 +1404,10 @@ test.describe('users: accessibility', () => {
       await expectNoSeriousOrCriticalViolations(page);
       await expectDrawerFits(a11yCase, assignBranch);
 
-      // The disabled Approve and its caption.
+      // The reason shown in place of Approve.
       await scan(`/admin/users/${USERS.carol}`, 'Carol Wambui');
-      await expect(page.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+      await expect(mainText(page, USER_MAKER_CHECKER_BLOCKED)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
       // The four-view toggle wraps at 375 px.
       await scan(`/admin/users/${USERS.felix}/audit?view=actor`, 'Felix Omondi');
@@ -1464,7 +1472,7 @@ test.describe('users: accessibility', () => {
       await expectNoSeriousOrCriticalViolations(page);
     });
 
-    // #342: the disabled Assign role and Assign branch with their reasons, on your own record.
+    // #342: the reason in place of Assign role and Assign branch, on your own record.
     test(`has no serious or critical accessibility violations where your own access is blocked (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
       context,
       page,
@@ -1477,7 +1485,8 @@ test.describe('users: accessibility', () => {
         ['Branch assignments', 'Assign branch'],
       ] as const) {
         await openTab(page, tab);
-        await expect(page.getByRole('button', { name: label })).toBeDisabled();
+        await expect(mainText(page, OWN_ACCESS)).toBeVisible();
+        await expect(page.getByRole('button', { name: label })).toHaveCount(0);
         await expectA11yCaseApplied(page, a11yCase);
         await expectNoSeriousOrCriticalViolations(page);
       }

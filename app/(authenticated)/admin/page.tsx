@@ -4,6 +4,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
+import { PAGE_GAP } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { administrationModule } from '@/modules/administration/administration-module';
 import { BusinessDateSection } from '@/modules/administration/overview/components/business-date-card';
@@ -83,7 +84,7 @@ export default async function AdminOverviewPage() {
       <Box
         sx={{
           display: 'grid',
-          gap: 3,
+          gap: PAGE_GAP,
           alignItems: 'start',
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) minmax(0, 2fr)' },
         }}

@@ -10,7 +10,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
-import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { downloadFile } from '@/lib/download-file';
 import { exportFailureMessage, exportWindowError } from '../audit-export';
 
@@ -48,15 +48,16 @@ export function AuditExportDialog({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        variant="outlined"
-        startIcon={<FileDownloadOutlined aria-hidden="true" />}
-        onClick={() => {
-          setOpen(true);
+      <HeaderActions
+        subject="Audit trail"
+        secondary={{
+          id: 'export',
+          label: 'Export CSV',
+          onSelect: () => {
+            setOpen(true);
+          },
         }}
-      >
-        Export CSV
-      </Button>
+      />
       {/* Mounted only while open: a fresh form, and "now" is read when it opens. */}
       {open && (
         <ExportForm

@@ -21,7 +21,6 @@ import {
 } from '@/modules/administration/approvals/maker-checker';
 import {
   accountBlockedNote,
-  NO_MEMBERSHIP_VIEW,
   USER_MAKER_CHECKER_BLOCKED,
 } from '@/modules/administration/users/user-rules';
 import { renderWithProviders } from '@/test/test-utils';
@@ -345,7 +344,7 @@ describe('UserApprovalPage: the request', () => {
 const without = (...codes: string[]) => ALL_CODES.filter((code) => !codes.includes(code));
 
 describe('UserApprovalPage: maker-checker (BG-08, decision Q4)', () => {
-  it('disables Approve for its inviter while maker-checker is on, matched case-insensitively', async () => {
+  it('leaves Approve out for its inviter while maker-checker is on, matched case-insensitively', async () => {
     setup({ maker: { id: ME.toUpperCase(), displayName: 'Ann Admin' } });
     await show();
 
@@ -353,21 +352,21 @@ describe('UserApprovalPage: maker-checker (BG-08, decision Q4)', () => {
       'user_invites',
       expect.objectContaining({ tenantPermissions: expect.arrayContaining(['user.approve']) }),
     );
-    expect(button('Approve')).toBeDisabled();
-    expect(button('Approve')).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
+    expect(button('Approve')).toBeNull();
+    expect(screen.getAllByText(USER_MAKER_CHECKER_BLOCKED).length).toBeGreaterThan(0);
     expect(button('Reject & revoke')).toBeEnabled();
     expect(fact(card('Request'), 'Invited by')).toHaveTextContent('You (Ann Admin)');
     expect(fact(card('Control checks'), 'Invited by someone else')).toHaveTextContent('Not met');
     expect(screen.queryByText(SELF_APPROVAL_NOTE_USERS)).toBeNull();
   });
 
-  it('disables Approve for the person being approved while maker-checker is on', async () => {
+  it('leaves Approve out for the person being approved while maker-checker is on', async () => {
     setup({ caller: ROSE, switchState: 'on' });
     await show();
 
     expect(readMakerCheckerSwitch).toHaveBeenCalledOnce();
-    expect(button('Approve')).toBeDisabled();
-    expect(button('Approve')).toHaveAccessibleDescription(USER_BENEFICIARY_BLOCKED);
+    expect(button('Approve')).toBeNull();
+    expect(screen.getAllByText(USER_BENEFICIARY_BLOCKED).length).toBeGreaterThan(0);
     expect(button('Reject & revoke')).toBeEnabled();
   });
 
@@ -376,7 +375,7 @@ describe('UserApprovalPage: maker-checker (BG-08, decision Q4)', () => {
     await show();
 
     expect(button('Approve')).toBeEnabled();
-    expect(screen.getByRole('note')).toHaveTextContent(SELF_APPROVAL_NOTE_BENEFICIARY);
+    expect(screen.getByText(SELF_APPROVAL_NOTE_BENEFICIARY)).toBeInTheDocument();
   });
 
   it('lets its inviter approve while maker-checker is off, saying so first', async () => {
@@ -384,8 +383,7 @@ describe('UserApprovalPage: maker-checker (BG-08, decision Q4)', () => {
     await show();
 
     expect(button('Approve')).toBeEnabled();
-    expect(screen.getByRole('note')).toHaveTextContent(SELF_APPROVAL_NOTE_USERS);
-    expect(button('Approve')).toHaveAccessibleDescription(SELF_APPROVAL_NOTE_USERS);
+    expect(screen.getByText(SELF_APPROVAL_NOTE_USERS)).toBeInTheDocument();
     expect(fact(card('Control checks'), 'Invited by someone else')).toHaveTextContent(
       'Not required',
     );
@@ -410,7 +408,8 @@ describe('UserApprovalPage: maker-checker (BG-08, decision Q4)', () => {
     });
     await show();
 
-    expect(button('Approve')).toHaveAccessibleDescription(accountBlockedNote('SUSPENDED'));
+    expect(button('Approve')).toBeNull();
+    expect(screen.getByText(accountBlockedNote('SUSPENDED'))).toBeInTheDocument();
     expect(screen.queryByText(SELF_APPROVAL_NOTE_USERS)).toBeNull();
   });
 
@@ -507,22 +506,23 @@ describe('UserApprovalPage: where the request stands (Rulings 7, 12)', () => {
     expect(screen.getByRole('note')).toHaveTextContent('Approved: this membership is active.');
   });
 
-  it('disables Approve for a blocked account, keeping Reject & revoke', async () => {
+  it('leaves Approve out for a blocked account, saying why, keeping Reject & revoke', async () => {
     setup({ userStatus: 'SUSPENDED' });
     await show();
 
-    expect(button('Approve')).toBeDisabled();
-    expect(button('Approve')).toHaveAccessibleDescription(accountBlockedNote('SUSPENDED'));
+    expect(button('Approve')).toBeNull();
+    expect(screen.getByText(accountBlockedNote('SUSPENDED'))).toBeInTheDocument();
     expect(button('Reject & revoke')).toBeEnabled();
   });
 
-  it('offers no decision without membership.view, and says so', async () => {
+  it('offers no decision without membership.view, and says nothing of it', async () => {
     setup({ permissions: without('membership.view') });
     await show();
 
     expect(getMembership).not.toHaveBeenCalled();
     expect(button('Approve')).toBeNull();
-    expect(screen.getByText(NO_MEMBERSHIP_VIEW)).toBeInTheDocument();
+    expect(button('Reject & revoke')).toBeNull();
+    expect(screen.queryByText(/ability to view memberships/)).toBeNull();
     // The type comes with the user read (BG-09), so the branch check still runs.
     expect(fact(card('Control checks'), 'Has an active branch assignment')).toHaveTextContent(
       'Passed',

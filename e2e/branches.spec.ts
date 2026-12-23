@@ -5,6 +5,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   openRecord,
   rowsOf,
@@ -21,11 +22,18 @@ async function openDirectory(page: Page, branch: RegExp | null = ALL_BRANCHES) {
   await enterAdmin(page, '/admin/branches', { heading: 'Branches', branch });
 }
 
+/** What the record's menu holds beside Edit; every other lifecycle action is a button. */
+const IN_MENU = ['Suspend', 'Close branch', 'Discard draft'];
 /** A hero lifecycle action through its dialog; the caller asserts the outcome.
  * Close renders its ReasonDialog with `role="alertdialog"` (V3's destructive tone); every other
  * action keeps the plain `role="dialog"`, so this matches whichever one is actually open. */
 async function lifecycle(page: Page, label: string, reason?: string) {
-  await page.getByRole('button', { name: label, exact: true }).click();
+  if (IN_MENU.includes(label)) {
+    const branch = await page.getByRole('heading', { level: 1 }).innerText();
+    await headerMenuItem(page, branch, label);
+  } else {
+    await page.getByRole('button', { name: label, exact: true }).click();
+  }
   const dialog = page.getByRole('dialog').or(page.getByRole('alertdialog'));
   if (reason) await dialog.getByRole('textbox', { name: /^Reason/ }).fill(reason);
   await dialog.getByRole('button', { name: label, exact: true }).click();
@@ -92,14 +100,14 @@ test.describe('branches', () => {
 
     const dialog = await lifecycle(page, 'Submit for approval');
     await expect(dialog).toBeHidden();
-    // PF6: Submit leaves a disabled Activate (the drafter can't activate their own draft) and the
-    // drafter's Withdraw, so focus lands on the first enabled action (I3's second rung).
+    // Submit leaves the drafter only Withdraw (they can't activate their own draft), so focus lands
+    // on it.
     await expect(page.getByRole('button', { name: 'Withdraw', exact: true })).toBeFocused();
     await expect(
       page.getByRole('alert').filter({ hasText: 'Submitted for approval' }),
     ).toBeVisible();
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toHaveCount(0);
     await expect(mainText(page, MAKER_CHECKER)).toBeVisible();
     // Its maker withdraws, never returns (BG-01).
     await expect(page.getByRole('button', { name: 'Return for changes' })).toHaveCount(0);
@@ -108,7 +116,9 @@ test.describe('branches', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Branch withdrawn' })).toBeVisible();
     await expect(statusChip(page, 'Draft')).toBeVisible();
     await expect(mainText(page, 'NAIROBI_CBD · Operations · Sent back: Wrong name')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Submit for approval' })).toBeFocused();
+    // Withdraw is gone, so focus lands on the first action of the header.
+    await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Submit for approval' })).toBeVisible();
   });
 
   test('discards a draft, whose code stays taken, through an error-toned confirmation', async ({
@@ -119,7 +129,7 @@ test.describe('branches', () => {
     await openDirectory(page);
     await openRecord(page, 'Branches', 'Karen Branch');
 
-    await page.getByRole('button', { name: 'Discard draft', exact: true }).click();
+    await headerMenuItem(page, 'Karen Branch', 'Discard draft');
     const dialog = page.getByRole('alertdialog', { name: 'Discard the Karen Branch draft?' });
     await expect(dialog).toContainText(
       "The draft closes and can't be reopened. Its code KAREN stays taken.",
@@ -164,9 +174,11 @@ test.describe('branches', () => {
 
     await lifecycle(page, 'Suspend', 'Cash count');
     await expect(page.getByRole('dialog')).toBeHidden();
-    // PF6: Suspend leaves Reactivate as the first enabled action, so focus lands there (I3's
-    // first rung — the same action's replacement is still on offer).
-    await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toBeFocused();
+    // Close branch is still in the menu Suspend was chosen from, so focus stays there.
+    await expect(
+      page.getByRole('button', { name: 'More actions for Westlands Branch' }),
+    ).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toBeVisible();
     await expect(statusChip(page, 'Suspended')).toBeVisible();
     await expect(mainText(page, 'Cash count')).toBeVisible();
 
@@ -296,7 +308,7 @@ test.describe('branches', () => {
     // The grant's own branch, selected, is its to act on.
     await page.goto(`/admin/branches/${IDS.headOffice}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Head Office' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More actions for Head Office' })).toBeVisible();
 
     // The directory is target-aware: it lists the branch the grant covers, and says so.
     await page.goto('/admin/branches');
@@ -332,7 +344,9 @@ test.describe('branches', () => {
       heading: 'Westlands Branch',
       branch: /Head Office/,
     });
-    await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'More actions for Westlands Branch' }),
+    ).toBeVisible();
     await page.getByRole('tab', { name: 'Users' }).click();
     await expect(page.getByRole('button', { name: 'Assign user' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Revoke/ }).first()).toBeVisible();
@@ -346,7 +360,7 @@ test.describe('branches', () => {
     await openDirectory(page, /Westlands/);
     await openRecord(page, 'Branches', 'Westlands Branch');
 
-    await page.getByRole('button', { name: 'Suspend', exact: true }).click();
+    await headerMenuItem(page, 'Westlands Branch', 'Suspend');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('You are working in this branch');
     await dialog.getByRole('textbox', { name: /^Reason/ }).fill('Cash count');
@@ -392,7 +406,7 @@ test.describe('branches', () => {
     await openDirectory(page);
     await page.goto(`/admin/branches/${BRANCH_SCENARIO_IDS.karen}/edit`);
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Karen Branch' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Edit branch' })).toBeVisible();
     await expect(mainText(page, EDIT_DRAFT_WARNING)).toBeVisible();
     // Nothing changed yet: said so, and nothing is sent.
     await page.getByRole('main').getByRole('button', { name: 'Save changes' }).click();
@@ -462,7 +476,7 @@ test.describe('branches', () => {
 
       for (const [path, heading] of [
         ['/admin/branches/new', 'Create branch'],
-        [`/admin/branches/${BRANCH_SCENARIO_IDS.karen}/edit`, 'Karen Branch'],
+        [`/admin/branches/${BRANCH_SCENARIO_IDS.karen}/edit`, 'Edit branch'],
         [`/admin/branches/${BRANCH_SCENARIO_IDS.oldTown}`, /^Old Town Branch/],
         [`/admin/branches/${IDS.westlands}/users`, 'Westlands Branch'],
       ] as const) {

@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
@@ -12,6 +11,7 @@ import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -30,7 +30,6 @@ import {
 } from '@/modules/administration/approvals/approval-copy';
 import {
   availableBranchDecisions,
-  blockedBranchDecisions,
   BRANCH_QUEUE_HREF,
   branchOutcomeNote,
   canSeeBranchActivations,
@@ -42,9 +41,8 @@ import {
   isMaker,
   makerGate,
   BRANCH_MODIFIER_NOTE,
-  SELF_APPROVAL_NOTE_BRANCHES,
 } from '@/modules/administration/approvals/maker-checker';
-import { branchTypeLabel } from '@/modules/administration/branches/branch-rules';
+import { branchTypeLabel, openBranchActions } from '@/modules/administration/branches/branch-rules';
 import { getBranch } from '@/modules/administration/branches/branch-service';
 import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
 import { parseBranchId } from '@/modules/platform-administration/branches/institution-branch-rules';
@@ -105,13 +103,16 @@ export default async function BranchApprovalPage({ params }: BranchApprovalPageP
       ? readMakerCheckerSwitch('branch_creation', holder)
       : ('unknown' as const),
   ]);
-  const decisions = availableBranchDecisions(record, holder, me);
   const gate = makerGate({ makerIds: makers, callerId: me, switchState });
-  const blocked = blockedBranchDecisions(decisions, { makerGate: gate });
-  const warning =
-    decisions.includes('activate') && gate === 'allowed-self-approval'
-      ? SELF_APPROVAL_NOTE_BRANCHES
-      : null;
+  const { actions: decisions, note: makerNote } = openBranchActions(
+    availableBranchDecisions(record, holder, me),
+    gate,
+  );
+  const note =
+    makerNote ??
+    (decisions.includes('activate') && canEdit && switchState !== 'off'
+      ? BRANCH_MODIFIER_NOTE
+      : null);
   const outcome = branchOutcomeNote(record);
   const at = (iso: string) => {
     const when = formatInstant(iso, timeZone);
@@ -133,19 +134,13 @@ export default async function BranchApprovalPage({ params }: BranchApprovalPageP
               subject={{ kind: 'branch', branchId: record.id }}
               name={record.branchName}
               decisions={decisions}
-              blocked={blocked}
-              note={
-                decisions.includes('activate') && canEdit && switchState !== 'off'
-                  ? BRANCH_MODIFIER_NOTE
-                  : null
-              }
-              warning={warning}
               contextOrganisationId={resolved.context.organization.id}
             />
           ) : undefined
         }
+        note={note ?? undefined}
       />
-      <Box sx={{ display: 'grid', gap: 3, mt: 4 }}>
+      <PageStack>
         {outcome && (
           <Alert severity="info" role="note">
             {outcome}{' '}
@@ -204,7 +199,7 @@ export default async function BranchApprovalPage({ params }: BranchApprovalPageP
             />
           </SectionCard>
         )}
-      </Box>
+      </PageStack>
     </>
   );
 }

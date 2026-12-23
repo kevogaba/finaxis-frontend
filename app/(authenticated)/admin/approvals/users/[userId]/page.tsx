@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
@@ -11,6 +10,7 @@ import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { humanizeEnum, StatusChip } from '@/components/data-display/status-chip';
@@ -29,8 +29,8 @@ import {
 } from '@/modules/administration/approvals/approval-copy';
 import {
   availableUserDecisions,
-  blockedUserDecisions,
   canSeeUserApprovals,
+  openUserDecisions,
   USER_QUEUE_HREF,
   userApprovalState,
   userOutcomeNote,
@@ -43,16 +43,10 @@ import { ControlChecks } from '@/modules/administration/approvals/components/con
 import { DecisionBar } from '@/modules/administration/approvals/components/decision-bar';
 import { makerLabel } from '@/modules/administration/approvals/components/request-facts';
 import { RequestedAccess } from '@/modules/administration/approvals/components/requested-access';
-import {
-  isMaker,
-  makerGate,
-  SELF_APPROVAL_NOTE_BENEFICIARY,
-  SELF_APPROVAL_NOTE_USERS,
-} from '@/modules/administration/approvals/maker-checker';
+import { isMaker, makerGate } from '@/modules/administration/approvals/maker-checker';
 import { scopedRoleAssignmentView } from '@/modules/administration/roles/role-rules';
 import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
 import {
-  membershipActionsNote,
   onboardingState,
   parseUserId,
   scopedAssignmentView,
@@ -128,22 +122,14 @@ export default async function UserApprovalPage({ params }: UserApprovalPageProps
   // failed, where it was read.
   const invitation = membership?.ok ? membership.value.invitation?.status : undefined;
   const state = userApprovalState(record.membershipStatus, record.userStatus, invitation);
-  const decisions = availableUserDecisions(state, holder);
   const gate = makerGate({ makerIds: makers, callerId: me, switchState });
-  const blocked = blockedUserDecisions(decisions, {
+  const { decisions, note } = openUserDecisions(availableUserDecisions(state, holder), {
     state,
     userStatus: record.userStatus,
     makerGate: gate,
     beneficiary,
   });
-  const warning =
-    decisions.includes('approve') && !blocked.approve && gate === 'allowed-self-approval'
-      ? beneficiary
-        ? SELF_APPROVAL_NOTE_BENEFICIARY
-        : SELF_APPROVAL_NOTE_USERS
-      : null;
   const outcome = userOutcomeNote(state, record.membershipStatus);
-  const note = outcome === null ? membershipActionsNote(holder) : null;
   const onboarding = onboardingState(record.membershipStatus, record.userStatus, invitation);
   const invitedAt = formatInstant(record.membershipCreatedAt, timeZone);
 
@@ -166,20 +152,18 @@ export default async function UserApprovalPage({ params }: UserApprovalPageProps
         }
         actions={
           // Undefined, not an empty component: RecordHero renders its actions box when truthy.
-          decisions.length > 0 || note ? (
+          decisions.length > 0 ? (
             <DecisionBar
               subject={{ kind: 'membership', membershipId: record.membershipId }}
               name={record.displayName}
               decisions={decisions}
-              blocked={blocked}
-              note={note}
-              warning={warning}
               contextOrganisationId={resolved.context.organization.id}
             />
           ) : undefined
         }
+        note={note ?? undefined}
       />
-      <Box sx={{ display: 'grid', gap: 3, mt: 4 }}>
+      <PageStack>
         {outcome && (
           // A failed provisioning needs someone to act on the record (BG-11): a warning, not news.
           <Alert severity={state === 'provisioning-failed' ? 'warning' : 'info'} role="note">
@@ -275,7 +259,7 @@ export default async function UserApprovalPage({ params }: UserApprovalPageProps
             />
           </SectionCard>
         )}
-      </Box>
+      </PageStack>
     </>
   );
 }

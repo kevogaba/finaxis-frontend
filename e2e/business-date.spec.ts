@@ -195,6 +195,12 @@ test.describe('business date', () => {
   test('advances to a later date and updates the app bar', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo);
     await enter(page);
+    // Through links, as people arrive: a prefetched layout must not keep the old date in the app bar.
+    const rail = page.getByRole('navigation', { name: 'Administration' });
+    await rail.getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/settings/);
+    await rail.getByRole('link', { name: 'Business date', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/business-date/);
 
     await hero(page).getByRole('button', { name: 'Advance date', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Advance the business date' });

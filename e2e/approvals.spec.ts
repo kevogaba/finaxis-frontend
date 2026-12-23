@@ -470,7 +470,7 @@ test.describe('approvals: user onboarding decisions', () => {
     await expect(trail.getByText('Signed form on file', { exact: true })).toBeVisible();
   });
 
-  test('disables Approve for the signed-in user’s own invitation', async ({
+  test('leaves Approve out for the signed-in user’s own invitation', async ({
     context,
     page,
   }, testInfo) => {
@@ -478,10 +478,8 @@ test.describe('approvals: user onboarding decisions', () => {
     await enterQueue(page);
     await openRequest(page, userPath(USERS.carol), 'Carol Wambui');
 
-    await expect(decision(page, 'Approve')).toBeDisabled();
-    await expect(decision(page, 'Approve')).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
-    // The accessible description also resolves a hidden caption, so the caption's visibility is
-    // asserted on its own (hero-scoped: the same sentence is a control check's detail).
+    await expect(decision(page, 'Approve')).toHaveCount(0);
+    // Hero-scoped: the same sentence is a control check's detail.
     await expect(hero(page).getByText(USER_MAKER_CHECKER_BLOCKED, { exact: true })).toBeVisible();
     await expect(decision(page, 'Reject & revoke')).toBeEnabled();
     await expect(fact(region(page, 'Request'), 'Invited by')).toHaveText(
@@ -592,7 +590,7 @@ test.describe('approvals: user onboarding decisions', () => {
     await expect(region(page, 'Control checks')).toHaveCount(0);
   });
 
-  test('disables Approve for a suspended account, keeping Reject & revoke', async ({
+  test('leaves Approve out for a suspended account, keeping Reject & revoke', async ({
     context,
     page,
   }, testInfo) => {
@@ -600,8 +598,7 @@ test.describe('approvals: user onboarding decisions', () => {
     await enterQueue(page);
     await openRequest(page, userPath(APPROVALS.usha), 'Usha Patel');
 
-    await expect(decision(page, 'Approve')).toBeDisabled();
-    await expect(decision(page, 'Approve')).toHaveAccessibleDescription(ACCOUNT_SUSPENDED);
+    await expect(decision(page, 'Approve')).toHaveCount(0);
     await expect(hero(page).getByText(ACCOUNT_SUSPENDED, { exact: true })).toBeVisible();
     await expect(decision(page, 'Reject & revoke')).toBeEnabled();
   });
@@ -642,7 +639,7 @@ test.describe('approvals: user onboarding decisions', () => {
     await enterQueue(page);
     await openRequest(page, userPath(USERS.carol), 'Carol Wambui');
 
-    await expect(hero(page).getByRole('note')).toHaveText(SELF_APPROVAL_NOTE_USERS);
+    await expect(hero(page).getByText(SELF_APPROVAL_NOTE_USERS, { exact: true })).toBeVisible();
     await expect(fact(region(page, 'Control checks'), 'Invited by someone else')).toContainText(
       'Not required',
     );
@@ -662,7 +659,7 @@ test.describe('approvals: user onboarding decisions', () => {
     await openRequest(page, userPath(USERS.carol), 'Carol Wambui');
 
     await expect(decision(page, 'Approve')).toBeEnabled();
-    await expect(hero(page).getByRole('note')).toHaveCount(0);
+    await expect(page.getByText(SELF_APPROVAL_NOTE_USERS)).toHaveCount(0);
     const dialog = await decide(page, 'Approve');
     await expect(dialog.getByRole('alert')).toContainText(MEMBERSHIP_MAKER_REFUSAL);
     await expect(dialog.getByRole('button', { name: 'Approve', exact: true })).toBeFocused();
@@ -713,13 +710,12 @@ test.describe('approvals: branch activation decisions', () => {
     await expect(mainText(page, 'KERICHO · Operations · Sent back: Fix the parent')).toBeVisible();
   });
 
-  test('disables Activate for its drafter', async ({ context, page }, testInfo) => {
+  test('leaves Activate out for its drafter', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'approvals');
     await enterQueue(page);
     await openRequest(page, branchPath(APPROVALS.naivasha), 'Naivasha Branch');
 
-    await expect(decision(page, 'Activate')).toBeDisabled();
-    await expect(decision(page, 'Activate')).toHaveAccessibleDescription(MAKER_CHECKER_BLOCKED);
+    await expect(decision(page, 'Activate')).toHaveCount(0);
     await expect(hero(page).getByText(MAKER_CHECKER_BLOCKED, { exact: true })).toBeVisible();
   });
 
@@ -731,7 +727,7 @@ test.describe('approvals: branch activation decisions', () => {
     await enterQueue(page);
     await openRequest(page, branchPath(APPROVALS.naivasha), 'Naivasha Branch');
 
-    await expect(hero(page).getByRole('note')).toHaveText(SELF_APPROVAL_NOTE_BRANCHES);
+    await expect(hero(page).getByText(SELF_APPROVAL_NOTE_BRANCHES, { exact: true })).toBeVisible();
     await decide(page, 'Activate');
     await expect(toast(page, BRANCH_ACTIVATED)).toBeVisible();
     await expect(mainText(page, ACTIVATED_NOTE)).toBeVisible();
@@ -768,12 +764,12 @@ const SURFACES = [
     },
   },
   {
-    label: 'user approval, Approve disabled',
+    label: 'user approval, blocked for its inviter',
     path: userPath(USERS.carol),
     heading: 'Carol Wambui',
     // Not an overlay: it proves the state the label names before the scan.
     open: async (page: Page) => {
-      await expect(decision(page, 'Approve')).toBeDisabled();
+      await expect(decision(page, 'Approve')).toHaveCount(0);
       await expect(hero(page).getByText(USER_MAKER_CHECKER_BLOCKED, { exact: true })).toBeVisible();
     },
   },
@@ -784,7 +780,7 @@ const SURFACES = [
     heading: 'Carol Wambui',
     scenario: 'approvals-self-approval',
     open: async (page: Page) => {
-      await expect(hero(page).getByRole('note')).toHaveText(SELF_APPROVAL_NOTE_USERS);
+      await expect(hero(page).getByText(SELF_APPROVAL_NOTE_USERS, { exact: true })).toBeVisible();
     },
   },
   {

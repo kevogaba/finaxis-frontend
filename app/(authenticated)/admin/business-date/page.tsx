@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
@@ -10,6 +9,7 @@ import { canAllTenantWide, permissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
@@ -97,7 +97,7 @@ export default async function BusinessDatePage({ searchParams }: BusinessDatePag
         title="Business date"
         description="The institution's operating date and its close-of-business cycle."
       />
-      <Stack spacing={5}>
+      <PageStack>
         {current.ok ? (
           <SectionCard
             title="Current business date"
@@ -160,7 +160,7 @@ export default async function BusinessDatePage({ searchParams }: BusinessDatePag
             </>
           )}
         </SectionCard>
-      </Stack>
+      </PageStack>
     </>
   );
 }

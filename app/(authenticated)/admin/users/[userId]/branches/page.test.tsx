@@ -638,13 +638,12 @@ describe('UserBranchesPage: the empty state says only what could be seen (1c)', 
 });
 
 describe('UserBranchesPage: your own record (#342)', () => {
-  it('shows Assign branch disabled with the reason, and reads no branch list', async () => {
+  it('leaves Assign branch out, with the reason beside it, and reads no branch list', async () => {
     setup({ signedInAs: FELIX });
     await show();
 
-    const button = screen.getByRole('button', { name: 'Assign branch' });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription(OWN_ACCESS);
+    expect(screen.queryByRole('button', { name: 'Assign branch' })).toBeNull();
+    expect(screen.getByText(OWN_ACCESS, { exact: false })).toBeInTheDocument();
     expect(listBranches).not.toHaveBeenCalled();
   });
 
@@ -653,7 +652,7 @@ describe('UserBranchesPage: your own record (#342)', () => {
     await show();
 
     expect(screen.getByRole('button', { name: 'Assign branch' })).toBeEnabled();
-    expect(screen.queryByText(OWN_ACCESS)).toBeNull();
+    expect(screen.queryByText(OWN_ACCESS, { exact: false })).toBeNull();
   });
 });
 

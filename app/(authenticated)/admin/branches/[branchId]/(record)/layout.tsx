@@ -11,17 +11,15 @@ import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
+import { TabContent } from '@/components/data-display/tab-content';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import {
-  isMaker,
-  makerGate,
-  SELF_APPROVAL_NOTE_BRANCHES,
-} from '@/modules/administration/approvals/maker-checker';
+import { isMaker, makerGate } from '@/modules/administration/approvals/maker-checker';
 import {
   availableBranchActions,
   branchTypeLabel,
   canEditBranch,
+  openBranchActions,
   sentBackNote,
 } from '@/modules/administration/branches/branch-rules';
 import { getBranch } from '@/modules/administration/branches/branch-service';
@@ -66,7 +64,7 @@ export default async function BranchRecordLayout({ children, params }: BranchRec
   const record = branch.value;
   const holder = permissionHolder(resolved?.profile);
   const me = resolved?.profile.user_id ?? '';
-  const actions = availableBranchActions(record, holder, me);
+  const permitted = availableBranchActions(record, holder, me);
   const editable = canEditBranch(record, holder);
   // Only the copy needs it: suspending or closing the selected branch ends the working context.
   const selectedHere = resolved?.context.branch?.id === record.id;
@@ -78,10 +76,11 @@ export default async function BranchRecordLayout({ children, params }: BranchRec
     makerIds: makers,
     callerId: me,
     switchState:
-      actions.includes('activate') && isMaker(makers, me)
+      permitted.includes('activate') && isMaker(makers, me)
         ? await readMakerCheckerSwitch('branch_creation', holder)
         : 'unknown',
   });
+  const { actions, note } = openBranchActions(permitted, gate);
   const base = `/admin/branches/${branchId}`;
 
   return (
@@ -106,13 +105,12 @@ export default async function BranchRecordLayout({ children, params }: BranchRec
               branchCode={record.branchCode}
               branchName={record.branchName}
               actions={actions}
-              activateBlocked={gate === 'blocked'}
-              warning={gate === 'allowed-self-approval' ? SELF_APPROVAL_NOTE_BRANCHES : null}
               selectedHere={selectedHere}
               contextOrganisationId={resolved?.context.organization.id}
             />
           ) : undefined
         }
+        note={note ?? undefined}
       />
       <RecordTabs
         label={`${record.branchName} sections`}
@@ -124,7 +122,7 @@ export default async function BranchRecordLayout({ children, params }: BranchRec
           ...(can(holder, 'audit.view') ? [{ href: `${base}/audit`, label: 'Audit' }] : []),
         ]}
       />
-      {children}
+      <TabContent>{children}</TabContent>
     </>
   );
 }

@@ -4,10 +4,10 @@ import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined';
 import type { PermissionHolder } from '@/auth/permissions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { TruncatedText } from '@/components/data-display/truncated-text';
 import type { TenantSetting } from '../settings-contract';
@@ -133,7 +133,7 @@ export function SettingsCatalogue({
   const others = settings.filter((setting) => setting.group === null);
 
   return (
-    <Stack spacing={5}>
+    <PageStack>
       {groupSettings(settings).map(({ group, settings: entries }) => (
         <SectionCard key={group} title={group}>
           {entries.map((setting) => (
@@ -179,6 +179,6 @@ export function SettingsCatalogue({
           Showing the first 100 settings.
         </Typography>
       )}
-    </Stack>
+    </PageStack>
   );
 }

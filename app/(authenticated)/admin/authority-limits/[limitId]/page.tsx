@@ -1,6 +1,6 @@
-import Box from '@mui/material/Box';
 import type { Metadata } from 'next';
 import Paper from '@mui/material/Paper';
+import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
@@ -8,6 +8,7 @@ import { DescriptionList, type DescriptionItem } from '@/components/data-display
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
@@ -22,7 +23,7 @@ import {
   subjectLabel,
 } from '@/modules/administration/authority-limits/authority-limit-rules';
 import { AuthorityLimitDecisionActions } from '@/modules/administration/authority-limits/components/authority-limit-decision-actions';
-import { decisionOffers } from '@/modules/administration/authority-limits/authority-limit-decision-rules';
+import { openLimitDecisions } from '@/modules/administration/authority-limits/authority-limit-decision-rules';
 import { getAuthorityLimit } from '@/modules/administration/authority-limits/authority-limit-service';
 import { holdsRole } from '@/modules/administration/roles/role-service';
 import { treatAsHeld, type HeldRole } from '@/modules/administration/roles/role-rules';
@@ -44,13 +45,7 @@ export default async function AuthorityLimitPage({ params }: AuthorityLimitPageP
   const { limitId } = await params;
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
-  const header = (
-    <PageHeader
-      eyebrow="Administration"
-      title="Authority limit"
-      description="One limit on what a role or person may approve or reverse, and its decision."
-    />
-  );
+  const header = <PageHeader eyebrow="Administration · Authority limit" title="Authority limit" />;
 
   // No read for a holder without the view: the nav hides this page, and a direct visit gets the
   // inline state, as the list does.
@@ -146,7 +141,7 @@ export default async function AuthorityLimitPage({ params }: AuthorityLimitPageP
     : limit.subjectType === 'USER'
       ? limit.userId === callerId
       : limit.roleId !== null && treatAsHeld(await roleHeldState(limit.roleId, callerId), holder);
-  const offers = decisionOffers({
+  const { decisions, note } = openLimitDecisions({
     status: limit.status,
     proposedBy: limit.proposedBy,
     callerId,
@@ -156,30 +151,30 @@ export default async function AuthorityLimitPage({ params }: AuthorityLimitPageP
 
   return (
     <>
-      {header}
-      <Box sx={{ display: 'grid', gap: 4 }}>
-        <SectionCard
-          title="Limit record"
-          description={
-            offers.length > 0
-              ? 'Set by a tenant administrator.'
-              : 'Set by a tenant administrator. Read only.'
-          }
-        >
-          <DescriptionList items={items} />
-        </SectionCard>
-        {offers.length > 0 && (
-          <SectionCard title="Decide" description="A second person decides a proposed limit.">
+      <RecordHero
+        back={{ href: '/admin/authority-limits', label: 'Back to authority limits' }}
+        avatar={{ kind: 'icon', icon: <GavelOutlined /> }}
+        eyebrow="Administration · Authority limit"
+        title={subjectName}
+        subtitle={`${ACT_LABELS[limit.operationClass]} · up to ${formatLimitAmount(limit.maxAmount, limit.currencyCode)}`}
+        status={<StatusChip value={limit.status} />}
+        actions={
+          decisions.length > 0 ? (
             <AuthorityLimitDecisionActions
               limitId={limit.id}
-              offers={offers}
+              subject={subjectName}
+              decisions={decisions}
               contextOrganisationId={
                 selected.kind === 'resolved' ? selected.context.organization.id : undefined
               }
             />
-          </SectionCard>
-        )}
-      </Box>
+          ) : undefined
+        }
+        note={note ?? undefined}
+      />
+      <SectionCard title="Details" description="Set by a tenant administrator.">
+        <DescriptionList items={items} />
+      </SectionCard>
     </>
   );
 }

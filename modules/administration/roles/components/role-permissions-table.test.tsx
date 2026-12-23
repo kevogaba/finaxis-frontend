@@ -85,7 +85,7 @@ describe('RolePermissionsTable', () => {
     expect(formData.get('contextOrganisationId')).toBe(ORG);
   });
 
-  it('disables Remove on a view a granted mutation needs (ADR 0030)', () => {
+  it('offers no Remove on a view a granted mutation needs (ADR 0030)', () => {
     renderWithProviders(
       <RolePermissionsTable
         rows={[
@@ -102,9 +102,8 @@ describe('RolePermissionsTable', () => {
       />,
     );
 
-    const remove = screen.getByRole('button', { name: 'Remove View business date' });
-    expect(remove).toBeDisabled();
-    expect(remove).toHaveAccessibleDescription(`Needed by ${NAME}`);
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+    expect(screen.getByText(`Needed by ${NAME}`)).toBeInTheDocument();
   });
 
   it('has no Remove button or Actions column without removal rights', () => {

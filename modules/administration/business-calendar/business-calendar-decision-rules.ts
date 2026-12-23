@@ -7,22 +7,15 @@ import type { ClosureStatus } from './business-calendar-contract';
 
 /**
  * Which decisions a closure's record offers the caller (`docs/api/foundation-api.md`, "Business
- * Calendar (#507)"; ADR 0060 Q8). Client-safe. A decision the caller does not hold is left out; one
- * the caller holds but is blocked from (the proposer's own closure, a date already reached) is shown
- * disabled with its reason, as the authority-limit record does.
+ * Calendar (#507)"; ADR 0060 Q8). Client-safe. A decision the caller may not take is left
+ * out; where the caller is what stands in the way (the proposer's own closure), or only a rejection
+ * is left, the note says so.
  */
 
 export const PROPOSE_CODE = 'business_calendar.propose';
 export const APPROVE_CODE = 'business_calendar.approve';
 
 export type ClosureDecisionKind = 'approve' | 'reject' | 'withdraw' | 'cancel';
-
-export interface ClosureDecisionOffer {
-  kind: ClosureDecisionKind;
-  enabled: boolean;
-  /** Said under the disabled action; null when it is enabled. */
-  reason: string | null;
-}
 
 export interface ClosureDecisionInput {
   status: ClosureStatus;
@@ -41,7 +34,8 @@ export interface ClosureDecisionInput {
 }
 
 export const PROPOSER_BLOCK = 'You proposed this closure, so someone else must decide it.';
-const DATE_REACHED = "Its date has been reached, so it can't be decided now.";
+const PROPOSER_CANCEL_BLOCK = 'You proposed this closure, so someone else must cancel it.';
+const DATE_REACHED = "Its date has been reached, so it can't be approved any more.";
 
 /**
  * Whether the caller holds `code` over the closure's scope. The whole institution needs the code
@@ -69,37 +63,35 @@ function dateStillOpen(input: ClosureDecisionInput): boolean {
 }
 
 /**
- * The decisions on offer, in the order the record shows them. A PENDING closure offers approve and
- * reject to a checker and withdraw to its proposer; an APPROVED one offers cancel to a checker.
+ * The decisions open to the caller, and the note for the one that isn't. A PENDING closure offers
+ * approve and reject to a checker and withdraw to its proposer; an APPROVED one offers cancel to a
+ * checker, until its date.
  */
-export function closureDecisionOffers(input: ClosureDecisionInput): ClosureDecisionOffer[] {
-  const { status, branch, holder, proposedBy, callerId } = input;
-  const isProposer = proposedBy === callerId;
-  const offers: ClosureDecisionOffer[] = [];
-  const checkerOpen = heldOver(holder, APPROVE_CODE, branch);
+export function openClosureDecisions(input: ClosureDecisionInput): {
+  decisions: ClosureDecisionKind[];
+  note: string | null;
+} {
+  const { status, branch, holder } = input;
+  const isProposer = input.proposedBy === input.callerId;
+  const checks = heldOver(holder, APPROVE_CODE, branch);
   const open = dateStillOpen(input);
 
-  if (status === 'PENDING' && checkerOpen) {
-    offers.push({
-      kind: 'approve',
-      enabled: !isProposer && open,
-      reason: isProposer ? PROPOSER_BLOCK : open ? null : DATE_REACHED,
-    });
-    offers.push({
-      kind: 'reject',
-      enabled: !isProposer,
-      reason: isProposer ? PROPOSER_BLOCK : null,
-    });
+  if (status === 'PENDING' && isProposer) {
+    const withdraws = heldOver(holder, PROPOSE_CODE, branch);
+    return {
+      decisions: withdraws ? ['withdraw'] : [],
+      note: withdraws || checks ? PROPOSER_BLOCK : null,
+    };
   }
-  if (status === 'PENDING' && isProposer && heldOver(holder, PROPOSE_CODE, branch)) {
-    offers.push({ kind: 'withdraw', enabled: true, reason: null });
+  if (status === 'PENDING' && checks) {
+    return open
+      ? { decisions: ['approve', 'reject'], note: null }
+      : { decisions: ['reject'], note: DATE_REACHED };
   }
-  if (status === 'APPROVED' && checkerOpen) {
-    offers.push({
-      kind: 'cancel',
-      enabled: !isProposer && open,
-      reason: isProposer ? PROPOSER_BLOCK : open ? null : DATE_REACHED,
-    });
+  if (status === 'APPROVED' && checks && open) {
+    return isProposer
+      ? { decisions: [], note: PROPOSER_CANCEL_BLOCK }
+      : { decisions: ['cancel'], note: null };
   }
-  return offers;
+  return { decisions: [], note: null };
 }

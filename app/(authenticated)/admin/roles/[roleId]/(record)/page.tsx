@@ -68,10 +68,7 @@ export default async function RoleOverviewPage({ params }: RoleOverviewPageProps
   ];
 
   return (
-    <SectionCard
-      title="Role definition"
-      description={record.systemRole ? SYSTEM_ROLE_NOTE : undefined}
-    >
+    <SectionCard title="Details" description={record.systemRole ? SYSTEM_ROLE_NOTE : undefined}>
       <DescriptionList items={items} />
     </SectionCard>
   );

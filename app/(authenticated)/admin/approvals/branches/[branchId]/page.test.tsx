@@ -181,7 +181,7 @@ describe('BranchApprovalPage', () => {
     ['an upper-case drafter', ME.toUpperCase(), ME],
     ['an upper-case profile id', ME, ME.toUpperCase()],
   ])(
-    'disables Activate for its drafter while maker-checker is on (%s)',
+    'leaves Activate out for its drafter while maker-checker is on (%s)',
     async (_case, maker, me) => {
       setup({ maker: { id: maker, displayName: 'Ann Admin' }, me });
       await show();
@@ -190,8 +190,9 @@ describe('BranchApprovalPage', () => {
         'branch_creation',
         expect.objectContaining({ tenantPermissions: expect.arrayContaining(['settings.view']) }),
       );
-      expect(activate()).toBeDisabled();
-      expect(activate()).toHaveAccessibleDescription(MAKER_CHECKER_BLOCKED);
+      expect(activate()).toBeNull();
+      // The header says it, and so does the check it comes from.
+      expect(screen.getAllByText(MAKER_CHECKER_BLOCKED)).toHaveLength(2);
       expect(fact(card('Request'), 'Drafted by')).toHaveTextContent('You (Ann Admin)');
       const check = fact(card('Control checks'), 'Drafted by someone else');
       expect(check).toHaveTextContent('Not met');
@@ -238,10 +239,7 @@ describe('BranchApprovalPage', () => {
     await show();
 
     expect(activate()).toBeEnabled();
-    expect(screen.getByRole('note')).toHaveTextContent(SELF_APPROVAL_NOTE_BRANCHES);
-    expect(screen.getByRole('button', { name: 'Activate' })).toHaveAccessibleDescription(
-      SELF_APPROVAL_NOTE_BRANCHES,
-    );
+    expect(screen.getByText(SELF_APPROVAL_NOTE_BRANCHES)).toBeInTheDocument();
     expect(fact(card('Control checks'), 'Drafted by someone else')).toHaveTextContent(
       'Not required',
     );

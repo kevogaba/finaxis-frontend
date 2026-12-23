@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BranchStatus } from '@/modules/administration/branches/branch-contract';
-import { MAKER_CHECKER_BLOCKED } from '@/modules/administration/branches/branch-rules';
+import { SELF_APPROVAL_NOTE_BENEFICIARY, SELF_APPROVAL_NOTE_USERS } from './maker-checker';
 import { USER_MAKER_CHECKER_BLOCKED } from '@/modules/administration/users/user-rules';
 import {
   approvalQueueTabs,
@@ -10,11 +10,11 @@ import {
   canSeeUserApprovals,
   availableBranchDecisions,
   availableUserDecisions,
-  blockedBranchDecisions,
-  blockedUserDecisions,
+  openUserDecisions,
   BRANCH_QUEUE_HREF,
   branchApprovalHref,
   branchOutcomeNote,
+  USER_BENEFICIARY_BLOCKED,
   USER_QUEUE_HREF,
   userApprovalHref,
   userApprovalState,
@@ -214,45 +214,60 @@ describe('where a user approval stands', () => {
     expect(availableUserDecisions('decided', APPROVER)).toEqual([]);
   });
 
-  it('disables Approve for a blocked account first, then for a blocked maker, never Reject', () => {
+  it('leaves Approve out for a blocked account first, then for a blocked maker, never Reject', () => {
     expect(
-      blockedUserDecisions(['approve', 'reject'], {
+      openUserDecisions(['approve', 'reject'], {
         state: 'blocked',
         userStatus: 'SUSPENDED',
         makerGate: 'blocked',
       }),
     ).toEqual({
-      approve: "Their account is suspended on the platform, so this membership can't be approved.",
+      decisions: ['reject'],
+      note: "Their account is suspended on the platform, so this membership can't be approved.",
     });
     expect(
-      blockedUserDecisions(['approve', 'reject'], {
+      openUserDecisions(['approve', 'reject'], {
         state: 'awaiting',
         userStatus: 'DRAFT',
         makerGate: 'blocked',
       }),
-    ).toEqual({ approve: USER_MAKER_CHECKER_BLOCKED });
+    ).toEqual({ decisions: ['reject'], note: USER_MAKER_CHECKER_BLOCKED });
+    // Someone who holds no Approve was never waiting on the gate: nothing to say.
     expect(
-      blockedUserDecisions(['reject'], {
+      openUserDecisions(['reject'], {
         state: 'awaiting',
         userStatus: 'DRAFT',
         makerGate: 'blocked',
       }),
-    ).toEqual({});
+    ).toEqual({ decisions: ['reject'], note: null });
   });
 
-  // A maker whose switch is off, or can't be read, keeps Approve (decision Q4).
-  it.each(['allowed', 'allowed-self-approval'] as const)(
-    'keeps Approve enabled for a %s maker gate',
-    (makerGate) => {
-      expect(
-        blockedUserDecisions(['approve', 'reject'], {
-          state: 'awaiting',
-          userStatus: 'DRAFT',
-          makerGate,
-        }),
-      ).toEqual({});
-    },
-  );
+  it('leaves Approve out for the person being approved, and says it is their own membership', () => {
+    expect(
+      openUserDecisions(['approve', 'reject'], {
+        state: 'awaiting',
+        userStatus: 'DRAFT',
+        makerGate: 'blocked',
+        beneficiary: true,
+      }),
+    ).toEqual({ decisions: ['reject'], note: USER_BENEFICIARY_BLOCKED });
+  });
+
+  // A maker whose switch is off, or can't be read, keeps Approve (decision Q4), warned.
+  it.each([
+    ['allowed', undefined, null],
+    ['allowed-self-approval', undefined, SELF_APPROVAL_NOTE_USERS],
+    ['allowed-self-approval', true, SELF_APPROVAL_NOTE_BENEFICIARY],
+  ] as const)('keeps Approve for a %s maker gate', (makerGate, beneficiary, note) => {
+    expect(
+      openUserDecisions(['approve', 'reject'], {
+        state: 'awaiting',
+        userStatus: 'DRAFT',
+        makerGate,
+        beneficiary,
+      }),
+    ).toEqual({ decisions: ['approve', 'reject'], note });
+  });
 
   it('says what happened instead of offering a decision', () => {
     expect(userOutcomeNote('awaiting', 'PENDING_APPROVAL')).toBeNull();
@@ -322,20 +337,6 @@ describe('where a branch activation stands', () => {
         ME,
       ),
     ).toEqual(['activate']);
-  });
-
-  it('disables Activate only while the maker gate blocks it', () => {
-    expect(blockedBranchDecisions(['activate'], { makerGate: 'blocked' })).toEqual({
-      activate: MAKER_CHECKER_BLOCKED,
-    });
-    expect(blockedBranchDecisions(['activate', 'withdraw'], { makerGate: 'blocked' })).toEqual({
-      activate: MAKER_CHECKER_BLOCKED,
-    });
-    expect(blockedBranchDecisions(['activate'], { makerGate: 'allowed' })).toEqual({});
-    expect(blockedBranchDecisions(['activate'], { makerGate: 'allowed-self-approval' })).toEqual(
-      {},
-    );
-    expect(blockedBranchDecisions([], { makerGate: 'blocked' })).toEqual({});
   });
 
   it.each([

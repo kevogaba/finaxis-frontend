@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import {
@@ -13,10 +11,7 @@ import {
   rejectClosure,
   withdrawClosure,
 } from '../business-calendar-actions';
-import type {
-  ClosureDecisionKind,
-  ClosureDecisionOffer,
-} from '../business-calendar-decision-rules';
+import type { ClosureDecisionKind } from '../business-calendar-decision-rules';
 
 interface CopyFor {
   label: string;
@@ -69,62 +64,44 @@ const ACTIONS = {
 
 interface BusinessCalendarDecisionActionsProps {
   closureId: string;
-  /** From `closureDecisionOffers`: only what the caller may take, each disabled with its reason. */
-  offers: readonly ClosureDecisionOffer[];
+  /** The page's title. */
+  subject: string;
+  /** What is open to the caller now (`openClosureDecisions`). */
+  decisions: readonly ClosureDecisionKind[];
   /** The organisation the record rendered for (I2): sent so a stale submit is refused. */
   contextOrganisationId?: string;
 }
 
-/**
- * The record's decisions on a closure. A blocked one stays visible, disabled, with its reason under
- * it (the record's own text, not a tooltip, since a disabled button takes no focus).
- */
+/** The closure record's header actions (docs/ui-patterns.md). */
 export function BusinessCalendarDecisionActions({
   closureId,
-  offers,
+  subject,
+  decisions,
   contextOrganisationId,
 }: BusinessCalendarDecisionActionsProps) {
   const notify = useToast();
   const [open, setOpen] = useState<ClosureDecisionKind | null>(null);
-  // Each distinct reason is said once, under the buttons it explains (both decisions share one).
-  const reasonIds = new Map<string, string>();
-  for (const offer of offers) {
-    if (offer.reason !== null && !reasonIds.has(offer.reason)) {
-      reasonIds.set(offer.reason, `decision-reason-${reasonIds.size}`);
-    }
-  }
   const close = () => {
     setOpen(null);
   };
 
+  const items = decisions.map((id) => ({
+    id,
+    label: COPY[id].label,
+    danger: id === 'cancel',
+    onSelect: () => {
+      setOpen(id);
+    },
+  }));
+  const approve = items.find((item) => item.id === 'approve');
+
   return (
-    <Box sx={{ p: 4.5, display: 'grid', gap: 2 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 2 }}>
-        {offers.map((offer, index) => (
-          <Button
-            key={offer.kind}
-            variant={index === 0 && offer.enabled ? 'contained' : 'outlined'}
-            color={offer.kind === 'reject' ? 'error' : 'primary'}
-            disabled={!offer.enabled}
-            aria-describedby={offer.reason === null ? undefined : reasonIds.get(offer.reason)}
-            onClick={() => {
-              setOpen(offer.kind);
-            }}
-          >
-            {COPY[offer.kind].label}
-          </Button>
-        ))}
-      </Box>
-      {[...reasonIds].map(([reason, id]) => (
-        <Typography
-          key={id}
-          id={id}
-          variant="caption"
-          sx={{ display: 'block', color: 'text.secondary', textAlign: 'right' }}
-        >
-          {reason}
-        </Typography>
-      ))}
+    <>
+      <HeaderActions
+        subject={subject}
+        primary={approve}
+        secondary={items.find((item) => item !== approve)}
+      />
       {CONFIRMED.map((kind) => (
         <ConfirmDialog
           key={kind}
@@ -168,6 +145,6 @@ export function BusinessCalendarDecisionActions({
           fields={() => <input type="hidden" name="closureId" value={closureId} />}
         />
       ))}
-    </Box>
+    </>
   );
 }

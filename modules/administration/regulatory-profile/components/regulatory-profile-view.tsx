@@ -7,6 +7,7 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { DescriptionList } from '@/components/data-display/description-list';
+import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import type { RegulatoryProfile } from '../profile-contract';
 import {
@@ -27,7 +28,7 @@ import {
 export function RegulatoryProfileView({ profile }: { profile: RegulatoryProfile }) {
   const parameters = sortedParameters(profile.parameters);
   return (
-    <Stack spacing={4}>
+    <PageStack>
       <SectionCard title="Regulatory pack" description="The rules that apply to your institution.">
         <DescriptionList
           items={[
@@ -90,6 +91,6 @@ export function RegulatoryProfileView({ profile }: { profile: RegulatoryProfile 
           </TableContainer>
         )}
       </SectionCard>
-    </Stack>
+    </PageStack>
   );
 }

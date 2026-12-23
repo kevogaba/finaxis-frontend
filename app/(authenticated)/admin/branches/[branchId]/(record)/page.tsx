@@ -91,7 +91,7 @@ export default async function BranchOverviewPage({ params }: BranchOverviewPageP
   ];
 
   return (
-    <SectionCard title="Branch details">
+    <SectionCard title="Details">
       <DescriptionList items={items} />
     </SectionCard>
   );

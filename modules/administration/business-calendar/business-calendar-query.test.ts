@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CALENDAR_TABS,
   calendarWindowProblem,
   closureListApiPath,
   holidayListApiPath,
-  parseCalendarTab,
   parseClosureListQuery,
   parseHolidayListQuery,
 } from './business-calendar-query';
@@ -12,13 +10,6 @@ import {
 const BRANCH_ID = '7a1d2c3a-1111-4222-8333-444455556666';
 
 describe('business calendar URL state', () => {
-  it('reads the tab, defaulting to closures for an unknown or absent value', () => {
-    expect(CALENDAR_TABS).toEqual(['closures', 'holidays']);
-    expect(parseCalendarTab(new URLSearchParams())).toBe('closures');
-    expect(parseCalendarTab(new URLSearchParams('tab=holidays'))).toBe('holidays');
-    expect(parseCalendarTab(new URLSearchParams('tab=platform'))).toBe('closures');
-  });
-
   it('drops a branch, status or date it cannot use, and keeps the valid ones', () => {
     const query = parseClosureListQuery(
       new URLSearchParams(

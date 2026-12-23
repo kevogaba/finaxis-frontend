@@ -3,6 +3,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { PageHeader } from '@/components/shell/page-header';
+import { TabContent } from '@/components/data-display/tab-content';
 import { load } from '@/lib/api/load';
 import { QUEUE_DESCRIPTION } from '@/modules/administration/approvals/approval-copy';
 import { actionableUserApprovals } from '@/modules/administration/approvals/approval-notifications';
@@ -42,7 +43,7 @@ export default async function ApprovalQueueLayout({ children }: { children: Reac
     <>
       <PageHeader eyebrow="Administration" title="Approval queue" description={QUEUE_DESCRIPTION} />
       {tabs.length > 0 && <RecordTabs label="Approval queue sections" tabs={tabs} />}
-      {children}
+      <TabContent>{children}</TabContent>
     </>
   );
 }

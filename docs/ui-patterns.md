@@ -58,6 +58,12 @@ editor's add-row or remove-row button at its limit.
 - Tabs that must stay on one URL (a search parameter) keep the header outside a `<Suspense>` whose
   `key` is the tab and whose fallback is the same skeleton.
 
+## Edit pages
+
+An edit form with a page of its own has its own `PageHeader` ("Edit role", with the record's name in
+the eyebrow), and no record tabs or actions: any of them could leave a half-typed form. Put the
+record's header, tabs and tab pages in a `(record)` route group, and `edit/` beside it.
+
 ## Loading
 
 - Every section has a `loading.tsx` that renders `RouteSkeleton` with its own address. It shows the

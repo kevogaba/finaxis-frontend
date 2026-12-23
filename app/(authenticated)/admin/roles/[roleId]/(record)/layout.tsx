@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
-import Alert from '@mui/material/Alert';
 import Paper from '@mui/material/Paper';
 import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
@@ -12,6 +11,7 @@ import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
+import { TabContent } from '@/components/data-display/tab-content';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import {
@@ -91,8 +91,14 @@ export default async function RoleRecordLayout({ children, params }: RoleRecordL
       : 'not-held';
   const heldByMe = held === 'held';
   const gateHeld = treatAsHeld(held, holder);
-  // Offered to your codes but refused because you hold it: shown disabled with the reason.
-  const blocked = offered !== null && roleStatusAction(record, holder, gateHeld) === null;
+  const action = roleStatusAction(record, holder, gateHeld);
+  // Offered to your codes but refused because you hold it: the note says so.
+  const blockedNote =
+    offered !== null && action === null
+      ? held === 'unknown'
+        ? HELD_ROLE_UNKNOWN
+        : HELD_ROLE
+      : undefined;
   const editable = canEditRole(record, holder);
   const archivable = canArchiveRole(record, holder);
   // Archive is refused while an ACTIVE assignment remains. A branch-scoped role_assignment.view
@@ -116,25 +122,20 @@ export default async function RoleRecordLayout({ children, params }: RoleRecordL
         actions={
           // Undefined, not an empty component: RecordHero (frozen kit) renders its actions box
           // whenever this is truthy, which would leave an empty band at 375 px (08's layout).
-          editable || offered || archivable ? (
+          editable || action || archivable ? (
             <RoleLifecycleActions
               roleId={roleId}
               roleName={record.roleName}
               editHref={editable ? `${base}/edit` : undefined}
-              action={offered}
+              action={action}
               archive={archivable ? { roleCode: record.roleCode, activeAssignments } : undefined}
-              blocked={blocked ? (held === 'unknown' ? HELD_ROLE_UNKNOWN : HELD_ROLE) : undefined}
               heldByMe={heldByMe}
               contextOrganisationId={resolved?.context.organization.id}
             />
           ) : undefined
         }
+        note={record.status === 'ARCHIVED' ? ARCHIVED_ROLE_NOTE : blockedNote}
       />
-      {record.status === 'ARCHIVED' && (
-        <Alert severity="info" role="note" sx={{ mt: 3.5 }}>
-          {ARCHIVED_ROLE_NOTE}
-        </Alert>
-      )}
       <RecordTabs
         label={`${record.roleName} sections`}
         tabs={[
@@ -146,7 +147,7 @@ export default async function RoleRecordLayout({ children, params }: RoleRecordL
           ...(can(holder, 'audit.view') ? [{ href: `${base}/audit`, label: 'Audit' }] : []),
         ]}
       />
-      {children}
+      <TabContent>{children}</TabContent>
     </>
   );
 }

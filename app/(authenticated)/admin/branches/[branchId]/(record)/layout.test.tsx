@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { BackendApiError } from '@/auth/backend-api';
 import {
@@ -121,7 +122,7 @@ beforeEach(() => {
 });
 
 describe('BranchRecordLayout: maker-checker (BG-08, decision Q4)', () => {
-  it("disables Activate for the branch's drafter while maker-checker is on, with the reason", async () => {
+  it("leaves Activate out for the branch's drafter while maker-checker is on, with the reason", async () => {
     setup({ maker: ME });
     await show();
 
@@ -129,16 +130,16 @@ describe('BranchRecordLayout: maker-checker (BG-08, decision Q4)', () => {
       'branch_creation',
       expect.objectContaining({ tenantPermissions: ALL_CODES }),
     );
-    expect(activate()).toBeDisabled();
-    expect(activate()).toHaveAccessibleDescription(MAKER_CHECKER_BLOCKED);
+    expect(activate()).toBeNull();
+    expect(screen.getByText(MAKER_CHECKER_BLOCKED)).toBeInTheDocument();
   });
 
-  it('lets the drafter activate while maker-checker is off, saying so above the actions', async () => {
+  it('lets the drafter activate while maker-checker is off, saying so', async () => {
     setup({ maker: ME, switchState: 'off' });
     await show();
 
     expect(activate()).toBeEnabled();
-    expect(screen.getByRole('note')).toHaveTextContent(SELF_APPROVAL_NOTE_BRANCHES);
+    expect(screen.getByText(SELF_APPROVAL_NOTE_BRANCHES)).toBeInTheDocument();
   });
 
   it('leaves Activate enabled for the drafter when the switch can’t be read', async () => {
@@ -266,13 +267,15 @@ describe('BranchRecordLayout: sending a request back (BG-01)', () => {
   it('offers Discard draft on a draft, but not on the head office', async () => {
     setup({ codes: MAKER_CODES, status: 'DRAFT' });
     const { unmount } = await show();
-    expect(button('Discard draft')).toBeEnabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: /^More actions for/ }));
+    expect(await screen.findByRole('menuitem', { name: 'Discard draft' })).toBeInTheDocument();
     unmount();
 
     setup({ codes: MAKER_CODES, status: 'DRAFT', branch: { branchCode: 'HEAD_OFFICE' } });
     await show();
     expect(button('Submit for approval')).toBeEnabled();
-    expect(button('Discard draft')).not.toBeInTheDocument();
+    // Nothing dangerous is open, so there is no menu either.
+    expect(screen.queryByRole('button', { name: /^More actions for/ })).toBeNull();
   });
 
   it('says why a returned draft came back under its title', async () => {

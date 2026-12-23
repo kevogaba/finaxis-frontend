@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import { RoleLifecycleActions } from './role-lifecycle-actions';
@@ -18,10 +18,16 @@ vi.mock('../role-actions', () => ({
 const ROLE = '09000000-0000-4000-8000-000000000007';
 const ORG = '11111111-1111-4111-8111-111111111111';
 
+/** Opens the header's menu and picks an action from it. */
+async function pick(user: UserEvent, subject: string, item: string) {
+  await user.click(screen.getByRole('button', { name: `More actions for ${subject}` }));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+}
+
 describe('RoleLifecycleActions', () => {
   it(
     'warns a holder before deactivating, sends the role and organisation (I2), ' +
-      'then focuses Activate (I3)',
+      'then focuses the first action left (I3)',
     async () => {
       const user = userEvent.setup();
       deactivateRole.mockResolvedValueOnce({ ok: true });
@@ -44,7 +50,7 @@ describe('RoleLifecycleActions', () => {
         'href',
         `/admin/roles/${ROLE}/edit`,
       );
-      await user.click(screen.getByRole('button', { name: 'Deactivate' }));
+      await pick(user, 'Teller', 'Deactivate');
       const dialog = screen.getByRole('alertdialog', { name: 'Deactivate Teller?' });
       expect(dialog).toHaveTextContent('You hold this role yourself');
       await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
@@ -60,43 +66,34 @@ describe('RoleLifecycleActions', () => {
       // The server swaps the toggle after `refresh()`; simulate that next render.
       rerender(actions('activate'));
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: 'Activate' })).toHaveFocus();
+        expect(screen.getByRole('link', { name: 'Edit' })).toHaveFocus();
       });
+      expect(screen.getByRole('button', { name: 'Activate' })).toHaveClass('MuiButton-contained');
     },
   );
 
-  // #342: re-enabling a role you hold adds to your own access, so Activate shows disabled.
-  it('shows a blocked Activate disabled with its reason, keeping Edit', () => {
+  it('offers Edit alone when no toggle is open (#342: re-enabling a role you hold)', () => {
     renderWithProviders(
       <RoleLifecycleActions
         roleId={ROLE}
         roleName="Loans officer"
         editHref="/admin/roles/x/edit"
-        action="activate"
-        blocked="Held, so no."
+        action={null}
         heldByMe
       />,
     );
 
-    const activate = screen.getByRole('button', { name: 'Activate' });
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAccessibleDescription('Held, so no.');
     expect(screen.getByRole('link', { name: 'Edit' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('falls back to the record title when the toggle that remains is blocked (I3)', async () => {
+  it('falls back to the record title when you may not turn the role back on (I3)', async () => {
     const user = userEvent.setup();
     deactivateRole.mockResolvedValueOnce({ ok: true });
-    const actions = (action: 'activate' | 'deactivate', blocked?: string) => (
+    const actions = (action: 'deactivate' | null) => (
       <main>
         <h1>Teller</h1>
-        <RoleLifecycleActions
-          roleId={ROLE}
-          roleName="Teller"
-          action={action}
-          blocked={blocked}
-          heldByMe
-        />
+        <RoleLifecycleActions roleId={ROLE} roleName="Teller" action={action} heldByMe />
       </main>
     );
     const { rerender } = renderWithProviders(actions('deactivate'));
@@ -107,14 +104,14 @@ describe('RoleLifecycleActions', () => {
     );
     expect(await screen.findByRole('alert')).toHaveTextContent('Role deactivated');
 
-    // You held it, so the refreshed hero offers Activate disabled: it can't take focus.
-    rerender(actions('activate', 'Held, so no.'));
+    // You held it, so the refreshed hero offers no Activate.
+    rerender(actions(null));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Teller' })).toHaveFocus();
     });
   });
 
-  it('falls back to the record title when no toggle remains (I3)', async () => {
+  it('moves focus to Edit when no toggle remains (I3)', async () => {
     const user = userEvent.setup();
     activateRole.mockResolvedValueOnce({ ok: true });
     const actions = (action: 'activate' | null) => (
@@ -140,7 +137,7 @@ describe('RoleLifecycleActions', () => {
     // A user without role.deactivate: the refreshed hero offers no toggle, only Edit.
     rerender(actions(null));
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Loans officer' })).toHaveFocus();
+      expect(screen.getByRole('link', { name: 'Edit' })).toHaveFocus();
     });
   });
 
@@ -230,13 +227,14 @@ describe('RoleLifecycleActions', () => {
       archiveRole.mockResolvedValueOnce({ ok: true });
       const { rerender } = renderWithProviders(hero(0));
 
-      const buttons = screen.getAllByRole('button').map((button) => button.textContent);
-      expect(buttons).toEqual(['Deactivate', 'Archive']);
-      expect(screen.getByRole('button', { name: 'Archive' })).toHaveClass(
-        'MuiButton-outlined',
-        'MuiButton-colorError',
-      );
-      await user.click(screen.getByRole('button', { name: 'Archive' }));
+      await user.click(screen.getByRole('button', { name: 'More actions for Teller' }));
+      const items = await screen.findAllByRole('menuitem');
+      expect(items.map((item) => item.textContent)).toEqual(['Deactivate', 'Archive']);
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBeNull();
+      });
+      await pick(user, 'Teller', 'Archive');
       const dialog = screen.getByRole('alertdialog', { name: 'Archive Teller?' });
       expect(dialog).toHaveAccessibleDescription(FINAL);
       await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
@@ -267,7 +265,7 @@ describe('RoleLifecycleActions', () => {
       const user = userEvent.setup();
       renderWithProviders(hero(count));
 
-      await user.click(screen.getByRole('button', { name: 'Archive' }));
+      await pick(user, 'Teller', 'Archive');
       const dialog = screen.getByRole('alertdialog', { name: 'Archive Teller?' });
       expect(dialog).toHaveTextContent(warning);
       expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeDisabled();
@@ -290,7 +288,7 @@ describe('RoleLifecycleActions', () => {
       const user = userEvent.setup();
       renderWithProviders(hero(null));
 
-      await user.click(screen.getByRole('button', { name: 'Archive' }));
+      await pick(user, 'Teller', 'Archive');
       const dialog = screen.getByRole('alertdialog', { name: 'Archive Teller?' });
       expect(dialog).not.toHaveTextContent('still has');
       expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeEnabled();

@@ -1,10 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
-import AddModeratorOutlined from '@mui/icons-material/AddModeratorOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
@@ -84,7 +82,7 @@ export default async function RolePermissionsPage({
       : 'not-held';
   const gateHeld = treatAsHeld(held, holder);
   const canGrant = catalogue !== null && canGrantPermissions(record, holder, gateHeld);
-  // Offered to your codes but refused because you hold it: shown disabled with the reason.
+  // Offered to your codes but refused because you hold it: the card says so.
   const grantBlocked = offered && !canGrantPermissions(record, holder, gateHeld);
   const canRemove = canRemovePermissions(record, holder);
   // One bounded read, only when the drawer or Remove is on offer (Ruling 6): Remove needs it to
@@ -99,7 +97,12 @@ export default async function RolePermissionsPage({
           ? "System roles are immutable: their permissions can't be changed."
           : record.status === 'ARCHIVED'
             ? "This role is archived: its permissions are kept for history and can't be changed."
-            : 'Granted permissions take effect immediately for everyone holding this role.'
+            : [
+                'Granted permissions take effect immediately for everyone holding this role.',
+                grantBlocked && (held === 'unknown' ? HELD_ROLE_UNKNOWN : HELD_ROLE),
+              ]
+                .filter(Boolean)
+                .join(' ')
       }
       actions={
         canGrant && granted ? (
@@ -109,12 +112,6 @@ export default async function RolePermissionsPage({
             available={grantableOptions(catalogue.items, granted)}
             truncated={catalogue.page.hasNext}
             contextOrganisationId={contextOrganisationId}
-          />
-        ) : grantBlocked ? (
-          <BlockedButton
-            label="Grant permissions"
-            reason={held === 'unknown' ? HELD_ROLE_UNKNOWN : HELD_ROLE}
-            startIcon={<AddModeratorOutlined />}
           />
         ) : undefined
       }

@@ -4,9 +4,6 @@ import { isoToBusinessDate } from '@/lib/business-date';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { CLOSURE_STATUSES, type ClosureStatus } from './business-calendar-contract';
 
-export const CALENDAR_TABS = ['closures', 'holidays'] as const;
-export type CalendarTab = (typeof CALENDAR_TABS)[number];
-
 export const DEFAULT_CALENDAR_PAGE_SIZE = 10;
 
 /**
@@ -34,10 +31,6 @@ function isoParam(params: URLSearchParams, name: string): string | undefined {
   const raw = params.get(name);
   if (raw === null || raw === '') return undefined;
   return isoToBusinessDate(raw) === null ? undefined : raw;
-}
-
-export function parseCalendarTab(params: URLSearchParams): CalendarTab {
-  return params.get('tab') === 'holidays' ? 'holidays' : 'closures';
 }
 
 export function parseClosureListQuery(params: URLSearchParams): ClosureListQuery {
