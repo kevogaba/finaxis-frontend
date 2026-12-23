@@ -8,13 +8,14 @@ import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
 /**
  * Tenant Administration navigation, in spec §8's order: Overview, Approval queue, Users & access,
  * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, Business date, Business
- * calendar, Audit trail. Each stack layer inserts its
+ * calendar, Audit trail, Configuration changes. Each stack layer inserts its
  * page at its place when it ships, with `requiresAny` set to the page's read permission, and
  * `tenantWide` when the platform checks that read tenant-wide (BG-33): every page here except the
  * target-aware Branches, which `anyBranch` also shows for a `branch.view` held at any branch (BG-03).
@@ -94,6 +95,14 @@ export const administrationNavigationItems: readonly WorkspaceNavigationItem[] =
     label: 'Audit trail',
     icon: Inventory2Outlined,
     requiresAny: ['audit.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/admin/configuration-changes',
+    label: 'Change history',
+    icon: TuneOutlined,
+    // GET /tenant/configuration-changes checks config_change.view tenant-wide (ADR 0060 D9).
+    requiresAny: ['config_change.view'],
     tenantWide: true,
   },
 ];

@@ -1,6 +1,7 @@
 import { numberSeededMembers } from './member-number.mts';
 import type {
   FakeBusinessCalendarClosure,
+  FakeConfigurationChange,
   FakeMarketHoliday,
   FakeAuditEvent,
   FakeBranch,
@@ -61,6 +62,8 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'regulatory_policy.view',
   // Only the seeded administrators hold it (V39, #342): it lets them add to their own access.
   'user.assign_self',
+  // V60 (#504): the seeded administrators hold it; no non-admin bundle does.
+  'config_change.view',
   // V63 (#508): the seeded administrators hold the three; no non-admin bundle does.
   'authority_limit.view',
   'authority_limit.propose',
@@ -234,6 +237,151 @@ function seedAuditEvents(): FakeAuditEvent[] {
       metadataJson: '{}',
     };
   });
+}
+
+/**
+ * The configuration change log (platform #504). Settings are keyed by their key, with the
+ * institution as the entity; a masked setting has no approver; a closure and a regulatory pack
+ * binding were approved by a second person. One ADD has no old side and one setting's old value is
+ * JSON null. The route sorts newest first, so seed order is not the served order.
+ */
+function seedConfigurationChanges(): FakeConfigurationChange[] {
+  const base = {
+    organisationId: IDS.greenfield,
+    actorType: 'USER' as const,
+    actorUserId: IDS.jane,
+    approvedBy: null,
+    branchId: null,
+    requestId: null,
+  };
+  const entity = (n: number) => `c2000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  return [
+    {
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000001',
+      occurredAt: '2026-09-07T06:00:00Z',
+      module: 'lifecycle',
+      entityType: 'TENANT_SETTING',
+      entityId: IDS.greenfield,
+      tableAffected: 'organisation_setting',
+      columnAffected: 'audit_retention_days',
+      changeKind: 'MODIFY',
+      oldValueJson: '"2555"',
+      newValueJson: '"3650"',
+      valueMasked: false,
+      requestId: 'req-config-1',
+    },
+    {
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000002',
+      occurredAt: '2026-09-06T09:30:00Z',
+      module: 'lifecycle',
+      entityType: 'TENANT_SETTING',
+      entityId: IDS.greenfield,
+      tableAffected: 'organisation_setting',
+      columnAffected: 'webhook_signing_secret',
+      changeKind: 'MODIFY',
+      oldValueJson: '"***REDACTED***"',
+      newValueJson: '"***REDACTED***"',
+      valueMasked: true,
+      requestId: 'req-config-2',
+    },
+    {
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000003',
+      occurredAt: '2026-09-05T08:15:00Z',
+      module: 'accounting',
+      entityType: 'GL_ACCOUNT',
+      entityId: entity(3),
+      tableAffected: 'gl_account',
+      columnAffected: 'name',
+      changeKind: 'ADD',
+      oldValueJson: null,
+      newValueJson: '"Cash at bank"',
+      valueMasked: false,
+      requestId: 'req-config-3',
+    },
+    {
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000004',
+      occurredAt: '2026-09-04T11:45:00Z',
+      module: 'accounting',
+      entityType: 'POSTING_RULE',
+      entityId: entity(4),
+      tableAffected: 'posting_rule',
+      columnAffected: 'description',
+      changeKind: 'MODIFY',
+      oldValueJson: '"Fee income"',
+      newValueJson: '"Fee income, net of waivers"',
+      valueMasked: false,
+      requestId: 'req-config-4',
+    },
+    {
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000005',
+      occurredAt: '2026-09-03T10:00:00Z',
+      approvedBy: IDS.checker,
+      branchId: IDS.westlands,
+      module: 'lifecycle',
+      entityType: 'BUSINESS_CALENDAR_CLOSURE',
+      entityId: entity(5),
+      tableAffected: 'business_calendar_closure',
+      columnAffected: 'status',
+      changeKind: 'MODIFY',
+      oldValueJson: '"PENDING"',
+      newValueJson: '"APPROVED"',
+      valueMasked: false,
+      requestId: 'req-config-5',
+    },
+    {
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000006',
+      occurredAt: '2026-09-02T12:00:00Z',
+      approvedBy: IDS.checker,
+      module: 'regulatory',
+      entityType: 'ORGANISATION_REGULATORY_BINDING',
+      entityId: entity(6),
+      tableAffected: 'organisation_regulatory_binding',
+      columnAffected: 'status',
+      changeKind: 'MODIFY',
+      oldValueJson: '"PENDING_APPROVAL"',
+      newValueJson: '"ACTIVE"',
+      valueMasked: false,
+      requestId: 'req-config-6',
+    },
+    {
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000007',
+      occurredAt: '2026-09-01T07:20:00Z',
+      module: 'lifecycle',
+      entityType: 'TENANT_SETTING',
+      entityId: IDS.greenfield,
+      tableAffected: 'organisation_setting',
+      columnAffected: 'require_maker_checker_for_branch_creation',
+      changeKind: 'MODIFY',
+      oldValueJson: 'null',
+      newValueJson: 'true',
+      valueMasked: false,
+      requestId: 'req-config-7',
+    },
+    {
+      // The same instant as the binding above: the id, descending, orders the two.
+      ...base,
+      id: 'c1000000-0000-4000-8000-000000000008',
+      occurredAt: '2026-09-02T12:00:00Z',
+      approvedBy: IDS.checker,
+      module: 'regulatory',
+      entityType: 'ORGANISATION_REGULATORY_BINDING',
+      entityId: entity(8),
+      tableAffected: 'organisation_regulatory_binding',
+      columnAffected: 'effective_from',
+      changeKind: 'ADD',
+      oldValueJson: null,
+      newValueJson: '"2026-09-02"',
+      valueMasked: false,
+      requestId: 'req-config-8',
+    },
+  ];
 }
 
 function seedBusinessDateHistory(): FakeBusinessDateEvent[] {
@@ -861,6 +1009,7 @@ function greenfieldTenant(): RunState {
     auditEvents: seedAuditEvents(),
     businessDates: [{ organisationId: IDS.greenfield, date: '07-09-2026', status: 'OPEN' }],
     businessDateHistory: seedBusinessDateHistory(),
+    configurationChanges: seedConfigurationChanges(),
     idempotency: new Map(),
     lockTimeoutsRemaining: 0,
     tenantSettings: seedTenantSettings(IDS.greenfield),
@@ -3639,6 +3788,22 @@ const BUILDERS = {
   // detail, and no read is made.
   'authority-limits-denied': () =>
     withoutPermission(authorityLimitsScenario(), 'authority_limit.view'),
+  // #504: the seeded log (a masked value, an ADD, a JSON null) for Jane, the tenant administrator.
+  'configuration-changes': () => {
+    const state = greenfieldTenant();
+    // The second person who approved the masked setting is a member, so the log names her.
+    return {
+      ...state,
+      users: [...state.users, { ...checker }],
+      memberships: [
+        ...state.memberships,
+        membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
+      ],
+    };
+  },
+  'configuration-changes-empty': () => ({ ...greenfieldTenant(), configurationChanges: [] }),
+  // The caller's role lacks config_change.view: the route refuses with the named detail.
+  'configuration-changes-denied': () => withoutPermission(greenfieldTenant(), 'config_change.view'),
   // The platform caller holds the view, so the tenant-context check is what refuses it.
   'authority-limits-platform': () => {
     const state = platformOperator();
