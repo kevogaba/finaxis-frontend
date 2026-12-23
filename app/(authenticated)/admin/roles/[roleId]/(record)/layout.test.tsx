@@ -109,15 +109,14 @@ beforeEach(() => {
 });
 
 describe('RoleRecordLayout: a role you hold (#342)', () => {
-  it('reads whether you hold a DISABLED role, and blocks Activate with the reason', async () => {
+  it('reads whether you hold a DISABLED role, and leaves Activate out with the reason', async () => {
     setup({ held: true });
 
     await show();
 
     expect(holdsRole).toHaveBeenCalledWith(ROLE, ME);
-    const activate = screen.getByRole('button', { name: 'Activate' });
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAccessibleDescription(HELD_ROLE);
+    expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull();
+    expect(screen.getByText(HELD_ROLE)).toBeInTheDocument();
   });
 
   it('offers Activate on a role you do not hold (the control)', async () => {
@@ -146,34 +145,33 @@ describe('RoleRecordLayout: a role you hold (#342)', () => {
     expect(screen.getByRole('button', { name: 'Deactivate' })).toBeEnabled();
   });
 
-  it('cannot tell without role_assignment.view, so blocks Activate and says why', async () => {
+  it('cannot tell without role_assignment.view, so leaves Activate out and says why', async () => {
     setup({ permissions: CODES.filter((code) => code !== 'role_assignment.view'), held: true });
 
     await show();
 
     expect(holdsRole).not.toHaveBeenCalled();
-    const activate = screen.getByRole('button', { name: 'Activate' });
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAccessibleDescription(HELD_ROLE_UNKNOWN);
+    expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull();
+    expect(screen.getByText(HELD_ROLE_UNKNOWN)).toBeInTheDocument();
   });
 
-  it('cannot tell from a role_assignment.view held only at a branch, so blocks Activate', async () => {
+  it('cannot tell from a role_assignment.view held only at a branch, so leaves Activate out', async () => {
     setup({ held: false, branchOnly: ['role_assignment.view'] });
 
     await show();
 
     expect(holdsRole).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Activate' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull();
+    expect(screen.getByText(HELD_ROLE_UNKNOWN)).toBeInTheDocument();
   });
 
-  it('blocks Activate when the read of your assignments fails', async () => {
+  it('leaves Activate out when the read of your assignments fails', async () => {
     setup({ held: null });
 
     await show();
 
-    const activate = screen.getByRole('button', { name: 'Activate' });
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAccessibleDescription(HELD_ROLE_UNKNOWN);
+    expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull();
+    expect(screen.getByText(HELD_ROLE_UNKNOWN)).toBeInTheDocument();
   });
 
   it('leaves Activate on when it cannot tell but you hold user.assign_self (never refused)', async () => {
@@ -196,7 +194,8 @@ describe('RoleRecordLayout: archiving (ADR 0035)', () => {
     await show();
 
     expect(countActiveRoleAssignments).toHaveBeenCalledWith(ROLE);
-    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    await user.click(screen.getByRole('button', { name: 'More actions for Loans officer' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Archive Loans officer?' });
     expect(dialog).toHaveTextContent('LOANS_OFFICER stays reserved');
     expect(dialog).toHaveTextContent('This role still has 2 active assignments.');
@@ -211,7 +210,8 @@ describe('RoleRecordLayout: archiving (ADR 0035)', () => {
     await show();
 
     expect(countActiveRoleAssignments).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Archive' }));
+    await user.click(screen.getByRole('button', { name: 'More actions for Loans officer' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Archive' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Archive Loans officer?' });
     expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeEnabled();
   });
@@ -221,7 +221,7 @@ describe('RoleRecordLayout: archiving (ADR 0035)', () => {
 
     await show();
 
-    expect(screen.getByRole('note')).toHaveTextContent(ARCHIVED_ROLE_NOTE);
+    expect(screen.getByText(ARCHIVED_ROLE_NOTE)).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     expect(countActiveRoleAssignments).not.toHaveBeenCalled();

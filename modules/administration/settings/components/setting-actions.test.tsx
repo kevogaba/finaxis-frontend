@@ -310,7 +310,8 @@ describe('SettingSwitch', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Reason' })).toBeRequired();
   });
 
-  it('shows a switch it may not change disabled, with the reason when there is one', () => {
+  it('shows the state alone where it may not be changed, with the reason when there is one', () => {
+    const reason = 'Turning on automatic advance needs permission to advance the business date.';
     renderWithProviders(
       <>
         <SettingSwitch {...invites} checked edit={false} blocked={null} />
@@ -319,17 +320,14 @@ describe('SettingSwitch', () => {
           label="Advance the business date automatically"
           checked={false}
           edit
-          blocked="Turning on automatic advance needs permission to advance the business date."
+          blocked={reason}
         />
       </>,
     );
 
-    expect(screen.getByRole('switch', { name: invites.label })).toBeDisabled();
-    const advance = screen.getByRole('switch', { name: 'Advance the business date automatically' });
-    expect(advance).toBeDisabled();
-    expect(advance).toHaveAccessibleDescription(
-      'Turning on automatic advance needs permission to advance the business date.',
-    );
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getByText('On')).toBeInTheDocument();
     expect(screen.getByText('Off')).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
   });
 });

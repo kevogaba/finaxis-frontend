@@ -3,10 +3,8 @@ import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import AddOutlined from '@mui/icons-material/AddOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAnywhere, permissionHolder } from '@/auth/permissions';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
@@ -80,7 +78,7 @@ export default async function UserAccessPage({ params, searchParams }: UserAcces
     .map(([id, role]) => ({ id, label: `${role.name} (${role.code})` }));
   const canAssign = canAssignUserRole(record.membershipStatus, holder, self);
   // Your own record (#342): offered to your codes, but only a tenant administrator may add to your
-  // own access, so it shows disabled with the reason.
+  // own access, so it is left out, with the reason.
   const ownBlocked =
     ownAccessBlocked(self, holder) && canAssignUserRole(record.membershipStatus, holder, false);
   // Branch scope needs the user's own ACTIVE assignment at that branch, else a 409. ponytail: one
@@ -112,8 +110,7 @@ export default async function UserAccessPage({ params, searchParams }: UserAcces
     truncated: theirs?.ok === true && theirs.value.page.hasNext,
     someBranches: !institution,
   });
-  // Without institution scope, no branch of theirs leaves nothing to assign: shown disabled, with
-  // why.
+  // Without institution scope, no branch of theirs leaves nothing to assign: the card says why.
   const noScope = !institution && scopeBranches.length === 0;
   const assignOffered = canAssign && roleOptions.length > 0 && !noScope;
   // The index holds the first ROLE_INDEX_CEILING roles by name: a capped scan is never presented as
@@ -130,10 +127,17 @@ export default async function UserAccessPage({ params, searchParams }: UserAcces
         ? rolesCappedNoneActive(ROLE_INDEX_CEILING)
         : NO_ACTIVE_ROLES;
 
+  // Why there is no Assign role, when it isn't for want of a permission.
+  const held = ownBlocked ? OWN_ACCESS : canAssign && noScope ? branchHint : undefined;
+  const description =
+    canAssign && roleOptions.length === 0
+      ? noRoleOffered
+      : [ACCESS_DESCRIPTION, held].filter(Boolean).join(' ');
+
   const card = (content: ReactNode) => (
     <SectionCard
       title="Roles & access"
-      description={canAssign && roleOptions.length === 0 ? noRoleOffered : ACCESS_DESCRIPTION}
+      description={description}
       actions={
         assignOffered ? (
           <AssignUserRoleButton
@@ -146,10 +150,6 @@ export default async function UserAccessPage({ params, searchParams }: UserAcces
             institution={institution}
             contextOrganisationId={contextOrganisationId}
           />
-        ) : ownBlocked ? (
-          <BlockedButton label="Assign role" reason={OWN_ACCESS} startIcon={<AddOutlined />} />
-        ) : canAssign && roleOptions.length > 0 && noScope && branchHint ? (
-          <BlockedButton label="Assign role" reason={branchHint} startIcon={<AddOutlined />} />
         ) : undefined
       }
     >

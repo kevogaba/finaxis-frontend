@@ -6,6 +6,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  statusChip,
 } from './support/admin';
 import { authenticate } from './support/auth';
 
@@ -76,11 +77,11 @@ test.describe('authority limits (list and detail)', () => {
     await expect(page).toHaveURL(
       /\/admin\/authority-limits\/18500000-0000-4000-8000-000000000001$/,
     );
-    await expect(page.getByRole('heading', { level: 1, name: 'Authority limit' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tenant admin' })).toBeVisible();
 
     const main = page.getByRole('main');
-    await expect(main.getByText('Approve journals')).toBeVisible();
-    await expect(main.getByText('KES 250,000.00')).toBeVisible();
+    await expect(main.getByText('Approve journals', { exact: true })).toBeVisible();
+    await expect(main.getByText('KES 250,000.00', { exact: true })).toBeVisible();
     await expect(main.getByText('Second Checker')).toBeVisible();
     await expect(main.getByText('Backend Jane Manager')).toBeVisible();
     await expect(main.getByText('Open', { exact: true })).toBeVisible();
@@ -89,11 +90,11 @@ test.describe('authority limits (list and detail)', () => {
   test('shows the rejection reason on a rejected limit', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'authority-limits');
     await enterAdmin(page, `${PATH}/18500000-0000-4000-8000-000000000003`, {
-      heading: 'Authority limit',
+      heading: 'Tenant admin',
     });
 
     await expect(mainText(page, 'Too high for this role.')).toBeVisible();
-    await expect(mainText(page, 'Rejected')).toBeVisible();
+    await expect(statusChip(page, 'Rejected')).toBeVisible();
   });
 
   test('shows the forbidden state, and hides the nav item, without authority_limit.view', async ({
@@ -151,7 +152,7 @@ test.describe('authority limits (list and detail)', () => {
       }, testInfo) => {
         await applyA11yCase(page, a11yCase);
         await authenticate(context, testInfo, 'authority-limits-actions');
-        await enterAdmin(page, `${PATH}/${PENDING_LIMIT}`, { heading: 'Authority limit' });
+        await enterAdmin(page, `${PATH}/${PENDING_LIMIT}`, { heading: 'Tenant admin' });
         const main = page.getByRole('main');
         await expect(main.getByRole('button', { name: 'Approve' })).toBeVisible();
         await expect(main.getByRole('button', { name: 'Reject' })).toBeVisible();

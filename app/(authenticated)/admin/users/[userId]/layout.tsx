@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
-import Alert from '@mui/material/Alert';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { can, canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
@@ -11,19 +10,17 @@ import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { humanizeEnum, StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
+import { TabContent } from '@/components/data-display/tab-content';
 import { load } from '@/lib/api/load';
-import {
-  isMaker,
-  makerGate,
-  SELF_APPROVAL_NOTE_USERS,
-} from '@/modules/administration/approvals/maker-checker';
+import { isMaker, makerGate } from '@/modules/administration/approvals/maker-checker';
+import { membershipEdit } from '@/modules/administration/users/membership-edit';
 import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
 import { UserLifecycleActions } from '@/modules/administration/users/components/user-lifecycle-actions';
 import {
   availableMembershipActions,
-  blockedMembershipActions,
-  membershipActionsNote,
+  canEditMembership,
   onboardingState,
+  openMembershipActions,
   parseUserId,
 } from '@/modules/administration/users/user-rules';
 import { getMembership, getUser } from '@/modules/administration/users/user-service';
@@ -71,11 +68,12 @@ export default async function UserRecordLayout({ children, params }: UserRecordL
   // membership's `invitation` says. It is read only then, with `membership.view` tenant-wide as
   // the platform checks it (BG-33; every membership action needs it too), and shared with the
   // Overview (`getMembership` is cached per request). Unread or failed, it stays unknown: the chip
-  // says "Provisioning identity", and Retry isn't offered.
+  // says "Provisioning identity", and Retry isn't offered. Edit membership opens on it too.
   const provisioning =
     record.membershipStatus === 'PENDING_APPROVAL' && record.userStatus === 'PROVISIONING_IDP';
+  const editable = canEditMembership(record, holder);
   const membership =
-    provisioning && canTenantWide(holder, 'membership.view')
+    (provisioning || editable) && canTenantWide(holder, 'membership.view')
       ? await load(getMembership(record.membershipId))
       : null;
   const status = {
@@ -84,7 +82,7 @@ export default async function UserRecordLayout({ children, params }: UserRecordL
     invitation: membership?.ok ? membership.value.invitation?.status : undefined,
   };
   // The user read carries the membership's id (BG-09): the actions post it with no lookup.
-  const actions = availableMembershipActions(status, holder);
+  const permitted = availableMembershipActions(status, holder);
   // BG-08: the inviter is the record's own `created_by`; the switch is read only when they are
   // the one who could approve (decision Q4: unread, Approve stays on offer for the platform).
   const me = resolved?.profile.user_id ?? '';
@@ -93,20 +91,16 @@ export default async function UserRecordLayout({ children, params }: UserRecordL
     makerIds: makers,
     callerId: me,
     switchState:
-      actions.includes('approve') && isMaker(makers, me)
+      permitted.includes('approve') && isMaker(makers, me)
         ? await readMakerCheckerSwitch('user_invites', holder)
         : 'unknown',
   });
-  const blocked = blockedMembershipActions(actions, {
+  const { actions, note } = openMembershipActions(permitted, {
     ...status,
     self: record.id === resolved?.profile.user_id, // the backend's id, not the URL's (Ruling 6)
     makerGate: gate,
   });
-  const warning =
-    actions.includes('approve') && !blocked.approve && gate === 'allowed-self-approval'
-      ? SELF_APPROVAL_NOTE_USERS
-      : null;
-  const note = membershipActionsNote(holder);
+  const edit = editable && membership?.ok ? await membershipEdit(membership.value, holder) : null;
   const onboarding = onboardingState(record.membershipStatus, record.userStatus, status.invitation);
   const base = `/admin/users/${userId}`;
 
@@ -130,25 +124,19 @@ export default async function UserRecordLayout({ children, params }: UserRecordL
         actions={
           // Undefined, not an empty component: RecordHero renders its actions box whenever this is
           // truthy (08's layout).
-          actions.length > 0 || note ? (
+          actions.length > 0 || edit ? (
             <UserLifecycleActions
               membershipId={record.membershipId}
               userName={record.displayName}
               actions={actions}
-              blocked={blocked}
-              note={note}
-              warning={warning}
+              edit={edit}
               userStatus={record.userStatus}
               contextOrganisationId={resolved?.context.organization.id}
             />
           ) : undefined
         }
+        note={note ?? (provisioning && membership?.ok === false ? PROVISIONING_UNREAD : undefined)}
       />
-      {membership && !membership.ok && (
-        <Alert severity="warning" role="note" sx={{ mb: 3 }}>
-          {PROVISIONING_UNREAD}
-        </Alert>
-      )}
       <RecordTabs
         label={`${record.displayName} sections`}
         tabs={[
@@ -165,7 +153,7 @@ export default async function UserRecordLayout({ children, params }: UserRecordL
           ...(can(holder, 'audit.view') ? [{ href: `${base}/audit`, label: 'Audit' }] : []),
         ]}
       />
-      {children}
+      <TabContent>{children}</TabContent>
     </>
   );
 }

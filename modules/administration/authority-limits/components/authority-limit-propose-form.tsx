@@ -142,7 +142,7 @@ export function AuthorityLimitProposeForm({
   const failure = state && !state.ok ? state : null;
 
   // The self rule, as the platform applies it: a person limit on the caller, or a role the caller
-  // holds, needs `user.assign_self` tenant-wide. The submit waits with the reason said.
+  // holds, needs `user.assign_self` tenant-wide. There is no submit then, and the form says why.
   const isSelf =
     subjectType === 'USER' ? userId === callerId : heldRoleIds.includes(roleId) && roleId !== '';
   const selfBlocked = isSelf && !canAssignSelf;
@@ -342,15 +342,11 @@ export function AuthorityLimitProposeForm({
         >
           Cancel
         </Button>
-        <Button
-          ref={submitRef}
-          type="submit"
-          variant="contained"
-          loading={pending}
-          disabled={selfBlocked}
-        >
-          Propose limit
-        </Button>
+        {!selfBlocked && (
+          <Button ref={submitRef} type="submit" variant="contained" loading={pending}>
+            Propose limit
+          </Button>
+        )}
       </Box>
     </Box>
   );

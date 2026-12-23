@@ -439,7 +439,7 @@ describe('RemovePermissionButton', () => {
   });
 
   // ADR 0030: the platform refuses removing a view a held mutation needs (400).
-  it('is disabled, saying which granted permissions need it', () => {
+  it('is left out, saying which granted permissions need it', () => {
     renderWithProviders(
       <RemovePermissionButton
         roleId={ROLE}
@@ -450,11 +450,10 @@ describe('RemovePermissionButton', () => {
       />,
     );
 
-    const remove = screen.getByRole('button', { name: 'Remove View business date' });
-    expect(remove).toBeDisabled();
-    expect(remove).toHaveAccessibleDescription(
-      'Needed by Advance business date and Start close of business',
-    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Needed by Advance business date and Start close of business'),
+    ).toBeInTheDocument();
   });
 
   it('confirms a non-critical removal as a plain dialog', async () => {

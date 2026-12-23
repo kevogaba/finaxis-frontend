@@ -1,6 +1,6 @@
-import Box from '@mui/material/Box';
 import type { Metadata } from 'next';
 import Paper from '@mui/material/Paper';
+import EventBusyOutlined from '@mui/icons-material/EventBusyOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAnywhere, permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
@@ -8,6 +8,7 @@ import { DescriptionList, type DescriptionItem } from '@/components/data-display
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
@@ -16,7 +17,7 @@ import { getBranchIndex, getOrganisationTimeZone, resolveUserNames } from '@/lib
 import { formatInstant, shortId } from '@/lib/format';
 import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 import { BusinessCalendarDecisionActions } from '@/modules/administration/business-calendar/components/business-calendar-decision-actions';
-import { closureDecisionOffers } from '@/modules/administration/business-calendar/business-calendar-decision-rules';
+import { openClosureDecisions } from '@/modules/administration/business-calendar/business-calendar-decision-rules';
 import { getClosure } from '@/modules/administration/business-calendar/business-calendar-service';
 import {
   branchStatusOf,
@@ -38,9 +39,8 @@ export default async function ClosurePage({ params }: ClosurePageProps) {
   const holder = permissionHolder(resolved?.profile);
   const header = (
     <PageHeader
-      eyebrow="Administration"
+      eyebrow="Administration · Business calendar closure"
       title="Business calendar closure"
-      description="One closure of your institution or one of its branches, and its decision."
     />
   );
 
@@ -140,7 +140,7 @@ export default async function ClosurePage({ params }: ClosurePageProps) {
   // The decisions the caller may take. The branch's status comes from the index; a branch it does
   // not name counts only tenant-wide, which the platform's own check also applies.
   const branchEntry = closure.branchId === null ? undefined : branches.get(closure.branchId);
-  const offers = closureDecisionOffers({
+  const { decisions, note } = openClosureDecisions({
     status: closure.status,
     closureDate: closure.closureDate,
     branch:
@@ -153,23 +153,32 @@ export default async function ClosurePage({ params }: ClosurePageProps) {
     businessDate: businessDate.ok ? businessDate.value.date : null,
   });
 
+  const title = `Closure on ${closure.closureDate}`;
+
   return (
     <>
-      {header}
-      <Box sx={{ display: 'grid', gap: 4 }}>
-        <SectionCard title="Closure record" description={recordDescription(closure.status)}>
-          <DescriptionList items={items} />
-        </SectionCard>
-        {offers.length > 0 && (
-          <SectionCard title="Decide" description="A second person decides a closure.">
+      <RecordHero
+        back={{ href: '/admin/business-calendar', label: 'Back to business calendar' }}
+        avatar={{ kind: 'icon', icon: <EventBusyOutlined /> }}
+        eyebrow="Administration · Business calendar closure"
+        title={title}
+        subtitle={scopeLabel(closure.branchId, branchNames)}
+        status={<StatusChip value={closure.status} />}
+        actions={
+          decisions.length > 0 ? (
             <BusinessCalendarDecisionActions
               closureId={closure.id}
-              offers={offers}
+              subject={title}
+              decisions={decisions}
               contextOrganisationId={resolved?.context.organization.id}
             />
-          </SectionCard>
-        )}
-      </Box>
+          ) : undefined
+        }
+        note={note ?? undefined}
+      />
+      <SectionCard title="Details" description={recordDescription(closure.status)}>
+        <DescriptionList items={items} />
+      </SectionCard>
     </>
   );
 }

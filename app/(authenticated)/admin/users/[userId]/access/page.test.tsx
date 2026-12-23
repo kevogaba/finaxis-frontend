@@ -431,14 +431,13 @@ describe('UserAccessPage: when no role can be offered (1b)', () => {
 });
 
 describe('UserAccessPage: your own record (#342)', () => {
-  it('shows Assign role disabled with the reason, and reads no branch assignments', async () => {
+  it('leaves Assign role out, with the reason beside it, and reads no branch assignments', async () => {
     setup({ profileUserId: FELIX });
 
     await show();
 
-    const button = screen.getByRole('button', { name: 'Assign role' });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription(OWN_ACCESS);
+    expect(assignButton()).toBeNull();
+    expect(screen.getByText(OWN_ACCESS, { exact: false })).toBeInTheDocument();
     expect(listUserBranchAssignments).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -450,7 +449,7 @@ describe('UserAccessPage: your own record (#342)', () => {
     await show();
 
     expect(screen.getByRole('button', { name: 'Assign role' })).toBeEnabled();
-    expect(screen.queryByText(OWN_ACCESS)).toBeNull();
+    expect(screen.queryByText(OWN_ACCESS, { exact: false })).toBeNull();
   });
 
   it('is not rescued by user.assign_self held only at branch scope', async () => {
@@ -462,7 +461,8 @@ describe('UserAccessPage: your own record (#342)', () => {
 
     await show();
 
-    expect(screen.getByRole('button', { name: 'Assign role' })).toBeDisabled();
+    expect(assignButton()).toBeNull();
+    expect(screen.getByText(OWN_ACCESS, { exact: false })).toBeInTheDocument();
   });
 
   it('shows nothing when the assignment would not be offered anyway', async () => {
@@ -474,7 +474,7 @@ describe('UserAccessPage: your own record (#342)', () => {
     await show();
 
     expect(assignButton()).toBeNull();
-    expect(screen.queryByText(OWN_ACCESS)).toBeNull();
+    expect(screen.queryByText(OWN_ACCESS, { exact: false })).toBeNull();
   });
 });
 
@@ -701,13 +701,12 @@ describe('UserAccessPage: the branch scope on offer', () => {
     heldAt: [HEAD_OFFICE, KISUMU],
   };
 
-  it('shows Assign disabled, with why, when none of their branches is one the grant reaches', async () => {
+  it('leaves Assign out, with why, when none of their branches is one the grant reaches', async () => {
     setup({ ...ASSIGN_AT_BRANCHES, theirBranches: [{ branchId: WESTLANDS }] });
     await show();
 
-    const button = screen.getByRole('button', { name: 'Assign role' });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription(NOT_WHERE_YOU_ASSIGN);
+    expect(assignButton()).toBeNull();
+    expect(screen.getByText(NOT_WHERE_YOU_ASSIGN, { exact: false })).toBeInTheDocument();
   });
 
   it('offers a branch-scoped grant each of their branches it reaches, and no institution scope', async () => {

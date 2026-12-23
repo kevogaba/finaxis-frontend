@@ -186,12 +186,12 @@ app/
 │   │   ├── audit/page.tsx       # Audit trail: entity/action/date filters, pagination, an event
 │   │   │                          # detail drawer with before/after JSON
 │   │   ├── branches/            # Branch directory (search, status/type filters, sortable headers),
-│   │   │                          # create draft (new/), and the record ([branchId]/: layout hero +
-│   │   │                          # lifecycle actions; Overview, Users, and Audit tabs)
+│   │   │                          # create draft (new/), and the record ([branchId]/(record)/: hero +
+│   │   │                          # lifecycle actions; Overview, Users, and Audit tabs; edit/ beside it)
 │   │   ├── roles/               # Role directory (search, status/type filters, sortable headers),
-│   │   │                          # create (new/), and the record ([roleId]/: hero + Edit and
+│   │   │                          # create (new/), and the record ([roleId]/(record)/: hero + Edit and
 │   │   │                          # Activate/Deactivate; Overview, Permissions, Assignments, and
-│   │   │                          # Audit tabs; edit/)
+│   │   │                          # Audit tabs; edit/ beside it)
 │   │   ├── settings/page.tsx    # Settings catalogue: read-only controls, reset to default
 │   │   └── users/               # Users & access: directory (search, user and membership status
 │   │                              # filters), the Invite user wizard (new/), and the record
@@ -494,10 +494,10 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   - User onboarding's "Newest first" is the users endpoint's own order, by when each account was
     created (BG-09): an invitation that reused an existing account sorts by that account's age.
   - The maker comes from the record (`created_by`, `submitted_by`), so naming it needs no
-    `audit.view` (BG-08). Approve or Activate is disabled for its maker only while the institution's
-    maker-checker switch is known to be on: with it off they stay enabled under a warning that the
+    `audit.view` (BG-08). Approve or Activate is left out for its maker, with a note, only while the institution's
+    maker-checker switch is known to be on: with it off they stay, under a note that the
     approval is recorded as a high-severity event, and without `settings.view` (or when the read
-    fails) they stay enabled and the platform's named refusal explains a refusal (`makerGate`,
+    fails) they stay and the platform's named refusal explains a refusal (`makerGate`,
     `readMakerCheckerSwitch`). Who edited a branch isn't exposed, so that refusal is explained only
     after it comes.
   - Each decision re-reads its subject and refuses before any write when it is no longer waiting
@@ -581,7 +581,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     tab leaves it out.
   - The platform has no branch edit route, so the platform workspace shows the address read-only,
     and list items carry no address (BG-13).
-  - Activate is disabled for the branch's creator (`created_by`) only while maker-checker for
+  - Activate is left out for the branch's creator (`created_by`) only while maker-checker for
     branch creation is known to be on (`docs/backend-gaps.md` BG-08); the tenant route doesn't
     refuse its submitter, and an editor's refusal is explained after it comes.
   - A selected branch pins nothing (`docs/backend-gaps.md` BG-03): a tenant-wide holder reads and
@@ -622,10 +622,10 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     it.
   - The catalogue (88 codes, 87 ACTIVE) and a role's granted set are each one bounded read of 100.
   - A mutation needs the views the platform pairs with it (`auth/permission-views.ts`, BG-31). The
-    grant drawer adds them ("Also grants …") and posts them first, Remove is disabled on a view a
-    granted mutation needs ("Needed by …"), and platform-scope codes aren't offered.
+    grant drawer adds them ("Also grants …") and posts them first, a view a granted
+    mutation needs has no Remove ("Needed by …"), and platform-scope codes aren't offered.
   - Below the tenant administrator, nobody adds to their own access (platform #342): on a role you
-    hold, Grant permissions and Activate show disabled with the reason, the Assign role search and
+    hold, Grant permissions and Activate are left out with a note, the Assign role search and
     a branch's Assign user search leave you out, and the grant drawer never offers
     `user.assign_self`. The user record does the
     same for Assign role and Assign branch on your own record.
@@ -767,9 +767,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     branches to a tenant-wide grant, and the branches a branch-scoped grant is held at otherwise.
     Assign role offers the active roles among the first 500 by name (the role index's ceiling)
     and says so under the Role field when there are more (BG-09).
-  - Approve is disabled, with the reason, for the user's inviter (the record's `created_by`)
+  - Approve is left out, with a note, for the user's inviter (the record's `created_by`)
     while maker-checker for user invitations is known to be on, and for a blocked account, and
-    withheld once approval ran; with the switch off it stays enabled under a warning (BG-08).
+    withheld once approval ran; with the switch off it stays, under a note (BG-08).
     Other refusals are explained by their codes (BG-07, BG-08).
     Once provisioning failed, Retry provisioning (`user.approve`) stands in for Approve, and an
     invited member awaiting their first sign-in can be sent their invitation again
@@ -785,7 +785,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     page, by count and status), keep the status-only label. The counts (the bell, the
     queue tab, the overview) still leave such a member out: only the membership detail carries
     the invitation (BG-28).
-    Suspend and Revoke are disabled on your own record (BG-35). Revoking your own branch
+    Suspend and Revoke are left out, with a note, on your own record (BG-35). Revoking your own branch
     assignment from the Branch assignments tab shows no self warning (layer 08's
     `RevokeAssignmentButton` has no `self` prop, unlike the Roles & access revoke); at the
     selected branch it invalidates your context, and the next request goes to context selection.

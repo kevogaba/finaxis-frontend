@@ -41,13 +41,14 @@ test.describe('business calendar (propose and decide)', () => {
 
     await expect(page).toHaveURL(/\/admin\/business-calendar\/closures\/[0-9a-f-]{36}$/);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Business calendar closure' }),
+      page.getByRole('heading', { level: 1, name: 'Closure on 01-12-2026' }),
     ).toBeVisible();
     await expect(statusChip(page, 'Pending')).toBeVisible();
     await expect(mainText(page, 'Year-end systems freeze')).toBeVisible();
-    await expect(mainText(page, 'Whole institution')).toBeVisible();
-    // Jane proposed it, so she may withdraw it but not approve it: approve is shown, disabled.
-    await expect(main.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
+    await expect(mainText(page, 'Whole institution', { exact: true }).first()).toBeVisible();
+    // Jane proposed it, so she may withdraw it but not decide it.
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
     await expect(
       mainText(page, 'You proposed this closure, so someone else must decide it.'),
     ).toBeVisible();
@@ -90,7 +91,7 @@ test.describe('business calendar (propose and decide)', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'business-calendar-actions');
-    await enterAdmin(page, WESTLANDS_CLOSURE, { heading: 'Business calendar closure' });
+    await enterAdmin(page, WESTLANDS_CLOSURE, { heading: 'Closure on 12-10-2026' });
 
     await expect(statusChip(page, 'Pending')).toBeVisible();
     await page.getByRole('main').getByRole('button', { name: 'Approve', exact: true }).click();
@@ -110,7 +111,7 @@ test.describe('business calendar (propose and decide)', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'business-calendar-actions');
-    await enterAdmin(page, WESTLANDS_CLOSURE, { heading: 'Business calendar closure' });
+    await enterAdmin(page, WESTLANDS_CLOSURE, { heading: 'Closure on 12-10-2026' });
 
     await page.getByRole('main').getByRole('button', { name: 'Reject', exact: true }).click();
     const dialog = openDialog(page);
@@ -128,7 +129,7 @@ test.describe('business calendar (propose and decide)', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'business-calendar-actions');
-    await enterAdmin(page, CHECKER_APPROVED, { heading: 'Business calendar closure' });
+    await enterAdmin(page, CHECKER_APPROVED, { heading: 'Closure on 20-10-2026' });
     await page.getByRole('main').getByRole('button', { name: 'Cancel closure' }).click();
     await openDialog(page)
       .getByRole('textbox', { name: 'Reason for cancelling', exact: true })
@@ -143,7 +144,7 @@ test.describe('business calendar (propose and decide)', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'business-calendar-actions');
-    await enterAdmin(page, JANE_PENDING, { heading: 'Business calendar closure' });
+    await enterAdmin(page, JANE_PENDING, { heading: 'Closure on 20-11-2026' });
     await page.getByRole('main').getByRole('button', { name: 'Withdraw', exact: true }).click();
     await openDialog(page).getByRole('button', { name: 'Withdraw', exact: true }).click();
     await expect(statusChip(page, 'Withdrawn')).toBeVisible();
@@ -157,7 +158,7 @@ test.describe('business calendar (propose and decide)', () => {
     // the page: the grant at that branch decides what is offered, and the platform answers the rest.
     await authenticate(context, testInfo, 'business-calendar-branch-no-index');
     await enterAdmin(page, WESTLANDS_CLOSURE, {
-      heading: 'Business calendar closure',
+      heading: 'Closure on 12-10-2026',
       branch: /Westlands/,
     });
     await page.getByRole('main').getByRole('button', { name: 'Approve', exact: true }).click();
@@ -167,7 +168,7 @@ test.describe('business calendar (propose and decide)', () => {
     // The context is kept: the record of Jane's own Westlands closure opens in it.
     await page.goto(JANE_WESTLANDS_PENDING);
     await expect(
-      page.getByRole('heading', { level: 1, name: 'Business calendar closure' }),
+      page.getByRole('heading', { level: 1, name: 'Closure on 25-11-2026' }),
     ).toBeVisible();
     await page.getByRole('main').getByRole('button', { name: 'Withdraw', exact: true }).click();
     await openDialog(page).getByRole('button', { name: 'Withdraw', exact: true }).click();

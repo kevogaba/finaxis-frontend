@@ -3,19 +3,12 @@ import type { AuthorityLimitStatus } from './authority-limit-contract';
 
 /**
  * Which decisions a limit's record offers the caller (ADR 0060 K and L; `docs/api/foundation-api.md`,
- * "Authority Limits (#508)"). Client-safe. A decision the caller may not take is left out; one the
- * caller may take but is blocked from (the proposer's own limit, or the self rule) is shown
- * disabled with its reason, as the branch and tenant records do.
+ * "Authority Limits (#508)"). Client-safe. A decision the caller may not take is left out;
+ * where the caller is what stands in the way (the proposer's own limit, or the self rule) the note
+ * says so.
  */
 
 export type DecisionKind = 'approve' | 'reject' | 'withdraw';
-
-export interface DecisionOffer {
-  kind: DecisionKind;
-  enabled: boolean;
-  /** Said under the disabled action; null when it is enabled. */
-  reason: string | null;
-}
 
 export interface DecisionInput {
   status: AuthorityLimitStatus;
@@ -31,31 +24,27 @@ const SELF_BLOCK =
   'This limit is on you or a role you hold, so approving it needs the permission to assign access to yourself.';
 
 /**
- * The decisions on offer, in the order the record shows them. Only a PENDING limit has any. The
- * proposer may not approve or reject it, and withdraw is theirs alone; the self rule (`user.assign_self`)
- * gates an approval of a subject the caller holds, and takes no part in a rejection or a withdrawal.
+ * The decisions open to the caller, and the note for the one the caller holds up. Only a PENDING
+ * limit has any. The proposer may not approve or reject it, and withdraw is theirs alone; the self
+ * rule (`user.assign_self`) gates an approval of a subject the caller holds, and takes no part in a
+ * rejection or a withdrawal.
  */
-export function decisionOffers(input: DecisionInput): DecisionOffer[] {
-  if (input.status !== 'PENDING') return [];
-  const offers: DecisionOffer[] = [];
-  const isProposer = input.proposedBy === input.callerId;
-  if (canTenantWide(input.holder, 'authority_limit.approve')) {
-    const blocked = decideBlock(input, isProposer);
-    offers.push({ kind: 'approve', enabled: blocked === null, reason: blocked });
-    offers.push({
-      kind: 'reject',
-      enabled: !isProposer,
-      reason: isProposer ? PROPOSER_BLOCK : null,
-    });
+export function openLimitDecisions(input: DecisionInput): {
+  decisions: DecisionKind[];
+  note: string | null;
+} {
+  const { holder } = input;
+  if (input.status !== 'PENDING') return { decisions: [], note: null };
+  const decides = canTenantWide(holder, 'authority_limit.approve');
+  if (input.proposedBy === input.callerId) {
+    const withdraws = canTenantWide(holder, 'authority_limit.propose');
+    return {
+      decisions: withdraws ? ['withdraw'] : [],
+      note: withdraws || decides ? PROPOSER_BLOCK : null,
+    };
   }
-  if (isProposer && canTenantWide(input.holder, 'authority_limit.propose')) {
-    offers.push({ kind: 'withdraw', enabled: true, reason: null });
-  }
-  return offers;
-}
-
-/** Why the caller may not approve: the proposer first, then the self rule; null when neither. */
-function decideBlock(input: DecisionInput, isProposer: boolean): string | null {
-  if (isProposer) return PROPOSER_BLOCK;
-  return ownAccessBlocked(input.subjectIsCaller, input.holder) ? SELF_BLOCK : null;
+  if (!decides) return { decisions: [], note: null };
+  return ownAccessBlocked(input.subjectIsCaller, holder)
+    ? { decisions: ['reject'], note: SELF_BLOCK }
+    : { decisions: ['approve', 'reject'], note: null };
 }

@@ -2,7 +2,6 @@ import {
   can,
   canAll,
   canAllTenantWide,
-  canAny,
   canTenantWide,
   ownAccessBlocked,
   type PermissionHolder,
@@ -11,7 +10,10 @@ import { withViews } from '@/auth/permission-views';
 import { humanizeEnum, type StatusTone } from '@/components/data-display/status-chip';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatInstant } from '@/lib/format';
-import type { MakerGate } from '@/modules/administration/approvals/maker-checker';
+import {
+  SELF_APPROVAL_NOTE_USERS,
+  type MakerGate,
+} from '@/modules/administration/approvals/maker-checker';
 import { SCOPED_BRANCHES_NOTE } from '@/modules/administration/branches/branch-rules';
 import type {
   Invitation,
@@ -339,8 +341,6 @@ const PERMISSION: Record<MembershipAction, string> = {
   revoke: 'membership.revoke',
 };
 
-const LIFECYCLE_CODES = [...new Set(Object.values(PERMISSION))];
-
 /** What decides the hero's actions: the two statuses and, where the membership was read, its
  * `invitation.status` (BG-11). */
 export interface MembershipStatusSubject {
@@ -374,8 +374,6 @@ export function availableMembershipActions(
  * (BG-33). */
 export const USERS_BRANCH_SCOPED =
   'Your role lets you view users at a branch only. Seeing everyone in this institution needs that permission for the whole institution. Ask an administrator if you need access.';
-export const NO_MEMBERSHIP_VIEW =
-  "Membership actions need permission to view memberships, which your role doesn't include.";
 export const OWN_MEMBERSHIP =
   "You can't suspend or revoke your own membership. Ask another administrator.";
 export const USER_MAKER_CHECKER_BLOCKED =
@@ -401,31 +399,30 @@ export function accountBlockedNote(user: UserStatus): string {
   return `Their account is ${humanizeEnum(user).toLowerCase()} on the platform, so this membership can't be approved.`;
 }
 
-/** The offered actions that are contextually blocked, each with the caption that says why: shown
- * disabled, not hidden (spec §6.6), like the inviter's Approve (spec §10.5). */
-export function blockedMembershipActions(
-  actions: readonly MembershipAction[],
+/** What is open of the actions a holder's permissions allow, and the header's note when the reader
+ * or the account holds one up: Approve for a blocked account (contract §F, else a 409, BG-07) or
+ * for the inviter while maker-checker is known to be on (BG-08), Suspend and Revoke on your own
+ * membership (Ruling 6, BG-35). */
+export function openMembershipActions(
+  permitted: readonly MembershipAction[],
   subject: MembershipSubject,
-): Partial<Record<MembershipAction, string>> {
-  const blocked: Partial<Record<MembershipAction, string>> = {};
-  for (const action of actions) {
-    if (action === 'approve' && BLOCKED.includes(subject.userStatus)) {
-      blocked.approve = accountBlockedNote(subject.userStatus); // contract §F, else a 409 (BG-07)
-    } else if (action === 'approve' && subject.makerGate === 'blocked') {
-      blocked.approve = USER_MAKER_CHECKER_BLOCKED; // maker-checker (BG-08)
-    } else if ((action === 'suspend' || action === 'revoke') && subject.self) {
-      blocked[action] = OWN_MEMBERSHIP; // Ruling 6, BG-35
+): { actions: MembershipAction[]; note: string | null } {
+  const without = (...ids: MembershipAction[]) => permitted.filter((id) => !ids.includes(id));
+  if (permitted.includes('approve')) {
+    if (BLOCKED.includes(subject.userStatus)) {
+      return { actions: without('approve'), note: accountBlockedNote(subject.userStatus) };
+    }
+    if (subject.makerGate === 'blocked') {
+      return { actions: without('approve'), note: USER_MAKER_CHECKER_BLOCKED };
+    }
+    if (subject.makerGate === 'allowed-self-approval') {
+      return { actions: [...permitted], note: SELF_APPROVAL_NOTE_USERS };
     }
   }
-  return blocked;
-}
-
-/** Why the hero has no actions the holder's codes suggest; null when nothing needs saying
- * (including for a holder with no lifecycle code at all). The user read carries the membership's id
- * (BG-09), so the actions never wait on a lookup. */
-export function membershipActionsNote(holder: PermissionHolder): string | null {
-  if (!canAny(holder, LIFECYCLE_CODES)) return null;
-  return can(holder, 'membership.view') ? null : NO_MEMBERSHIP_VIEW;
+  if (subject.self && (permitted.includes('suspend') || permitted.includes('revoke'))) {
+    return { actions: without('suspend', 'revoke'), note: OWN_MEMBERSHIP };
+  }
+  return { actions: [...permitted], note: null };
 }
 
 /** BG-17 (platform #161, ADR 0033): `PATCH /tenant/memberships/{id}` checks `membership.update` and

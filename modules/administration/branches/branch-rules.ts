@@ -10,7 +10,11 @@ import { humanizeEnum } from '@/components/data-display/status-chip';
 import type { BranchIndexEntry } from '@/lib/api/lookups';
 import { uuidSchema, type ActorRef } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
-import { isMaker } from '@/modules/administration/approvals/maker-checker';
+import {
+  isMaker,
+  SELF_APPROVAL_NOTE_BRANCHES,
+  type MakerGate,
+} from '@/modules/administration/approvals/maker-checker';
 import {
   ADDRESS_KEYS,
   otherAddressEntries,
@@ -136,6 +140,33 @@ export function canCreateBranch(holder: PermissionHolder): boolean {
 
 export const MAKER_CHECKER_BLOCKED =
   'You drafted this branch, so another administrator must activate it.';
+/** Beside the maker's own Withdraw, when they can't activate any branch. */
+export const BRANCH_AWAITS_ACTIVATION = 'Another administrator must activate this branch.';
+
+/** What maker-checker leaves open of the actions a holder's permissions allow (BG-08), for the
+ * branch record and the approval page, and the header's note when the reader or a second person
+ * holds up the activation. The drafter's Activate is left out only while the switch is known to be
+ * on (`makerGate`). */
+export function openBranchActions<T extends string>(
+  permitted: readonly T[],
+  gate: MakerGate,
+): { actions: T[]; note: string | null } {
+  const offers = (id: string) => permitted.some((action) => action === id);
+  if (!offers('activate')) {
+    return { actions: [...permitted], note: offers('withdraw') ? BRANCH_AWAITS_ACTIVATION : null };
+  }
+  if (gate === 'blocked') {
+    return {
+      actions: permitted.filter((action) => action !== 'activate'),
+      note: MAKER_CHECKER_BLOCKED,
+    };
+  }
+  return {
+    actions: [...permitted],
+    note: gate === 'allowed-self-approval' ? SELF_APPROVAL_NOTE_BRANCHES : null,
+  };
+}
+
 /** Activate's `forbidden`: a missing permission only, since the drafter and the editors have
  * their own codes (BG-08). The branch record and the approval page share it. */
 export const ACTIVATE_FORBIDDEN = "You can't activate this branch. Your role doesn't allow it.";

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { SELF_APPROVAL_NOTE_BRANCHES } from '@/modules/administration/approvals/maker-checker';
 import type { BranchStatus } from './branch-contract';
 import {
   availableBranchActions,
+  BRANCH_AWAITS_ACTIVATION,
   branchDraftSchema,
   branchEditSchema,
   branchTypeLabel,
@@ -14,6 +16,8 @@ import {
   EDIT_DRAFT_WARNING,
   EDITABLE_BRANCH_STATES,
   isTimeZone,
+  MAKER_CHECKER_BLOCKED,
+  openBranchActions,
   parentOptions,
   pendingBranchAction,
   scopedBranchView,
@@ -523,5 +527,41 @@ describe('branch rules', () => {
     expect(new Set(zones).size).toBe(zones.length);
     expect(timeZones('Etc/GMT-3')[0]).toBe('Etc/GMT-3');
     expect(timeZones('UTC')).toEqual(zones);
+  });
+});
+
+describe('openBranchActions', () => {
+  it('leaves Activate out while the maker gate blocks it, and says why', () => {
+    expect(openBranchActions(['activate', 'return'], 'blocked')).toEqual({
+      actions: ['return'],
+      note: MAKER_CHECKER_BLOCKED,
+    });
+    expect(openBranchActions(['activate', 'withdraw'], 'blocked')).toEqual({
+      actions: ['withdraw'],
+      note: MAKER_CHECKER_BLOCKED,
+    });
+  });
+
+  it('keeps Activate for a maker whose switch is off or unreadable, warned', () => {
+    expect(openBranchActions(['activate'], 'allowed')).toEqual({
+      actions: ['activate'],
+      note: null,
+    });
+    expect(openBranchActions(['activate'], 'allowed-self-approval')).toEqual({
+      actions: ['activate'],
+      note: SELF_APPROVAL_NOTE_BRANCHES,
+    });
+  });
+
+  it('tells a maker who can only withdraw who activates it, and says nothing otherwise', () => {
+    expect(openBranchActions(['withdraw'], 'blocked')).toEqual({
+      actions: ['withdraw'],
+      note: BRANCH_AWAITS_ACTIVATION,
+    });
+    expect(openBranchActions(['suspend', 'close'], 'blocked')).toEqual({
+      actions: ['suspend', 'close'],
+      note: null,
+    });
+    expect(openBranchActions([], 'blocked')).toEqual({ actions: [], note: null });
   });
 });

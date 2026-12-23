@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -168,7 +168,7 @@ interface SettingSwitchProps {
   checked: boolean;
   /** The holder may change it (settings.update tenant-wide). */
   edit: boolean;
-  /** Why it can't be turned on here, shown under it. */
+  /** Why it can't be turned on here: said in place of the switch. */
   blocked: string | null;
   contextOrganisationId?: string;
 }
@@ -183,7 +183,6 @@ export function SettingSwitch({
   contextOrganisationId,
 }: SettingSwitchProps) {
   const notify = useToast();
-  const reasonId = useId();
   const [open, setOpen] = useState(false);
   // Fixed when the dialog opens: a success refreshes `checked`, and the closing dialog must not
   // flip to the opposite question while it fades out.
@@ -196,21 +195,20 @@ export function SettingSwitch({
   return (
     <Box sx={{ display: 'grid', justifyItems: 'start', gap: 0.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Switch
-          checked={checked}
-          disabled={!edit || blocked !== null}
-          onChange={() => {
-            setTarget(!checked);
-            setOpen(true);
-          }}
-          slotProps={{
-            input: { 'aria-label': label, 'aria-describedby': blocked ? reasonId : undefined },
-          }}
-        />
+        {edit && blocked === null && (
+          <Switch
+            checked={checked}
+            onChange={() => {
+              setTarget(!checked);
+              setOpen(true);
+            }}
+            slotProps={{ input: { 'aria-label': label } }}
+          />
+        )}
         <Typography>{checked ? 'On' : 'Off'}</Typography>
       </Box>
       {blocked && (
-        <Typography id={reasonId} variant="caption" sx={{ color: 'text.secondary' }}>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
           {blocked}
         </Typography>
       )}

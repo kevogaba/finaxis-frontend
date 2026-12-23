@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { MAKER_CHECKER_BLOCKED } from '../branch-rules';
 import { BranchLifecycleActions } from './branch-lifecycle-actions';
 
 // Both mocked actions are hoisted (not just `suspendBranch`, as the brief's own snippet does):
@@ -27,53 +26,37 @@ const ID = '44444444-4444-4444-8444-444444444444';
 const ORG_ID = '55555555-5555-4555-8555-555555555555';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+/** Opens the header's menu and picks an action from it. */
+async function pick(user: UserEvent, subject: string, item: string) {
+  await user.click(screen.getByRole('button', { name: `More actions for ${subject}` }));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+}
+
 describe('BranchLifecycleActions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  // BG-08: maker-checker off lets the drafter activate, warned before the decision.
-  it('shows a self-approval warning above the actions, leaving Activate enabled', () => {
-    const warning = 'Maker-checker is off for branch creation. You drafted this branch.';
+  it('puts Suspend and Close in the menu, last and in red, with Edit beside it', async () => {
+    const user = userEvent.setup();
     renderWithProviders(
       <BranchLifecycleActions
         branchId={ID}
         branchCode="KAREN"
         branchName="Karen Branch"
-        actions={['activate']}
-        activateBlocked={false}
-        warning={warning}
+        editHref="/admin/branches/x/edit"
+        actions={['suspend', 'close']}
         selectedHere={false}
       />,
     );
 
-    const note = screen.getByRole('note');
-    expect(note).toHaveTextContent(warning);
-    const activate = screen.getByRole('button', { name: 'Activate' });
-    expect(activate).toBeEnabled();
-    expect(note.compareDocumentPosition(activate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it('explains a blocked activation, tied to the disabled button (BG-08)', () => {
-    renderWithProviders(
-      <BranchLifecycleActions
-        branchId={ID}
-        branchCode="KAREN"
-        branchName="Karen Branch"
-        actions={['activate']}
-        activateBlocked
-        selectedHere={false}
-      />,
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      '/admin/branches/x/edit',
     );
-
-    const activate = screen.getByRole('button', { name: 'Activate' });
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAccessibleDescription(MAKER_CHECKER_BLOCKED);
-
-    // V6: an explicit flex-end on this nested wrapper keeps Activate at the hero's right edge
-    // even once the caption's flexBasis:100% below widens the box RecordHero sizes around it.
-    expect(activate.parentElement).toHaveStyle({ justifyContent: 'flex-end' });
-    expect(screen.getByText(MAKER_CHECKER_BLOCKED)).toHaveStyle({ textAlign: 'right' });
+    await user.click(screen.getByRole('button', { name: 'More actions for Karen Branch' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Suspend', 'Close branch']);
   });
 
   it("opens Close's confirmation as an alertdialog with an error-toned button (V3)", async () => {
@@ -84,12 +67,11 @@ describe('BranchLifecycleActions', () => {
         branchCode="KAREN"
         branchName="Westlands Branch"
         actions={['suspend', 'close']}
-        activateBlocked={false}
         selectedHere={false}
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Close branch' }));
+    await pick(user, 'Westlands Branch', 'Close branch');
     const dialog = screen.getByRole('alertdialog', { name: 'Close Westlands Branch?' });
     expect(within(dialog).getByRole('button', { name: 'Close branch' })).toHaveClass(
       'MuiButton-colorError',
@@ -98,7 +80,7 @@ describe('BranchLifecycleActions', () => {
 
   it(
     'suspends with a required reason, the branch id and the rendered organisation (I2), ' +
-      'then focuses Reactivate after the transition (I3, PF6)',
+      'then keeps focus on the menu it was picked from (I3, PF6)',
     async () => {
       const user = userEvent.setup();
       suspendBranch.mockResolvedValueOnce({ ok: true });
@@ -110,17 +92,13 @@ describe('BranchLifecycleActions', () => {
             branchCode="KAREN"
             branchName="Westlands Branch"
             actions={['suspend', 'close']}
-            activateBlocked={false}
             selectedHere
             contextOrganisationId={ORG_ID}
           />
         </main>,
       );
 
-      expect(screen.getByRole('button', { name: 'Close branch' })).toHaveClass(
-        'MuiButton-colorError',
-      );
-      await user.click(screen.getByRole('button', { name: 'Suspend' }));
+      await pick(user, 'Westlands Branch', 'Suspend');
       const dialog = screen.getByRole('dialog', { name: 'Suspend Westlands Branch?' });
       expect(within(dialog).getByText(/choose a working context again/)).toBeInTheDocument();
       const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
@@ -146,7 +124,6 @@ describe('BranchLifecycleActions', () => {
             branchCode="KAREN"
             branchName="Westlands Branch"
             actions={['reactivate', 'close']}
-            activateBlocked={false}
             selectedHere
             contextOrganisationId={ORG_ID}
           />
@@ -156,12 +133,15 @@ describe('BranchLifecycleActions', () => {
       // MUI's Dialog keeps the rest of the page aria-hidden until its exit transition finishes,
       // so the button may not be reachable by role immediately after `rerender`.
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: 'Reactivate' })).toHaveFocus();
+        expect(
+          screen.getByRole('button', { name: 'More actions for Westlands Branch' }),
+        ).toHaveFocus();
       });
+      expect(screen.getByRole('button', { name: 'Reactivate' })).toHaveClass('MuiButton-contained');
     },
   );
 
-  it('falls back to the record title when a transition leaves no enabled action (I3, PF6)', async () => {
+  it('falls back to the record title when a transition leaves no action (I3, PF6)', async () => {
     const user = userEvent.setup();
     submitBranch.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderWithProviders(
@@ -172,7 +152,6 @@ describe('BranchLifecycleActions', () => {
           branchCode="KAREN"
           branchName="Karen Branch"
           actions={['submit']}
-          activateBlocked={false}
           selectedHere={false}
         />
       </main>,
@@ -183,7 +162,7 @@ describe('BranchLifecycleActions', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Submit for approval' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Submitted for approval');
 
-    // The drafter's Submit leaves only a disabled Activate (BG-08): no enabled button remains.
+    // The drafter can't activate their own branch (BG-08): nothing is left to press.
     rerender(
       <main>
         <h1>Karen Branch</h1>
@@ -191,8 +170,7 @@ describe('BranchLifecycleActions', () => {
           branchId={ID}
           branchCode="KAREN"
           branchName="Karen Branch"
-          actions={['activate']}
-          activateBlocked
+          actions={[]}
           selectedHere={false}
         />
       </main>,
@@ -230,7 +208,6 @@ describe('BranchLifecycleActions', () => {
           branchCode="KAREN"
           branchName="Karen Branch"
           actions={['activate', id]}
-          activateBlocked={false}
           selectedHere={false}
           contextOrganisationId={ORG_ID}
         />,
@@ -262,7 +239,6 @@ describe('BranchLifecycleActions', () => {
         branchCode="KAREN"
         branchName="Karen Branch"
         actions={['withdraw']}
-        activateBlocked={false}
         selectedHere={false}
       />,
     );
@@ -278,14 +254,11 @@ describe('BranchLifecycleActions', () => {
         branchCode="KAREN"
         branchName="Karen Branch"
         actions={['submit', 'discard']}
-        activateBlocked={false}
         selectedHere={false}
       />,
     );
 
-    const trigger = screen.getByRole('button', { name: 'Discard draft' });
-    expect(trigger).toHaveClass('MuiButton-outlined', 'MuiButton-colorError');
-    await user.click(trigger);
+    await pick(user, 'Karen Branch', 'Discard draft');
     const dialog = screen.getByRole('alertdialog', { name: 'Discard the Karen Branch draft?' });
     expect(dialog).toHaveAccessibleDescription(
       "The draft closes and can't be reopened. Its code KAREN stays taken.",
@@ -323,7 +296,6 @@ describe('BranchLifecycleActions', () => {
         branchCode="KAREN"
         branchName="Karen Branch"
         actions={['activate', 'return']}
-        activateBlocked={false}
         selectedHere={false}
       />,
     );

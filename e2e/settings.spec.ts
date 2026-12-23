@@ -194,7 +194,8 @@ test.describe('settings', () => {
     await authenticate(context, testInfo, 'business-date-read-only');
     await enter(page);
 
-    await expect(toggle(page, ADVANCE)).toBeDisabled();
+    await expect(toggle(page, ADVANCE)).toHaveCount(0);
+    await expect(row(page, ADVANCE)).toContainText('Off');
     await expect(row(page, ADVANCE)).toContainText(ADVANCE_NEEDS_PERMISSION);
     await expect(toggle(page, INVITES)).toBeEnabled();
   });
@@ -207,8 +208,10 @@ test.describe('settings', () => {
     await expect(
       page.getByRole('main').getByRole('button', { name: /^(Edit|Reset to default)$/ }),
     ).toHaveCount(0);
-    await expect(toggle(page, INVITES)).toBeDisabled();
-    await expect(toggle(page, ADVANCE)).toBeDisabled();
+    // The state still shows, as text.
+    await expect(row(page, INVITES).getByText('On', { exact: true })).toBeVisible();
+    await expect(row(page, ADVANCE).getByText('Off', { exact: true })).toBeVisible();
+    await expect(page.getByRole('switch')).toHaveCount(0);
     await expect(page.getByText(ADVANCE_NEEDS_PERMISSION)).toHaveCount(0);
   });
 

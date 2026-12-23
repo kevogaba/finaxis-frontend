@@ -1,14 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import type { UserStatus } from '../user-contract';
-import {
-  NO_MEMBERSHIP_VIEW,
-  OWN_MEMBERSHIP,
-  USER_MAKER_CHECKER_BLOCKED,
-  type MembershipAction,
-} from '../user-rules';
+import type { MembershipAction } from '../user-rules';
+import type { MembershipEdit } from './edit-membership-dialog';
 import { UserLifecycleActions } from './user-lifecycle-actions';
 
 const {
@@ -33,6 +29,7 @@ vi.mock('../membership-actions', () => ({
   retryInvitation: (...args: unknown[]) => retryInvitation(...args) as unknown,
   revokeMembership: (...args: unknown[]) => revokeMembership(...args) as unknown,
   suspendMembership: (...args: unknown[]) => suspendMembership(...args) as unknown,
+  updateMembership: vi.fn(),
 }));
 
 const MEMBERSHIP = '10000000-0000-4000-8000-000000000004';
@@ -42,24 +39,20 @@ const NAME = 'Amina Odhiambo';
 
 interface Overrides {
   actions: readonly MembershipAction[];
-  blocked?: Partial<Record<MembershipAction, string>>;
-  note?: string | null;
-  warning?: string | null;
+  edit?: MembershipEdit | null;
   /** The user's account status as the page rendered it; omitted, the prop is not passed at all. */
   userStatus?: UserStatus;
 }
 
 /** The hero's slot: the record title is the page's `h1`, the focus fallback's target. */
-const record = ({ actions, blocked = {}, note = null, warning = null, userStatus }: Overrides) => (
+const record = ({ actions, edit, userStatus }: Overrides) => (
   <main>
     <h1>{NAME}</h1>
     <UserLifecycleActions
       membershipId={MEMBERSHIP}
       userName={NAME}
       actions={actions}
-      blocked={blocked}
-      note={note}
-      warning={warning}
+      edit={edit}
       userStatus={userStatus}
       contextOrganisationId={ORG}
     />
@@ -75,23 +68,15 @@ function expectScoped(sent: FormData | undefined) {
   expect(sent?.get('idempotencyKey')).toMatch(UUID);
 }
 
+/** Opens the header's menu and picks an action from it. */
+async function pick(user: UserEvent, subject: string, item: string) {
+  await user.click(screen.getByRole('button', { name: `More actions for ${subject}` }));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+}
+
 describe('UserLifecycleActions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-  });
-
-  // BG-08: maker-checker off lets the inviter approve, warned before the decision.
-  it('shows a self-approval warning above the actions, leaving Approve enabled', () => {
-    const warning = 'Maker-checker is off for user invitations. You invited this person.';
-    renderActions({ actions: ['approve', 'reject'], warning });
-
-    const note = screen.getByRole('note');
-    expect(note).toHaveTextContent(warning);
-    const approve = screen.getByRole('button', { name: 'Approve' });
-    expect(approve).toBeEnabled();
-    // The note describes the decision it relaxes.
-    expect(approve).toHaveAccessibleDescription(warning);
-    expect(note.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('approves with an optional remark, carrying the membership, key and organisation (I2)', async () => {
@@ -220,40 +205,41 @@ describe('UserLifecycleActions', () => {
     expect(sent.get('expectedUserStatus')).toBeNull();
   });
 
-  it('draws the destructive actions in the error colour and the first action as the primary', () => {
-    renderActions({ actions: ['suspend', 'revoke'] });
+  it('puts Edit membership beside the menu that holds Suspend and Revoke, last and in red', async () => {
+    const user = userEvent.setup();
+    renderActions({
+      actions: ['resend', 'suspend', 'revoke'],
+      edit: { membershipType: 'STAFF', primaryBranchId: null, branches: [], branchHint: 'Hint' },
+    });
 
-    expect(screen.getByRole('button', { name: 'Suspend' })).toHaveClass('MuiButton-contained');
-    expect(screen.getByRole('button', { name: 'Revoke' })).toHaveClass(
+    expect(screen.getByRole('button', { name: 'Edit membership' })).toHaveClass(
       'MuiButton-outlined',
-      'MuiButton-colorError',
     );
+    await user.click(screen.getByRole('button', { name: `More actions for ${NAME}` }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Resend invitation',
+      'Suspend',
+      'Revoke',
+    ]);
+    await user.keyboard('{Escape}');
+    await user.click(await screen.findByRole('button', { name: 'Edit membership' }));
+    expect(screen.getByRole('dialog', { name: `Edit ${NAME}'s membership` })).toBeInTheDocument();
   });
 
-  it('disables Approve for its inviter and says why', () => {
+  it('puts Reject & revoke beside a filled Approve, with Edit membership in the menu', async () => {
+    const user = userEvent.setup();
     renderActions({
       actions: ['approve', 'reject'],
-      blocked: { approve: USER_MAKER_CHECKER_BLOCKED },
+      edit: { membershipType: 'STAFF', primaryBranchId: null, branches: [], branchHint: 'Hint' },
     });
 
-    const approve = screen.getByRole('button', { name: 'Approve' });
-    expect(approve).toBeDisabled();
-    expect(approve).toHaveAccessibleDescription(USER_MAKER_CHECKER_BLOCKED);
-    expect(screen.getByRole('button', { name: 'Reject & revoke' })).toBeEnabled();
-  });
-
-  it('disables Suspend and Revoke on your own record with one caption', () => {
-    renderActions({
-      actions: ['suspend', 'revoke'],
-      blocked: { suspend: OWN_MEMBERSHIP, revoke: OWN_MEMBERSHIP },
-    });
-
-    for (const name of ['Suspend', 'Revoke']) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(OWN_MEMBERSHIP);
-    }
-    expect(screen.getAllByText(OWN_MEMBERSHIP)).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Reject & revoke' })).toHaveClass(
+      'MuiButton-outlined',
+    );
+    expect(screen.getByRole('button', { name: 'Approve' })).toHaveClass('MuiButton-contained');
+    await pick(user, NAME, 'Edit membership');
+    expect(screen.getByRole('dialog', { name: `Edit ${NAME}'s membership` })).toBeInTheDocument();
   });
 
   it('keeps the typed reason and the key after a refused suspend', async () => {
@@ -269,7 +255,7 @@ describe('UserLifecycleActions', () => {
       .mockResolvedValueOnce({ ok: true });
     renderActions({ actions: ['suspend', 'revoke'] });
 
-    await user.click(screen.getByRole('button', { name: 'Suspend' }));
+    await pick(user, NAME, 'Suspend');
     const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}?` });
     const reason = within(dialog).getByRole('textbox', { name: /^Reason/ });
     expect(reason).toBeRequired();
@@ -308,12 +294,12 @@ describe('UserLifecycleActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Membership reactivated');
   });
 
-  it('moves focus to the replacement action after a transition', async () => {
+  it('keeps focus on the menu an action was picked from after a transition', async () => {
     const user = userEvent.setup();
     suspendMembership.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderActions({ actions: ['suspend', 'revoke'] });
 
-    await user.click(screen.getByRole('button', { name: 'Suspend' }));
+    await pick(user, NAME, 'Suspend');
     const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}?` });
     await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Cash audit');
     await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
@@ -326,49 +312,25 @@ describe('UserLifecycleActions', () => {
     // MUI's Dialog keeps the rest of the page aria-hidden until its exit transition finishes, so
     // the button may not be reachable by role immediately after `rerender`.
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Reactivate' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: `More actions for ${NAME}` })).toHaveFocus();
     });
   });
 
-  it('falls back to the record title when only a blocked action remains', async () => {
+  it('falls back to the record title when nothing is open to the holder after a transition', async () => {
     const user = userEvent.setup();
     suspendMembership.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderActions({ actions: ['suspend', 'revoke'] });
 
-    await user.click(screen.getByRole('button', { name: 'Suspend' }));
+    await pick(user, NAME, 'Suspend');
     const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}?` });
     await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Cash audit');
     await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Membership suspended');
     expectScoped(suspendMembership.mock.calls[0]?.[1] as FormData);
 
-    // A disabled button can't take focus, so with nothing enabled left the title is the target
-    // (08's drafter-Submit case: the only action on offer is the blocked one).
-    rerender(record({ actions: ['revoke'], blocked: { revoke: OWN_MEMBERSHIP } }));
+    // The component stays mounted with nothing to show, so no unmount runs the cleanup.
+    rerender(record({ actions: [] }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: NAME })).toHaveFocus();
-    });
-  });
-
-  it('falls back to the record title when only a note remains after a transition', async () => {
-    const user = userEvent.setup();
-    suspendMembership.mockResolvedValueOnce({ ok: true });
-    const { rerender } = renderActions({ actions: ['suspend', 'revoke'] });
-
-    await user.click(screen.getByRole('button', { name: 'Suspend' }));
-    const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}?` });
-    await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Cash audit');
-    await user.click(within(dialog).getByRole('button', { name: 'Suspend' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Membership suspended');
-    expectScoped(suspendMembership.mock.calls[0]?.[1] as FormData);
-
-    // `refresh()` re-runs the layout. If the holder has meanwhile lost membership.view, the hero
-    // keeps only the note (no action) and this component stays mounted, so nothing unmounts to run
-    // the cleanup: the effect is what returns focus to the title.
-    rerender(record({ actions: [], note: NO_MEMBERSHIP_VIEW }));
-
-    expect(await screen.findByText(NO_MEMBERSHIP_VIEW)).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: NAME })).toHaveFocus();
     });
@@ -379,7 +341,7 @@ describe('UserLifecycleActions', () => {
     revokeMembership.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderActions({ actions: ['suspend', 'revoke'], userStatus: 'ACTIVE' });
 
-    await user.click(screen.getByRole('button', { name: 'Revoke' }));
+    await pick(user, NAME, 'Revoke');
     const dialog = screen.getByRole('alertdialog', { name: `Revoke ${NAME}'s membership?` });
     expect(dialog).toHaveTextContent(
       `${NAME} loses access to this institution, and every role and branch assignment here is revoked with it. They can be invited again later.`,
@@ -475,11 +437,7 @@ describe('UserLifecycleActions', () => {
     resendInvitation.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderActions({ actions: ['resend', 'suspend', 'revoke'] });
 
-    expect(screen.getByRole('button', { name: 'Resend invitation' })).toHaveClass(
-      'MuiButton-contained',
-    );
-    expect(screen.getByRole('button', { name: 'Suspend' })).toHaveClass('MuiButton-outlined');
-    await user.click(screen.getByRole('button', { name: 'Resend invitation' }));
+    await pick(user, NAME, 'Resend invitation');
     const dialog = screen.getByRole('dialog', { name: `Resend ${NAME}'s invitation?` });
     expect(dialog).toHaveAccessibleDescription(
       'The identity provider emails them a new link to verify their address and set a password. The link lasts 72 hours. Delivery depends on how the platform is set up.',
@@ -492,11 +450,11 @@ describe('UserLifecycleActions', () => {
     expectScoped(resendInvitation.mock.calls[0]?.[1] as FormData);
     expect(await screen.findByRole('alert')).toHaveTextContent('Invitation resent');
 
-    // The same actions after the refresh: the closing dialog gave focus back to Resend, and it
-    // stays there.
+    // The same actions after the refresh: the closing dialog gave focus back to the menu button,
+    // and it stays there.
     rerender(record({ actions: ['resend', 'suspend', 'revoke'] }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Resend invitation' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: `More actions for ${NAME}` })).toHaveFocus();
     });
   });
 
@@ -507,30 +465,20 @@ describe('UserLifecycleActions', () => {
     resendInvitation.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderActions({ actions: ['resend', 'suspend', 'revoke'] });
 
-    await user.click(screen.getByRole('button', { name: 'Resend invitation' }));
+    await pick(user, NAME, 'Resend invitation');
     const dialog = screen.getByRole('dialog', { name: `Resend ${NAME}'s invitation?` });
     await user.click(within(dialog).getByRole('button', { name: 'Resend' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Invitation resent');
     // Resend's own refresh: the same set.
     rerender(record({ actions: ['resend', 'suspend', 'revoke'] }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Resend invitation' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: `More actions for ${NAME}` })).toHaveFocus();
     });
 
     // The person moves on, then a later refresh (they signed in, say) drops Resend.
-    screen.getByRole('button', { name: 'Resend invitation' }).blur();
+    screen.getByRole('button', { name: `More actions for ${NAME}` }).blur();
     expect(document.body).toHaveFocus();
     rerender(record({ actions: ['suspend', 'revoke'] }));
-    expect(screen.queryByRole('button', { name: 'Resend invitation' })).not.toBeInTheDocument();
-    expect(document.body).toHaveFocus();
-
-    // Leaving the record: the unmount's fallback has no success to act on either.
-    rerender(
-      <main>
-        <h1>{NAME}</h1>
-      </main>,
-    );
-    expect(screen.getByRole('heading', { name: NAME })).not.toHaveFocus();
     expect(document.body).toHaveFocus();
   });
 
@@ -547,8 +495,8 @@ describe('UserLifecycleActions', () => {
     renderActions({ actions: ['resend', 'suspend', 'revoke'] });
     const resend = async () => {
       // MUI keeps the page aria-hidden until a closing dialog's exit transition ends.
-      const trigger = await screen.findByRole('button', { name: 'Resend invitation' });
-      await user.click(trigger);
+      await screen.findByRole('button', { name: `More actions for ${NAME}` });
+      await pick(user, NAME, 'Resend invitation');
       const dialog = screen.getByRole('dialog', { name: `Resend ${NAME}'s invitation?` });
       await user.click(within(dialog).getByRole('button', { name: 'Resend' }));
       return dialog;
@@ -565,12 +513,5 @@ describe('UserLifecycleActions', () => {
     const [first, second] = resendInvitation.mock.calls.map((call) => call[1] as FormData);
     expect(second?.get('idempotencyKey')).toMatch(UUID);
     expect(second?.get('idempotencyKey')).not.toBe(first?.get('idempotencyKey'));
-  });
-
-  it('shows the note on its own', () => {
-    renderActions({ actions: [], note: NO_MEMBERSHIP_VIEW });
-
-    expect(screen.getByText(NO_MEMBERSHIP_VIEW)).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

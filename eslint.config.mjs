@@ -20,7 +20,12 @@ const DOTTED_COLOR = {
 };
 
 // The areas that follow docs/ui-patterns.md.
-const UI_PATTERN_FILES = ['app/(authenticated)/accounting/**/*.tsx', 'modules/accounting/**/*.tsx'];
+const UI_PATTERN_FILES = [
+  'app/(authenticated)/accounting/**/*.tsx',
+  'app/(authenticated)/admin/**/*.tsx',
+  'modules/accounting/**/*.tsx',
+  'modules/administration/**/*.tsx',
+];
 
 const HEADER_ACTIONS = ['Button', 'IconButton'].map((name) => ({
   selector: `JSXOpeningElement[name.name=/^(RecordHero|PageHeader)$/] > JSXAttribute[name.name='actions'] JSXOpeningElement[name.name='${name}']`,

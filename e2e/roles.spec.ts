@@ -5,6 +5,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   openRecord,
   rowsOf,
@@ -160,9 +161,10 @@ test.describe('roles', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Permissions granted' })).toBeVisible();
     await expect(rowsOf(page, 'Granted permissions')).toHaveCount(5);
 
-    const remove = page.getByRole('button', { name: 'Remove View role assignments' });
-    await expect(remove).toBeDisabled();
+    // The view stays while the mutation does: the reason stands where its Remove would.
     await expect(mainText(page, 'Needed by Assign user role')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove View role assignments' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Remove Assign user role' })).toBeVisible();
   });
 
   test('keeps keyboard focus clear of the grant drawer footer (WCAG 2.4.11)', async ({
@@ -215,18 +217,24 @@ test.describe('roles', () => {
 
     await page.getByRole('link', { name: 'Edit', exact: true }).click();
     await expect(page).toHaveURL(/\/edit$/);
+    // A page of its own: no tab or lifecycle action to leave a half-typed form by.
+    await expect(page.getByRole('heading', { level: 1, name: 'Edit role' })).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.getByRole('textbox', { name: 'Role code' })).toHaveAttribute('readonly');
     await page.getByRole('textbox', { name: 'Role name' }).fill('Senior teller');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Senior teller' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/admin/roles/${ROLE_SCENARIO_IDS.teller}$`));
 
-    await page.getByRole('button', { name: 'Deactivate', exact: true }).click();
+    await headerMenuItem(page, 'Senior teller', 'Deactivate');
     const dialog = page.getByRole('alertdialog');
     await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click();
     await expect(dialog).toBeHidden();
-    // I3: the toggle's replacement takes focus.
-    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toBeFocused();
+    // Archive is still in the menu it was chosen from, so focus stays there.
+    await expect(
+      page.getByRole('button', { name: 'More actions for Senior teller' }),
+    ).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toBeVisible();
     await expect(page.getByRole('alert').filter({ hasText: 'Role deactivated' })).toBeVisible();
     // The hero chip and the Overview's Status row both say so.
     await expect(mainText(page, 'Disabled', { exact: true }).first()).toBeVisible();
@@ -241,7 +249,8 @@ test.describe('roles', () => {
     await openRecord(page, 'Roles', 'Tenant admin');
     await expect(mainText(page, 'TENANT_ADMIN · System role')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^(Deactivate|Activate)$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^More actions for/ })).toHaveCount(0);
     await openTab(page, 'Permissions');
     await expect(mainText(page, /System roles are immutable/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Grant permissions' })).toHaveCount(0);
@@ -258,7 +267,7 @@ test.describe('roles', () => {
     await expect(page.getByRole('combobox', { name: 'Status' })).toHaveText('Active and disabled');
     await openRecord(page, 'Roles', 'Operations supervisor');
 
-    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    await headerMenuItem(page, 'Operations supervisor', 'Archive');
     const dialog = page.getByRole('alertdialog', { name: 'Archive Operations supervisor?' });
     await expect(dialog).toContainText('its code OPS_SUPERVISOR stays reserved');
     await dialog.getByRole('button', { name: 'Archive', exact: true }).click();
@@ -268,10 +277,11 @@ test.describe('roles', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Operations supervisor' }),
     ).toBeFocused();
+    await expect(mainText(page, 'Archived', { exact: true }).first()).toBeVisible();
     await expect(mainText(page, ARCHIVED_ROLE_NOTE)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^(Deactivate|Activate|Archive)$/ })).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByRole('button', { name: /^(Deactivate|Activate|Archive|More actions for .*)$/ }),
+    ).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
     await openTab(page, 'Assignments');
     await expect(
@@ -295,7 +305,7 @@ test.describe('roles', () => {
     await openDirectory(page);
     await openRecord(page, 'Roles', 'Teller');
 
-    await page.getByRole('button', { name: 'Archive', exact: true }).click();
+    await headerMenuItem(page, 'Teller', 'Archive');
     const dialog = page.getByRole('alertdialog', { name: 'Archive Teller?' });
     await expect(dialog).toContainText(
       'This role still has 2 active assignments. Revoke them first.',
@@ -489,7 +499,7 @@ test.describe('roles', () => {
 
   // #342: `roles-self` is Jane without user.assign_self, holding Compliance and the DISABLED Loans
   // officer.
-  test('disables Grant permissions and Activate on a role you hold, and says why', async ({
+  test('leaves Grant permissions and Activate out on a role you hold, and says why', async ({
     context,
     page,
   }, testInfo) => {
@@ -498,16 +508,13 @@ test.describe('roles', () => {
     await openRecord(page, 'Roles', COMPLIANCE);
     await openTab(page, 'Permissions');
 
-    const grant = page.getByRole('button', { name: 'Grant permissions' });
-    await expect(grant).toBeDisabled();
-    await expect(grant).toHaveAccessibleDescription(HELD_ROLE);
+    await expect(page.getByRole('button', { name: 'Grant permissions' })).toHaveCount(0);
     await expect(mainText(page, HELD_ROLE)).toBeVisible();
 
     await page.getByRole('link', { name: 'Back to roles' }).click();
     await openRecord(page, 'Roles', 'Loans officer');
-    const activate = page.getByRole('button', { name: 'Activate', exact: true });
-    await expect(activate).toBeDisabled();
-    await expect(activate).toHaveAccessibleDescription(HELD_ROLE);
+    await expect(page.getByRole('button', { name: 'Activate', exact: true })).toHaveCount(0);
+    await expect(mainText(page, HELD_ROLE)).toBeVisible();
   });
 
   test('leaves you out of the Assign role user search when you cannot assign yourself', async ({
@@ -568,8 +575,8 @@ test.describe('roles', () => {
 
     // The hero and Overview have rendered (Deactivate is still granted), so the absences below
     // are settled, not still loading.
-    await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible();
-    await expect(mainText(page, 'Role definition')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More actions for Teller' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Details' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Permissions' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Assignments' })).toHaveCount(0);
@@ -622,9 +629,10 @@ test.describe('roles', () => {
         await expectNoSeriousOrCriticalViolations(page);
 
         // The edit form's read-only code field is its own surface.
-        await scan(`/admin/roles/${ROLE_SCENARIO_IDS.teller}/edit`, 'Teller');
+        await scan(`/admin/roles/${ROLE_SCENARIO_IDS.teller}/edit`, 'Edit role');
+        await page.goto(`/admin/roles/${ROLE_SCENARIO_IDS.teller}`);
         // Archive's dialog, with its active-assignment warning and link.
-        await page.getByRole('button', { name: 'Archive', exact: true }).click();
+        await headerMenuItem(page, 'Teller', 'Archive');
         const archive = page.getByRole('alertdialog', { name: 'Archive Teller?' });
         await expect(archive).toContainText('Revoke them first.');
         // Scanning mid-fade blends the Fade's opacity into color-contrast (platform-tenants.spec).
@@ -664,7 +672,7 @@ test.describe('roles', () => {
         await scan(`${COMPLIANCE_PATH}/audit`, COMPLIANCE_HEADING);
       });
 
-      // #342: Grant permissions and Activate disabled with their reasons, on roles you hold.
+      // #342: the reasons shown in place of Grant permissions and Activate, on roles you hold.
       test(`has no serious or critical accessibility violations where a held role is blocked (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
         context,
         page,
@@ -678,7 +686,8 @@ test.describe('roles', () => {
         ] as const) {
           await page.goto(path);
           await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-          await expect(page.getByRole('button', { name: label, exact: true })).toBeDisabled();
+          await expect(page.getByRole('button', { name: label, exact: true })).toHaveCount(0);
+          await expect(mainText(page, HELD_ROLE)).toBeVisible();
           await expectA11yCaseApplied(page, a11yCase);
           await expectNoSeriousOrCriticalViolations(page);
         }

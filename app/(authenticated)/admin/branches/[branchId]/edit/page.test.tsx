@@ -157,10 +157,20 @@ describe('EditBranchPage (BG-13)', () => {
     });
   });
 
-  it('renders nothing when the branch read failed: the layout shows why', async () => {
+  it('says so when the branch read failed', async () => {
     setup();
     getBranch.mockRejectedValue(new Error('down'));
-    const { container } = await show();
-    expect(container).toBeEmptyDOMElement();
+    await show();
+    expect(screen.getByRole('heading', { level: 1, name: 'Edit branch' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  });
+
+  it("has a header of its own, without the record's tabs or actions", async () => {
+    setup();
+    await show();
+    expect(screen.getByRole('heading', { level: 1, name: 'Edit branch' })).toBeInTheDocument();
+    expect(screen.getByText('Administration · Branches · Westlands Branch')).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 });

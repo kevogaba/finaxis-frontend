@@ -219,15 +219,11 @@ export function BusinessCalendarProposeForm({
         >
           Cancel
         </Button>
-        <Button
-          ref={submitRef}
-          type="submit"
-          variant="contained"
-          loading={pending}
-          disabled={noScope}
-        >
-          Propose closure
-        </Button>
+        {!noScope && (
+          <Button ref={submitRef} type="submit" variant="contained" loading={pending}>
+            Propose closure
+          </Button>
+        )}
       </Box>
     </Box>
   );

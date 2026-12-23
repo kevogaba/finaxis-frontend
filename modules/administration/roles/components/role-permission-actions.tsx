@@ -316,7 +316,7 @@ interface RemovePermissionButtonProps {
   /** The catalogue couldn't say how risky this is: the copy must not call it critical. */
   riskUnknown?: boolean;
   /** Names of the granted ACTIVE mutations that need this view: the platform refuses removing it
-   * (ADR 0030), so Remove is disabled and says why. */
+   * (ADR 0030), so the row says so in Remove's place. */
   neededBy?: readonly string[];
   /** I2: forwarded to `ConfirmDialog` as a hidden field. */
   contextOrganisationId?: string;
@@ -332,7 +332,6 @@ export function RemovePermissionButton({
   contextOrganisationId,
 }: RemovePermissionButtonProps) {
   const notify = useToast();
-  const captionId = useId();
   const [open, setOpen] = useState(false);
   // I3: a successful removal drops this row — and this button — so focus falls back to the
   // record title from the unmount cleanup (08's RevokeAssignmentButton pattern).
@@ -349,27 +348,13 @@ export function RemovePermissionButton({
     : `${label} is a critical permission.`;
 
   if (neededBy.length > 0) {
-    // Visible text, not a tooltip: a disabled button can't take focus to show one.
     return (
-      <Box sx={{ display: 'inline-grid', justifyItems: 'end', gap: 0.5, maxWidth: 240 }}>
-        <Button
-          size="small"
-          variant="outlined"
-          color="error"
-          disabled
-          aria-label={`Remove ${label}`}
-          aria-describedby={captionId}
-        >
-          Remove
-        </Button>
-        <Typography
-          id={captionId}
-          variant="caption"
-          sx={{ color: 'text.secondary', textAlign: 'right', textWrap: 'pretty' }}
-        >
-          {neededByNote(neededBy)}
-        </Typography>
-      </Box>
+      <Typography
+        variant="caption"
+        sx={{ display: 'inline-block', maxWidth: 240, color: 'text.secondary' }}
+      >
+        {neededByNote(neededBy)}
+      </Typography>
     );
   }
 

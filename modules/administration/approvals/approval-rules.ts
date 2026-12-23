@@ -4,7 +4,6 @@ import { humanizeEnum } from '@/components/data-display/status-chip';
 import type { BranchDetail } from '@/modules/administration/branches/branch-contract';
 import {
   canActOnBranch,
-  MAKER_CHECKER_BLOCKED,
   pendingBranchAction,
   RETURN_ROUTE_CODES,
 } from '@/modules/administration/branches/branch-rules';
@@ -18,7 +17,11 @@ import {
   onboardingState,
   USER_MAKER_CHECKER_BLOCKED,
 } from '@/modules/administration/users/user-rules';
-import type { MakerGate } from './maker-checker';
+import {
+  SELF_APPROVAL_NOTE_BENEFICIARY,
+  SELF_APPROVAL_NOTE_USERS,
+  type MakerGate,
+} from './maker-checker';
 
 /**
  * Layer 12's rules, client-safe: who sees which queue, and where a request stands and what it
@@ -113,7 +116,7 @@ export function approvalQueueTabs(
 // ── Where a request stands, and what it offers (Rulings 5–7) ─────────────────────────────────────
 
 /** `awaiting` takes Approve and Reject & revoke; `blocked` (a pending membership whose account is
- * suspended, locked or deactivated: approving it is a 409, contract §F) shows Approve disabled and
+ * suspended, locked or deactivated: approving it is a 409, contract §F) leaves Approve out and
  * takes Reject & revoke; `provisioning` was already approved (BG-11) and takes no decision here,
  * and `provisioning-failed` is that, once creating the identity failed (the user record retries
  * it). `invitation`: the membership's `invitation.status`, where it was read. */
@@ -155,10 +158,12 @@ export function availableUserDecisions(
   return decisions;
 }
 
-/** The offered decisions shown disabled, each with its caption (spec §6.6): a blocked account
- * first, then the inviter while maker-checker is known to be on (`makerGate`, BG-08). */
-export function blockedUserDecisions(
-  decisions: readonly ApprovalDecision[],
+/** What is open of the decisions a holder's permissions allow, and the header's note when Approve
+ * isn't, or is by way of a relaxed rule: a blocked account first, then the inviter or the person
+ * themselves, whose Approve is left out while maker-checker is known to be on (`makerGate`,
+ * BG-08). */
+export function openUserDecisions(
+  permitted: readonly ApprovalDecision[],
   subject: {
     state: UserApprovalState;
     userStatus: UserStatus;
@@ -167,16 +172,28 @@ export function blockedUserDecisions(
      * beneficiary too (`MembershipCheckerRule`), under the same switch. */
     beneficiary?: boolean;
   },
-): Partial<Record<ApprovalDecision, string>> {
-  if (!decisions.includes('approve')) return {};
-  if (subject.state === 'blocked') return { approve: accountBlockedNote(subject.userStatus) };
-  if (subject.makerGate === 'blocked') {
-    return { approve: subject.beneficiary ? USER_BENEFICIARY_BLOCKED : USER_MAKER_CHECKER_BLOCKED };
+): { decisions: ApprovalDecision[]; note: string | null } {
+  if (!permitted.includes('approve')) return { decisions: [...permitted], note: null };
+  const withoutApprove = permitted.filter((decision) => decision !== 'approve');
+  if (subject.state === 'blocked') {
+    return { decisions: withoutApprove, note: accountBlockedNote(subject.userStatus) };
   }
-  return {};
+  if (subject.makerGate === 'blocked') {
+    return {
+      decisions: withoutApprove,
+      note: subject.beneficiary ? USER_BENEFICIARY_BLOCKED : USER_MAKER_CHECKER_BLOCKED,
+    };
+  }
+  if (subject.makerGate === 'allowed-self-approval') {
+    return {
+      decisions: [...permitted],
+      note: subject.beneficiary ? SELF_APPROVAL_NOTE_BENEFICIARY : SELF_APPROVAL_NOTE_USERS,
+    };
+  }
+  return { decisions: [...permitted], note: null };
 }
 
-/** Approve disabled for the person being approved, while maker-checker is known to be on. */
+/** The person being approved can't approve themselves, while maker-checker is known to be on. */
 export const USER_BENEFICIARY_BLOCKED =
   'This is your own membership, so another administrator must approve it.';
 
@@ -223,16 +240,6 @@ export function availableBranchDecisions(
   return canActOnBranch(holder, code, branch, RETURN_ROUTE_CODES)
     ? ['activate', sendBack]
     : ['activate'];
-}
-
-/** Activate disabled for its drafter while maker-checker is known to be on (`makerGate`, BG-08). */
-export function blockedBranchDecisions(
-  decisions: readonly ApprovalDecision[],
-  subject: { makerGate: MakerGate },
-): Partial<Record<ApprovalDecision, string>> {
-  return decisions.includes('activate') && subject.makerGate === 'blocked'
-    ? { activate: MAKER_CHECKER_BLOCKED }
-    : {};
 }
 
 /** Why a branch activation offers no decision; null while it waits. A draft with a reason was

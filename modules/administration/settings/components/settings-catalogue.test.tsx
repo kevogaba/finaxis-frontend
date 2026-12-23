@@ -159,9 +159,10 @@ describe('SettingsCatalogue', () => {
       />,
     );
 
-    const advance = screen.getByRole('switch', { name: 'Advance the business date automatically' });
-    expect(advance).toBeDisabled();
-    expect(advance).toHaveAccessibleDescription(
+    const advance = row('Advance the business date automatically');
+    expect(within(advance).queryByRole('switch')).toBeNull();
+    expect(advance).toHaveTextContent('Off');
+    expect(advance).toHaveTextContent(
       'Turning on automatic advance needs permission to advance the business date.',
     );
     // The maker-checker switches only need settings.update.
@@ -208,12 +209,12 @@ describe('SettingsCatalogue', () => {
     );
 
     expect(screen.queryAllByRole('button', { name: /^(Edit|Reset to default)$/ })).toHaveLength(0);
-    screen.getAllByRole('switch').forEach((control) => {
-      expect(control).toBeDisabled();
-    });
-    expect(
-      screen.getByRole('switch', { name: 'Advance the business date automatically' }),
-    ).not.toHaveAccessibleDescription();
+    // Their state is still shown; the missing permission isn't something they can act on here.
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(row('Require maker-checker for user invitations')).toHaveTextContent(/On|Off/);
+    expect(row('Advance the business date automatically')).not.toHaveTextContent(
+      'needs permission',
+    );
     expect(screen.getByText('Showing the first 100 settings.')).toBeInTheDocument();
   });
 

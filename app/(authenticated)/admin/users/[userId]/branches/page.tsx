@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import AddOutlined from '@mui/icons-material/AddOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { withViews } from '@/auth/permission-views';
 import {
@@ -12,7 +11,6 @@ import {
   canAllTenantWide,
   permissionHolder,
 } from '@/auth/permissions';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
@@ -71,7 +69,7 @@ export default async function UserBranchesPage({ params, searchParams }: UserBra
   // I2: the organisation this page rendered with, carried by every mutation surface below.
   const contextOrganisationId = resolved?.context.organization.id;
   const canAssign = canAssignUserBranch(record.membershipStatus, holder, self);
-  // Your own record (#342): shown disabled with the reason, like the access tab's Assign role.
+  // Your own record (#342): left out with the reason, like the access tab's Assign role.
   const ownBlocked =
     ownAccessBlocked(self, holder) && canAssignUserBranch(record.membershipStatus, holder, false);
   // ACTIVE branches only (an inactive one is a 409). The write and its view held tenant-wide assign
@@ -122,7 +120,14 @@ export default async function UserBranchesPage({ params, searchParams }: UserBra
     <SectionCard
       title="Branch assignments"
       // A failed branch read must not look like "no branch to assign": say so (and how to retry).
-      description={active && !active.ok ? `${DESCRIPTION} ${BRANCHES_UNAVAILABLE}` : DESCRIPTION}
+      // Your own record says why it has no Assign branch.
+      description={[
+        DESCRIPTION,
+        active && !active.ok && BRANCHES_UNAVAILABLE,
+        ownBlocked && OWN_ACCESS,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       actions={
         assignOffered ? (
           <AssignUserBranchButton
@@ -135,8 +140,6 @@ export default async function UserBranchesPage({ params, searchParams }: UserBra
             scoped={anywhere && scopedBranchView(holder)}
             contextOrganisationId={contextOrganisationId}
           />
-        ) : ownBlocked ? (
-          <BlockedButton label="Assign branch" reason={OWN_ACCESS} startIcon={<AddOutlined />} />
         ) : undefined
       }
     >

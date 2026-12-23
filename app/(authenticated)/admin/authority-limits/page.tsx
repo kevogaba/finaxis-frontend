@@ -4,11 +4,10 @@ import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
-import Button from '@mui/material/Button';
-import NextLink from '@/components/navigation/next-link';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -58,9 +57,10 @@ export default async function AuthorityLimitsPage({ searchParams }: AuthorityLim
       description="The most each role or person may approve or reverse in your institution's currency. A second person decides each limit."
       actions={
         canPropose ? (
-          <Button component={NextLink} href="/admin/authority-limits/new" variant="contained">
-            New limit
-          </Button>
+          <HeaderActions
+            subject="Authority limits"
+            primary={{ id: 'new', label: 'New limit', href: '/admin/authority-limits/new' }}
+          />
         ) : undefined
       }
     />

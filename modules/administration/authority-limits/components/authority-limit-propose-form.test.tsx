@@ -108,9 +108,9 @@ describe('AuthorityLimitProposeForm', () => {
     await user.click(screen.getByRole('combobox', { name: 'Person' }));
     await user.click(screen.getByRole('option', { name: 'Caller (caller@example.test)' }));
 
-    // The self rule is said before the platform refuses it, and the submit waits with it.
+    // The self rule is said before the platform refuses it, and there is nothing to submit.
     expect(screen.getByText(SELF_NOTE)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Propose limit' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Propose limit' })).not.toBeInTheDocument();
     expect(action).not.toHaveBeenCalled();
   });
 
