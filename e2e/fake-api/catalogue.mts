@@ -3,7 +3,9 @@ type GrantScope = 'TENANT' | 'PLATFORM';
 
 /**
  * The platform's 95 permission codes at `2e6453a`, plus `regulatory_pack.view` (V59, #503),
- * `regulatory_policy.view` (V65, #512) and the three `authority_limit.*` codes (V63, #508): 100 codes, one per line: code, `kind`, `grant_scope`, risk, module, the views
+ * `regulatory_policy.view` (V65, #512), the three `authority_limit.*` codes (V63, #508) and the three
+ * tenant `business_calendar.*` codes (V62, #507; the platform's `market_holiday.manage` is not copied,
+ * the fake serves no platform holiday route): 103 codes, one per line: code, `kind`, `grant_scope`, risk, module, the views
  * `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for none), then the
  * name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and V45, V53 and V54,
  * and V59 and V65 for the last two lines; kinds, scopes and pairs from V22 and those later files. V21 made
@@ -112,6 +114,9 @@ regulatory_policy.view         VIEW     TENANT   LOW      regulatory -          
 authority_limit.view           VIEW     TENANT   LOW      iam        -                         View authority limits
 authority_limit.propose        MUTATION TENANT   HIGH     iam        authority_limit.view      Propose authority limits
 authority_limit.approve        MUTATION TENANT   HIGH     iam        authority_limit.view      Approve authority limits
+business_calendar.view         VIEW     TENANT   LOW      lifecycle  -                         View the business calendar
+business_calendar.propose      MUTATION TENANT   MEDIUM   lifecycle  business_calendar.view    Propose business closures
+business_calendar.approve      MUTATION TENANT   MEDIUM   lifecycle  business_calendar.view    Approve business closures
 `;
 
 export interface CatalogueEntry {

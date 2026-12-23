@@ -544,15 +544,15 @@ test.describe('fake API roles (contract §E.3)', () => {
       headers,
     });
     expect(await critical.json()).toMatchObject({ page: { total_items: 16 } });
-    // The fake's 100 codes (the platform's 95 at 2e6453a, plus regulatory_pack.view (V59),
-    // regulatory_policy.view (V65) and the three authority_limit codes (V63)); V21 deprecated
-    // branch.activate, so 99 are ACTIVE.
+    // The fake's 103 codes (the platform's 95 at 2e6453a, plus regulatory_pack.view (V59),
+    // regulatory_policy.view (V65), the three authority_limit codes (V63) and the three tenant
+    // business_calendar codes (V62)); V21 deprecated branch.activate, so 102 are ACTIVE.
     const all = await request.get(api('/tenant/permissions?size=100'), { headers });
-    expect(await all.json()).toMatchObject({ page: { total_items: 100 } });
+    expect(await all.json()).toMatchObject({ page: { total_items: 103 } });
     const active = await request.get(api('/tenant/permissions?status=ACTIVE&size=100'), {
       headers,
     });
-    expect(await active.json()).toMatchObject({ page: { total_items: 99 } });
+    expect(await active.json()).toMatchObject({ page: { total_items: 102 } });
     const invite = await request.get(api('/tenant/permissions?q=user.invite'), { headers });
     expect(await invite.json()).toMatchObject({
       items: [
@@ -569,11 +569,29 @@ test.describe('fake API roles (contract §E.3)', () => {
 
   test("pins the app's view pairs to the catalogue (ADR 0030)", async ({ request }) => {
     const headers = await contextFor(request, 'roles', null);
-    const catalogue = (await (
-      await request.get(api('/tenant/permissions?size=100'), { headers })
+    // The catalogue is larger than one page (the list's maximum is 100): read every page of it.
+    const first = (await (
+      await request.get(api('/tenant/permissions?size=100&page=0'), { headers })
     ).json()) as {
       items: { permission_code: string; kind: string; required_view_permissions: string[] }[];
+      page: { total_pages: number };
     };
+    const rest = await Promise.all(
+      Array.from({ length: first.page.total_pages - 1 }, (_, index) =>
+        request.get(api(`/tenant/permissions?size=100&page=${index + 1}`), { headers }).then(
+          async (response) =>
+            (await response.json()) as {
+              items: {
+                permission_code: string;
+                kind: string;
+                required_view_permissions: string[];
+              }[];
+            },
+        ),
+      ),
+    );
+    const catalogue = { items: [...first.items, ...rest.flatMap((page) => page.items)] };
+    expect(catalogue.items).toHaveLength(103);
     const mutations = catalogue.items.filter((item) => item.kind === 'MUTATION');
     expect(mutations).toHaveLength(Object.keys(PERMISSION_VIEWS).length);
     for (const item of catalogue.items) {

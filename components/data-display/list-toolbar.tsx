@@ -71,6 +71,9 @@ interface ListToolbarProps {
    * show a helper naming the browser's own zone whenever it differs, since entry stays in local
    * time. */
   timeZone: string;
+  /** The query "Clear filters" keeps, for a list whose tab lives in the URL (e.g. `tab=holidays`).
+   * Omit it and the link goes to the bare pathname, as before. */
+  clearQuery?: string;
 }
 
 const ALL = '';
@@ -218,6 +221,7 @@ export function ListToolbar({
   chips = [],
   children,
   timeZone,
+  clearQuery,
 }: ListToolbarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -405,7 +409,7 @@ export function ListToolbar({
       <Link
         ref={clearFiltersRef}
         component={NextLink}
-        href={pathname}
+        href={clearQuery ? `${pathname}?${clearQuery}` : pathname}
         sx={{ alignSelf: 'center', fontSize: '0.75rem', fontWeight: 700 }}
       >
         Clear filters

@@ -499,3 +499,55 @@ describe('ReasonDialog', () => {
     expect(keyOf(action.mock.calls[0]?.[1])).toMatch(UUID_PATTERN);
   });
 });
+
+describe('ReasonDialog reason limits', () => {
+  it('keeps the 3 to 500 UTF-16 limits on the field by default', () => {
+    setup(() => Promise.resolve<ActionResult>({ ok: true }));
+    const field = screen.getByRole('textbox', { name: 'Reason (optional)' });
+    expect(field).toHaveAttribute('maxlength', '500');
+  });
+
+  it('sends no maxlength or minlength when the caller counts code points itself', () => {
+    renderWithProviders(
+      <ReasonDialog
+        open
+        title="Reject?"
+        description="It is closed without closing the day."
+        confirmLabel="Reject"
+        reason="required"
+        reasonMinLength={null}
+        reasonMaxLength={null}
+        action={() => Promise.resolve<ActionResult>({ ok: true })}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    );
+    const field = screen.getByRole('textbox', { name: 'Reason' });
+    expect(field).not.toHaveAttribute('maxlength');
+    expect(field).not.toHaveAttribute('minlength');
+    expect(field).toBeRequired();
+  });
+
+  it('does not truncate a supplementary character when no maxlength is set', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <ReasonDialog
+        open
+        title="Reject?"
+        description="It is closed without closing the day."
+        confirmLabel="Reject"
+        reason="required"
+        reasonMinLength={null}
+        reasonMaxLength={null}
+        action={() => Promise.resolve<ActionResult>({ ok: true })}
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+      />,
+    );
+    const field = screen.getByRole('textbox', { name: 'Reason' });
+    const text = '😀'.repeat(300);
+    await user.click(field);
+    await user.paste(text);
+    expect(field).toHaveValue(text);
+  });
+});

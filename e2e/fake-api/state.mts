@@ -404,6 +404,36 @@ export interface FakeAuthorityLimit {
   rowVersion: number;
 }
 
+/** A tenant or branch closure as the fake stores it (#507, V62). Dates are ISO; the route renders the wire. */
+export interface FakeBusinessCalendarClosure {
+  id: string;
+  organisationId: string;
+  branchId: string | null;
+  closureDate: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+}
+
+/** A market public holiday as the fake stores it (#507, V62). `marketCode` is an ISO country code. */
+export interface FakeMarketHoliday {
+  id: string;
+  marketCode: string;
+  holidayDate: string;
+  name: string;
+  sourceCitation: string;
+  status: 'ACTIVE' | 'CANCELLED';
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface RunState {
   actorUserId: string;
   forbidOrganisationSelection: boolean;
@@ -434,6 +464,10 @@ export interface RunState {
   glAccounts?: FakeGlAccount[];
   /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
   authorityLimits?: FakeAuthorityLimit[];
+  /** The tenant and branch closures (#507, V62), newest proposal last; listed by date. */
+  businessCalendarClosures?: FakeBusinessCalendarClosure[];
+  /** The platform's market public holidays (#507, V62), read by the tenant's market. */
+  marketHolidays?: FakeMarketHoliday[];
   /** The fiscal calendar (routes/fiscal-calendar.mts). Each is absent until its first route call
    * seeds it, so each run gets its own calendar without touching the scenario builders. */
   fiscalYears?: FakeFiscalYear[];

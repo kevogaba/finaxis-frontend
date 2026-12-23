@@ -642,6 +642,20 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   - Only the English interface exists, so the languages card says so and there is no switcher.
   - Values are formatted by type (Yes or No, a percentage, a MONEY amount with its currency's minor
     units); a value of a type the page does not know shows as its stored JSON or text.
+- Business calendar (`/admin/business-calendar`, `modules/administration/business-calendar/`)
+  lists the market's public holidays and the closures of the institution and its branches
+  (`GET /api/v1/tenant/business-calendar/holidays` and `.../closures`, platform #507). A holder of
+  `business_calendar.propose` proposes a closure (whole institution only tenant-wide; a branch only
+  at its ACTIVE branches); a holder of `business_calendar.approve` approves, rejects or cancels one,
+  and the proposer withdraws its own. Branch decisions go through the branch grant, so a branch
+  whose status the index does not give is judged by that grant and the platform answers the rest.
+  Known limits: the branch index is read to 500 branches, and the page says when it is capped.
+- Authority limits (`/admin/authority-limits`, `modules/administration/authority-limits/`) lists the
+  limits on approving and reversing journals. A limit is proposed by one person and decided by
+  another; the platform keeps one approved window per subject, class and currency (V63). A subject
+  is a role or a person; a person's limit replaces its roles' limits, and no limit in force means
+  the act proceeds. The proposer never decides its own limit, and the record says why a decision is
+  blocked.
 - Users & access (`/admin/users`, `modules/administration/users/`) lists the tenant's users
   from `GET /tenant/users` (search, user status and membership status filters; newest first,
   no sort) and opens a record with the membership lifecycle (approve, reject and revoke,

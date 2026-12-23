@@ -588,3 +588,22 @@ describe('ListToolbar', () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+describe('ListToolbar clearQuery', () => {
+  it('keeps the query the clear-filters link names, so a tab survives "Clear filters"', () => {
+    search = 'from=2026-01-01';
+    renderWithProviders(
+      <ListToolbar
+        fields={DATE_FIELDS}
+        resultLabel="2 holidays"
+        timeZone={NAIROBI}
+        clearQuery="tab=holidays"
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute(
+      'href',
+      '/admin/audit?tab=holidays',
+    );
+    search = 'entityType=USER&page=2';
+  });
+});
