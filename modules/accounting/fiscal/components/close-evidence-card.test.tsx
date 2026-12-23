@@ -23,11 +23,22 @@ describe('CloseEvidenceCard', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('renders a totals string above 2^53 digit for digit', () => {
+  it('groups a total above 2^53 without rounding it, and drops the empty decimals', () => {
     renderWithProviders(<CloseEvidenceCard evidence={EVIDENCE} />);
 
-    expect(screen.getAllByText('98765432109876543.210000')).toHaveLength(2);
+    expect(screen.getAllByText('98,765,432,109,876,543.21')).toHaveLength(2);
     expect(screen.getByText('Closed before the period ended')).toBeInTheDocument();
     expect(screen.getByText('Yes')).toBeInTheDocument();
+  });
+
+  it('keeps decimals past two when they carry value, and shows zero with two', () => {
+    renderWithProviders(
+      <CloseEvidenceCard
+        evidence={{ ...EVIDENCE, debitTotal: '1250.125000', creditTotal: '0.000000' }}
+      />,
+    );
+
+    expect(screen.getByText('1,250.125')).toBeInTheDocument();
+    expect(screen.getByText('0.00')).toBeInTheDocument();
   });
 });

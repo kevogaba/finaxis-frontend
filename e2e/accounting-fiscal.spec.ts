@@ -33,7 +33,7 @@ const PREVIOUS_OPEN = 'An earlier period is still open.';
 const REOPEN_SELF = 'You closed this period, so a different person must reopen it.';
 const CODE_TAKEN = 'That fiscal year code is already in use.';
 const NEVER_CLOSED = 'This period has never been closed.';
-const JULY_TOTAL = '98765432109876543.210000';
+const JULY_TOTAL = '98,765,432,109,876,543.21';
 
 const PERIOD_ACTION_NAMES = [
   'Open period',
