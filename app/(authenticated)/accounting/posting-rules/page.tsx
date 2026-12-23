@@ -80,7 +80,18 @@ export default async function PostingRulesPage({ searchParams }: PostingRulesPag
         eyebrow={accountingWorkspace.name}
         title="Posting rules"
         description="Which accounts each business event debits and credits. Open a rule to see its versions."
-        actions={newRule || undefined}
+        actions={
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+            <Button
+              component={NextLink}
+              href="/accounting/posting-rules/dry-run"
+              variant="outlined"
+            >
+              Dry run
+            </Button>
+            {newRule}
+          </Box>
+        }
       />
       <Box sx={{ mb: 3 }}>
         <NotUsedYet />

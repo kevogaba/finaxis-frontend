@@ -220,7 +220,8 @@ app/
 │   │                            # mapping-sets/: account mapping sets (list, record, create or copy,
 │   │                            # edit a draft)
 │   │                            # posting-rules/: posting rules (list, record with its versions, create a
-│   │                            # rule) and versions (record, create or copy, edit, submit)
+│   │                            # rule) and versions (record, create or copy, edit, submit,
+│   │                            # preview), and the dry run of an event on a date (dry-run/)
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
@@ -314,7 +315,8 @@ modules/
 │                                # revaluation (fx-revaluations/), the balance-watch thresholds
 │                                # (balance-watch/), account mapping sets (mapping-sets/: the 18
 │                                # account roles, contract, rules, actions) and posting rules
-│                                # (posting-rules/: version windows, leg shape, forms, actions)
+│                                # (posting-rules/: version windows, leg shape, forms, actions, and the
+│                                # preview's and dry run's simulation)
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution

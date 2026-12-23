@@ -189,6 +189,7 @@ describe('VersionActions', () => {
         actions={names}
         approvalEffect="It takes over from version 2."
         approvalWarnings={['Check the date.']}
+        previewHref="/preview"
         earliestLastDay="2026-09-07"
       />,
     );

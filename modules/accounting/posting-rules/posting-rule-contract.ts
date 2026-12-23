@@ -97,3 +97,56 @@ export const ruleVersionSchema = z
   .transform(({ legs, ...summary }) => ({ ...toSummary(summary), legs }));
 
 export type RuleVersion = z.output<typeof ruleVersionSchema>;
+
+/** What a posting would do, on a preview or a dry run. The platform names neither the leg nor the
+ * account's code, and reports the first defect only. */
+const simulationFields = {
+  legs: z.array(
+    z
+      .object({
+        account_id: uuidSchema,
+        side: z.string(),
+        amount: z.string(),
+        currency_code: z.string(),
+        narrative: z.string().nullable(),
+        subledger_reference: z.string().nullable(),
+        functional_per_unit_rate: z.string().nullable(),
+        functional_amount: z.string().nullable(),
+      })
+      .transform((leg) => ({
+        accountId: leg.account_id,
+        side: leg.side,
+        amount: leg.amount,
+        currencyCode: leg.currency_code,
+        narrative: leg.narrative,
+        reference: leg.subledger_reference,
+        rate: leg.functional_per_unit_rate,
+        /** Set only when a rate was given, so `null` on a leg in the organisation's own currency. */
+        functionalAmount: leg.functional_amount,
+      })),
+  ),
+  problem: z.object({ code: z.string() }).nullish(),
+};
+
+export const previewSchema = z
+  .object({
+    ...simulationFields,
+    functional_currency: z.string(),
+    selector_matches_facts_currency: z.boolean(),
+  })
+  .transform((preview) => ({
+    legs: preview.legs,
+    problemCode: preview.problem?.code ?? null,
+    functionalCurrency: preview.functional_currency,
+    ruleTakesCurrency: preview.selector_matches_facts_currency,
+  }));
+
+export const dryRunSchema = z
+  .object({ ...simulationFields, posting_rule_version_id: uuidSchema })
+  .transform((run) => ({
+    legs: run.legs,
+    problemCode: run.problem?.code ?? null,
+    versionId: run.posting_rule_version_id,
+  }));
+
+export type SimulatedLeg = z.output<typeof previewSchema>['legs'][number];

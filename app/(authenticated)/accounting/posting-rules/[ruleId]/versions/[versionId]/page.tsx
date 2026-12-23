@@ -168,6 +168,7 @@ export default async function RuleVersionPage({ params }: RuleVersionPageProps) 
             approvalWarnings={approvalWarnings}
             earliestLastDay={start > today ? start : today}
             copyHref={mayStartNext ? `${base}/versions/new?from=${version.id}` : undefined}
+            previewHref={`${base}/versions/${version.id}/preview`}
             contextOrganisationId={resolved?.context.organization.id}
           />
         }

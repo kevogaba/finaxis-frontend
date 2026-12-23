@@ -542,20 +542,22 @@ date. No product module uses the rules yet, and the engine's own journals never 
 
 ### 10.1 Routes
 
-| Route                                                                | Permission                      | Answer                             |
-| -------------------------------------------------------------------- | ------------------------------- | ---------------------------------- |
-| `GET R?cursor&size&event_code`                                       | `posting_rule.view`             | keyset page of rules, by code      |
-| `GET R/{id}`                                                         | `posting_rule.view`             | the rule                           |
-| `GET R/{id}/versions?cursor&size`                                    | `posting_rule.view`             | keyset page, newest first, no legs |
-| `POST R` `{code, name, description?, selector}`                      | `posting_rule.create`           | 201, `Location`                    |
-| `POST R/{id}/versions` `{effective_from, description?, legs}`        | `posting_rule.update`           | 201, `Location`                    |
-| `GET V/{id}`                                                         | `posting_rule.view`             | the version with its legs          |
-| `PATCH V/{id}` `{row_version, effective_from?, description?, legs?}` | `posting_rule.update`           | 200                                |
-| `POST V/{id}/submit` `{preview_facts, mapping_set_id?}`              | `posting_rule.submit`           | 200                                |
-| `POST V/{id}/approve` `{reason?}`                                    | `posting_rule.approve`          | 200                                |
-| `POST V/{id}/reject` `{reason}`                                      | `posting_rule.approve`          | 200, a draft again                 |
-| `POST V/{id}/cancel` `{reason}`                                      | either; not the author: approve | 200                                |
-| `POST V/{id}/retire` `{reason, effective_to}`                        | `posting_rule.approve`          | 200                                |
+| Route                                                                                        | Permission                      | Answer                             |
+| -------------------------------------------------------------------------------------------- | ------------------------------- | ---------------------------------- |
+| `GET R?cursor&size&event_code`                                                               | `posting_rule.view`             | keyset page of rules, by code      |
+| `GET R/{id}`                                                                                 | `posting_rule.view`             | the rule                           |
+| `GET R/{id}/versions?cursor&size`                                                            | `posting_rule.view`             | keyset page, newest first, no legs |
+| `POST R` `{code, name, description?, selector}`                                              | `posting_rule.create`           | 201, `Location`                    |
+| `POST R/{id}/versions` `{effective_from, description?, legs}`                                | `posting_rule.update`           | 201, `Location`                    |
+| `GET V/{id}`                                                                                 | `posting_rule.view`             | the version with its legs          |
+| `PATCH V/{id}` `{row_version, effective_from?, description?, legs?}`                         | `posting_rule.update`           | 200                                |
+| `POST V/{id}/preview` `{facts, mode?, mapping_set_id?}`                                      | `posting_rule.view`             | 200, writes nothing                |
+| `POST R/dry-run` `{event_code, product_class?, posting_date, facts, mode?, mapping_set_id?}` | `posting_rule.view`             | 200, writes nothing                |
+| `POST V/{id}/submit` `{preview_facts, mapping_set_id?}`                                      | `posting_rule.submit`           | 200                                |
+| `POST V/{id}/approve` `{reason?}`                                                            | `posting_rule.approve`          | 200                                |
+| `POST V/{id}/reject` `{reason}`                                                              | `posting_rule.approve`          | 200, a draft again                 |
+| `POST V/{id}/cancel` `{reason}`                                                              | either; not the author: approve | 200                                |
+| `POST V/{id}/retire` `{reason, effective_to}`                                                | `posting_rule.approve`          | 200                                |
 
 - Every check is tenant-wide, and each code is paired with `posting_rule.view`.
 - The keyset page is `{items, next_cursor, page_size}`, with `size` 25 by default and at most 100. A last page that is
@@ -625,3 +627,27 @@ All codes have the `accounting.` prefix except `forbidden`. The dates of an appr
 current version on or before the business date, or take days another rule has already answered for. The mapping-set check
 covers only approved sets that map **every** role; a version whose roles no set maps is approved without a word. Only
 `PATCH` takes a `row_version`.
+
+### 10.6 Preview and dry run
+
+A preview tries one version, in any status. A dry run gives an event and a date, and the platform picks the rule and the
+version as a posting would. Both take 1 to 50 facts (8.4) and answer 200 with:
+
+- `legs`: `{account_id, side, amount, currency_code, narrative, subledger_reference, functional_per_unit_rate,
+functional_amount, branch_id}`. The last amount is set only where a rate was given.
+- `problem`: `{code, detail}` or null, the **first** defect only. With `mode: STRICT` the defect is an error instead. A
+  preview defaults to `REPORT_PROBLEM` and a dry run to `STRICT`, so the pages always send `REPORT_PROBLEM`.
+- a preview adds `version`, `rule`, `functional_currency` and `selector_matches_facts_currency` (false when the rule is
+  for another currency than the facts); a dry run adds `posting_rule_version_id` and no name.
+
+| Act     | Order                                                                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| preview | permission, 404, shape (422), roles without a set (200, no legs, problem `mapping_set_required`), the set (404, 409, 422), facts fit (422), problem |
+| dry run | permission, the set exists (404), the rule (`posting_rule_not_found` 422, `posting_rule_ambiguous` 409), then as a preview from the shape on        |
+
+- A rule answers when its event is the same, its product class and currency are the given ones or unset, and an approved,
+  replaced or retired version covers the date. The rule with the most of the two set wins, and two as specific are
+  ambiguous. The currency is the facts' own when they share one, and the functional currency when they are mixed.
+- Neither checks the period, the business date or a branch, so a posting can still be refused for those.
+- A settling leg shows at the given rate. The posting uses the carried value and adds the realised gain or loss.
+- Both routes are idempotent: a repeated key replays the first answer, so each run sends a new one.

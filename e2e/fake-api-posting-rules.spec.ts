@@ -321,4 +321,145 @@ test.describe('fake API posting rules', () => {
       (await (await retire({ effective_to: '07-09-2026' })).json()) as VersionWire,
     ).toMatchObject({ status: 'RETIRED', effective_to: '07-09-2026' });
   });
+
+  test('a preview answers with the legs and the first problem, and changes nothing', async ({
+    request,
+  }) => {
+    const headers = await as(request, 'accounting-rules-reader');
+    const preview = (id: string, facts: unknown[], more: object = {}) =>
+      post(request, headers, `${VERSIONS}/${id}/preview`, { facts, ...more });
+    const kes = fact('KES_RECEIVED', '1295');
+    const usd = (rate: string | null) =>
+      fact('USD_SOLD', '10', { currency_code: 'USD', functional_per_unit_rate: rate });
+    const good = (await (await preview(FX_ACTIVE, [kes, usd('129.5')])).json()) as object;
+    expect(good).toMatchObject({
+      version: { version_number: 1 },
+      rule: { code: 'FX-SALE' },
+      functional_currency: 'KES',
+      selector_matches_facts_currency: true,
+      legs: [
+        { side: 'DEBIT', amount: '1295.00', functional_amount: null },
+        { side: 'CREDIT', amount: '10.00', currency_code: 'USD', functional_amount: '1295.00' },
+      ],
+      problem: null,
+    });
+    for (const [facts, code] of [
+      [[kes, usd('130')], 'unbalanced_posting'],
+      [[kes, usd(null)], 'exchange_rate_required'],
+    ] as const) {
+      const answer = await preview(FX_ACTIVE, [...facts]);
+      expect(answer.status()).toBe(200);
+      expect(((await answer.json()) as { problem: object }).problem).toMatchObject({
+        code: `accounting.${code}`,
+      });
+      await expectProblem(
+        await preview(FX_ACTIVE, [...facts], { mode: 'STRICT' }),
+        422,
+        `accounting.${code}`,
+      );
+    }
+    // The facts and the shape are refused outright in either mode.
+    await expectProblem(
+      await preview(FX_ACTIVE, [kes]),
+      422,
+      'accounting.posting_rule_fact_missing',
+    );
+    await expectProblem(
+      await preview(OTHER_DRAFT, [fact('PAID', '1')]),
+      422,
+      'accounting.posting_rule_legs_one_sided',
+    );
+    expect((await preview(FX_ACTIVE, [])).status()).toBe(400);
+  });
+
+  test('a preview of role legs needs an approved set that has every role', async ({ request }) => {
+    const headers = await as(request, 'accounting-rules-reader');
+    const preview = (more: object = {}) =>
+      post(request, headers, `${VERSIONS}/${DEPOSIT_PENDING}/preview`, {
+        facts: [fact('DEPOSIT', '50', { position_reference: 'SAV-1' })],
+        ...more,
+      });
+    expect(await (await preview()).json()).toMatchObject({
+      legs: [],
+      problem: { code: 'accounting.mapping_set_required' },
+    });
+    for (const [id, status, code] of [
+      [UNKNOWN, 404, 'mapping_set_not_found'],
+      [mappingSetSeedId(2), 409, 'mapping_set_not_approved'],
+      [mappingSetSeedId(1), 422, 'mapping_role_missing'],
+    ] as const) {
+      await expectProblem(await preview({ mapping_set_id: id }), status, `accounting.${code}`);
+    }
+
+    // A new version of the retired rule, whose roles the approved set has.
+    const maker = await as(request, 'accounting-rules-as-all-roles');
+    const role = (side: string, name: string) => ({
+      side,
+      account_role: name,
+      amount_source: 'FEE',
+    });
+    const created = (await (
+      await post(request, maker, `${RULES}/${WITHDRAWAL}/versions`, {
+        ...draft([role('DEBIT', 'CASH'), role('CREDIT', 'FEES')]),
+      })
+    ).json()) as VersionWire;
+    const mapped = await post(request, maker, `${VERSIONS}/${created.id}/preview`, {
+      facts: [fact('FEE', '50')],
+      mapping_set_id: mappingSetSeedId(1),
+    });
+    expect(await mapped.json()).toMatchObject({
+      legs: [
+        { account_id: glAccountIdForCode('1000-2.2'), side: 'DEBIT', amount: '50.00' },
+        { account_id: glAccountIdForCode('4000-2.2'), side: 'CREDIT', amount: '50.00' },
+      ],
+      problem: null,
+    });
+  });
+
+  test('a dry run picks the version in force on the date, and refuses when none is', async ({
+    request,
+  }) => {
+    const headers = await as(request, 'accounting-rules-reader');
+    const run = (event: string, date: string, facts: unknown[], more: object = {}) =>
+      post(request, headers, `${RULES}/dry-run`, {
+        event_code: event,
+        posting_date: date,
+        facts,
+        ...more,
+      });
+    const deposit = [fact('DEPOSIT', '50', { position_reference: 'SAV-1' })];
+    const chosen = async (response: Promise<APIResponse>) =>
+      ((await (await response).json()) as { posting_rule_version_id: string })
+        .posting_rule_version_id;
+    expect(await chosen(run('SAVINGS_DEPOSIT', '07-09-2026', deposit))).toBe(DEPOSIT_ACTIVE);
+    // A replaced version still answers for its own days.
+    expect(await chosen(run('SAVINGS_DEPOSIT', '30-06-2026', [fact('AMOUNT', '50')]))).toBe(
+      ruleVersionSeedId(1, 1),
+    );
+    for (const [event, date] of [
+      ['SAVINGS_DEPOSIT', '31-12-2025'],
+      ['SAVINGS_WITHDRAWAL', '01-09-2026'],
+      ['LOAN_REPAYMENT', '01-10-2026'],
+    ] as const) {
+      await expectProblem(
+        await run(event, date, deposit),
+        422,
+        'accounting.posting_rule_not_found',
+      );
+    }
+    // STRICT unless told otherwise, unlike the preview.
+    const bare = [fact('DEPOSIT', '50')];
+    await expectProblem(
+      await run('SAVINGS_DEPOSIT', '07-09-2026', bare),
+      422,
+      'accounting.control_account_reference_required',
+    );
+    const reported = await run('SAVINGS_DEPOSIT', '07-09-2026', bare, { mode: 'REPORT_PROBLEM' });
+    expect(reported.status()).toBe(200);
+    await expectProblem(
+      await run('NOTHING', '07-09-2026', bare, { mapping_set_id: UNKNOWN }),
+      404,
+      'accounting.mapping_set_not_found',
+    );
+  });
 });
