@@ -66,6 +66,8 @@ export interface AccountOption {
   code: string;
   name: string;
   currencyCode: string;
+  /** A line on a foreign monetary account may settle at its carrying value. */
+  isMonetary: boolean;
   /** `false` for an account a saved line names that the picker does not offer for new lines. */
   available: boolean;
 }
@@ -85,6 +87,7 @@ export function journalAccountOptions(
     code: account.code,
     name: account.name,
     currencyCode: account.currencyCode,
+    isMonetary: account.isMonetary,
     available,
   });
   // Codes are unique and the chart pages in code order, so a plain comparison matches the backend.

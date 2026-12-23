@@ -13,6 +13,7 @@ import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS, IDS } from '../scenarios.mts';
 import { journalEntrySeedId, recordManualPosting, seedLedgerIfAbsent } from '../ledger.mts';
 import type {
+  FakeGlAccount,
   FakeManualJournal,
   FakeManualJournalLine,
   FakeManualJournalRevision,
@@ -48,7 +49,7 @@ import { chartOf, glAccountIdForCode } from './gl-accounts.mts';
  * Every journal carries a fake-only `createdBy`; a submitted one also `submittedBy`, never on the wire.
  *
  * Not modelled (the fake's limits): the FX tolerance and reference-rate checks, the FX rounding line,
- * control-account references, and the close-readiness link to pending journals (slice 3's fake close
+ * control-account references, a settlement's restatement at its carried value on approval, and the close-readiness link to pending journals (slice 3's fake close
  * stays as it is).
  */
 
@@ -91,6 +92,7 @@ const LINE_KEYS: readonly string[] = [
   'narrative',
   'functional_per_unit_rate',
   'functional_amount',
+  'settles_at_carrying',
 ];
 
 const SEED_TIME = '2026-12-01T08:00:00Z';
@@ -485,6 +487,7 @@ const lineWire = (line: FakeManualJournalLine, index: number) => ({
   narrative: line.narrative,
   functional_per_unit_rate: line.functionalPerUnitRate,
   functional_amount: line.functionalAmount,
+  settles_at_carrying: line.settlesAtCarrying ?? false,
 });
 
 /** `ManualJournalSummaryResponse`: a list item, with no lines. */
@@ -719,7 +722,27 @@ interface LineInput {
   narrative: string | null;
   rate: string | null;
   functional: string | null;
+  settles: boolean;
 }
+
+const settlementNotReducing = () =>
+  problem(
+    422,
+    'accounting.settlement_not_reducing',
+    'A settlement line names a foreign monetary account.',
+  );
+const settlementNotCombined = () =>
+  problem(
+    422,
+    'accounting.settlement_lines_not_combined',
+    'An account takes one settlement line in a journal.',
+  );
+const realisedAccountMissing = () =>
+  problem(
+    422,
+    'accounting.fx_realised_account_missing',
+    'A settlement needs an account designated FX_REALISED.',
+  );
 
 function patternOf(value: unknown, pattern: RegExp, field: string): string | null {
   if (value === undefined || value === null) return null;
@@ -728,6 +751,34 @@ function patternOf(value: unknown, pattern: RegExp, field: string): string | nul
     throw validationFailed([{ field, code: 'Pattern', message: 'does not match the pattern' }]);
   }
   return value;
+}
+
+function settlesOf(value: unknown): boolean {
+  if (value === undefined) return false;
+  if (typeof value !== 'boolean') throw invalidJson();
+  return value;
+}
+
+/** `ManualJournalLineConversion`'s settlement rules, asked before the lines' currencies. */
+function requireSettlements(access: AccessContext, inputs: readonly LineInput[]): void {
+  const flagged = inputs.filter((input) => input.settles);
+  if (flagged.length === 0) return;
+  const chart = chartOf(access.state);
+  for (const input of flagged) {
+    const account = chart.find((candidate) => candidate.id === input.accountId);
+    if (
+      account?.isMonetary !== true ||
+      account.currencyCode === access.organisation.baseCurrencyCode
+    ) {
+      throw settlementNotReducing();
+    }
+  }
+  if (new Set(flagged.map((input) => input.accountId)).size < flagged.length) {
+    throw settlementNotCombined();
+  }
+  if (!chart.some((a) => a.designation === 'FX_REALISED' && a.status === 'ACTIVE')) {
+    throw realisedAccountMissing();
+  }
 }
 
 function lineInputOf(row: unknown, index: number): LineInput {
@@ -761,14 +812,12 @@ function lineInputOf(row: unknown, index: number): LineInput {
     narrative,
     rate: patternOf(body.functional_per_unit_rate, RATE_PATTERN, at('functional_per_unit_rate')),
     functional: patternOf(body.functional_amount, FUNCTIONAL_PATTERN, at('functional_amount')),
+    settles: settlesOf(body.settles_at_carrying),
   };
 }
 
-/**
- * One line against the chart and the functional currency (`ManualJournalService`, `LegConversionPolicy`).
- * `final` (a submission or an approval) refuses a foreign line that has no conversion yet.
- */
-function lineOf(access: AccessContext, input: LineInput, final: boolean): FakeManualJournalLine {
+/** The line's account, open to manual posting (`requireManualPostable`). */
+function requirePostable(access: AccessContext, input: LineInput): FakeGlAccount {
   const account = chartOf(access.state).find((candidate) => candidate.id === input.accountId);
   if (
     account?.status !== 'ACTIVE' ||
@@ -778,6 +827,15 @@ function lineOf(access: AccessContext, input: LineInput, final: boolean): FakeMa
   ) {
     throw notPostable();
   }
+  return account;
+}
+
+/**
+ * One line against the chart and the functional currency (`ManualJournalService`, `LegConversionPolicy`).
+ * `final` (a submission or an approval) refuses a foreign line that has no conversion yet.
+ */
+function lineOf(access: AccessContext, input: LineInput, final: boolean): FakeManualJournalLine {
+  const account = requirePostable(access, input);
   if (input.currencyCode !== account.currencyCode) throw currencyMismatch();
   const amount = decOf(input.amount);
   if (amount.units <= ZERO) throw notPositive();
@@ -790,6 +848,7 @@ function lineOf(access: AccessContext, input: LineInput, final: boolean): FakeMa
     amount: atStorageScale(input.amount),
     currencyCode: input.currencyCode,
     narrative: input.narrative,
+    settlesAtCarrying: input.settles,
   };
   if (input.currencyCode === functional) {
     if (input.rate !== null && compareDec(decOf(input.rate), ONE) !== 0) throw rateInvalid();
@@ -829,6 +888,8 @@ function linesOf(
 ): FakeManualJournalLine[] {
   if (rows.length < MIN_LINES || rows.length > MAX_LINES) throw linesInvalid();
   const inputs = rows.map((row, index) => lineInputOf(row, index));
+  for (const input of inputs) requirePostable(access, input);
+  requireSettlements(access, inputs);
   return inputs.map((input) => lineOf(access, input, final));
 }
 

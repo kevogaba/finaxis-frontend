@@ -209,6 +209,30 @@ describe('journal actions', () => {
       ]);
     });
 
+    it('sends settles_at_carrying only on the flagged line', async () => {
+      const lines = LINES.map((entry, index) => ({ ...entry, settlesAtCarrying: index === 0 }));
+      await actions
+        .createManualJournalAction(null, form(withLines(HEADER, lines)))
+        .catch(() => undefined);
+      expect(apiPost).toHaveBeenCalledWith(
+        COLLECTION,
+        expect.objectContaining({
+          lines: [{ ...WIRE_LINES[0], settles_at_carrying: true }, WIRE_LINES[1]],
+        }),
+        KEY,
+      );
+    });
+
+    it.each([
+      ['settlement_not_reducing', /must be on a foreign-currency monetary account/],
+      ['settlement_lines_not_combined', /Only one line per account/],
+      ['fx_realised_account_missing', /Realised FX gain or loss designation/],
+    ])('a 422 accounting.%s becomes a lines error', async (code, sentence) => {
+      apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
+      const result = failed(await actions.createManualJournalAction(null, form(withLines(HEADER))));
+      expect(result.fieldErrors.lines).toMatch(sentence);
+    });
+
     it('a 422 accounting.unbalanced_posting becomes a lines error', async () => {
       apiPost.mockRejectedValueOnce(new ApiFailure('accounting.unbalanced_posting'));
       const result = failed(

@@ -111,6 +111,8 @@ const SEED_CONTROLS: Readonly<Record<string, string>> = {
   '2000-1.1': 'SAVINGS_DEPOSITS',
   '2000-2.1': 'ACCRUED_INTEREST_PAYABLE',
 };
+/** Holds realised FX, so a manual journal can settle a line at its carrying value. */
+const SEED_FX_REALISED = '4000-2.1';
 const SEED_STATUSES: Readonly<Record<string, string>> = {
   '4000-1.1': 'PENDING_APPROVAL',
   '5000-2.2': 'DRAFT',
@@ -185,12 +187,12 @@ function seedChart(): FakeGlAccount[] {
       parentAccountId: row.parent === null ? null : (idOf.get(row.parent) ?? null),
       description: null,
       isContraAccount: false,
-      manualPostingAllowed: row.usage === 'POSTABLE',
+      manualPostingAllowed: row.usage === 'POSTABLE' && row.code !== SEED_FX_REALISED,
       isControlAccount: kind !== null,
       controlSubledgerKind: kind,
       // `1000-3.2` is a USD asset (manual journals, slice 4); every other seeded account is KES.
       currencyCode: row.code === '1000-3.2' ? 'USD' : 'KES',
-      designation: null,
+      designation: row.code === SEED_FX_REALISED ? 'FX_REALISED' : null,
       isMonetary: monetaryByDefault(row.accountClass),
       statusReason: status === 'INACTIVE' ? 'Dormant since the 2025 review' : null,
       rowVersion: approved ? 2 : 1,

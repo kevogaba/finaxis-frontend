@@ -104,6 +104,11 @@ describe('JournalLinesTable', () => {
     expect(within(table).getByText('Not converted')).toBeInTheDocument();
   });
 
+  it('says which line settles at the carrying value', () => {
+    const table = renderTable([line({ settlesAtCarrying: true }), line({ lineNumber: 2 })]);
+    expect(within(table).getAllByText('Settles at the carrying value')).toHaveLength(1);
+  });
+
   it('shows the given note under the table', () => {
     renderWithProviders(
       <JournalLinesTable

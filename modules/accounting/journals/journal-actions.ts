@@ -99,6 +99,18 @@ const LINE_CAUSES: Failures = {
   ),
   amount_too_large: onField('lines', 'An amount is too large: at most 17 digits before the point.'),
   currency_invalid: onField('lines', "A line's currency isn't supported."),
+  settlement_not_reducing: onField(
+    'lines',
+    'A line that settles at the carrying value must be on a foreign-currency monetary account, and reduce its balance by no more than what is there.',
+  ),
+  settlement_lines_not_combined: onField(
+    'lines',
+    'Only one line per account can settle at the carrying value. Combine them into one.',
+  ),
+  fx_realised_account_missing: onField(
+    'lines',
+    'Settling at the carrying value needs an account with the Realised FX gain or loss designation. Set one up in the chart of accounts first.',
+  ),
 };
 
 const CREATE_FAILURES: Failures = {
@@ -191,6 +203,10 @@ const APPROVE_LINE_CAUSES: Failures = {
   exchange_rate_reference_missing: onField(
     'lines',
     "There's no approved reference rate to check a line's rate against yet.",
+  ),
+  settlement_carrying_value_zero: onField(
+    'lines',
+    "A line can't settle at the carrying value, because the balance it settles is carried at zero. Clear that option on the line.",
   ),
 };
 
@@ -340,6 +356,7 @@ function lineBody(line: JournalLine): Record<string, unknown> {
     ...(narrative === undefined ? {} : { narrative }),
     ...(rate === undefined ? {} : { functional_per_unit_rate: rate }),
     ...(functionalAmount === undefined ? {} : { functional_amount: functionalAmount }),
+    ...(line.settlesAtCarrying ? { settles_at_carrying: true } : {}),
   };
 }
 

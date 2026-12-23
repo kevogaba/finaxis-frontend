@@ -68,6 +68,7 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
         narrative: null,
         functionalPerUnitRate: null,
         functionalAmount: null,
+        settlesAtCarrying: false,
       },
       {
         lineNumber: 2,
@@ -78,6 +79,7 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
         narrative: null,
         functionalPerUnitRate: null,
         functionalAmount: null,
+        settlesAtCarrying: false,
       },
     ],
     ...overrides,

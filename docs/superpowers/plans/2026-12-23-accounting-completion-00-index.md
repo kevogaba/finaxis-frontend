@@ -20,17 +20,17 @@ Vitest, Playwright and axe.
 
 ## Slices
 
-| #   | Slice                                                | Routes | Depends on | Plan                                                   | Status            |
-| --- | ---------------------------------------------------- | -----: | ---------- | ------------------------------------------------------ | ----------------- |
-| 1   | Catch-up of shipped screens                          |      0 | none       | [1a](2026-12-23-accounting-completion-01a-catch-up.md) | 1a built, 1b next |
-| 2   | Year-end close                                       |      1 | 1          | not written                                            | Not started       |
-| 3   | Opening balances                                     |     13 | 1          | not written                                            | Not started       |
-| 4   | Exchange rates and tolerances                        |     13 | 1          | not written                                            | Not started       |
-| 5   | FX revaluation and settlement lines                  |      4 | 1, 4       | not written                                            | Not started       |
-| 6   | Trial balance export, account balance, balance watch |      8 | 1          | not written                                            | Not started       |
-| 7   | Account mapping sets, then posting rules             |     24 | 1          | not written                                            | Not started       |
-| 8   | Account classification to reporting lines            |      5 | 1          | not written                                            | Not started       |
-| 9   | Final catch-up to the platform's latest commit       |      – | 1 to 8     | not written                                            | Not started       |
+| #   | Slice                                                | Routes | Depends on | Plan                                                                                                                   | Status      |
+| --- | ---------------------------------------------------- | -----: | ---------- | ---------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | Catch-up of shipped screens                          |      0 | none       | [1a](2026-12-23-accounting-completion-01a-catch-up.md), [1b](2026-12-23-accounting-completion-01b-settlement-lines.md) | Built       |
+| 2   | Year-end close                                       |      1 | 1          | not written                                                                                                            | Not started |
+| 3   | Opening balances                                     |     13 | 1          | not written                                                                                                            | Not started |
+| 4   | Exchange rates and tolerances                        |     13 | 1          | not written                                                                                                            | Not started |
+| 5   | FX revaluation and settlement lines                  |      4 | 1, 4       | not written                                                                                                            | Not started |
+| 6   | Trial balance export, account balance, balance watch |      8 | 1          | not written                                                                                                            | Not started |
+| 7   | Account mapping sets, then posting rules             |     24 | 1          | not written                                                                                                            | Not started |
+| 8   | Account classification to reporting lines            |      5 | 1          | not written                                                                                                            | Not started |
+| 9   | Final catch-up to the platform's latest commit       |      – | 1 to 8     | not written                                                                                                            | Not started |
 
 Each slice's plan is written just before the slice starts, after its contract capture, so no plan
 guesses a field. Slices 3, 4 and 7 may split into several plans and pull requests.

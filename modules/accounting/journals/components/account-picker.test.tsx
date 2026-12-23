@@ -12,9 +12,30 @@ const SALES = '0c000000-0000-4000-8000-000000000002';
 const CONTROL = '0c000000-0000-4000-8000-000000000003';
 
 const OPTIONS: AccountOption[] = [
-  { id: CASH, code: '1000', name: 'Cash on hand', currencyCode: 'KES', available: true },
-  { id: SALES, code: '4000', name: 'Sales revenue', currencyCode: 'KES', available: true },
-  { id: CONTROL, code: '5000', name: 'Receivables', currencyCode: 'KES', available: false },
+  {
+    id: CASH,
+    code: '1000',
+    name: 'Cash on hand',
+    currencyCode: 'KES',
+    isMonetary: true,
+    available: true,
+  },
+  {
+    id: SALES,
+    code: '4000',
+    name: 'Sales revenue',
+    currencyCode: 'KES',
+    isMonetary: true,
+    available: true,
+  },
+  {
+    id: CONTROL,
+    code: '5000',
+    name: 'Receivables',
+    currencyCode: 'KES',
+    isMonetary: true,
+    available: false,
+  },
 ];
 
 function Harness({

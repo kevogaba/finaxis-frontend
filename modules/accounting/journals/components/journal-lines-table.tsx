@@ -31,6 +31,8 @@ export type JournalTableLine = Pick<
 > & {
   functionalAmount?: string | null;
   subledgerReference?: string | null;
+  /** A manual line's flag; a posted line has none. */
+  settlesAtCarrying?: boolean;
 };
 
 export interface JournalLineAccount {
@@ -99,6 +101,11 @@ export function JournalLinesTable({
                     {line.subledgerReference && (
                       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                         Sub-ledger reference: {line.subledgerReference}
+                      </Typography>
+                    )}
+                    {line.settlesAtCarrying && (
+                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                        Settles at the carrying value
                       </Typography>
                     )}
                   </TableCell>

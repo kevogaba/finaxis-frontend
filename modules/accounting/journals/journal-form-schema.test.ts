@@ -188,6 +188,7 @@ describe('formValuesFromJournal', () => {
         narrative: 'USD leg',
         functionalPerUnitRate: '129.5',
         functionalAmount: '129.50',
+        settlesAtCarrying: true,
       },
     ],
   } as unknown as Pick<
@@ -224,6 +225,7 @@ describe('formValuesFromJournal', () => {
       rate: '129.5',
       functionalAmount: '129.50',
       narrative: 'USD leg',
+      settlesAtCarrying: true,
     });
   });
 });
