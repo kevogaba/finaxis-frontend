@@ -7,6 +7,7 @@ import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import AssessmentOutlined from '@mui/icons-material/AssessmentOutlined';
+import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import SwapVertOutlined from '@mui/icons-material/SwapVertOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
@@ -45,6 +46,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Account mapping',
     icon: AltRouteOutlined,
     requiresAny: ['account_mapping.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/posting-rules',
+    label: 'Posting rules',
+    icon: RuleOutlined,
+    requiresAny: ['posting_rule.view'],
     tenantWide: true,
   },
   {

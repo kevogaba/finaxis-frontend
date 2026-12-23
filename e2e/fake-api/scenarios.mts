@@ -3967,6 +3967,20 @@ function branchReaderOf(code: string): () => RunState {
   };
 }
 
+/** Completion slice 7: a member who also reads, prepares or approves posting rules, with the reads
+ * their pages use for the business date, the organisation's currency and the mapping sets. */
+function ruleActingAs(member: AccountingMemberKey, codes: readonly string[]): () => RunState {
+  return () =>
+    withBaselineGrants(accountingActingAs(member)(), [
+      'posting_rule.view',
+      'account_mapping.view',
+      'business_date.view',
+      'settings.view',
+      ...codes,
+    ]);
+}
+const RULE_MAKER_CODES = ['posting_rule.create', 'posting_rule.update', 'posting_rule.submit'];
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4660,6 +4674,16 @@ const BUILDERS = {
   // Reads the sets and not the chart: the accounts show as short ids.
   'accounting-mapping-reader': mappingActingAs('noAccounting', []),
   'accounting-mapping-branch-reader': branchReaderOf('account_mapping.view'),
+  // Completion slice 7: posting rules.
+  'accounting-rules-as-accountant': ruleActingAs('accountant', RULE_MAKER_CODES),
+  'accounting-rules-as-approver': ruleActingAs('approver', ['posting_rule.approve']),
+  'accounting-rules-as-all-roles': ruleActingAs('allRoles', [
+    ...RULE_MAKER_CODES,
+    'posting_rule.approve',
+  ]),
+  'accounting-rules-reader': () =>
+    withBaselineGrants(accountingActingAs('noAccounting')(), ['posting_rule.view']),
+  'accounting-rules-branch-reader': branchReaderOf('posting_rule.view'),
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */

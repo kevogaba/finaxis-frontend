@@ -34,6 +34,17 @@ const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
     label: 'Approve and retire account mapping sets',
     codes: ['account_mapping.approve'],
   },
+  { id: 'rule.view', label: 'View posting rules', codes: ['posting_rule.view'] },
+  {
+    id: 'rule.prepare',
+    label: 'Prepare posting rules',
+    codes: ['posting_rule.create', 'posting_rule.update', 'posting_rule.submit'],
+  },
+  {
+    id: 'rule.approve',
+    label: 'Approve and retire posting rules',
+    codes: ['posting_rule.approve'],
+  },
   {
     id: 'fiscal.run',
     label: 'Run the fiscal calendar',

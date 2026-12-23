@@ -314,3 +314,10 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   between an approver opening it and approving it. The frontend reads it again just before approving, which
   narrows the gap but doesn't close it. Ask: an optional `row_version` on submit, approve, return, cancel and
   retire.
+- **AG-55: a posting rule version names nobody, and no route lists the pending ones.** A version has no author,
+  submitter, approver or timestamp, so the pages can't say who must act and show an action its author may not take. The
+  rule list has no version status and there is no list across rules, so an approver has no queue. Event codes, product
+  classes and amount codes are free text with no catalogue: a misspelt one is approved and never matches, and a rule can't
+  be corrected or archived. Submit, approve, reject, cancel and retire take no `row_version` (as AG-54). Ask: the people
+  and times on a version, a list of versions by status, a catalogue from the product modules, an archive act, and an
+  optional `row_version`.

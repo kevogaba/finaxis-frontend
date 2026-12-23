@@ -20,17 +20,17 @@ Vitest, Playwright and axe.
 
 ## Slices
 
-| #   | Slice                                                | Routes | Depends on | Plan                                                                                                                     | Status      |
-| --- | ---------------------------------------------------- | -----: | ---------- | ------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| 1   | Catch-up of shipped screens                          |      0 | none       | [1a](2026-12-23-accounting-completion-01a-catch-up.md), [1b](2026-12-23-accounting-completion-01b-settlement-lines.md)   | Built       |
-| 2   | Year-end close                                       |      1 | 1          | [2](2026-12-23-accounting-completion-02-year-end-close.md)                                                               | Built       |
-| 3   | Opening balances                                     |     13 | 1          | [3a](2026-12-23-accounting-completion-03a-opening-balances.md), [3b](2026-12-23-accounting-completion-03b-csv-import.md) | Built       |
-| 4   | Exchange rates and tolerances                        |     13 | 1          | [4a](2026-12-23-accounting-completion-04a-exchange-rates.md), 4b not written                                             | Built       |
-| 5   | FX revaluation                                       |      4 | 1, 4       | [5](2026-12-23-accounting-completion-05-fx-revaluation.md)                                                               | Built       |
-| 6   | Trial balance export, account balance, balance watch |      8 | 1          | [6](2026-12-23-accounting-completion-06-export-and-balance-watch.md)                                                     | Built       |
-| 7   | Account mapping sets, then posting rules             |     24 | 1          | [7a](2026-12-23-accounting-completion-07a-mapping-sets.md)                                                               | 7a built    |
-| 8   | Account classification to reporting lines            |      5 | 1          | not written                                                                                                              | Not started |
-| 9   | Final catch-up to the platform's latest commit       |      – | 1 to 8     | not written                                                                                                              | Not started |
+| #   | Slice                                                | Routes | Depends on | Plan                                                                                                                     | Status       |
+| --- | ---------------------------------------------------- | -----: | ---------- | ------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| 1   | Catch-up of shipped screens                          |      0 | none       | [1a](2026-12-23-accounting-completion-01a-catch-up.md), [1b](2026-12-23-accounting-completion-01b-settlement-lines.md)   | Built        |
+| 2   | Year-end close                                       |      1 | 1          | [2](2026-12-23-accounting-completion-02-year-end-close.md)                                                               | Built        |
+| 3   | Opening balances                                     |     13 | 1          | [3a](2026-12-23-accounting-completion-03a-opening-balances.md), [3b](2026-12-23-accounting-completion-03b-csv-import.md) | Built        |
+| 4   | Exchange rates and tolerances                        |     13 | 1          | [4a](2026-12-23-accounting-completion-04a-exchange-rates.md), 4b not written                                             | Built        |
+| 5   | FX revaluation                                       |      4 | 1, 4       | [5](2026-12-23-accounting-completion-05-fx-revaluation.md)                                                               | Built        |
+| 6   | Trial balance export, account balance, balance watch |      8 | 1          | [6](2026-12-23-accounting-completion-06-export-and-balance-watch.md)                                                     | Built        |
+| 7   | Account mapping sets, then posting rules             |     24 | 1          | [7a](2026-12-23-accounting-completion-07a-mapping-sets.md), [7b](2026-12-23-accounting-completion-07b-posting-rules.md)  | 7a, 7b built |
+| 8   | Account classification to reporting lines            |      5 | 1          | not written                                                                                                              | Not started  |
+| 9   | Final catch-up to the platform's latest commit       |      – | 1 to 8     | not written                                                                                                              | Not started  |
 
 Each slice's plan is written just before the slice starts, after its contract capture, so no plan
 guesses a field. Slices 3, 4 and 7 may split into several plans and pull requests.

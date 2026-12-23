@@ -296,3 +296,25 @@ const MAPPING_SET_TONES: Readonly<Record<string, StatusTone>> = {
 export function mappingSetTone(status: string): StatusTone {
   return MAPPING_SET_TONES[status] ?? 'default';
 }
+
+/** `PostingRuleVersionStatus`. The platform's `ACTIVE` only says that the version is approved: its
+ * dates say whether it is in force, so the label doesn't claim it. */
+export const RULE_VERSION_STATUSES: ReferenceTable = [
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'PENDING_APPROVAL', label: 'Pending approval' },
+  { value: 'ACTIVE', label: 'Approved' },
+  { value: 'SUPERSEDED', label: 'Replaced' },
+  { value: 'RETIRED', label: 'Retired' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+
+const RULE_VERSION_TONES: Readonly<Record<string, StatusTone>> = {
+  DRAFT: 'info',
+  PENDING_APPROVAL: 'warning',
+  ACTIVE: 'success',
+};
+
+/** The chip tone of a posting-rule version status; the ended ones and unknown are neutral. */
+export function ruleVersionTone(status: string): StatusTone {
+  return RULE_VERSION_TONES[status] ?? 'default';
+}

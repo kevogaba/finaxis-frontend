@@ -37,6 +37,9 @@ export type ToolbarField =
       error?: string;
       /** The field's own length cap (default 100). */
       maxLength?: number;
+      /** Params to delete in the same navigation when the search is committed (e.g. a keyset list's
+       * cursor, which belongs to the old search). */
+      clears?: readonly string[];
     }
   | {
       kind: 'datetime';
@@ -339,7 +342,7 @@ export function ListToolbar({
               field={field}
               current={searchParams.get(field.name) ?? ''}
               onCommit={(value) => {
-                setParam(field.name, value);
+                setParam(field.name, value, field.clears);
               }}
             />
           );
