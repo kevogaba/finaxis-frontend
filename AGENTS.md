@@ -182,7 +182,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (`modules/platform-administration/regulatory/pack-service.ts`'s `listCountryPacks`: one country's
   packs, one page of 100, read with or without the ACTIVE filter) are a fourteenth, named exception: a
   picker's option set and one record's pack name, not a data-listing directory — no licence for an
-  unbounded list (plan `docs/superpowers/plans/2026-12-22-regulatory-01-onboarding.md`). The wizard's
+  unbounded list (plan `docs/superpowers/plans/2026-12-22-regulatory-01-onboarding.md`), and so is the
+  binding request form's pack picker (`app/(authenticated)/platform-admin/tenants/[tenantId]/regulatory-pack/request`,
+  the same read, one page of 100; plan `docs/superpowers/plans/2026-12-22-regulatory-06-pack-bindings.md`),
+  and so are the binding history's pack names (`.../(record)/regulatory-pack`: the country's packs, one
+  page of 100 without the ACTIVE filter, a name lookup that falls back to the code) and the pending-request
+  check (one row of the list, `status=PENDING_APPROVAL`). The wizard's
   read is the one read done through a Server Action (`listPacksForCountry` in
   `modules/platform-administration/regulatory/pack-actions.ts`), which answers a failure rather than
   redirecting, so a failed or forbidden read never blocks saving a draft.

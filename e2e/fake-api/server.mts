@@ -16,6 +16,7 @@ import { invitationRoutes } from './routes/invitations.mts';
 import { membershipRoutes } from './routes/memberships.mts';
 import { platformRecordRoutes } from './routes/platform-records.mts';
 import { regulatoryPackRoutes } from './routes/regulatory-packs.mts';
+import { regulatoryBindingRoutes } from './routes/regulatory-bindings.mts';
 import { regulatoryProfileRoutes } from './routes/regulatory-profile.mts';
 import { platformTenantRoutes } from './routes/platform-tenants.mts';
 import { roleRoutes } from './routes/roles.mts';
@@ -28,6 +29,7 @@ const routes: Route[] = [
   ...authRoutes,
   ...platformTenantRoutes,
   ...regulatoryPackRoutes,
+  ...regulatoryBindingRoutes,
   ...authorityLimitRoutes,
   ...businessCalendarRoutes,
   ...configurationChangeRoutes,

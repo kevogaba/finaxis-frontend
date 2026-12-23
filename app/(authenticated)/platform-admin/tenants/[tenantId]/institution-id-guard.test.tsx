@@ -28,6 +28,8 @@ const { default: RecordLayout } = await import('./(record)/layout');
 const { default: OverviewPage } = await import('./(record)/page');
 const { default: ProvisioningPage } = await import('./(record)/provisioning/page');
 const { default: AmendPage } = await import('./amend/page');
+const { default: RegulatoryPackPage } = await import('./(record)/regulatory-pack/page');
+const { default: RequestRegulatoryPackPage } = await import('./regulatory-pack/request/page');
 
 const routes = {
   'the record layout': (tenantId: string) =>
@@ -36,6 +38,13 @@ const routes = {
   'the Provisioning tab': (tenantId: string) =>
     ProvisioningPage({ params: Promise.resolve({ tenantId }) }),
   'the amend page': (tenantId: string) => AmendPage({ params: Promise.resolve({ tenantId }) }),
+  'the Regulatory pack tab': (tenantId: string) =>
+    RegulatoryPackPage({
+      params: Promise.resolve({ tenantId }),
+      searchParams: Promise.resolve({}),
+    }),
+  'the regulatory pack request page': (tenantId: string) =>
+    RequestRegulatoryPackPage({ params: Promise.resolve({ tenantId }) }),
 };
 
 describe.each(Object.entries(routes))('%s', (_name, render) => {

@@ -1,4 +1,5 @@
 import { ProblemError } from './http.mts';
+import type { FakeRegulatoryBinding } from './routes/regulatory-bindings.mts';
 import { seedScenario, SCENARIOS } from './scenarios.mts';
 
 export interface FakeOrganisation {
@@ -488,6 +489,8 @@ export interface RunState {
   glAccounts?: FakeGlAccount[];
   /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
   authorityLimits?: FakeAuthorityLimit[];
+  /** The tenant's regulatory bindings (#513, V65), seeded on first use (routes/regulatory-bindings.mts). */
+  regulatoryBindings?: FakeRegulatoryBinding[];
   /** The tenant and branch closures (#507, V62), newest proposal last; listed by date. */
   businessCalendarClosures?: FakeBusinessCalendarClosure[];
   /** The platform's market public holidays (#507, V62), read by the tenant's market. */

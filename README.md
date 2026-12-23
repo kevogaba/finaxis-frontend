@@ -656,6 +656,17 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   is a role or a person; a person's limit replaces its roles' limits, and no limit in force means
   the act proceeds. The proposer never decides its own limit, and the record says why a decision is
   blocked.
+- Regulatory pack bindings (the institution record's Regulatory pack tab,
+  `app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/regulatory-pack`, and
+  `modules/platform-administration/regulatory/`) list an institution's pack history, newest request
+  first (`GET /api/v1/platform/tenants/{tenant_id}/regulatory-bindings`, platform #513, ADR 0060 W3).
+  A holder of `regulatory_binding.request` requests a pack for an ACTIVE or SUSPENDED institution (a
+  change takes a start date; an initial pack takes none); a holder of `regulatory_binding.approve`
+  approves or rejects a pending request, and the requester never decides its own. Both need
+  `regulatory_pack.view`. The platform has no withdraw: a mistaken request is rejected. A pending
+  request blocks another (the button says so), and an institution that is not operating shows its
+  pending request with both decisions disabled, since its own approval decides it. Statuses read
+  "Approved" and "Replaced", with the period, as a change may be future-dated.
 - Configuration changes (`/admin/configuration-changes`, `modules/administration/configuration-changes/`)
   lists who changed which configuration value, when, and from what to what, newest first
   (`GET /api/v1/tenant/configuration-changes`, platform #504, `config_change.view`, tenant-wide).

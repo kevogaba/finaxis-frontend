@@ -95,6 +95,10 @@ export default async function TenantRecordLayout({ children, params }: TenantRec
           // Each tab reads its own list, which needs its view code (contract §E.2).
           ...(can(holder, 'branch.view') ? [{ href: `${base}/branches`, label: 'Branches' }] : []),
           ...(can(holder, 'user.view') ? [{ href: `${base}/users`, label: 'Users' }] : []),
+          // The institution's regulatory pack history (#513): the platform's pack view, not the tenant's.
+          ...(can(holder, 'regulatory_pack.view')
+            ? [{ href: `${base}/regulatory-pack`, label: 'Regulatory pack' }]
+            : []),
           // BG-06: the institution's own log, read through the platform route.
           ...(can(holder, 'audit.view') ? [{ href: `${base}/audit`, label: 'Audit' }] : []),
           ...(canManagePlatformSettings(holder)
