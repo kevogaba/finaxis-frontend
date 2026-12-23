@@ -3,11 +3,14 @@
 import { refresh } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { permissionHolder } from '@/auth/permissions';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { AUTHORITY_LIMIT_EXCEEDED_MESSAGE } from '@/lib/api/problem';
 import { apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { toWireDate } from '@/lib/accounting/wire-date';
+import { canReadRates } from '../exchange-rates/rate-rules';
 import { manualJournalSummarySchema } from './journal-contract';
 import { journalFormSchemaFor, journalFromForm } from './journal-form-schema';
 import { REASON_REQUIRED, type JournalAction } from './journal-rules';
@@ -195,14 +198,6 @@ const APPROVE_LINE_CAUSES: Failures = {
   exchange_rate_required: onField(
     'lines',
     'Every foreign-currency line needs its exchange rate before the journal can be submitted. Edit the draft to add them.',
-  ),
-  exchange_rate_outside_tolerance: onField(
-    'lines',
-    "A line's exchange rate is outside your organisation's tolerance for that currency. Edit the rate.",
-  ),
-  exchange_rate_reference_missing: onField(
-    'lines',
-    "There's no approved reference rate to check a line's rate against yet.",
   ),
   settlement_carrying_value_zero: onField(
     'lines',
@@ -448,6 +443,35 @@ const transitionInput = (action: JournalTransition) =>
   });
 
 /**
+ * The two reference-rate refusals of a submit or an approve (ADR 0054). Someone who can see the
+ * exchange rates is told to fix it there; anyone else is told whom to ask. The platform doesn't say
+ * which line, currency or reference it judged, so neither does the message.
+ */
+async function rateCheckFailure(code: string, action: JournalTransition): Promise<string | null> {
+  const outside = code.endsWith('exchange_rate_outside_tolerance');
+  if (!outside && !code.endsWith('exchange_rate_reference_missing')) return null;
+  const selected = await getCurrentContextProfile();
+  const seesRates =
+    selected.kind === 'resolved' && canReadRates(permissionHolder(selected.profile));
+  if (!outside) {
+    return `There is no approved daily rate recent enough to check a line's exchange rate against. ${
+      seesRates
+        ? 'Get one approved under Exchange rates, then try again.'
+        : 'Ask someone who manages exchange rates to add one, then try again.'
+    }`;
+  }
+  const correct =
+    action === 'approve'
+      ? 'Reject the journal so its maker can correct the rate.'
+      : 'Edit the draft to correct the rate.';
+  return `A line's exchange rate is too far from the approved rate for its currency. ${correct} ${
+    seesRates
+      ? 'If the approved rate is wrong, propose a correction under Exchange rates.'
+      : 'If the approved rate looks wrong, ask someone who manages exchange rates.'
+  }`;
+}
+
+/**
  * Submit, approve, reject, cancel or cancel stranded (`POST /manual-journals/{id}/{verb}`). The
  * body carries only the reason, or nothing when there is none; the key is the dialog's own.
  */
@@ -470,6 +494,14 @@ export async function journalTransitionAction(
         value.idempotencyKey,
       ),
     );
-    return namedFailure(result, TRANSITION_FAILURES[action]);
+    if (!result.ok && result.code !== null) {
+      const formError = await rateCheckFailure(result.code, action);
+      if (formError !== null) return { ...result, formError };
+    }
+    const named = namedFailure(result, TRANSITION_FAILURES[action]);
+    // The confirm dialogs have no lines to mark, so a message about the lines is the form's own.
+    return !named.ok && named.fieldErrors.lines !== undefined
+      ? { ...named, formError: named.fieldErrors.lines }
+      : named;
   });
 }

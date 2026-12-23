@@ -52,6 +52,9 @@ const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
   { id: 'journal.reverse', label: 'Reverse journals', codes: ['journal.reverse'] },
   { id: 'journal.read', label: 'Read posted journals', codes: ['journal.view'] },
   { id: 'report.read', label: 'Read reports', codes: ['accounting_report.view'] },
+  { id: 'rate.read', label: 'View exchange rates', codes: ['exchange_rate.view'] },
+  { id: 'rate.propose', label: 'Propose exchange rates', codes: ['exchange_rate.propose'] },
+  { id: 'rate.approve', label: 'Approve exchange rates', codes: ['exchange_rate.approve'] },
 ];
 
 /**

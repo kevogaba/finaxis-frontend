@@ -281,3 +281,11 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-40: opening balances have no template or export route.** The frontend writes the template from the header
   in the contract, so a new column would break it silently, and a batch's lines can't be downloaded to correct in
   a spreadsheet. Ask: a template route, and a CSV export of a batch's lines in the import's format.
+- **AG-41: a refused batch of rates doesn't say which one was wrong.** Beyond field validation, `POST
+/exchange-rates` answers one code and no violations. Ask: a violation naming `rates[n]`.
+- **AG-42: a rate names people by id only.** `proposed_by` and `decided_by` need a user read to become names, so
+  a reader without one sees "Another member". Ask: names beside the ids.
+- **AG-43: rates can only be decided one by one.** Up to 100 are proposed together. Ask: a bulk approve and reject.
+- **AG-44: an approved rate can't be revoked, and a superseded one doesn't link to its successor.** Ask: a
+  `superseded_by` field, and a retire route like the tolerances'.
+- **AG-45: rates sort by when they were proposed, never by their date.** Ask: a sort by `rate_date`.

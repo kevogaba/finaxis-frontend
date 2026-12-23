@@ -28,6 +28,7 @@ import {
   hasAccountingApprovals,
 } from '@/modules/accounting/approvals/approvals-rules';
 import { DecidedElsewhereCard } from '@/modules/accounting/approvals/components/decided-elsewhere-card';
+import { pendingRatesSection } from '@/modules/accounting/exchange-rates/components/pending-rates-section';
 import { ManualJournalsTable } from '@/modules/accounting/journals/components/manual-journals-table';
 import {
   DEFAULT_JOURNAL_PAGE_SIZE,
@@ -52,8 +53,9 @@ interface ApprovalsPageProps {
 }
 
 /**
- * The accounting approvals area (`/accounting/approvals`): the opening balances and manual journals waiting for a
- * decision, one cursor page at a time, and a pointer to where chart accounts and period closes are
+ * The accounting approvals area (`/accounting/approvals`): the opening balances and manual journals
+ * waiting for a decision, the journals one cursor page at a time, the newest pending exchange rates,
+ * and a pointer to where chart accounts and period closes are
  * decided. The layout has already gated the workspace.
  */
 export default async function AccountingApprovalsPage({ searchParams }: ApprovalsPageProps) {
@@ -69,7 +71,7 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
     <PageHeader
       eyebrow={accountingWorkspace.name}
       title="Approvals"
-      description="Manual journals and opening balances waiting for a decision. Accounts and period closes are decided on their own pages."
+      description="What is waiting for a second person's decision."
     />
   );
 
@@ -87,9 +89,10 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
   return (
     <>
       {header}
-      <Box sx={{ display: 'grid', gap: 3 }}>
+      <Box sx={{ display: 'grid', gap: 4 }}>
         {access.openingBalances ? await openingBalancesSection() : null}
         {access.journals ? await journalsSection({ requested, timeZone, profile }) : null}
+        {access.rates ? await pendingRatesSection({ callerId: profile.user_id, timeZone }) : null}
         <DecidedElsewhereCard accounts={access.accounts} periods={access.periods} />
       </Box>
     </>

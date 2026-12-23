@@ -235,3 +235,29 @@ const JOURNAL_ENTRY_TYPE_TONES: Readonly<Record<string, StatusTone>> = {
 export function journalEntryTypeTone(type: string): StatusTone {
   return JOURNAL_ENTRY_TYPE_TONES[type] ?? 'default';
 }
+
+/** `ExchangeRateType`, `domain/ExchangeRateModel.kt` (completion contract, rates). */
+export const EXCHANGE_RATE_TYPES: ReferenceTable = [
+  { value: 'DAILY', label: 'Daily' },
+  { value: 'CLOSING', label: 'Closing' },
+];
+
+/** `ExchangeRateStatus`, `domain/ExchangeRateModel.kt`. */
+export const EXCHANGE_RATE_STATUSES: ReferenceTable = [
+  { value: 'PENDING', label: 'Waiting for approval' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'WITHDRAWN', label: 'Withdrawn' },
+  { value: 'SUPERSEDED', label: 'Superseded' },
+];
+
+const EXCHANGE_RATE_TONES: Readonly<Record<string, StatusTone>> = {
+  PENDING: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'error',
+};
+
+/** The chip tone of an exchange rate or tolerance status; a closed one and an unknown one are neutral. */
+export function exchangeRateTone(status: string): StatusTone {
+  return EXCHANGE_RATE_TONES[status] ?? 'default';
+}

@@ -24,9 +24,20 @@ vi.mock('@/modules/accounting/opening-balances/opening-service', () => ({
   listOpeningBatches: (query: unknown) => listOpeningBatches(query) as unknown,
 }));
 
+const listExchangeRates = vi.fn();
+vi.mock('@/modules/accounting/exchange-rates/rate-service', () => ({
+  listExchangeRates: (query: unknown) => listExchangeRates(query) as unknown,
+}));
+
 vi.mock('@/lib/api/lookups', () => ({
-  resolveUserNames: () => Promise.resolve(new Map([[MAKER, 'Ama Accountant']])),
   getOrganisationTimeZone: () => Promise.resolve('UTC'),
+  resolveUserNames: () =>
+    Promise.resolve(
+      new Map([
+        [MAKER, 'Ama Accountant'],
+        ['u-maker', 'Ama Accountant'],
+      ]),
+    ),
 }));
 
 // The real `load()` reaches for `next/headers`; this keeps its contract (a failure becomes a
@@ -84,6 +95,7 @@ const NEXT_ID = '22222222-2222-4222-8222-222222222222';
 
 function resolved(codes: string[], selectedBranch: { id: string; name: string } | null = null) {
   const profile = {
+    user_id: 'u-me',
     permissions: codes,
     permission_scopes: permissionScopes(codes),
     selected_branch: selectedBranch,
@@ -213,6 +225,43 @@ describe('Accounting approvals page', () => {
     expect(
       within(card).getByRole('link', { name: 'Open the fiscal calendar' }),
     ).toBeInTheDocument();
+  });
+
+  it('previews the newest pending rates and links to the rest', async () => {
+    resolved(['exchange_rate.approve', 'exchange_rate.view']);
+    listExchangeRates.mockResolvedValue({
+      items: [
+        {
+          id: ROW_ID,
+          currencyCode: 'USD',
+          functionalCurrencyCode: 'KES',
+          rateType: 'DAILY',
+          rateDate: '07-09-2026',
+          rate: '129.7500000000',
+          status: 'PENDING',
+          proposedBy: 'u-maker',
+          proposedAt: '2026-09-07T06:00:00Z',
+          decidedBy: null,
+          decidedAt: null,
+          decisionReason: null,
+        },
+      ],
+      page: { number: 0, size: 5, totalItems: 7, totalPages: 2, hasNext: true, hasPrevious: false },
+    });
+    await show();
+    expect(listExchangeRates).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'PENDING', page: 0, size: 5 }),
+    );
+    const section = screen.getByRole('region', { name: 'Exchange rates waiting for approval' });
+    expect(
+      within(section).getByRole('link', { name: 'USD daily rate for Mon, 7 Sep 2026' }),
+    ).toHaveAttribute('href', `/accounting/exchange-rates/${ROW_ID}`);
+    expect(within(section).getByText('Ama Accountant')).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: 'View all 7 rates' })).toHaveAttribute(
+      'href',
+      '/accounting/exchange-rates?status=PENDING',
+    );
+    expect(listManualJournals).not.toHaveBeenCalled();
   });
 
   it('falls back to the first page with the note on a 400 invalid_parameter', async () => {

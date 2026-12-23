@@ -214,6 +214,8 @@ app/
 │   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account
 │   │                            # roll-up, the balance sheet, the income statement and the account ledger
 │   │                            # (ledger/[accountId]/: one sealed cursor in the URL, no trail)
+│   │                            # exchange-rates/: the reference rates (list, propose up to 100, record
+│   │                            # with approve, reject and withdraw)
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
@@ -300,9 +302,10 @@ modules/
 │                                # service, rules, the reversal's Server Action, components), with the
 │                                # shared reference data, and reports (reports/: contract, query, service,
 │                                # rules, URL helpers and the statement, roll-up, ledger and balance
-│                                # components; slice 6, read side), and opening balances
+│                                # components; slice 6, read side), opening balances
 │                                # (opening-balances/: contract, query, service, rules, actions, the
-│                                # line editor's arithmetic and components)
+│                                # line editor's arithmetic and components), and the reference
+│                                # exchange rates (exchange-rates/)
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution

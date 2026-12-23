@@ -1,5 +1,6 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
+import CurrencyExchangeOutlined from '@mui/icons-material/CurrencyExchangeOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
@@ -59,6 +60,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     anyBranch: true,
   },
   {
+    href: '/accounting/exchange-rates',
+    label: 'Exchange rates',
+    icon: CurrencyExchangeOutlined,
+    requiresAny: ['exchange_rate.view'],
+    tenantWide: true,
+  },
+  {
     href: '/accounting/approvals',
     label: 'Approvals',
     icon: FactCheckOutlined,
@@ -67,6 +75,7 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
       'gl_account.approve',
       'fiscal_period.close',
       'opening_balance.approve',
+      'exchange_rate.approve',
     ],
     tenantWide: true,
   },

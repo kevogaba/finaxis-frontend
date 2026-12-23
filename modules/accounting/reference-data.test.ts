@@ -6,6 +6,9 @@ import {
   closeRequestTone,
   CONTROL_SUBLEDGER_KINDS,
   DESIGNATIONS,
+  EXCHANGE_RATE_STATUSES,
+  EXCHANGE_RATE_TYPES,
+  exchangeRateTone,
   FISCAL_PERIOD_STATUSES,
   FISCAL_YEAR_LAYOUT_KINDS,
   JOURNAL_ENTRY_TYPES,
@@ -217,5 +220,26 @@ describe('statement reference data (contract F.3)', () => {
 
   it('shows an unknown section as Unknown (VALUE)', () => {
     expect(labelFor(STATEMENT_SECTIONS, 'OTHER')).toBe('Unknown (OTHER)');
+  });
+});
+
+describe('exchange rate reference data', () => {
+  it('pins the types and statuses to the backend enums', () => {
+    expect(values(EXCHANGE_RATE_TYPES)).toEqual(['DAILY', 'CLOSING']);
+    expect(values(EXCHANGE_RATE_STATUSES)).toEqual([
+      'PENDING',
+      'APPROVED',
+      'REJECTED',
+      'WITHDRAWN',
+      'SUPERSEDED',
+    ]);
+  });
+
+  it('tones a status, and a closed or unknown one as neutral', () => {
+    expect(exchangeRateTone('PENDING')).toBe('warning');
+    expect(exchangeRateTone('APPROVED')).toBe('success');
+    expect(exchangeRateTone('REJECTED')).toBe('error');
+    expect(exchangeRateTone('SUPERSEDED')).toBe('default');
+    expect(exchangeRateTone('SOMETHING_NEW')).toBe('default');
   });
 });
