@@ -753,6 +753,60 @@ test.describe('fake API fiscal calendar (slice 3, contract C)', () => {
     });
   });
 
+  test('the year-end close: previews, posts closing journals, and reopens in order', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-year-end-as-all-roles', null);
+    const year = `/accounting/fiscal-years/${fiscalYearSeedId(2026)}/close-preview`;
+    const before = await (await request.get(api(year), { headers })).json();
+    expect(before).toMatchObject({
+      as_of: '31-12-2026',
+      functional_currency_code: 'KES',
+      retained_earnings_designated: true,
+    });
+    expect(before.scopes[0]).toMatchObject({ branch_id: null });
+    expect(before.scopes.length).toBeGreaterThan(1);
+
+    const act = (period: number, verb: string) =>
+      request.post(`${FISCAL_PERIODS}/${fiscalPeriodSeedId(2026, period)}/${verb}`, {
+        headers: { ...headers, 'Idempotency-Key': randomUUID() },
+        data: { reason: 'Year end' },
+      });
+    expect((await act(12, 'close')).status()).toBe(200);
+
+    const day = 'from=31-12-2026&to=31-12-2026';
+    const journals = await (
+      await request.get(api(`/accounting/journals?${day}`), { headers })
+    ).json();
+    expect(journals.items.map((item: { entry_type: string }) => item.entry_type)).toEqual(
+      before.scopes.map(() => 'CLOSING'),
+    );
+    const after = await (await request.get(api(year), { headers })).json();
+    expect(after.scopes).toEqual([]);
+
+    const income = async (query: string) => {
+      const report = (await (
+        await request.get(api(`/accounting/reports/trial-balance?${day}${query}`), {
+          headers,
+        })
+      ).json()) as { lines: { account_class: string; closing_signed: string }[] };
+      return report.lines
+        .filter((line) => line.account_class === 'INCOME')
+        .map((line) => Number(line.closing_signed) === 0);
+    };
+    expect((await income('')).every(Boolean)).toBe(true);
+    expect((await income('&exclude_closing_journals=true')).some((zero) => !zero)).toBe(true);
+
+    expect(await problemOf(await act(11, 'reopen'))).toMatchObject({
+      status: 409,
+      body: { code: 'accounting.fiscal_year_closed' },
+    });
+    expect(await problemOf(await act(12, 'reopen'))).toMatchObject({
+      status: 403,
+      body: { code: 'accounting.fiscal_period_self_approval' },
+    });
+  });
+
   test('with the switch on, a direct close is 409 close_requires_approval and a request is 201', async ({
     request,
   }) => {

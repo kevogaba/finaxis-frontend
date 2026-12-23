@@ -249,3 +249,9 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-28: a manual journal has no preview.** A settlement line's realised gain or loss, an over-settlement and
   a rate outside the tolerance only show on submit or approve. Ask: a preview route like the posting rules' one,
   answering the lines as they would post and the first refusal.
+- **AG-29: a close doesn't name its closing journals.** Neither the close response nor the close evidence lists
+  them, and the journal search has no entry-type filter. The year record links to every journal dated the year's
+  last day instead. Ask: the closing journal ids on the close evidence, or an `entry_type` filter on the search.
+- **AG-30: a close request isn't checked until it is approved.** A year-end request with no retained earnings
+  account is accepted, then refused to the second person. Ask: run the readiness checks on the request too, or a
+  read that answers them.

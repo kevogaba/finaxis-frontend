@@ -120,6 +120,8 @@ describe('JournalActions', () => {
     await waitFor(() => {
       expect(journalTransitionAction).toHaveBeenCalledTimes(1);
     });
+    // The button stays disabled until the failure is back.
+    await within(dialog).findByRole('alert');
     await user.click(within(dialog).getByRole('button', { name: 'Reject' }));
     await waitFor(() => {
       expect(journalTransitionAction).toHaveBeenCalledTimes(2);

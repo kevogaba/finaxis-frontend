@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   canAddPeriod,
   canCreateFiscalYear,
+  closesFiscalYear,
+  yearEndState,
   periodActionPermitted,
   periodActionState,
   periodActionVisible,
@@ -202,5 +204,29 @@ describe('year and period creation', () => {
     expect(canAddPeriod(wide(['fiscal_period.view']), { status: { fullyDivided: false } })).toEqual(
       { allowed: false, reason: "Your role doesn't allow this." },
     );
+  });
+});
+
+describe('the year-end close', () => {
+  it('a period closes its year only when it ends on the last day of the year', () => {
+    const year = { endDate: '31-12-2026' };
+    expect(closesFiscalYear({ endDate: '31-12-2026' }, year)).toBe(true);
+    expect(closesFiscalYear({ endDate: '30-11-2026' }, year)).toBe(false);
+  });
+
+  it('previews a divided year under way, says when it is closed, and is quiet otherwise', () => {
+    const status = {
+      periodCount: 12,
+      coveredDays: 365,
+      yearDays: 365,
+      fullyDivided: true,
+      closed: false,
+      locked: false,
+      periodsByStatus: { FUTURE: 3, OPEN: 2, CLOSED: 7 },
+    };
+    expect(yearEndState(status)).toBe('preview');
+    expect(yearEndState({ ...status, closed: true })).toBe('closed');
+    expect(yearEndState({ ...status, fullyDivided: false })).toBe('hidden');
+    expect(yearEndState({ ...status, periodsByStatus: { FUTURE: 12 } })).toBe('hidden');
   });
 });

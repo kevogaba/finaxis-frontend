@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useState } from 'react';
 import { unstable_rethrow } from 'next/navigation';
-import { Controller, useForm, type FieldPath } from 'react-hook-form';
+import { Controller, useForm, useWatch, type FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import Alert from '@mui/material/Alert';
@@ -24,6 +24,7 @@ import {
   ACCOUNT_CLASSES,
   ACCOUNT_USAGES,
   CONTROL_SUBLEDGER_KINDS,
+  DESIGNATION_HELP,
   DESIGNATIONS,
   labelFor,
   type ReferenceTable,
@@ -155,6 +156,7 @@ export function AccountForm({
     resolver: zodResolver(account ? accountEditFormSchema : accountFormSchema),
     defaultValues: defaultsFor(account, initialParentAccountId),
   });
+  const designation = useWatch({ control, name: 'designation' }) ?? '';
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {
@@ -369,7 +371,7 @@ export function AccountForm({
       {referenceSelect('designation', 'Designation', DESIGNATIONS, {
         required: false,
         none: 'None',
-        helper: 'Optional. Only one account can hold each designation.',
+        helper: DESIGNATION_HELP[designation] ?? DESIGNATION_HELP[''],
       })}
       {referenceSelect('controlSubledgerKind', 'Control sub-ledger kind', CONTROL_SUBLEDGER_KINDS, {
         required: false,

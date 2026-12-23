@@ -44,6 +44,13 @@ describe('report service', () => {
     );
   });
 
+  it('sends exclude_closing_journals only when the closing journals are left out', async () => {
+    await service.getTrialBalance({ fiscalPeriodId: PERIOD }, null, true);
+    expect(lastRequest().path).toBe(
+      `/api/v1/accounting/reports/trial-balance?fiscal_period_id=${PERIOD}&exclude_closing_journals=true`,
+    );
+  });
+
   it('income statement by window sends from and to only, never fiscal_period_id', async () => {
     await service.getIncomeStatement({ from: '2026-01-01', to: '2026-01-31' }, null);
     expect(lastRequest().path).toBe(

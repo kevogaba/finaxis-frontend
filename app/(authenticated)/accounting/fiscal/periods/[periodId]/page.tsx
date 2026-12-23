@@ -4,6 +4,7 @@ import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
@@ -43,6 +44,7 @@ import {
   readPeriodCloseSwitch,
 } from '@/modules/accounting/fiscal/fiscal-service';
 import {
+  closesFiscalYear,
   periodActionPermitted,
   periodActionState,
   periodActionVisible,
@@ -173,6 +175,8 @@ export default async function FiscalPeriodRecordPage({
           ...requestDecisionState(holder, pendingRequest, decision, callerId),
         }))
       : [];
+  // Unknown when the year read failed: the dialogs then say only what holds for any period.
+  const closesYear = year.ok && closesFiscalYear(record, year.value) ? year.value.name : null;
   // R21: the period's trial balance and income statement, for a holder who reads reports.
   const reportLinks = canReadReports(holder) ? (
     <>
@@ -220,6 +224,7 @@ export default async function FiscalPeriodRecordPage({
                   periodId={record.id}
                   periodName={record.name}
                   actions={actions}
+                  closesYear={closesYear}
                   contextOrganisationId={contextOrganisationId}
                 />
               )}
@@ -232,12 +237,25 @@ export default async function FiscalPeriodRecordPage({
           {NOTE_ON}
         </Alert>
       )}
+      {closesYear !== null && record.status === 'OPEN' && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          {`This is the last period of ${closesYear}, so closing it closes the year. `}
+          <Link
+            component={NextLink}
+            href={`/accounting/fiscal/${record.fiscalYearId}`}
+            underline="always"
+          >
+            See what the year-end close will post
+          </Link>
+        </Alert>
+      )}
       {pendingRequest !== null && (
         <CloseRequestCard
           periodName={record.name}
           request={pendingRequest}
           callerId={callerId}
           timeZone={timeZone}
+          closesYear={closesYear}
           decisions={decisions}
           contextOrganisationId={contextOrganisationId}
         />

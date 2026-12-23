@@ -29,6 +29,8 @@ interface PeriodActionsProps {
   periodName: string;
   /** Each action the holder may see, in the order shown. */
   actions: readonly PeriodActionView[];
+  /** The fiscal year this period's close also closes, or `null` for an ordinary period. */
+  closesYear?: string | null;
   /** The organisation the page rendered for (sent with each submit). */
   contextOrganisationId?: string;
 }
@@ -44,7 +46,10 @@ interface ActionCopy {
 /** Open takes no reason (ConfirmDialog); the rest need one (ReasonDialog). */
 const DESTRUCTIVE: readonly PeriodAction[] = ['lock'];
 
-function copyFor(action: PeriodAction, name: string): ActionCopy {
+const CLOSES_YEAR =
+  'This is the last period, so closing it closes the year. Income and expense balances move to retained earnings in closing journals, which can never be reversed.';
+
+function copyFor(action: PeriodAction, name: string, closesYear: string | null = null): ActionCopy {
   const tone = DESTRUCTIVE.includes(action) ? 'error' : 'primary';
   switch (action) {
     case 'open':
@@ -58,16 +63,23 @@ function copyFor(action: PeriodAction, name: string): ActionCopy {
     case 'close':
       return {
         label: 'Close period',
-        title: `Close ${name}?`,
-        description: 'Posting into this period stops. A different person can reopen it.',
-        success: 'Period closed',
+        title: closesYear === null ? `Close ${name}?` : `Close ${name} and ${closesYear}?`,
+        description:
+          closesYear === null
+            ? 'Posting into this period stops. A different person can reopen it.'
+            : CLOSES_YEAR,
+        success: closesYear === null ? 'Period closed' : 'Period and fiscal year closed',
         tone,
       };
     case 'requestClose':
       return {
         label: 'Request close',
-        title: `Ask to close ${name}?`,
-        description: 'A different person approves or rejects the request.',
+        title:
+          closesYear === null ? `Ask to close ${name}?` : `Ask to close ${name} and ${closesYear}?`,
+        description:
+          closesYear === null
+            ? 'A different person approves or rejects the request.'
+            : `${CLOSES_YEAR} A different person approves or rejects the request.`,
         success: 'Close requested',
         tone,
       };
@@ -75,7 +87,10 @@ function copyFor(action: PeriodAction, name: string): ActionCopy {
       return {
         label: 'Reopen period',
         title: `Reopen ${name}?`,
-        description: 'Posting into this period becomes possible again.',
+        description:
+          closesYear === null
+            ? 'Posting into this period becomes possible again.'
+            : 'Posting into this period becomes possible again. The closing journals stay, and closing again posts only the difference.',
         success: 'Period reopened',
         tone,
       };
@@ -123,6 +138,7 @@ export function PeriodActions({
   periodId,
   periodName,
   actions,
+  closesYear = null,
   contextOrganisationId,
 }: PeriodActionsProps) {
   const notify = useToast();
@@ -163,7 +179,7 @@ export function PeriodActions({
       </Box>
       {actions.map((view) => {
         const action = view.action;
-        const copy = copyFor(action, periodName);
+        const copy = copyFor(action, periodName, closesYear);
         const bound = (previous: ActionResult | null, formData: FormData) =>
           periodTransitionAction(periodId, action, previous, formData);
         const onSuccess = () => {
@@ -189,7 +205,9 @@ export function PeriodActions({
             />
           );
         }
-        const hasCheckbox = action === 'close' || action === 'requestClose';
+        // The platform ignores an early close on a year's last period, so it isn't offered there.
+        const hasCheckbox =
+          closesYear === null && (action === 'close' || action === 'requestClose');
         return (
           <ReasonDialog
             key={action}

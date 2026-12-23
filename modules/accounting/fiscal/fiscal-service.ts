@@ -9,6 +9,7 @@ import type { SwitchState } from '@/modules/administration/approvals/maker-check
 import { settingSchema } from '@/modules/administration/settings/settings-contract';
 import {
   closeEvidenceSchema,
+  closePreviewSchema,
   closeRequestPageSchema,
   fiscalPeriodPageSchema,
   fiscalPeriodSchema,
@@ -29,6 +30,12 @@ export const getFiscalYear = cache(async (yearId: string) => {
   const id = uuidSchema.parse(yearId);
   return await apiGet(`${FISCAL_YEARS}/${id}`, fiscalYearSchema);
 });
+
+/** What closing the year's last period would post, from what is in the ledger now. */
+export async function getClosePreview(yearId: string) {
+  const id = uuidSchema.parse(yearId);
+  return await apiGet(`${FISCAL_YEARS}/${id}/close-preview`, closePreviewSchema);
+}
 
 /** One page of a year's periods, in date order. `status` is sent only when set. */
 export async function listFiscalPeriods(query: {

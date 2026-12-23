@@ -30,14 +30,26 @@ import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
 import { FISCAL_PERIOD_STATUSES } from '@/modules/accounting/reference-data';
 import { parsePeriodsQuery } from '@/modules/accounting/fiscal/fiscal-query';
-import { canAddPeriod, canCreateFiscalYear } from '@/modules/accounting/fiscal/fiscal-rules';
 import {
+  canAddPeriod,
+  canCreateFiscalYear,
+  yearEndState,
+} from '@/modules/accounting/fiscal/fiscal-rules';
+import {
+  getClosePreview,
   getFiscalYear,
   isFiscalNotFound,
   isPageInvalid,
   listFiscalPeriods,
 } from '@/modules/accounting/fiscal/fiscal-service';
 import { FiscalPeriodsTable } from '@/modules/accounting/fiscal/components/fiscal-periods-table';
+import {
+  YearEndClosed,
+  YearEndPreview,
+} from '@/modules/accounting/fiscal/components/year-end-card';
+import { SectionCard } from '@/components/data-display/section-card';
+import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
+import { canReadReports } from '@/modules/accounting/reports/report-rules';
 import { FiscalYearStatusChip } from '@/modules/accounting/fiscal/components/fiscal-year-status-chip';
 
 export const metadata: Metadata = { title: 'Fiscal year record' };
@@ -111,6 +123,17 @@ export default async function FiscalYearPage({ params, searchParams }: FiscalYea
   }
 
   const record = year.value;
+  const yearEnd = yearEndState(record.status);
+  const preview = yearEnd === 'preview' ? await load(getClosePreview(yearId)) : null;
+  const branchNames =
+    preview?.ok && selected.kind === 'resolved'
+      ? await resolveBranchNames(
+          preview.value.scopes.flatMap((scope) =>
+            scope.branchId === null ? [] : [scope.branchId],
+          ),
+          selected.profile,
+        )
+      : new Map<string, string>();
   const addPeriod = canAddPeriod(holder, record);
   const mayCreateYear = canCreateFiscalYear(holder);
   const statusCounts = record.status.periodsByStatus;
@@ -150,6 +173,29 @@ export default async function FiscalYearPage({ params, searchParams }: FiscalYea
       <Paper sx={{ mb: 3, overflow: 'hidden' }}>
         <DescriptionList items={summary} columns={2} />
       </Paper>
+      {yearEnd !== 'hidden' && (
+        <Box sx={{ mb: 3 }}>
+          {yearEnd === 'closed' && (
+            <YearEndClosed
+              endDate={record.endDate}
+              canReadJournals={holdsAccountingCode(holder, 'journal.view')}
+              canReadReports={canReadReports(holder)}
+            />
+          )}
+          {preview !== null &&
+            (preview.ok ? (
+              <YearEndPreview
+                preview={preview.value}
+                branchNames={branchNames}
+                canViewChart={holdsAccountingCode(holder, 'gl_account.view')}
+              />
+            ) : (
+              <SectionCard title="Year-end close">
+                <ErrorState problem={preview.problem} />
+              </SectionCard>
+            ))}
+        </Box>
+      )}
       <ListNavigationProvider>
         <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
           <ListToolbar

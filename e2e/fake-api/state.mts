@@ -520,6 +520,9 @@ export interface RunState {
   marketHolidays?: FakeMarketHoliday[];
   /** The fiscal calendar (routes/fiscal-calendar.mts). Each is absent until its first route call
    * seeds it, so each run gets its own calendar without touching the scenario builders. */
+  /** Seeds the calendar at the year's end: FY2026's last period open, and a retained earnings
+   * account in the chart (`accounting-year-end-as-*`). */
+  atYearEnd?: boolean;
   fiscalYears?: FakeFiscalYear[];
   fiscalPeriods?: FakeFiscalPeriod[];
   closeRequests?: FakeCloseRequest[];

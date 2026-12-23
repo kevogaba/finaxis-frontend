@@ -58,6 +58,8 @@ const JULY = fiscalPeriodSeedId(2026, 7);
 const AUGUST = fiscalPeriodSeedId(2026, 8);
 const SEPTEMBER = fiscalPeriodSeedId(2026, 9);
 const OCTOBER = fiscalPeriodSeedId(2026, 10);
+const NOVEMBER = fiscalPeriodSeedId(2026, 11);
+const DECEMBER = fiscalPeriodSeedId(2026, 12);
 
 const yearPath = (id: string) => `${FISCAL}/${id}`;
 const periodPath = (id: string) => `${FISCAL}/periods/${id}`;
@@ -396,6 +398,73 @@ test.describe('fiscal calendar: the all-roles member', () => {
     // The debit and the credit total, digit for digit.
     await expect(mainText(page, JULY_TOTAL, { exact: true })).toHaveCount(2);
   });
+});
+
+test.describe('fiscal calendar: year-end close', () => {
+  test('warns on the year record when no retained earnings account is set', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-all-roles');
+    await enter(page, yearPath(FY2026), 'Fiscal year 2026');
+    await expect(mainText(page, "The year can't be closed yet")).toBeVisible();
+  });
+
+  test('previews the year, closes it with its last period, and shows the books before and after', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-year-end-as-all-roles');
+    await enter(page, yearPath(FY2026), 'Fiscal year 2026');
+    const preview = page.getByRole('main').getByRole('table', { name: 'Year-end close' });
+    await expect(preview.getByRole('row').filter({ hasText: 'No branch' })).toContainText('Profit');
+
+    // A closed period of the year still reopens now, and can't once the year is closed.
+    await visit(page, periodPath(DECEMBER), 'December 2026');
+    await mainButton(page, 'Close period').click();
+    await expect(dialog(page)).toContainText('closing it closes the year');
+    await expect(dialog(page).getByRole('checkbox')).toHaveCount(0);
+    await reasonBox(page).fill('Year end agreed with the board');
+    await confirm(page, 'Close period').click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(statusChip(page, 'Closed')).toBeVisible();
+
+    await visit(page, yearPath(FY2026), 'Fiscal year 2026');
+    await expect(mainText(page, 'This year is closed.')).toBeVisible();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: 'Trial balance before closing' })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Trial balance' })).toBeVisible();
+    await expect(
+      mainText(page, 'Year-end closing journals dated in this window are left out'),
+    ).toBeVisible();
+    await selectMuiOption(page, 'Year-end closing journals', /^Included$/);
+    await expect(page).not.toHaveURL(/exclude_closing_journals/);
+
+    await visit(page, periodPath(NOVEMBER), 'November 2026');
+    await mainButton(page, 'Reopen period').click();
+    await reasonBox(page).fill('A late invoice');
+    await confirm(page, 'Reopen period').click();
+    await expect(dialogAlert(page, 'This fiscal year is closed.')).toBeVisible();
+  });
+
+  for (const a11yCase of A11Y_CASES) {
+    test(`the preview and the close dialog have no serious accessibility violations (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
+      context,
+      page,
+    }, testInfo) => {
+      await authenticate(context, testInfo, 'accounting-year-end-as-all-roles');
+      await applyA11yCase(page, a11yCase);
+      await enter(page, yearPath(FY2026), 'Fiscal year 2026');
+      await expectA11yCaseApplied(page, a11yCase);
+      await expectNoSeriousOrCriticalViolations(page);
+      await visit(page, periodPath(DECEMBER), 'December 2026');
+      await mainButton(page, 'Close period').click();
+      await expect(dialog(page)).toBeVisible();
+      await expectNoSeriousOrCriticalViolations(page);
+    });
+  }
 });
 
 test.describe('fiscal calendar: maker-checker on', () => {

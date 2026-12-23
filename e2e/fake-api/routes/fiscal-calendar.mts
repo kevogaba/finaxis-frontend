@@ -21,6 +21,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS } from '../scenarios.mts';
+import { closePreviewWire, postYearEndClose, retainedEarningsOf } from '../year-end.mts';
 import type {
   FakeCloseEvidence,
   FakeCloseRequest,
@@ -43,10 +44,14 @@ import type {
  *   August has two close requests: `closeRequestSeedId(1)` `REJECTED` (requested by the controller,
  *   decided by all-roles) and `closeRequestSeedId(2)` `PENDING` (requested by the controller at
  *   `+03:00`), so August's pending request is the newest row of its history.
+ *   In the year-end scenarios (`RunState.atYearEnd`) August to November are `CLOSED` by the controller,
+ *   December is `OPEN`, and there are no close requests.
  * - `FY2027`: twelve `FUTURE` periods.
  * - `FY2028`: undivided (`01-01-2028` to `31-12-2028`), no periods.
  *
  * The run's business date is `07-09-2026` (the tenant's), so August has ended and September has not.
+ * The year-end scenarios are at `05-01-2027`. Closing a year's last period posts its closing journals
+ * (year-end.mts).
  * Two scenarios turn the maker-checker switch for period close on (`accounting-close-approval-as-*`).
  */
 
@@ -117,7 +122,7 @@ interface Calendar {
   evidence: Map<string, FakeCloseEvidence>;
 }
 
-function seedCalendar(): Calendar {
+function seedCalendar(atYearEnd: boolean): Calendar {
   const years: FakeFiscalYear[] = [];
   const periods: FakeFiscalPeriod[] = [];
   const requests: FakeCloseRequest[] = [];
@@ -163,7 +168,10 @@ function seedCalendar(): Calendar {
         } else if (n <= 7) {
           period.status = 'CLOSED';
           period.lastClosedBy = n === 7 ? SEED_ALL_ROLES : SEED_CONTROLLER;
-        } else if (n <= 9) {
+        } else if (atYearEnd && n < 12) {
+          period.status = 'CLOSED';
+          period.lastClosedBy = SEED_CONTROLLER;
+        } else if (atYearEnd || n <= 9) {
           period.status = 'OPEN';
         }
       }
@@ -206,13 +214,13 @@ function seedCalendar(): Calendar {
       rowVersion: 1,
     },
   );
-  return { years, periods, requests, evidence };
+  return { years, periods, requests: atYearEnd ? [] : requests, evidence };
 }
 
 /** The run's calendar, seeded on the first call (its fields are absent until then). */
 function calendarOf(state: RunState): Calendar {
   if (state.fiscalYears === undefined) {
-    const seeded = seedCalendar();
+    const seeded = seedCalendar(state.atYearEnd === true);
     state.fiscalYears = seeded.years;
     state.fiscalPeriods = seeded.periods;
     state.closeRequests = seeded.requests;
@@ -370,6 +378,20 @@ const notEnded = () =>
   problem(409, 'accounting.fiscal_period_not_ended', 'The period has not ended yet.');
 const previousNotClosed = () =>
   problem(409, 'accounting.fiscal_period_previous_not_closed', 'An earlier period is not closed.');
+const retainedEarningsMissing = () =>
+  problem(
+    409,
+    'accounting.retained_earnings_account_missing',
+    'The tenant has no active retained earnings account.',
+  );
+const yearClosed = () =>
+  problem(409, 'accounting.fiscal_year_closed', 'The fiscal year is closed.');
+const yearFollowedByClosedYear = () =>
+  problem(
+    409,
+    'accounting.fiscal_year_followed_by_closed_year',
+    'A later fiscal year has closed periods.',
+  );
 const businessDateUnavailable = () =>
   problem(409, 'accounting.business_date_unavailable', 'The business date is not available.');
 const codeTaken = () =>
@@ -768,6 +790,33 @@ function requireOpen(period: FakeFiscalPeriod): void {
   if (period.status !== 'OPEN') throw transitionNotAllowed();
 }
 
+/** The year whose last period this is (it ends on the year's last day), else undefined. */
+const finalOf = (cal: Calendar, period: FakeFiscalPeriod): FakeFiscalYear | undefined =>
+  cal.years.find((year) => year.id === period.fiscalYearId && year.endDate === period.endDate);
+
+const isShut = (period: FakeFiscalPeriod): boolean =>
+  period.status === 'CLOSED' || period.status === 'LOCKED';
+
+/**
+ * A closed year unwinds newest first: no other period of it reopens while its last one is shut, and
+ * its last one does not reopen while a later year has a shut period.
+ */
+function requireReopenOrder(cal: Calendar, period: FakeFiscalPeriod): void {
+  const year = finalOf(cal, period);
+  if (year === undefined) {
+    const last = cal.periods.find(
+      (candidate) =>
+        candidate.fiscalYearId === period.fiscalYearId && finalOf(cal, candidate) !== undefined,
+    );
+    if (last !== undefined && isShut(last)) throw yearClosed();
+    return;
+  }
+  const later = cal.periods.some(
+    (candidate) => candidate.startDate > year.endDate && isShut(candidate),
+  );
+  if (later) throw yearFollowedByClosedYear();
+}
+
 /**
  * The readiness of a direct close or an approval (`FiscalPeriodCloseReadinessPolicy`), in its
  * order: the business date, the period's end, then every earlier period closed. Returns the date.
@@ -782,7 +831,8 @@ function requireReady(
   const today = businessDateOf(state, access.organisation.id);
   if (today === null) throw businessDateUnavailable();
   const ended = today > period.endDate;
-  if (!ended && !closeBeforeEnd) throw notEnded();
+  const year = finalOf(cal, period);
+  if (!ended && (!closeBeforeEnd || year !== undefined)) throw notEnded();
   const earlierOpen = cal.periods.some(
     (candidate) =>
       candidate.startDate < period.startDate &&
@@ -790,16 +840,24 @@ function requireReady(
       candidate.status !== 'LOCKED',
   );
   if (earlierOpen) throw previousNotClosed();
+  if (year !== undefined && retainedEarningsOf(state) === undefined)
+    throw retainedEarningsMissing();
   return today;
 }
 
-/** The close itself: the period is CLOSED, its evidence recorded for this close. */
+/**
+ * The close itself: the period is CLOSED, its evidence recorded for this close. A year's last period
+ * first posts the year's closing journals.
+ */
 function closePeriod(
   cal: Calendar,
+  state: RunState,
   access: AccessContext,
   period: FakeFiscalPeriod,
   today: string,
 ): void {
+  const year = finalOf(cal, period);
+  if (year !== undefined) postYearEndClose(state, year, period, access.claims.userId, today);
   period.status = 'CLOSED';
   period.lastClosedBy = access.claims.userId;
   cal.evidence.set(period.id, {
@@ -834,6 +892,7 @@ function lifecycle(verb: 'reopen' | 'lock', permission: string, to: 'OPEN' | 'LO
       ) {
         throw periodSelfApproval();
       }
+      if (verb === 'reopen') requireReopenOrder(cal, period);
       period.status = to;
       audit(context.state, access, 'FISCAL_PERIOD', period.id, `fiscal_period.${verb}`, reason);
       return periodWire(period);
@@ -862,6 +921,14 @@ export const fiscalCalendarRoutes: readonly Route[] = [
     requireAuthority(access, ['fiscal_period.view']);
     const cal = calendarOf(context.state);
     sendJson(context.res, 200, yearWire(cal, yearOr404(cal, idParam(context, 'year_id'))));
+  }),
+
+  route('GET', '/api/v1/accounting/fiscal-years/:year_id/close-preview', (context) => {
+    const access = calendarAccess(context);
+    requireAuthority(access, ['fiscal_period.view']);
+    const cal = calendarOf(context.state);
+    const year = yearOr404(cal, idParam(context, 'year_id'));
+    sendJson(context.res, 200, closePreviewWire(context.state, year));
   }),
 
   route('POST', '/api/v1/accounting/fiscal-years', async (context) => {
@@ -1018,7 +1085,7 @@ export const fiscalCalendarRoutes: readonly Route[] = [
       if (pendingOf(cal, period.id) !== undefined) throw requestPending();
       if (periodCloseSwitch(context.state, access) === 'true') throw requiresApproval();
       const today = requireReady(cal, context.state, access, period, closeBeforeEnd);
-      closePeriod(cal, access, period, today);
+      closePeriod(cal, context.state, access, period, today);
       audit(context.state, access, 'FISCAL_PERIOD', period.id, 'fiscal_period.close', reason);
       return periodWire(period);
     });
@@ -1102,7 +1169,7 @@ export const fiscalCalendarRoutes: readonly Route[] = [
           period,
           request.closeBeforePeriodEnd,
         );
-        closePeriod(cal, access, period, today);
+        closePeriod(cal, context.state, access, period, today);
         request.status = 'APPROVED';
         request.decidedBy = access.claims.userId;
         request.decidedAt = new Date().toISOString();

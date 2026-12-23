@@ -103,3 +103,50 @@ amend, submit and approve, after the account checks and before the line's curren
 
 The maker can't see the realised gain or loss, or an over-settlement, before approval: the platform has no
 preview for a manual journal (gap AG-28).
+
+## 3. Year-end close
+
+### 3.1 `GET /fiscal-years/{id}/close-preview`
+
+Needs `fiscal_period.view` tenant-wide. No parameters.
+
+| Field                             | Type                        | Meaning                                                        |
+| --------------------------------- | --------------------------- | -------------------------------------------------------------- |
+| `fiscal_year_id`                  | uuid                        | the path id                                                    |
+| `as_of`                           | date                        | the year's end date, even in the future                        |
+| `functional_currency_code`        | string                      | currency of `net_earnings`                                     |
+| `retained_earnings_designated`    | bool                        | an active account is designated. `false` means a refused close |
+| `scopes[].branch_id`              | uuid or null                | `null` is journals that name no branch, never "all branches"   |
+| `scopes[].accounts_cleared`       | int                         | income and expense accounts with a balance                     |
+| `scopes[].net_earnings`           | decimal                     | positive is a profit, negative a loss                          |
+| `scopes[].retained_earnings_side` | `CREDIT`, `DEBIT` or `null` | `null` when the net is zero                                    |
+
+- `scopes` is empty when nothing is left to clear, which includes a closed year.
+- Balances run up to the year end, so an earlier year that was never closed is included.
+- It doesn't check whether a close would succeed. Above 2,000 accounts in a scope the close is refused, but the
+  preview still answers.
+- Errors: 404 `fiscal_period_not_found`, 422 `functional_currency_unavailable`.
+
+### 3.2 Closing the last period
+
+The last period is the one that ends on the year's last day. No field marks it. Closing it, directly or by
+approving a request, posts one `CLOSING` journal per scope, dated that day, then closes the period.
+
+- The response is the plain period. It doesn't name the closing journals.
+- `close_before_period_end` is ignored. The business date must be after the year's last day.
+- Requesting a close checks none of this. The refusals appear on approval, and the request stays pending.
+- Extra refusals (409): `fiscal_year_has_open_period`, `retained_earnings_account_missing`,
+  `year_end_close_scope_too_large`.
+- A closing journal can't be reversed: `closing_journal_not_reversible`.
+
+### 3.3 Reopening
+
+- Another period of a closed year: 409 `fiscal_year_closed`.
+- The last period while a later year has a closed period: 409 `fiscal_year_followed_by_closed_year`.
+- Reopening reverses nothing. Closing again posts only the difference.
+
+### 3.4 Trial balance: `exclude_closing_journals`
+
+A boolean, default `false`. It leaves out the closing journals dated inside the window only; those of earlier
+years always count. The income statement always leaves its window's closing journals out. The balance sheet
+always includes them.

@@ -218,13 +218,43 @@ describe('trial balance page', () => {
     );
     await show(`fiscal_period_id=${PERIOD_ID}`);
 
-    expect(reportReads.getTrialBalance).toHaveBeenCalledWith({ fiscalPeriodId: PERIOD_ID }, null);
+    expect(reportReads.getTrialBalance).toHaveBeenCalledWith(
+      { fiscalPeriodId: PERIOD_ID },
+      null,
+      false,
+    );
     expect(screen.getByText('Fiscal period: August 2026')).toBeInTheDocument();
     expect(screen.queryByLabelText('From')).toBeNull();
     expect(screen.queryByLabelText('To')).toBeNull();
     expect(screen.getByRole('link', { name: 'Use dates instead' })).toHaveAttribute(
       'href',
       '/accounting/reports/trial-balance?from=2026-08-01&to=2026-08-31',
+    );
+  });
+
+  it('leaves the closing journals out from the URL, says so, and keeps it on Use dates instead', async () => {
+    resolved(TENANT);
+    reportReads.getTrialBalance.mockResolvedValue(
+      trialBalance({ fiscal_period_id: PERIOD_ID, from_date: '01-12-2026', to_date: '31-12-2026' }),
+    );
+    await show(`fiscal_period_id=${PERIOD_ID}&exclude_closing_journals=true`);
+
+    expect(reportReads.getTrialBalance).toHaveBeenCalledWith(
+      { fiscalPeriodId: PERIOD_ID },
+      null,
+      true,
+    );
+    expect(screen.getByText(/closing journals dated in this window are left out/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Use dates instead' })).toHaveAttribute(
+      'href',
+      '/accounting/reports/trial-balance?from=2026-12-01&to=2026-12-31&exclude_closing_journals=true',
+    );
+  });
+
+  it('drops any other value of the closing journals filter from the URL', async () => {
+    resolved(TENANT);
+    expect(await redirectTo(`fiscal_period_id=${PERIOD_ID}&exclude_closing_journals=yes`)).toBe(
+      `REDIRECT:/accounting/reports/trial-balance?fiscal_period_id=${PERIOD_ID}`,
     );
   });
 
@@ -328,6 +358,7 @@ describe('trial balance page', () => {
     expect(reportReads.getTrialBalance).toHaveBeenCalledWith(
       { from: '2026-01-01', to: '2026-09-07' },
       HEAD_OFFICE,
+      false,
     );
   });
 
@@ -336,7 +367,7 @@ describe('trial balance page', () => {
     await show(`from=2026-01-01&to=2026-09-07&branch_id=${UNKNOWN_BRANCH}`);
 
     expect(screen.getByText(NOTE_DROPPED)).toBeInTheDocument();
-    expect(reportReads.getTrialBalance).toHaveBeenCalledWith(expect.anything(), null);
+    expect(reportReads.getTrialBalance).toHaveBeenCalledWith(expect.anything(), null, false);
   });
 
   it('renders the trial balance table for the window', async () => {

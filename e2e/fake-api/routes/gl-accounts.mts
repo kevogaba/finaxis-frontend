@@ -113,6 +113,8 @@ const SEED_CONTROLS: Readonly<Record<string, string>> = {
 };
 /** Holds realised FX, so a manual journal can settle a line at its carrying value. */
 const SEED_FX_REALISED = '4000-2.1';
+/** Holds retained earnings in the year-end scenarios only. */
+const YEAR_END_RETAINED = '3000-1.1';
 const SEED_STATUSES: Readonly<Record<string, string>> = {
   '4000-1.1': 'PENDING_APPROVAL',
   '5000-2.2': 'DRAFT',
@@ -207,7 +209,11 @@ function seedChart(): FakeGlAccount[] {
 
 /** The run's chart, seeded on first use (`RunState.glAccounts` is absent until then). */
 export function chartOf(state: RunState): FakeGlAccount[] {
-  state.glAccounts ??= seedChart();
+  if (state.glAccounts === undefined) {
+    state.glAccounts = seedChart();
+    const retained = state.glAccounts.find((account) => account.code === YEAR_END_RETAINED);
+    if (state.atYearEnd && retained) retained.designation = 'RETAINED_EARNINGS';
+  }
   return state.glAccounts;
 }
 
