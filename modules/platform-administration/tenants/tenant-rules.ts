@@ -215,7 +215,24 @@ export function countryLabel(code: string): string {
 }
 
 /** Regions `Intl` names that aren't countries to put on an institution. */
-const NON_COUNTRIES: ReadonlySet<string> = new Set(['XA', 'XB', 'ZZ', 'QO', 'EU', 'EZ', 'UN']);
+const NON_COUNTRIES: ReadonlySet<string> = new Set([
+  'XA',
+  'XB',
+  'ZZ',
+  'QO',
+  'EU',
+  'EZ',
+  'UN',
+  // Intl names these as regions, but Java's ISO 3166-1 list (the platform's check) does not include them.
+  'AC',
+  'CP',
+  'CQ',
+  'DG',
+  'EA',
+  'IC',
+  'TA',
+  'XK',
+]);
 
 /**
  * Every country the runtime can name, sorted by name (contract §D: `^[A-Z]{2}$`; Intl has no region

@@ -4,8 +4,8 @@ type GrantScope = 'TENANT' | 'PLATFORM';
 /**
  * The platform's 95 permission codes at `2e6453a`, plus `config_change.view` (V60, #504), `regulatory_pack.view` (V59, #503),
  * `regulatory_policy.view` (V65, #512), the three `authority_limit.*` codes (V63, #508) and the three
- * tenant `business_calendar.*` codes (V62, #507; the platform's `market_holiday.manage` is not copied,
- * the fake serves no platform holiday route): 106 codes, one per line: code, `kind`, `grant_scope`, risk, module, the views
+ * tenant `business_calendar.*` codes and the platform's `market_holiday.manage` (V62, #507; the fake
+ * serves its platform holiday routes, `routes/market-holidays.mts`): 107 codes, one per line: code, `kind`, `grant_scope`, risk, module, the views
  * `permission_view_requirement` pairs with a MUTATION (comma-separated, `-` for none), then the
  * name. Names, modules and risks come from V2, V5, V19, V32-V34, V39, V41 and V45, V53 and V54,
  * and V59 and V65 for the last two lines; kinds, scopes and pairs from V22 and those later files. V21 made
@@ -117,6 +117,7 @@ authority_limit.approve        MUTATION TENANT   HIGH     iam        authority_l
 business_calendar.view         VIEW     TENANT   LOW      lifecycle  -                         View the business calendar
 business_calendar.propose      MUTATION TENANT   MEDIUM   lifecycle  business_calendar.view    Propose business closures
 business_calendar.approve      MUTATION TENANT   MEDIUM   lifecycle  business_calendar.view    Approve business closures
+market_holiday.manage          MUTATION PLATFORM MEDIUM   lifecycle  business_calendar.view    Manage market public holidays
 config_change.view             VIEW     TENANT   MEDIUM   audit      -                         View configuration changes
 regulatory_binding.request MUTATION PLATFORM HIGH   regulatory regulatory_pack.view    Request regulatory binding
 regulatory_binding.approve MUTATION PLATFORM HIGH   regulatory regulatory_pack.view    Approve regulatory binding

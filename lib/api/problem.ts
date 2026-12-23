@@ -254,6 +254,27 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     message:
       "The closure must fall after the business date, so this day can't be closed now. Choose a later date.",
   },
+  'lifecycle.market_holiday_market_invalid': {
+    title: 'Market not recognised',
+    message: 'Choose a market from the list of countries.',
+  },
+  'lifecycle.market_holiday_text_invalid': {
+    title: 'Text not accepted',
+    message: 'The holiday needs a name and a source citation of the permitted length.',
+  },
+  'lifecycle.market_holiday_date_not_future': {
+    title: 'Date too soon',
+    message:
+      "This date is too soon. A holiday must fall at least two days ahead (UTC), and after every institution's business date in this market.",
+  },
+  'lifecycle.market_holiday_exists': {
+    title: 'Holiday already listed',
+    message: 'An active holiday already exists for this market on this date.',
+  },
+  'lifecycle.market_holiday_not_active': {
+    title: 'Holiday not active',
+    message: 'Only an active holiday can be renamed or cancelled.',
+  },
   'lifecycle.business_calendar_business_date_missing': {
     title: 'No business date',
     message:

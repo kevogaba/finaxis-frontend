@@ -36,14 +36,14 @@ import type { FakeBusinessCalendarClosure, FakeMarketHoliday, RunState } from '.
 
 const VIEW = 'business_calendar.view';
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'CANCELLED'] as const;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WIRE_DATE = /^(\d{2})-(\d{2})-(\d{4})$/;
 
 /**
  * Whether a day exists in its month: the platform parses `dd-MM-yyyy` strictly, so 31-02-2026 is
  * refused as a date that is not there, not read as 03-03-2026.
  */
-function isRealDate(year: number, month: number, day: number): boolean {
+export function isRealDate(year: number, month: number, day: number): boolean {
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
     date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
@@ -51,7 +51,7 @@ function isRealDate(year: number, month: number, day: number): boolean {
 }
 
 /** A `dd-MM-yyyy` query date as the fake's ISO form; a malformed or impossible one is a 400. */
-function dateParam(query: URLSearchParams, name: string): string | undefined {
+export function dateParam(query: URLSearchParams, name: string): string | undefined {
   const raw = query.get(name);
   if (raw === null || raw === '') return undefined;
   const match = WIRE_DATE.exec(raw);
@@ -62,7 +62,7 @@ function dateParam(query: URLSearchParams, name: string): string | undefined {
 }
 
 /** A date window's end before its start is a 400 `invalid_parameter` (the controller's own check). */
-function requireWindow(from: string | undefined, to: string | undefined): void {
+export function requireWindow(from: string | undefined, to: string | undefined): void {
   if (from !== undefined && to !== undefined && to < from) {
     throw problem(
       400,
@@ -90,7 +90,7 @@ function uuidParam(query: URLSearchParams, name: string): string | undefined {
 }
 
 /** ISO to the platform's `dd-MM-yyyy`. */
-function wireDate(iso: string): string {
+export function wireDate(iso: string): string {
   const [year = '', month = '', day = ''] = iso.split('-');
   return `${day}-${month}-${year}`;
 }

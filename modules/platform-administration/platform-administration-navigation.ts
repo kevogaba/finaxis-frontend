@@ -1,4 +1,5 @@
 import DomainOutlined from '@mui/icons-material/DomainOutlined';
+import EventOutlined from '@mui/icons-material/EventOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
@@ -23,5 +24,11 @@ export const platformAdministrationNavigationItems: readonly WorkspaceNavigation
     label: 'Audit',
     icon: Inventory2Outlined,
     requiresAny: ['audit.view'],
+  },
+  {
+    href: '/platform-admin/market-holidays',
+    label: 'Market holidays',
+    icon: EventOutlined,
+    requiresAny: ['business_calendar.view'],
   },
 ];
