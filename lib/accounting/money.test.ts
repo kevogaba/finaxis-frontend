@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  basisPointsAsPercent,
   absoluteAmount,
   compareAmounts,
   convertAmount,
@@ -282,5 +283,18 @@ describe('formatSignedAmount', () => {
   it('keeps a credit closing as a Cr figure, never a minus', () => {
     expect(formatSignedAmount('-98765432110379258.21', 'KES', 'en-GB')).not.toContain('-');
     expect(formatSignedAmount('-98765432110379258.21', 'KES', 'en-GB')).toContain(' Cr');
+  });
+});
+
+describe('basisPointsAsPercent', () => {
+  it.each([
+    ['0', '0'],
+    ['1', '0.01'],
+    ['50', '0.5'],
+    ['100', '1'],
+    ['125', '1.25'],
+    ['10000', '100'],
+  ])('%s basis points is %s%%', (basisPoints, percent) => {
+    expect(basisPointsAsPercent(basisPoints)).toBe(percent);
   });
 });

@@ -55,6 +55,16 @@ const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
   { id: 'rate.read', label: 'View exchange rates', codes: ['exchange_rate.view'] },
   { id: 'rate.propose', label: 'Propose exchange rates', codes: ['exchange_rate.propose'] },
   { id: 'rate.approve', label: 'Approve exchange rates', codes: ['exchange_rate.approve'] },
+  {
+    id: 'rate-tolerance.propose',
+    label: 'Propose exchange rate tolerances',
+    codes: ['exchange_rate_tolerance.propose'],
+  },
+  {
+    id: 'rate-tolerance.approve',
+    label: 'Approve and retire exchange rate tolerances',
+    codes: ['exchange_rate_tolerance.approve'],
+  },
 ];
 
 /**

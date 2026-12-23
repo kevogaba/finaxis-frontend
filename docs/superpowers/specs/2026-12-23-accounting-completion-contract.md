@@ -331,3 +331,56 @@ violations and doesn't say which item failed.
 
 Codes other than `forbidden` and `validation_failed` have the `accounting.` prefix. Every mutation can also
 answer 409 `accounting.posting_retries_exhausted`.
+
+## 6. Exchange rate tolerances
+
+A tolerance says how far a journal's rate may be from the approved `DAILY` rate, and how old that rate may be.
+`currency_code: null` is the default, for every foreign currency.
+
+Everything here is checked tenant-wide. A mutation also needs `exchange_rate.view`.
+
+| Method and path (`/api/v1/accounting`)         | Permission                        | Success                                                    |
+| ---------------------------------------------- | --------------------------------- | ---------------------------------------------------------- |
+| `GET /exchange-rate-tolerances`                | `exchange_rate.view`              | 200 page, newest `proposed_at` first, then `id` descending |
+| `GET /exchange-rate-tolerances/{id}`           | `exchange_rate.view`              | 200 tolerance                                              |
+| `POST /exchange-rate-tolerances`               | `exchange_rate_tolerance.propose` | 201 tolerance, with `Location`                             |
+| `POST /exchange-rate-tolerances/{id}/approve`  | `exchange_rate_tolerance.approve` | 200 tolerance, no body                                     |
+| `POST /exchange-rate-tolerances/{id}/reject`   | `exchange_rate_tolerance.approve` | 200 tolerance, body `{reason}`                             |
+| `POST /exchange-rate-tolerances/{id}/withdraw` | `exchange_rate_tolerance.propose` | 200 tolerance, no body                                     |
+| `POST /exchange-rate-tolerances/{id}/retire`   | `exchange_rate_tolerance.approve` | 200 tolerance, no body and no reason                       |
+
+### 6.1 Query, body and response
+
+- **Query:** `page`, `size` (default 25, at most 100) and `status` only. The errors are section 5.1's.
+- **Body:** `currency_code` (optional or null), `band_bps` (required, 0 to 10000) and `max_rate_age_days` (0 to
+  31, 0 when it is absent). An unknown field or a wrong type is 400 `invalid_json`. A number out of range is a
+  422, not a violation.
+- **Response:** `id`, `currency_code?`, `band_bps`, `max_rate_age_days`, `status`, `proposed_by`, `proposed_at`,
+  `decided_by?`, `decided_at?`, `decision_reason?` (only when `REJECTED`), `retired_by?`, `retired_at?`,
+  `row_version`.
+- **Statuses:** `PENDING`, then `APPROVED`, `REJECTED` or `WITHDRAWN`. An approved one ends as `RETIRED`, by the
+  retire route or when its replacement is approved; it keeps the decision that approved it.
+
+### 6.2 Refusals, in the order they are checked
+
+| Act      | Order                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Propose  | 400 `validation_failed`; 403 `forbidden`; 422 `exchange_rate_tolerance_invalid`; for a named currency 409 `functional_currency_unavailable`, 422 `currency_invalid` or `exchange_rate_currency_functional`; 409 `exchange_rate_tolerance_pending` |
+| Approve  | 403 `forbidden`; 404 `…_not_found`; 409 `…_not_pending`; 403 `…_self_approval`; 403 `…_retirer_is_approver` when the caller approved the one it replaces                                                                                          |
+| Reject   | 403 `forbidden`; 422 `…_reason_required` or `…_reason_too_long` (500); 404; 409 `…_not_pending`; 403 `…_self_approval`                                                                                                                            |
+| Withdraw | 403 `forbidden`; 404; 409 `…_not_pending`; 403 `…_not_the_proposer`                                                                                                                                                                               |
+| Retire   | 403 `forbidden`; 404; 409 `…_not_approved`; 403 `…_retirer_is_approver`. The proposer may retire                                                                                                                                                  |
+
+`…` stands for `exchange_rate_tolerance`. The prefix and `posting_retries_exhausted` are as in section 5.2.
+
+### 6.3 The check
+
+- It runs only while an approved default exists. A currency's own approved tolerance then replaces both the band
+  and the age.
+- The reference is the newest approved `DAILY` rate dated from the posting date less the age, up to the posting
+  date. A rate exactly on the edge of the band passes.
+- Ordinary and manual journals are checked. Reversals, revaluations, closing and opening journals aren't.
+- A manual journal is checked when it is submitted, at its posting date or else the business date, after its
+  conversions and before the rounding and balance checks; and again when it is approved. The first failing line
+  answers 422 `accounting.exchange_rate_outside_tolerance` or `accounting.exchange_rate_reference_missing`,
+  without naming the line, the rate or the band.

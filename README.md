@@ -215,7 +215,8 @@ app/
 │   │                            # roll-up, the balance sheet, the income statement and the account ledger
 │   │                            # (ledger/[accountId]/: one sealed cursor in the URL, no trail)
 │   │                            # exchange-rates/: the reference rates (list, propose up to 100, record
-│   │                            # with approve, reject and withdraw)
+│   │                            # with approve, reject and withdraw), and tolerances/ (the band a
+│   │                            # journal's rate must stay in: list, propose, record with retire)
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
@@ -305,7 +306,7 @@ modules/
 │                                # components; slice 6, read side), opening balances
 │                                # (opening-balances/: contract, query, service, rules, actions, the
 │                                # line editor's arithmetic and components), and the reference
-│                                # exchange rates (exchange-rates/)
+│                                # exchange rates and their tolerances (exchange-rates/)
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution

@@ -251,6 +251,15 @@ export const EXCHANGE_RATE_STATUSES: ReferenceTable = [
   { value: 'SUPERSEDED', label: 'Superseded' },
 ];
 
+/** `ExchangeRateToleranceStatus`, `domain/ExchangeRateModel.kt`. */
+export const EXCHANGE_RATE_TOLERANCE_STATUSES: ReferenceTable = [
+  { value: 'PENDING', label: 'Waiting for approval' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'WITHDRAWN', label: 'Withdrawn' },
+  { value: 'RETIRED', label: 'Retired' },
+];
+
 const EXCHANGE_RATE_TONES: Readonly<Record<string, StatusTone>> = {
   PENDING: 'warning',
   APPROVED: 'success',

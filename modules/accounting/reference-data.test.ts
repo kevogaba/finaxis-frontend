@@ -7,6 +7,7 @@ import {
   CONTROL_SUBLEDGER_KINDS,
   DESIGNATIONS,
   EXCHANGE_RATE_STATUSES,
+  EXCHANGE_RATE_TOLERANCE_STATUSES,
   EXCHANGE_RATE_TYPES,
   exchangeRateTone,
   FISCAL_PERIOD_STATUSES,
@@ -241,5 +242,18 @@ describe('exchange rate reference data', () => {
     expect(exchangeRateTone('REJECTED')).toBe('error');
     expect(exchangeRateTone('SUPERSEDED')).toBe('default');
     expect(exchangeRateTone('SOMETHING_NEW')).toBe('default');
+  });
+});
+
+describe('EXCHANGE_RATE_TOLERANCE_STATUSES', () => {
+  it('ends a tolerance as Retired, which a rate never is', () => {
+    expect(EXCHANGE_RATE_TOLERANCE_STATUSES.map((entry) => entry.value)).toEqual([
+      'PENDING',
+      'APPROVED',
+      'REJECTED',
+      'WITHDRAWN',
+      'RETIRED',
+    ]);
+    expect(exchangeRateTone('RETIRED')).toBe('default');
   });
 });

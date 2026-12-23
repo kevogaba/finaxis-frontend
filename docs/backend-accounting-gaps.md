@@ -289,3 +289,10 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-44: an approved rate can't be revoked, and a superseded one doesn't link to its successor.** Ask: a
   `superseded_by` field, and a retire route like the tolerances'.
 - **AG-45: rates sort by when they were proposed, never by their date.** Ask: a sort by `rate_date`.
+- **AG-46: nothing says which tolerances are in force, or whether journals are being checked.** The list filters by
+  status only, so the pages read one page of 100 approved tolerances. Ask: a currency filter, and a read of the
+  check's state.
+- **AG-47: retiring a tolerance takes no reason.** Retiring the default stops the check for every currency, and the
+  record can't say why. Ask: a reason on retire.
+- **AG-48: a journal refused by the check doesn't say which line, rate or band was involved.** Ask: the line number,
+  the approved rate and its date in the refusal.

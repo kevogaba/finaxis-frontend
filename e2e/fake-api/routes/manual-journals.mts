@@ -22,6 +22,7 @@ import type {
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
 import { functionalDebitTotal, requireWithinLimit } from './authority-limits.mts';
 import { chartOf, glAccountIdForCode } from './gl-accounts.mts';
+import { requireRatesWithinTolerance } from './exchange-rate-tolerances.mts';
 
 /**
  * Manual journals (`ManualJournalController`, `/api/v1/accounting/manual-journals`, contract D). The
@@ -48,9 +49,12 @@ import { chartOf, glAccountIdForCode } from './gl-accounts.mts';
  *   all-roles member).
  * Every journal carries a fake-only `createdBy`; a submitted one also `submittedBy`, never on the wire.
  *
- * Not modelled (the fake's limits): the FX tolerance and reference-rate checks, the FX rounding line,
- * control-account references, a settlement's restatement at its carried value on approval, and the close-readiness link to pending journals (slice 3's fake close
- * stays as it is).
+ * A run whose tolerances hold an approved default checks each foreign line's rate on submit and
+ * approve (`requireRatesWithinTolerance`); no ordinary accounting scenario has one.
+ *
+ * Not modelled (the fake's limits): the FX rounding line, control-account references, a settlement's
+ * restatement at its carried value on approval, and the close-readiness link to pending journals
+ * (slice 3's fake close stays as it is).
  */
 
 const STATUSES: readonly string[] = ['DRAFT', 'PENDING_APPROVAL', 'POSTED', 'CANCELLED'];
@@ -1051,7 +1055,12 @@ function amendJournal(
 
 // --- Transitions ------------------------------------------------------------------------------
 
-type Act = (access: AccessContext, journal: FakeManualJournal, reason: string | null) => void;
+type Act = (
+  access: AccessContext,
+  journal: FakeManualJournal,
+  reason: string | null,
+  state: RunState,
+) => void;
 
 /** One of the reason-carrying transitions: its gate, the record, then `act` (which checks and moves). */
 function transition(verb: string, permission: string, act: Act): Route {
@@ -1067,7 +1076,7 @@ function transition(verb: string, permission: string, act: Act): Route {
       const body = raw === undefined ? {} : objectBody(raw, ['reason']);
       const reason = stringField(body, 'reason', { required: false });
       sendIdempotent(context, body, () => {
-        act(access, journal, reason);
+        act(access, journal, reason, context.state);
         return journalWire(journal);
       });
     },
@@ -1107,6 +1116,15 @@ function approveJournal(
   if (period.status === 'CLOSED') throw fiscalPeriodClosed();
   if (period.status === 'LOCKED') throw fiscalPeriodLocked();
   requireConverted(journal.lines);
+  requireRatesWithinTolerance(
+    state,
+    access.organisation.baseCurrencyCode,
+    journal.lines.map((line) => ({
+      currencyCode: line.currencyCode,
+      rate: line.functionalPerUnitRate,
+    })),
+    posting,
+  );
   requireBalanced(journal.lines);
 
   journal.transactionDate ??= today;
@@ -1277,10 +1295,23 @@ export const manualJournalRoutes: readonly Route[] = [
     );
   }),
 
-  transition('submit', 'journal.submit', (access, journal, reason) => {
+  transition('submit', 'journal.submit', (access, journal, reason, state) => {
     if (journal.createdBy !== access.claims.userId) throw notTheMaker();
     requireStatus(journal, 'DRAFT');
     requireConverted(journal.lines);
+    // At the draft's posting date, else the business date; with neither the platform skips it.
+    const postingDate = journal.postingDate ?? businessDateOf(state, access.organisation.id);
+    if (postingDate !== null) {
+      requireRatesWithinTolerance(
+        state,
+        access.organisation.baseCurrencyCode,
+        journal.lines.map((line) => ({
+          currencyCode: line.currencyCode,
+          rate: line.functionalPerUnitRate,
+        })),
+        postingDate,
+      );
+    }
     requireBalanced(journal.lines);
     reasonLength(reason, 'accounting.reason_too_long');
     bump(journal, 'PENDING_APPROVAL', reason);

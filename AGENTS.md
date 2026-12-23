@@ -233,6 +233,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   link to the paginated, filtered list when there are more) are a twentieth, named exception: a bounded
   preview, because the page's URL cursor belongs to the manual journals; no licence for an unbounded list
   (plan `docs/superpowers/plans/2026-12-23-accounting-completion-04a-exchange-rates.md`, Task 5).
+  The same page's pending exchange rate tolerances
+  (`modules/accounting/exchange-rates/components/pending-tolerances-section.tsx`: the five newest, with
+  a link to the paginated, filtered list) and the approved tolerances behind the tolerance pages' "is
+  the check on" text and their disabled reasons (`readApprovedTolerances`: one page of 100
+  `status=APPROVED`, at most one per currency and the default; more than that, or a failed read, counts
+  as unknown) are a twenty-first, named exception: a bounded preview and a lookup, not a data-listing
+  directory, so no licence for an unbounded list (plan
+  `docs/superpowers/plans/2026-12-23-accounting-completion-04b-tolerances.md`, Tasks 2, 4 and 5).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

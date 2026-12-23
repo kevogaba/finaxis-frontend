@@ -121,6 +121,12 @@ export function trimTrailingZeros(value: string): string {
   return value.replace(/0+$/, '').replace(/\.$/, '');
 }
 
+/** Basis points as a percentage, exactly: `50` is `0.5`, `10000` is `100`. Takes a whole number's digits. */
+export function basisPointsAsPercent(basisPoints: string): string {
+  const { units, scale } = parseAmount(basisPoints);
+  return trimTrailingZeros(renderUnits(units, scale + 2));
+}
+
 /** True when the amount is strictly greater than zero. */
 export function isPositiveAmount(value: string): boolean {
   return compareAmounts(value, '0') === 1;
