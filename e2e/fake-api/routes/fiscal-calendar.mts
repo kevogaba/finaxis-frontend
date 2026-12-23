@@ -234,6 +234,10 @@ function calendarOf(state: RunState): Calendar {
   };
 }
 
+/** The run's fiscal period with this id. */
+export const findFiscalPeriod = (state: RunState, id: string): FakeFiscalPeriod | undefined =>
+  calendarOf(state).periods.find((period) => period.id === id);
+
 /** The run's fiscal period whose dates cover `isoDate` (ISO), or undefined when none does. Read by a
  * manual-journal approval to find the period it posts into (contract E.4). */
 export function fiscalPeriodCovering(

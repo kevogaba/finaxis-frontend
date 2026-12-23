@@ -496,6 +496,33 @@ export interface FakeExchangeRate {
   rowVersion: number;
 }
 
+/** One balance a revaluation run looked at, at storage scale. */
+export interface FakeRevaluationLine {
+  accountId: string;
+  branchId: string | null;
+  currencyCode: string;
+  foreignBalance: string;
+  functionalBalance: string;
+  closingRate: string;
+  targetFunctional: string;
+  adjustmentFunctional: string;
+  journalEntryId: string | null;
+}
+
+/** A period-end FX revaluation run (fx-revaluation.mts). `revaluationDate` is ISO. */
+export interface FakeRevaluationRun {
+  id: string;
+  fiscalPeriodId: string;
+  runNumber: number;
+  revaluationDate: string;
+  functionalCurrencyCode: string;
+  linesAdjusted: number;
+  journalsPosted: number;
+  createdAt: string;
+  createdBy: string;
+  lines: FakeRevaluationLine[];
+}
+
 /** A tenant or branch closure as the fake stores it (#507, V62). Dates are ISO; the route renders the wire. */
 export interface FakeBusinessCalendarClosure {
   id: string;
@@ -577,6 +604,10 @@ export interface RunState {
   exchangeRateTolerances?: FakeExchangeRateTolerance[];
   /** The reference exchange rates (routes/exchange-rates.mts), seeded by the rates scenarios only. */
   exchangeRates?: FakeExchangeRate[];
+  /** The FX revaluation runs, oldest first; none is seeded. */
+  revaluationRuns?: FakeRevaluationRun[];
+  /** Seeds an account that holds FX_REVALUATION (routes/gl-accounts.mts). */
+  revaluesFx?: boolean;
   /** The tenant's regulatory bindings (#513, V65), seeded on first use (routes/regulatory-bindings.mts). */
   regulatoryBindings?: FakeRegulatoryBinding[];
   /** The platform's pack versions (#513, ADR 0060 W1), copied from the fixtures on first use (routes/regulatory-packs.mts). */

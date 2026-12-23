@@ -3844,6 +3844,29 @@ function rateCheckedAccountant(usdRate: string | null, codes: readonly string[])
   };
 }
 
+/** Completion slice 5: August 2026 is open and ended, and holds a USD balance that the seeded closing
+ * rate moves. `rates: false` leaves the closing rate out; `account: false` the gain or loss account. */
+function fxRevaluationActingAs(
+  codes: readonly string[],
+  options: { rates?: boolean; account?: boolean } = {},
+): () => RunState {
+  return () => {
+    const state = withBaselineGrants(accountingActingAs('allRoles')(), [
+      ...codes,
+      'exchange_rate.view',
+      'exchange_rate.propose',
+      'user.view',
+      'branch.view',
+      'business_date.view',
+    ]);
+    state.exchangeRates = exchangeRateSeeds().filter(
+      (rate) => options.rates !== false || rate.rateType !== 'CLOSING',
+    );
+    state.revaluesFx = options.account !== false;
+    return state;
+  };
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4484,6 +4507,18 @@ const BUILDERS = {
   'exchange-rates-as-reader': exchangeRatesActingAs('noAccounting', ['exchange_rate.view'], {
     reads: false,
   }),
+  // Completion slice 5: someone who may run a revaluation, a reader, a missing closing rate, and no
+  // account for the gain or loss.
+  'fx-revaluation-as-runner': fxRevaluationActingAs(['fx_revaluation.view', 'fx_revaluation.run']),
+  'fx-revaluation-as-reader': fxRevaluationActingAs(['fx_revaluation.view']),
+  'fx-revaluation-missing-rate': fxRevaluationActingAs(
+    ['fx_revaluation.view', 'fx_revaluation.run'],
+    { rates: false },
+  ),
+  'fx-revaluation-no-account': fxRevaluationActingAs(
+    ['fx_revaluation.view', 'fx_revaluation.run'],
+    { account: false },
+  ),
   'exchange-rates-empty': exchangeRatesActingAs(
     'accountant',
     ['exchange_rate.view', 'exchange_rate.propose'],

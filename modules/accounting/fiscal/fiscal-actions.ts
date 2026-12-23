@@ -117,10 +117,12 @@ const READINESS_COMMON: Failures = {
     formError: "The organisation's business date can't be read right now. Try again in a moment.",
   },
   fx_revaluation_not_current: {
-    formError: "This period's FX revaluation is missing or out of date. Run it first.",
+    formError:
+      "This period's FX revaluation is missing or out of date. Open FX revaluation on the period and run it first.",
   },
   fx_revaluation_closing_rate_missing: {
-    formError: 'A closing exchange rate for this period is missing. Add it first.',
+    formError:
+      'An approved closing exchange rate for the last day of this period is missing. FX revaluation on the period shows which currencies need one.',
   },
   // The year's final period closes the year (platform ADR 0059).
   fiscal_year_has_open_period: {

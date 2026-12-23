@@ -115,6 +115,8 @@ const SEED_CONTROLS: Readonly<Record<string, string>> = {
 const SEED_FX_REALISED = '4000-2.1';
 /** Holds retained earnings in the year-end scenarios only. */
 const YEAR_END_RETAINED = '3000-1.1';
+/** Holds the revaluation gain or loss in the FX revaluation scenarios only. */
+const REVALUATION_GAIN_LOSS = '4000-2.2';
 const SEED_STATUSES: Readonly<Record<string, string>> = {
   '4000-1.1': 'PENDING_APPROVAL',
   '5000-2.2': 'DRAFT',
@@ -266,6 +268,11 @@ export function chartOf(state: RunState): FakeGlAccount[] {
     ].sort(byCode);
     const retained = state.glAccounts.find((account) => account.code === YEAR_END_RETAINED);
     if (state.atYearEnd && retained) retained.designation = 'RETAINED_EARNINGS';
+    const gainLoss = state.glAccounts.find((account) => account.code === REVALUATION_GAIN_LOSS);
+    if (state.revaluesFx && gainLoss) {
+      gainLoss.designation = 'FX_REVALUATION';
+      gainLoss.manualPostingAllowed = false;
+    }
   }
   return state.glAccounts;
 }

@@ -7,6 +7,7 @@ import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import AssessmentOutlined from '@mui/icons-material/AssessmentOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import SwapVertOutlined from '@mui/icons-material/SwapVertOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
 /**
@@ -64,6 +65,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Exchange rates',
     icon: CurrencyExchangeOutlined,
     requiresAny: ['exchange_rate.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/fx-revaluations',
+    label: 'FX revaluations',
+    icon: SwapVertOutlined,
+    requiresAny: ['fx_revaluation.view'],
     tenantWide: true,
   },
   {

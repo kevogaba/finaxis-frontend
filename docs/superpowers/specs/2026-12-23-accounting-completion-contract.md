@@ -384,3 +384,43 @@ Everything here is checked tenant-wide. A mutation also needs `exchange_rate.vie
   conversions and before the rounding and balance checks; and again when it is approved. The first failing line
   answers 422 `accounting.exchange_rate_outside_tolerance` or `accounting.exchange_rate_reference_missing`,
   without naming the line, the rate or the band.
+
+## 7. FX revaluation
+
+| Method and path (`/api/v1/accounting`)           | Permission            | Success                                                              |
+| ------------------------------------------------ | --------------------- | -------------------------------------------------------------------- |
+| `GET /fx-revaluations/preview?fiscal_period_id=` | `fx_revaluation.view` | 200 preview; writes nothing                                          |
+| `GET /fx-revaluations`                           | `fx_revaluation.view` | 200 page of runs, newest first; `fiscal_period_id` filter            |
+| `GET /fx-revaluations/{id}`                      | `fx_revaluation.view` | 200 detail; `page` and `size` page the lines                         |
+| `POST /fx-revaluations`                          | `fx_revaluation.run`  | 201 detail with every line, no `Location`; body `{fiscal_period_id}` |
+
+There is no approval, reason or undo.
+
+### 7.1 Responses
+
+- **Preview:** `fiscal_period_id`, `revaluation_date` (the period's last day), `functional_currency_code`,
+  `applicable`, `missing_rate_currencies`, `lines_considered`, `lines_adjusted`, `lines`. Unpaged. It works for a
+  period in any status. It reports missing rates, but not the other reasons a run would be refused.
+- **Run:** `id`, `fiscal_period_id`, `run_number` (from 1 for each period), `revaluation_date`,
+  `functional_currency_code`, `lines_considered`, `lines_adjusted`, `journals_posted`, `created_at`, `created_by`.
+- **Detail:** `{run, lines, page, page_size, total_lines}`. The paging is flat, not `ApiPage`.
+- **Line:** `account_id`, `account_code` (null in a run), `branch_id` (null is the institution level, not every
+  branch), `currency_code`, `foreign_balance`, `functional_balance`, `closing_rate`, `target_functional`,
+  `adjustment_functional` (these three are null together when the currency has no rate) and `journal_entry_id`
+  (null in the preview). Debit is positive. A positive adjustment is a gain and a negative one a loss, for assets
+  and liabilities alike. The number of decimals differs between preview and run, so compare them as decimals.
+
+`applicable: false` means that no foreign balance exists on that day, and the period can close without a run.
+`lines_adjusted` leaves out balances whose rate is missing.
+
+### 7.2 Refusals of a run, in the order they are checked
+
+400 `validation_failed`; 403 `forbidden`; 404 `fiscal_period_not_found`; 409 `fiscal_period_not_yet_open`,
+`fiscal_period_closed` or `fiscal_period_locked`; 409 `fx_revaluation_period_not_ended` (the last day itself is
+allowed); 422 `functional_currency_unavailable`; 409 `fx_revaluation_closing_rate_missing`; 422
+`fx_revaluation_account_missing` (only when there is something to adjust). A refusal leaves no run and no journal.
+
+A run posts one `REVALUATION` journal for each branch with an adjustment, dated the period's last day. Each
+adjusted account gets a line with a zero amount in its own currency. A repeat always records a new run and posts
+only the difference. Closing the period, or approving a close request, answers 409
+`fx_revaluation_closing_rate_missing` or `fx_revaluation_not_current`.

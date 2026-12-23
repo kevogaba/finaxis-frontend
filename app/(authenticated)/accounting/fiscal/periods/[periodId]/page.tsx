@@ -53,6 +53,10 @@ import {
   type PeriodAction,
   type RequestDecision,
 } from '@/modules/accounting/fiscal/fiscal-rules';
+import {
+  canReadRevaluations,
+  periodRevaluationHref,
+} from '@/modules/accounting/fx-revaluations/revaluation-rules';
 import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import {
   FISCAL_PERIOD_STATUSES,
@@ -196,6 +200,11 @@ export default async function FiscalPeriodRecordPage({
       </Button>
     </>
   ) : null;
+  const revaluationLink = canReadRevaluations(holder) ? (
+    <Button component={NextLink} href={periodRevaluationHref(record.id)} variant="outlined">
+      FX revaluation
+    </Button>
+  ) : null;
   const yearLink = year.ok
     ? { href: `/accounting/fiscal/${year.value.id}`, label: `Back to ${year.value.name}` }
     : { href: '/accounting/fiscal', label: 'Back to fiscal calendar' };
@@ -216,9 +225,10 @@ export default async function FiscalPeriodRecordPage({
           />
         }
         actions={
-          actions.length > 0 || reportLinks !== null ? (
+          actions.length > 0 || reportLinks !== null || revaluationLink !== null ? (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
               {reportLinks}
+              {revaluationLink}
               {actions.length > 0 && (
                 <PeriodActions
                   periodId={record.id}
