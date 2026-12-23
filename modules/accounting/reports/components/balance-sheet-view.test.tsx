@@ -6,7 +6,7 @@ import { BalanceSheetView } from './balance-sheet-view';
 
 const CASH_ID = '0196c8a2-7d2f-7b1e-8a55-000000000101';
 const DEPOSITS_ID = '0196c8a2-7d2f-7b1e-8a55-000000000201';
-const EARNINGS = 'Current earnings (profit since the first posting; no year-end close yet)';
+const EARNINGS = 'Current earnings (profit not yet closed to retained earnings)';
 
 // Assets 98,765,432,110,379,258.21 = liabilities 98,765,432,110,245,043.21 + current earnings 134,215.00.
 const sheet = balanceSheetSchema.parse({

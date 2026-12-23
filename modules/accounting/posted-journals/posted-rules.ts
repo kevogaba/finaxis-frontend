@@ -52,9 +52,16 @@ export interface ReversalContext {
   reversedByNumber: string | null;
 }
 
+/** Entry types the platform never reverses one by one (`JournalReversalService`), and what to do. */
+const NOT_REVERSIBLE: Readonly<Record<string, string | undefined>> = {
+  CLOSING:
+    "A year-end closing journal can't be reversed. Reopen the year's final period and close it again.",
+  OPENING: "An opening journal can't be reversed on its own, only with its whole opening batch.",
+};
+
 /**
  * Whether the journal can be reversed from the selected context. The refusals come in R6's order
- * (a reversal, then an already-reversed journal) and then R5's branch rule, which is the only one
+ * (a reversal, a closing or opening journal, then an already-reversed journal) and then R5's branch rule, which is the only one
  * that sets `changeBranch`. Self-reversal is not pre-empted: the wire carries no poster (AG-18).
  */
 export function reversalState(
@@ -67,6 +74,9 @@ export function reversalState(
       reason: "A reversal can't be reversed. Post a new journal to correct it.",
     };
   }
+
+  const notReversible = NOT_REVERSIBLE[journal.entryType];
+  if (notReversible !== undefined) return { allowed: false, reason: notReversible };
 
   if (journal.reversedByJournalEntryId !== null) {
     return {

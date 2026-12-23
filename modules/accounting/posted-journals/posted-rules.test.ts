@@ -110,6 +110,28 @@ describe('reversalState (R6, then R5)', () => {
     });
   });
 
+  it.each([
+    [
+      'CLOSING',
+      "A year-end closing journal can't be reversed. Reopen the year's final period and close it again.",
+    ],
+    [
+      'OPENING',
+      "An opening journal can't be reversed on its own, only with its whole opening batch.",
+    ],
+  ])('a %s journal is blocked before the reversed and branch checks', (entryType, reason) => {
+    expect(
+      reversalState(
+        journal({
+          entryType,
+          branchId: HEAD_OFFICE,
+          reversedByJournalEntryId: 'c0000000-0000-4000-8000-000000000001',
+        }),
+        context({ selectedBranchId: WESTLANDS, branchName: 'Head Office' }),
+      ),
+    ).toEqual({ allowed: false, reason });
+  });
+
   it('a reversed journal is blocked naming journal 997', () => {
     const state = reversalState(
       journal({ reversedByJournalEntryId: 'c0000000-0000-4000-8000-000000000001' }),

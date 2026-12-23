@@ -270,8 +270,8 @@ function balanceSheetSectionFrom(
 }
 
 /**
- * `BalanceSheetResponse`: balances as of `as_of_date`. `current_earnings` is profit since the first
- * posting (no year-end close yet). The platform proves it balanced or refuses, so `balanced` is kept
+ * `BalanceSheetResponse`: balances as of `as_of_date`. `current_earnings` is the profit
+ * not yet closed to retained earnings. The platform proves it balanced or refuses, so `balanced` is kept
  * as sent.
  */
 export const balanceSheetSchema = z

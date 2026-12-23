@@ -122,6 +122,19 @@ const READINESS_COMMON: Failures = {
   fx_revaluation_closing_rate_missing: {
     formError: 'A closing exchange rate for this period is missing. Add it first.',
   },
+  // The year's final period closes the year (platform ADR 0059).
+  fiscal_year_has_open_period: {
+    formError:
+      'This is the last period of the fiscal year, and another period of the year is still open. Close every other period first.',
+  },
+  retained_earnings_account_missing: {
+    formError:
+      'This is the last period of the fiscal year, and closing it needs an active account with the Retained earnings designation. Set one up in the chart of accounts first.',
+  },
+  year_end_close_scope_too_large: {
+    formError:
+      'More than 2,000 income and expense accounts in one branch need closing, which is more than the platform allows. Contact support.',
+  },
 };
 
 const CLOSE_READINESS: Failures = {
@@ -230,6 +243,13 @@ const PERIOD_FAILURES: Record<PeriodAction, Failures> = {
     fiscal_period_self_approval: {
       formError: 'You closed this period, so a different person must reopen it.',
     },
+    fiscal_year_closed: {
+      formError: "This fiscal year is closed. Reopen the year's last period first.",
+    },
+    fiscal_year_followed_by_closed_year: {
+      formError:
+        'A later fiscal year already has closed periods. Reopen those first, latest first.',
+    },
     forbidden: { formError: 'Reopening a period needs the reopen permission.' },
   },
   lock: {
@@ -305,6 +325,10 @@ const DECISION_FAILURES: Record<RequestDecision, Failures> = {
 
 const CREATE_YEAR_FAILURES: Failures = {
   fiscal_year_code_taken: onField('code', 'That fiscal year code is already in use.'),
+  fiscal_year_not_statutory: {
+    formError:
+      "These dates don't fit the financial year your regulatory pack sets. The year must end the day before the pack's start date. A week pattern can't be used, and only a first or transition year may be shorter.",
+  },
   fiscal_year_overlaps: { formError: 'These dates overlap another fiscal year.' },
   fiscal_calendar_conflict: {
     formError: 'Another change to the fiscal calendar happened at the same time. Try again.',

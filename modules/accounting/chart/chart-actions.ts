@@ -72,7 +72,7 @@ const SHARED_FAILURES: Failures = {
   ),
   gl_account_designation_invalid: onField(
     'designation',
-    "This designation can't be used on this account.",
+    "This account can't hold this designation. Check its class, usage, currency, and the manual posting and monetary settings.",
   ),
   control_account_duplicate: onField(
     'controlSubledgerKind',
@@ -198,6 +198,18 @@ const TRANSITION_FAILURES: Record<Transition, Failures> = {
     },
     fx_rounding_account_in_use: {
       formError: 'This is the FX rounding account. Choose another first.',
+    },
+    fx_realised_account_in_use: {
+      formError: "This is the realised FX account, so it can't be deactivated.",
+    },
+    retained_earnings_account_in_use: {
+      formError: "This is the retained earnings account, so it can't be deactivated.",
+    },
+    inter_branch_account_in_use: {
+      formError: "This is the inter-branch account, so it can't be deactivated.",
+    },
+    gl_account_referenced_by_mapping_set: {
+      formError: 'An approved account mapping set uses this account.',
     },
   },
   cancel: {

@@ -630,7 +630,7 @@ export const reportRoutes: readonly Route[] = [
     const assets = statementLinesOf(chart, rows, 'ASSET', depthOf);
     const liabilities = statementLinesOf(chart, rows, 'LIABILITY', depthOf);
     const equity = statementLinesOf(chart, rows, 'EQUITY', depthOf);
-    // Current earnings: income less expenses since inception (no year-end close, platform #370).
+    // Current earnings: income less expenses not yet closed (no seeded year has been closed).
     const earningIds = new Set(
       chart
         .filter(

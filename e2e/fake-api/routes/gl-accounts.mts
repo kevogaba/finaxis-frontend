@@ -34,7 +34,13 @@ const CODE_PATTERN = /^[A-Za-z0-9._-]{1,32}$/;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 const CLASSES: readonly string[] = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'];
 const USAGES: readonly string[] = ['HEADER', 'POSTABLE'];
-const DESIGNATIONS: readonly string[] = ['FX_ROUNDING', 'FX_REVALUATION'];
+const DESIGNATIONS: readonly string[] = [
+  'FX_ROUNDING',
+  'FX_REVALUATION',
+  'FX_REALISED',
+  'RETAINED_EARNINGS',
+  'INTER_BRANCH',
+];
 const SUBLEDGER_KINDS: readonly string[] = [
   'SAVINGS_DEPOSITS',
   'SHARE_CAPITAL',
@@ -118,6 +124,10 @@ const byCode = (a: { code: string }, b: { code: string }): number =>
 
 const monetaryByDefault = (accountClass: string): boolean =>
   accountClass === 'ASSET' || accountClass === 'LIABILITY';
+
+/** `GlAccountCurrencyPolicy.monetaryDefault`: an inter-branch account is never monetary. */
+const monetaryDefault = (accountClass: string, designation: string | null): boolean =>
+  designation !== 'INTER_BRANCH' && monetaryByDefault(accountClass);
 
 /** Contract §B.3: a debit-normal class (asset, expense) flipped by a contra account. */
 const normalBalance = (account: FakeGlAccount): 'DEBIT' | 'CREDIT' =>
@@ -315,6 +325,18 @@ const duplicateCode = () =>
   problem(409, 'accounting.gl_account_duplicate_code', 'An account with this code already exists.');
 const designationTaken = () =>
   problem(409, 'accounting.gl_account_designation_taken', 'The designation is already held.');
+const designationInvalid = () =>
+  problem(
+    422,
+    'accounting.gl_account_designation_invalid',
+    'The account cannot hold the designation.',
+  );
+const designatedInUse = (designation: string) =>
+  problem(
+    409,
+    `accounting.${designation.toLowerCase()}_account_in_use`,
+    'The account holds a designation and stays in the chart.',
+  );
 const controlDuplicate = () =>
   problem(
     409,
@@ -419,6 +441,42 @@ function requireDesignation(
   }
 }
 
+/** `GlAccountCurrencyPolicy.requireDesignationShape`, asked before the P&L currency rule. */
+function requireDesignationShape(
+  account: Pick<
+    FakeGlAccount,
+    | 'designation'
+    | 'accountClass'
+    | 'usage'
+    | 'isControlAccount'
+    | 'isContraAccount'
+    | 'isMonetary'
+    | 'manualPostingAllowed'
+    | 'currencyCode'
+  >,
+  functional: string,
+): void {
+  if (account.designation === null) return;
+  const pnl = account.accountClass === 'INCOME' || account.accountClass === 'EXPENSE';
+  const shapes: Record<string, boolean> = {
+    FX_ROUNDING: pnl && account.manualPostingAllowed,
+    FX_REVALUATION: pnl && !account.manualPostingAllowed,
+    FX_REALISED: pnl && !account.manualPostingAllowed,
+    RETAINED_EARNINGS: account.accountClass === 'EQUITY' && !account.isContraAccount,
+    INTER_BRANCH:
+      monetaryByDefault(account.accountClass) &&
+      !account.isContraAccount &&
+      !account.manualPostingAllowed &&
+      !account.isMonetary,
+  };
+  const fits =
+    shapes[account.designation] === true &&
+    account.usage === 'POSTABLE' &&
+    !account.isControlAccount &&
+    account.currencyCode === functional;
+  if (!fits) throw designationInvalid();
+}
+
 /** A currency the chart can hold: a known code, and a P&L account only in the functional one. */
 function requireCurrency(accountClass: string, currency: string, functional: string): void {
   if (!KNOWN_CURRENCIES.includes(currency)) throw currencyInvalid();
@@ -497,12 +555,21 @@ function createAccount(state: RunState, access: AccessContext, fields: NewAccoun
     );
   }
   const currency = fields.currencyCode ?? functional;
+  if (!KNOWN_CURRENCIES.includes(currency)) throw currencyInvalid();
+  requireDesignationShape(
+    {
+      ...fields,
+      currencyCode: currency,
+      isMonetary: fields.isMonetary ?? monetaryDefault(fields.accountClass, fields.designation),
+    },
+    functional,
+  );
   requireCurrency(fields.accountClass, currency, functional);
   const parent =
     fields.parentId === null
       ? null
       : requireParent(chart, null, fields.parentId, fields.accountClass);
-  const isMonetary = fields.isMonetary ?? monetaryByDefault(fields.accountClass);
+  const isMonetary = fields.isMonetary ?? monetaryDefault(fields.accountClass, fields.designation);
   if (isMonetary && !monetaryByDefault(fields.accountClass)) throw monetaryInvalid();
   requireControl(chart, null, fields.isControlAccount, fields.controlSubledgerKind, currency);
   requireDesignation(chart, null, fields.designation);
@@ -660,6 +727,7 @@ function amendAccount(
   ) {
     throw duplicateCode();
   }
+  requireDesignationShape(next, access.organisation.baseCurrencyCode);
   if (changed.includes('designation')) requireDesignation(chart, account, next.designation);
   if (changed.includes('isMonetary') && next.isMonetary && !monetaryByDefault(next.accountClass)) {
     throw monetaryInvalid();
@@ -907,6 +975,7 @@ export const glAccountRoutes: readonly Route[] = [
         'You cannot deactivate this account.',
       );
     }
+    if (account.designation !== null) throw designatedInUse(account.designation);
     if (chartOf(access.state).some((c) => c.parentAccountId === account.id && isLive(c))) {
       throw problem(409, 'accounting.gl_account_has_children', 'The account has child accounts.');
     }

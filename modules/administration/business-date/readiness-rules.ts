@@ -38,6 +38,12 @@ const LABELS: Record<string, { pass: string; problem: (count: number | null) => 
     problem: () =>
       "The next business date has no open fiscal period (none covers it, or it isn't open yet, or it is closed)",
   },
+  // Advisory. PASS also means "no year is due to close", so it never says an account exists.
+  retained_earnings_account_designated: {
+    pass: 'Nothing missing for the year-end close',
+    problem: () =>
+      'A fiscal year is due to close, but no active account has the retained earnings designation',
+  },
 };
 
 function countOf(count: number | null, noun: string): string {

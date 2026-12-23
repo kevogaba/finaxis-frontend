@@ -8,8 +8,7 @@ import { formatBusinessDate } from '@/lib/format';
 import type { BalanceSheet, BalanceSheetSection } from '../report-contract';
 import { StatementSectionTable, type StatementSectionLine } from './statement-section-table';
 
-const CURRENT_EARNINGS_LABEL =
-  'Current earnings (profit since the first posting; no year-end close yet)';
+const CURRENT_EARNINGS_LABEL = 'Current earnings (profit not yet closed to retained earnings)';
 
 interface BalanceSheetViewProps {
   sheet: BalanceSheet;

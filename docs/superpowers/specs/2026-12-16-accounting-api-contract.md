@@ -1,5 +1,9 @@
 # Accounting API contract (wire)
 
+> Changes since this capture, up to platform `16e5e4f`, are in
+> [`2026-12-23-accounting-completion-contract.md`](2026-12-23-accounting-completion-contract.md), which
+> wins where the two differ.
+
 Status: **captured from source** (2026-12-16), for the Accounting workspace slices; **adversarially
 re-verified against the same commit** (2026-12-16): routes, permission codes, DTO fields, enums, paging
 and the problem code and status of every throw site were re-read, corrections applied in place, and
