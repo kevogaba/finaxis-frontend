@@ -1,21 +1,17 @@
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
-import Box from '@mui/material/Box';
 import type { PermissionHolder } from '@/auth/permissions';
-import NextLink from '@/components/navigation/next-link';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import type { UserSummary } from '@/modules/administration/users/user-contract';
 import { onboardingState, userStatusLabel } from '@/modules/administration/users/user-rules';
 import {
-  accountActionsNote,
+  accountActions,
   accountChipLabel,
   accountScopeNote,
-  availableAccountActions,
-  blockedAccountActions,
   membershipChipLabel,
 } from '../account-rules';
 import { AccountLifecycleActions } from './account-lifecycle-actions';
@@ -44,11 +40,9 @@ export function AccountRecord({
   signedInUserId,
   contextOrganisationId,
 }: AccountRecordProps) {
-  const actions = availableAccountActions(user.userStatus, holder);
   // The backend's ids on both sides, compared in one case (Ruling 6).
   const self = user.id.toLowerCase() === signedInUserId?.toLowerCase();
-  const blocked = blockedAccountActions(actions, { self });
-  const note = accountActionsNote(user.userStatus, holder);
+  const { actions, note } = accountActions({ status: user.userStatus, self }, holder);
   const onboarding = onboardingState(user.membershipStatus, user.userStatus);
   const items: DescriptionItem[] = [
     { label: 'Display name', value: user.displayName },
@@ -84,41 +78,29 @@ export function AccountRecord({
           </>
         }
         actions={
-          // Undefined, not an empty component: RecordHero renders its actions box whenever truthy.
-          actions.length > 0 || note ? (
-            <AccountLifecycleActions
-              userId={user.id}
-              userName={user.displayName}
-              username={user.username}
-              actions={actions}
-              blocked={blocked}
-              note={note}
-              contextOrganisationId={contextOrganisationId}
-            />
-          ) : undefined
-        }
-      />
-      <Box sx={{ mt: 4 }}>
-        <SectionCard
-          title="Account and membership"
-          actions={
+          <AccountLifecycleActions
+            userId={user.id}
+            userName={user.displayName}
+            username={user.username}
+            actions={actions}
             // The account across institutions: phone, last sign-in, Edit profile and the person's
             // other institutions. It needs `user.view`, as this record does.
-            <Button
-              component={NextLink}
-              href={`/platform-admin/users/${user.id}`}
-              variant="outlined"
-            >
-              View account
-            </Button>
-          }
-        >
+            links={[
+              { id: 'account', label: 'View account', href: `/platform-admin/users/${user.id}` },
+            ]}
+            contextOrganisationId={contextOrganisationId}
+          />
+        }
+        note={note ?? undefined}
+      />
+      <PageStack>
+        <SectionCard title="Details">
           <Alert severity="info" role="note" sx={{ mx: 4.5, mt: 3.5 }}>
             {accountScopeNote('institution')}
           </Alert>
           <DescriptionList items={items} />
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

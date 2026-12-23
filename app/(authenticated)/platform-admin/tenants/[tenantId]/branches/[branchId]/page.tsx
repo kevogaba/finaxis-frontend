@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
@@ -8,6 +7,7 @@ import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -128,11 +128,11 @@ export default async function InstitutionBranchPage({ params }: InstitutionBranc
         subtitle={institution ? `${record.branchCode} · ${institution}` : record.branchCode}
         status={<StatusChip value={record.status} />}
       />
-      <Box sx={{ mt: 4 }}>
-        <SectionCard title="Branch details" description={BRANCH_DETAIL_DESCRIPTION}>
+      <PageStack>
+        <SectionCard title="Details" description={BRANCH_DETAIL_DESCRIPTION}>
           <DescriptionList items={items} />
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

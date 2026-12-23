@@ -4,8 +4,8 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import OpenInNewOutlined from '@mui/icons-material/OpenInNewOutlined';
 import { DescriptionList } from '@/components/data-display/description-list';
+import { SectionCard } from '@/components/data-display/section-card';
 import { serverEnv } from '@/config/env.server';
-import { ProfileSection } from '@/modules/profile/components/profile-section';
 import { requireProfile } from '@/modules/profile/profile-service';
 
 export const metadata: Metadata = { title: 'Security · Profile' };
@@ -17,7 +17,7 @@ export default async function ProfileSecurityPage() {
   const accountConsoleUrl = `${serverEnv.KEYCLOAK_ISSUER.replace(/\/$/, '')}/account`;
 
   return (
-    <ProfileSection
+    <SectionCard
       title="Sign-in and security"
       description="Your identity provider (Keycloak) manages how you sign in."
     >
@@ -53,6 +53,6 @@ export default async function ProfileSecurityPage() {
           Open account console
         </Button>
       </Box>
-    </ProfileSection>
+    </SectionCard>
   );
 }

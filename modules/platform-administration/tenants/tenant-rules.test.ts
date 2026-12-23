@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BOOTSTRAP_STATUSES } from './tenant-contract';
 import {
-  availableTenantActions,
-  blockedTenantActions,
+  tenantActions,
+  TENANT_MAKER_NOTE,
   TENANT_PACK_REQUIRED,
   bootstrapStatusLabel,
   canRetryBootstrap,
@@ -36,6 +36,21 @@ const EVERY_CODE = {
   ],
 };
 
+const ME = 'a1000000-0000-4000-8000-0000000000aa';
+const OTHER = 'b2000000-0000-4000-8000-0000000000bb';
+const actor = (id: string) => ({ id, displayName: null });
+
+type Gate = Parameters<typeof tenantActions>[0];
+const tenant = (overrides: Partial<Gate>): Gate => ({
+  status: 'DRAFT',
+  requestedBy: null,
+  submittedBy: null,
+  regulatoryPackCode: 'KE-SASRA-NWDT',
+  ...overrides,
+});
+const open = (overrides: Partial<Gate>, ...permissions: string[]) =>
+  tenantActions(tenant(overrides), { permissions }, ME).actions;
+
 const VALID: TenantDraftValues = {
   ...EMPTY_TENANT_DRAFT,
   tenantCode: 'tujenge-traders',
@@ -61,130 +76,94 @@ describe('tenant lifecycle availability', () => {
     ['REJECTED', []],
     ['ARCHIVED', []],
   ] as const)('offers %s → %j with every code', (status, expected) => {
-    expect(availableTenantActions(status, EVERY_CODE)).toEqual(expected);
+    expect(tenantActions(tenant({ status }), EVERY_CODE, ME)).toEqual({
+      actions: expected,
+      note: null,
+    });
   });
 
   it("needs each action's own code, and offers nothing without the tenant.view read-back (BG-31)", () => {
-    expect(
-      availableTenantActions('ACTIVE', { permissions: ['tenant.view', 'tenant.suspend'] }),
-    ).toEqual(['suspend']);
-    expect(
-      availableTenantActions('PENDING_APPROVAL', {
-        permissions: ['tenant.approve', 'tenant.reject'],
-      }),
-    ).toEqual([]);
+    expect(open({ status: 'ACTIVE' }, 'tenant.view', 'tenant.suspend')).toEqual(['suspend']);
+    expect(open({ status: 'PENDING_APPROVAL' }, 'tenant.approve', 'tenant.reject')).toEqual([]);
   });
 
   // Platform #181 (BG-01): returning for changes is a checker's call on tenant.reject.
   it('offers Return for changes with tenant.reject, beside Reject, and never with approve alone', () => {
-    expect(
-      availableTenantActions('PENDING_APPROVAL', {
-        permissions: ['tenant.view', 'tenant.reject'],
-      }),
-    ).toEqual(['return', 'reject']);
-    expect(
-      availableTenantActions('PENDING_APPROVAL', {
-        permissions: ['tenant.view', 'tenant.approve'],
-      }),
-    ).toEqual(['approve']);
+    const pending = { status: 'PENDING_APPROVAL' } as const;
+    expect(open(pending, 'tenant.view', 'tenant.reject')).toEqual(['return', 'reject']);
+    expect(open(pending, 'tenant.view', 'tenant.approve')).toEqual(['approve']);
   });
 
   // BG-08 (TenantCheckerRule): its requester and its submitter never decide it; no switch applies.
-  describe('blockedTenantActions', () => {
-    const ME = 'a1000000-0000-4000-8000-0000000000aa';
-    const OTHER = 'b2000000-0000-4000-8000-0000000000bb';
-    const actor = (id: string) => ({ id, displayName: null });
-    const CAPTION =
-      'You requested or submitted this institution, so another platform administrator must decide it.';
-
-    const PACKED = { status: 'PENDING_APPROVAL', regulatoryPackCode: 'KE-SASRA-NWDT' } as const;
+  describe('the makers of a request', () => {
+    const pending = (makers: Partial<Gate>) => tenant({ status: 'PENDING_APPROVAL', ...makers });
 
     it.each([
       ['its requester', { requestedBy: actor(ME), submittedBy: actor(OTHER) }],
       ['its submitter, in any case', { requestedBy: null, submittedBy: actor(ME.toUpperCase()) }],
-    ])('disables Approve, Return for changes and Reject for %s', (_case, makers) => {
-      expect(
-        blockedTenantActions(['approve', 'return', 'reject'], { ...makers, ...PACKED }, ME),
-      ).toEqual({
-        approve: CAPTION,
-        return: CAPTION,
-        reject: CAPTION,
-      });
-    });
-
-    it('blocks nothing for anyone else, an unknown caller, or the other actions', () => {
-      const makers = { requestedBy: actor(OTHER), submittedBy: null, ...PACKED };
-      expect(blockedTenantActions(['approve', 'return', 'reject'], makers, ME)).toEqual({});
-      expect(
-        blockedTenantActions(
-          ['approve'],
-          { requestedBy: actor(ME), submittedBy: null, ...PACKED },
-          null,
-        ),
-      ).toEqual({});
-      expect(
-        blockedTenantActions(
-          ['submit', 'amend', 'suspend'],
-          { requestedBy: actor(ME), submittedBy: actor(ME), ...PACKED },
-          ME,
-        ),
-      ).toEqual({});
-    });
-
-    // A DRAFT with no regulatory pack cannot be submitted (the platform's binding_required refusal).
-    describe('a draft with no regulatory pack', () => {
-      const NOBODY = { requestedBy: null, submittedBy: null };
-
-      it('disables Submit with the reason, for a null or an empty pack code', () => {
-        for (const regulatoryPackCode of [null, '']) {
-          expect(
-            blockedTenantActions(
-              ['submit', 'amend'],
-              { ...NOBODY, status: 'DRAFT', regulatoryPackCode },
-              ME,
-            ),
-          ).toEqual({ submit: TENANT_PACK_REQUIRED });
-        }
-        expect(TENANT_PACK_REQUIRED).toBe('Add a regulatory pack before submitting.');
-      });
-
-      it('leaves Submit enabled once a pack is set, and on any other status', () => {
-        expect(
-          blockedTenantActions(
-            ['submit'],
-            { ...NOBODY, status: 'DRAFT', regulatoryPackCode: 'KE-SASRA-NWDT' },
-            ME,
-          ),
-        ).toEqual({});
-        expect(
-          blockedTenantActions(
-            ['suspend'],
-            { ...NOBODY, status: 'ACTIVE', regulatoryPackCode: null },
-            ME,
-          ),
-        ).toEqual({});
-      });
-
-      it('keeps the maker block on approve, return and reject beside it', () => {
-        expect(
-          blockedTenantActions(
-            ['submit', 'approve', 'return', 'reject'],
-            {
-              requestedBy: actor(ME),
-              submittedBy: null,
-              status: 'DRAFT',
-              regulatoryPackCode: null,
-            },
-            ME,
-          ),
-        ).toEqual({
-          submit: TENANT_PACK_REQUIRED,
-          approve: CAPTION,
-          return: CAPTION,
-          reject: CAPTION,
+    ])(
+      'get no Approve, Return for changes or Reject, and are told who decides: %s',
+      (_case, makers) => {
+        expect(tenantActions(pending(makers), EVERY_CODE, ME)).toEqual({
+          actions: [],
+          note: TENANT_MAKER_NOTE,
         });
+        expect(TENANT_MAKER_NOTE).toBe(
+          'You requested or submitted this institution, so another platform administrator must decide it.',
+        );
+      },
+    );
+
+    it('are told nothing when they could not decide it anyway', () => {
+      const viewer = { permissions: ['tenant.view'] };
+      expect(tenantActions(pending({ requestedBy: actor(ME) }), viewer, ME)).toEqual({
+        actions: [],
+        note: null,
       });
     });
+
+    it('leave the decisions open to anyone else and to an unknown caller, and keep every other action', () => {
+      const decisions = { actions: ['approve', 'return', 'reject'], note: null };
+      expect(tenantActions(pending({ requestedBy: actor(OTHER) }), EVERY_CODE, ME)).toEqual(
+        decisions,
+      );
+      expect(tenantActions(pending({ requestedBy: actor(ME) }), EVERY_CODE, null)).toEqual(
+        decisions,
+      );
+      const mine = { requestedBy: actor(ME), submittedBy: actor(ME) };
+      expect(tenantActions(tenant({ ...mine, status: 'DRAFT' }), EVERY_CODE, ME)).toEqual({
+        actions: ['submit', 'amend'],
+        note: null,
+      });
+      expect(tenantActions(tenant({ ...mine, status: 'ACTIVE' }), EVERY_CODE, ME)).toEqual({
+        actions: ['suspend', 'deprovision'],
+        note: null,
+      });
+    });
+  });
+
+  // A DRAFT with no regulatory pack cannot be submitted (the platform's binding_required refusal).
+  it('offers no Submit on a draft with no regulatory pack, and says to add one', () => {
+    for (const regulatoryPackCode of [null, '']) {
+      expect(
+        tenantActions(tenant({ status: 'DRAFT', regulatoryPackCode }), EVERY_CODE, ME),
+      ).toEqual({
+        actions: ['amend'],
+        note: TENANT_PACK_REQUIRED,
+      });
+    }
+    expect(TENANT_PACK_REQUIRED).toBe('Add a regulatory pack before submitting.');
+    // Any other status, or a holder who could not submit it, hears nothing of it.
+    expect(
+      tenantActions(tenant({ status: 'ACTIVE', regulatoryPackCode: null }), EVERY_CODE, ME).note,
+    ).toBeNull();
+    expect(
+      tenantActions(
+        tenant({ status: 'DRAFT', regulatoryPackCode: null }),
+        { permissions: ['tenant.view', 'tenant.update_draft'] },
+        ME,
+      ),
+    ).toEqual({ actions: ['amend'], note: null });
   });
 
   it('offers a bootstrap retry only for a FAILED bootstrap, with both codes', () => {
@@ -234,7 +213,7 @@ describe('bootstrapStatusLabel', () => {
   it('words every bootstrap status', () => {
     expect(BOOTSTRAP_STATUSES.map(bootstrapStatusLabel)).toEqual([
       'Not started',
-      'Waiting for approval',
+      'Pending approval',
       'Queued',
       'Setting up the first administrator',
       'Completed',

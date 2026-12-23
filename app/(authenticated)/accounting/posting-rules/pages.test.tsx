@@ -266,7 +266,7 @@ describe('rule version pages', () => {
     await showVersion();
     screen.getByRole('button', { name: 'Approve' }).click();
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/takes over from version 2 on Fri, 1 Jan 2027/)).toBeVisible();
+    expect(within(dialog).getByText(/takes over from version 2 on 1 Jan 2027/)).toBeVisible();
     expect(within(dialog).getByText(/uses account roles: Cash/)).toBeVisible();
   });
 

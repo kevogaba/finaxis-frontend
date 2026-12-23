@@ -88,10 +88,10 @@ describe('version windows', () => {
   it.each([
     [version('DRAFT', '01-01-2026'), 'none', 'Not in force'],
     [version('ACTIVE', '07-09-2026'), 'current', 'In force'],
-    [version('ACTIVE', '08-09-2026'), 'future', /^Starts on Tue, 8 Sept? 2026$/],
+    [version('ACTIVE', '08-09-2026'), 'future', /^Starts on 8 Sept? 2026$/],
     // A replaced or retired version still answers for its own days, the last one included.
-    [version('SUPERSEDED', '01-01-2026', TODAY), 'current', /^In force until Mon, 7 Sept? 2026$/],
-    [version('RETIRED', '01-01-2026', '06-09-2026'), 'past', /^Ended on Sun, 6 Sept? 2026$/],
+    [version('SUPERSEDED', '01-01-2026', TODAY), 'current', /^In force until 7 Sept? 2026$/],
+    [version('RETIRED', '01-01-2026', '06-09-2026'), 'past', /^Ended on 6 Sept? 2026$/],
   ])('%o is %s', (item, state, label) => {
     expect(windowState(item, TODAY)).toBe(state);
     expect(windowLabel(item, TODAY)).toMatch(label);
@@ -99,7 +99,7 @@ describe('version windows', () => {
 
   it('shows the dates when the business date is unknown', () => {
     expect(windowState(version('ACTIVE', '01-01-2026'), null)).toBe('unknown');
-    expect(windowLabel(version('ACTIVE', '01-01-2026'), null)).toBe('From Thu, 1 Jan 2026');
+    expect(windowLabel(version('ACTIVE', '01-01-2026'), null)).toBe('From 1 Jan 2026');
   });
 
   it('warns of a start date the platform would refuse, and only against an open head', () => {

@@ -5,8 +5,10 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   notFoundHeading,
+  openHeaderMenu,
   openRecord,
   rowsOf,
   statusChip,
@@ -27,12 +29,20 @@ const enterPlatform = (page: Page, pathname: string, heading: string | RegExp) =
 // Deactivate is an alertdialog (irreversible); Suspend, Reactivate and Approve are dialogs.
 const dialogOf = (page: Page) => page.getByRole('alertdialog').or(page.getByRole('dialog'));
 
+/** The account's dangerous actions, in the header's menu. */
+const IN_MENU = ['Suspend account', 'Deactivate account'];
+
 /** A hero account action through its dialog; the caller asserts the outcome. */
 async function act(page: Page, label: string, fill: { reason?: string; username?: string } = {}) {
-  const trigger = page.getByRole('button', { name: label, exact: true });
-  // A click on the server-rendered button before React claims it opens nothing.
-  await expectHydrated(trigger);
-  await trigger.click();
+  if (IN_MENU.includes(label)) {
+    const name = await page.getByRole('heading', { level: 1 }).innerText();
+    await headerMenuItem(page, name, label);
+  } else {
+    const trigger = page.getByRole('button', { name: label, exact: true });
+    // A click on the server-rendered button before React claims it opens nothing.
+    await expectHydrated(trigger);
+    await trigger.click();
+  }
   const dialog = dialogOf(page);
   if (fill.reason) await dialog.getByRole('textbox', { name: /^Reason/ }).fill(fill.reason);
   if (fill.username !== undefined) {
@@ -154,7 +164,7 @@ test.describe('platform records: institution branches', () => {
     await expect(mainText(page, 'NAKURU · Acme SACCO')).toBeVisible();
     // Seeded 08:00Z and 09:30Z, read from a browser in UTC+3: UTC, not 11:00 and 12:30.
     await expect(mainText(page, '20 Jul 2026 · 08:00')).toBeVisible();
-    await expect(mainText(page, '01 Aug 2026 · 09:30')).toBeVisible();
+    await expect(mainText(page, '1 Aug 2026 · 09:30')).toBeVisible();
     await expect(mainText(page, 'Premises under renovation')).toBeVisible();
     await expect(statusChip(page, 'Suspended')).toBeVisible();
     // Read-only: the one button is "Copy Branch ID" (the platform has no branch lifecycle, BG-13).
@@ -321,37 +331,36 @@ test.describe('platform records: users and accounts', () => {
 
     await expect(toast(page, 'Account deactivated')).toBeVisible();
     await expect(statusChip(page, 'Account deactivated')).toBeVisible();
+    // For good: the header keeps only the link to the account.
     await expect(
-      mainText(page, "This account is deactivated. The platform can't reactivate it."),
+      page.getByRole('main').getByRole('link', { name: 'View account', exact: true }),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reactivate account' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^More actions/ })).toHaveCount(0);
   });
 
-  test('disables Suspend and Deactivate on your own account', async ({
+  test('offers no Suspend or Deactivate on your own account, and says who can', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'platform-records');
-    // The actions box is capped from md up, so it is measured on a desktop viewport.
-    await page.setViewportSize({ width: 1280, height: 800 });
     await enterPlatform(page, `${ACME}/users/${IDS.jane}`, 'Backend Jane Manager');
 
-    const suspend = page.getByRole('button', { name: 'Suspend account', exact: true });
-    const deactivate = page.getByRole('button', { name: 'Deactivate account', exact: true });
-    const why =
-      "You can't suspend or deactivate your own account. Ask another platform administrator.";
-    await expect(suspend).toBeDisabled();
-    await expect(deactivate).toBeDisabled();
-    await expect(suspend).toHaveAccessibleDescription(why);
-    await expect(deactivate).toHaveAccessibleDescription(why);
-    // The reason is visible text, not only a description a screen reader reads.
-    await expect(mainText(page, why, { exact: true })).toBeVisible();
-
-    // As layer 10's visual pass found: an uncapped caption sizes the actions box (its one-line
-    // width) and squeezes the title column, so the box stays within 320 px.
-    const box = await suspend.locator('..').boundingBox();
-    expect(box).not.toBeNull();
-    expect(box?.width).toBeLessThanOrEqual(320);
+    await expect(
+      mainText(
+        page,
+        "You can't suspend or deactivate your own account. Ask another platform administrator.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /^(Suspend|Deactivate) account$/ })).toHaveCount(
+      0,
+    );
+    // One link is all that is left, so there is no menu either could hide in.
+    await expect(
+      page.getByRole('main').getByRole('link', { name: 'View account', exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /^More actions/ })).toHaveCount(0);
   });
 
   test('scrolls the selected Users tab into view after a full load at 375 px', async ({
@@ -416,20 +425,20 @@ test.describe('platform records: users and accounts', () => {
     expect(await heightOf(reactivate)).toBeLessThanOrEqual(ONE_LINE);
   });
 
-  test("keeps a 100-character name's account actions on one line at 1280 px", async ({
+  test('keeps Edit profile on one line beside a 100-character name at 1280 px', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'platform-records');
     await page.setViewportSize({ width: 1280, height: 800 });
-    await enterPlatform(page, `${ACME}/users/${R.nyokabi}`, LONG_ACCOUNT_NAME);
+    await enterPlatform(page, `/platform-admin/users/${R.nyokabi}`, LONG_ACCOUNT_NAME);
 
-    // The long title takes the row's width and squeezes both buttons.
-    for (const name of ['Suspend account', 'Deactivate account']) {
-      const button = page.getByRole('button', { name, exact: true });
-      await expect(button).toBeVisible();
-      expect(await heightOf(button)).toBeLessThanOrEqual(ONE_LINE);
-    }
+    // The long title takes the row's width and squeezes the header's actions.
+    const edit = page.getByRole('button', { name: 'Edit profile', exact: true });
+    await expect(edit).toBeVisible();
+    expect(await heightOf(edit)).toBeLessThanOrEqual(ONE_LINE);
+    const menu = await openHeaderMenu(page, LONG_ACCOUNT_NAME);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Suspend account', 'Deactivate account']);
   });
 
   test("hides what a read-only role can't do", async ({ context, page }, testInfo) => {
@@ -443,8 +452,10 @@ test.describe('platform records: users and accounts', () => {
     await page.goto(`${ACME}/users/${R.esi}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Esi Mensah' })).toBeVisible();
     await expect(statusChip(page, 'Account active')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Suspend account' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Deactivate account' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Suspend|Deactivate) account$/ })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole('button', { name: /^More actions/ })).toHaveCount(0);
 
     // Without tenant.approve there is no bell. A full page load streams the header's Suspense
     // boundary with the document, so the absence isn't a bell that hasn't arrived yet (test 14
@@ -679,9 +690,7 @@ const SURFACES = [
     path: `${ACME}/users/${R.esi}`,
     heading: 'Esi Mensah',
     open: async (page: Page) => {
-      const trigger = page.getByRole('button', { name: 'Deactivate account', exact: true });
-      await expectHydrated(trigger);
-      await trigger.click();
+      await headerMenuItem(page, 'Esi Mensah', 'Deactivate account');
       await expect(
         page.getByRole('alertdialog', { name: "Deactivate Esi Mensah's account?" }),
       ).toBeVisible();
@@ -699,7 +708,7 @@ const SURFACES = [
     label: 'account record (100-character name and institution)',
     path: `/platform-admin/users/${R.nyokabi}`,
     heading: LONG_ACCOUNT_NAME,
-    regions: { Account: 1, Institutions: 1, 'Institutions table': 1 },
+    regions: { Details: 1, Institutions: 1, 'Institutions table': 1 },
   },
   {
     label: 'edit profile dialog',

@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { enterAdmin, expectNoSeriousOrCriticalViolations, mainText } from './support/admin';
+import {
+  enterAdmin,
+  expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
+  mainText,
+  statusChip,
+} from './support/admin';
 import { authenticate } from './support/auth';
 
 const PATH = '/platform-admin/regulatory-packs';
@@ -35,7 +41,7 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
 
     await expect(page).toHaveURL(/\/versions\/[0-9a-f-]{36}$/);
     await expect(
-      main.getByRole('button', { name: /Submit for approval version \d+ of/ }),
+      main.getByRole('button', { name: 'Submit for approval', exact: true }),
     ).toBeVisible();
     await expect(mainText(page, 'Liquidity ratio update for 2027')).toBeVisible();
   });
@@ -58,7 +64,7 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
     await enter(page, NWDT_PENDING, 'Version 3');
 
     const main = page.getByRole('main');
-    await main.getByRole('button', { name: /Approve version 3 of/ }).click();
+    await main.getByRole('button', { name: 'Approve', exact: true }).click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Approve version 3?')).toBeVisible();
@@ -66,7 +72,7 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
 
     // The outcome is a transient toast, outside `main`: found by its alert role and its text.
     await expect(page.getByRole('alert').filter({ hasText: 'Version approved' })).toBeVisible();
-    await expect(main.getByRole('button', { name: /Approve version 3 of/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   });
 
   test('an author amends a draft, and the edited citation is shown on its record', async ({
@@ -77,7 +83,7 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
     await proposeOnTier3b(page, 'Draft to amend');
 
     const main = page.getByRole('main');
-    await main.getByRole('link', { name: /^Edit version \d+ of/ }).click();
+    await main.getByRole('link', { name: 'Edit', exact: true }).click();
     await expect(page).toHaveURL(/\/versions\/[0-9a-f-]{36}\/edit$/);
 
     await page
@@ -101,14 +107,14 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
     await proposeOnTier3b(page, 'Draft to submit');
 
     const main = page.getByRole('main');
-    await main.getByRole('button', { name: /^Submit for approval version \d+ of/ }).click();
+    await main.getByRole('button', { name: 'Submit for approval', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(/^Submit version \d+ for approval\?$/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Submit for approval', exact: true }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: 'Version submitted' })).toBeVisible();
-    await expect(mainText(page, 'Awaiting approval')).toBeVisible();
-    await expect(main.getByRole('button', { name: /^Submit for approval version/ })).toHaveCount(0);
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
   });
 
   test('an author withdraws a draft with a reason, and it is shown as withdrawn', async ({
@@ -118,8 +124,8 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
     await authenticate(context, testInfo, 'regulatory-pack-author');
     await proposeOnTier3b(page, 'Draft to withdraw');
 
-    const main = page.getByRole('main');
-    await main.getByRole('button', { name: /^Withdraw version \d+ of/ }).click();
+    const version = await page.getByRole('heading', { level: 1 }).innerText();
+    await headerMenuItem(page, version, 'Withdraw');
     const dialog = page.getByRole('alertdialog');
     await dialog
       .getByRole('textbox', { name: /Reason for withdrawing/ })
@@ -127,7 +133,7 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
     await dialog.getByRole('button', { name: 'Withdraw', exact: true }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: 'Version withdrawn' })).toBeVisible();
-    await expect(mainText(page, 'Withdrawn')).toBeVisible();
+    await expect(statusChip(page, 'Withdrawn')).toBeVisible();
   });
 
   test('a checker rejects a pending version with a reason, and it is shown as rejected', async ({
@@ -137,14 +143,13 @@ test.describe('platform regulatory pack lifecycle (#513, ADR 0060 W1)', () => {
     await authenticate(context, testInfo, 'regulatory-pack-checker');
     await enter(page, NWDT_PENDING, 'Version 3');
 
-    const main = page.getByRole('main');
-    await main.getByRole('button', { name: /^Reject version 3 of/ }).click();
+    await headerMenuItem(page, 'Version 3', 'Reject');
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByText('Reject version 3?')).toBeVisible();
     await dialog.getByRole('textbox', { name: /Reason/ }).fill('The licence class does not match');
     await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
 
     await expect(page.getByRole('alert').filter({ hasText: 'Version rejected' })).toBeVisible();
-    await expect(mainText(page, 'Rejected')).toBeVisible();
+    await expect(statusChip(page, 'Rejected')).toBeVisible();
   });
 });

@@ -26,7 +26,7 @@ import {
   activeVersionOf,
   canRotateDataKey,
   emptyKeyCopy,
-  rotateOffer,
+  rotatableVersion,
   rotationNotice,
 } from '@/modules/platform-administration/data-keys/data-key-rules';
 import { parseInstitutionId } from '@/modules/platform-administration/tenants/institution-id';
@@ -44,8 +44,8 @@ interface DataKeysTabProps {
 
 /**
  * An institution's data key versions, newest first (ADR 0060 W6). The layout holds the hero; a holder
- * of `tenant_data_key.view` reads the list, and a holder of the rotate code, with its view, sees the
- * rotation control, which says why it is blocked.
+ * of `tenant_data_key.view` reads the list, and a holder of the rotate code, with its view, sees
+ * "Rotate key" while the key can rotate.
  */
 export default async function DataKeysTab({ params, searchParams }: DataKeysTabProps) {
   const tenantId = parseInstitutionId((await params).tenantId);
@@ -103,30 +103,24 @@ export default async function DataKeysTab({ params, searchParams }: DataKeysTabP
   // offer is judged on that row, so it holds on every page of the list.
   const newestVersions = newest.ok ? newest.value.items : [];
   const active = activeVersionOf(newestVersions);
-  const offer = newest.ok
-    ? rotateOffer(tenant.value.status, newestVersions)
-    : { enabled: false, reason: 'The key could not be read. Refresh the page to try again.' };
+  const rotatable = rotatableVersion(tenant.value.status, newestVersions);
   const notice = rotationNotice(urlParams, active?.version ?? null);
   const empty = emptyKeyCopy(tenant.value.status);
-  const rotateButton = canRotateDataKey(holder) ? (
-    active !== null ? (
-      <RotateDataKeyAction
-        tenantId={tenantId}
-        tenantName={tenant.value.displayName}
-        activeVersion={active.version}
-        enabled={offer.enabled}
-        reason={offer.reason}
-        contextOrganisationId={resolved?.context.organization.id}
-      />
-    ) : (
-      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-        {offer.reason}
-      </Typography>
-    )
+  const rotateAction = !canRotateDataKey(holder) ? undefined : !newest.ok ? (
+    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+      The key could not be read. Refresh the page to try again.
+    </Typography>
+  ) : rotatable !== null ? (
+    <RotateDataKeyAction
+      tenantId={tenantId}
+      tenantName={tenant.value.displayName}
+      activeVersion={rotatable.version}
+      contextOrganisationId={resolved?.context.organization.id}
+    />
   ) : undefined;
 
   return (
-    <SectionCard title="Data keys" description={DESCRIPTION} actions={rotateButton}>
+    <SectionCard title="Data keys" description={DESCRIPTION} actions={rotateAction}>
       <Box sx={{ display: 'grid', gap: 3 }}>
         {notice !== null && <Alert severity="success">{notice}</Alert>}
         {keys.value.items.length === 0 ? (

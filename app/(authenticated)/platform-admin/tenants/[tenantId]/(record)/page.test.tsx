@@ -159,7 +159,7 @@ describe('TenantOverviewPage', () => {
     expect(screen.getByText('Not tracked')).toBeInTheDocument();
   });
 
-  // BG-08: the record names who asked, so the disabled decisions explain themselves.
+  // BG-08: the record names who asked, so a decision closed to them explains itself.
   it('names who requested and who submitted it, marking the signed-in administrator', async () => {
     await show('PENDING_ACTIVATION', {
       requestedBy: { id: '16000000-0000-4000-8000-000000000007', displayName: 'Otieno Operator' },

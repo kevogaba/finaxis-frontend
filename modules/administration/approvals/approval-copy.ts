@@ -110,7 +110,7 @@ export const BRANCH_CHANGED =
 export const QUEUE_DESCRIPTION =
   'Memberships waiting for approval and branches waiting for activation. An administrator other than the one who asked must decide each.';
 export const USER_QUEUE_DESCRIPTION =
-  "Newest first. Members whose identity is still being set up were usually approved already, so the tab's count leaves them out, even one re-invited before their identity was first set up, who reads Awaiting approval here. Each one's page shows where they stand.";
+  "Newest first. Members whose identity is still being set up were usually approved already, so the tab's count leaves them out, even one re-invited before their identity was first set up, who reads Pending approval here. Each one's page shows where they stand.";
 export const BRANCH_QUEUE_DESCRIPTION = 'Branches submitted for activation.';
 export const NO_USERS_WAITING = 'No users are waiting for approval';
 export const NO_BRANCHES_WAITING = 'No branches are waiting for activation';

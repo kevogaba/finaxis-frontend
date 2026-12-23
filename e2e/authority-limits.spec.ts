@@ -36,7 +36,7 @@ test.describe('authority limits (list and detail)', () => {
     await expect(rows.nth(1)).toContainText('Backend Jane Manager');
     await expect(rows.nth(1)).toContainText('Reverse journals');
     await expect(rows.nth(1)).toContainText('50,000.00');
-    await expect(rows.nth(1)).toContainText('Pending');
+    await expect(rows.nth(1)).toContainText('Pending approval');
     await expect(rows.nth(3)).toContainText('Tenant admin');
     await expect(rows.nth(3)).toContainText('Approve journals');
     await expect(rows.nth(3)).toContainText('250,000.00');

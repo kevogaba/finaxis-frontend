@@ -4,9 +4,7 @@ import {
   activeVersionOf,
   canRotateDataKey,
   emptyKeyCopy,
-  NO_ACTIVE_KEY_NOTE,
-  NOT_ELIGIBLE_NOTE,
-  rotateOffer,
+  rotatableVersion,
   rotationNotice,
 } from './data-key-rules';
 
@@ -44,22 +42,18 @@ describe('activeVersionOf', () => {
   });
 });
 
-describe('rotateOffer', () => {
-  it('offers rotation for an eligible institution with an active version', () => {
-    expect(rotateOffer('ACTIVE', [version({})])).toEqual({ enabled: true, reason: null });
-    expect(rotateOffer('SUSPENDED', [version({})]).enabled).toBe(true);
+describe('rotatableVersion', () => {
+  it('is the active version of an eligible institution', () => {
+    const active = version({});
+    expect(rotatableVersion('ACTIVE', [active])).toBe(active);
+    expect(rotatableVersion('SUSPENDED', [active])).toBe(active);
   });
 
-  it('says why an institution that holds no live data cannot rotate, before it looks for a key', () => {
-    expect(rotateOffer('DRAFT', [])).toEqual({ enabled: false, reason: NOT_ELIGIBLE_NOTE });
-    expect(rotateOffer('PENDING_APPROVAL', [version({})])).toEqual({
-      enabled: false,
-      reason: NOT_ELIGIBLE_NOTE,
-    });
-  });
-
-  it('says why an eligible institution with no active version cannot rotate', () => {
-    expect(rotateOffer('ACTIVE', [])).toEqual({ enabled: false, reason: NO_ACTIVE_KEY_NOTE });
+  it('is none for an institution that holds no live data, or that has no active version', () => {
+    expect(rotatableVersion('DRAFT', [])).toBeNull();
+    expect(rotatableVersion('PENDING_APPROVAL', [version({})])).toBeNull();
+    expect(rotatableVersion('ACTIVE', [])).toBeNull();
+    expect(rotatableVersion('ACTIVE', [version({ status: 'DECRYPT_ONLY' })])).toBeNull();
   });
 });
 

@@ -37,10 +37,7 @@ const ID = '16000000-0000-4000-8000-000000000001';
 const ORG_ID = '00000000-0000-0000-0000-000000000000';
 const NAME = 'Umoja Teachers SACCO';
 
-const record = (
-  actions: readonly TenantLifecycleAction[],
-  blocked: Partial<Record<TenantLifecycleAction, string>> = {},
-) => (
+const record = (actions: readonly TenantLifecycleAction[]) => (
   <main>
     <h1>{NAME}</h1>
     <TenantLifecycleActions
@@ -48,11 +45,16 @@ const record = (
       tenantName={NAME}
       tenantCode="umoja-teachers"
       actions={actions}
-      blocked={blocked}
       contextOrganisationId={ORG_ID}
     />
   </main>
 );
+
+/** Opens the header's menu and picks an item. */
+async function pickFromMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name: `More actions for ${NAME}` }));
+  await user.click(screen.getByRole('menuitem', { name }));
+}
 
 /** I2: every dialog carries the tenant and the rendered organisation, or the cross-tab guard
  * (runServerAction's `context_changed`) silently stops working. */
@@ -64,29 +66,6 @@ function expectScoped(formData: FormData) {
 describe('TenantLifecycleActions', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-  });
-
-  it('disables a blocked decision, tied to its caption (BG-08)', () => {
-    const caption =
-      'You requested or submitted this institution, so another platform administrator must decide it.';
-    renderWithProviders(
-      <TenantLifecycleActions
-        tenantId={ID}
-        tenantName={NAME}
-        tenantCode="umoja-teachers"
-        actions={['approve', 'return', 'reject']}
-        blocked={{ approve: caption, return: caption, reject: caption }}
-        contextOrganisationId={ORG_ID}
-      />,
-    );
-
-    for (const name of ['Approve', 'Return for changes', 'Reject']) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(caption);
-    }
-    // One caption for the shared reason: visible text, not a tooltip.
-    expect(screen.getAllByText(caption)).toHaveLength(1);
   });
 
   it('links Amend, submits through a confirmation with no reason, then focuses Approve', async () => {
@@ -124,7 +103,7 @@ describe('TenantLifecycleActions', () => {
     });
   });
 
-  it('focuses the title when its own submitter is left with only disabled decisions (BG-08)', async () => {
+  it('focuses the title when its own submitter is left with no decision to take (BG-08)', async () => {
     const user = userEvent.setup();
     submitTenant.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderWithProviders(record(['submit', 'amend']));
@@ -133,7 +112,7 @@ describe('TenantLifecycleActions', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Submit for approval' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Submitted for approval');
 
-    rerender(record(['approve', 'reject'], { approve: 'Not you.', reject: 'Not you.' }));
+    rerender(record([]));
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: NAME })).toHaveFocus();
     });
@@ -144,8 +123,7 @@ describe('TenantLifecycleActions', () => {
     rejectTenant.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderWithProviders(record(['approve', 'reject']));
 
-    expect(screen.getByRole('button', { name: 'Reject' })).toHaveClass('MuiButton-colorError');
-    await user.click(screen.getByRole('button', { name: 'Reject' }));
+    await pickFromMenu(user, 'Reject');
     // Irreversible: the error tone makes it an alertdialog.
     const dialog = screen.getByRole('alertdialog', { name: `Reject ${NAME}?` });
     const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
@@ -179,10 +157,11 @@ describe('TenantLifecycleActions', () => {
     returnTenant.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderWithProviders(record(['approve', 'return', 'reject']));
 
+    // Outlined, filled, then the menu that holds Reject.
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Approve',
       'Return for changes',
-      'Reject',
+      'Approve',
+      '',
     ]);
     const trigger = screen.getByRole('button', { name: 'Return for changes' });
     expect(trigger).toHaveClass('MuiButton-outlined');
@@ -207,10 +186,10 @@ describe('TenantLifecycleActions', () => {
     expectScoped(formData);
     expect(await screen.findByRole('alert')).toHaveTextContent('Returned for changes');
 
-    // DRAFT offers Submit first, so focus lands there.
+    // Return is gone, so focus moves to the first action the draft offers.
     rerender(record(['submit', 'amend']));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Submit for approval' })).toHaveFocus();
+      expect(screen.getByRole('link', { name: 'Amend draft' })).toHaveFocus();
     });
   });
 
@@ -315,7 +294,7 @@ describe('TenantLifecycleActions', () => {
     suspendTenant.mockResolvedValueOnce({ ok: true });
     renderWithProviders(record(['suspend', 'deprovision']));
 
-    await user.click(screen.getByRole('button', { name: 'Suspend' }));
+    await pickFromMenu(user, 'Suspend');
     const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}?` });
     const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
     expect(reason).toBeRequired();
@@ -363,8 +342,7 @@ describe('TenantLifecycleActions', () => {
       .mockResolvedValueOnce({ ok: true });
     renderWithProviders(record(['suspend', 'deprovision']));
 
-    expect(screen.getByRole('button', { name: 'Deprovision' })).toHaveClass('MuiButton-colorError');
-    await user.click(screen.getByRole('button', { name: 'Deprovision' }));
+    await pickFromMenu(user, 'Deprovision');
     const dialog = screen.getByRole('alertdialog', { name: `Deprovision ${NAME}?` });
     const confirm = within(dialog).getByRole('textbox', { name: 'Type umoja-teachers to confirm' });
     // The code to type back stands out in the prompt: monospace and bold, still part of its name.

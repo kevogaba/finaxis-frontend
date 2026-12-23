@@ -14,7 +14,7 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, getRoleIndex, resolveUserNames } from '@/lib/api/lookups';
-import { formatInstant } from '@/lib/format';
+import { formatInstant, formatBusinessDate } from '@/lib/format';
 import {
   ACT_LABELS,
   endLabel,
@@ -107,7 +107,7 @@ export default async function AuthorityLimitPage({ params }: AuthorityLimitPageP
     { label: 'Act', value: ACT_LABELS[limit.operationClass] },
     { label: 'Maximum amount', value: formatLimitAmount(limit.maxAmount, limit.currencyCode) },
     { label: 'Currency', value: limit.currencyCode },
-    { label: 'In force from', value: limit.effectiveFrom },
+    { label: 'In force from', value: formatBusinessDate(limit.effectiveFrom, 'short') },
     { label: 'In force to', value: endLabel(limit.effectiveTo) },
     { label: 'Status', value: <StatusChip value={limit.status} /> },
     {

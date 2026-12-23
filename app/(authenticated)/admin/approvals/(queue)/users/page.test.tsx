@@ -145,7 +145,8 @@ describe('UserOnboardingPage', () => {
       expect.objectContaining({ permissions: CODES }),
     );
     const daniel = screen.getByRole('row', { name: /Daniel Mutua/ });
-    expect(within(daniel).getByText('Awaiting approval')).toBeInTheDocument();
+    // The membership's own status, and what the invitation says of the account.
+    expect(within(daniel).getAllByText('Pending approval')).toHaveLength(2);
     // The account column still says what the account is doing.
     expect(within(daniel).getAllByText('Provisioning identity')).toHaveLength(1);
   });

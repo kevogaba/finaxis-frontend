@@ -1,11 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import NextLink from '@/components/navigation/next-link';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import {
@@ -15,7 +12,7 @@ import {
   submitPackVersion,
   withdrawPackVersion,
 } from '../pack-version-actions';
-import type { VersionActKind, VersionOffer } from '../pack-rules';
+import type { VersionActKind } from '../pack-rules';
 
 interface ActCopy {
   label: string;
@@ -65,31 +62,30 @@ interface PackVersionDecisionActionsProps {
   versionNumber: number;
   /** The pack's name, so each dialog says which pack it acts on. */
   packName: string;
-  offers: readonly VersionOffer[];
-  /** The edit link's target, when the caller may edit the draft. */
+  /** The acts open to the caller now (`versionActs`). */
+  acts: readonly VersionActKind[];
+  /** The edit link's target. */
   editHref: string;
   /** The organisation the page rendered for (I2): sent so a stale submit is refused. */
   contextOrganisationId?: string;
 }
 
-/**
- * The acts on one version. A blocked act stays visible, disabled, with its reason under the buttons:
- * a disabled button takes no focus, so the reason is text, not a tooltip.
- */
+const PRIMARY: readonly VersionActKind[] = ['submit', 'approve'];
+const SECONDARY: readonly VersionActKind[] = ['edit', 'return'];
+const DANGER: readonly VersionActKind[] = ['withdraw', 'reject'];
+
+/** The version record's header actions (docs/ui-patterns.md) and the dialogs they open. */
 export function PackVersionDecisionActions({
   packId,
   versionId,
   versionNumber,
   packName,
-  offers,
+  acts,
   editHref,
   contextOrganisationId,
 }: PackVersionDecisionActionsProps) {
   const notify = useToast();
   const [open, setOpen] = useState<VersionActKind | null>(null);
-  const reasons = offers.flatMap((offer) => (offer.reason === null ? [] : [offer.reason]));
-  const reason = reasons[0] ?? null;
-  const reasonId = `pack-version-reason-${versionId}`;
   const close = () => {
     setOpen(null);
   };
@@ -99,55 +95,31 @@ export function PackVersionDecisionActions({
       <input type="hidden" name="versionId" value={versionId} />
     </>
   );
-  const hasEdit = offers.some((offer) => offer.kind === 'edit');
-  const acts = offers.filter((offer) => offer.kind !== 'edit');
-  const copyFor = (kind: Exclude<VersionActKind, 'edit'>) => COPY[kind];
-  const dialogTitle = (kind: Exclude<VersionActKind, 'edit'>) => copyFor(kind).title(versionNumber);
+  const dialogTitle = (kind: Exclude<VersionActKind, 'edit'>) => COPY[kind].title(versionNumber);
   const subject = `version ${versionNumber} of ${packName}`;
 
+  const items = acts.map((kind): HeaderAction =>
+    kind === 'edit'
+      ? { id: kind, label: 'Edit', href: editHref }
+      : {
+          id: kind,
+          label: COPY[kind].label,
+          danger: DANGER.includes(kind),
+          onSelect: () => {
+            setOpen(kind);
+          },
+        },
+  );
+  const pick = (kinds: readonly string[]) => items.find((item) => kinds.includes(item.id));
+
   return (
-    <Box sx={{ display: 'grid', gap: 1, justifyItems: 'start' }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-        {hasEdit && (
-          <Button
-            component={NextLink}
-            href={editHref}
-            variant="outlined"
-            size="small"
-            disabled={offers.find((offer) => offer.kind === 'edit')?.enabled === false}
-            aria-label={`Edit ${subject}`}
-          >
-            Edit
-          </Button>
-        )}
-        {acts.map((offer) => {
-          if (offer.kind === 'edit') return null;
-          const copy = copyFor(offer.kind);
-          return (
-            <Button
-              key={offer.kind}
-              size="small"
-              variant={
-                offer.kind === 'approve' || offer.kind === 'submit' ? 'contained' : 'outlined'
-              }
-              color={offer.kind === 'reject' ? 'error' : 'primary'}
-              disabled={!offer.enabled}
-              aria-describedby={offer.reason === null ? undefined : reasonId}
-              aria-label={`${copy.label} ${subject}`}
-              onClick={() => {
-                setOpen(offer.kind);
-              }}
-            >
-              {copy.label}
-            </Button>
-          );
-        })}
-      </Box>
-      {reason !== null && (
-        <Typography id={reasonId} variant="caption" sx={{ color: 'text.secondary' }}>
-          {reason}
-        </Typography>
-      )}
+    <>
+      <HeaderActions
+        subject={`Version ${versionNumber}`}
+        primary={pick(PRIMARY)}
+        secondary={pick(SECONDARY)}
+        more={items.filter((item) => item.danger)}
+      />
       <ConfirmDialog
         open={open === 'submit'}
         title={dialogTitle('submit')}
@@ -238,6 +210,6 @@ export function PackVersionDecisionActions({
         }}
         fields={fields}
       />
-    </Box>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { formatBusinessDate } from '@/lib/format';
 import { formatAmount } from '@/lib/accounting/money';
 import type { RegulatoryParameter } from './profile-contract';
 
@@ -90,7 +91,7 @@ export function marketName(code: string): string {
 
 /** A version's end: "Open" while it has none, otherwise its last day. */
 export function versionEndLabel(effectiveTo: string | null): string {
-  return effectiveTo ?? OPEN_ENDED;
+  return effectiveTo === null ? OPEN_ENDED : formatBusinessDate(effectiveTo, 'short');
 }
 
 /** The parameters in key order, as a new array (the wire order is the platform's, not the page's). */

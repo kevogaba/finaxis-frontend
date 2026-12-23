@@ -191,17 +191,17 @@ test.describe('manual journals: the list', () => {
     expect(url.searchParams.has('trail')).toBe(false);
   });
 
-  test('filters to Waiting for approval (five rows) and clears back', async ({
+  test('filters to Pending approval (five rows) and clears back', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-all-roles');
     await enter(page, JOURNALS, JOURNALS_HEADING);
 
-    await selectMuiOption(page, 'Status', /^Waiting for approval$/);
+    await selectMuiOption(page, 'Status', /^Pending approval$/);
     await expect(page).toHaveURL(/status=PENDING_APPROVAL/);
     await expectTitles(page, PENDING);
-    await expect(mainText(page, 'Waiting for approval').first()).toBeVisible();
+    await expect(mainText(page, 'Pending approval').first()).toBeVisible();
 
     await selectMuiOption(page, 'Status', /^All statuses$/);
     await expect(page).not.toHaveURL(/status=/);
@@ -478,7 +478,7 @@ test.describe('manual journals: the wizard', () => {
 
     await mainButton(page, 'Submit for approval').click();
     await confirm(page, 'Submit for approval').click();
-    await expect(statusChip(page, 'Waiting for approval')).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
 
     await mainButton(page, 'Approve').click();
     await confirm(page, 'Approve').click();
@@ -497,7 +497,7 @@ test.describe('manual journals: approval', () => {
     await enter(page, JOURNALS, JOURNALS_HEADING);
     const heading = page.getByRole('heading', { level: 1, name: 'All roles draft' });
     const expectWaiting = async () => {
-      await expect(statusChip(page, 'Waiting for approval')).toBeVisible();
+      await expect(statusChip(page, 'Pending approval')).toBeVisible();
       await expect(mainButton(page, 'Approve')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);

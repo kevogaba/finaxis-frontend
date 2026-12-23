@@ -308,7 +308,7 @@ describe('BranchesTab: the platform checker (BG-02)', () => {
     expect(screen.queryByText(/couldn't be checked/)).toBeNull();
   });
 
-  it('offers its submitter Withdraw, and Activate disabled with the caption', async () => {
+  it('offers its submitter only Withdraw, and says in the row who activates it', async () => {
     setup({
       permissions: CHECKER_CODES,
       list: branchPage([{ ...NAKURU, submittedBy: { id: ME, displayName: 'Jane' } }]),
@@ -318,10 +318,12 @@ describe('BranchesTab: the platform checker (BG-02)', () => {
 
     expect(button('Withdraw Nakuru Branch')).toBeEnabled();
     expect(button('Return Nakuru Branch for changes')).toBeNull();
-    expect(button('Activate Nakuru Branch')).toBeDisabled();
-    expect(button('Activate Nakuru Branch')).toHaveAccessibleDescription(
-      'You created or submitted this branch, so another administrator must activate it.',
-    );
+    expect(button('Activate Nakuru Branch')).toBeNull();
+    expect(
+      within(screen.getByRole('row', { name: /Nakuru Branch/ })).getByText(
+        'You created or submitted this branch, so another administrator must activate it.',
+      ),
+    ).toBeVisible();
   });
 
   it('offers no checker action once the institution has its own active branch, and says it decides', async () => {

@@ -92,7 +92,7 @@ test('creates a draft, enters lines with a foreign one, and submits it', async (
   await button(page, 'Submit for approval').click();
   await expect(dialog(page)).toContainText('No other journal has been posted.');
   await confirm(page, 'Submit for approval').click();
-  await expect(statusChip(page, 'Waiting for approval')).toBeVisible();
+  await expect(statusChip(page, 'Pending approval')).toBeVisible();
   await expect(mainText(page, /someone else must approve them/)).toBeVisible();
 
   await page.goto(LIST);

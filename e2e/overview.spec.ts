@@ -165,7 +165,7 @@ test.describe('overview: the cards', () => {
       ['Branches', '2 branches are active, and none is waiting for activation.'],
       ['People', '2 members are active.'],
       ['Onboarding', 'No one is waiting for approval.'],
-      ['Business date', 'Open for Mon, 7 Sep 2026.'],
+      ['Business date', 'Open for 7 Sep 2026.'],
     ]);
     await expectLinks(page, [
       ['Institution profile', 'Open settings', '/admin/settings'],
@@ -181,10 +181,8 @@ test.describe('overview: the cards', () => {
       .getByRole('list', { name: 'Latest events', exact: true })
       .getByRole('listitem');
     await expect(events).toHaveCount(5);
-    await expect(events.first()).toHaveText('Sent welcome emailSystem · 08 Sep 2026 · 09:00');
-    await expect(events.nth(1)).toHaveText(
-      'Invited userBackend Jane Manager · 07 Sep 2026 · 10:59',
-    );
+    await expect(events.first()).toHaveText('Sent welcome emailSystem · 8 Sep 2026 · 09:00');
+    await expect(events.nth(1)).toHaveText('Invited userBackend Jane Manager · 7 Sep 2026 · 10:59');
     await expect(
       activity.getByRole('link', { name: 'View all activity', exact: true }),
     ).toHaveAttribute('href', '/admin/audit');
@@ -236,7 +234,7 @@ test.describe('overview: the cards', () => {
       ['Branches', '2 branches are active. 3 branches are waiting for activation.'],
       ['People', ONE_MEMBER],
       ['Onboarding', `3 users are waiting for approval. ${PROVISIONING}`],
-      ['Business date', 'Closed for Mon, 7 Sep 2026.'],
+      ['Business date', 'Closed for 7 Sep 2026.'],
     ]);
   });
 
@@ -347,7 +345,7 @@ test.describe('overview: the cards', () => {
     await enterOverview(page);
 
     const event = card(page, 'Recent activity').getByRole('link', {
-      name: 'View event: Sent welcome email, 08 Sep 2026 09:00',
+      name: 'View event: Sent welcome email, 8 Sep 2026 09:00',
       exact: true,
     });
     await expectHydrated(event);

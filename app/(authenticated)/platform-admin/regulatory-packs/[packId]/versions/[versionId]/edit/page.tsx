@@ -118,7 +118,7 @@ export default async function EditPackVersionPage({ params }: EditPackVersionPag
           effectiveFrom={wireToIsoDate(facts.effectiveFrom)}
           changeSummary={facts.changeSummary}
           rows={facts.parameters.map(rowFromParameter)}
-          factsNote={`Takes effect on ${formatBusinessDate(facts.effectiveFrom, 'long')}. Summary: ${facts.changeSummary}`}
+          factsNote={`Takes effect on ${formatBusinessDate(facts.effectiveFrom, 'short')}. Summary: ${facts.changeSummary}`}
           cancelHref={`/platform-admin/regulatory-packs/${packId}/versions/${versionId}`}
           contextOrganisationId={resolved?.context.organization.id}
         />

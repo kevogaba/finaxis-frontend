@@ -75,7 +75,7 @@ export function MarketHolidayTable({
                       holidayId={holiday.id}
                       name={holiday.name}
                       marketLabel={countryLabel(holiday.marketCode)}
-                      dateLabel={formatBusinessDate(holiday.holidayDate, 'long')}
+                      dateLabel={formatBusinessDate(holiday.holidayDate, 'short')}
                       contextOrganisationId={contextOrganisationId}
                     />
                   )}

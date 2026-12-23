@@ -89,7 +89,7 @@ describe('UserDirectoryTable', () => {
     const onboardingOf = (name: string) => within(rowOf(name)).getAllByRole('cell')[2];
     expect(onboardingOf('Grace Wanjiru')).toHaveTextContent('Provisioning identity');
     expect(onboardingOf('Hassan Ali')).toHaveTextContent('Awaiting first sign-in');
-    expect(onboardingOf('Felix Omondi')).toHaveTextContent('Awaiting approval');
+    expect(onboardingOf('Felix Omondi')).toHaveTextContent('Pending approval');
   });
 
   // BG-28: a row awaiting an identity is exact only with its invitation, read per row by the page.
@@ -99,7 +99,7 @@ describe('UserDirectoryTable', () => {
       <UserDirectoryTable users={USERS} invitations={{ [GRACE]: 'AWAITING_APPROVAL' }} />,
     );
     // Re-invited, never provisioned: she still awaits approval; her account column says why not.
-    expect(onboardingOf('Grace Wanjiru')).toHaveTextContent('Awaiting approval');
+    expect(onboardingOf('Grace Wanjiru')).toHaveTextContent('Pending approval');
     expect(within(rowOf('Grace Wanjiru')).getAllByRole('cell')[4]).toHaveTextContent(
       'Provisioning identity',
     );

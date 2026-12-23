@@ -5,6 +5,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import { formatBusinessDate } from '@/lib/format';
 import NextLink from '@/components/navigation/next-link';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -68,7 +69,9 @@ export function AuthorityLimitDirectoryTable({ rows }: AuthorityLimitDirectoryTa
               <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                 {formatLimitAmount(limit.maxAmount, limit.currencyCode)}
               </TableCell>
-              <TableCell sx={{ whiteSpace: 'nowrap' }}>{limit.effectiveFrom}</TableCell>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                {formatBusinessDate(limit.effectiveFrom, 'short')}
+              </TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>{endLabel(limit.effectiveTo)}</TableCell>
               <TableCell>
                 <StatusChip value={limit.status} />

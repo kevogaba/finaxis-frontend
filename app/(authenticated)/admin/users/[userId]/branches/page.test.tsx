@@ -352,9 +352,9 @@ describe('UserBranchesPage: the rows', () => {
     expect(dataRows().map(cellText)).toEqual([
       // Five and a half hours ahead of UTC: the organisation's zone, not the runner's.
       ['Westlands Branch', 'Home', '15 Nov 2026 · 09:05'],
-      ['Head Office', 'View', '02 Nov 2026 · 13:00'],
+      ['Head Office', 'View', '2 Nov 2026 · 13:00'],
       // A branch no index holds is named by its assignment all the same.
-      ['Mombasa Road', 'Operate', '02 Nov 2026 · 13:00'],
+      ['Mombasa Road', 'Operate', '2 Nov 2026 · 13:00'],
     ]);
     expect(tableRows.at(-1)?.map((r) => r.assignmentId)).toEqual(rows.map((r) => r.id));
     expect(screen.getByRole('columnheader', { name: 'Assigned (Asia/Kolkata)' })).toBeVisible();

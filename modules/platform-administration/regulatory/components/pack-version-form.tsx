@@ -151,6 +151,8 @@ export function PackVersionForm({
   }, [failure, setError]);
 
   const parameterCount = fields.length;
+  const atLimit = parameterCount >= PARAMETERS_MAX;
+  const atMinimum = parameterCount <= 1;
 
   useEffect(() => {
     const target = focusAfterRemove.current;
@@ -255,7 +257,7 @@ export function PackVersionForm({
             ref={addRef}
             variant="outlined"
             size="small"
-            disabled={parameterCount >= PARAMETERS_MAX}
+            disabled={atLimit}
             onClick={() => {
               append(blankRow());
             }}
@@ -263,7 +265,7 @@ export function PackVersionForm({
             Add parameter
           </Button>
         </Box>
-        {parameterCount >= PARAMETERS_MAX && (
+        {atLimit && (
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
             A version holds at most {PARAMETERS_MAX} parameters.
           </Typography>
@@ -396,7 +398,7 @@ export function PackVersionForm({
                 color="error"
                 size="small"
                 aria-label={`Remove parameter ${number}`}
-                disabled={parameterCount <= 1}
+                disabled={atMinimum}
                 onClick={() => {
                   focusAfterRemove.current = index < parameterCount - 1 ? index : 'add';
                   remove(index);

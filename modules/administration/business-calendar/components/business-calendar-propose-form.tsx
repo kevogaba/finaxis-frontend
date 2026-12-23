@@ -9,6 +9,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import { formatBusinessDate } from '@/lib/format';
 import NextLink from '@/components/navigation/next-link';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
@@ -197,7 +198,7 @@ export function BusinessCalendarProposeForm({
           errors.closureDate?.message ??
           (businessDate === null
             ? 'The day after the business date or later.'
-            : `After the business date, ${businessDate}.`)
+            : `After the business date, ${formatBusinessDate(businessDate, 'short')}.`)
         }
         slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: minDate } }}
       />

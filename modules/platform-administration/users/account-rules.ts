@@ -1,4 +1,4 @@
-import { canAll, canAllTenantWide, canAny, type PermissionHolder } from '@/auth/permissions';
+import { canAll, canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import type { MembershipStatus, UserStatus } from '@/modules/administration/users/user-contract';
@@ -6,8 +6,7 @@ import { userStatusLabel } from '@/modules/administration/users/user-rules';
 
 export type AccountAction = 'suspend' | 'reactivate' | 'deactivate';
 
-/** Contract §E.2, §F: suspend and deactivate need an ACTIVE account, reactivate a SUSPENDED one.
- * The first action is the hero's contained one, so the reversible action leads. */
+/** Contract §E.2, §F: suspend and deactivate need an ACTIVE account, reactivate a SUSPENDED one. */
 const ACTIONS_BY_STATUS: Partial<Record<UserStatus, readonly AccountAction[]>> = {
   ACTIVE: ['suspend', 'deactivate'],
   SUSPENDED: ['reactivate'],
@@ -19,53 +18,31 @@ const PERMISSION: Record<AccountAction, string> = {
   deactivate: 'user.deactivate',
 };
 
-const ACCOUNT_CODES = Object.values(PERMISSION);
-
-/** Each platform user action pairs with `user.view` (ADR 0030, V22), checked with it in the platform
- * organisation; the record itself needs `user.view` to render. */
-export function availableAccountActions(
-  status: UserStatus,
-  holder: PermissionHolder,
-): AccountAction[] {
-  return (ACTIONS_BY_STATUS[status] ?? []).filter((action) =>
-    canAll(holder, withViews([PERMISSION[action]])),
-  );
-}
-
 export const OWN_ACCOUNT =
   "You can't suspend or deactivate your own account. Ask another platform administrator.";
 /** A frontend-only problem code: the actions refuse your own account before any call (Ruling 6). */
 export const OWN_ACCOUNT_CODE = 'own_account';
 export const ACCOUNT_CHANGED =
   'This account changed since the page loaded. Refresh to see its status.';
-export const ACCOUNT_DEACTIVATED_NOTE =
-  "This account is deactivated. The platform can't reactivate it.";
-export const ACCOUNT_NOT_ACTIONABLE_NOTE =
-  'Only an active account can be suspended or deactivated, and only a suspended one reactivated.';
 export const CONFIRM_USERNAME_MISMATCH = 'Type the username exactly as shown.';
 export const INSTITUTION_USERS_DESCRIPTION =
   "Everyone with a membership in this institution. Account actions on a user's record apply across the whole platform.";
 export const PLATFORM_USERS_DESCRIPTION = 'Everyone with an account, across all institutions.';
 
-/** Your own account: Suspend and Deactivate are shown disabled with the reason (spec §6.6; BG-35). */
-export function blockedAccountActions(
-  actions: readonly AccountAction[],
-  subject: { self: boolean },
-): Partial<Record<AccountAction, string>> {
-  const blocked: Partial<Record<AccountAction, string>> = {};
-  if (!subject.self) return blocked;
-  for (const action of actions) {
-    if (action === 'suspend' || action === 'deactivate') blocked[action] = OWN_ACCOUNT;
-  }
-  return blocked;
-}
-
-/** Why the hero offers no account action to a holder who has an account code; null otherwise. */
-export function accountActionsNote(status: UserStatus, holder: PermissionHolder): string | null {
-  if (!canAny(holder, ACCOUNT_CODES)) return null;
-  if (status === 'DEACTIVATED') return ACCOUNT_DEACTIVATED_NOTE;
-  if (status === 'ACTIVE' || status === 'SUSPENDED') return null;
-  return ACCOUNT_NOT_ACTIONABLE_NOTE;
+/**
+ * The account actions open to the caller now. Each pairs with `user.view` (ADR 0030, V22), checked
+ * with it in the platform organisation. Nobody suspends or deactivates their own account (BG-35):
+ * the note says who can.
+ */
+export function accountActions(
+  account: { status: UserStatus; self: boolean },
+  holder: PermissionHolder,
+): { actions: AccountAction[]; note: string | null } {
+  const held = (ACTIONS_BY_STATUS[account.status] ?? []).filter((action) =>
+    canAll(holder, withViews([PERMISSION[action]])),
+  );
+  const actions = account.self ? held.filter((action) => action === 'reactivate') : held;
+  return { actions, note: actions.length < held.length ? OWN_ACCOUNT : null };
 }
 
 export type AccountScope = 'institution' | 'platform';

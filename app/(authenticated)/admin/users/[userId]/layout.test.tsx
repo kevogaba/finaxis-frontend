@@ -239,7 +239,7 @@ describe('UserRecordLayout: the record', () => {
   // Task 1's onboarding table, as literals. Every row's onboarding label differs from the account
   // status's own wording, so a hero that showed the account status (or swapped the two chips) fails.
   it.each([
-    ['PENDING_APPROVAL', 'DRAFT', 'Awaiting approval', 'Membership pending approval'],
+    ['PENDING_APPROVAL', 'DRAFT', 'Pending approval', 'Membership pending approval'],
     ['ACTIVE', 'INVITED', 'Awaiting first sign-in', 'Membership active'],
     ['PENDING_APPROVAL', 'LOCKED', 'Account locked', 'Membership pending approval'],
     ['ACTIVE', 'DRAFT', 'Account not ready', 'Membership active'],

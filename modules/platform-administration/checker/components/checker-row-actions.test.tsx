@@ -48,14 +48,13 @@ beforeEach(() => {
 });
 
 describe('MemberApproveButton', () => {
-  const button = (blocked: string | null = null) => (
+  const button = () => (
     <main>
       <h1>Bidii Traders SACCO</h1>
       <MemberApproveButton
         tenantId={TENANT}
         membershipId={MEMBERSHIP}
         name="Otieno Ouma"
-        blocked={blocked}
         contextOrganisationId={ORG}
       />
     </main>
@@ -110,24 +109,12 @@ describe('MemberApproveButton', () => {
     // The toast, not the dialog's own refusal alert, which shows until the dialog closes.
     expect(await screen.findByText(/Identity provisioning is queued/)).toBeVisible();
   });
-
-  it('is disabled with its caption for someone the platform would refuse', () => {
-    renderWithProviders(
-      button('You invited this user, so another administrator must approve them.'),
-    );
-
-    const approve = screen.getByRole('button', { name: 'Approve Otieno Ouma' });
-    expect(approve).toBeDisabled();
-    expect(approve).toHaveAccessibleDescription(
-      'You invited this user, so another administrator must approve them.',
-    );
-  });
 });
 
 describe('BranchCheckerActions', () => {
   const actions = (
     list: Parameters<typeof BranchCheckerActions>[0]['actions'],
-    activateBlocked: string | null = null,
+    note: string | null = null,
   ) => (
     <main>
       <h1>Bidii Traders SACCO</h1>
@@ -136,7 +123,7 @@ describe('BranchCheckerActions', () => {
         branchId={BRANCH}
         name="Nakuru Branch"
         actions={list}
-        activateBlocked={activateBlocked}
+        note={note}
         contextOrganisationId={ORG}
       />
     </main>
@@ -198,7 +185,7 @@ describe('BranchCheckerActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Returned for changes');
   });
 
-  it('submits a draft, then focuses the first enabled action the row now offers', async () => {
+  it('submits a draft, then focuses the first action the row now offers', async () => {
     const user = userEvent.setup();
     submitInstitutionBranch.mockResolvedValueOnce({ ok: true });
     const { rerender } = renderWithProviders(actions(['submit']));
@@ -210,7 +197,7 @@ describe('BranchCheckerActions', () => {
     expectScoped(submitInstitutionBranch.mock.calls[0]?.[1] as FormData, ['branchId', BRANCH]);
 
     // The submitter withdraws it now, and can't activate it.
-    rerender(actions(['withdraw', 'activate'], PLATFORM_ACTIVATE_BLOCKED));
+    rerender(actions(['withdraw'], PLATFORM_ACTIVATE_BLOCKED));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Withdraw Nakuru Branch' })).toHaveFocus();
     });
@@ -219,7 +206,7 @@ describe('BranchCheckerActions', () => {
   it('withdraws through the return route, as its maker', async () => {
     const user = userEvent.setup();
     returnInstitutionBranch.mockResolvedValueOnce({ ok: true });
-    renderWithProviders(actions(['withdraw', 'activate'], PLATFORM_ACTIVATE_BLOCKED));
+    renderWithProviders(actions(['withdraw'], PLATFORM_ACTIVATE_BLOCKED));
 
     await user.click(screen.getByRole('button', { name: 'Withdraw Nakuru Branch' }));
     const dialog = screen.getByRole('dialog', { name: 'Withdraw Nakuru Branch?' });
@@ -232,12 +219,17 @@ describe('BranchCheckerActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Branch withdrawn');
   });
 
-  it('disables Activate for its creator or submitter, tied to the caption', () => {
-    renderWithProviders(actions(['withdraw', 'activate'], PLATFORM_ACTIVATE_BLOCKED));
+  it('says why its creator or submitter gets no Activate', () => {
+    renderWithProviders(actions(['withdraw'], PLATFORM_ACTIVATE_BLOCKED));
 
-    const activate = screen.getByRole('button', { name: 'Activate Nakuru Branch' });
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAccessibleDescription(PLATFORM_ACTIVATE_BLOCKED);
-    expect(screen.getByRole('button', { name: 'Withdraw Nakuru Branch' })).toBeEnabled();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Withdraw']);
+    expect(screen.getByText(PLATFORM_ACTIVATE_BLOCKED)).toBeVisible();
+  });
+
+  it('gives the reason alone when nothing is open to its maker', () => {
+    renderWithProviders(actions([], PLATFORM_ACTIVATE_BLOCKED));
+
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText(PLATFORM_ACTIVATE_BLOCKED)).toBeVisible();
   });
 });

@@ -415,9 +415,9 @@ describe('the Recent activity rows', () => {
       id: '14f00000-0000-4000-8000-0000000000a1',
       action: 'Sent welcome email',
       actor: 'System',
-      when: '08 Sep 2026 · 09:00',
+      when: '8 Sep 2026 · 09:00',
       href: '/admin/audit?event=14f00000-0000-4000-8000-0000000000a1',
-      linkLabel: 'View event: Sent welcome email, 08 Sep 2026 09:00',
+      linkLabel: 'View event: Sent welcome email, 8 Sep 2026 09:00',
     });
     expect(rows.map((row) => row.actor)).toEqual(['System', 'Backend Jane Manager', '14d00000']);
   });

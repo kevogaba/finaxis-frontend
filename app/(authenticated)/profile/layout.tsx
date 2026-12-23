@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs, type RecordTab } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
+import { TabContent } from '@/components/data-display/tab-content';
 import { canViewActivity, workspaceHome } from '@/modules/profile/profile-rules';
 import { requireProfile } from '@/modules/profile/profile-service';
 
@@ -32,7 +33,7 @@ export default async function ProfileLayout({ children }: { children: ReactNode 
         status={<StatusChip value={user.membershipStatus} />}
       />
       <RecordTabs label="Profile sections" tabs={tabs} />
-      {children}
+      <TabContent>{children}</TabContent>
     </>
   );
 }

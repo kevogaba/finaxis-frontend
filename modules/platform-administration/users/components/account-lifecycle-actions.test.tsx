@@ -2,13 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import {
-  ACCOUNT_CHANGED,
-  ACCOUNT_DEACTIVATED_NOTE,
-  CONFIRM_USERNAME_MISMATCH,
-  OWN_ACCOUNT,
-  type AccountAction,
-} from '../account-rules';
+import { ACCOUNT_CHANGED, CONFIRM_USERNAME_MISMATCH, type AccountAction } from '../account-rules';
 import { AccountLifecycleActions } from './account-lifecycle-actions';
 
 const { deactivateAccount, reactivateAccount, suspendAccount } = vi.hoisted(() => ({
@@ -28,14 +22,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NAME = 'Esi Mensah';
 const USERNAME = 'esi.mensah';
 
-interface Overrides {
-  actions: readonly AccountAction[];
-  blocked?: Partial<Record<AccountAction, string>>;
-  note?: string | null;
-}
-
 /** The hero's slot: the record title is the page's `h1`, the focus fallback's target. */
-const record = ({ actions, blocked = {}, note = null }: Overrides) => (
+const record = (actions: readonly AccountAction[]) => (
   <main>
     <h1>{NAME}</h1>
     <AccountLifecycleActions
@@ -43,13 +31,17 @@ const record = ({ actions, blocked = {}, note = null }: Overrides) => (
       userName={NAME}
       username={USERNAME}
       actions={actions}
-      blocked={blocked}
-      note={note}
       contextOrganisationId={ORG}
     />
   </main>
 );
-const renderActions = (overrides: Overrides) => renderWithProviders(record(overrides));
+const renderActions = (actions: readonly AccountAction[]) => renderWithProviders(record(actions));
+
+/** Opens the header's menu and picks an item. */
+async function pickFromMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name: `More actions for ${NAME}` }));
+  await user.click(screen.getByRole('menuitem', { name }));
+}
 
 /** Rule 6: every dialog carries the person, a minted key and the rendered organisation, or the
  * cross-tab guard and the replay silently stop working. */
@@ -67,9 +59,9 @@ describe('AccountLifecycleActions', () => {
   it('suspends the account everywhere, with a required reason, the user, the key and the organisation', async () => {
     const user = userEvent.setup();
     suspendAccount.mockResolvedValueOnce({ ok: true });
-    renderActions({ actions: ['suspend', 'deactivate'] });
+    renderActions(['suspend', 'deactivate']);
 
-    await user.click(screen.getByRole('button', { name: 'Suspend account' }));
+    await pickFromMenu(user, 'Suspend account');
     const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}'s account?` });
     expect(dialog).toHaveTextContent("can't sign in to any institution they belong to");
     const reason = within(dialog).getByRole('textbox', { name: /^Reason/ });
@@ -89,13 +81,9 @@ describe('AccountLifecycleActions', () => {
   it('makes Deactivate an alertdialog that asks for the username typed back', async () => {
     const user = userEvent.setup();
     deactivateAccount.mockResolvedValueOnce({ ok: true });
-    renderActions({ actions: ['suspend', 'deactivate'] });
+    renderActions(['suspend', 'deactivate']);
 
-    expect(screen.getByRole('button', { name: 'Deactivate account' })).toHaveClass(
-      'MuiButton-outlined',
-      'MuiButton-colorError',
-    );
-    await user.click(screen.getByRole('button', { name: 'Deactivate account' }));
+    await pickFromMenu(user, 'Deactivate account');
     const dialog = screen.getByRole('alertdialog', { name: `Deactivate ${NAME}'s account?` });
     expect(dialog).toHaveTextContent("the platform can't reactivate a deactivated account");
     expect(dialog).toHaveTextContent('every institution they belong to');
@@ -127,9 +115,9 @@ describe('AccountLifecycleActions', () => {
         requestId: null,
       })
       .mockResolvedValueOnce({ ok: true });
-    renderActions({ actions: ['suspend', 'deactivate'] });
+    renderActions(['suspend', 'deactivate']);
 
-    await user.click(screen.getByRole('button', { name: 'Deactivate account' }));
+    await pickFromMenu(user, 'Deactivate account');
     const dialog = screen.getByRole('alertdialog', { name: `Deactivate ${NAME}'s account?` });
     const confirm = within(dialog).getByRole('textbox', { name: `Type ${USERNAME} to confirm` });
     await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Left the platform');
@@ -162,7 +150,7 @@ describe('AccountLifecycleActions', () => {
   it('asks Reactivate for an optional reason', async () => {
     const user = userEvent.setup();
     reactivateAccount.mockResolvedValueOnce({ ok: true });
-    renderActions({ actions: ['reactivate'] });
+    renderActions(['reactivate']);
 
     await user.click(screen.getByRole('button', { name: 'Reactivate account' }));
     const dialog = screen.getByRole('dialog', { name: `Reactivate ${NAME}'s account?` });
@@ -188,9 +176,9 @@ describe('AccountLifecycleActions', () => {
         requestId: 'req-1',
       })
       .mockResolvedValueOnce({ ok: true });
-    renderActions({ actions: ['suspend', 'deactivate'] });
+    renderActions(['suspend', 'deactivate']);
 
-    await user.click(screen.getByRole('button', { name: 'Suspend account' }));
+    await pickFromMenu(user, 'Suspend account');
     const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}'s account?` });
     const reason = within(dialog).getByRole('textbox', { name: /^Reason/ });
     await user.type(reason, 'Fraud review');
@@ -213,60 +201,20 @@ describe('AccountLifecycleActions', () => {
     expect(second?.get('reason')).toBe('Fraud review');
   });
 
-  it('disables Suspend and Deactivate on your own account with one caption', () => {
-    renderActions({
-      actions: ['suspend', 'deactivate'],
-      blocked: { suspend: OWN_ACCOUNT, deactivate: OWN_ACCOUNT },
-    });
+  it('is a button, not a menu of one, when a single action is open', () => {
+    renderActions(['suspend']);
 
-    for (const name of ['Suspend account', 'Deactivate account']) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(OWN_ACCOUNT);
-    }
-    expect(screen.getAllByText(OWN_ACCOUNT)).toHaveLength(1);
-  });
-
-  it('shows the note when no action is offered', () => {
-    renderActions({ actions: [], note: ACCOUNT_DEACTIVATED_NOTE });
-
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.getByText(ACCOUNT_DEACTIVATED_NOTE)).toBeInTheDocument();
-  });
-
-  it('caps its box at 320 px from md, so a long caption wraps instead of squeezing the title', () => {
-    renderActions({
-      actions: ['suspend', 'deactivate'],
-      blocked: { suspend: OWN_ACCOUNT, deactivate: OWN_ACCOUNT },
-    });
-
-    // jsdom has no media queries in a computed style, so the rule Emotion emitted is what shows it.
-    const box = screen.getByRole('button', { name: 'Suspend account' }).parentElement;
-    const emotionClass = [...(box?.classList ?? [])].find((name) => name.startsWith('css-'));
-    expect(emotionClass).toBeDefined();
-    const css = [...document.querySelectorAll('style')]
-      .map((style) => style.textContent)
-      .filter((text) => text.includes(`.${emotionClass}`))
-      .join('');
-    expect(css).toMatch(/@media[^{]*\(min-width:\s*900px\)\s*\{[^}]*max-width:\s*320px/);
-  });
-
-  it('keeps every action label on one line, however narrow the hero leaves the box', () => {
-    // The hero's row lets this box shrink to its min-content, a single word of the label. Without
-    // `white-space: nowrap` each label wrapped onto two lines at 900 to 1280 px (gate finding I1).
-    renderActions({ actions: ['suspend', 'deactivate'] });
-
-    for (const name of ['Suspend account', 'Deactivate account']) {
-      expect(getComputedStyle(screen.getByRole('button', { name })).whiteSpace).toBe('nowrap');
-    }
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Suspend account',
+    ]);
   });
 
   it('moves focus to Reactivate account after a suspend', async () => {
     const user = userEvent.setup();
     suspendAccount.mockResolvedValueOnce({ ok: true });
-    const { rerender } = renderActions({ actions: ['suspend', 'deactivate'] });
+    const { rerender } = renderActions(['suspend', 'deactivate']);
 
-    await user.click(screen.getByRole('button', { name: 'Suspend account' }));
+    await pickFromMenu(user, 'Suspend account');
     const dialog = screen.getByRole('dialog', { name: `Suspend ${NAME}'s account?` });
     await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Fraud review');
     await user.click(within(dialog).getByRole('button', { name: 'Suspend account' }));
@@ -274,7 +222,7 @@ describe('AccountLifecycleActions', () => {
     expectScoped(suspendAccount.mock.calls[0]?.[1] as FormData);
 
     // The server component swaps the action set after `refresh()`; simulate that next render.
-    rerender(record({ actions: ['reactivate'] }));
+    rerender(record(['reactivate']));
 
     // MUI's Dialog keeps the rest of the page aria-hidden until its exit transition finishes, so
     // the button may not be reachable by role immediately after `rerender`.
@@ -283,10 +231,10 @@ describe('AccountLifecycleActions', () => {
     });
   });
 
-  it('moves focus to the first enabled action after a reactivate', async () => {
+  it('moves focus to the menu after a reactivate, which leaves nothing else', async () => {
     const user = userEvent.setup();
     reactivateAccount.mockResolvedValueOnce({ ok: true });
-    const { rerender } = renderActions({ actions: ['reactivate'] });
+    const { rerender } = renderActions(['reactivate']);
 
     await user.click(screen.getByRole('button', { name: 'Reactivate account' }));
     const dialog = screen.getByRole('dialog', { name: `Reactivate ${NAME}'s account?` });
@@ -294,44 +242,19 @@ describe('AccountLifecycleActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Account reactivated');
     expectScoped(reactivateAccount.mock.calls[0]?.[1] as FormData);
 
-    // Reactivate is gone; Suspend is the first action still on offer.
-    rerender(record({ actions: ['suspend', 'deactivate'] }));
+    rerender(record(['suspend', 'deactivate']));
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Suspend account' })).toHaveFocus();
-    });
-  });
-
-  it('falls back to the record title when only a blocked action remains', async () => {
-    const user = userEvent.setup();
-    reactivateAccount.mockResolvedValueOnce({ ok: true });
-    const { rerender } = renderActions({ actions: ['reactivate'] });
-
-    await user.click(screen.getByRole('button', { name: 'Reactivate account' }));
-    const dialog = screen.getByRole('dialog', { name: `Reactivate ${NAME}'s account?` });
-    await user.click(within(dialog).getByRole('button', { name: 'Reactivate account' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Account reactivated');
-    expectScoped(reactivateAccount.mock.calls[0]?.[1] as FormData);
-
-    // A disabled button can't take focus, so with nothing enabled left the title is the target.
-    rerender(
-      record({
-        actions: ['suspend', 'deactivate'],
-        blocked: { suspend: OWN_ACCOUNT, deactivate: OWN_ACCOUNT },
-      }),
-    );
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: NAME })).toHaveFocus();
+      expect(screen.getByRole('button', { name: `More actions for ${NAME}` })).toHaveFocus();
     });
   });
 
   it('falls back to the record title after a deactivate', async () => {
     const user = userEvent.setup();
     deactivateAccount.mockResolvedValueOnce({ ok: true });
-    const { rerender } = renderActions({ actions: ['suspend', 'deactivate'] });
+    const { rerender } = renderActions(['suspend', 'deactivate']);
 
-    await user.click(screen.getByRole('button', { name: 'Deactivate account' }));
+    await pickFromMenu(user, 'Deactivate account');
     const dialog = screen.getByRole('alertdialog', { name: `Deactivate ${NAME}'s account?` });
     await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Left the platform');
     await user.type(
@@ -342,37 +265,8 @@ describe('AccountLifecycleActions', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Account deactivated');
     expectScoped(deactivateAccount.mock.calls[0]?.[1] as FormData);
 
-    // A deactivated account has no action left (only a note), so the layout drops the component.
-    rerender(
-      <main>
-        <h1>{NAME}</h1>
-      </main>,
-    );
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: NAME })).toHaveFocus();
-    });
-  });
-
-  it('falls back to the record title when a deactivate leaves only the note', async () => {
-    const user = userEvent.setup();
-    deactivateAccount.mockResolvedValueOnce({ ok: true });
-    const { rerender } = renderActions({ actions: ['suspend', 'deactivate'] });
-
-    await user.click(screen.getByRole('button', { name: 'Deactivate account' }));
-    const dialog = screen.getByRole('alertdialog', { name: `Deactivate ${NAME}'s account?` });
-    await user.type(within(dialog).getByRole('textbox', { name: /^Reason/ }), 'Left the platform');
-    await user.type(
-      within(dialog).getByRole('textbox', { name: `Type ${USERNAME} to confirm` }),
-      USERNAME,
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Deactivate account' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Account deactivated');
-    expectScoped(deactivateAccount.mock.calls[0]?.[1] as FormData);
-
-    // What AccountRecord renders for a deactivated account: no action, the note (Ruling 5). The
-    // component stays mounted, so the focus effect, not the unmount cleanup, reaches the title.
-    rerender(record({ actions: [], note: ACCOUNT_DEACTIVATED_NOTE }));
+    // A deactivated account has no action left.
+    rerender(record([]));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: NAME })).toHaveFocus();

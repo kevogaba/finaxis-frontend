@@ -28,7 +28,7 @@ test.describe('configuration changes (the tenant log)', () => {
     ).toHaveText('20');
 
     const rows = table.getByRole('row');
-    await expect(rows.nth(1)).toContainText('07 Sep 2026');
+    await expect(rows.nth(1)).toContainText('7 Sep 2026');
     await expect(rows.nth(1)).toContainText('Backend Jane Manager');
     await expect(rows.nth(1)).toContainText('Setting');
     await expect(rows.nth(1)).toContainText('audit_retention_days');
@@ -82,7 +82,7 @@ test.describe('configuration changes (the tenant log)', () => {
 
     await page
       .getByRole('main')
-      .getByRole('link', { name: /View change: Changed webhook_signing_secret, 06 Sep 2026/ })
+      .getByRole('link', { name: /View change: Changed webhook_signing_secret, 6 Sep 2026/ })
       .click();
     const drawer = page.getByRole('dialog');
     await expect(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { proposeOffer, versionOffers, type VersionOfferInput } from './pack-rules';
+import { proposal, versionActs, type VersionActInput } from './pack-rules';
 
-const base: VersionOfferInput = {
+const base: VersionActInput = {
   status: 'DRAFT',
   isAuthor: true,
   isSubmitter: false,
@@ -10,104 +10,80 @@ const base: VersionOfferInput = {
   packRetired: false,
 };
 
-const kinds = (offers: ReturnType<typeof versionOffers>) => offers.map((offer) => offer.kind);
+const NOTHING = { acts: [], note: null };
 
-describe('versionOffers', () => {
-  it('offers edit, submit and withdraw to the author of a draft', () => {
-    expect(kinds(versionOffers(base))).toEqual(['edit', 'submit', 'withdraw']);
-    expect(versionOffers(base).every((offer) => offer.enabled)).toBe(true);
+describe('versionActs', () => {
+  it('offers submit, edit and withdraw to the author of a draft', () => {
+    expect(versionActs(base)).toEqual({ acts: ['submit', 'edit', 'withdraw'], note: null });
   });
 
-  it('offers nothing on a draft to anyone else', () => {
-    expect(versionOffers({ ...base, isAuthor: false })).toEqual([]);
+  it('offers nothing on a draft to anyone else, or to an author who no longer may propose', () => {
+    expect(versionActs({ ...base, isAuthor: false })).toEqual(NOTHING);
+    expect(versionActs({ ...base, canPropose: false })).toEqual(NOTHING);
   });
 
-  it('keeps withdraw open on a retired pack, and says why edit and submit are blocked', () => {
-    const offers = versionOffers({ ...base, packRetired: true });
-    const byKind = Object.fromEntries(offers.map((offer) => [offer.kind, offer]));
-
-    expect(byKind.edit?.enabled).toBe(false);
-    expect(byKind.submit?.enabled).toBe(false);
-    expect(byKind.submit?.reason).toMatch(/retired/);
-    expect(byKind.withdraw?.enabled).toBe(true);
+  it('keeps only withdraw open on a draft of a retired pack', () => {
+    expect(versionActs({ ...base, packRetired: true })).toEqual({ acts: ['withdraw'], note: null });
   });
 
-  it('blocks a draft author who no longer holds the propose permission, with the reason', () => {
-    const offers = versionOffers({ ...base, canPropose: false });
-
-    expect(offers.every((offer) => !offer.enabled && offer.reason !== null)).toBe(true);
-  });
+  const pending: VersionActInput = {
+    ...base,
+    status: 'PENDING_APPROVAL',
+    isAuthor: false,
+    canApprove: true,
+  };
 
   it('offers approve, return and reject to a checker of a pending version', () => {
-    const offers = versionOffers({
-      ...base,
-      status: 'PENDING_APPROVAL',
-      isAuthor: false,
-      canApprove: true,
-    });
-
-    expect(kinds(offers)).toEqual(['approve', 'return', 'reject']);
-    expect(offers.every((offer) => offer.enabled)).toBe(true);
+    expect(versionActs(pending)).toEqual({ acts: ['approve', 'return', 'reject'], note: null });
   });
 
-  it('shows the author and the submitter why they cannot decide a pending version', () => {
-    const author = versionOffers({ ...base, status: 'PENDING_APPROVAL', canApprove: true });
-    const submitter = versionOffers({
-      ...base,
-      status: 'PENDING_APPROVAL',
-      isAuthor: false,
-      isSubmitter: true,
-      canApprove: true,
+  it('offers no decision to the author or the submitter, and says someone else must take it', () => {
+    expect(versionActs({ ...pending, isAuthor: true })).toEqual({
+      acts: [],
+      note: 'You proposed this version, so someone else must decide it.',
     });
-
-    expect(author.every((offer) => !offer.enabled && offer.reason?.includes('You proposed'))).toBe(
-      true,
-    );
-    expect(
-      submitter.every((offer) => !offer.enabled && offer.reason?.includes('You submitted')),
-    ).toBe(true);
+    expect(versionActs({ ...pending, isSubmitter: true })).toEqual({
+      acts: [],
+      note: 'You submitted this version, so someone else must decide it.',
+    });
   });
 
-  it('blocks approval on a retired pack but keeps return and reject open', () => {
-    const offers = versionOffers({
-      ...base,
-      status: 'PENDING_APPROVAL',
-      isAuthor: false,
-      canApprove: true,
-      packRetired: true,
+  it('closes approval on a retired pack but keeps return and reject open', () => {
+    expect(versionActs({ ...pending, packRetired: true })).toEqual({
+      acts: ['return', 'reject'],
+      note: null,
     });
-    const byKind = Object.fromEntries(offers.map((offer) => [offer.kind, offer]));
-
-    expect(byKind.approve?.enabled).toBe(false);
-    expect(byKind.return?.enabled).toBe(true);
-    expect(byKind.reject?.enabled).toBe(true);
   });
 
   it('offers nothing for a version that has moved on, or to a holder who cannot approve', () => {
-    expect(versionOffers({ ...base, status: 'APPROVED' })).toEqual([]);
-    expect(versionOffers({ ...base, status: 'PENDING_APPROVAL', isAuthor: false })).toEqual([]);
+    expect(versionActs({ ...base, status: 'APPROVED', canApprove: true })).toEqual(NOTHING);
+    expect(versionActs({ ...pending, canApprove: false })).toEqual(NOTHING);
+    expect(versionActs({ ...pending, isAuthor: true, canApprove: false })).toEqual(NOTHING);
   });
 });
 
-describe('proposeOffer', () => {
-  const open = { id: 'v', versionNumber: 3, status: 'DRAFT' as const };
+describe('proposal', () => {
+  const draft = { versionNumber: 3, status: 'DRAFT' as const };
 
-  it('enables a proposal on an active pack with no version in preparation', () => {
-    expect(proposeOffer({ packStatus: 'ACTIVE', canPropose: true, openVersion: null })).toEqual({
-      enabled: true,
-      reason: null,
+  it('is open on an active pack with no version in preparation', () => {
+    expect(proposal({ packStatus: 'ACTIVE', canPropose: true, openVersion: null })).toEqual({
+      open: true,
+      note: null,
     });
   });
 
-  it('says why a proposal is refused, in the platform order', () => {
-    expect(
-      proposeOffer({ packStatus: 'ACTIVE', canPropose: false, openVersion: null }).enabled,
-    ).toBe(false);
-    expect(
-      proposeOffer({ packStatus: 'RETIRED', canPropose: true, openVersion: null }).reason,
-    ).toMatch(/retired/);
-    expect(proposeOffer({ packStatus: 'ACTIVE', canPropose: true, openVersion: open }).reason).toBe(
-      'Version 3 is still draft. Finish or withdraw it first.',
-    );
+  it('is closed, with nothing said, without the permission or on a retired pack', () => {
+    const closed = { open: false, note: null };
+    for (const openVersion of [null, draft]) {
+      expect(proposal({ packStatus: 'ACTIVE', canPropose: false, openVersion })).toEqual(closed);
+      expect(proposal({ packStatus: 'RETIRED', canPropose: true, openVersion })).toEqual(closed);
+    }
+  });
+
+  it('names the version to finish first', () => {
+    expect(proposal({ packStatus: 'ACTIVE', canPropose: true, openVersion: draft })).toEqual({
+      open: false,
+      note: 'Version 3 is still draft. Finish or withdraw it first.',
+    });
   });
 });

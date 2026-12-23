@@ -6,6 +6,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import { formatBusinessDate } from '@/lib/format';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
@@ -37,9 +38,12 @@ export function RegulatoryProfileView({ profile }: { profile: RegulatoryProfile 
             { label: 'Regulator', value: profile.pack.regulator },
             { label: 'Licence class', value: profile.pack.licenceClass },
             { label: 'Market', value: marketName(profile.marketCode) },
-            { label: 'Business date', value: profile.businessDate },
+            { label: 'Business date', value: formatBusinessDate(profile.businessDate, 'short') },
             { label: 'Version', value: String(profile.version.versionNumber) },
-            { label: 'In force from', value: profile.version.effectiveFrom },
+            {
+              label: 'In force from',
+              value: formatBusinessDate(profile.version.effectiveFrom, 'short'),
+            },
             { label: 'In force to', value: versionEndLabel(profile.version.effectiveTo) },
           ]}
         />

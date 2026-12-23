@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import { approveRegulatoryBinding, rejectRegulatoryBinding } from '../binding-actions';
-import type { BindingOffer } from '../binding-rules';
+
+type Decision = 'approve' | 'reject';
 
 interface DecisionCopy {
   label: string;
@@ -17,7 +17,7 @@ interface DecisionCopy {
   success: string;
 }
 
-const COPY: Record<BindingOffer['kind'], DecisionCopy> = {
+const COPY: Record<Decision, DecisionCopy> = {
   approve: {
     label: 'Approve',
     title: 'Approve this pack?',
@@ -36,26 +36,18 @@ const COPY: Record<BindingOffer['kind'], DecisionCopy> = {
 interface BindingDecisionActionsProps {
   tenantId: string;
   bindingId: string;
-  /** From `bindingOffers`: only what the caller may take, each disabled with its reason. */
-  offers: readonly BindingOffer[];
   /** The organisation the page rendered for (I2): sent so a stale submit is refused. */
   contextOrganisationId?: string;
 }
 
-/**
- * The decisions on a pending binding. A blocked one stays visible, disabled, with its reason under
- * the buttons (a disabled button takes no focus, so the reason is text, not a tooltip).
- */
+/** The decisions on a pending binding, in its row: rendered only when `bindingDecision` is open. */
 export function BindingDecisionActions({
   tenantId,
   bindingId,
-  offers,
   contextOrganisationId,
 }: BindingDecisionActionsProps) {
   const notify = useToast();
-  const [open, setOpen] = useState<BindingOffer['kind'] | null>(null);
-  const reason = offers.find((offer) => offer.reason !== null)?.reason ?? null;
-  const reasonId = `binding-decision-reason-${bindingId}`;
+  const [open, setOpen] = useState<Decision | null>(null);
   const close = () => {
     setOpen(null);
   };
@@ -67,29 +59,22 @@ export function BindingDecisionActions({
   );
 
   return (
-    <Box sx={{ display: 'grid', gap: 1, justifyItems: 'end' }}>
+    <>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 1 }}>
-        {offers.map((offer) => (
+        {(['approve', 'reject'] as const).map((kind) => (
           <Button
-            key={offer.kind}
+            key={kind}
             size="small"
-            variant={offer.kind === 'approve' ? 'contained' : 'outlined'}
-            color={offer.kind === 'reject' ? 'error' : 'primary'}
-            disabled={!offer.enabled}
-            aria-describedby={offer.reason === null ? undefined : reasonId}
+            variant={kind === 'approve' ? 'contained' : 'outlined'}
+            color={kind === 'reject' ? 'error' : 'primary'}
             onClick={() => {
-              setOpen(offer.kind);
+              setOpen(kind);
             }}
           >
-            {COPY[offer.kind].label}
+            {COPY[kind].label}
           </Button>
         ))}
       </Box>
-      {reason !== null && (
-        <Typography id={reasonId} variant="caption" sx={{ color: 'text.secondary' }}>
-          {reason}
-        </Typography>
-      )}
       <ConfirmDialog
         open={open === 'approve'}
         title={COPY.approve.title}
@@ -127,6 +112,6 @@ export function BindingDecisionActions({
         }}
         fields={fields}
       />
-    </Box>
+    </>
   );
 }

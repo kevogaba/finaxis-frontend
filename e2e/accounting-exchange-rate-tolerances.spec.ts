@@ -52,7 +52,7 @@ test('the tab beside the rates explains the check and lists the tolerances', asy
   ).toBeVisible();
   await expect(rowsOf(page, 'Tolerances')).toHaveCount(7);
   expect(await title.evaluate((node) => node.isConnected)).toBe(true);
-  await selectMuiOption(page, 'Status', /Waiting for approval/);
+  await selectMuiOption(page, 'Status', /Pending approval/);
   await expect(page).toHaveURL(/status=PENDING/);
   await expect(rowsOf(page, 'Tolerances')).toHaveCount(3);
 });
@@ -72,7 +72,7 @@ test('before the first default, the page says that nothing is checked, and one c
   await field(page, 'Oldest approved rate, in days').fill('3');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Default tolerance' })).toBeVisible();
-  await expect(statusChip(page, 'Waiting for approval')).toBeVisible();
+  await expect(statusChip(page, 'Pending approval')).toBeVisible();
   await expect(
     mainText(page, 'You proposed this tolerance, so someone else must approve or reject it.'),
   ).toBeVisible();

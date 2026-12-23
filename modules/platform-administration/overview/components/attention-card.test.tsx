@@ -72,7 +72,7 @@ describe('AttentionCard', () => {
     const cells = within(mwangaza).getAllByRole('cell');
     expect(cells[1]).toHaveTextContent('Pending approval');
     expect(cells[2]).toHaveTextContent('KE · Kenya');
-    expect(cells[3]).toHaveTextContent('03 Sep 2026');
+    expect(cells[3]).toHaveTextContent('3 Sep 2026');
     expect(within(umoja).getByRole('link', { name: 'Umoja Teachers SACCO' })).toHaveAttribute(
       'href',
       '/platform-admin/tenants/16000000-0000-4000-8000-0000000000a1',

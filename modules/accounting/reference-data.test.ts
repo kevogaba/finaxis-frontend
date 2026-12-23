@@ -161,7 +161,7 @@ describe('manual journal reference data (contract D.5)', () => {
   });
 
   it('labels the statuses and sides in plain words', () => {
-    expect(labelFor(MANUAL_JOURNAL_STATUSES, 'PENDING_APPROVAL')).toBe('Waiting for approval');
+    expect(labelFor(MANUAL_JOURNAL_STATUSES, 'PENDING_APPROVAL')).toBe('Pending approval');
     expect(labelFor(POSTING_SIDES, 'CREDIT')).toBe('Credit');
     expect(labelFor(MANUAL_JOURNAL_STATUSES, 'VOIDED')).toBe('Unknown (VOIDED)');
   });

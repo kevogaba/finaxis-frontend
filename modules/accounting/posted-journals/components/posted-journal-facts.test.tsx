@@ -70,7 +70,7 @@ describe('PostedJournalFacts', () => {
 
     // 08:30 UTC is 11:30 in Nairobi (UTC+3).
     expect(screen.getByText('Posted at')).toBeInTheDocument();
-    expect(screen.getByText('07 Sep 2026, 11:30')).toBeInTheDocument();
+    expect(screen.getByText('7 Sep 2026, 11:30')).toBeInTheDocument();
   });
 
   it('shows the total exactly and the functional currency beside it', () => {

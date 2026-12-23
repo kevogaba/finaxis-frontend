@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
-import AddOutlined from '@mui/icons-material/AddOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { can, canAll } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -16,7 +15,6 @@ import {
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
@@ -55,14 +53,10 @@ export default async function TenantDirectoryPage({ searchParams }: TenantDirect
       actions={
         // The duplicate-code lookup and the redirect after create both read the directory (BG-31).
         canAll(holder, ['tenant.create', 'tenant.view']) ? (
-          <Button
-            component={NextLink}
-            href={`${PATH}/new`}
-            variant="contained"
-            startIcon={<AddOutlined />}
-          >
-            Create tenant draft
-          </Button>
+          <HeaderActions
+            subject="SACCO institutions"
+            primary={{ id: 'create', label: 'Create tenant draft', href: `${PATH}/new` }}
+          />
         ) : undefined
       }
     />

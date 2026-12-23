@@ -77,7 +77,7 @@ export function userStatusLabel(status: UserStatus): string {
 
 const AWAITING_APPROVAL: OnboardingState = {
   key: 'AWAITING_APPROVAL',
-  label: 'Awaiting approval',
+  label: 'Pending approval',
   tone: 'warning',
 };
 

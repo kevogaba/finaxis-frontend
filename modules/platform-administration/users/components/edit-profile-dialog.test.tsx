@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import { PHONE_HELPER, PROFILE_EDIT_REFUSED } from '../account-rules';
-import { EditProfileButton } from './edit-profile-button';
+import { EditProfileDialog } from './edit-profile-dialog';
 
 const { updateProfile } = vi.hoisted(() => ({ updateProfile: vi.fn() }));
 vi.mock('@/modules/platform-administration/users/account-actions', () => ({
@@ -19,17 +20,35 @@ const USER = '17000000-0000-4000-8000-0000000000a7';
 const ORG = '00000000-0000-0000-0000-000000000000';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function renderButton(phone: string | null = '+254700000000') {
-  return renderWithProviders(
-    <EditProfileButton
-      userId={USER}
-      userName="Esi Mensah"
-      displayName="Esi Mensah"
-      phone={phone}
-      contextOrganisationId={ORG}
-    />,
+/** The dialog behind a button, as the record's header opens it. */
+function EditProfile({ phone }: { phone: string | null }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Edit profile
+      </button>
+      <EditProfileDialog
+        open={open}
+        userId={USER}
+        userName="Esi Mensah"
+        displayName="Esi Mensah"
+        phone={phone}
+        contextOrganisationId={ORG}
+        onClose={() => {
+          setOpen(false);
+        }}
+      />
+    </>
   );
 }
+const renderDialog = (phone: string | null = '+254700000000') =>
+  renderWithProviders(<EditProfile phone={phone} />);
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Edit profile' }));
@@ -42,10 +61,10 @@ const submitted = (call: number) => {
   return Object.fromEntries(formData?.entries() ?? []);
 };
 
-describe('EditProfileButton', () => {
+describe('EditProfileDialog', () => {
   it('opens on the profile as read, with its two fields and no reason', async () => {
     const user = userEvent.setup();
-    renderButton();
+    renderDialog();
 
     const dialog = await openDialog(user);
 
@@ -59,7 +78,7 @@ describe('EditProfileButton', () => {
 
   it('opens with an empty phone for an account that has none', async () => {
     const user = userEvent.setup();
-    renderButton(null);
+    renderDialog(null);
 
     const dialog = await openDialog(user);
 
@@ -69,7 +88,7 @@ describe('EditProfileButton', () => {
   it('posts the fields beside the values it opened with, the key and the organisation', async () => {
     const user = userEvent.setup();
     updateProfile.mockResolvedValue({ ok: true });
-    renderButton();
+    renderDialog();
 
     const dialog = await openDialog(user);
     const name = within(dialog).getByRole('textbox', { name: /Display name/ });
@@ -103,7 +122,7 @@ describe('EditProfileButton', () => {
         requestId: 'req-3',
       })
       .mockResolvedValueOnce({ ok: true });
-    renderButton();
+    renderDialog();
 
     const dialog = await openDialog(user);
     const phone = within(dialog).getByRole('textbox', { name: 'Phone' });
@@ -133,7 +152,7 @@ describe('EditProfileButton', () => {
       code: 'validation_failed',
       requestId: null,
     });
-    renderButton();
+    renderDialog();
 
     const dialog = await openDialog(user);
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -148,7 +167,7 @@ describe('EditProfileButton', () => {
   it('mints a fresh key each time it opens', async () => {
     const user = userEvent.setup();
     updateProfile.mockResolvedValue({ ok: true });
-    renderButton();
+    renderDialog();
 
     for (const name of ['Esi A', 'Esi B']) {
       const dialog = await openDialog(user);

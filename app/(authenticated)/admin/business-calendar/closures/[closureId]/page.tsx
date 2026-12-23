@@ -14,7 +14,7 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getBranchIndex, getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
-import { formatInstant, shortId } from '@/lib/format';
+import { formatInstant, shortId, formatBusinessDate } from '@/lib/format';
 import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 import { BusinessCalendarDecisionActions } from '@/modules/administration/business-calendar/components/business-calendar-decision-actions';
 import { openClosureDecisions } from '@/modules/administration/business-calendar/business-calendar-decision-rules';
@@ -105,7 +105,7 @@ export default async function ClosurePage({ params }: ClosurePageProps) {
   const cancelled = closure.cancelledBy !== null;
   const items: DescriptionItem[] = [
     { label: 'Scope', value: scopeLabel(closure.branchId, branchNames) },
-    { label: 'Closure date', value: closure.closureDate },
+    { label: 'Closure date', value: formatBusinessDate(closure.closureDate, 'short') },
     { label: 'Reason', value: closure.reason },
     { label: 'Status', value: <StatusChip value={closure.status} /> },
     { label: 'Proposed by', value: person(closure.proposedBy) },
@@ -153,7 +153,7 @@ export default async function ClosurePage({ params }: ClosurePageProps) {
     businessDate: businessDate.ok ? businessDate.value.date : null,
   });
 
-  const title = `Closure on ${closure.closureDate}`;
+  const title = `Closure on ${formatBusinessDate(closure.closureDate, 'short')}`;
 
   return (
     <>

@@ -4,6 +4,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { can } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { load } from '@/lib/api/load';
@@ -107,14 +108,16 @@ export default async function TenantOverviewPage({ params }: TenantOverviewPageP
   const returned = record.status === 'DRAFT' ? record.statusReason : null;
 
   return (
-    <SectionCard title="Institution details">
+    <PageStack>
       {returned && (
         // A long reason wraps inside the alert, never widening the page (Review Focus 5).
-        <Alert severity="warning" role="note" sx={{ m: 4.5, mb: 0, overflowWrap: 'anywhere' }}>
+        <Alert severity="warning" role="note" sx={{ overflowWrap: 'anywhere' }}>
           <strong>Returned for changes.</strong> {returned}
         </Alert>
       )}
-      <DescriptionList items={items} />
-    </SectionCard>
+      <SectionCard title="Details">
+        <DescriptionList items={items} />
+      </SectionCard>
+    </PageStack>
   );
 }

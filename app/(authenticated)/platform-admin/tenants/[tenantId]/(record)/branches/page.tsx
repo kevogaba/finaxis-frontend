@@ -29,7 +29,6 @@ import { branchTypeLabel } from '@/modules/administration/branches/branch-rules'
 import { BranchDirectoryTable } from '@/modules/administration/branches/components/branch-directory-table';
 import { institutionBranchesHref } from '@/modules/platform-administration/branches/institution-branch-query';
 import {
-  activateBlocked,
   branchCheckerNote,
   canCheckBranches,
   checkerBranchActions,
@@ -133,16 +132,18 @@ export default async function BranchesTab({ params, searchParams }: BranchesTabP
   }
 
   const total = branches.value.page.totalItems;
-  // Each row's actions; the column shows only when a row has one.
+  // Each row's actions, or who must activate it; the column shows only when a row has one.
   const checkerRows = new Map(
     (checking ? branches.value.items : []).flatMap((branch) => {
-      const actions = checkerBranchActions(branch, {
+      const checks = checkerBranchActions(branch, {
         tenantStatus,
         window: opening,
         holder,
         callerId,
       });
-      return actions.length > 0 ? [[branch.id, actions] as const] : [];
+      return checks.actions.length > 0 || checks.note !== null
+        ? [[branch.id, checks] as const]
+        : [];
     }),
   );
   // A free-text type from the URL is applied, so it must stay selectable (not render as "All").
@@ -207,15 +208,15 @@ export default async function BranchesTab({ params, searchParams }: BranchesTabP
                 rowActions={
                   checkerRows.size > 0
                     ? (branch) => {
-                        const actions = checkerRows.get(branch.id);
+                        const checks = checkerRows.get(branch.id);
                         return (
-                          actions && (
+                          checks && (
                             <BranchCheckerActions
                               tenantId={tenantId}
                               branchId={branch.id}
                               name={branch.branchName}
-                              actions={actions}
-                              activateBlocked={activateBlocked(branch, callerId)}
+                              actions={checks.actions}
+                              note={checks.note}
                               contextOrganisationId={resolved?.context.organization.id}
                             />
                           )

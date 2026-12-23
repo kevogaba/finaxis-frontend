@@ -255,7 +255,7 @@ test.describe('users invite: entry and identity', () => {
     // His record, by his own name, awaiting approval again.
     await expect(page).toHaveURL(RECORD);
     await expect(page.getByRole('heading', { level: 1, name: 'Hassan Ali' })).toBeVisible();
-    await expect(statusChip(page, 'Awaiting approval')).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
     // Jane re-invited him, so she is the maker now (entry 08): another administrator approves.
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await expect(mainText(page, USER_MAKER_CHECKER_BLOCKED)).toBeVisible();
@@ -265,7 +265,7 @@ test.describe('users invite: entry and identity', () => {
     const membership = page.getByRole('region', { name: 'Membership', exact: true });
     await expect(fact(membership, 'Last invited by')).toHaveText('You (Backend Jane Manager)');
     await expect(fact(membership, 'First invited (Africa/Nairobi)')).toHaveText(
-      '01 Jul 2026 · 11:00',
+      '1 Jul 2026 · 11:00',
     );
     await expect(fact(membership, 'Member no.')).toHaveText('—');
   });
@@ -368,7 +368,7 @@ test.describe('users invite: sending', () => {
 
     await expect(page).toHaveURL(RECORD);
     await expect(page.getByRole('heading', { level: 1, name: NEEMA.name })).toBeVisible();
-    await expect(statusChip(page, 'Awaiting approval')).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
     // Jane invited her, so the platform would refuse Jane's approval (BG-02, BG-08).
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await expect(mainText(page, USER_MAKER_CHECKER_BLOCKED)).toBeVisible();

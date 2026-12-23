@@ -295,7 +295,7 @@ describe('Accounting approvals page', () => {
     );
     const section = screen.getByRole('region', { name: 'Exchange rates waiting for approval' });
     expect(
-      within(section).getByRole('link', { name: 'USD daily rate for Mon, 7 Sep 2026' }),
+      within(section).getByRole('link', { name: 'USD daily rate for 7 Sep 2026' }),
     ).toHaveAttribute('href', `/accounting/exchange-rates/${ROW_ID}`);
     expect(within(section).getByText('Ama Accountant')).toBeInTheDocument();
     expect(within(section).getByRole('link', { name: 'View all 7 rates' })).toHaveAttribute(

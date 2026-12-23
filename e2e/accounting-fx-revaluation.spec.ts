@@ -20,7 +20,7 @@ const LIST = '/accounting/fx-revaluations';
 const AUGUST = fiscalPeriodSeedId(2026, 8);
 const PREVIEW = `${LIST}/periods/${AUGUST}`;
 const HEADING = 'FX revaluation preview';
-const RUN_HEADING = 'FX revaluation for Mon, 31 Aug 2026';
+const RUN_HEADING = 'FX revaluation for 31 Aug 2026';
 const enter = (page: Page, pathname: string, heading: string) =>
   enterAdmin(page, pathname, { heading, branch: null });
 const main = (page: Page) => page.getByRole('main');

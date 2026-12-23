@@ -131,7 +131,8 @@ describe('UsersPage: the Invite user entry (Ruling 4)', () => {
       expect.objectContaining({ permissions: INVITE_CODES }),
     );
     const row = screen.getByRole('row', { name: /Kamau Njoroge/ });
-    expect(within(row).getByText('Awaiting approval')).toBeInTheDocument();
+    // The membership's own status, and what the invitation says of the account.
+    expect(within(row).getAllByText('Pending approval')).toHaveLength(2);
   });
 
   it('stays in the header when the directory read fails', async () => {

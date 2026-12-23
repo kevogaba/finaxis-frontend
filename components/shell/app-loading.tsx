@@ -1,0 +1,69 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import Box from '@mui/material/Box';
+import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
+import { PageSkeleton } from '@/components/data-display/page-skeletons';
+import { shapeFor } from '@/components/data-display/route-skeleton';
+import { RAIL_EXPANDED_WIDTH } from './workspace-drawer';
+
+/** The signed-in workspaces, whose pages load inside the shell. */
+const WORKSPACES: readonly (string | undefined)[] = [
+  'admin',
+  'accounting',
+  'platform-admin',
+  'profile',
+];
+
+/**
+ * The first thing a full page load shows, before the session and the context are known. A signed-in
+ * page gets the shell's outline with the page's own skeleton in it, so nothing moves when they
+ * arrive; signing in and choosing a context have no shell, so they get a centred spinner.
+ */
+export function AppLoading() {
+  const pathname = usePathname();
+  const [workspace, section] = pathname.split('/').filter(Boolean);
+
+  if (!WORKSPACES.includes(workspace)) {
+    return (
+      <Box
+        role="status"
+        className="flex min-h-dvh flex-col items-center justify-center gap-3"
+        aria-live="polite"
+      >
+        <CircularProgress aria-hidden="true" />
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Loading…
+        </Typography>
+      </Box>
+    );
+  }
+
+  const shape =
+    workspace === 'profile'
+      ? 'record'
+      : section === undefined
+        ? 'overview'
+        : shapeFor(pathname, `/${workspace}/${section}`, 'list');
+  return (
+    <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
+      <Box
+        sx={{
+          display: { xs: 'none', md: 'block' },
+          width: RAIL_EXPANDED_WIDTH,
+          flexShrink: 0,
+          bgcolor: 'brand.navy',
+        }}
+      />
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Box
+          sx={{ height: 69, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}
+        />
+        <Box sx={{ px: { xs: 3.5, md: 6 }, pt: 5, pb: 4 }}>
+          <PageSkeleton shape={shape} />
+        </Box>
+      </Box>
+    </Box>
+  );
+}

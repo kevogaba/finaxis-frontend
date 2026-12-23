@@ -567,9 +567,7 @@ describe('TenantDraftWizard', () => {
       await user.clear(phone);
       await user.type(phone, '+254712000141');
       await next(user, 'Review');
-      expect(screen.getByRole('region', { name: 'Institution' })).toHaveTextContent(
-        'Monday, 5 October 2026',
-      );
+      expect(screen.getByRole('region', { name: 'Institution' })).toHaveTextContent('5 Oct 2026');
       await user.click(screen.getByRole('button', { name: 'Save draft' }));
 
       expect(await screen.findByText(/Reference: req-6/)).toBeInTheDocument();

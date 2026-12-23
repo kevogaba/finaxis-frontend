@@ -41,7 +41,7 @@ describe('BusinessDateHistoryTable', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Close of business completed')).toBeInTheDocument();
     expect(screen.getByText('Closing → Closed')).toBeInTheDocument();
-    expect(screen.getByText('Fri, 4 Sep 2026 → Mon, 7 Sep 2026')).toBeInTheDocument();
+    expect(screen.getByText('4 Sep 2026 → 7 Sep 2026')).toBeInTheDocument();
     expect(screen.getByText('Grace Nduku')).toBeInTheDocument();
     expect(screen.getByText('System')).toBeInTheDocument();
     expect(screen.getByTitle('x'.repeat(300))).toBeInTheDocument();

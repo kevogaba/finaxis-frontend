@@ -5,6 +5,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   notFoundHeading,
   openRecord,
@@ -33,9 +34,19 @@ async function openDirectory(page: Page) {
 // Reject and Deprovision are alertdialogs once ReasonDialog has 08's V3 tone; the rest are dialogs.
 const dialogOf = (page: Page) => page.getByRole('alertdialog').or(page.getByRole('dialog'));
 // The app's copy, repeated: Playwright can't resolve the app's `@/` imports.
-const TENANT_MAKER_BLOCKED =
+const TENANT_MAKER_NOTE =
   'You requested or submitted this institution, so another platform administrator must decide it.';
-const DECISIONS = ['Approve', 'Return for changes', 'Reject'];
+/** The institution's dangerous actions, in the header's menu. */
+const IN_MENU = ['Reject', 'Suspend', 'Deprovision'];
+
+/** The header offers no decision, not even in a menu, and says who takes it. */
+async function expectNoDecision(page: Page) {
+  await expect(mainText(page, TENANT_MAKER_NOTE)).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^(Approve|Return for changes|Reject|More actions.*)$/ }),
+  ).toHaveCount(0);
+}
+
 /** A Regulatory pack option: its name and code, as the wizard labels it (`name (code)`). */
 const KE_NWDT =
   'Kenya specified non-deposit-taking Sacco societies (LN 82 of 2020) (KE-SASRA-NWDT)';
@@ -54,7 +65,12 @@ const returnedNote = (page: Page) =>
 
 /** A hero lifecycle action through its dialog; the caller asserts the outcome. */
 async function act(page: Page, label: string, reason?: string) {
-  await page.getByRole('button', { name: label, exact: true }).click();
+  if (IN_MENU.includes(label)) {
+    const name = await page.getByRole('heading', { level: 1 }).innerText();
+    await headerMenuItem(page, name, label);
+  } else {
+    await page.getByRole('button', { name: label, exact: true }).click();
+  }
   const dialog = dialogOf(page);
   if (reason) await dialog.getByRole('textbox', { name: /^Reason/ }).fill(reason);
   await dialog.getByRole('button', { name: label, exact: true }).click();
@@ -294,18 +310,14 @@ test.describe('platform tenants', () => {
       page.getByRole('heading', { level: 1, name: 'Tujenge Traders SACCO' }),
     ).toBeVisible();
     await expect(statusChip(page, 'Draft')).toBeVisible();
-    // The pack the wizard chose is the record's, so Submit is enabled (its pack is named).
+    // The pack the wizard chose is the record's, so Submit is offered (its pack is named).
     await expect(fact(page, 'Regulatory pack')).toHaveText(KE_NWDT);
 
     await expect(await act(page, 'Submit for approval')).toBeHidden();
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
-    // Jane requested and submitted it (the record's makers, BG-08), so no decision is hers; all
-    // are disabled, so focus falls back to the title.
-    for (const name of DECISIONS) {
-      const decision = page.getByRole('button', { name, exact: true });
-      await expect(decision).toBeDisabled();
-      await expect(decision).toHaveAccessibleDescription(TENANT_MAKER_BLOCKED);
-    }
+    // Jane requested and submitted it (the record's makers, BG-08), so no decision is hers:
+    // nothing is left in the header, so focus falls back to the title.
+    await expectNoDecision(page);
     await expect(
       page.getByRole('heading', { level: 1, name: 'Tujenge Traders SACCO' }),
     ).toBeFocused();
@@ -333,8 +345,10 @@ test.describe('platform tenants', () => {
       page.getByRole('alert').filter({ hasText: 'Approved. Provisioning is queued.' }),
     ).toBeVisible();
     await expect(statusChip(page, 'Active')).toBeVisible();
-    // ACTIVE offers Suspend first, so focus lands there (standing ruling 4).
-    await expect(page.getByRole('button', { name: 'Suspend', exact: true })).toBeFocused();
+    // An ACTIVE institution's actions are all in the menu, so focus lands on its button.
+    await expect(
+      page.getByRole('button', { name: 'More actions for Harambee Farmers SACCO' }),
+    ).toBeFocused();
 
     await page.getByRole('tab', { name: 'Provisioning' }).click();
     await expect(page).toHaveURL(/\/provisioning$/);
@@ -358,10 +372,12 @@ test.describe('platform tenants', () => {
       page.getByRole('heading', { level: 1, name: 'Harambee Farmers SACCO' }),
     ).toBeFocused();
     await expect(statusChip(page, 'Rejected')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^(Approve|Reject)$/ })).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /^(Approve|Reject|More actions.*)$/ }),
+    ).toHaveCount(0);
   });
 
-  test('disables Approve, Return for changes and Reject for its submitter, naming both makers (BG-08)', async ({
+  test('offers its submitter no Approve, Return for changes or Reject, naming both makers (BG-08)', async ({
     context,
     page,
   }, testInfo) => {
@@ -370,12 +386,7 @@ test.describe('platform tenants', () => {
     // Jane submitted Mwangaza; its requester has no account the platform can name.
     await openRecord(page, 'Institutions', 'Mwangaza Savings SACCO');
 
-    for (const name of DECISIONS) {
-      const decision = page.getByRole('button', { name, exact: true });
-      await expect(decision).toBeDisabled();
-      await expect(decision).toHaveAccessibleDescription(TENANT_MAKER_BLOCKED);
-    }
-    await expect(mainText(page, TENANT_MAKER_BLOCKED)).toBeVisible();
+    await expectNoDecision(page);
     await expect(fact(page, 'Requested by')).toHaveText('—');
     await expect(fact(page, 'Submitted by')).toHaveText('You (Backend Jane Manager)');
   });
@@ -421,8 +432,9 @@ test.describe('platform tenants', () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('alert').filter({ hasText: 'Returned for changes' })).toBeVisible();
     await expect(statusChip(page, 'Draft')).toBeVisible();
-    // DRAFT offers Submit first, so focus lands there (standing ruling 4).
-    await expect(page.getByRole('button', { name: 'Submit for approval' })).toBeFocused();
+    // Return is gone, so focus moves to the first action the draft offers.
+    await expect(page.getByRole('link', { name: 'Amend draft' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Submit for approval' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: /^(Approve|Return for changes|Reject)$/ }),
     ).toHaveCount(0);
@@ -442,9 +454,14 @@ test.describe('platform tenants', () => {
     await openRecord(page, 'Institutions', 'Acme SACCO');
 
     await expect(await act(page, 'Suspend', 'Compliance review')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Reactivate', exact: true })).toBeFocused();
+    // The menu it was chosen from is still there (Deprovision), so it takes focus back.
+    await expect(page.getByRole('button', { name: 'More actions for Acme SACCO' })).toBeFocused();
     await expect(statusChip(page, 'Suspended')).toBeVisible();
 
+    // Reached through its list link, the header must still follow the action (`TabContent`).
+    await expect(
+      page.getByRole('main').getByRole('button', { name: 'Reactivate', exact: true }),
+    ).toBeVisible();
     await expect(await act(page, 'Reactivate')).toBeHidden();
     await expect(statusChip(page, 'Active')).toBeVisible();
   });
@@ -457,7 +474,7 @@ test.describe('platform tenants', () => {
     await openDirectory(page);
     await openRecord(page, 'Institutions', 'Kilimo Bora SACCO');
 
-    await page.getByRole('button', { name: 'Deprovision', exact: true }).click();
+    await headerMenuItem(page, 'Kilimo Bora SACCO', 'Deprovision');
     const dialog = page.getByRole('alertdialog'); // CRITICAL: irreversible, so an alertdialog
     const confirm = dialog.getByRole('textbox', { name: 'Type kilimo-bora to confirm' });
     await confirm.fill('kilimo');
@@ -546,14 +563,12 @@ test.describe('platform tenants', () => {
       0,
     );
     // Jane requested it and has now submitted it, so no decision is hers.
-    for (const name of DECISIONS) {
-      await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
-    }
+    await expectNoDecision(page);
   });
 
   // A draft with no bootstrap record (a SQL-seeded tenant): the platform keeps no first
   // administrator for it and its amend would discard one, so the wizard asks for none (BG-14).
-  // Umoja here is a draft from before the pack rule: no pack, so Submit says why it is disabled.
+  // Umoja here is a draft from before the pack rule: no pack, so the header says why there is no Submit.
   test('amends a draft the platform keeps no administrator for, asking for none (BG-14)', async ({
     context,
     page,
@@ -562,9 +577,9 @@ test.describe('platform tenants', () => {
     await openDirectory(page);
     await openRecord(page, 'Institutions', 'Umoja Teachers SACCO');
     await expect(fact(page, 'Regulatory pack')).toHaveText('Not set');
-    const submit = page.getByRole('button', { name: 'Submit for approval', exact: true });
-    await expect(submit).toBeDisabled();
-    await expect(submit).toHaveAccessibleDescription('Add a regulatory pack before submitting.');
+    await expect(mainText(page, 'Add a regulatory pack before submitting.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Amend draft' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
 
     await page.goto(`/platform-admin/tenants/${TENANT_SCENARIO_IDS.umoja}/amend`);
     await expect(
@@ -649,7 +664,9 @@ test.describe('platform tenants', () => {
     await expect(mainText(page, '1 institution', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Create tenant draft' })).toHaveCount(0);
     await openRecord(page, 'Institutions', 'Acme SACCO');
-    await expect(page.getByRole('button', { name: /^(Suspend|Deprovision)$/ })).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: /^(Suspend|Deprovision|More actions.*)$/ }),
+    ).toHaveCount(0);
     await page.getByRole('tab', { name: 'Provisioning' }).click();
     await expect(page).toHaveURL(/\/provisioning$/);
     await expect(page.getByRole('list', { name: 'Provisioning steps' })).toBeVisible();
@@ -770,9 +787,7 @@ test.describe('platform tenants', () => {
       }
 
       // Acme is ACTIVE: the CRITICAL deprovision dialog, open.
-      const deprovision = page.getByRole('button', { name: 'Deprovision', exact: true });
-      await expectHydrated(deprovision);
-      await deprovision.click();
+      await headerMenuItem(page, 'Acme SACCO', 'Deprovision');
       await expect(dialogOf(page)).toBeVisible();
       // MUI's Fade sets `opacity` on the dialog's transition container, and axe blends ancestor
       // opacity into color-contrast: scanning mid-fade reports a false violation against a

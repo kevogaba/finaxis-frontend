@@ -81,7 +81,7 @@ test.describe('institution data keys (platform #505, ADR 0060 W6)', () => {
     await expect(page.getByRole('main').getByRole('button', { name: 'Rotate key' })).toHaveCount(0);
   });
 
-  test('a draft institution holds no key yet, and says why it cannot rotate', async ({
+  test('a draft institution holds no key, says why, and offers no rotation', async ({
     context,
     page,
   }, testInfo) => {
@@ -95,7 +95,7 @@ test.describe('institution data keys (platform #505, ADR 0060 W6)', () => {
     await expect(page.getByRole('main').getByRole('button', { name: 'Rotate key' })).toHaveCount(0);
   });
 
-  test('an eligible institution with no key says it is created in the background and cannot rotate', async ({
+  test('an eligible institution with no key says it is created in the background and offers no rotation', async ({
     context,
     page,
   }, testInfo) => {
@@ -109,7 +109,6 @@ test.describe('institution data keys (platform #505, ADR 0060 W6)', () => {
         'The key is created automatically in the background. This can take up to an hour.',
       ),
     ).toBeVisible();
-    await expect(mainText(page, 'The institution has no active key to rotate.')).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: 'Rotate key' })).toHaveCount(0);
   });
 

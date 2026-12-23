@@ -42,7 +42,7 @@ describe('audit rows', () => {
     expect(toAuditRows([event()], LOOKUPS, LINKS)).toEqual([
       {
         id: 'e1',
-        date: '07 Sep 2026',
+        date: '7 Sep 2026',
         time: '10:59',
         actorLabel: 'Jane Manager',
         actorFilterHref: `/actor/${ACTOR}`,

@@ -82,6 +82,15 @@ record's header, tabs and tab pages in a `(record)` route group, and `edit/` bes
 - The controls wrap on a narrow screen. While a page loads a second press is ignored rather than the
   arrow disabled, so keyboard focus stays on it.
 
+## Words and dates
+
+- A status that waits on a second person reads "Pending approval" everywhere. `humanizeEnum` and the
+  accounting reference tables produce it; sentences may still say "waiting for approval".
+- A date reads "7 Sep 2026": `formatBusinessDate(value, 'short')` for a platform date,
+  `formatInstant` for a moment in the organisation's time zone. Never show a raw `dd-MM-yyyy`.
+  Only the current business date is written in full ("Monday, 7 September 2026"), where it is the
+  subject: its own page and card, its dialogs, and a balance as of it.
+
 ## Accessibility
 
 `HeaderActions` meets WCAG 2.2 AA, and 2.5.5 for target size:

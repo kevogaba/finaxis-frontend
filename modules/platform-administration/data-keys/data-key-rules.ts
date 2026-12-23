@@ -19,10 +19,6 @@ export const ROTATABLE_STATUSES: readonly string[] = [
   'DEPROVISIONING',
 ];
 
-export const NO_ACTIVE_KEY_NOTE = 'The institution has no active key to rotate.';
-export const NOT_ELIGIBLE_NOTE =
-  "The institution's status holds no live data, so its key cannot rotate.";
-
 /** Rotation needs the rotate code and its view, held tenant-wide on the platform. */
 export function canRotateDataKey(holder: PermissionHolder): boolean {
   return canAllTenantWide(holder, withViews(['tenant_data_key.rotate']));
@@ -33,20 +29,15 @@ export function activeVersionOf(versions: readonly DataKeyVersion[]): DataKeyVer
   return versions.find((version) => version.status === 'ACTIVE') ?? null;
 }
 
-export interface RotateOffer {
-  enabled: boolean;
-  /** Why rotation is blocked, said as text under the button; null when it is enabled. */
-  reason: string | null;
-}
-
 /**
- * Whether "Rotate key" is offered, and why not. The institution status is checked first (the
- * platform refuses an ineligible tenant before it looks for a key), then the active version.
+ * The version a rotation would retire, or null when the institution cannot rotate: its status
+ * holds no live data (the platform refuses it before it looks for a key), or no version is active.
  */
-export function rotateOffer(status: string, versions: readonly DataKeyVersion[]): RotateOffer {
-  if (!ROTATABLE_STATUSES.includes(status)) return { enabled: false, reason: NOT_ELIGIBLE_NOTE };
-  if (activeVersionOf(versions) === null) return { enabled: false, reason: NO_ACTIVE_KEY_NOTE };
-  return { enabled: true, reason: null };
+export function rotatableVersion(
+  status: string,
+  versions: readonly DataKeyVersion[],
+): DataKeyVersion | null {
+  return ROTATABLE_STATUSES.includes(status) ? activeVersionOf(versions) : null;
 }
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;

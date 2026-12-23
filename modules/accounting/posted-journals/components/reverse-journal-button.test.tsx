@@ -79,7 +79,7 @@ describe('ReverseJournalButton', () => {
     expect(within(dialog).queryByRole('textbox', { name: 'Posting date' })).not.toBeInTheDocument();
     // The sentence closes the dialog's description, after the reversal's own sentence.
     expect(
-      within(dialog).getByText(/It is dated today's business date \(Mon, 7 Sep 2026\)\.$/),
+      within(dialog).getByText(/It is dated today's business date \(7 Sep 2026\)\.$/),
     ).toBeInTheDocument();
   });
 

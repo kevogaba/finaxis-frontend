@@ -23,7 +23,7 @@ import {
 import { isPackId } from '@/modules/platform-administration/regulatory/pack-query';
 import {
   PACK_VERSION_STATUS_LABELS,
-  proposeOffer,
+  proposal,
 } from '@/modules/platform-administration/regulatory/pack-rules';
 
 export const metadata: Metadata = { title: 'Propose a pack version' };
@@ -92,14 +92,14 @@ export default async function NewPackVersionPage({ params }: NewPackVersionPageP
   const open =
     openVersion !== null &&
     (openVersion.status === 'DRAFT' || openVersion.status === 'PENDING_APPROVAL')
-      ? { id: openVersion.id, versionNumber: openVersion.versionNumber, status: openVersion.status }
+      ? { versionNumber: openVersion.versionNumber, status: openVersion.status }
       : null;
-  const offer = proposeOffer({
+  const { open: mayPropose, note } = proposal({
     packStatus: pack.value.status,
     canPropose: true,
     openVersion: open,
   });
-  if (!offer.enabled) {
+  if (!mayPropose) {
     return (
       <>
         {header}
@@ -108,8 +108,8 @@ export default async function NewPackVersionPage({ params }: NewPackVersionPageP
             title="No version can be proposed"
             description={
               open === null
-                ? (offer.reason ?? 'A version cannot be proposed now.')
-                : `${offer.reason ?? ''} Status: ${PACK_VERSION_STATUS_LABELS[open.status]}.`
+                ? 'The pack is retired, so no version can be proposed.'
+                : `${note ?? ''} Status: ${PACK_VERSION_STATUS_LABELS[open.status]}.`
             }
           />
         </Paper>

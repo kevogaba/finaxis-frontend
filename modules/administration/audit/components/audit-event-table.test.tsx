@@ -5,7 +5,7 @@ import { AuditEventTable, type AuditRow } from './audit-event-table';
 
 const ROW: AuditRow = {
   id: 'e1',
-  date: '07 Sep 2026',
+  date: '7 Sep 2026',
   time: '10:28',
   actorLabel: 'Grace Nduku',
   actorFilterHref: '/admin/audit?actorId=u1',
@@ -29,13 +29,13 @@ describe('AuditEventTable', () => {
     ).toBeInTheDocument();
     const row = within(table).getAllByRole('row')[1];
     if (!row) throw new Error('row missing');
-    expect(within(row).getByText('07 Sep 2026')).toBeInTheDocument();
+    expect(within(row).getByText('7 Sep 2026')).toBeInTheDocument();
     expect(within(row).getByText('10:28')).toBeInTheDocument();
     expect(within(row).getByText('user.invite')).toBeInTheDocument();
     expect(within(row).getByText('New teller for Westlands')).toBeInTheDocument();
     expect(within(row).getByText('Success')).toBeInTheDocument();
     expect(
-      within(row).getByRole('link', { name: 'View event: Invited user, 07 Sep 2026 10:28' }),
+      within(row).getByRole('link', { name: 'View event: Invited user, 7 Sep 2026 10:28' }),
     ).toHaveAttribute('href', '/admin/audit?event=e1');
     expect(within(row).getByRole('link', { name: 'Grace Nduku' })).toHaveAttribute(
       'href',
@@ -54,10 +54,10 @@ describe('AuditEventTable', () => {
       />,
     );
     expect(
-      screen.getByRole('link', { name: 'View event: Invited user, 07 Sep 2026 10:28' }),
+      screen.getByRole('link', { name: 'View event: Invited user, 7 Sep 2026 10:28' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'View event: Approved user, 07 Sep 2026 10:28' }),
+      screen.getByRole('link', { name: 'View event: Approved user, 7 Sep 2026 10:28' }),
     ).toBeInTheDocument();
   });
 

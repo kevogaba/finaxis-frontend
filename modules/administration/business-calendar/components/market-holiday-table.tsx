@@ -4,6 +4,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import { formatBusinessDate } from '@/lib/format';
 import { TruncatedText } from '@/components/data-display/truncated-text';
 import type { MarketHoliday } from '../business-calendar-contract';
 
@@ -27,7 +28,9 @@ export function MarketHolidayTable({ holidays }: { holidays: readonly MarketHoli
         <TableBody>
           {holidays.map((holiday) => (
             <TableRow key={holiday.id} hover>
-              <TableCell sx={{ whiteSpace: 'nowrap' }}>{holiday.holidayDate}</TableCell>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                {formatBusinessDate(holiday.holidayDate, 'short')}
+              </TableCell>
               <TableCell>
                 <TruncatedText value={holiday.name} maxWidth={260} />
               </TableCell>

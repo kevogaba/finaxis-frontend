@@ -341,11 +341,11 @@ describe('UserOverviewPage: the membership card', () => {
     expect(fact(card('Membership'), 'Member no.')).toHaveTextContent(/^4$/);
     expect(fact(card('Membership'), 'Last invited by')).toHaveTextContent(/^Victor Otieno$/);
     expect(fact(card('Membership'), 'First invited (Asia/Kolkata)')).toHaveTextContent(
-      /^01 Aug 2026 · 13:30$/,
+      /^1 Aug 2026 · 13:30$/,
     );
     expect(hasFact(card('Membership'), 'Created (Asia/Kolkata)')).toBe(false);
     expect(fact(card('Membership'), 'Updated (Asia/Kolkata)')).toHaveTextContent(
-      /^02 Aug 2026 · 15:00$/,
+      /^2 Aug 2026 · 15:00$/,
     );
     expect(
       within(fact(card('Membership'), 'Membership ID')).getByRole('button', {

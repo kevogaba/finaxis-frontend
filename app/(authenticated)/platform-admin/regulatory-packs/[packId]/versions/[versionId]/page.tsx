@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
+import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
@@ -10,6 +11,8 @@ import { DescriptionList, type DescriptionItem } from '@/components/data-display
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
+import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
@@ -34,11 +37,12 @@ import {
   FIRST_VERSION_NOTE,
   NO_PARAMETERS_NOTE,
   PACK_VERSION_STATUS_LABELS,
-  versionOffers,
+  versionActs,
 } from '@/modules/platform-administration/regulatory/pack-rules';
 
 export const metadata: Metadata = { title: 'Regulatory pack version' };
 
+const EYEBROW = 'Platform administration · Regulatory pack version';
 const VIEW = 'regulatory_pack.view';
 /** The platform's instants are shown in UTC; the page says so once. */
 const INSTANT_ZONE = 'UTC';
@@ -66,7 +70,7 @@ function stamped(
 
 /**
  * One version of a regulatory pack: its facts and who acted on it, the changes from the version
- * before it, and its parameters at their current revision. Read-only: the lifecycle acts come later.
+ * before it, and its parameters at their current revision. The header holds the caller's open acts.
  */
 export default async function RegulatoryPackVersionPage({
   params,
@@ -83,7 +87,7 @@ export default async function RegulatoryPackVersionPage({
   if (!canTenantWide(holder, VIEW)) {
     return (
       <>
-        <PageHeader eyebrow="Regulatory packs" title="Regulatory pack version" />
+        <PageHeader eyebrow={EYEBROW} title="Regulatory pack version" />
         <Paper>
           <ForbiddenState />
         </Paper>
@@ -101,7 +105,7 @@ export default async function RegulatoryPackVersionPage({
   if (failure !== null || !pack.ok || !version.ok) {
     return (
       <>
-        <PageHeader eyebrow="Regulatory packs" title="Regulatory pack version" />
+        <PageHeader eyebrow={EYEBROW} title="Regulatory pack version" />
         <Paper>
           {failure?.code === 'forbidden' ? (
             <ForbiddenState />
@@ -114,7 +118,8 @@ export default async function RegulatoryPackVersionPage({
   }
 
   const facts = version.value;
-  const offers = versionOffers({
+  const packHref = `/platform-admin/regulatory-packs/${packId}`;
+  const { acts, note } = versionActs({
     status: facts.status,
     isAuthor: callerId !== null && callerId === facts.proposedBy,
     isSubmitter: callerId !== null && callerId === facts.submittedBy,
@@ -134,11 +139,11 @@ export default async function RegulatoryPackVersionPage({
       label: 'Status',
       value: <StatusChip value={facts.status} label={PACK_VERSION_STATUS_LABELS[facts.status]} />,
     },
-    { label: 'Effective from', value: formatBusinessDate(facts.effectiveFrom, 'long') },
+    { label: 'Effective from', value: formatBusinessDate(facts.effectiveFrom, 'short') },
     {
       label: 'Effective to',
       value:
-        facts.effectiveTo === null ? OPEN_ENDED : formatBusinessDate(facts.effectiveTo, 'long'),
+        facts.effectiveTo === null ? OPEN_ENDED : formatBusinessDate(facts.effectiveTo, 'short'),
     },
     { label: 'Change summary', value: facts.changeSummary },
     { label: 'Parameter revision', value: String(facts.parameterRevision) },
@@ -153,13 +158,32 @@ export default async function RegulatoryPackVersionPage({
 
   return (
     <>
-      <PageHeader
-        eyebrow="Regulatory packs"
+      <RecordHero
+        back={{ href: packHref, label: 'Back to regulatory pack' }}
+        avatar={{ kind: 'icon', icon: <GavelOutlined /> }}
+        eyebrow={EYEBROW}
         title={`Version ${facts.versionNumber}`}
-        description={pack.value.name}
+        subtitle={pack.value.name}
+        status={
+          <StatusChip value={facts.status} label={PACK_VERSION_STATUS_LABELS[facts.status]} />
+        }
+        actions={
+          acts.length > 0 ? (
+            <PackVersionDecisionActions
+              packId={packId}
+              versionId={versionId}
+              versionNumber={facts.versionNumber}
+              packName={pack.value.name}
+              acts={acts}
+              editHref={`${packHref}/versions/${versionId}/edit`}
+              contextOrganisationId={resolved?.context.organization.id}
+            />
+          ) : undefined
+        }
+        note={note ?? undefined}
       />
-      <Box sx={{ display: 'grid', gap: 4 }}>
-        <SectionCard title="Version">
+      <PageStack>
+        <SectionCard title="Details">
           <DescriptionList items={items} />
           <Typography
             variant="caption"
@@ -168,25 +192,6 @@ export default async function RegulatoryPackVersionPage({
             Submission and approval times are shown in UTC.
           </Typography>
         </SectionCard>
-
-        {offers.length > 0 && (
-          <SectionCard
-            title="Decisions"
-            description="The acts this version offers you. A disabled act says why."
-          >
-            <Box sx={{ px: 4.5, py: 4.5 }}>
-              <PackVersionDecisionActions
-                packId={packId}
-                versionId={versionId}
-                versionNumber={facts.versionNumber}
-                packName={pack.value.name}
-                offers={offers}
-                editHref={`/platform-admin/regulatory-packs/${packId}/versions/${versionId}/edit`}
-                contextOrganisationId={resolved?.context.organization.id}
-              />
-            </Box>
-          </SectionCard>
-        )}
 
         <SectionCard
           title="Changes from the previous version"
@@ -225,7 +230,7 @@ export default async function RegulatoryPackVersionPage({
             <VersionParameterTable parameters={facts.parameters} />
           )}
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

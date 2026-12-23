@@ -256,7 +256,7 @@ describe('UsersTab: the platform checker (BG-02)', () => {
     expect(screen.queryByText(/couldn't be checked/)).toBeNull();
   });
 
-  it("disables Approve for the member's inviter, with the caption", async () => {
+  it("offers no Approve to the member's inviter, and says why in the row", async () => {
     setup({
       permissions: CHECKER_CODES,
       list: userPage([{ ...OTIENO, createdBy: { id: ME, displayName: 'Jane' } }]),
@@ -264,10 +264,12 @@ describe('UsersTab: the platform checker (BG-02)', () => {
 
     await show();
 
-    expect(approve('Otieno Ouma')).toBeDisabled();
-    expect(approve('Otieno Ouma')).toHaveAccessibleDescription(
-      'You invited this user, so another administrator must approve them.',
-    );
+    expect(approve('Otieno Ouma')).toBeNull();
+    expect(
+      within(screen.getByRole('row', { name: /Otieno Ouma/ })).getByText(
+        'You invited this user, so another administrator must approve them.',
+      ),
+    ).toBeVisible();
   });
 
   it('offers nothing once the institution has a second active member, and says it decides', async () => {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 
@@ -170,16 +171,13 @@ describe('TenantRecordLayout: maker-checker', () => {
     ['its requester', { requestedBy: { id: ME, displayName: 'Jane' } }],
     ['its submitter', { submittedBy: { id: ME.toUpperCase(), displayName: null } }],
   ])(
-    'disables Approve, Return for changes and Reject for %s, with the reason',
+    'offers no Approve, Return for changes or Reject to %s, and says who decides',
     async (_case, makers) => {
       pending(makers);
       await show(DECIDER);
 
-      for (const name of ['Approve', 'Return for changes', 'Reject']) {
-        const button = screen.getByRole('button', { name });
-        expect(button).toBeDisabled();
-        expect(button).toHaveAccessibleDescription(CAPTION);
-      }
+      expect(screen.getByText(CAPTION)).toBeVisible();
+      expect(screen.queryByRole('button')).toBeNull();
     },
   );
 
@@ -189,12 +187,15 @@ describe('TenantRecordLayout: maker-checker', () => {
 
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Return for changes' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
     expect(screen.queryByText(CAPTION)).toBeNull();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'More actions for Acme SACCO' }));
+    expect(screen.getByRole('menuitem', { name: 'Reject' })).toBeVisible();
   });
 });
 
-// A draft with no regulatory pack cannot be submitted: the hero says why, with the button disabled.
+// A draft with no regulatory pack cannot be submitted: the hero says why instead of offering it.
 describe('TenantRecordLayout: the regulatory pack gate', () => {
   const CAPTION = 'Add a regulatory pack before submitting.';
   const SUBMITTER = ['tenant.view', 'tenant.submit_for_approval', 'tenant.update_draft'];
@@ -211,16 +212,16 @@ describe('TenantRecordLayout: the regulatory pack gate', () => {
     });
   };
 
-  it('disables Submit with the reason on a draft with no pack', async () => {
+  it('offers no Submit on a draft with no pack, and says why', async () => {
     draft(null);
     await show(SUBMITTER);
 
-    const button = screen.getByRole('button', { name: 'Submit for approval' });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription(CAPTION);
+    expect(screen.getByText(CAPTION)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Submit for approval' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Amend draft' })).toBeVisible();
   });
 
-  it('enables Submit on a draft with a pack', async () => {
+  it('offers Submit on a draft with a pack', async () => {
     draft('KE-SASRA-NWDT');
     await show(SUBMITTER);
 

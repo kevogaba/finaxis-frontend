@@ -39,7 +39,7 @@ test.describe('platform market holidays (#507, ADR 0060 Q7)', () => {
     // Ten rows a page, and the header.
     await expect(table.getByRole('row')).toHaveCount(11);
     const rows = table.getByRole('row');
-    await expect(rows.nth(1)).toContainText('Thu, 1 Jan 2026');
+    await expect(rows.nth(1)).toContainText('1 Jan 2026');
     await expect(rows.nth(1)).toContainText("New Year's Day 2026");
     await expect(rows.nth(1)).toContainText('KE · Kenya');
     await expect(rows.nth(1)).toContainText('Gazette Notice 1234 of 2025');

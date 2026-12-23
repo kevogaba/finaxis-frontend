@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  accountBlockedNote,
-  USER_MAKER_CHECKER_BLOCKED,
-} from '@/modules/administration/users/user-rules';
+import { USER_MAKER_CHECKER_BLOCKED } from '@/modules/administration/users/user-rules';
 import { TENANT_STATUSES } from '../tenants/tenant-contract';
 import {
-  activateBlocked,
   branchCheckerNote,
   canCheckBranches,
   canCheckMembers,
@@ -79,36 +75,37 @@ describe('the members window', () => {
     ...overrides,
   });
 
-  it('offers Approve on a pending member, enabled', () => {
-    expect(memberApproval(row(), ME)).toEqual({ blocked: null });
-    expect(memberApproval(row({ userStatus: 'DRAFT' }), ME)).toEqual({ blocked: null });
+  it('opens Approve on a pending member', () => {
+    expect(memberApproval(row(), ME)).toEqual({ open: true, note: null });
+    expect(memberApproval(row({ userStatus: 'DRAFT' }), ME)).toEqual({ open: true, note: null });
   });
+
+  const CLOSED = { open: false, note: null };
 
   it('offers nothing on a decided member, or one already approved into provisioning (BG-11)', () => {
-    expect(memberApproval(row({ membershipStatus: 'ACTIVE' }), ME)).toBeNull();
-    expect(memberApproval(row({ membershipStatus: 'REVOKED' }), ME)).toBeNull();
-    expect(memberApproval(row({ userStatus: 'PROVISIONING_IDP' }), ME)).toBeNull();
+    expect(memberApproval(row({ membershipStatus: 'ACTIVE' }), ME)).toEqual(CLOSED);
+    expect(memberApproval(row({ membershipStatus: 'REVOKED' }), ME)).toEqual(CLOSED);
+    expect(memberApproval(row({ userStatus: 'PROVISIONING_IDP' }), ME)).toEqual(CLOSED);
   });
 
-  it("disables it for the member's inviter and the member themself: the checker is never relaxed", () => {
-    expect(memberApproval(row({ createdBy: ME_REF }), ME)).toEqual({
-      blocked: USER_MAKER_CHECKER_BLOCKED,
+  it("closes it, saying why, for the member's inviter and the member themself: the checker is never relaxed", () => {
+    const inviter = { open: false, note: USER_MAKER_CHECKER_BLOCKED };
+    expect(memberApproval(row({ createdBy: ME_REF }), ME)).toEqual(inviter);
+    expect(memberApproval(row({ id: ME }), ME)).toEqual({
+      open: false,
+      note: OWN_MEMBERSHIP_APPROVAL,
     });
-    expect(memberApproval(row({ id: ME }), ME)).toEqual({ blocked: OWN_MEMBERSHIP_APPROVAL });
     // Ids compare without case (contract §A).
-    expect(memberApproval(row({ createdBy: ME_REF }), ME.toUpperCase())?.blocked).toBe(
-      USER_MAKER_CHECKER_BLOCKED,
-    );
+    expect(memberApproval(row({ createdBy: ME_REF }), ME.toUpperCase())).toEqual(inviter);
   });
 
-  it('disables it for a blocked account first, as the user record does', () => {
-    expect(memberApproval(row({ userStatus: 'SUSPENDED', createdBy: ME_REF }), ME)).toEqual({
-      blocked: accountBlockedNote('SUSPENDED'),
-    });
+  it('closes it for a blocked account, whoever invited it: nobody can approve it here', () => {
+    expect(memberApproval(row({ userStatus: 'SUSPENDED' }), ME)).toEqual(CLOSED);
+    expect(memberApproval(row({ userStatus: 'SUSPENDED', createdBy: ME_REF }), ME)).toEqual(CLOSED);
   });
 
   it('blocks nothing without a profile: the platform decides', () => {
-    expect(memberApproval(row({ createdBy: null }), null)).toEqual({ blocked: null });
+    expect(memberApproval(row({ createdBy: null }), null)).toEqual({ open: true, note: null });
   });
 
   it.each<[Exclude<CheckerWindow, 'unknown'>, string]>([
@@ -174,55 +171,65 @@ describe('the branches window', () => {
     ...overrides,
   });
 
+  const openActions = (...args: Parameters<typeof checkerBranchActions>) =>
+    checkerBranchActions(...args).actions;
+
   it('offers Submit on a draft, and Return then Activate on a pending branch', () => {
-    expect(checkerBranchActions(draft, context())).toEqual(['submit']);
-    expect(checkerBranchActions(pending, context())).toEqual(['return', 'activate']);
+    expect(openActions(draft, context())).toEqual(['submit']);
+    expect(openActions(pending, context())).toEqual(['return', 'activate']);
   });
 
   it('offers nothing on any other branch', () => {
     for (const status of ['ACTIVE', 'SUSPENDED', 'CLOSED', 'ARCHIVED'] as const) {
-      expect(checkerBranchActions({ ...pending, status }, context())).toEqual([]);
+      expect(openActions({ ...pending, status }, context())).toEqual([]);
     }
   });
 
-  it('offers Withdraw, not Return, to its creator or latest submitter, with Activate disabled', () => {
+  it('offers only Withdraw to its creator or latest submitter, and says who activates it', () => {
+    const own = { actions: ['withdraw'], note: PLATFORM_ACTIVATE_BLOCKED };
     const submitted = { ...pending, submittedBy: ME_REF };
-    expect(checkerBranchActions(submitted, context())).toEqual(['withdraw', 'activate']);
-    expect(activateBlocked(submitted, ME)).toBe(PLATFORM_ACTIVATE_BLOCKED);
-    expect(activateBlocked({ ...pending, createdBy: ME_REF }, ME)).toBe(PLATFORM_ACTIVATE_BLOCKED);
-    expect(activateBlocked(pending, ME)).toBeNull();
-    expect(activateBlocked(submitted, null)).toBeNull();
+    expect(checkerBranchActions(submitted, context())).toEqual(own);
+    expect(checkerBranchActions({ ...pending, createdBy: ME_REF }, context())).toEqual(own);
+    expect(checkerBranchActions(pending, context()).note).toBeNull();
+    expect(checkerBranchActions(submitted, context({ callerId: null })).note).toBeNull();
+  });
+
+  it('gives its maker the note only when Activate would otherwise be theirs', () => {
+    const submitted = { ...pending, submittedBy: ME_REF };
+    for (const overrides of [
+      { window: 'closed' as const },
+      { tenantStatus: 'PROVISIONING' as const },
+      { holder: { permissions: ['branch.view', 'branch.create'] } },
+    ]) {
+      expect(checkerBranchActions(submitted, context(overrides))).toEqual({
+        actions: ['withdraw'],
+        note: null,
+      });
+    }
   });
 
   it('offers only the unbounded Withdraw once the window is closed', () => {
     const closed = context({ window: 'closed' });
-    expect(checkerBranchActions(draft, closed)).toEqual([]);
-    expect(checkerBranchActions(pending, closed)).toEqual([]);
-    expect(checkerBranchActions({ ...pending, submittedBy: ME_REF }, closed)).toEqual(['withdraw']);
+    expect(openActions(draft, closed)).toEqual([]);
+    expect(openActions(pending, closed)).toEqual([]);
+    expect(openActions({ ...pending, submittedBy: ME_REF }, closed)).toEqual(['withdraw']);
   });
 
   it('offers everything while the window is unknown: the named 409 explains a closed one', () => {
-    expect(checkerBranchActions(pending, context({ window: 'unknown' }))).toEqual([
-      'return',
-      'activate',
-    ]);
+    expect(openActions(pending, context({ window: 'unknown' }))).toEqual(['return', 'activate']);
   });
 
   it('activates only in an ACTIVE institution, and acts in no state but it and PROVISIONING', () => {
-    expect(checkerBranchActions(pending, context({ tenantStatus: 'PROVISIONING' }))).toEqual([
-      'return',
-    ]);
-    expect(checkerBranchActions(draft, context({ tenantStatus: 'PROVISIONING' }))).toEqual([
-      'submit',
-    ]);
-    expect(checkerBranchActions(pending, context({ tenantStatus: 'SUSPENDED' }))).toEqual([]);
+    expect(openActions(pending, context({ tenantStatus: 'PROVISIONING' }))).toEqual(['return']);
+    expect(openActions(draft, context({ tenantStatus: 'PROVISIONING' }))).toEqual(['submit']);
+    expect(openActions(pending, context({ tenantStatus: 'SUSPENDED' }))).toEqual([]);
   });
 
   it('gates each action on its own code, and all of them on branch.view', () => {
     const only = (...permissions: string[]) => context({ holder: { permissions } });
-    expect(checkerBranchActions(draft, only('branch.view', 'branch.approve'))).toEqual([]);
-    expect(checkerBranchActions(pending, only('branch.view', 'branch.create'))).toEqual([]);
-    expect(checkerBranchActions(pending, only('branch.view', 'branch.approve'))).toEqual([
+    expect(openActions(draft, only('branch.view', 'branch.approve'))).toEqual([]);
+    expect(openActions(pending, only('branch.view', 'branch.create'))).toEqual([]);
+    expect(openActions(pending, only('branch.view', 'branch.approve'))).toEqual([
       'return',
       'activate',
     ]);
@@ -231,8 +238,8 @@ describe('the branches window', () => {
         { ...pending, createdBy: ME_REF },
         only('branch.view', 'branch.approve'),
       ),
-    ).toEqual(['activate']);
-    expect(checkerBranchActions(pending, only('branch.create', 'branch.approve'))).toEqual([]);
+    ).toEqual({ actions: [], note: PLATFORM_ACTIVATE_BLOCKED });
+    expect(openActions(pending, only('branch.create', 'branch.approve'))).toEqual([]);
   });
 
   it.each<[Exclude<CheckerWindow, 'unknown'>, string]>([

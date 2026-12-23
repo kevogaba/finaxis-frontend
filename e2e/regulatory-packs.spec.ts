@@ -4,6 +4,7 @@ import {
   expectNoSeriousOrCriticalViolations,
   mainText,
   notFoundHeading,
+  statusChip,
 } from './support/admin';
 import { authenticate, selectMuiOption } from './support/auth';
 
@@ -97,7 +98,7 @@ test.describe('platform regulatory packs (#513, ADR 0060 W1, W2)', () => {
     const table = versionTable(page);
     await expect(table.getByRole('row')).toHaveCount(4);
     const rows = table.getByRole('row');
-    await expect(rows.nth(1)).toContainText('Awaiting approval');
+    await expect(rows.nth(1)).toContainText('Pending approval');
     await expect(rows.nth(2)).toContainText('Approved');
     await expect(rows.nth(2)).toContainText('Open');
     await expect(rows.nth(3)).toContainText('Superseded');
@@ -165,7 +166,7 @@ test.describe('platform regulatory packs (#513, ADR 0060 W1, W2)', () => {
     await expect(changes.getByRole('row')).toHaveCount(2);
     await expect(changes.getByRole('row').nth(1)).toContainText('Min liquidity ratio pct');
     await expect(changes.getByRole('row').nth(1)).toContainText('12%');
-    await expect(mainText(page, 'Awaiting approval', { exact: true })).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
   });
 
   test('shows the forbidden state, with no read, to a caller without the view', async ({
