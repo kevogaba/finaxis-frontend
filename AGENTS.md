@@ -331,5 +331,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   with the attribution footers. A branch that has more than one commit (review fixes, CI fixes,
   follow-ups) is rebased onto its base and squashed into that single commit, amending it rather than
   stacking fixup commits, before the PR is marked ready; push it with `--force-with-lease`.
+- Every pull request that changes the UI shows screenshots of the change in its description. Commit
+  the images to the `pr-screenshots` branch, never to the pull request's own branch, as
+  `pr-<number>/<name>.png`, and link each one as
+  `![Caption](https://github.com/kevogaba/finaxis-frontend/blob/pr-screenshots/pr-<number>/<name>.png?raw=true)`.
+  Take them against the fake API's seeded data, never real data (the repository is public), and
+  refresh them when the screens change.
 - In a stack of pull requests, rebase each one onto the squashed tip of the PR below it, so every PR
   stays one commit on top of its base.

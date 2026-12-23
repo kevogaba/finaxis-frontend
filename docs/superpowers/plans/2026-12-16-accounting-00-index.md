@@ -22,5 +22,7 @@ Owner decision (2026-12-16): the approvals area is built with what the backend c
 exchange rates and tolerances are listable by status but join the area with their later-release slice,
 slice 4 ruling R13) and widens when the platform adds filters or counts.
 
-Later releases, not planned yet: posting rules, reconciliation and rebuilds, exchange rates and
-tolerances, FX revaluation, report export.
+Later releases (posting rules, exchange rates and tolerances, FX revaluation, report export, and what the
+platform has added since) are planned in
+[`2026-12-23-accounting-completion-00-index.md`](2026-12-23-accounting-completion-00-index.md).
+Reconciliation and rebuilds stay unplanned until a product module supplies a sub-ledger.
