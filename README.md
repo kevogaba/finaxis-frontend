@@ -345,7 +345,9 @@ components/
 │                                # CopyIdButton, ForbiddenState,
 │                                # ConfirmDialog; SectionCard and ReasonDialog (07);
 │                                # AssignmentDrawer (08); focusRecordTitle (09); WizardForm and
-│                                # its Stepper theme (16); KpiTile (17)
+│                                # its Stepper theme (16); KpiTile (17); the page kit
+│                                # (docs/ui-patterns.md): HeaderActions, SectionHeaderActions,
+│                                # PageStack, TabContent, PageSkeleton, RouteSkeleton
 ├── navigation/                 # next/link client re-export (Next.js 16 RSC boundary workaround)
 ├── providers/                  # AppProviders (ThemeProvider/CssBaseline), ThemeModeToggle, ToastProvider
 └── shell/                      # AppShell, header, drawer, context switcher dialog, app switcher,
@@ -428,7 +430,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   shell picks its navigation from the pathname (`components/shell/workspace.ts`), and the switcher's
   Accounting tile (shown with any accounting view permission) just navigates to `/accounting`.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
-  (`components/data-display/`), with a bounded `trail` in the URL for Previous.
+  (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
+  `TablePagination` (`docs/ui-patterns.md`, Pagination).
 - The app switcher (`components/shell/app-switcher.tsx`) moves a platform member between
   the Administration and Platform Administration workspaces. Multi-branch platform members land at
   All branches from the switcher; they pin a specific branch afterwards with the context button. A

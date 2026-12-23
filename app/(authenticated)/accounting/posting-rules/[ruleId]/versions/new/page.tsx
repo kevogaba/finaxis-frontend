@@ -4,6 +4,7 @@ import Alert from '@mui/material/Alert';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
@@ -63,33 +64,35 @@ export default async function NewRuleVersionPage({ params, searchParams }: NewVe
         title="New version"
         description={`Of ${rule.value.code}, ${rule.value.name}. It starts as a draft, and someone else must approve it.`}
       />
-      {source && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          The legs are copied from version {source.number}. Choose the first day, then change what
-          you need.
-        </Alert>
-      )}
-      {sourceId !== null && source === null && (
-        <Alert severity="warning" sx={{ mb: 3 }}>
-          We couldn&apos;t read the version to copy, so this form starts empty. Go back and try
-          again if you need its legs.
-        </Alert>
-      )}
-      <Paper>
-        <VersionForm
-          ruleId={rule.value.id}
-          initial={
-            source
-              ? { ...formValuesFromVersion(source), effectiveFrom: '', description: '' }
-              : undefined
-          }
-          accounts={options.value.accounts}
-          truncated={options.value.truncated}
-          chartHidden={options.value.hidden}
-          cancelHref={`/accounting/posting-rules/${rule.value.id}`}
-          contextOrganisationId={resolved?.context.organization.id}
-        />
-      </Paper>
+      <PageStack>
+        {source && (
+          <Alert severity="info">
+            The legs are copied from version {source.number}. Choose the first day, then change what
+            you need.
+          </Alert>
+        )}
+        {sourceId !== null && source === null && (
+          <Alert severity="warning">
+            We couldn&apos;t read the version to copy, so this form starts empty. Go back and try
+            again if you need its legs.
+          </Alert>
+        )}
+        <Paper>
+          <VersionForm
+            ruleId={rule.value.id}
+            initial={
+              source
+                ? { ...formValuesFromVersion(source), effectiveFrom: '', description: '' }
+                : undefined
+            }
+            accounts={options.value.accounts}
+            truncated={options.value.truncated}
+            chartHidden={options.value.hidden}
+            cancelHref={`/accounting/posting-rules/${rule.value.id}`}
+            contextOrganisationId={resolved?.context.organization.id}
+          />
+        </Paper>
+      </PageStack>
     </>
   );
 }

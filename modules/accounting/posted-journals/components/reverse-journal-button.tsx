@@ -1,13 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
 import TextField from '@mui/material/TextField';
-import { BlockedButton } from '@/components/data-display/blocked-button';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
-import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import { toWireDate } from '@/lib/accounting/wire-date';
 import { formatBusinessDate } from '@/lib/format';
@@ -23,8 +19,6 @@ export interface ReverseJournalButtonProps {
   journalId: string;
   /** Named in the dialog's title. */
   entryNumber: string;
-  /** The reversal as the context allows it (R5, R6). */
-  state: { allowed: boolean; reason?: string; changeBranch?: boolean };
   /** The posting-date rule (R7): the field's bounds, or the business-date sentence. */
   date: ReversalDateRule;
   /** The organisation the page rendered for, sent with the submit. */
@@ -32,32 +26,18 @@ export interface ReverseJournalButtonProps {
 }
 
 /**
- * Reverse (R5 to R9). Blocked with its sentence, or a dialog that asks for a reason (and, with the
+ * Reverse (R5 to R9), rendered only where the journal can be reversed now: a dialog that asks for a reason (and, with the
  * prior-period permission, an optional posting date). The server action is bound here; the dialog
  * keeps its input and key after a named failure, and a success toasts and refreshes the record.
  */
 export function ReverseJournalButton({
   journalId,
   entryNumber,
-  state,
   date,
   contextOrganisationId,
 }: ReverseJournalButtonProps) {
   const notify = useToast();
   const [open, setOpen] = useState(false);
-
-  if (!state.allowed) {
-    return (
-      <Box sx={{ display: 'grid', gap: 0.5, justifyItems: 'start' }}>
-        <BlockedButton label="Reverse" reason={state.reason ?? ''} />
-        {state.changeBranch && (
-          <Link component={NextLink} href="/select-context" variant="body2">
-            Change branch
-          </Link>
-        )}
-      </Box>
-    );
-  }
 
   const businessDate =
     date.businessDate === null ? null : formatBusinessDate(toWireDate(date.businessDate), 'short');
@@ -69,15 +49,17 @@ export function ReverseJournalButton({
 
   return (
     <>
-      <Button
-        variant="outlined"
-        color="error"
-        onClick={() => {
-          setOpen(true);
+      <HeaderActions
+        subject={`Journal ${entryNumber}`}
+        secondary={{
+          id: 'reverse',
+          label: 'Reverse',
+          danger: true,
+          onSelect: () => {
+            setOpen(true);
+          },
         }}
-      >
-        Reverse
-      </Button>
+      />
       <ReasonDialog
         open={open}
         title={`Reverse journal ${entryNumber}?`}

@@ -209,7 +209,8 @@ describe('VersionActions', () => {
   it('retires with a last day that starts at the earliest one', async () => {
     const user = userEvent.setup();
     show(['retire']);
-    await user.click(screen.getByRole('button', { name: 'Retire' }));
+    await user.click(screen.getByRole('button', { name: 'More actions for Version 3' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Retire' }));
     const dialog = await screen.findByRole('alertdialog').catch(() => screen.getByRole('dialog'));
     expect(within(dialog).getByLabelText(/Last day in force/)).toHaveValue('2026-09-07');
     await user.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Not used');

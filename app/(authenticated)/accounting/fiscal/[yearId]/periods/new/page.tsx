@@ -78,14 +78,15 @@ export default async function AddPeriodPage({ params }: AddPeriodPageProps) {
       Back to {year.value.name}
     </Button>
   );
-  const slot = canAddPeriod(holder, year.value);
-  if (!slot.allowed) {
+  if (!canAddPeriod(holder, year.value)) {
     return (
       <>
         {header}
         <Paper>
           <Box sx={{ p: 4.5, display: 'grid', gap: 3, justifyItems: 'start' }}>
-            <Typography sx={{ color: 'text.secondary' }}>{slot.reason}</Typography>
+            <Typography sx={{ color: 'text.secondary' }}>
+              This year is already divided into periods.
+            </Typography>
             {backLink}
           </Box>
         </Paper>

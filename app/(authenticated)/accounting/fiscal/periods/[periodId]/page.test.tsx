@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
@@ -153,8 +154,8 @@ describe('FiscalPeriodRecordPage', () => {
     expect(screen.getByText('This period has never been closed.')).toBeInTheDocument();
     const history = screen.getByRole('table', { name: 'Close requests' });
     expect(within(history).getByText('Month end close')).toBeInTheDocument();
-    expect(screen.getByText('A close request is waiting for a decision.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Request close' })).toBeDisabled();
+    // A request is already waiting, so another can't be made.
+    expect(screen.queryByRole('button', { name: 'Request close' })).toBeNull();
     expect(
       screen.getByText(
         "Your organisation closes periods by request and a second person's approval.",
@@ -193,11 +194,12 @@ describe('FiscalPeriodRecordPage', () => {
     auth.codes = ['fiscal_period.view', 'accounting_report.view'];
     await render();
 
-    expect(screen.getByRole('link', { name: 'Trial balance' })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for March 2026' }));
+    expect(screen.getByRole('menuitem', { name: 'Trial balance' })).toHaveAttribute(
       'href',
       `/accounting/reports/trial-balance?fiscal_period_id=${PERIOD_ID}`,
     );
-    expect(screen.getByRole('link', { name: 'Income statement' })).toHaveAttribute(
+    expect(screen.getByRole('menuitem', { name: 'Income statement' })).toHaveAttribute(
       'href',
       `/accounting/reports/income-statement?fiscal_period_id=${PERIOD_ID}`,
     );
@@ -218,6 +220,7 @@ describe('FiscalPeriodRecordPage', () => {
     auth.codes = ['fiscal_period.view'];
     await render();
 
+    expect(screen.queryByRole('button', { name: /^More actions/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Trial balance' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Income statement' })).toBeNull();
   });

@@ -7,6 +7,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   statusChip,
 } from './support/admin';
@@ -64,7 +65,7 @@ test('creates a draft, enters lines with a foreign one, and submits it', async (
   await confirm(page, 'Create draft').click();
   await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
   await expect(statusChip(page, 'Draft')).toBeVisible();
-  await expect(button(page, 'Submit for approval')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
   await expect(mainText(page, 'Add at least two lines before you submit.')).toBeVisible();
 
   await main(page).getByRole('link', { name: 'Edit lines' }).click();
@@ -92,7 +93,7 @@ test('creates a draft, enters lines with a foreign one, and submits it', async (
   await expect(dialog(page)).toContainText('No other journal has been posted.');
   await confirm(page, 'Submit for approval').click();
   await expect(statusChip(page, 'Waiting for approval')).toBeVisible();
-  await expect(mainText(page, /Someone else must approve these/)).toBeVisible();
+  await expect(mainText(page, /someone else must approve them/)).toBeVisible();
 
   await page.goto(LIST);
   await button(page, 'New opening balances').click();
@@ -138,7 +139,7 @@ test('shows a rejection first, and edits every line of a long draft', async ({
 
   await main(page).getByRole('link', { name: 'Edit lines' }).click();
   // All 131 are held; 25 are on the page.
-  await expect(mainText(page, /^Showing 1 to 25 of 131 lines/)).toBeVisible();
+  await expect(mainText(page, '1–25 of 131', { exact: true })).toBeVisible();
   await expect(bodyRows(page, EDITOR_TABLE)).toHaveCount(25);
   await field(page, 'Find an account').fill('3000-1.1');
   await expect(bodyRows(page, EDITOR_TABLE)).toHaveCount(1);
@@ -162,7 +163,7 @@ test('refuses a save made from an older version of the lines', async ({
   await enter(page, LINES, 'Edit lines');
   const other = await context.newPage();
   await other.goto(RECORD);
-  await button(other, 'Edit details').click();
+  await headerMenuItem(other, 'opening balances', 'Edit details');
   await dialog(other).getByLabel('Description').fill('Changed elsewhere');
   await confirm(other, 'Save details').click();
   await expect(mainText(other, 'Changed elsewhere').first()).toBeVisible();
@@ -228,7 +229,7 @@ test('imports a CSV file, correcting the rows that are refused', async ({
 }, testInfo) => {
   await authenticate(context, testInfo, 'opening-draft-as-preparer');
   await enter(page, RECORD, RECORD_HEADING);
-  await main(page).getByRole('link', { name: 'Import CSV' }).click();
+  await headerMenuItem(page, 'opening balances', 'Import lines');
   await expect(page.getByRole('heading', { level: 1, name: 'Import CSV' })).toBeVisible();
   await expect(
     mainText(page, 'This draft has 131 lines. Importing a file replaces all of them.'),
@@ -243,7 +244,7 @@ test('imports a CSV file, correcting the rows that are refused', async ({
   // The browser stops a wrong header; nothing is sent.
   await chooseFile(page, [], CSV_HEADER.replaceAll(',', ';'));
   await expect(main(page).getByRole('alert').filter({ hasText: 'semicolons' })).toBeFocused();
-  await expect(button(page, 'Import and replace lines')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Import and replace lines' })).toHaveCount(0);
 
   const chooser = page.waitForEvent('filechooser');
   await button(page, 'Choose another file').focus();
@@ -312,10 +313,10 @@ test('rejects with a reason, from the keyboard', async ({ page, context }, testI
 test('an administrator cancels an abandoned draft', async ({ page, context }, testInfo) => {
   await authenticate(context, testInfo, 'opening-draft-as-administrator');
   await enter(page, RECORD, RECORD_HEADING);
-  await expect(button(page, 'Edit lines')).toBeDisabled();
   await expect(
-    mainText(page, 'Only the person who created this draft can change its lines.'),
+    mainText(page, /^Only the person who created this draft can change or submit it/),
   ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Edit lines' })).toHaveCount(0);
   await button(page, 'Cancel abandoned draft').click();
   await dialog(page).getByRole('textbox', { name: 'Reason' }).fill('They left the company');
   await confirm(page, 'Cancel draft').click();

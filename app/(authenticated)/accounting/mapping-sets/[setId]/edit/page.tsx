@@ -10,9 +10,10 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { MappingSetForm } from '@/modules/accounting/mapping-sets/components/mapping-set-form';
 import {
+  ONLY_AUTHOR,
   canProposeMappingSet,
   isMappingSetNotFound,
-  mappingSetActionState,
+  mappingSetNextSteps,
 } from '@/modules/accounting/mapping-sets/mapping-rules';
 import {
   getMappingSet,
@@ -67,8 +68,8 @@ export default async function EditMappingSetPage({ params }: EditMappingSetPageP
   }
 
   const [set, mappings] = read.value;
-  const state = mappingSetActionState(holder, set, 'edit', resolved?.profile.user_id ?? null);
-  if (!state?.allowed) {
+  const { actions } = mappingSetNextSteps(holder, set, resolved?.profile.user_id ?? null);
+  if (!actions.includes('edit')) {
     return (
       <>
         {header}
@@ -76,8 +77,9 @@ export default async function EditMappingSetPage({ params }: EditMappingSetPageP
           <ForbiddenState
             title="This set can't be changed"
             description={
-              state?.reason ??
-              "Only a draft can be changed. To correct an approved set, copy it to a new one from the set's page."
+              set.status === 'DRAFT'
+                ? ONLY_AUTHOR
+                : "Only a draft can be changed. To correct an approved set, copy it to a new one from the set's page."
             }
           />
         </Paper>

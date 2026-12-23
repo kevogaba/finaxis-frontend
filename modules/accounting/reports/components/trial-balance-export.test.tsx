@@ -19,7 +19,7 @@ describe('TrialBalanceExport', () => {
     renderWithProviders(
       <TrialBalanceExport query="from=2026-01-01&to=2026-01-31" includesClosing={false} />,
     );
-    expect(button()).not.toHaveAccessibleDescription();
+    expect(screen.getByRole('group')).not.toHaveAccessibleDescription();
     await userEvent.click(button());
     expect(downloadFile).toHaveBeenCalledWith(
       '/api/tenant/accounting/trial-balance/export?from=2026-01-01&to=2026-01-31',
@@ -30,7 +30,9 @@ describe('TrialBalanceExport', () => {
 
   it('says that the file includes closing journals when the page leaves them out', () => {
     renderWithProviders(<TrialBalanceExport query="" includesClosing />);
-    expect(button()).toHaveAccessibleDescription('The file includes the closing journals.');
+    expect(screen.getByRole('group', { name: 'Trial balance export' })).toHaveAccessibleDescription(
+      'The file includes the closing journals.',
+    );
   });
 
   it('names a refusal, and clears it on the next try', async () => {

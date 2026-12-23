@@ -18,7 +18,7 @@ import { authenticate } from './support/auth';
 // 1000-1.2 (position 4) is watched for suspense, over the 5,000 threshold in force.
 
 const LIST = '/accounting/accounts/balance-watch';
-const HEADING = 'Balance watch';
+const HEADING = 'Chart of accounts';
 const CLEARING = `${LIST}/${balanceWatchThresholdSeedId(4)}`;
 const OWN = `${LIST}/${balanceWatchThresholdSeedId(5)}`;
 const enter = (page: Page, pathname: string, heading: string) =>
@@ -29,7 +29,11 @@ test.describe('balance watch', () => {
   test('proposes, withdraws and approves thresholds', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'balance-watch-as-approver');
     await enter(page, OWN, 'Suspense threshold');
-    await expect(main(page).getByRole('button', { name: 'Approve' })).toBeDisabled();
+    await expect(
+      mainText(page, 'You proposed this threshold, so someone else must approve or reject it.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reject', exact: true })).toHaveCount(0);
     await main(page).getByRole('button', { name: 'Withdraw' }).click();
     await page
       .getByRole('alertdialog', { name: 'Withdraw this threshold?' })
@@ -87,14 +91,16 @@ test.describe('balance watch', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'balance-watch-as-reader');
-    await enter(page, '/accounting/accounts', 'Chart of accounts');
-    await main(page).getByRole('link', { name: 'Balance watch' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeVisible();
+    await enter(page, '/accounting/accounts', HEADING);
+    // The header lives in the layout: switching tabs keeps it, rather than drawing it again.
+    const title = await page.getByRole('heading', { level: 1, name: HEADING }).elementHandle();
+    await main(page).getByRole('tab', { name: 'Balance watch' }).click();
     await expect(rowsOf(page, 'Thresholds')).toHaveCount(6);
+    expect(await title.evaluate((node) => node.isConnected)).toBe(true);
     await expect(page.getByRole('link', { name: 'Propose threshold' })).toHaveCount(0);
     await page.goto(CLEARING);
     await expect(page.getByRole('heading', { level: 1, name: 'Clearing threshold' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await page.goto(`${LIST}/${glAccountSeedId(1)}`);
     await expect(notFoundHeading(page)).toBeVisible();
   });

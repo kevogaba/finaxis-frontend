@@ -149,6 +149,7 @@ describe('ContextSelectionPage', () => {
           hasNext: false,
           hasPrevious: true,
           number: 1,
+          size: 1,
           totalItems: 2,
           totalPages: 2,
         }),
@@ -161,6 +162,7 @@ describe('ContextSelectionPage', () => {
           hasNext: true,
           hasPrevious: false,
           number: 0,
+          size: 1,
           totalItems: 2,
           totalPages: 2,
         })}
@@ -173,7 +175,7 @@ describe('ContextSelectionPage', () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/api/context/organisations?page=1');
     });
-    expect(await screen.findByText(/page 2 of 2/i)).toBeInTheDocument();
+    expect(await screen.findByText('2–2 of 2')).toBeInTheDocument();
   });
 
   it('shows access-denied copy, not the generic retryable one, when organisation selection fails with a 403', async () => {
@@ -458,6 +460,7 @@ describe('ContextSelectionPage', () => {
             hasNext: true,
             hasPrevious: false,
             number: 0,
+            size: 1,
             totalItems: 2,
             totalPages: 2,
           }),
@@ -469,6 +472,7 @@ describe('ContextSelectionPage', () => {
             hasNext: false,
             hasPrevious: true,
             number: 1,
+            size: 1,
             totalItems: 2,
             totalPages: 2,
           }),
@@ -485,7 +489,7 @@ describe('ContextSelectionPage', () => {
       expect(fetchMock).toHaveBeenLastCalledWith('/api/context/branches?page=1');
     });
     expect(String(fetchMock.mock.calls[2]?.[0])).not.toContain(organisation.organisationId);
-    expect(await screen.findByText(/page 2 of 2/i)).toBeInTheDocument();
+    expect(await screen.findByText('2–2 of 2')).toBeInTheDocument();
   });
 
   // The organisation POST left the token at All branches (`branch_id: null`), so choosing it sends
@@ -642,7 +646,13 @@ describe('ContextSelectionPage', () => {
       )
       .mockResolvedValueOnce(
         jsonResponse(
-          branchPage([branch], { hasNext: true, hasPrevious: false, totalItems: 2, totalPages: 2 }),
+          branchPage([branch], {
+            hasNext: true,
+            hasPrevious: false,
+            size: 1,
+            totalItems: 2,
+            totalPages: 2,
+          }),
         ),
       )
       .mockResolvedValueOnce(jsonResponse({ message: 'backend token: secret' }, 500));
@@ -799,6 +809,7 @@ describe('ContextSelectionPage', () => {
           hasNext: false,
           hasPrevious: true,
           number: 2,
+          size: 1,
           totalItems: 2,
           totalPages: 2,
         })}

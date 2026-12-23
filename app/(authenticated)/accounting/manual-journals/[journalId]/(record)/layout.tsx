@@ -9,23 +9,17 @@ import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
+import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, shortId } from '@/lib/format';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
-import {
-  JournalActions,
-  type JournalActionView,
-} from '@/modules/accounting/journals/components/journal-actions';
+import { JournalActions } from '@/modules/accounting/journals/components/journal-actions';
 import { JournalStatusChip } from '@/modules/accounting/journals/components/journal-status-chip';
-import type { JournalContext, JournalAction } from '@/modules/accounting/journals/journal-rules';
 import {
   canReadManualJournals,
-  canWriteJournals,
-  journalActionPermitted,
-  journalActionState,
-  journalCancelAction,
+  journalNextSteps,
 } from '@/modules/accounting/journals/journal-rules';
 import {
   getManualJournal,
@@ -39,14 +33,6 @@ export const metadata: Metadata = { title: 'Manual journal' };
 const EYEBROW = `${accountingWorkspace.name} · Manual journal`;
 const FORBIDDEN_DESCRIPTION =
   'Manual journals need access across the organisation. Your access is limited to some branches.';
-/** The transitions, in the order the action bar shows them. */
-const TRANSITIONS: readonly Exclude<JournalAction, 'edit'>[] = [
-  'submit',
-  'approve',
-  'reject',
-  'cancel',
-  'cancelStranded',
-];
 
 interface ManualJournalRecordLayoutProps {
   children: ReactNode;
@@ -55,9 +41,8 @@ interface ManualJournalRecordLayoutProps {
 
 /**
  * The journal record shell (`/accounting/manual-journals/[journalId]`): a hero with the status and
- * the action bar, then the tabs. Each action the holder may take is computed here, so the client
- * component receives only its state. Approve on another branch's journal is blocked with R4's
- * sentence and a way to change branch.
+ * the actions the holder may take now, then the tabs. A next step that waits on something else (a
+ * missing rate, another branch) is the hero's note.
  */
 export default async function ManualJournalRecordLayout({
   children,
@@ -107,48 +92,12 @@ export default async function ManualJournalRecordLayout({
     record.branchId === null
       ? 'All branches'
       : (branchName ?? `Branch ${shortId(record.branchId)}`);
-  const selectedBranchId = resolved.context.branch?.id ?? null;
   // The sentence names the branch as the header does: its name, else "Branch <shortId>" (R4).
-  const context: JournalContext = {
-    selectedBranchId,
+  const next = journalNextSteps(holder, record, {
+    selectedBranchId: resolved.context.branch?.id ?? null,
     branchName: record.branchId === null ? null : branchLabel,
     businessDate: business.ok ? business.value.date : null,
-  };
-  const branchMismatch = record.branchId !== null && record.branchId !== selectedBranchId;
-
-  // Only the cancel that applies to this holder is offered (S4-5): Cancel or Cancel stranded.
-  const cancel = journalCancelAction(holder);
-  const actions: JournalActionView[] = TRANSITIONS.filter(
-    (action) =>
-      (action !== 'cancel' && action !== 'cancelStranded' ? true : action === cancel) &&
-      journalActionPermitted(holder, action),
-  ).map((action) => {
-    const state = journalActionState(holder, record, action, context);
-    const changeBranch =
-      !state.allowed &&
-      action === 'approve' &&
-      record.status === 'PENDING_APPROVAL' &&
-      branchMismatch;
-    return {
-      action,
-      allowed: state.allowed,
-      ...(state.reason === undefined ? {} : { reason: state.reason }),
-      ...(changeBranch ? { changeBranch: true } : {}),
-    };
   });
-
-  const write = canWriteJournals(holder);
-  const editState = journalActionState(holder, record, 'edit', context);
-  const edit = write.visible
-    ? {
-        allowed: write.allowed && editState.allowed,
-        ...(write.allowed
-          ? editState.reason === undefined
-            ? {}
-            : { reason: editState.reason }
-          : { reason: write.reason }),
-      }
-    : null;
 
   const base = `/accounting/manual-journals/${record.id}`;
   const postingDate = record.postingDate
@@ -165,17 +114,15 @@ export default async function ManualJournalRecordLayout({
         subtitle={`Posting date ${postingDate} · ${branchLabel}`}
         status={<JournalStatusChip status={record.status} />}
         actions={
-          actions.length > 0 || edit !== null ? (
-            <JournalActions
-              journalId={record.id}
-              title={record.title}
-              actions={actions}
-              editHref={`${base}/edit`}
-              edit={edit}
-              contextOrganisationId={resolved.context.organization.id}
-            />
-          ) : undefined
+          <JournalActions
+            journalId={record.id}
+            title={record.title}
+            actions={next.actions}
+            editHref={`${base}/edit`}
+            contextOrganisationId={resolved.context.organization.id}
+          />
         }
+        note={next.note}
       />
       <RecordTabs
         label="Journal sections"
@@ -184,7 +131,7 @@ export default async function ManualJournalRecordLayout({
           { href: `${base}/revisions`, label: 'Revisions' },
         ]}
       />
-      {children}
+      <TabContent>{children}</TabContent>
     </>
   );
 }

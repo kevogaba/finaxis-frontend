@@ -13,7 +13,6 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
@@ -43,22 +42,12 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
   const query = parseUnclassifiedQuery(params);
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
-  const header = (
-    <PageHeader
-      eyebrow="Accounting · Chart of accounts"
-      title="Unclassified accounts"
-      description="Active and inactive accounts that a financial statement or regulatory return would leave out."
-    />
-  );
 
   if (!canReadClassifications(holder)) {
     return (
-      <>
-        {header}
-        <Paper>
-          <ForbiddenState />
-        </Paper>
-      </>
+      <Paper>
+        <ForbiddenState />
+      </Paper>
     );
   }
 
@@ -69,12 +58,7 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
   ]);
   if (!result.ok || !requirements.ok) {
     const problem = !result.ok ? result.problem : !requirements.ok ? requirements.problem : null;
-    return (
-      <>
-        {header}
-        <Paper>{problem && <ErrorState problem={problem} />}</Paper>
-      </>
-    );
+    return <Paper>{problem && <ErrorState problem={problem} />}</Paper>;
   }
 
   const { items: accounts, page } = result.value;
@@ -86,35 +70,32 @@ export default async function UnclassifiedPage({ searchParams }: UnclassifiedPag
   }
 
   return (
-    <>
-      {header}
-      <ListNavigationProvider>
-        <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
-          <ListToolbar
-            timeZone={timeZone}
-            resultLabel={`${page.totalItems} ${page.totalItems === 1 ? 'account' : 'accounts'}`}
-            fields={[
-              {
-                kind: 'select',
-                name: 'scheme',
-                label: 'Missing from',
-                allLabel: 'Anything required',
-                options: CLASSIFICATION_SCHEMES,
-              },
-            ]}
-          />
-          <ListNavigationProgress />
-          <ListBusyRegion>
-            {accounts.length > 0 ? (
-              <UnclassifiedTable accounts={accounts} />
-            ) : (
-              <EmptyState {...emptyText(requirements.value, query.scheme !== null)} />
-            )}
-            {page.totalItems > 0 && <TablePaginationBar page={page} />}
-          </ListBusyRegion>
-        </Paper>
-      </ListNavigationProvider>
-    </>
+    <ListNavigationProvider>
+      <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
+        <ListToolbar
+          timeZone={timeZone}
+          resultLabel={`${page.totalItems} ${page.totalItems === 1 ? 'account' : 'accounts'}`}
+          fields={[
+            {
+              kind: 'select',
+              name: 'scheme',
+              label: 'Missing from',
+              allLabel: 'Anything required',
+              options: CLASSIFICATION_SCHEMES,
+            },
+          ]}
+        />
+        <ListNavigationProgress />
+        <ListBusyRegion>
+          {accounts.length > 0 ? (
+            <UnclassifiedTable accounts={accounts} />
+          ) : (
+            <EmptyState {...emptyText(requirements.value, query.scheme !== null)} />
+          )}
+          {page.totalItems > 0 && <TablePaginationBar page={page} />}
+        </ListBusyRegion>
+      </Paper>
+    </ListNavigationProvider>
   );
 }
 

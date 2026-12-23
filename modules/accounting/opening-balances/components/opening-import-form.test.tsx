@@ -23,6 +23,7 @@ const choose = (text: string, name = 'balances.csv') => {
     target: { files: [new File([text], name, { type: 'text/csv' })] },
   });
 };
+const importButton = () => screen.queryByRole('button', { name: /^Import/ });
 const send = () => screen.getByRole('button', { name: 'Import and replace lines' });
 const sent = (call: number, name: string) =>
   importOpeningLinesAction.mock.calls[call]?.[2].get(name);
@@ -51,13 +52,14 @@ describe('OpeningImportForm', () => {
     expect(
       screen.getByText('This draft has 131 lines. Importing a file replaces all of them.'),
     ).toBeInTheDocument();
-    expect(send()).toBeDisabled();
+    expect(importButton()).toBeNull();
   });
 
-  it('has nothing to replace in an empty draft', () => {
+  it('has nothing to replace in an empty draft', async () => {
     show(0);
-    expect(screen.getByRole('button', { name: 'Import lines' })).toBeDisabled();
     expect(screen.queryByText(/replaces all of them/)).not.toBeInTheDocument();
+    choose(GOOD);
+    expect(await screen.findByRole('button', { name: 'Import lines' })).toBeEnabled();
   });
 
   it('refuses a wrong header before sending, and takes focus to why', async () => {
@@ -65,7 +67,7 @@ describe('OpeningImportForm', () => {
     choose('code,amount\n1,2');
     const alert = (await screen.findByText(/expected header/)).closest('[role="alert"]');
     await waitFor(() => expect(alert).toHaveFocus());
-    expect(send()).toBeDisabled();
+    expect(importButton()).toBeNull();
   });
 
   it('sends the text unchanged and lists the refused rows as the file numbers them', async () => {
@@ -125,7 +127,7 @@ describe('OpeningImportForm', () => {
     const second = slowFile('second.csv');
     const third = slowFile('third.csv');
     pick(second.file);
-    expect(send()).toBeDisabled();
+    expect(importButton()).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Reading second.csv…');
     pick(third.file);
     await third.finish();

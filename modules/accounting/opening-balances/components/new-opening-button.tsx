@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Button from '@mui/material/Button';
-import AddOutlined from '@mui/icons-material/AddOutlined';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { createOpeningBatchAction } from '../opening-actions';
 import { OpeningDetailFields } from './opening-detail-fields';
@@ -15,15 +14,16 @@ export function NewOpeningButton({ contextOrganisationId }: { contextOrganisatio
   };
   return (
     <>
-      <Button
-        variant="contained"
-        startIcon={<AddOutlined />}
-        onClick={() => {
-          setOpen(true);
+      <HeaderActions
+        subject="opening balances"
+        primary={{
+          id: 'new',
+          label: 'New opening balances',
+          onSelect: () => {
+            setOpen(true);
+          },
         }}
-      >
-        New opening balances
-      </Button>
+      />
       <ReasonDialog
         open={open}
         title="New opening balances"

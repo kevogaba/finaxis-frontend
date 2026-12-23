@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
@@ -12,6 +11,7 @@ import {
   ListBusyRegion,
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
+import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
@@ -90,9 +90,9 @@ export default async function ManualJournalRevisionsPage({
   if (!result.ok && isRevisionPageInvalid(result.problem.code)) redirect(base);
   if (!result.ok) {
     return (
-      <Paper>
+      <SectionCard title="Revisions">
         <ErrorState problem={result.problem} />
-      </Paper>
+      </SectionCard>
     );
   }
 
@@ -138,17 +138,17 @@ export default async function ManualJournalRevisionsPage({
 
   if (revisions.length === 0) {
     return (
-      <Paper>
+      <SectionCard title="Revisions">
         <Typography variant="body2" sx={{ p: 4.5, color: 'text.secondary' }}>
           {NOT_EDITED}
         </Typography>
-      </Paper>
+      </SectionCard>
     );
   }
 
   return (
     <ListNavigationProvider>
-      <Paper sx={{ overflow: 'hidden' }}>
+      <SectionCard title="Revisions">
         <ListNavigationProgress />
         <ListBusyRegion>
           <Box sx={{ p: 3 }}>
@@ -156,7 +156,7 @@ export default async function ManualJournalRevisionsPage({
           </Box>
           <TablePaginationBar page={result.value.page} />
         </ListBusyRegion>
-      </Paper>
+      </SectionCard>
     </ListNavigationProvider>
   );
 }

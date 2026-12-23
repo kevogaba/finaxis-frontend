@@ -82,7 +82,8 @@ test('a preparer creates a draft, submits it, and cannot approve it', async ({
   await button(page, 'Submit for approval').click();
   await dialog(page).getByRole('button', { name: 'Submit for approval' }).click();
   await expect(statusChip(page, 'Pending approval').first()).toBeVisible();
-  await expect(button(page, 'Approve')).toHaveAccessibleDescription(/someone else must approve/i);
+  await expect(mainText(page, /someone else must approve/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 });
 
 test('an approver is warned about roles with no account, then approves', async ({
@@ -98,7 +99,9 @@ test('an approver is warned about roles with no account, then approves', async (
   await expect(statusChip(page, 'Approved').first()).toBeVisible();
   await expect(mainText(page, /It can't be changed: to correct it, copy it/)).toBeVisible();
   // The person who approved a set can't retire it.
-  await expect(button(page, 'Retire')).toHaveAccessibleDescription(/someone else must retire/i);
+  await expect(mainText(page, /someone else must retire/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^More actions/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Retire', exact: true })).toHaveCount(0);
 });
 
 test('an approver returns a set with a reason', async ({ context, page }, testInfo) => {

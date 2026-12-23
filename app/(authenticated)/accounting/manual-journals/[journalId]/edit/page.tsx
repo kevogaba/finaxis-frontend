@@ -20,7 +20,12 @@ import {
 } from '@/modules/accounting/journals/account-options';
 import { JournalWizard } from '@/modules/accounting/journals/components/journal-wizard';
 import { getManualJournal, isJournalNotFound } from '@/modules/accounting/journals/journal-service';
-import { canWriteJournals, journalActionState } from '@/modules/accounting/journals/journal-rules';
+import {
+  WRITE_NEEDS_CHART,
+  canWriteJournals,
+  journalActionPermitted,
+  notEditableReason,
+} from '@/modules/accounting/journals/journal-rules';
 import { formValuesFromJournal } from '@/modules/accounting/journals/journal-form-schema';
 
 export const metadata: Metadata = { title: 'Edit journal' };
@@ -46,8 +51,7 @@ export default async function EditManualJournalPage({ params }: EditManualJourna
     />
   );
 
-  const write = canWriteJournals(holder);
-  if (!write.visible) {
+  if (!journalActionPermitted(holder, 'edit')) {
     return (
       <>
         {header}
@@ -57,12 +61,12 @@ export default async function EditManualJournalPage({ params }: EditManualJourna
       </>
     );
   }
-  if (!write.allowed) {
+  if (!canWriteJournals(holder)) {
     return (
       <>
         {header}
         <Paper sx={{ p: 6, display: 'grid', gap: 3 }}>
-          <Typography>{write.reason}</Typography>
+          <Typography>{WRITE_NEEDS_CHART}</Typography>
           <Typography>
             <NextLink href={back}>Back to the journal</NextLink>
           </Typography>
@@ -86,17 +90,13 @@ export default async function EditManualJournalPage({ params }: EditManualJourna
   const journal = read.value;
 
   // R17: the status gate names why a journal that is not a draft cannot be edited.
-  const editable = journalActionState(holder, journal, 'edit', {
-    selectedBranchId: resolved?.context.branch?.id ?? null,
-    branchName: null,
-    businessDate: null,
-  });
-  if (!editable.allowed) {
+  const notEditable = notEditableReason(journal.status);
+  if (notEditable !== null) {
     return (
       <>
         {header}
         <Paper sx={{ p: 6, display: 'grid', gap: 3 }}>
-          <Typography>{editable.reason}</Typography>
+          <Typography>{notEditable}</Typography>
           <Typography>
             <NextLink href={back}>Back to the journal</NextLink>
           </Typography>

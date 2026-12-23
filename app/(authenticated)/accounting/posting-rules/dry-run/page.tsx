@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import Box from '@mui/material/Box';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { fromWireDate } from '@/lib/accounting/wire-date';
 import { load } from '@/lib/api/load';
@@ -81,7 +81,7 @@ export default async function DryRunPage({ searchParams }: DryRunPageProps) {
         title="Dry run"
         description="Give an event, a date and its amounts to see which rule answers and what it would post. Nothing is posted or kept."
       />
-      <Box sx={{ display: 'grid', gap: 3 }}>
+      <PageStack>
         <NotUsedYet />
         <DryRunForm
           initial={{
@@ -97,7 +97,7 @@ export default async function DryRunPage({ searchParams }: DryRunPageProps) {
           mappingSets={mappingSets}
           contextOrganisationId={resolved?.context.organization.id}
         />
-      </Box>
+      </PageStack>
     </>
   );
 }

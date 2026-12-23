@@ -413,7 +413,10 @@ export function createFinaxisTheme() {
       MuiTablePagination: {
         styleOverrides: {
           root: { borderTop: 0 },
-          toolbar: { minHeight: 52 },
+          // Wraps instead of scrolling sideways on a phone or with larger text. The spacer only pushes
+          // the controls to the end of a single row, and would take a row of its own here.
+          toolbar: { minHeight: 52, flexWrap: 'wrap', justifyContent: 'flex-end' },
+          spacer: { display: 'none' },
           selectLabel: { fontSize: '0.75rem' },
           displayedRows: { fontSize: '0.75rem' },
           // Density target: 32px arrow buttons (spec §7.2/MASTER.md). The buttons are plain

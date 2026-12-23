@@ -144,6 +144,7 @@ export function JournalLinesStep({
   };
 
   const atLimit = fields.length >= MAX_LINES;
+  const atMinimum = fields.length <= MIN_LINES;
 
   return (
     <Box sx={{ display: 'grid', gap: 4 }}>
@@ -348,7 +349,7 @@ export function JournalLinesStep({
                 <Button
                   size="small"
                   aria-label={`Remove line ${number}`}
-                  disabled={fields.length <= MIN_LINES}
+                  disabled={atMinimum}
                   onClick={() => {
                     remove(index);
                   }}

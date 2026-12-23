@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
 import type { Tolerance } from '@/modules/accounting/exchange-rates/tolerance-contract';
@@ -60,8 +61,9 @@ vi.mock('next/navigation', async (importOriginal) => {
   };
 });
 
+const { default: ExchangeRatesTabsLayout } = await import('../layout');
 const { default: TolerancesPage } = await import('./page');
-const { default: TolerancePage } = await import('./[toleranceId]/page');
+const { default: TolerancePage } = await import('../../tolerances/[toleranceId]/page');
 
 const ID = 'eb000000-0000-4000-8000-000000000001';
 const APPROVED: Tolerance = {
@@ -107,8 +109,10 @@ const pageOf = (items: Tolerance[], number = 0, totalItems = items.length) => ({
 });
 const list = async (query = '') =>
   renderWithProviders(
-    await TolerancesPage({
-      searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))),
+    await ExchangeRatesTabsLayout({
+      children: await TolerancesPage({
+        searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))),
+      }),
     }),
   );
 const record = async (toleranceId = ID) =>
@@ -172,10 +176,12 @@ describe('Tolerance record', () => {
     });
     getTolerance.mockResolvedValue(PENDING);
     await record(PENDING.id);
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(
-      'You approved the tolerance this one replaces, so someone else must approve it.',
-    );
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(
+      screen.getByText(
+        'You approved the tolerance this one replaces, so someone else must approve it.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
   });
 
@@ -189,7 +195,8 @@ describe('Tolerance record', () => {
     await record();
     expect(screen.getByRole('heading', { level: 1, name: 'USD tolerance' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retire' })).toBeEnabled();
-    expect(screen.getByRole('link', { name: 'Propose a replacement' })).toHaveAttribute(
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for USD tolerance' }));
+    expect(screen.getByRole('menuitem', { name: 'Propose a replacement' })).toHaveAttribute(
       'href',
       '/accounting/exchange-rates/tolerances/new?currency=USD',
     );

@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
-import AddOutlined from '@mui/icons-material/AddOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -15,7 +14,6 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
@@ -51,16 +49,12 @@ export default async function MappingSetsPage({ searchParams }: MappingSetsPageP
       title="Account mapping sets"
       description="A mapping set says which account plays each role, such as loan principal or interest income. A posting rule can then name the role instead of an account."
       actions={
-        canProposeMappingSet(holder) ? (
-          <Button
-            component={NextLink}
-            href={`${PATH}/new`}
-            variant="contained"
-            startIcon={<AddOutlined />}
-          >
-            New mapping set
-          </Button>
-        ) : undefined
+        canProposeMappingSet(holder) && (
+          <HeaderActions
+            subject="account mapping sets"
+            primary={{ id: 'new', label: 'New mapping set', href: `${PATH}/new` }}
+          />
+        )
       }
     />
   );

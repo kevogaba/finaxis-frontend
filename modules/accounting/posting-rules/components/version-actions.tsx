@@ -2,12 +2,9 @@
 
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
-import EditOutlined from '@mui/icons-material/EditOutlined';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
-import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
 import {
@@ -79,7 +76,7 @@ interface VersionActionsProps {
   contextOrganisationId?: string;
 }
 
-/** The record's action bar. Each dialog mints its own idempotency key. The platform names nobody on
+/** The record's header actions. Each dialog mints its own idempotency key. The platform names nobody on
  * a version, so an action its author can't take is refused in the dialog, with the reason. */
 export function VersionActions({
   version,
@@ -95,41 +92,25 @@ export function VersionActions({
   const [open, setOpen] = useState<VersionDialogAction | null>(null);
   const base = `/accounting/posting-rules/${version.ruleId}/versions/${version.id}`;
 
-  const button = (action: VersionAction) => {
-    if (action === 'edit') {
-      return (
-        <Button
-          key={action}
-          component={NextLink}
-          href={`${base}/edit`}
-          variant="outlined"
-          startIcon={<EditOutlined />}
-        >
-          Edit
-        </Button>
-      );
-    }
-    if (action === 'submit') {
-      return (
-        <Button key={action} component={NextLink} href={`${base}/submit`} variant="contained">
-          Submit for approval
-        </Button>
-      );
-    }
+  const link = (action: VersionAction, label: string, href: string): HeaderAction | null =>
+    actions.includes(action) ? { id: action, label, href } : null;
+  const button = (action: VersionDialogAction): HeaderAction | null => {
+    if (!actions.includes(action)) return null;
     const copy = copyFor(action, version.number, approvalEffect);
-    return (
-      <Button
-        key={action}
-        variant={action === 'approve' ? 'contained' : 'outlined'}
-        color={copy.destructive ? 'error' : 'primary'}
-        onClick={() => {
-          setOpen(action);
-        }}
-      >
-        {copy.label}
-      </Button>
-    );
+    return {
+      id: action,
+      label: copy.label,
+      danger: copy.destructive,
+      onSelect: () => {
+        setOpen(action);
+      },
+    };
   };
+  const preview = { id: 'preview', label: 'Preview', href: previewHref };
+  const next = copyHref
+    ? { id: 'next-version', label: 'Start the next version from this', href: copyHref }
+    : null;
+  const secondary = link('edit', 'Edit', `${base}/edit`) ?? button('reject') ?? preview;
 
   const run = (action: VersionDialogAction, previous: ActionResult | null, formData: FormData) => {
     formData.set('rowVersion', String(version.rowVersion));
@@ -178,26 +159,17 @@ export function VersionActions({
 
   return (
     <>
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-end',
-          gap: 2,
-          '& > *': { flexGrow: { xs: 1, md: 0 } },
-        }}
-      >
-        <Button component={NextLink} href={previewHref} variant="outlined">
-          Preview
-        </Button>
-        {copyHref && (
-          <Button component={NextLink} href={copyHref} variant="outlined">
-            Start the next version from this
-          </Button>
-        )}
-        {actions.map(button)}
-      </Box>
+      <HeaderActions
+        subject={`Version ${String(version.number)}`}
+        primary={link('submit', 'Submit for approval', `${base}/submit`) ?? button('approve')}
+        secondary={secondary}
+        more={[
+          secondary === preview ? null : preview,
+          next,
+          button('cancel'),
+          button('retire'),
+        ].filter((item) => item !== null)}
+      />
       {actions.map((action) => {
         if (action === 'edit' || action === 'submit') return null;
         const copy = copyFor(action, version.number, approvalEffect);

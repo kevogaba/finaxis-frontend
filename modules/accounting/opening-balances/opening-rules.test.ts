@@ -6,7 +6,7 @@ import {
   canPrepareOpeningBalances,
   canReadOpeningBalances,
   isRejectedDraft,
-  openingActions,
+  openingNextSteps,
 } from './opening-rules';
 
 const VIEWS = ['opening_balance.view', 'gl_account.view', 'journal.view'];
@@ -24,9 +24,6 @@ const administrator = holder([
   'opening_balance.reverse',
   'accounting_draft.cancel',
 ]);
-const names = (views: ReturnType<typeof openingActions>, allowed = true) =>
-  views.filter((view) => view.allowed === allowed).map((view) => view.action);
-
 describe('opening balance rules', () => {
   it('needs the codes across the organisation, with the views they are paired with', () => {
     expect(canReadOpeningBalances(holder(['opening_balance.view']))).toBe(true);
@@ -38,7 +35,7 @@ describe('opening balance rules', () => {
   });
 
   it('gives the maker the draft', () => {
-    expect(names(openingActions(preparer, openingBatch(), MAKER))).toEqual([
+    expect(openingNextSteps(preparer, openingBatch(), MAKER).actions).toEqual([
       'editLines',
       'importLines',
       'editDetails',
@@ -47,52 +44,73 @@ describe('opening balance rules', () => {
     ]);
   });
 
-  it('holds submit back until there are two lines and the sides are equal', () => {
-    const submit = (values: Parameters<typeof openingBatch>[0]) =>
-      openingActions(preparer, openingBatch(values), MAKER).find(
-        (view) => view.action === 'submit',
-      );
-    expect(submit({ lineCount: 1 })).toMatchObject({
-      allowed: false,
-      reason: 'Add at least two lines before you submit.',
+  it('holds submit back until there are two lines and the sides are equal, and says so', () => {
+    const steps = (values: Parameters<typeof openingBatch>[0]) =>
+      openingNextSteps(preparer, openingBatch(values), MAKER);
+    const actions = ['editLines', 'importLines', 'editDetails', 'cancel'];
+    expect(steps({ lineCount: 1 })).toEqual({
+      actions,
+      note: 'Add at least two lines before you submit.',
     });
-    expect(submit({ totalCredit: '99.99' })).toMatchObject({
-      allowed: false,
-      reason: 'Debits and credits must be equal before you submit.',
+    expect(steps({ totalCredit: '99.99' })).toEqual({
+      actions,
+      note: 'Debits and credits must be equal before you submit.',
     });
   });
 
-  it('gives an administrator only the abandoned-draft cancel on someone else’s draft', () => {
-    const views = openingActions(administrator, openingBatch(), CHECKER);
-    expect(names(views)).toEqual(['cancelStranded']);
-    expect(names(views, false)).toEqual(['editLines', 'editDetails', 'submit']);
+  it('leaves someone else’s draft alone: an administrator may only cancel it', () => {
+    const note = expect.stringContaining('Only the person who created this draft') as string;
+    expect(openingNextSteps(administrator, openingBatch(), CHECKER)).toEqual({
+      actions: ['cancelStranded'],
+      note,
+    });
+    expect(openingNextSteps(preparer, openingBatch(), CHECKER)).toEqual({ actions: [], note });
   });
 
   it('gives the maker their own cancel, even as an administrator', () => {
-    expect(names(openingActions(administrator, openingBatch(), MAKER))).toContain('cancel');
+    const { actions } = openingNextSteps(administrator, openingBatch(), MAKER);
+    expect(actions).toContain('cancel');
+    expect(actions).not.toContain('cancelStranded');
     // One who can no longer prepare uses the administrator's.
     const former = holder([...VIEWS, 'accounting_draft.cancel']);
-    expect(names(openingActions(former, openingBatch(), MAKER))).toEqual(['cancelStranded']);
+    expect(openingNextSteps(former, openingBatch(), MAKER)).toEqual({
+      actions: ['cancelStranded'],
+    });
   });
 
   it('keeps the maker and the submitter from deciding, and says why', () => {
     const pending = openingBatch({ status: 'PENDING_APPROVAL', submittedBy: MAKER });
-    expect(names(openingActions(approver, pending, CHECKER))).toEqual(['approve', 'reject']);
-    expect(openingActions(administrator, pending, MAKER)).toEqual([
-      { action: 'approve', allowed: false, reason: expect.stringContaining('someone else') },
-      { action: 'reject', allowed: false, reason: expect.stringContaining('someone else') },
-    ]);
+    const refused = {
+      actions: [],
+      note: expect.stringContaining('someone else must approve them') as string,
+    };
+    expect(openingNextSteps(approver, pending, CHECKER)).toEqual({
+      actions: ['approve', 'reject'],
+    });
+    expect(openingNextSteps(administrator, pending, MAKER)).toEqual(refused);
+    const sentByAnother = openingBatch({ status: 'PENDING_APPROVAL', submittedBy: CHECKER });
+    expect(openingNextSteps(approver, sentByAnother, CHECKER)).toEqual(refused);
   });
 
   it('keeps the approver from reversing; the maker may', () => {
     const posted = openingBatch({ status: 'POSTED', decidedBy: CHECKER });
-    expect(names(openingActions(administrator, posted, MAKER))).toEqual(['reverse']);
-    expect(names(openingActions(administrator, posted, CHECKER))).toEqual([]);
+    expect(openingNextSteps(administrator, posted, MAKER)).toEqual({ actions: ['reverse'] });
+    expect(openingNextSteps(administrator, posted, CHECKER)).toEqual({
+      actions: [],
+      note: 'You approved these opening balances, so someone else must reverse them.',
+    });
   });
 
   it('offers nothing on a finished batch, or without the code', () => {
-    expect(openingActions(administrator, openingBatch({ status: 'REVERSED' }), MAKER)).toEqual([]);
-    expect(openingActions(holder(VIEWS), openingBatch(), MAKER)).toEqual([]);
+    const reader = holder(VIEWS);
+    for (const status of ['REVERSED', 'CANCELLED']) {
+      expect(openingNextSteps(administrator, openingBatch({ status }), MAKER)).toEqual({
+        actions: [],
+      });
+    }
+    expect(openingNextSteps(reader, openingBatch(), MAKER)).toEqual({ actions: [] });
+    const posted = openingBatch({ status: 'POSTED', decidedBy: CHECKER });
+    expect(openingNextSteps(reader, posted, CHECKER)).toEqual({ actions: [] });
   });
 
   it('knows a rejected draft from a new one', () => {

@@ -33,8 +33,7 @@ interface AccountRecordProps {
 }
 
 /**
- * The record's body (server-rendered): the status reason when there is one, the details, and the
- * hierarchy as a breadcrumb of links. Its hero and action bar sit in the page above it.
+ * The record's body (server-rendered): the details, and the hierarchy as a breadcrumb of links.
  */
 export function AccountRecord({ account, ancestry }: AccountRecordProps) {
   const parent = ancestry.ok ? ancestry.value.at(-1) : undefined;
@@ -53,6 +52,7 @@ export function AccountRecord({ account, ancestry }: AccountRecordProps) {
         />
       ),
     },
+    ...(account.statusReason ? [{ label: 'Status reason', value: account.statusReason }] : []),
     { label: 'Normal balance', value: labelFor(NORMAL_BALANCES, account.normalBalance) },
     {
       label: 'Parent account',
@@ -93,14 +93,6 @@ export function AccountRecord({ account, ancestry }: AccountRecordProps) {
 
   return (
     <>
-      {account.statusReason && (
-        <Typography sx={{ color: 'text.secondary', overflowWrap: 'anywhere', mb: 3 }}>
-          <Box component="span" sx={{ fontWeight: 650 }}>
-            Status reason:
-          </Box>{' '}
-          <span>{account.statusReason}</span>
-        </Typography>
-      )}
       <SectionCard title="Details">
         <DescriptionList items={items} />
       </SectionCard>
@@ -108,11 +100,11 @@ export function AccountRecord({ account, ancestry }: AccountRecordProps) {
         {!ancestry.ok ? (
           <ErrorState problem={ancestry.problem} />
         ) : ancestry.value.length === 0 ? (
-          <Typography sx={{ px: 4.5, pb: 4.5, color: 'text.secondary' }}>
+          <Typography sx={{ px: 4.5, py: 4, color: 'text.secondary' }}>
             This is a top-level account.
           </Typography>
         ) : (
-          <Box sx={{ px: 4.5, pb: 4.5, minWidth: 0 }}>
+          <Box sx={{ px: 4.5, py: 4, minWidth: 0 }}>
             <Breadcrumbs aria-label="Account hierarchy" sx={{ overflowWrap: 'anywhere' }}>
               {ancestry.value.map((ancestor) => (
                 <Link key={ancestor.id} component={NextLink} href={accountHref(ancestor.id)}>

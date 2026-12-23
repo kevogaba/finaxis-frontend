@@ -5,6 +5,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
@@ -67,37 +68,41 @@ export default async function NewMappingSetPage({ searchParams }: NewMappingSetP
   return (
     <>
       {header}
-      {copied && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          Copied from {copied.code}. Give the new set its own code, then change what you need.
-          Approving it doesn&apos;t retire {copied.code}.
-        </Alert>
-      )}
-      {source?.ok === false && (
-        <Alert severity="warning" sx={{ mb: 3 }}>
-          We couldn&apos;t read the set to copy, so this form starts empty. Go back and try again if
-          you need its accounts.
-        </Alert>
-      )}
-      <Paper>
-        <MappingSetForm
-          initial={
-            copied
-              ? {
-                  name: copied.name,
-                  description: copied.description ?? '',
-                  accounts: Object.fromEntries(
-                    mappings.map((mapping) => [mapping.role, mapping.accountId]),
-                  ),
-                }
-              : undefined
-          }
-          accounts={options.value.accounts}
-          truncated={options.value.truncated}
-          cancelHref={copied ? `/accounting/mapping-sets/${copied.id}` : '/accounting/mapping-sets'}
-          contextOrganisationId={resolved?.context.organization.id}
-        />
-      </Paper>
+      <PageStack>
+        {copied && (
+          <Alert severity="info">
+            Copied from {copied.code}. Give the new set its own code, then change what you need.
+            Approving it doesn&apos;t retire {copied.code}.
+          </Alert>
+        )}
+        {source?.ok === false && (
+          <Alert severity="warning">
+            We couldn&apos;t read the set to copy, so this form starts empty. Go back and try again
+            if you need its accounts.
+          </Alert>
+        )}
+        <Paper>
+          <MappingSetForm
+            initial={
+              copied
+                ? {
+                    name: copied.name,
+                    description: copied.description ?? '',
+                    accounts: Object.fromEntries(
+                      mappings.map((mapping) => [mapping.role, mapping.accountId]),
+                    ),
+                  }
+                : undefined
+            }
+            accounts={options.value.accounts}
+            truncated={options.value.truncated}
+            cancelHref={
+              copied ? `/accounting/mapping-sets/${copied.id}` : '/accounting/mapping-sets'
+            }
+            contextOrganisationId={resolved?.context.organization.id}
+          />
+        </Paper>
+      </PageStack>
     </>
   );
 }

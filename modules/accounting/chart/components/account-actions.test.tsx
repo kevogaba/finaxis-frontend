@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { AccountActions, type AccountActionView } from './account-actions';
+import type { HeaderAction } from '@/components/data-display/header-actions';
+import type { AccountAction } from '../chart-rules';
+import { AccountActions } from './account-actions';
 
 const { transitionAccountAction } = vi.hoisted(() => ({
   transitionAccountAction: vi.fn(),
@@ -29,46 +31,59 @@ const NETWORK = {
   requestId: null,
 };
 
-function renderActions(actions: AccountActionView[]) {
+function renderActions(actions: AccountAction[], links: HeaderAction[] = []) {
   renderWithProviders(
     <AccountActions
       accountId={ACCOUNT_ID}
+      name="Cash at hand"
       code="1000.CASH"
       actions={actions}
+      links={links}
       contextOrganisationId="org-1"
     />,
   );
 }
 
-const PENDING: AccountActionView[] = [
-  { action: 'approve', allowed: true },
-  { action: 'reject', allowed: true },
-  { action: 'deactivate', allowed: false, reason: 'Only an active account can be deactivated.' },
-  { action: 'edit', allowed: false, reason: 'This account is not a draft.' },
-];
+const PENDING: AccountAction[] = ['approve', 'reject'];
 
 describe('AccountActions', () => {
   beforeEach(() => {
     transitionAccountAction.mockReset();
   });
 
-  it('shows a blocked action disabled with its reason', () => {
-    renderActions([
-      { action: 'approve', allowed: false, reason: 'This account is not awaiting approval.' },
-    ]);
-
-    const approve = screen.getByRole('button', { name: 'Approve' });
-    expect(approve).toBeDisabled();
-    expect(approve).toHaveAccessibleDescription('This account is not awaiting approval.');
-  });
-
-  it('offers an enabled approve and names the account in its dialog', async () => {
-    const user = userEvent.setup();
+  it('shows only what is open: a pending account has no menu', () => {
     renderActions(PENDING);
 
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Deactivate' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Reject',
+      'Approve',
+    ]);
+  });
+
+  it("puts a draft's next step first, Edit beside it, and Cancel draft last in the menu", async () => {
+    const user = userEvent.setup();
+    renderActions(
+      ['edit', 'submit', 'cancel'],
+      [{ id: 'lines', label: 'Reporting lines', href: '/lines' }],
+    );
+
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      `/accounting/accounts/${ACCOUNT_ID}/edit`,
+    );
+    await user.click(screen.getByRole('button', { name: 'More actions for Cash at hand' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Reporting lines',
+      'Cancel draft',
+    ]);
+    await user.click(screen.getByRole('menuitem', { name: 'Cancel draft' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('names the account in its approve dialog', async () => {
+    const user = userEvent.setup();
+    renderActions(PENDING);
 
     await user.click(screen.getByRole('button', { name: 'Approve' }));
 
@@ -118,7 +133,7 @@ describe('AccountActions', () => {
   it('sends a submit with no reason when none is typed', async () => {
     const user = userEvent.setup();
     transitionAccountAction.mockResolvedValueOnce({ ok: true });
-    renderActions([{ action: 'submit', allowed: true }]);
+    renderActions(['submit']);
 
     await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
     const dialog = await screen.findByRole('dialog');

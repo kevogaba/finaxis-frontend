@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { JournalActions, type JournalActionView } from './journal-actions';
+import type { JournalAction } from '../journal-rules';
+import { JournalActions } from './journal-actions';
 
 const { journalTransitionAction } = vi.hoisted(() => ({
   journalTransitionAction: vi.fn(),
@@ -19,20 +20,14 @@ const NETWORK = {
   code: null,
   requestId: null,
 };
-const APPROVE_BRANCH_SENTENCE =
-  'This journal belongs to Westlands. Select Westlands to approve it.';
 
-function renderActions(
-  actions: JournalActionView[],
-  edit: { allowed: boolean; reason?: string } | null = null,
-) {
+function renderActions(actions: JournalAction[]) {
   renderWithProviders(
     <JournalActions
       journalId={JOURNAL_ID}
       title="Accrual for July"
       actions={actions}
       editHref={`/accounting/manual-journals/${JOURNAL_ID}/edit`}
-      edit={edit}
       contextOrganisationId="org-1"
     />,
   );
@@ -43,58 +38,28 @@ describe('JournalActions', () => {
     journalTransitionAction.mockReset();
   });
 
-  it('renders a blocked Approve with its sentence and a Change branch link', () => {
-    renderActions([
-      {
-        action: 'approve',
-        allowed: false,
-        reason: APPROVE_BRANCH_SENTENCE,
-        changeBranch: true,
-      },
-    ]);
+  it('shows only the actions passed: Submit filled, Edit outlined, Cancel in the menu', async () => {
+    const user = userEvent.setup();
+    renderActions(['edit', 'submit', 'cancel']);
 
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    expect(screen.getByText(APPROVE_BRANCH_SENTENCE)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change branch' })).toHaveAttribute(
-      'href',
-      '/select-context',
-    );
-  });
-
-  it('shows Edit as a link when allowed and as a blocked button with its reason when not', () => {
-    const { unmount } = renderWithProviders(
-      <JournalActions
-        journalId={JOURNAL_ID}
-        title="Accrual for July"
-        actions={[]}
-        editHref={`/accounting/manual-journals/${JOURNAL_ID}/edit`}
-        edit={{ allowed: true }}
-        contextOrganisationId="org-1"
-      />,
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toHaveClass(
+      'MuiButton-contained',
     );
     expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
       'href',
       `/accounting/manual-journals/${JOURNAL_ID}/edit`,
     );
-    unmount();
-
-    renderActions([], {
-      allowed: false,
-      reason:
-        'Only a draft can be edited. A journal waiting for approval returns to draft when it is rejected.',
-    });
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(
-      screen.getByText(
-        'Only a draft can be edited. A journal waiting for approval returns to draft when it is rejected.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'More actions for Accrual for July' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Cancel journal',
+    ]);
   });
 
   it('Reject requires a reason and keeps it after a named failure', async () => {
     const user = userEvent.setup();
     journalTransitionAction.mockResolvedValueOnce(NETWORK).mockResolvedValueOnce({ ok: true });
-    renderActions([{ action: 'reject', allowed: true }]);
+    renderActions(['reject']);
 
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     const dialog = await screen.findByRole('dialog');
@@ -111,7 +76,7 @@ describe('JournalActions', () => {
   it('reuses the dialog key on a retry, with the typed reason and the journal id', async () => {
     const user = userEvent.setup();
     journalTransitionAction.mockResolvedValueOnce(NETWORK).mockResolvedValueOnce({ ok: true });
-    renderActions([{ action: 'reject', allowed: true }]);
+    renderActions(['reject']);
 
     await user.click(screen.getByRole('button', { name: 'Reject' }));
     const dialog = await screen.findByRole('dialog');
@@ -136,7 +101,7 @@ describe('JournalActions', () => {
   it("Cancel's reason is optional", async () => {
     const user = userEvent.setup();
     journalTransitionAction.mockResolvedValueOnce({ ok: true });
-    renderActions([{ action: 'cancel', allowed: true }]);
+    renderActions(['cancel']);
 
     await user.click(screen.getByRole('button', { name: 'Cancel journal' }));
     // A destructive action's dialog is an alertdialog (ReasonDialog's tone="error").
@@ -154,7 +119,7 @@ describe('JournalActions', () => {
   it('Submit and Approve confirm without a reason', async () => {
     const user = userEvent.setup();
     journalTransitionAction.mockResolvedValueOnce({ ok: true });
-    renderActions([{ action: 'submit', allowed: true }]);
+    renderActions(['submit']);
 
     await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
     const dialog = await screen.findByRole('dialog');

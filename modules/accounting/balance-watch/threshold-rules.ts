@@ -8,7 +8,11 @@ import {
   trimTrailingZeros,
 } from '@/lib/accounting/money';
 import { isSameUser } from '@/modules/administration/approvals/maker-checker';
-import type { DecisionOffer } from '../exchange-rates/rate-rules';
+import {
+  pendingDecisions,
+  type OpenDecisions,
+  type RateDecision,
+} from '../exchange-rates/rate-rules';
 import { BALANCE_WATCH_KINDS, labelFor } from '../reference-data';
 import type { Threshold } from './threshold-contract';
 
@@ -41,30 +45,19 @@ export const thresholdInForce = (approved: ApprovedThresholds, watchKind: string
     ? undefined
     : (approved.find((candidate) => candidate.watchKind === watchKind) ?? null);
 
-export type ThresholdDecision = 'approve' | 'reject' | 'withdraw';
-
 /** A pending threshold takes a second person's approve or reject, and its proposer's withdraw. */
-export function thresholdDecisionOffers(
+export function openThresholdDecisions(
   threshold: Pick<Threshold, 'status' | 'proposedBy'>,
   callerId: string,
   holder: PermissionHolder,
-): DecisionOffer<ThresholdDecision>[] {
-  if (threshold.status !== 'PENDING') return [];
-  const isProposer = isSameUser(threshold.proposedBy, callerId);
-  const reason = isProposer
-    ? 'You proposed this threshold, so someone else must approve or reject it.'
-    : null;
-  return [
-    ...(canApproveThresholds(holder)
-      ? [
-          { kind: 'approve' as const, reason },
-          { kind: 'reject' as const, reason },
-        ]
-      : []),
-    ...(isProposer && canProposeThresholds(holder)
-      ? [{ kind: 'withdraw' as const, reason: null }]
-      : []),
-  ];
+): OpenDecisions<RateDecision> {
+  if (threshold.status !== 'PENDING') return { open: [] };
+  return pendingDecisions({
+    isProposer: isSameUser(threshold.proposedBy, callerId),
+    mayApprove: canApproveThresholds(holder),
+    mayPropose: canProposeThresholds(holder),
+    note: 'You proposed this threshold, so someone else must approve or reject it.',
+  });
 }
 
 /** What approving does, and what it replaces. */

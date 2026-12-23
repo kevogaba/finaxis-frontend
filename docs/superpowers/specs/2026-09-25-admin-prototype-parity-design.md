@@ -233,8 +233,8 @@ extended (§13, PR 16).
 ### 6.6 Permissions
 
 `/auth/me` returns effective permission codes for the active context. A `can(user, code)` helper
-gates navigation items and actions (hide when a whole page is unavailable; disable with a tooltip when
-an action is contextually blocked). The backend remains the authority; UI gating only avoids dead
+gates navigation items and actions (hide when a whole page is unavailable; an action that can't be
+taken is left out, see [UI patterns](../../ui-patterns.md), which replaced "disable with a tooltip"). The backend remains the authority; UI gating only avoids dead
 ends. The endpoint → permission map is in the contract document.
 
 Many mutations read their result back inside the same transaction and therefore also need the

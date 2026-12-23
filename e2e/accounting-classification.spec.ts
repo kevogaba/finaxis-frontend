@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   rowsOf,
 } from './support/admin';
@@ -31,7 +32,7 @@ test.describe('reporting lines', () => {
     const card = main(page).getByRole('region', { name: 'Reporting lines' });
     await expect(card).toContainText('CF_CASH · Cash and bank balances');
     await expect(card).toContainText('No longer in force');
-    await card.getByRole('link', { name: 'Change reporting lines' }).click();
+    await headerMenuItem(page, 'Assets account 1.2', 'Reporting lines');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Reporting lines' })).toBeVisible();
     const cashFlow = main(page).getByRole('combobox', { name: 'Cash flow statement' });
@@ -61,7 +62,7 @@ test.describe('reporting lines', () => {
   test('lists the accounts without a line', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'classification-as-accountant');
     await enter(page, '/accounting/accounts', 'Chart of accounts');
-    await main(page).getByRole('link', { name: 'Unclassified accounts' }).click();
+    await main(page).getByRole('tab', { name: 'Unclassified accounts' }).click();
     const table = main(page).getByRole('table', { name: 'Unclassified accounts' });
     await expect(rowsOf(page, 'Unclassified accounts').nth(1)).toContainText('Cash flow statement');
     await expect(table).not.toContainText('1000-1.2');
@@ -93,7 +94,7 @@ test.describe('reporting lines', () => {
 
   test('says when the regulatory pack has no lines', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-accountant');
-    await enter(page, UNCLASSIFIED, 'Unclassified accounts');
+    await enter(page, UNCLASSIFIED, 'Chart of accounts');
     await expect(mainText(page, 'Your regulatory pack requires no reporting lines')).toBeVisible();
     await page.goto(EDIT);
     await expect(mainText(page, 'No reporting lines to choose from')).toBeVisible();
@@ -106,7 +107,7 @@ test.describe('reporting lines', () => {
     }, testInfo) => {
       await applyA11yCase(page, testCase);
       await authenticate(context, testInfo, 'classification-as-accountant');
-      await enter(page, UNCLASSIFIED, 'Unclassified accounts');
+      await enter(page, UNCLASSIFIED, 'Chart of accounts');
       await expectA11yCaseApplied(page, testCase);
       await expectNoSeriousOrCriticalViolations(page);
       await page.goto(EDIT);

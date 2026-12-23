@@ -9,6 +9,8 @@ export type PeriodAction = 'open' | 'close' | 'requestClose' | 'reopen' | 'lock'
 /** The decisions a close request takes (contract C.1). */
 export type RequestDecision = 'approve' | 'reject' | 'withdraw';
 
+const PERIOD_ACTIONS: readonly PeriodAction[] = ['open', 'close', 'requestClose', 'reopen', 'lock'];
+
 /** The mutation code the platform checks for each action, tenant-wide (contract C.1). */
 export const PERIOD_ACTION_CODE: Record<PeriodAction, string> = {
   open: 'fiscal_period.open',
@@ -27,17 +29,13 @@ export const REASON_REQUIRED: readonly (PeriodAction | RequestDecision)[] = [
   'reject',
 ];
 
-const PERMISSION_REASON = "Your role doesn't allow this.";
-const LOCKED_REASON = 'This period is locked for good.';
-const PENDING_REASON = 'A close request is waiting for a decision.';
-
-/** The status each action needs, and the sentence shown when the period is not in it. */
-const STATUS_GATE: Record<PeriodAction, { status: string; reason: string }> = {
-  open: { status: 'FUTURE', reason: 'Only a future period can be opened.' },
-  close: { status: 'OPEN', reason: 'Only an open period can be closed.' },
-  requestClose: { status: 'OPEN', reason: 'Only an open period can be closed.' },
-  reopen: { status: 'CLOSED', reason: 'Only a closed period can be reopened.' },
-  lock: { status: 'CLOSED', reason: 'Only a closed period can be locked.' },
+/** The status each action needs. */
+const STATUS_GATE: Record<PeriodAction, string> = {
+  open: 'FUTURE',
+  close: 'OPEN',
+  requestClose: 'OPEN',
+  reopen: 'CLOSED',
+  lock: 'CLOSED',
 };
 
 /** Whether the holder holds the action's code and its view, tenant-wide, whatever the status. */
@@ -46,79 +44,45 @@ export function periodActionPermitted(holder: PermissionHolder, action: PeriodAc
 }
 
 /**
- * Whether a period action is offered at all (R1): the holder may take it, and the tenant's switch
- * does not rule it out. `on` leaves only Request close; `off` only Close period; `unknown` both.
+ * The actions the holder can take on the period now, and so the only ones shown
+ * (docs/ui-patterns.md): permitted, in the right status, not ruled out by the tenant's switch (`on`
+ * leaves only Request close, `off` only Close period, `unknown` both) and, for a close, with no
+ * request already pending.
  */
-export function periodActionVisible(
-  holder: PermissionHolder,
-  action: PeriodAction,
-  switchState: SwitchState,
-): boolean {
-  if (!periodActionPermitted(holder, action)) return false;
-  if (action === 'close' && switchState === 'on') return false;
-  if (action === 'requestClose' && switchState === 'off') return false;
-  return true;
-}
-
-/**
- * Whether the holder may run `action` on `period` now: the locked sentence, then the status gate,
- * then a pending close request (close and request close only), then the code (R10). A disabled
- * action is shown with its reason, not hidden.
- */
-export function periodActionState(
+export function availablePeriodActions(
   holder: PermissionHolder,
   period: Pick<FiscalPeriod, 'status'>,
-  action: PeriodAction,
   pending: Pick<CloseRequest, 'status'> | null,
-): { allowed: boolean; reason?: string } {
-  if (period.status === 'LOCKED') return { allowed: false, reason: LOCKED_REASON };
-  const gate = STATUS_GATE[action];
-  if (period.status !== gate.status) return { allowed: false, reason: gate.reason };
-  if ((action === 'close' || action === 'requestClose') && pending?.status === 'PENDING') {
-    return { allowed: false, reason: PENDING_REASON };
-  }
-  if (!periodActionPermitted(holder, action)) return { allowed: false, reason: PERMISSION_REASON };
-  return { allowed: true };
+  switchState: SwitchState,
+): PeriodAction[] {
+  const requested = pending?.status === 'PENDING';
+  return PERIOD_ACTIONS.filter((action) => {
+    if (period.status !== STATUS_GATE[action] || !periodActionPermitted(holder, action)) {
+      return false;
+    }
+    if (action === 'close') return switchState !== 'on' && !requested;
+    if (action === 'requestClose') return switchState !== 'off' && !requested;
+    return true;
+  });
 }
 
 /**
- * Whether the holder may decide a close request: `fiscal_period.close` with its view, tenant-wide.
+ * The decisions the caller can take on a close request (R3): the requester withdraws it, anyone
+ * else with `fiscal_period.close` tenant-wide approves or rejects it. An unknown caller (`null`) is
+ * never treated as the requester; the platform's named refusals cover a stale page.
  */
-export function requestDecisionPermitted(holder: PermissionHolder): boolean {
-  return canAllTenantWide(holder, withViews([PERIOD_ACTION_CODE.close]));
-}
-
-/**
- * Whether a decision on a close request is open to the caller (R3): the request is still pending,
- * an approve or reject is not the requester's own, a withdraw is the requester's own, and the
- * holder has `fiscal_period.close` tenant-wide. The platform's named refusals stay in case the page
- * is stale; `callerId` null means the caller's id is unknown, so no request is treated as theirs.
- */
-export function requestDecisionState(
+export function availableRequestDecisions(
   holder: PermissionHolder,
-  request: Pick<CloseRequest, 'status' | 'requestedBy'>,
-  decision: RequestDecision,
+  request: Pick<CloseRequest, 'status' | 'requestedBy'> | null,
   callerId: string | null,
-): { allowed: boolean; reason?: string } {
-  if (request.status !== 'PENDING') {
-    return { allowed: false, reason: 'This request has already been decided.' };
-  }
-  const isRequester = isSameUser(request.requestedBy, callerId);
-  if (decision !== 'withdraw' && isRequester) {
-    return {
-      allowed: false,
-      reason: 'You asked for this close. A different person must decide it.',
-    };
-  }
-  if (decision === 'withdraw' && !isRequester) {
-    return {
-      allowed: false,
-      reason: 'Only the person who asked for this close can withdraw it.',
-    };
-  }
-  if (!requestDecisionPermitted(holder)) return { allowed: false, reason: PERMISSION_REASON };
-  return { allowed: true };
+): RequestDecision[] {
+  if (request?.status !== 'PENDING' || !periodActionPermitted(holder, 'close')) return [];
+  return isSameUser(request.requestedBy, callerId) ? ['withdraw'] : ['approve', 'reject'];
 }
+
+/** The header note for the requester, who has to wait for someone else. */
+export const REQUESTER_WAITS =
+  'You asked for this close, so someone else must approve or reject it.';
 
 /**
  * Whether closing this period closes its fiscal year: the platform's own test, the period that ends
@@ -147,14 +111,10 @@ export function canCreateFiscalYear(holder: PermissionHolder): boolean {
   return canAllTenantWide(holder, withViews([PERIOD_ACTION_CODE.open]));
 }
 
-/** Whether the holder may append a period to a year (`fiscal_period.open`), and the year has a slot. */
+/** Whether the holder may append a period: `fiscal_period.open`, and the year still has room. */
 export function canAddPeriod(
   holder: PermissionHolder,
   year: { status: Pick<FiscalYear['status'], 'fullyDivided'> },
-): { allowed: boolean; reason?: string } {
-  if (year.status.fullyDivided) {
-    return { allowed: false, reason: 'This year is already divided into periods.' };
-  }
-  if (!canCreateFiscalYear(holder)) return { allowed: false, reason: PERMISSION_REASON };
-  return { allowed: true };
+): boolean {
+  return !year.status.fullyDivided && canCreateFiscalYear(holder);
 }

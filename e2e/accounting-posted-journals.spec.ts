@@ -38,10 +38,8 @@ const FORBIDDEN_LIST = 'Posted journals need the journal view permission.';
 const FORBIDDEN_RECORD = "This journal isn't on a branch you can see.";
 
 const SELF_REVERSAL = 'You posted or prepared this journal, so a different person must reverse it.';
-const ALREADY_REVERSED_BY_997 = 'This journal is already reversed by journal 997.';
 const HEAD_OFFICE_SELECT =
   'This journal was posted to Head Office. Select Head Office to reverse it.';
-const REVERSAL_NOT_REVERSIBLE = "A reversal can't be reversed. Post a new journal to correct it.";
 const BRANCH_MISMATCH = 'This journal belongs to a branch. Select that branch, then reverse it.';
 const LEDGER_BUSY = "The ledger was busy. Try again; it's safe to retry.";
 const CLOSED_PERIOD =
@@ -134,6 +132,11 @@ const expectEntries = (page: Page, expected: readonly string[]) =>
 
 const pager = (page: Page): Locator =>
   page.getByRole('main').getByRole('navigation', { name: 'Pagination' });
+/** A press while a page still loads is ignored, so each turn waits for its page. */
+const turnPage = async (page: Page, button: Locator) => {
+  await button.click();
+  await expect(pager(page)).toHaveAttribute('aria-busy', 'false');
+};
 const nextPage = (page: Page) => pager(page).getByRole('button', { name: 'Next page' });
 const previousPage = (page: Page) => pager(page).getByRole('button', { name: 'Previous page' });
 
@@ -175,13 +178,13 @@ test.describe('posted journals: search', () => {
     await visit(page, WINDOW_URL, LIST_HEADING);
 
     await expectEntries(page, PAGE_ONE);
-    await expect(mainText(page, 'Showing 20', { exact: true })).toBeVisible();
+    await expect(mainText(page, '1–20 of more than 20', { exact: true })).toBeVisible();
 
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expectEntries(page, PAGE_TWO);
-    await nextPage(page).click();
+    await turnPage(page, nextPage(page));
     await expectEntries(page, PAGE_THREE);
-    await expect(mainText(page, 'Showing 5', { exact: true })).toBeVisible();
+    await expect(mainText(page, '41–45 of 45', { exact: true })).toBeVisible();
     // The last page is short, so the backend returns no cursor and Next is disabled.
     await expect(nextPage(page)).toBeDisabled();
 
@@ -191,9 +194,9 @@ test.describe('posted journals: search', () => {
     // The first page's cursor is '' and the second page's is the last entry of the first page.
     expect(JSON.parse(trail ?? 'null')).toEqual(['', `2026-06-22.${journalEntrySeedId(27)}`]);
 
-    await previousPage(page).click();
+    await turnPage(page, previousPage(page));
     await expectEntries(page, PAGE_TWO);
-    await previousPage(page).click();
+    await turnPage(page, previousPage(page));
     await expectEntries(page, PAGE_ONE);
     await expect(nextPage(page)).toBeEnabled();
 
@@ -390,7 +393,7 @@ test.describe('posted journals: the record', () => {
 });
 
 test.describe('posted journals: reversal', () => {
-  test('reverses 1003 with a reason: the record shows Reversed by journal 1031; 1031 is a Reversal of 1003 with Reverse disabled', async ({
+  test('reverses 1003 with a reason: the record shows Reversed by journal 1031; 1031 is a Reversal of 1003 with no Reverse', async ({
     context,
     page,
   }, testInfo) => {
@@ -411,8 +414,7 @@ test.describe('posted journals: reversal', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Journal 1031' })).toBeVisible();
     await expect(mainText(page, 'Reversal', { exact: true }).first()).toBeVisible();
     await expect(mainLink(page, 'Journal 1003')).toHaveAttribute('href', entryPath(3));
-    await expect(mainButton(page, 'Reverse')).toBeDisabled();
-    await expect(mainText(page, REVERSAL_NOT_REVERSIBLE)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reverse', exact: true })).toHaveCount(0);
   });
 
   test('the reason is required: the browser holds the submit back and the dialog stays open', async ({
@@ -446,7 +448,7 @@ test.describe('posted journals: reversal', () => {
     await expect(reasonBox(page)).toHaveValue('Reverse my own posting');
   });
 
-  test('996 shows Reverse disabled as already reversed by journal 997', async ({
+  test('996 offers no Reverse and links the journal that reversed it, 997', async ({
     context,
     page,
   }, testInfo) => {
@@ -454,11 +456,11 @@ test.describe('posted journals: reversal', () => {
     await enter(page, LIST, LIST_HEADING);
     await visit(page, entryPath(41), 'Journal 996');
 
-    await expect(mainButton(page, 'Reverse')).toBeDisabled();
-    await expect(mainText(page, ALREADY_REVERSED_BY_997)).toBeVisible();
+    await expect(mainLink(page, 'Journal 997')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reverse', exact: true })).toHaveCount(0);
   });
 
-  test('1001 shows Reverse disabled: Select Head Office to reverse it, with a Change branch link', async ({
+  test('1001 offers no Reverse at All branches and says to select Head Office', async ({
     context,
     page,
   }, testInfo) => {
@@ -466,9 +468,8 @@ test.describe('posted journals: reversal', () => {
     await enter(page, LIST, LIST_HEADING);
     await visit(page, entryPath(1), 'Journal 1001');
 
-    await expect(mainButton(page, 'Reverse')).toBeDisabled();
     await expect(mainText(page, HEAD_OFFICE_SELECT)).toBeVisible();
-    await expect(mainLink(page, 'Change branch')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reverse', exact: true })).toHaveCount(0);
   });
 
   test('reverses 1001 from Head Office', async ({ context, page }, testInfo) => {

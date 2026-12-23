@@ -19,6 +19,7 @@ vi.mock('../rate-actions', () => ({
 
 const PROPS = {
   rateId: 'ea000000-0000-4000-8000-000000000001',
+  subject: 'USD daily rate',
   approveDescription: 'It replaces the approved rate of 129.5 KES per 1 USD.',
   contextOrganisationId: 'org-1',
 };
@@ -30,9 +31,7 @@ beforeEach(() => {
 describe('RateDecisionActions', () => {
   it('confirms an approval with what it replaces, and sends the rate', async () => {
     approve.mockResolvedValue({ ok: true });
-    renderWithProviders(
-      <RateDecisionActions {...PROPS} offers={[{ kind: 'approve', reason: null }]} />,
-    );
+    renderWithProviders(<RateDecisionActions {...PROPS} decisions={['approve']} />);
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(PROPS.approveDescription)).toBeInTheDocument();
@@ -54,9 +53,7 @@ describe('RateDecisionActions', () => {
       code: 'accounting.exchange_rate_not_pending',
       requestId: null,
     });
-    renderWithProviders(
-      <RateDecisionActions {...PROPS} offers={[{ kind: 'approve', reason: null }]} />,
-    );
+    renderWithProviders(<RateDecisionActions {...PROPS} decisions={['approve']} />);
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' }),
@@ -64,21 +61,23 @@ describe('RateDecisionActions', () => {
     expect(await screen.findByText(/already been decided/)).toBeInTheDocument();
   });
 
-  it('shows a blocked decision disabled, described by its reason', () => {
-    const reason = 'You proposed this rate, so someone else must approve or reject it.';
+  it('shows only the decisions that are open', () => {
+    renderWithProviders(<RateDecisionActions {...PROPS} decisions={['withdraw']} />);
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('makes a link a button when it is all there is', () => {
     renderWithProviders(
       <RateDecisionActions
         {...PROPS}
-        offers={[
-          { kind: 'approve', reason },
-          { kind: 'reject', reason },
-          { kind: 'withdraw', reason: null },
-        ]}
+        decisions={[]}
+        links={[{ id: 'correct', label: 'Propose a correction', href: '/new' }]}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Reject' })).toHaveAccessibleDescription(reason);
-    expect(screen.getAllByText(reason)).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Propose a correction' })).toHaveAttribute(
+      'href',
+      '/new',
+    );
   });
 });

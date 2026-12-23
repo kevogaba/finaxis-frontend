@@ -103,14 +103,48 @@ describe('PeriodRevaluationPage', () => {
     expect(screen.getByRole('cell', { name: /^Loss KES\s400\.00$/ })).toBeInTheDocument();
   });
 
-  it('blocks the run until the business date reaches the last day', async () => {
+  it('leaves the run out until the business date reaches the last day', async () => {
     signIn([...RUN, 'fiscal_period.view', 'business_date.view']);
     getFiscalPeriod.mockResolvedValue({ name: 'August 2026', status: 'OPEN' });
     getBusinessDate.mockResolvedValue({ date: '30-08-2026' });
-    await show();
-    expect(screen.getByRole('button', { name: 'Run revaluation' })).toBeDisabled();
+    const { unmount } = await show();
+    const waits = 'You can run this once the business date reaches the last day of the period.';
+    expect(screen.queryByRole('button', { name: 'Run revaluation' })).toBeNull();
+    expect(screen.getByText(waits)).toBeInTheDocument();
+    unmount();
     getBusinessDate.mockResolvedValue({ date: '31-08-2026' });
     await show();
-    expect(screen.getAllByRole('button', { name: 'Run revaluation' })[1]).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Run revaluation' })).toBeEnabled();
+    expect(screen.queryByText(waits)).toBeNull();
+  });
+
+  it('leaves the run out and says so when there is nothing to adjust', async () => {
+    signIn(RUN);
+    getRevaluationPreview.mockResolvedValue({
+      ...((await getRevaluationPreview()) as object),
+      linesAdjusted: 0,
+    });
+    await show();
+    expect(screen.queryByRole('button', { name: 'Run revaluation' })).toBeNull();
+    expect(screen.getByText(/There is nothing to adjust\.$/)).toBeInTheDocument();
+  });
+
+  it('says that a closed period has to be reopened first', async () => {
+    signIn([...RUN, 'fiscal_period.view']);
+    getFiscalPeriod.mockResolvedValue({ name: 'August 2026', status: 'CLOSED' });
+    await show();
+    expect(screen.queryByRole('button', { name: 'Run revaluation' })).toBeNull();
+    expect(
+      screen.getByText('This period is closed. Reopen it to run a revaluation.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says nothing about the wait to someone who may not run it', async () => {
+    signIn(['fx_revaluation.view', 'fiscal_period.view', 'business_date.view']);
+    getFiscalPeriod.mockResolvedValue({ name: 'August 2026', status: 'CLOSED' });
+    getBusinessDate.mockResolvedValue({ date: '30-08-2026' });
+    await show();
+    expect(screen.queryByRole('button', { name: 'Run revaluation' })).toBeNull();
+    expect(screen.queryByText(/Reopen it/)).toBeNull();
   });
 });

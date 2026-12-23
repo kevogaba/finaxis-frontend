@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
@@ -12,6 +11,7 @@ import {
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { toSearchParams } from '@/lib/api/query-string';
@@ -104,16 +104,18 @@ export default async function BalanceSheetPage({ searchParams }: BalanceSheetPag
     <>
       {header}
       <ListNavigationProvider>
-        <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
-          <ListToolbar timeZone={context.timeZone} resultLabel={resultLabel} fields={fields} />
-          <ListNavigationProgress />
-        </Paper>
-        <ListBusyRegion>
-          <Box sx={{ display: 'grid', gap: 3, mt: 3 }}>
-            <ReportNotes notes={notes} />
-            {body}
-          </Box>
-        </ListBusyRegion>
+        <PageStack>
+          <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
+            <ListToolbar timeZone={context.timeZone} resultLabel={resultLabel} fields={fields} />
+            <ListNavigationProgress />
+          </Paper>
+          <ListBusyRegion>
+            <PageStack>
+              <ReportNotes notes={notes} />
+              {body}
+            </PageStack>
+          </ListBusyRegion>
+        </PageStack>
       </ListNavigationProvider>
     </>
   );

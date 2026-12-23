@@ -5,7 +5,7 @@ import { proposeThresholdSchema } from './threshold-form-schema';
 import { thresholdSchema, type Threshold } from './threshold-contract';
 import {
   approveThresholdDescription,
-  thresholdDecisionOffers,
+  openThresholdDecisions,
   thresholdText,
   watchText,
 } from './threshold-rules';
@@ -49,31 +49,24 @@ describe('watchText', () => {
   });
 });
 
-describe('thresholdDecisionOffers', () => {
+describe('openThresholdDecisions', () => {
   const all = [
     'gl_account.view',
     'balance_watch_threshold.propose',
     'balance_watch_threshold.approve',
   ];
-  const kinds = (row: Threshold, codes: string[]) =>
-    thresholdDecisionOffers(row, ME, holderOf(codes)).map((offer) => [
-      offer.kind,
-      offer.reason === null,
-    ]);
-  it("offers a second person's decision, and the proposer only the withdrawal", () => {
-    expect(kinds(threshold({ status: 'PENDING' }), all)).toEqual([
-      ['approve', true],
-      ['reject', true],
-    ]);
-    expect(kinds(threshold({ status: 'PENDING', proposedBy: ME }), all)).toEqual([
-      ['approve', false],
-      ['reject', false],
-      ['withdraw', true],
-    ]);
+  const decide = (row: Threshold, codes: string[]) =>
+    openThresholdDecisions(row, ME, holderOf(codes));
+  it("opens a second person's decision, and to the proposer only the withdrawal", () => {
+    expect(decide(threshold({ status: 'PENDING' }), all)).toEqual({ open: ['approve', 'reject'] });
+    expect(decide(threshold({ status: 'PENDING', proposedBy: ME }), all)).toEqual({
+      open: ['withdraw'],
+      note: 'You proposed this threshold, so someone else must approve or reject it.',
+    });
   });
-  it('offers nothing once decided, or without the codes', () => {
-    expect(kinds(threshold(), all)).toEqual([]);
-    expect(kinds(threshold({ status: 'PENDING' }), ['gl_account.view'])).toEqual([]);
+  it('opens nothing once decided, or without the codes', () => {
+    expect(decide(threshold(), all)).toEqual({ open: [] });
+    expect(decide(threshold({ status: 'PENDING' }), ['gl_account.view'])).toEqual({ open: [] });
   });
 });
 

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import AddOutlined from '@mui/icons-material/AddOutlined';
@@ -9,6 +8,7 @@ import { permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -55,14 +55,10 @@ export default async function FiscalYearsPage({ searchParams }: FiscalYearsPageP
       description="Every fiscal year, newest first, with its periods and status."
       actions={
         mayCreate ? (
-          <Button
-            component={NextLink}
-            href={`${PATH}/new`}
-            variant="contained"
-            startIcon={<AddOutlined />}
-          >
-            New fiscal year
-          </Button>
+          <HeaderActions
+            subject="fiscal calendar"
+            primary={{ id: 'new-year', label: 'New fiscal year', href: `${PATH}/new` }}
+          />
         ) : undefined
       }
     />
@@ -118,23 +114,22 @@ export default async function FiscalYearsPage({ searchParams }: FiscalYearsPageP
           <ListBusyRegion>
             {years.value.items.length > 0 && <FiscalYearsTable years={years.value.items} />}
             {noYearsAtAll && (
-              <Box sx={{ display: 'grid', justifyItems: 'center' }}>
-                <EmptyState
-                  title="No fiscal years yet"
-                  description="Create the first fiscal year to start the calendar."
-                />
-                {mayCreate && (
-                  <Button
-                    component={NextLink}
-                    href={`${PATH}/new`}
-                    variant="contained"
-                    startIcon={<AddOutlined />}
-                    sx={{ mb: 6 }}
-                  >
-                    New fiscal year
-                  </Button>
-                )}
-              </Box>
+              <EmptyState
+                title="No fiscal years yet"
+                description="Create the first fiscal year to start the calendar."
+                action={
+                  mayCreate ? (
+                    <Button
+                      component={NextLink}
+                      href={`${PATH}/new`}
+                      variant="contained"
+                      startIcon={<AddOutlined />}
+                    >
+                      New fiscal year
+                    </Button>
+                  ) : undefined
+                }
+              />
             )}
             {!noYearsAtAll && <TablePaginationBar page={years.value.page} />}
           </ListBusyRegion>

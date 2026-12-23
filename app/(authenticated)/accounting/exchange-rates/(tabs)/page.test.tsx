@@ -59,8 +59,9 @@ vi.mock('next/navigation', async (importOriginal) => {
   };
 });
 
+const { default: ExchangeRatesTabsLayout } = await import('./layout');
 const { default: ExchangeRatesPage } = await import('./page');
-const { default: ExchangeRatePage } = await import('./[rateId]/page');
+const { default: ExchangeRatePage } = await import('../[rateId]/page');
 
 const ID = 'ea000000-0000-4000-8000-000000000001';
 const RATE: ExchangeRate = {
@@ -102,8 +103,10 @@ const pageOf = (items: ExchangeRate[], number = 0, totalItems = items.length) =>
 });
 const list = async (query = '') =>
   renderWithProviders(
-    await ExchangeRatesPage({
-      searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))),
+    await ExchangeRatesTabsLayout({
+      children: await ExchangeRatesPage({
+        searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(query))),
+      }),
     }),
   );
 const record = async (rateId = ID) =>
@@ -119,6 +122,7 @@ describe('Exchange rates page', () => {
     holding('journal.view');
     await list();
     expect(screen.getByText("You don't have permission")).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).toBeNull();
     expect(listExchangeRates).not.toHaveBeenCalled();
   });
 
@@ -133,6 +137,18 @@ describe('Exchange rates page', () => {
     expect(within(table).getByText('129.65 KES per 1 USD')).toBeInTheDocument();
     expect(within(table).getByText('Ama Accountant')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Propose rates' })).toBeNull();
+  });
+
+  it("shows the open tab's own action", async () => {
+    holding('exchange_rate.view', 'exchange_rate.propose', 'exchange_rate_tolerance.propose');
+    listExchangeRates.mockResolvedValue(pageOf([RATE]));
+    await list();
+    expect(screen.getByRole('tab', { name: 'Rates' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Propose rates' })).toHaveAttribute(
+      'href',
+      '/accounting/exchange-rates/new',
+    );
+    expect(screen.queryByRole('link', { name: 'Propose tolerance' })).toBeNull();
   });
 
   it('goes back to the last page when the URL is past it', async () => {
@@ -172,11 +188,25 @@ describe('Exchange rate record', () => {
     expect(findRateInForce).toHaveBeenCalledTimes(1);
   });
 
+  it('tells the proposer who decides, and leaves them only the withdrawal', async () => {
+    holding('exchange_rate.view', 'exchange_rate.approve', 'exchange_rate.propose');
+    getExchangeRate.mockResolvedValue({ ...RATE, proposedBy: 'u-me' });
+    await record();
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
+    expect(
+      screen.getByText('You proposed this rate, so someone else must approve or reject it.'),
+    ).toBeInTheDocument();
+    expect(findRateInForce).not.toHaveBeenCalled();
+  });
+
   it('shows a reader no decision, and does not look up the rate in force', async () => {
     holding('exchange_rate.view');
     getExchangeRate.mockResolvedValue(RATE);
     await record();
-    expect(screen.queryByRole('region', { name: 'Decide' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByText(/someone else must/)).toBeNull();
     expect(findRateInForce).not.toHaveBeenCalled();
   });
 

@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
-import NextLink from '@/components/navigation/next-link';
+import { HeaderActions } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
@@ -70,16 +69,17 @@ export default async function PreviewRuleVersionPage({ params }: PreviewVersionP
         title={`Preview version ${String(version.number)}`}
         description={`Of ${rule.value.code}. Enter a sample for each amount the legs use to see the lines they would post. Nothing is posted or kept.`}
         actions={
-          <Button
-            component={NextLink}
-            href={`/accounting/posting-rules/${ruleId}/versions/${versionId}`}
-            variant="outlined"
-          >
-            Back to version
-          </Button>
+          <HeaderActions
+            subject={`Version ${String(version.number)}`}
+            secondary={{
+              id: 'back',
+              label: 'Back to version',
+              href: `/accounting/posting-rules/${ruleId}/versions/${versionId}`,
+            }}
+          />
         }
       />
-      <Box sx={{ display: 'grid', gap: 3 }}>
+      <PageStack>
         {problems.length > 0 ? (
           <ShapeProblems problems={problems} />
         ) : (
@@ -96,7 +96,7 @@ export default async function PreviewRuleVersionPage({ params }: PreviewVersionP
             contextOrganisationId={resolved?.context.organization.id}
           />
         )}
-      </Box>
+      </PageStack>
     </>
   );
 }

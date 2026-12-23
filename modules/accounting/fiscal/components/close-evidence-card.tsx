@@ -51,9 +51,7 @@ export function CloseEvidenceCard({ evidence }: CloseEvidenceCardProps) {
   ];
   return (
     <SectionCard title="Close evidence">
-      <Box sx={{ p: 4.5 }}>
-        <DescriptionList items={items} />
-      </Box>
+      <DescriptionList items={items} />
     </SectionCard>
   );
 }

@@ -13,7 +13,6 @@ vi.mock('../reversal-actions', () => ({
 }));
 
 const JOURNAL_ID = '0196c8a2-7d2f-7b1e-8a55-1f2e3d4c5b30';
-const ALLOWED = { allowed: true };
 const NO_FIELD: ReversalDateRule = {
   field: false,
   min: '2026-09-01',
@@ -39,7 +38,6 @@ const NAMED_FAILURE = {
 
 function renderButton(
   overrides: Partial<{
-    state: { allowed: boolean; reason?: string; changeBranch?: boolean };
     date: ReversalDateRule;
   }> = {},
 ) {
@@ -47,7 +45,6 @@ function renderButton(
     <ReverseJournalButton
       journalId={JOURNAL_ID}
       entryNumber="1001"
-      state={overrides.state ?? ALLOWED}
       date={overrides.date ?? NO_FIELD}
       contextOrganisationId="org-1"
     />,
@@ -57,25 +54,6 @@ function renderButton(
 describe('ReverseJournalButton', () => {
   beforeEach(() => {
     reverseJournalAction.mockReset();
-  });
-
-  it("renders R5's blocked button with a Change branch link", () => {
-    renderButton({
-      state: {
-        allowed: false,
-        reason: 'This journal was posted to Westlands. Select Westlands to reverse it.',
-        changeBranch: true,
-      },
-    });
-
-    expect(screen.getByRole('button', { name: 'Reverse' })).toBeDisabled();
-    expect(
-      screen.getByText('This journal was posted to Westlands. Select Westlands to reverse it.'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Change branch' })).toHaveAttribute(
-      'href',
-      '/select-context',
-    );
   });
 
   it('requires a reason before submitting', async () => {

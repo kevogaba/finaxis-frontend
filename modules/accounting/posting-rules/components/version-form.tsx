@@ -210,7 +210,7 @@ export function VersionForm({
               trigger={trigger}
               index={index}
               accounts={accounts}
-              removable={fields.length > 1}
+              atMinimum={fields.length <= 1}
               onRemove={() => {
                 remove(index);
               }}

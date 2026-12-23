@@ -210,14 +210,11 @@ export function OpeningImportForm({
           >
             Leave without importing
           </Button>
-          <Button
-            variant="contained"
-            loading={pending}
-            disabled={chosen?.problem !== null}
-            onClick={send}
-          >
-            {lineCount > 0 ? 'Import and replace lines' : 'Import lines'}
-          </Button>
+          {chosen?.problem === null && (
+            <Button variant="contained" loading={pending} onClick={send}>
+              {lineCount > 0 ? 'Import and replace lines' : 'Import lines'}
+            </Button>
+          )}
         </Box>
       </Box>
     </Box>

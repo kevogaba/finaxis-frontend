@@ -19,6 +19,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   disabling rules to silence a warning). Fix the underlying issue.
 - Do not add another UI/component framework (Chakra, Ant Design, shadcn/ui, styled-components,
   Bootstrap, etc.) or a global state library. MUI + Tailwind (layout only) is the whole stack.
+- Every page follows `docs/ui-patterns.md` (owner decision, 2026-12-23): header actions only through
+  `HeaderActions` (at most one filled and one outlined button, the rest in the "More actions" menu),
+  no disabled actions (leave the action out; `RecordHero`'s `note` says why only when the reader can
+  act on it), blocks spaced by `PageStack`, header and tabs in a `layout.tsx`, tab pages in
+  `TabContent` (never a `loading.tsx` beside that layout: the header would go stale), and a section
+  `loading.tsx` with `RouteSkeleton`. ESLint's "UI patterns" rules enforce it.
 - Use MUI theme tokens instead of raw colors — add values to `theme/tokens.ts` (and their types to
   `theme/theme.types.ts`, wiring them in `theme/create-finaxis-theme.ts`) rather than hardcoding
   hex/rgba values in components; the contrast gate in `theme/tokens.test.ts` covers new pairs.
@@ -319,7 +325,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   say so (`SCOPED_BRANCHES_NOTE` and its kin) and never show their count as the institution's.
   Adding to your own access (assigning yourself a role or branch, granting to or re-enabling a role
   you hold) also needs `user.assign_self` tenant-wide (platform #342): gate it with
-  `ownAccessBlocked` and show the action disabled with its reason, and a new assign path does too.
+  `ownAccessBlocked`, leave the action out, and do the same for a new assign path.
 - Accounting (`/accounting`) is a route-level workspace inside the tenant context: the shell selects
   its navigation from the pathname (`components/shell/workspace.ts`), `ApplicationContextModule`
   stays organisation-derived, and `/accounting` is in both `proxy.ts`'s protected prefixes and

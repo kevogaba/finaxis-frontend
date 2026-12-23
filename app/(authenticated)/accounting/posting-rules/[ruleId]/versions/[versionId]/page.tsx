@@ -2,14 +2,13 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { fromWireDate } from '@/lib/accounting/wire-date';
@@ -173,9 +172,9 @@ export default async function RuleVersionPage({ params }: RuleVersionPageProps) 
           />
         }
       />
-      <Box sx={{ display: 'grid', gap: 3, mt: 3 }}>
+      <PageStack>
         {!versions.ok && (
-          <Paper>
+          <SectionCard title="Other versions">
             <Typography sx={{ px: 4, pt: 4 }}>
               We couldn&apos;t read this rule&apos;s other versions
               {version.status === 'PENDING_APPROVAL' &&
@@ -183,7 +182,7 @@ export default async function RuleVersionPage({ params }: RuleVersionPageProps) 
               .
             </Typography>
             <ErrorState problem={versions.problem} />
-          </Paper>
+          </SectionCard>
         )}
         {note && <Alert severity="info">{note}</Alert>}
         {version.statusReason && version.status !== 'SUPERSEDED' && (
@@ -217,7 +216,7 @@ export default async function RuleVersionPage({ params }: RuleVersionPageProps) 
             ]}
           />
         </SectionCard>
-      </Box>
+      </PageStack>
     </>
   );
 }

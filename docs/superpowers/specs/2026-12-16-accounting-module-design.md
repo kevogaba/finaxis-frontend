@@ -16,7 +16,8 @@ that reaches parity with that API, built slice by slice, each slice shippable.
 Tenants grant accounting permissions freely: one person may be accountant, approver and controller,
 or any one or two of those. So **nothing is role-driven**. Every page, tab, button and nav item is
 gated by permission codes (`withViews`, `canTenantWide`, `canActOnBranch`, `ownAccessBlocked` as the
-repo already does), and a blocked action is shown disabled with its reason (`BlockedButton`).
+repo already does), and a blocked action is left out ([UI patterns](../../ui-patterns.md), which replaced showing it
+disabled with its reason).
 
 ## Scope
 
@@ -216,8 +217,8 @@ my calls.
   line 2863). The frontend already reads the tenant settings catalogue, so the Fiscal slice reads
   that key to label the action Close or Request close, and falls back to reacting to the platform's
   named refusal if the read fails. Self-approval and ownership guards are read from the platform
-  services per action during contract capture and shown disabled with a reason where the UI can
-  know them, otherwise named from the refusal.
+  services per action during contract capture; where the UI can know them the action is left out
+  with a note ([UI patterns](../../ui-patterns.md)), otherwise named from the refusal.
 - **Tenant-wide or branch gating.** Fiscal-period lifecycle and exchange-rate actions are checked
   tenant-wide (`requireTenantPermission`); journal and report reads are branch-aware. The remaining
   journal and chart mutations are classified from their services during contract capture and

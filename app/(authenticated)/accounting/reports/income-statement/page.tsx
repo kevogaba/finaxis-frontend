@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import NextLink from '@/components/navigation/next-link';
@@ -18,6 +17,7 @@ import {
   type ToolbarChip,
   type ToolbarField,
 } from '@/components/data-display/list-toolbar';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { canTenantWide } from '@/auth/permissions';
 import { load } from '@/lib/api/load';
@@ -137,21 +137,23 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
     <>
       {header}
       <ListNavigationProvider>
-        <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
-          <ListToolbar
-            timeZone={context.timeZone}
-            resultLabel={resultLabel}
-            fields={fields}
-            chips={chips}
-          />
-          <ListNavigationProgress />
-        </Paper>
-        <ListBusyRegion>
-          <Box sx={{ display: 'grid', gap: 3, mt: 3 }}>
-            <ReportNotes notes={notes} />
-            {body}
-          </Box>
-        </ListBusyRegion>
+        <PageStack>
+          <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
+            <ListToolbar
+              timeZone={context.timeZone}
+              resultLabel={resultLabel}
+              fields={fields}
+              chips={chips}
+            />
+            <ListNavigationProgress />
+          </Paper>
+          <ListBusyRegion>
+            <PageStack>
+              <ReportNotes notes={notes} />
+              {body}
+            </PageStack>
+          </ListBusyRegion>
+        </PageStack>
       </ListNavigationProvider>
     </>
   );

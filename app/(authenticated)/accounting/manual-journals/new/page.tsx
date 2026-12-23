@@ -13,7 +13,11 @@ import {
   journalAccountOptions,
   readFunctionalCurrency,
 } from '@/modules/accounting/journals/account-options';
-import { canWriteJournals } from '@/modules/accounting/journals/journal-rules';
+import {
+  WRITE_NEEDS_CHART,
+  canWriteJournals,
+  journalActionPermitted,
+} from '@/modules/accounting/journals/journal-rules';
 import type { JournalFormValues } from '@/modules/accounting/journals/journal-form-schema';
 import { JournalWizard } from '@/modules/accounting/journals/components/journal-wizard';
 
@@ -64,8 +68,7 @@ export default async function NewManualJournalPage() {
     />
   );
 
-  const write = canWriteJournals(holder);
-  if (!write.visible) {
+  if (!journalActionPermitted(holder, 'edit')) {
     return (
       <>
         {header}
@@ -75,12 +78,12 @@ export default async function NewManualJournalPage() {
       </>
     );
   }
-  if (!write.allowed) {
+  if (!canWriteJournals(holder)) {
     return (
       <>
         {header}
         <Paper sx={{ p: 6, display: 'grid', gap: 3 }}>
-          <Typography>{write.reason}</Typography>
+          <Typography>{WRITE_NEEDS_CHART}</Typography>
           <Typography>
             <NextLink href={BACK}>Back to manual journals</NextLink>
           </Typography>

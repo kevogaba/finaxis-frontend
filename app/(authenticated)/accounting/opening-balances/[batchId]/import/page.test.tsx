@@ -63,7 +63,7 @@ const show = async () => {
     await ImportOpeningLinesPage({ params: Promise.resolve({ batchId: BATCH_ID }) }),
   );
 };
-const importer = () => screen.queryByRole('button', { name: 'Import and replace lines' });
+const importer = () => screen.queryByRole('button', { name: 'Choose CSV file' });
 
 describe('import opening lines page', () => {
   beforeEach(() => {

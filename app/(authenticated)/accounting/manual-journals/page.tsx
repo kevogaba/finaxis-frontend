@@ -4,14 +4,13 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import AddOutlined from '@mui/icons-material/AddOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
-import { BlockedButton } from '@/components/data-display/blocked-button';
 import { CursorPaginationBar } from '@/components/data-display/cursor-pagination-bar';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -82,24 +81,18 @@ export default async function ManualJournalsPage({ searchParams }: JournalsPageP
     );
   }
 
-  const write = canWriteJournals(holder);
+  const canWrite = canWriteJournals(holder);
   const header = (
     <PageHeader
       eyebrow={EYEBROW}
       title="Manual journals"
       description={DESCRIPTION}
       actions={
-        !write.visible ? undefined : write.allowed ? (
-          <Button
-            component={NextLink}
-            href={NEW_JOURNAL_HREF}
-            variant="contained"
-            startIcon={<AddOutlined />}
-          >
-            New journal
-          </Button>
-        ) : (
-          <BlockedButton label="New journal" reason={write.reason ?? ''} />
+        canWrite && (
+          <HeaderActions
+            subject="manual journals"
+            primary={{ id: 'new', label: 'New journal', href: NEW_JOURNAL_HREF }}
+          />
         )
       }
     />
@@ -204,27 +197,22 @@ export default async function ManualJournalsPage({ searchParams }: JournalsPageP
               </Box>
             )}
             {noJournalsAtAll && (
-              <Box sx={{ display: 'grid', justifyItems: 'center' }}>
-                <EmptyState
-                  title={filtered ? 'No journals match these filters.' : 'No manual journals yet'}
-                  description={
-                    filtered
-                      ? 'Clear the filters to see every journal.'
-                      : 'Hand-written journal entries appear here once they are created.'
-                  }
-                />
-                {!filtered && write.allowed && (
-                  <Button
-                    component={NextLink}
-                    href={NEW_JOURNAL_HREF}
-                    variant="contained"
-                    startIcon={<AddOutlined />}
-                    sx={{ mb: 6 }}
-                  >
-                    New journal
-                  </Button>
-                )}
-              </Box>
+              <EmptyState
+                title={filtered ? 'No journals match these filters.' : 'No manual journals yet'}
+                description={
+                  filtered
+                    ? 'Clear the filters to see every journal.'
+                    : 'Hand-written journal entries appear here once they are created.'
+                }
+                action={
+                  !filtered &&
+                  canWrite && (
+                    <Button component={NextLink} href={NEW_JOURNAL_HREF} variant="contained">
+                      New journal
+                    </Button>
+                  )
+                }
+              />
             )}
             {!noJournalsAtAll && (
               <CursorPaginationBar

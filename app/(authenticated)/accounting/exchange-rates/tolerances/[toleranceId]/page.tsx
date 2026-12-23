@@ -1,17 +1,16 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import CurrencyExchangeOutlined from '@mui/icons-material/CurrencyExchangeOutlined';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import type { HeaderAction } from '@/components/data-display/header-actions';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
-import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
@@ -27,7 +26,7 @@ import {
   bandText,
   canProposeTolerances,
   retireToleranceDescription,
-  toleranceDecisionOffers,
+  openToleranceDecisions,
   TOLERANCES_PATH,
   toleranceTitle,
 } from '@/modules/accounting/exchange-rates/tolerance-rules';
@@ -82,7 +81,7 @@ export default async function TolerancePage({ params }: TolerancePageProps) {
 
   const tolerance = result.value;
   const callerId = profile.user_id;
-  const offers = toleranceDecisionOffers(tolerance, approved, callerId, holder);
+  const { open, note } = openToleranceDecisions(tolerance, approved, callerId, holder);
   const names = await resolveUserNames(
     [tolerance.proposedBy, tolerance.decidedBy, tolerance.retiredBy].filter((id) => id !== null),
   );
@@ -120,6 +119,19 @@ export default async function TolerancePage({ params }: TolerancePageProps) {
       : [{ label: 'Retired by', value: actedBy(tolerance.retiredBy, tolerance.retiredAt) }]),
   ];
 
+  const links: HeaderAction[] =
+    tolerance.status === 'APPROVED' && canProposeTolerances(holder)
+      ? [
+          {
+            id: 'replace',
+            label: 'Propose a replacement',
+            href: `${TOLERANCES_PATH}/new${toQueryString({
+              currency: tolerance.currencyCode ?? undefined,
+            })}`,
+          },
+        ]
+      : [];
+
   return (
     <>
       <RecordHero
@@ -130,44 +142,27 @@ export default async function TolerancePage({ params }: TolerancePageProps) {
         subtitle={bandText(tolerance)}
         status={<ToleranceStatusChip status={tolerance.status} />}
         actions={
-          tolerance.status === 'APPROVED' && canProposeTolerances(holder) ? (
-            <Button
-              component={NextLink}
-              href={`${TOLERANCES_PATH}/new${toQueryString({
-                currency: tolerance.currencyCode ?? undefined,
-              })}`}
-              variant="outlined"
-            >
-              Propose a replacement
-            </Button>
-          ) : undefined
-        }
-      />
-      <Box sx={{ display: 'grid', gap: 4, mt: 4 }}>
-        <SectionCard title="Details">
-          <DescriptionList items={items} />
-        </SectionCard>
-        {offers.length > 0 && (
-          <SectionCard
-            title="Decide"
-            description={
-              tolerance.status === 'APPROVED'
-                ? 'Anyone who can approve tolerances can retire it, except the person who approved it.'
-                : "The person who proposed a tolerance can withdraw it. A different person approves or rejects it, and whoever approved the one in force can't approve its replacement."
-            }
-          >
+          open.length > 0 || links.length > 0 ? (
             <ToleranceDecisionActions
               toleranceId={tolerance.id}
-              offers={offers}
+              subject={toleranceTitle(tolerance)}
+              decisions={open}
+              links={links}
               approveDescription={approveToleranceDescription(tolerance, approved)}
               retireDescription={retireToleranceDescription(tolerance)}
               contextOrganisationId={
                 selected.kind === 'resolved' ? selected.context.organization.id : undefined
               }
             />
-          </SectionCard>
-        )}
-      </Box>
+          ) : undefined
+        }
+        note={note}
+      />
+      <PageStack>
+        <SectionCard title="Details">
+          <DescriptionList items={items} />
+        </SectionCard>
+      </PageStack>
     </>
   );
 }

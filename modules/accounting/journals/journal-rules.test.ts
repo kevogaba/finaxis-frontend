@@ -6,10 +6,10 @@ import {
   canWriteJournals,
   journalActionPermitted,
   journalCancelAction,
-  journalActionState,
+  journalNextSteps,
+  notEditableReason,
   REASON_OPTIONAL,
   REASON_REQUIRED,
-  type JournalAction,
   type JournalContext,
 } from './journal-rules';
 
@@ -77,141 +77,132 @@ describe('journalActionPermitted', () => {
   });
 });
 
-describe('journalActionState status gates (R17)', () => {
-  const cases: [Journal['status'], JournalAction, string][] = [
-    [
-      'PENDING_APPROVAL',
-      'edit',
-      'Only a draft can be edited. A journal waiting for approval returns to draft when it is rejected.',
-    ],
-    ['PENDING_APPROVAL', 'submit', 'Only a draft can be submitted.'],
-    ['DRAFT', 'approve', 'Only a journal waiting for approval can be approved.'],
-    ['DRAFT', 'reject', 'Only a journal waiting for approval can be rejected.'],
-    [
-      'PENDING_APPROVAL',
-      'cancel',
-      'A journal waiting for approval is rejected back to draft before it can be cancelled.',
-    ],
-    [
-      'PENDING_APPROVAL',
-      'cancelStranded',
-      'A journal waiting for approval is rejected back to draft before it can be cancelled.',
-    ],
-    [
-      'POSTED',
-      'submit',
-      "A posted journal can't change. A correction is a reversal of the posted journal.",
-    ],
-    ['CANCELLED', 'edit', 'This journal is cancelled.'],
-  ];
+describe('journalNextSteps by status (R17)', () => {
+  const actionsFor = (status: Journal['status']) =>
+    journalNextSteps(ALL_WRITES, journal({ status }), ALL_BRANCHES);
 
-  it.each(cases)('%s with %s is blocked with its sentence', (status, action, reason) => {
-    const state = journalActionState(ALL_WRITES, journal({ status }), action, ALL_BRANCHES);
-    expect(state).toEqual({ allowed: false, reason });
+  it('offers a draft its edit, submit and one cancel', () => {
+    expect(actionsFor('DRAFT')).toEqual({ actions: ['edit', 'submit', 'cancel'] });
+  });
+
+  it('offers a journal waiting for approval only its decision', () => {
+    expect(actionsFor('PENDING_APPROVAL')).toEqual({ actions: ['approve', 'reject'] });
+  });
+
+  it('offers nothing, and says nothing, on a posted or cancelled journal', () => {
+    expect(actionsFor('POSTED')).toEqual({ actions: [] });
+    expect(actionsFor('CANCELLED')).toEqual({ actions: [] });
+  });
+
+  it('offers each action only with its code and views held tenant-wide', () => {
+    const draft = journal({ status: 'DRAFT' });
+    const steps = (holder: PermissionHolder, record: Journal) =>
+      journalNextSteps(holder, record, ALL_BRANCHES);
+    expect(steps(tenant('journal.view'), draft)).toEqual({ actions: [] });
+    expect(steps(tenant('journal.view'), journal())).toEqual({ actions: [] });
+    expect(steps(tenant('journal.approve'), journal())).toEqual({ actions: [] });
+    expect(steps(tenant('journal.view', 'journal.submit'), draft)).toEqual({
+      actions: ['submit'],
+    });
+    // Editing a line needs the chart of accounts; cancelling the draft doesn't.
+    expect(steps(tenant('journal.view', 'journal.create_manual'), draft)).toEqual({
+      actions: ['cancel'],
+    });
   });
 });
 
-describe('journalActionState approve at branches (R4)', () => {
+describe('notEditableReason (R17)', () => {
+  it('names why a journal is not a draft', () => {
+    expect(notEditableReason('DRAFT')).toBeNull();
+    expect(notEditableReason('PENDING_APPROVAL')).toContain('Only a draft can be edited.');
+    expect(notEditableReason('POSTED')).toContain("A posted journal can't change.");
+    expect(notEditableReason('CANCELLED')).toBe('This journal is cancelled.');
+  });
+});
+
+describe('journalNextSteps approve at branches (R4)', () => {
   const headOffice = journal({ branchId: HEAD_OFFICE });
+  const BLOCKED = {
+    actions: ['reject'],
+    note: 'This journal belongs to Head Office. Select Head Office to approve it.',
+  };
 
-  it('is blocked at All branches for a Head Office journal, with R4 sentence', () => {
-    const state = journalActionState(ALL_WRITES, headOffice, 'approve', {
-      ...ALL_BRANCHES,
-      branchName: 'Head Office',
-    });
-    expect(state).toEqual({
-      allowed: false,
-      reason: 'This journal belongs to Head Office. Select Head Office to approve it.',
+  it('leaves only Reject at All branches for a Head Office journal, with R4 sentence', () => {
+    expect(
+      journalNextSteps(ALL_WRITES, headOffice, { ...ALL_BRANCHES, branchName: 'Head Office' }),
+    ).toEqual(BLOCKED);
+  });
+
+  it('offers Approve from a Head Office session', () => {
+    expect(journalNextSteps(ALL_WRITES, headOffice, HEAD_OFFICE_SESSION)).toEqual({
+      actions: ['approve', 'reject'],
     });
   });
 
-  it('is allowed from a Head Office session', () => {
-    expect(journalActionState(ALL_WRITES, headOffice, 'approve', HEAD_OFFICE_SESSION)).toEqual({
-      allowed: true,
-    });
+  it('leaves only Reject from another branch session', () => {
+    expect(
+      journalNextSteps(ALL_WRITES, headOffice, { ...HEAD_OFFICE_SESSION, selectedBranchId: OTHER }),
+    ).toEqual(BLOCKED);
   });
 
-  it('is blocked from another branch session', () => {
-    const state = journalActionState(ALL_WRITES, headOffice, 'approve', {
-      selectedBranchId: OTHER,
-      branchName: 'Head Office',
-      businessDate: '07-09-2026',
-    });
-    expect(state.allowed).toBe(false);
-  });
-
-  it('is allowed anywhere for a null-branch journal', () => {
-    expect(journalActionState(ALL_WRITES, journal(), 'approve', ALL_BRANCHES)).toEqual({
-      allowed: true,
-    });
-    expect(journalActionState(ALL_WRITES, journal(), 'approve', HEAD_OFFICE_SESSION)).toEqual({
-      allowed: true,
-    });
+  it('offers Approve anywhere for a null-branch journal', () => {
+    for (const context of [ALL_BRANCHES, HEAD_OFFICE_SESSION]) {
+      expect(journalNextSteps(ALL_WRITES, journal(), context).actions).toContain('approve');
+    }
   });
 });
 
-describe('journalActionState approve dates (R15)', () => {
+describe('journalNextSteps approve dates (R15)', () => {
   const approvable = tenant('journal.approve', 'journal.view');
 
-  it('is blocked for a posting date after the business date', () => {
-    const state = journalActionState(
-      approvable,
-      journal({ postingDate: '08-09-2026' }),
-      'approve',
-      ALL_BRANCHES,
-    );
-    expect(state).toEqual({
-      allowed: false,
-      reason: "This journal is dated after today's business date.",
+  it('holds Approve back for a posting date after the business date, and says so', () => {
+    expect(
+      journalNextSteps(approvable, journal({ postingDate: '08-09-2026' }), ALL_BRANCHES),
+    ).toEqual({
+      actions: ['reject'],
+      note: "This journal is dated after today's business date, so it can't be approved yet.",
     });
   });
 
-  it('is blocked for an earlier date without journal.post_prior_period', () => {
-    const state = journalActionState(
-      approvable,
-      journal({ postingDate: '01-08-2026' }),
-      'approve',
-      ALL_BRANCHES,
-    );
-    expect(state.allowed).toBe(false);
-    expect(state.reason).toContain('prior-period permission');
+  it('offers no Approve for an earlier date without journal.post_prior_period', () => {
+    expect(
+      journalNextSteps(approvable, journal({ postingDate: '01-08-2026' }), ALL_BRANCHES),
+    ).toEqual({ actions: ['reject'] });
   });
 
-  it('is allowed for an earlier date with journal.post_prior_period', () => {
+  it('offers Approve for an earlier date with journal.post_prior_period', () => {
     const holder = tenant('journal.approve', 'journal.view', 'journal.post_prior_period');
-    expect(
-      journalActionState(holder, journal({ postingDate: '01-08-2026' }), 'approve', ALL_BRANCHES),
-    ).toEqual({ allowed: true });
+    expect(journalNextSteps(holder, journal({ postingDate: '01-08-2026' }), ALL_BRANCHES)).toEqual({
+      actions: ['approve', 'reject'],
+    });
   });
 
   it('is unchecked when the business date is null', () => {
     expect(
-      journalActionState(approvable, journal({ postingDate: '08-09-2026' }), 'approve', {
+      journalNextSteps(approvable, journal({ postingDate: '08-09-2026' }), {
         ...ALL_BRANCHES,
         businessDate: null,
       }),
-    ).toEqual({ allowed: true });
+    ).toEqual({ actions: ['approve', 'reject'] });
   });
 });
 
-describe('journalActionState submit rate check (R16)', () => {
-  it('is blocked while a line has no rate', () => {
-    const state = journalActionState(
-      ALL_WRITES,
-      journal({
-        status: 'DRAFT',
-        lines: [
-          { functionalPerUnitRate: '1' },
-          { functionalPerUnitRate: null },
-        ] as Journal['lines'],
-      }),
-      'submit',
-      ALL_BRANCHES,
-    );
-    expect(state).toEqual({
-      allowed: false,
-      reason:
-        'Every foreign-currency line needs its exchange rate before the journal can be submitted.',
+describe('journalNextSteps submit rate check (R16)', () => {
+  const unrated = journal({
+    status: 'DRAFT',
+    lines: [{ functionalPerUnitRate: '1' }, { functionalPerUnitRate: null }] as Journal['lines'],
+  });
+
+  it('holds Submit back while a line has no rate, and says so', () => {
+    expect(journalNextSteps(ALL_WRITES, unrated, ALL_BRANCHES)).toEqual({
+      actions: ['edit', 'cancel'],
+      note: 'Every foreign-currency line needs its exchange rate before the journal can be submitted.',
+    });
+  });
+
+  it('says nothing to a holder who may not submit', () => {
+    expect(journalNextSteps(tenant('journal.view'), unrated, ALL_BRANCHES)).toEqual({
+      actions: [],
     });
   });
 });
@@ -238,25 +229,12 @@ describe('journalCancelAction (S4-5)', () => {
 });
 
 describe('canWriteJournals (R7)', () => {
-  it('is hidden without journal.create_manual', () => {
-    expect(canWriteJournals(tenant('journal.view', 'gl_account.view'))).toEqual({
-      visible: false,
-      allowed: false,
-    });
-  });
-
-  it('is blocked with R7 reason without gl_account.view', () => {
-    expect(canWriteJournals(tenant('journal.view', 'journal.create_manual'))).toEqual({
-      visible: true,
-      allowed: false,
-      reason: 'Writing journal lines needs read access to the chart of accounts.',
-    });
-  });
-
-  it('is allowed with the create code and the chart read', () => {
+  it('needs journal.create_manual and gl_account.view', () => {
+    expect(canWriteJournals(tenant('journal.view', 'gl_account.view'))).toBe(false);
+    expect(canWriteJournals(tenant('journal.view', 'journal.create_manual'))).toBe(false);
     expect(
       canWriteJournals(tenant('journal.view', 'journal.create_manual', 'gl_account.view')),
-    ).toEqual({ visible: true, allowed: true });
+    ).toBe(true);
   });
 });
 

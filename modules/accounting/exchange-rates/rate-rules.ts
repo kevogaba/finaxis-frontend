@@ -31,33 +31,45 @@ export function rateTitle(rate: Pick<ExchangeRate, 'currencyCode' | 'rateType' |
   return `${rate.currencyCode} ${type} rate for ${formatBusinessDate(rate.rateDate, 'short')}`;
 }
 
-/** A decision a record offers; `reason` says why it is blocked, and is null when it isn't. */
-export interface DecisionOffer<Kind extends string = 'approve' | 'reject' | 'withdraw'> {
-  kind: Kind;
-  reason: string | null;
+/** The decisions open to the reader now, and why the next step isn't theirs when they are the blocker. */
+export interface OpenDecisions<Kind extends string> {
+  open: Kind[];
+  note?: string;
 }
 
-const PROPOSER_BLOCK = 'You proposed this rate, so someone else must approve or reject it.';
+export type RateDecision = 'approve' | 'reject' | 'withdraw';
 
-/** Only a pending rate takes a decision: a second person's approve or reject, its proposer's
- * withdraw. An act the caller has no permission for is left out. */
-export function rateDecisionOffers(
+/**
+ * A pending request's decisions: a second person approves or rejects, its proposer withdraws. An act
+ * the reader has no permission for is left out, and so is the note when they have none at all.
+ */
+export function pendingDecisions(input: {
+  isProposer: boolean;
+  mayApprove: boolean;
+  mayPropose: boolean;
+  /** Told to a proposer. */
+  note: string;
+}): OpenDecisions<RateDecision> {
+  if (!input.isProposer) return { open: input.mayApprove ? ['approve', 'reject'] : [] };
+  return {
+    open: input.mayPropose ? ['withdraw'] : [],
+    note: input.mayPropose || input.mayApprove ? input.note : undefined,
+  };
+}
+
+/** What the reader may decide on a rate: only a pending one takes a decision. */
+export function openRateDecisions(
   rate: Pick<ExchangeRate, 'status' | 'proposedBy'>,
   callerId: string,
   holder: PermissionHolder,
-): DecisionOffer[] {
-  if (rate.status !== 'PENDING') return [];
-  const isProposer = isSameUser(rate.proposedBy, callerId);
-  const reason = isProposer ? PROPOSER_BLOCK : null;
-  return [
-    ...(canApproveRates(holder)
-      ? [
-          { kind: 'approve' as const, reason },
-          { kind: 'reject' as const, reason },
-        ]
-      : []),
-    ...(isProposer && canProposeRates(holder) ? [{ kind: 'withdraw' as const, reason: null }] : []),
-  ];
+): OpenDecisions<RateDecision> {
+  if (rate.status !== 'PENDING') return { open: [] };
+  return pendingDecisions({
+    isProposer: isSameUser(rate.proposedBy, callerId),
+    mayApprove: canApproveRates(holder),
+    mayPropose: canProposeRates(holder),
+    note: 'You proposed this rate, so someone else must approve or reject it.',
+  });
 }
 
 /** The approved rate for the same currency, type and day; `known: false` when it couldn't be read. */

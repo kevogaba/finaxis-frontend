@@ -62,14 +62,20 @@ describe('CursorPaginationBar', () => {
     expect(query.get('trail')).toBe('[""]');
   });
 
-  it('disables both page buttons while a navigation is pending', () => {
+  it('ignores a second press while a page loads, and keeps the focus on the button', async () => {
+    const user = userEvent.setup();
     pending.value = true;
     search.value = 'cursor=c1&trail=%5B%22%22%5D';
     renderWithProviders(<CursorPaginationBar nextCursor="c2" shown={10} />);
 
-    expect(screen.getByRole('button', { name: /previous page/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled();
-    pending.value = false;
+    const nextButton = screen.getByRole('button', { name: 'Go to next page' });
+    await user.click(nextButton);
+    expect(push).not.toHaveBeenCalled();
+    expect(nextButton).toHaveFocus();
+    expect(screen.getByRole('navigation', { name: 'Pagination' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
   });
 
   it('disables Previous on the first page', () => {
@@ -82,10 +88,24 @@ describe('CursorPaginationBar', () => {
     expect(screen.getByRole('button', { name: /next page/i })).toBeDisabled();
   });
 
-  it('shows how many rows the page holds inside the pagination landmark', () => {
-    renderWithProviders(<CursorPaginationBar nextCursor={null} shown={3} />);
+  it.each([
+    ['the first of several pages', 'size=10', 'c1', 10, '1–10 of more than 10'],
+    ['a later page', 'size=10&cursor=c1&trail=[""]', 'c2', 10, '11–20 of more than 20'],
+    [
+      'the last page, whose end is the total',
+      'size=10&cursor=c1&trail=[""]',
+      null,
+      3,
+      '11–13 of 13',
+    ],
+    ['a page whose trail was dropped', 'size=10&cursor=c9&trail=["c8"]', 'c10', 10, 'Showing 10'],
+    ['a cursor with no trail', 'size=10&cursor=c9', null, 4, 'Showing 4'],
+    ['an empty list', 'size=10', null, 0, 'Showing 0'],
+  ])('says which rows are shown on %s', (_page, query, nextCursor, shown, label) => {
+    search.value = query;
+    renderWithProviders(<CursorPaginationBar nextCursor={nextCursor} shown={shown} />);
     const nav = screen.getByRole('navigation', { name: 'Pagination' });
-    expect(within(nav).getByText('Showing 3')).toBeInTheDocument();
+    expect(within(nav).getByText(label)).toBeInTheDocument();
   });
 
   it('changes rows per page and returns to the first page', async () => {

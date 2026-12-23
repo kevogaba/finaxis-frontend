@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
-import { selectMuiOption } from './auth';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { clickInMuiPopover, expectHydrated, selectMuiOption } from './auth';
 
 interface EnterAdminOptions {
   /** The h1 the page renders once settled. */
@@ -69,6 +69,21 @@ export const notFoundHeading = (page: Page) =>
 export async function openRecord(page: Page, table: string, name: string): Promise<void> {
   await page.getByRole('table', { name: table }).getByRole('link', { name, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+/** Opens a record header's "More actions" menu (`HeaderActions`) and returns it. */
+export async function openHeaderMenu(page: Page, subject: string): Promise<Locator> {
+  const name = `More actions for ${subject}`;
+  const button = page.getByRole('main').getByRole('button', { name, exact: true });
+  await expectHydrated(button);
+  await button.click();
+  return page.getByRole('menu', { name, exact: true });
+}
+
+/** Chooses an item in a record header's "More actions" menu. */
+export async function headerMenuItem(page: Page, subject: string, item: string): Promise<void> {
+  const menu = await openHeaderMenu(page, subject);
+  await clickInMuiPopover(menu.getByRole('menuitem', { name: item, exact: true }));
 }
 
 export async function expectNoSeriousOrCriticalViolations(page: Page): Promise<void> {

@@ -6,7 +6,7 @@ import {
   canReadRates,
   personLabel,
   proposeCorrectionHref,
-  rateDecisionOffers,
+  openRateDecisions,
   rateText,
   rateTitle,
   ratesForDayHref,
@@ -71,33 +71,29 @@ describe('permissions', () => {
   });
 });
 
-describe('rateDecisionOffers', () => {
-  it('offers approve and reject to a second person', () => {
-    expect(rateDecisionOffers(RATE, ME, APPROVER)).toEqual([
-      { kind: 'approve', reason: null },
-      { kind: 'reject', reason: null },
-    ]);
+describe('openRateDecisions', () => {
+  const NOTE = 'You proposed this rate, so someone else must approve or reject it.';
+  const mine = { ...RATE, proposedBy: ME };
+
+  it('opens approve and reject to a second person', () => {
+    expect(openRateDecisions(RATE, ME, APPROVER)).toEqual({ open: ['approve', 'reject'] });
   });
 
-  it('blocks the proposer from deciding, and offers them withdraw', () => {
+  it('never lets the proposer decide, and opens withdraw to them with the reason', () => {
     const both = wide(['exchange_rate.view', 'exchange_rate.propose', 'exchange_rate.approve']);
-    const blocked = 'You proposed this rate, so someone else must approve or reject it.';
-    expect(rateDecisionOffers({ ...RATE, proposedBy: ME }, ME, both)).toEqual([
-      { kind: 'approve', reason: blocked },
-      { kind: 'reject', reason: blocked },
-      { kind: 'withdraw', reason: null },
-    ]);
+    expect(openRateDecisions(mine, ME, both)).toEqual({ open: ['withdraw'], note: NOTE });
+    // A proposer who has since lost the propose code can't withdraw either.
+    expect(openRateDecisions(mine, ME, APPROVER)).toEqual({ open: [], note: NOTE });
   });
 
-  it('offers withdraw to the proposer alone', () => {
-    expect(rateDecisionOffers(RATE, ME, PROPOSER)).toEqual([]);
-    expect(rateDecisionOffers({ ...RATE, proposedBy: ME }, ME, PROPOSER)).toEqual([
-      { kind: 'withdraw', reason: null },
-    ]);
+  it('opens withdraw to the proposer alone, and says nothing to a reader', () => {
+    expect(openRateDecisions(RATE, ME, PROPOSER)).toEqual({ open: [] });
+    expect(openRateDecisions(mine, ME, PROPOSER)).toEqual({ open: ['withdraw'], note: NOTE });
+    expect(openRateDecisions(mine, ME, wide(['exchange_rate.view']))).toEqual({ open: [] });
   });
 
-  it.each(['APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'])('offers nothing on %s', (status) => {
-    expect(rateDecisionOffers({ ...RATE, status }, ME, APPROVER)).toEqual([]);
+  it.each(['APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'])('opens nothing on %s', (status) => {
+    expect(openRateDecisions({ ...RATE, status }, ME, APPROVER)).toEqual({ open: [] });
   });
 });
 

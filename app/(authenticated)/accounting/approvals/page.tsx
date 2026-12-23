@@ -16,6 +16,8 @@ import {
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar } from '@/components/data-display/list-toolbar';
+import { PageStack } from '@/components/data-display/page-stack';
+import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
@@ -46,8 +48,8 @@ import { listOpeningBatches } from '@/modules/accounting/opening-balances/openin
 export const metadata: Metadata = { title: 'Approvals' };
 
 const NOTE_INVALID_CURSOR = 'That page link is no longer valid, so the first page is shown.';
-const OPENING_HEADING_ID = 'approvals-opening-heading';
-const JOURNALS_HEADING_ID = 'approvals-journals-heading';
+const OPENING_TITLE = 'Opening balances waiting for approval';
+const JOURNALS_TITLE = 'Manual journals waiting for approval';
 
 interface ApprovalsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -90,7 +92,7 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
   return (
     <>
       {header}
-      <Box sx={{ display: 'grid', gap: 4 }}>
+      <PageStack>
         {access.openingBalances ? await openingBalancesSection() : null}
         {access.journals ? await journalsSection({ requested, timeZone, profile }) : null}
         {access.rates ? await pendingRatesSection({ callerId: profile.user_id, timeZone }) : null}
@@ -98,7 +100,7 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
           ? await pendingTolerancesSection({ callerId: profile.user_id, timeZone })
           : null}
         <DecidedElsewhereCard accounts={access.accounts} periods={access.periods} />
-      </Box>
+      </PageStack>
     </>
   );
 }
@@ -109,21 +111,12 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
  */
 async function openingBalancesSection() {
   const result = await load(listOpeningBatches({ page: 0, size: 10, status: 'PENDING_APPROVAL' }));
-  const framed = (content: ReactNode) => (
-    <Paper component="section" aria-labelledby={OPENING_HEADING_ID} sx={{ overflow: 'hidden' }}>
-      <Box sx={{ px: 4, py: 3 }}>
-        <Typography id={OPENING_HEADING_ID} component="h2" variant="h5">
-          Opening balances waiting for approval
-        </Typography>
-      </Box>
-      {content}
-    </Paper>
-  );
+  const framed = (content: ReactNode) => <SectionCard title={OPENING_TITLE}>{content}</SectionCard>;
   if (!result.ok) return framed(<ErrorState problem={result.problem} />);
   const batches = result.value.items;
   if (batches.length === 0) {
     return framed(
-      <Box sx={{ px: 4, pb: 4, textAlign: 'center' }}>
+      <Box sx={{ px: 4, py: 4, textAlign: 'center' }}>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           No opening balances are waiting.
         </Typography>
@@ -131,13 +124,7 @@ async function openingBalancesSection() {
     );
   }
   const people = await resolveUserNames(batches.map((batch) => batch.createdBy));
-  return framed(
-    <OpeningBatchesTable
-      batches={batches}
-      people={people}
-      caption="Opening balances waiting for approval"
-    />,
-  );
+  return framed(<OpeningBatchesTable batches={batches} people={people} caption={OPENING_TITLE} />);
 }
 
 interface JournalsSectionInput {
@@ -171,20 +158,11 @@ async function journalsSection({ requested, timeZone, profile }: JournalsSection
     result = await read(query);
   }
 
-  const heading = (
-    <Box sx={{ px: 4, pt: 3 }}>
-      <Typography id={JOURNALS_HEADING_ID} component="h2" variant="h5">
-        Manual journals waiting for approval
-      </Typography>
-    </Box>
-  );
-
   if (!result.ok) {
     return (
-      <Paper component="section" aria-labelledby={JOURNALS_HEADING_ID} sx={{ overflow: 'hidden' }}>
-        {heading}
+      <SectionCard title={JOURNALS_TITLE}>
         <ErrorState problem={result.problem} />
-      </Paper>
+      </SectionCard>
     );
   }
 
@@ -213,12 +191,7 @@ async function journalsSection({ requested, timeZone, profile }: JournalsSection
   });
 
   return (
-    <Paper
-      component="section"
-      aria-labelledby={JOURNALS_HEADING_ID}
-      sx={{ overflow: 'hidden', position: 'relative' }}
-    >
-      {heading}
+    <SectionCard title={JOURNALS_TITLE}>
       <ListNavigationProvider>
         <ListToolbar
           timeZone={timeZone}
@@ -239,7 +212,7 @@ async function journalsSection({ requested, timeZone, profile }: JournalsSection
               journals={journals}
               branchNames={branchNames}
               hints={hints}
-              caption="Manual journals waiting for approval"
+              caption={JOURNALS_TITLE}
             />
           )}
           {endOfList && (
@@ -266,6 +239,6 @@ async function journalsSection({ requested, timeZone, profile }: JournalsSection
           )}
         </ListBusyRegion>
       </ListNavigationProvider>
-    </Paper>
+    </SectionCard>
   );
 }

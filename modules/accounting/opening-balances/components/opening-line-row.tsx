@@ -47,7 +47,9 @@ interface OpeningLineRowProps {
   problems: LineProblems | undefined;
   /** What the platform said about this line at the last save. */
   refusal: string | undefined;
-  canRemove: boolean;
+  /** The draft's only line can't be removed, nor any while a save runs. */
+  atMinimum: boolean;
+  pending: boolean;
   onChange: (key: string, change: Partial<EditorLine>) => void;
   onRemove: (key: string) => void;
 }
@@ -61,7 +63,8 @@ export const OpeningLineRow = memo(function OpeningLineRow({
   branches,
   problems,
   refusal,
-  canRemove,
+  atMinimum,
+  pending,
   onChange,
   onRemove,
 }: OpeningLineRowProps) {
@@ -207,7 +210,7 @@ export const OpeningLineRow = memo(function OpeningLineRow({
         <IconButton
           id={lineFieldId(line.key, 'remove')}
           aria-label={`Remove ${position}`}
-          disabled={!canRemove}
+          disabled={atMinimum || pending}
           onClick={() => {
             onRemove(line.key);
           }}

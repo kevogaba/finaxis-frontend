@@ -1,15 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
 
-/** One decision as the record offers it: its dialog, its action, and why it is blocked if it is. */
+/** One decision open on the record: its dialog and its action. */
 export interface DecisionAct {
   kind: string;
   label: string;
@@ -19,12 +17,15 @@ export interface DecisionAct {
   destructive: boolean;
   /** Asks for a required reason (a rejection). */
   needsReason: boolean;
-  blockedReason: string | null;
   action: (previous: ActionResult | null, formData: FormData) => Promise<ActionResult>;
 }
 
 interface DecisionActionsProps {
+  /** Names the header's menu. */
+  subject: string;
+  /** Only what the caller may do now. */
   acts: readonly DecisionAct[];
+  links?: readonly HeaderAction[];
   /** The hidden field that names the record, such as `rateId`. */
   idField: string;
   recordId: string;
@@ -33,54 +34,41 @@ interface DecisionActionsProps {
 }
 
 /**
- * A record's decisions. A blocked one stays visible, disabled, with its reason under the buttons (in
- * text, not a tooltip: a disabled button takes no focus). Shared by rates and tolerances.
+ * A record's header decisions: Approve is the next step, and Reject, Withdraw or Retire is outlined.
+ * Shared by exchange rates, tolerances and balance-watch thresholds.
  */
 export function DecisionActions({
+  subject,
   acts,
+  links = [],
   idField,
   recordId,
   contextOrganisationId,
 }: DecisionActionsProps) {
   const notify = useToast();
   const [open, setOpen] = useState<string | null>(null);
-  // Each distinct reason is said once, and describes every button it blocks.
-  const reasons = [
-    ...new Set(acts.flatMap((act) => (act.blockedReason === null ? [] : [act.blockedReason]))),
-  ];
-  const reasonId = (reason: string) => `decision-reason-${reasons.indexOf(reason)}`;
   const close = () => {
     setOpen(null);
   };
+  const actions = acts.map((act): HeaderAction => ({
+    id: act.kind,
+    label: act.label,
+    // The only act that ends something in force.
+    danger: act.kind === 'retire',
+    onSelect: () => {
+      setOpen(act.kind);
+    },
+  }));
+  const primary = actions.find((action) => action.id === 'approve');
 
   return (
-    <Box sx={{ p: 4.5, display: 'grid', gap: 2 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 2 }}>
-        {acts.map((act, index) => (
-          <Button
-            key={act.kind}
-            variant={index === 0 && !act.destructive ? 'contained' : 'outlined'}
-            color={act.destructive ? 'error' : 'primary'}
-            disabled={act.blockedReason !== null}
-            aria-describedby={act.blockedReason === null ? undefined : reasonId(act.blockedReason)}
-            onClick={() => {
-              setOpen(act.kind);
-            }}
-          >
-            {act.label}
-          </Button>
-        ))}
-      </Box>
-      {reasons.map((reason) => (
-        <Typography
-          key={reason}
-          id={reasonId(reason)}
-          variant="body2"
-          sx={{ color: 'text.secondary', textAlign: 'right' }}
-        >
-          {reason}
-        </Typography>
-      ))}
+    <>
+      <HeaderActions
+        subject={subject}
+        primary={primary}
+        secondary={actions.find((action) => action !== primary)}
+        more={links}
+      />
       {acts.map((act) => {
         const shared = {
           open: open === act.kind,
@@ -112,6 +100,6 @@ export function DecisionActions({
           </ConfirmDialog>
         );
       })}
-    </Box>
+    </>
   );
 }

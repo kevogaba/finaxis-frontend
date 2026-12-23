@@ -2,7 +2,7 @@ import { withViews } from '@/auth/permission-views';
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { basisPointsAsPercent } from '@/lib/accounting/money';
 import { isSameUser } from '@/modules/administration/approvals/maker-checker';
-import { RATES_PATH, type DecisionOffer } from './rate-rules';
+import { pendingDecisions, RATES_PATH, type OpenDecisions, type RateDecision } from './rate-rules';
 import type { Tolerance } from './tolerance-contract';
 
 export const TOLERANCES_PATH = `${RATES_PATH}/tolerances`;
@@ -48,49 +48,42 @@ export function toleranceInForce(
   return approved.tolerances.find((candidate) => candidate.currencyCode === currencyCode) ?? null;
 }
 
-export type ToleranceDecision = 'approve' | 'reject' | 'withdraw' | 'retire';
-
-const PROPOSER_BLOCK = 'You proposed this tolerance, so someone else must approve or reject it.';
-const REPLACED_APPROVER_BLOCK =
-  'You approved the tolerance this one replaces, so someone else must approve it.';
-const RETIRER_BLOCK = 'You approved this tolerance, so someone else must retire it.';
+export type ToleranceDecision = RateDecision | 'retire';
 
 /**
- * The decisions a record offers. A pending tolerance takes a second person's approve or reject and
- * its proposer's withdraw; an approved one can be retired. Whoever approved the tolerance in force
- * can neither retire it nor approve what replaces it, though they may still reject the replacement.
+ * The decisions open on a tolerance. A pending one takes a second person's approve or reject and its
+ * proposer's withdraw; an approved one can be retired. Whoever approved the tolerance in force can
+ * neither retire it nor approve what replaces it, though they may still reject the replacement.
  */
-export function toleranceDecisionOffers(
+export function openToleranceDecisions(
   tolerance: Tolerance,
   approved: ApprovedTolerances,
   callerId: string,
   holder: PermissionHolder,
-): DecisionOffer<ToleranceDecision>[] {
+): OpenDecisions<ToleranceDecision> {
   const decidedByCaller = (row: Tolerance | null | undefined) =>
     typeof row?.decidedBy === 'string' && isSameUser(row.decidedBy, callerId);
   const mayApprove = canApproveTolerances(holder);
   if (tolerance.status === 'APPROVED') {
-    return mayApprove
-      ? [{ kind: 'retire', reason: decidedByCaller(tolerance) ? RETIRER_BLOCK : null }]
-      : [];
+    if (!mayApprove) return { open: [] };
+    return decidedByCaller(tolerance)
+      ? { open: [], note: 'You approved this tolerance, so someone else must retire it.' }
+      : { open: ['retire'] };
   }
-  if (tolerance.status !== 'PENDING') return [];
+  if (tolerance.status !== 'PENDING') return { open: [] };
   const isProposer = isSameUser(tolerance.proposedBy, callerId);
-  const proposer = isProposer ? PROPOSER_BLOCK : null;
-  const replaced = decidedByCaller(toleranceInForce(approved, tolerance))
-    ? REPLACED_APPROVER_BLOCK
-    : null;
-  return [
-    ...(mayApprove
-      ? [
-          { kind: 'approve' as const, reason: proposer ?? replaced },
-          { kind: 'reject' as const, reason: proposer },
-        ]
-      : []),
-    ...(isProposer && canProposeTolerances(holder)
-      ? [{ kind: 'withdraw' as const, reason: null }]
-      : []),
-  ];
+  if (!isProposer && mayApprove && decidedByCaller(toleranceInForce(approved, tolerance))) {
+    return {
+      open: ['reject'],
+      note: 'You approved the tolerance this one replaces, so someone else must approve it.',
+    };
+  }
+  return pendingDecisions({
+    isProposer,
+    mayApprove,
+    mayPropose: canProposeTolerances(holder),
+    note: 'You proposed this tolerance, so someone else must approve or reject it.',
+  });
 }
 
 /** What approving does: what it replaces, and whether it switches the check on. */

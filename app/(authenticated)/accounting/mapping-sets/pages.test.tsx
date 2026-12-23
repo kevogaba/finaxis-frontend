@@ -195,14 +195,14 @@ describe('mapping set record', () => {
     expect(screen.getByRole('link', { name: 'Copy to a new set' })).toBeVisible();
   });
 
-  it("blocks an approval when the set's accounts can't be read", async () => {
+  it("offers no approval, and says why, when the set's accounts can't be read", async () => {
     signIn(APPROVE, 'checker');
     getMappingSet.mockResolvedValue(set({ status: 'PENDING_APPROVAL', submittedBy: 'maker' }));
     listMappings.mockRejectedValue(new BackendApiError(500));
     await showRecord();
-    expect(screen.getByRole('button', { name: 'Approve' })).toHaveAccessibleDescription(
-      /couldn't read this set's accounts/,
-    );
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Return to draft' })).toBeVisible();
+    expect(screen.getByText(/couldn't read this set's accounts/)).toBeVisible();
   });
 
   it('answers a malformed or unknown id with not found', async () => {

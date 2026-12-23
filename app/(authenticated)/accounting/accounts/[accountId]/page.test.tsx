@@ -177,7 +177,7 @@ describe('AccountRecordPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders the record with its hierarchy, status reason and enabled actions', async () => {
+  it('renders the record with its hierarchy, status reason and open actions', async () => {
     auth.codes = ['gl_account.view', 'gl_account.approve', 'gl_account.update'];
     reads.account = ACCOUNT;
     await render();
@@ -188,8 +188,8 @@ describe('AccountRecordPage', () => {
     expect(within(hierarchy).getByRole('link', { name: '1000 Assets' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Reject' })).toBeEnabled();
-    // Edit is held, but this account is not a draft: shown disabled with its reason.
-    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+    // Edit is held, but this account is not a draft: left out.
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
   });
 
   it('links Add child account to the create form, with this account as the parent', async () => {

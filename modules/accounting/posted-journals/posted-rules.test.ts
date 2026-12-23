@@ -16,7 +16,6 @@ const WESTLANDS = 'b0000000-0000-4000-8000-000000000002';
 const context = (overrides: Partial<ReversalContext> = {}): ReversalContext => ({
   selectedBranchId: null,
   branchName: null,
-  reversedByNumber: null,
   ...overrides,
 });
 
@@ -99,15 +98,12 @@ describe('Reverse gate (R1)', () => {
 });
 
 describe('reversalState (R6, then R5)', () => {
-  it('a REVERSAL is blocked with R6 sentence before any branch check', () => {
+  it('a REVERSAL is closed without a word, before any branch check', () => {
     const state = reversalState(
       journal({ entryType: 'REVERSAL', branchId: HEAD_OFFICE }),
       context({ selectedBranchId: WESTLANDS, branchName: 'Head Office' }),
     );
-    expect(state).toEqual({
-      allowed: false,
-      reason: "A reversal can't be reversed. Post a new journal to correct it.",
-    });
+    expect(state).toEqual({ open: false });
   });
 
   it.each([
@@ -119,7 +115,7 @@ describe('reversalState (R6, then R5)', () => {
       'OPENING',
       "An opening journal can't be reversed on its own. Reverse the whole batch from Opening balances.",
     ],
-  ])('a %s journal is blocked before the reversed and branch checks', (entryType, reason) => {
+  ])('a %s journal is closed before the reversed and branch checks', (entryType, note) => {
     expect(
       reversalState(
         journal({
@@ -129,37 +125,26 @@ describe('reversalState (R6, then R5)', () => {
         }),
         context({ selectedBranchId: WESTLANDS, branchName: 'Head Office' }),
       ),
-    ).toEqual({ allowed: false, reason });
+    ).toEqual({ open: false, note });
   });
 
-  it('a reversed journal is blocked naming journal 997', () => {
-    const state = reversalState(
-      journal({ reversedByJournalEntryId: 'c0000000-0000-4000-8000-000000000001' }),
-      context({ reversedByNumber: '997' }),
-    );
-    expect(state).toEqual({
-      allowed: false,
-      reason: 'This journal is already reversed by journal 997.',
-    });
+  it('a reversed journal is closed without a word: the record shows its reversal', () => {
+    expect(
+      reversalState(
+        journal({ reversedByJournalEntryId: 'c0000000-0000-4000-8000-000000000001' }),
+        context(),
+      ),
+    ).toEqual({ open: false });
   });
 
-  it('a reversed journal without the number when unknown', () => {
-    const state = reversalState(
-      journal({ reversedByJournalEntryId: 'c0000000-0000-4000-8000-000000000001' }),
-      context({ reversedByNumber: null }),
-    );
-    expect(state).toEqual({ allowed: false, reason: 'This journal is already reversed.' });
-  });
-
-  it('a Head Office journal at All branches is blocked with R5 sentence and changeBranch', () => {
+  it('a Head Office journal at All branches is closed with the R5 sentence', () => {
     const state = reversalState(
       journal({ branchId: HEAD_OFFICE }),
       context({ selectedBranchId: null, branchName: 'Head Office' }),
     );
     expect(state).toEqual({
-      allowed: false,
-      reason: 'This journal was posted to Head Office. Select Head Office to reverse it.',
-      changeBranch: true,
+      open: false,
+      note: 'This journal was posted to Head Office. Select Head Office to reverse it.',
     });
   });
 
@@ -169,25 +154,24 @@ describe('reversalState (R6, then R5)', () => {
         journal({ branchId: HEAD_OFFICE }),
         context({ selectedBranchId: HEAD_OFFICE, branchName: 'Head Office' }),
       ),
-    ).toEqual({ allowed: true });
+    ).toEqual({ open: true });
   });
 
   it('a branchless journal is allowed at All branches and at Westlands', () => {
     expect(reversalState(journal({ branchId: null }), context({ selectedBranchId: null }))).toEqual(
-      { allowed: true },
+      { open: true },
     );
     expect(
       reversalState(journal({ branchId: null }), context({ selectedBranchId: WESTLANDS })),
-    ).toEqual({ allowed: true });
+    ).toEqual({ open: true });
   });
 
   it('an unknown branch name uses the generic sentence', () => {
     expect(
       reversalState(journal({ branchId: HEAD_OFFICE }), context({ branchName: null })),
     ).toEqual({
-      allowed: false,
-      reason: 'This journal was posted to a branch. Select that branch to reverse it.',
-      changeBranch: true,
+      open: false,
+      note: 'This journal was posted to a branch. Select that branch to reverse it.',
     });
   });
 });

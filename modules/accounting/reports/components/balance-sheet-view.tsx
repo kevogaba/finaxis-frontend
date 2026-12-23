@@ -1,6 +1,6 @@
-import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { formatAmount, sumAmounts } from '@/lib/accounting/money';
@@ -86,7 +86,7 @@ export function BalanceSheetView({ sheet, ledgerHref }: BalanceSheetViewProps) {
   ];
 
   return (
-    <Box sx={{ display: 'grid', gap: 3 }}>
+    <PageStack>
       <Typography component="h2" variant="h5">
         As of {formatBusinessDate(sheet.asOfDate, 'long')}
       </Typography>
@@ -111,6 +111,6 @@ export function BalanceSheetView({ sheet, ledgerHref }: BalanceSheetViewProps) {
       <SectionCard title="Summary" headingLevel="h3">
         <DescriptionList items={summary} />
       </SectionCard>
-    </Box>
+    </PageStack>
   );
 }
