@@ -163,7 +163,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   posting that are not control accounts, and saying so when the chart has more) are an eleventh,
   named exception: a picker's option set and a name lookup, not a data-listing directory — no licence
   for an unbounded list (plan `docs/superpowers/plans/2026-12-16-accounting-04-manual-journals.md`,
-  R6; AG-8).
+  R6; AG-8). The account mapping set form's 18 role pickers (`modules/accounting/mapping-sets`) reuse
+  the same read, filtered to the accounts each role allows.
   The posted-journal search's and the report pages' Branch filter (`modules/accounting/posted-journals/posted-service.ts`'s
   `postedBranchOptions`, the same options for `journal.view` (posted journals) and
   `accounting_report.view` (reports): for a reader holding the code tenant-wide, the branch index

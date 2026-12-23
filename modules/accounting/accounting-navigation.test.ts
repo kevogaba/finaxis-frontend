@@ -51,6 +51,7 @@ describe('accountingNavigationItems', () => {
       'Chart of accounts',
       'Fiscal calendar',
       'Opening balances',
+      'Account mapping',
       'Manual journals',
       'Posted journals',
       'Reports',
@@ -61,6 +62,9 @@ describe('accountingNavigationItems', () => {
     expect(
       accountingNavigationItems.find((item) => item.href === '/accounting/opening-balances'),
     ).toMatchObject({ requiresAny: ['opening_balance.view'], tenantWide: true });
+    expect(
+      accountingNavigationItems.find((item) => item.href === '/accounting/mapping-sets'),
+    ).toMatchObject({ requiresAny: ['account_mapping.view'], tenantWide: true });
     const journals = accountingNavigationItems.find(
       (item) => item.href === '/accounting/manual-journals',
     );

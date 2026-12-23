@@ -458,3 +458,77 @@ keeps it. An active account may change it at once, with no second person. Refuse
 
 Codes (`balance_watch_threshold_…`): 404 `not_found`; 409 `pending`, `not_pending`; 422 `invalid`,
 `reason_required`, `reason_too_long`; 403 `self_approval`, `not_the_proposer`.
+
+## 9. Account mapping sets
+
+Captured from `AccountMappingSetController`, migration `V69` and platform ADR 0061. Base path
+`/api/v1/accounting/account-mapping-sets`. A set names the GL account for each account role. A posting rule
+can name a role instead of an account, and the posting then names the set to look it up in.
+
+### 9.1 Routes
+
+| Route                                                         | Permission                      | Answer                                                     |
+| ------------------------------------------------------------- | ------------------------------- | ---------------------------------------------------------- |
+| `GET /?page&size&status`                                      | `account_mapping.view`          | offset page of sets, by code                               |
+| `GET /{id}`                                                   | `account_mapping.view`          | the set, without its accounts                              |
+| `GET /{id}/mappings?page&size`                                | `account_mapping.view`          | offset page of `{account_role, account_id}`, in role order |
+| `POST /` `{code, name, description?, mappings}`               | `account_mapping.propose`       | 201, `Location`                                            |
+| `PATCH /{id}` `{row_version, name?, description?, mappings?}` | `account_mapping.propose`       | 200                                                        |
+| `POST /{id}/submit`, no body                                  | `account_mapping.propose`       | 200                                                        |
+| `POST /{id}/approve`, no body                                 | `account_mapping.approve`       | 200                                                        |
+| `POST /{id}/return` `{reason}`                                | `account_mapping.approve`       | 200, a draft again                                         |
+| `POST /{id}/cancel` `{reason}`                                | either; not the author: approve | 200                                                        |
+| `POST /{id}/retire` `{reason}`                                | `account_mapping.approve`       | 200                                                        |
+
+- Every check is tenant-wide. Propose and approve are paired with `account_mapping.view` and
+  `gl_account.view`. The auditor bundle holds none of the three codes.
+- `size` is 25 by default and at most 100. A bad `page` or `size` is `422 accounting.history_page_invalid`;
+  an unknown `status` is `400 invalid_parameter`.
+- `code` matches `^[A-Z0-9][A-Z0-9_.-]{0,63}$`, can't be amended, and is unique among all sets that aren't
+  cancelled. `name` is 1 to 200 characters, `description` at most 1,000. `mappings` has 1 to 18 items, one
+  per role; on `PATCH` it replaces them all. A `PATCH` with only `row_version` is `400 validation_failed`.
+- A reason is required (`422 accounting.mapping_set_reason_required`), at most 500 characters
+  (`422 accounting.reason_too_long`).
+
+### 9.2 A set
+
+`{id, code, name, description?, status, status_reason?, created_by, submitted_by?, submitted_at?, decided_by?,
+decided_at?, retired_by?, retired_at?, row_version}`. `status` is `DRAFT`, `PENDING_APPROVAL`, `APPROVED`,
+`RETIRED` or `CANCELLED`. A return clears the two submitted fields and leaves its reason on the draft until the
+next submit. `row_version` starts at 0 and rises by one on every amendment and transition, but only `PATCH`
+takes it. There are no dates, no version numbers and no link between sets: any set that is approved at the
+moment of posting can be used, and retiring one takes effect at once.
+
+### 9.3 Roles
+
+A closed list, which no route serves (AG-53). An account fits when it is active, postable, has no designation, is
+of an allowed class, and isn't a control account unless the role allows one.
+
+| Classes           | Roles (control account allowed)                       | Roles (no control account)                                         |
+| ----------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
+| Asset             | `PRINCIPAL`, `INTEREST_RECEIVABLE`, `FEES_RECEIVABLE` | `CASH`                                                             |
+| Asset, liability  |                                                       | `SETTLEMENT`, `INTEREST_IN_SUSPENSE`, `LOSS_ALLOWANCE`, `CLEARING` |
+| Liability         | `MEMBER_DEPOSITS`, `INTEREST_PAYABLE`                 | `TAX_PAYABLE`                                                      |
+| Equity, liability | `SHARE_CAPITAL`                                       |                                                                    |
+| Income            |                                                       | `INTEREST_INCOME`, `FEES`, `PENALTY_INCOME`, `RECOVERY_INCOME`     |
+| Expense           |                                                       | `INTEREST_EXPENSE`, `IMPAIRMENT_EXPENSE`                           |
+
+### 9.4 Checks, first failure wins
+
+| Act     | Order                                                                                                                                              |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| create  | permission, text, a role twice (`mapping_set_invalid`), accounts (`mapping_account_invalid`), code (`mapping_set_duplicate`)                       |
+| amend   | permission, text, accounts, 404, draft (`mapping_set_transition_not_allowed`), author (`mapping_set_not_the_maker`), version (`mapping_set_stale`) |
+| submit  | permission, 404, state, author, accounts, posting rules                                                                                            |
+| approve | permission, 404, state, second person (`mapping_set_self_approval`), accounts, posting rules                                                       |
+| return  | permission, reason, 404, state; no second-person check                                                                                             |
+| cancel  | either permission, reason, 404, approve code when not the author (`forbidden`), state                                                              |
+| retire  | permission, reason, 404, state, not the approver (`mapping_set_retirer_is_approver`)                                                               |
+
+All codes have the `accounting.` prefix except `forbidden`. `mapping_set_not_found` is 404, the three person
+rules are 403, `mapping_set_invalid` and `mapping_account_invalid` are 422, the rest are 409.
+
+The posting-rule check covers each approved rule version still governing the business date or later, and only
+when the set maps **every** role that version names: `409 mapping_set_shape_conflict`. **A set that lacks a role is
+approved without a word**, and the gap shows later as `mapping_role_missing` on a posting. Retiring doesn't check
+use. An account in an approved set can't be deactivated: `409 gl_account_referenced_by_mapping_set`.

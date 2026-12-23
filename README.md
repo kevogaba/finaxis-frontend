@@ -217,6 +217,8 @@ app/
 │   │                            # exchange-rates/: the reference rates (list, propose up to 100, record
 │   │                            # with approve, reject and withdraw), and tolerances/ (the band a
 │   │                            # journal's rate must stay in: list, propose, record with retire)
+│   │                            # mapping-sets/: account mapping sets (list, record, create or copy,
+│   │                            # edit a draft)
 │   ├── platform-admin/         # Platform workspace, gated to the platform organisation's context
 │   │   ├── layout.tsx           # Redirects tenant contexts away; requires platform-admin module
 │   │   ├── tenants/             # SACCO institutions: directory (search, status/country/created
@@ -307,8 +309,9 @@ modules/
 │                                # (opening-balances/: contract, query, service, rules, actions, the
 │                                # line editor's arithmetic and components), the reference exchange
 │                                # rates and their tolerances (exchange-rates/), the period-end FX
-│                                # revaluation (fx-revaluations/), and the balance-watch thresholds
-│                                # (balance-watch/)
+│                                # revaluation (fx-revaluations/), the balance-watch thresholds
+│                                # (balance-watch/), and account mapping sets (mapping-sets/: the 18
+│                                # account roles, contract, rules, actions)
 │                                # (modules/accounting/); wire contract in
 │                                # docs/superpowers/specs/2026-12-16-accounting-api-contract.md
 ├── platform-administration/   # Platform module + navigation; tenants/ holds the institution

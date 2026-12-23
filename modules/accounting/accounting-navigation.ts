@@ -1,4 +1,5 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import AltRouteOutlined from '@mui/icons-material/AltRouteOutlined';
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined';
 import CurrencyExchangeOutlined from '@mui/icons-material/CurrencyExchangeOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
@@ -37,6 +38,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Opening balances',
     icon: FlagOutlined,
     requiresAny: ['opening_balance.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/mapping-sets',
+    label: 'Account mapping',
+    icon: AltRouteOutlined,
+    requiresAny: ['account_mapping.view'],
     tenantWide: true,
   },
   {

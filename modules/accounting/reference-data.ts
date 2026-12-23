@@ -276,3 +276,23 @@ const EXCHANGE_RATE_TONES: Readonly<Record<string, StatusTone>> = {
 export function exchangeRateTone(status: string): StatusTone {
   return EXCHANGE_RATE_TONES[status] ?? 'default';
 }
+
+/** `AccountMappingSetStatus`, `domain/AccountMappingSetModel.kt`. */
+export const MAPPING_SET_STATUSES: ReferenceTable = [
+  { value: 'DRAFT', label: 'Draft' },
+  { value: 'PENDING_APPROVAL', label: 'Pending approval' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'RETIRED', label: 'Retired' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+
+const MAPPING_SET_TONES: Readonly<Record<string, StatusTone>> = {
+  DRAFT: 'info',
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'success',
+};
+
+/** The chip tone of a mapping set status; retired, cancelled and unknown are neutral. */
+export function mappingSetTone(status: string): StatusTone {
+  return MAPPING_SET_TONES[status] ?? 'default';
+}

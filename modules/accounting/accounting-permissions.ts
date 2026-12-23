@@ -5,6 +5,7 @@ export const ACCOUNTING_VIEW_CODES: readonly string[] = [
   'gl_account.view',
   'fiscal_period.view',
   'journal.view',
+  'account_mapping.view',
   'posting_rule.view',
   'reconciliation.view',
   'accounting_report.view',

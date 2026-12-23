@@ -3916,6 +3916,57 @@ function balanceWatchActingAs(codes: readonly string[]): () => RunState {
 export const balanceWatchThresholdSeedId = (position: number) =>
   `0b5e0000-0000-4000-8000-${String(position).padStart(12, '0')}`;
 
+/**
+ * Completion slice 7: a member who also reads and prepares, or approves, account mapping sets. The
+ * codes sit on the baseline role, so the pinned `ACCOUNTING_SETS` stay as they are; `gl_account.view`
+ * is already in the accountant's and the approver's own sets.
+ */
+function mappingActingAs(member: AccountingMemberKey, codes: readonly string[]): () => RunState {
+  return () => withBaselineGrants(accountingActingAs(member)(), ['account_mapping.view', ...codes]);
+}
+
+/** A member who holds `code` at Westlands alone: the platform refuses a read it checks tenant-wide,
+ * whichever branch is selected. */
+function branchReaderOf(code: string): () => RunState {
+  return () => {
+    const state = withBaselineGrants(accountingActingAs('noAccounting')(), ['auth.select_branch']);
+    const roleId = '0c1b0000-0000-4000-8000-000000000001';
+    return {
+      ...state,
+      branchAssignments: [
+        ...state.branchAssignments,
+        assignment(
+          '0c1b0000-0000-4000-8000-000000000003',
+          IDS.greenfield,
+          state.actorUserId,
+          IDS.westlands,
+          'HOME',
+        ),
+      ],
+      roles: [
+        ...state.roles,
+        {
+          ...role(roleId, IDS.greenfield, 'WESTLANDS_READER', 'Westlands reader', [code]),
+          systemRole: false,
+        },
+      ],
+      roleAssignments: [
+        ...state.roleAssignments,
+        {
+          ...tenantRoleAssignment(
+            '0c1b0000-0000-4000-8000-000000000002',
+            IDS.greenfield,
+            state.actorUserId,
+            roleId,
+          ),
+          scopeType: 'BRANCH',
+          branchId: IDS.westlands,
+        },
+      ],
+    };
+  };
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4599,6 +4650,16 @@ const BUILDERS = {
   ),
   'rate-check-outside': rateCheckedAccountant('135.0000000000', ['exchange_rate.view']),
   'rate-check-missing': rateCheckedAccountant(null, []),
+  // Completion slice 7: account mapping sets.
+  'accounting-mapping-as-accountant': mappingActingAs('accountant', ['account_mapping.propose']),
+  'accounting-mapping-as-approver': mappingActingAs('approver', ['account_mapping.approve']),
+  'accounting-mapping-as-all-roles': mappingActingAs('allRoles', [
+    'account_mapping.propose',
+    'account_mapping.approve',
+  ]),
+  // Reads the sets and not the chart: the accounts show as short ids.
+  'accounting-mapping-reader': mappingActingAs('noAccounting', []),
+  'accounting-mapping-branch-reader': branchReaderOf('account_mapping.view'),
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */
