@@ -41,6 +41,7 @@ describe('ACCOUNTING_VIEW_CODES', () => {
   it('lists the nine accounting view codes', () => {
     expect([...ACCOUNTING_VIEW_CODES].sort()).toEqual(
       [
+        'account_mapping.view',
         'accounting_report.view',
         'exchange_rate.view',
         'fiscal_period.view',

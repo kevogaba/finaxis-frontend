@@ -220,6 +220,25 @@ export interface FakeConfigurationChange {
   requestId: string | null;
 }
 
+/** `gl_account_mapping_set` (V69) with its accounts by role. */
+export interface FakeMappingSet {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  status: string;
+  statusReason: string | null;
+  createdBy: string;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  retiredBy: string | null;
+  retiredAt: string | null;
+  rowVersion: number;
+  mappings: Record<string, string>;
+}
+
 /** A chart-of-accounts row (contract §B.3). Enum fields are the wire strings. */
 export interface FakeGlAccount {
   id: string;
@@ -614,6 +633,8 @@ export interface RunState {
   /** The chart of accounts. Absent until its first route call seeds it (routes/gl-accounts.mts), so
    * each run gets its own 60-account chart without touching the scenario builders. */
   glAccounts?: FakeGlAccount[];
+  /** The account mapping sets, seeded on first use (routes/account-mappings.mts). */
+  mappingSets?: FakeMappingSet[];
   /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
   authorityLimits?: FakeAuthorityLimit[];
   /** The exchange-rate tolerances (routes/exchange-rate-tolerances.mts), seeded by its scenarios only:

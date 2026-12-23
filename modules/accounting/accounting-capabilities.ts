@@ -23,6 +23,17 @@ const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
     codes: ['gl_account.create', 'gl_account.update', 'gl_account.submit'],
   },
   { id: 'chart.approve', label: 'Approve chart changes', codes: ['gl_account.approve'] },
+  { id: 'mapping.view', label: 'View account mapping sets', codes: ['account_mapping.view'] },
+  {
+    id: 'mapping.prepare',
+    label: 'Prepare account mapping sets',
+    codes: ['account_mapping.propose'],
+  },
+  {
+    id: 'mapping.approve',
+    label: 'Approve and retire account mapping sets',
+    codes: ['account_mapping.approve'],
+  },
   {
     id: 'fiscal.run',
     label: 'Run the fiscal calendar',

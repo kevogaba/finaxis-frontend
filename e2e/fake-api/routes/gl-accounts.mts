@@ -14,6 +14,7 @@ import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS } from '../scenarios.mts';
 import type { FakeGlAccount, RunState } from '../state.mts';
+import { mappingSetsOf } from './account-mappings.mts';
 
 /**
  * The chart of accounts (`GlAccountController`, contract §B). The list is keyset by account code:
@@ -1085,6 +1086,16 @@ export const glAccountRoutes: readonly Route[] = [
     if (account.designation !== null) throw designatedInUse(account.designation);
     if (chartOf(access.state).some((c) => c.parentAccountId === account.id && isLive(c))) {
       throw problem(409, 'accounting.gl_account_has_children', 'The account has child accounts.');
+    }
+    const mapped = mappingSetsOf(access.state).some(
+      (set) => set.status === 'APPROVED' && Object.values(set.mappings).includes(account.id),
+    );
+    if (mapped) {
+      throw problem(
+        409,
+        'accounting.gl_account_referenced_by_mapping_set',
+        'An approved account mapping set uses this account.',
+      );
     }
     moveTo(account, 'INACTIVE', given);
   }),
