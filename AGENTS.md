@@ -254,6 +254,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   platform answers it whole, as the figures one run would post; no licence for an unbounded list. The runs
   and a run's lines are paginated (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-05-fx-revaluation.md`, Task 2).
+  The reporting line pickers (`/accounting/accounts/[accountId]/reporting-lines`, `readReportingLines`: the
+  pack's lines in pages of 100, at most 1,000, saying so when there are more) and an account's own lines (one
+  page of 50, the platform's maximum) are a twenty-third, named exception: a picker's option set and one account's
+  bounded set, no licence for an unbounded list. The unclassified accounts are paginated (plan
+  `docs/superpowers/plans/2026-12-23-accounting-completion-08-account-classification.md`, Tasks 1 and 3).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

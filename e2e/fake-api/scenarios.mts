@@ -9,6 +9,7 @@ import type {
   FakeBusinessDateEvent,
   FakeAuthorityLimit,
   FakeBalanceWatchThreshold,
+  FakeReportingLine,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeMembership,
@@ -3981,6 +3982,54 @@ function ruleActingAs(member: AccountingMemberKey, codes: readonly string[]): ()
 }
 const RULE_MAKER_CODES = ['posting_rule.create', 'posting_rule.update', 'posting_rule.submit'];
 
+export const reportingLineSeedId = (position: number) =>
+  `0c1a0000-0000-4000-8000-${String(position).padStart(12, '0')}`;
+
+/** Completion slice 8: a pack that requires a cash flow line and has a return form as well. Account
+ * `1000-1.2` (position 4) holds a cash flow line and a return line that is no longer in force. */
+function classificationActingAs(
+  member: AccountingMemberKey,
+  requiredSchemes = ['CASH_FLOW'],
+): () => RunState {
+  return () => {
+    const line = (
+      position: number,
+      scheme: string,
+      lineCode: string,
+      label: string,
+      more: Partial<FakeReportingLine> = {},
+    ): FakeReportingLine => ({
+      id: reportingLineSeedId(position),
+      scheme,
+      statementCode: scheme,
+      section: null,
+      lineCode,
+      label,
+      inForce: true,
+      ...more,
+    });
+    const form = { statementCode: 'MSP2_05' };
+    return {
+      ...accountingActingAs(member)(),
+      classification: {
+        requiredSchemes,
+        lines: [
+          line(1, 'CASH_FLOW', 'CF_CASH', 'Cash and bank balances', { section: 'CASH' }),
+          line(2, 'CASH_FLOW', 'CF_LOANS', 'Change in member loans', { section: 'OPERATING' }),
+          line(3, 'CASH_FLOW', 'CF_ASSETS', 'Purchase of equipment', { section: 'INVESTING' }),
+          line(4, 'EQUITY_COMPONENT', 'EQ_SHARES', 'Member share capital'),
+          line(5, 'RETURN_LINE', 'A_10', 'Cash in hand', form),
+          line(6, 'RETURN_LINE', 'A_20', 'Balances with banks', form),
+          line(7, 'RETURN_LINE', 'A_05', 'Cash (old form)', { ...form, inForce: false }),
+        ],
+        held: {
+          'e4000000-0000-4000-8000-000000000004': [reportingLineSeedId(1), reportingLineSeedId(7)],
+        },
+      },
+    };
+  };
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4638,6 +4687,8 @@ const BUILDERS = {
     'balance_watch_threshold.approve',
   ]),
   'balance-watch-as-reader': balanceWatchActingAs([]),
+  'classification-as-accountant': classificationActingAs('accountant'),
+  'classification-as-approver': classificationActingAs('approver', ['CASH_FLOW', 'RETURN_LINE']),
   'accounting-as-report-exporter': () =>
     withBaselineGrants(accountingActingAs('controller')(), ['accounting_report.export']),
   'exchange-rates-empty': exchangeRatesActingAs(

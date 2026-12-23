@@ -313,7 +313,8 @@ modules/
 │                                # line editor's arithmetic and components), the reference exchange
 │                                # rates and their tolerances (exchange-rates/), the period-end FX
 │                                # revaluation (fx-revaluations/), the balance-watch thresholds
-│                                # (balance-watch/), account mapping sets (mapping-sets/: the 18
+│                                # (balance-watch/), account classification to reporting lines
+│                                # (classification/), account mapping sets (mapping-sets/: the 18
 │                                # account roles, contract, rules, actions) and posting rules
 │                                # (posting-rules/: version windows, leg shape, forms, actions, and the
 │                                # preview's and dry run's simulation)

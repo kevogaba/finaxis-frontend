@@ -23,6 +23,17 @@ import { getAncestry, getGlAccount } from '@/modules/accounting/chart/chart-serv
 import { canReadThresholds, watchText } from '@/modules/accounting/balance-watch/threshold-rules';
 import { readApprovedThresholds } from '@/modules/accounting/balance-watch/threshold-service';
 import {
+  canClassify,
+  classifyBlocked,
+  classifyHref,
+  missingSchemes,
+} from '@/modules/accounting/classification/classification-rules';
+import {
+  readClassifications,
+  readRequirements,
+} from '@/modules/accounting/classification/classification-service';
+import { ClassificationCard } from '@/modules/accounting/classification/components/classification-card';
+import {
   AccountActions,
   type AccountActionView,
 } from '@/modules/accounting/chart/components/account-actions';
@@ -100,7 +111,12 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
     record.usage === 'POSTABLE'
       ? balanceScope(holder, resolved?.profile.selected_branch?.id ?? null)
       : null;
-  const balance = scope === null ? null : await load(getAccountBalance(accountId, scope.branchId));
+  // Header accounts have no reporting lines.
+  const [balance, held, requirements] = await Promise.all([
+    scope === null ? null : load(getAccountBalance(accountId, scope.branchId)),
+    record.usage === 'POSTABLE' ? load(readClassifications(accountId)) : null,
+    record.usage === 'POSTABLE' ? load(readRequirements()) : null,
+  ]);
   // A threshold judges the balance across all branches, so one branch's balance isn't compared.
   const watch =
     record.balanceWatch !== null &&
@@ -157,6 +173,26 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
         }
       />
       <AccountRecord account={record} ancestry={ancestry} />
+      {held !== null && requirements !== null && (
+        <ClassificationCard
+          held={held}
+          missing={
+            requirements.ok
+              ? {
+                  ok: true,
+                  value: held.ok
+                    ? missingSchemes(record, requirements.value.requiredSchemes, held.value)
+                    : [],
+                }
+              : requirements
+          }
+          editHref={
+            canClassify(holder) && classifyBlocked(record) === null
+              ? classifyHref(record.id)
+              : undefined
+          }
+        />
+      )}
       {scope !== null && balance !== null && (
         <AccountBalanceCard
           balance={balance.ok ? balance.value : null}

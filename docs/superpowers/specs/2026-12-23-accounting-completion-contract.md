@@ -1,6 +1,7 @@
 # Accounting completion: API contract (wire)
 
-Captured from `kevogaba/finaxis-platform` source at `16e5e4f`. It adds to and, where they differ,
+Captured from `kevogaba/finaxis-platform` source at `16e5e4f`; `643be2c`, one
+commit later, changes only account classification (section 11). It adds to and, where they differ,
 replaces [`2026-12-16-accounting-api-contract.md`](2026-12-16-accounting-api-contract.md) (captured at
 `2e6453a`), whose notation and conventions apply. Each slice adds its own section before it is built.
 
@@ -651,3 +652,40 @@ functional_amount, branch_id}`. The last amount is set only where a rate was giv
 - Neither checks the period, the business date or a branch, so a posting can still be refused for those.
 - A settling leg shows at the given rate. The posting uses the carried value and adds the realised gain or loss.
 - Both routes are idempotent: a repeated key replays the first answer, so each run sends a new one.
+
+## 11. Account classification
+
+Captured at `643be2c`, which added these routes and one refusal to the chart. A regulatory pack holds the reporting
+lines, by scheme (`CASH_FLOW`, `EQUITY_COMPONENT`, `RETURN_LINE`) and `statement_code`: the scheme's own name, or a
+return's form such as `MSP2_05`. An account takes at most one line on each.
+
+Everything here is checked tenant-wide, with the chart's own codes.
+
+| Method and path (`/api/v1/accounting`)  | Permission          | Success                                                              |
+| --------------------------------------- | ------------------- | -------------------------------------------------------------------- |
+| `GET /classifications/reporting-lines`  | `gl_account.view`   | 200 page of the pack's lines in force; `scheme`, `statement_code`    |
+| `GET /classifications/requirements`     | `gl_account.view`   | 200 `{pack_bound, required_schemes}`                                 |
+| `GET /classifications/incomplete`       | `gl_account.view`   | 200 page of postable active and inactive accounts by code; `scheme`  |
+| `GET /gl-accounts/{id}/classifications` | `gl_account.view`   | 200 page of the account's lines                                      |
+| `PUT /gl-accounts/{id}/classifications` | `gl_account.update` | 200, a plain list. Body `{classifications}`, at most 50, all of them |
+
+### 11.1 Responses
+
+- **Line:** `id`, `scheme`, `statement_code`, `section` (`CASH`, `OPERATING`, `INVESTING` or `FINANCING` on a cash flow
+  line, else null), `line_code`, `labels` (by language).
+- **An account's line:** the same with `reporting_line_id` for `id`, no `section`, and `in_force`. A replaced line is read
+  as its successor of the same code; one with no successor has `in_force: false`.
+- **Incomplete account:** `account_id`, `code`, `name`, `account_class`, `status`, `missing` (schemes). Without `scheme`
+  it lists accounts lacking a required scheme; with one, accounts lacking that scheme, required or not.
+
+### 11.2 Which accounts, and refusals
+
+`CASH_FLOW` takes assets, liabilities and equity, `EQUITY_COMPONENT` equity, and `RETURN_LINE` every class. The author
+classifies a draft; an active or inactive account changes at once, with no second person.
+
+A save is refused with 404 `gl_account_not_found`; 409 `gl_account_not_amendable` (submitted or cancelled) or
+`classification_pack_missing`; 403 `gl_account_not_the_maker`; 422 `classification_invalid` (a form twice, or too many),
+`classification_line_invalid`, `classification_not_applicable` (a header account, or a class the scheme doesn't take) or
+`gl_account_unclassified` (a required scheme is missing on an active or inactive account).
+
+Submitting or approving an account now also answers 422 `gl_account_unclassified`, without naming the scheme.

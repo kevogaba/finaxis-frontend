@@ -557,6 +557,24 @@ export interface FakeExchangeRate {
   rowVersion: number;
 }
 
+/** A line of the tenant's pack (routes/classifications.mts). `inForce: false`: a replaced pack's line. */
+export interface FakeReportingLine {
+  id: string;
+  scheme: string;
+  statementCode: string;
+  section: string | null;
+  lineCode: string;
+  label: string;
+  inForce: boolean;
+}
+
+export interface FakeClassificationState {
+  lines: FakeReportingLine[];
+  requiredSchemes: string[];
+  /** Line ids by account id. */
+  held: Record<string, string[]>;
+}
+
 /** A balance-watch threshold (routes/balance-watch-thresholds.mts); the amount has six decimals. */
 export interface FakeBalanceWatchThreshold {
   id: string;
@@ -689,6 +707,8 @@ export interface RunState {
   balanceWatchThresholds?: FakeBalanceWatchThreshold[];
   /** The account the balance-watch scenarios seed as watched for suspense, by code. */
   watchedAccountCode?: string;
+  /** The pack's reporting lines and what is classified to them; absent: a pack without lines. */
+  classification?: FakeClassificationState;
   /** The FX revaluation runs, oldest first; none is seeded. */
   revaluationRuns?: FakeRevaluationRun[];
   /** Seeds an account that holds FX_REVALUATION (routes/gl-accounts.mts). */

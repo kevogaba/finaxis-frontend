@@ -318,7 +318,7 @@ const accountWire = (account: FakeGlAccount) => ({
   row_version: account.rowVersion,
 });
 
-function chartAccess(context: RouteContext): AccessContext {
+export function chartAccess(context: RouteContext): AccessContext {
   const access = requireContext(context);
   requireTenantContext(access);
   return access;
@@ -388,7 +388,7 @@ function currencyOf(value: unknown): string {
 
 /** The chart's problem codes that a sentence names (contract §B.4), each with its status. */
 const notFound = () => problem(404, 'accounting.gl_account_not_found', 'GL account not found.');
-const notAmendable = () =>
+export const notAmendable = () =>
   problem(
     409,
     'accounting.gl_account_not_amendable',
@@ -396,7 +396,7 @@ const notAmendable = () =>
   );
 const transitionNotAllowed = () =>
   problem(409, 'accounting.gl_account_transition_not_allowed', 'The transition is not allowed.');
-const notTheMaker = () =>
+export const notTheMaker = () =>
   problem(403, 'accounting.gl_account_not_the_maker', 'Only the author can change this account.');
 const duplicateCode = () =>
   problem(409, 'accounting.gl_account_duplicate_code', 'An account with this code already exists.');
@@ -916,7 +916,7 @@ function ancestry(state: RunState, account: FakeGlAccount): FakeGlAccount[] {
   return ancestorsOf(chartOf(state), account);
 }
 
-function accountOr404(state: RunState, id: string): FakeGlAccount {
+export function accountOr404(state: RunState, id: string): FakeGlAccount {
   const account = chartOf(state).find((candidate) => candidate.id === id);
   if (!account) throw notFound();
   return account;
@@ -941,6 +941,40 @@ function requiredReason(reason: string | null, code: string): string {
     throw problem(422, code, 'A reason is required for this change.');
   }
   return reason;
+}
+
+/** The schemes a class takes (`ClassificationScheme.appliesTo`). */
+export function schemeAppliesTo(scheme: string, accountClass: string): boolean {
+  if (scheme === 'EQUITY_COMPONENT') return accountClass === 'EQUITY';
+  if (scheme === 'CASH_FLOW') return ['ASSET', 'LIABILITY', 'EQUITY'].includes(accountClass);
+  return true;
+}
+
+/** The required schemes a postable account has no line in force for, given the lines it holds. */
+export function unclassifiedSchemes(
+  state: RunState,
+  account: FakeGlAccount,
+  lineIds: readonly string[],
+  schemes = state.classification?.requiredSchemes ?? [],
+): string[] {
+  if (account.usage !== 'POSTABLE') return [];
+  const held = (state.classification?.lines ?? []).filter(
+    (line) => line.inForce && lineIds.includes(line.id),
+  );
+  return schemes.filter(
+    (scheme) =>
+      schemeAppliesTo(scheme, account.accountClass) && !held.some((line) => line.scheme === scheme),
+  );
+}
+
+export function requireClassified(
+  state: RunState,
+  account: FakeGlAccount,
+  lineIds = state.classification?.held[account.id] ?? [],
+): void {
+  if (unclassifiedSchemes(state, account, lineIds).length > 0) {
+    throw problem(422, 'accounting.gl_account_unclassified', 'The account is not classified.');
+  }
 }
 
 function requireStatus(account: FakeGlAccount, allowed: string): void {
@@ -1045,6 +1079,7 @@ export const glAccountRoutes: readonly Route[] = [
     requireStatus(account, 'DRAFT');
     reasonLengthCheck(reason, 'accounting.reason_too_long');
     if (account.createdBy !== access.claims.userId) throw notTheMaker();
+    requireClassified(access.state, account);
     moveTo(account, 'PENDING_APPROVAL', reason);
     account.submittedBy = access.claims.userId;
   }),
@@ -1061,6 +1096,7 @@ export const glAccountRoutes: readonly Route[] = [
     ) {
       throw problem(403, 'accounting.gl_account_self_approval', 'You cannot approve this account.');
     }
+    requireClassified(access.state, account);
     moveTo(account, 'ACTIVE', reason);
     account.approvedBy = actor;
   }),

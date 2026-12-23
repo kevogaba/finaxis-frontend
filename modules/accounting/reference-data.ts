@@ -76,6 +76,21 @@ export const BALANCE_WATCH_KINDS: ReferenceTable = [
   { value: 'CLEARING', label: 'Clearing' },
 ];
 
+/** `ClassificationScheme`, `ReportingLineModel.kt`: how statements and returns group accounts. */
+export const CLASSIFICATION_SCHEMES: ReferenceTable = [
+  { value: 'CASH_FLOW', label: 'Cash flow statement' },
+  { value: 'EQUITY_COMPONENT', label: 'Statement of changes in equity' },
+  { value: 'RETURN_LINE', label: 'Regulatory return' },
+];
+
+/** `CashFlowSection`, the part of the cash flow statement a line belongs to. */
+export const CASH_FLOW_SECTIONS: ReferenceTable = [
+  { value: 'CASH', label: 'Cash and cash equivalents' },
+  { value: 'OPERATING', label: 'Operating activities' },
+  { value: 'INVESTING', label: 'Investing activities' },
+  { value: 'FINANCING', label: 'Financing activities' },
+];
+
 /** `ControlSubledgerKind`, `SubledgerProofProvider.kt`. */
 export const CONTROL_SUBLEDGER_KINDS: ReferenceTable = [
   { value: 'SAVINGS_DEPOSITS', label: 'Savings deposits' },

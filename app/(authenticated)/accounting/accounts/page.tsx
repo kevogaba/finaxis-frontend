@@ -28,6 +28,10 @@ import {
   canReadThresholds,
   THRESHOLDS_PATH,
 } from '@/modules/accounting/balance-watch/threshold-rules';
+import {
+  canReadClassifications,
+  UNCLASSIFIED_PATH,
+} from '@/modules/accounting/classification/classification-rules';
 import { canCreateAccount } from '@/modules/accounting/chart/chart-rules';
 import { ChartTable } from '@/modules/accounting/chart/components/chart-table';
 import {
@@ -87,6 +91,11 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
       description="Every general ledger account, in code order, with its class, usage and status."
       actions={
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+          {canReadClassifications(holder) && (
+            <Button component={NextLink} href={UNCLASSIFIED_PATH} variant="outlined">
+              Unclassified accounts
+            </Button>
+          )}
           {canReadThresholds(holder) && (
             <Button component={NextLink} href={THRESHOLDS_PATH} variant="outlined">
               Balance watch
