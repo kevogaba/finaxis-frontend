@@ -48,6 +48,20 @@ describe('administrationNavigationItems', () => {
     expect(atAllBranches(['user.view', 'role.view', 'audit.view'])).toEqual(['Overview']);
   });
 
+  // GET /tenant/regulatory-profile checks regulatory_policy.view tenant-wide (ADR 0060 W2).
+  it('lists the Regulatory profile right after Settings, for a tenant-wide holder only', () => {
+    const all = administrationNavigationItems.map((item) => item.label);
+    expect(all[all.indexOf('Settings') + 1]).toBe('Regulatory profile');
+    const profile = administrationNavigationItems.find(
+      (item) => item.label === 'Regulatory profile',
+    );
+    expect(profile?.href).toBe('/admin/regulatory-profile');
+    expect(profile?.requiresAny).toEqual(['regulatory_policy.view']);
+    expect(profile?.tenantWide).toBe(true);
+    expect(labels(['regulatory_policy.view'])).toEqual(['Overview', 'Regulatory profile']);
+    expect(labels(['regulatory_policy.view'], [])).toEqual(['Overview']);
+  });
+
   it('shows the Approval queue to a holder of either decision, and only then', () => {
     expect(labels(['user.approve'])).toEqual(['Overview', 'Approval queue']);
     expect(labels(['branch.approve', 'branch.view'])).toEqual([

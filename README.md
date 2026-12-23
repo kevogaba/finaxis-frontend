@@ -630,6 +630,18 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   Base currency (the institution's own currency) is read-only, and audit retention (the
   platform's) is edited on the institution record's Settings tab in the platform workspace
   (`docs/backend-gaps.md` BG-04, BG-12).
+- Regulatory profile (`/admin/regulatory-profile`, `modules/administration/regulatory-profile/`)
+  reads `GET /api/v1/tenant/regulatory-profile` (ADR 0060 W2, W3, W7), which names no tenant and
+  needs `regulatory_policy.view` tenant-wide, and renders the pack in force on the business date
+  (name, code, regulator, licence class, market, version and its window), the supported languages
+  with the default marked, and the version's stored parameters with their citations. It is
+  read only: a platform administrator sets the pack. A tenant with no binding in force, or a pack
+  with no version in force on the date, gets an empty state; a refused read gets the forbidden
+  state; any other failure the usual error state. The parameter table is one version's bounded key
+  set, a named exception to the paging rule (`AGENTS.md`). Known limits:
+  - Only the English interface exists, so the languages card says so and there is no switcher.
+  - Values are formatted by type (Yes or No, a percentage, a MONEY amount with its currency's minor
+    units); a value of a type the page does not know shows as its stored JSON or text.
 - Users & access (`/admin/users`, `modules/administration/users/`) lists the tenant's users
   from `GET /tenant/users` (search, user status and membership status filters; newest first,
   no sort) and opens a record with the membership lifecycle (approve, reject and revoke,

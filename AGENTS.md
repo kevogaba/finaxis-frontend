@@ -186,6 +186,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   read is the one read done through a Server Action (`listPacksForCountry` in
   `modules/platform-administration/regulatory/pack-actions.ts`), which answers a failure rather than
   redirecting, so a failed or forbidden read never blocks saving a draft.
+  The regulatory profile's parameter table (`modules/administration/regulatory-profile`, the page
+  `app/(authenticated)/admin/regulatory-profile`, `getRegulatoryProfile`) is a fifteenth, named
+  exception: a read-only view of one pack version's stored parameters, which the platform bounds
+  at the version's own key set (at most 100, `GET /api/v1/tenant/regulatory-profile`), not a
+  data-listing directory: no licence for an unbounded list (plan
+  `docs/superpowers/plans/2026-12-22-regulatory-02-profile.md`, Task 1).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
