@@ -368,6 +368,8 @@ test.describe('audit trail', () => {
             .click();
           const drawer = page.getByRole('dialog', { name: /invited user/i });
           await expect(drawer).toBeInViewport();
+          // Opening the drawer navigates, and the title streams in after the dialog shows.
+          await expect(page).toHaveTitle(/.+/);
 
           const drawerResults = await new AxeBuilder({ page }).analyze();
           expect(

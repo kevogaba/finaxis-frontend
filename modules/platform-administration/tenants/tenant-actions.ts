@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { BackendApiError } from '@/auth/backend-api';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { explain } from '@/lib/api/explain-action-result';
+import { REGULATORY_REFUSALS } from '@/lib/api/problem';
 import { apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { isoToBusinessDate } from '@/lib/business-date';
 import { APPROVAL_REMARK_TOO_LONG } from '@/modules/administration/approvals/approval-copy';
@@ -59,13 +60,36 @@ function explainDraft(result: ActionResult, withSettings: boolean): ActionResult
     "The platform can't settle in this currency. Choose another base currency.",
     { baseCurrencyCode: "The platform can't settle in this currency." },
   );
-  return explain(
+  const generic = explain(
     currency,
     'invalid_operation',
     withSettings
       ? 'The platform refused a value. Check the timezone and the initial settings.'
       : 'The platform refused a value. Check the timezone and the other details.',
   );
+  return explainRegulatory(generic);
+}
+
+/** A regulatory refusal's text is the one `describeProblem` shows, and it sits on the field the
+ * refusal names (spec, refusals). The refusals with no field keep their form-level text. */
+function explainRegulatory(result: ActionResult): ActionResult {
+  const onField = (
+    current: ActionResult,
+    code: keyof typeof REGULATORY_REFUSALS,
+    field: 'countryCode' | 'regulatoryPackCode',
+  ) => {
+    const { message } = REGULATORY_REFUSALS[code];
+    return explain(current, code, message, { [field]: message });
+  };
+  const market = onField(result, 'regulatory.market_not_deployed', 'countryCode');
+  return (
+    [
+      'regulatory.binding_pack_not_found',
+      'regulatory.binding_pack_retired',
+      'regulatory.binding_market_mismatch',
+      'regulatory.binding_pack_change_not_requester',
+    ] as const
+  ).reduce((current, code) => onField(current, code, 'regulatoryPackCode'), market);
 }
 
 const isDuplicateCodeFailure = (error: unknown) =>

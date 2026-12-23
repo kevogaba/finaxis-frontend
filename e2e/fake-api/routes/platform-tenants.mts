@@ -24,6 +24,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeOrganisation, FakeTenantAdmin } from '../state.mts';
+import { REGULATORY_PACKS } from './regulatory-packs.mts';
 
 const SORTS: Record<string, (tenant: FakeOrganisation) => string> = {
   tenantCode: (tenant) => tenant.code,
@@ -44,6 +45,7 @@ const DRAFT_KEYS = [
   'admin',
   'initial_settings',
   'business_date',
+  'regulatory_pack_code',
 ];
 /** Contract §D: InitialAdmin. */
 const ADMIN_KEYS = ['email', 'username', 'display_name', 'phone_e164', 'send_application_invite'];
@@ -68,6 +70,37 @@ const invalidOperation = () => problem(422, 'invalid_operation', 'The operation 
 // BG-07 (TenantCodeUniqueness): a tenant code another organisation holds is the generic 409.
 const codeTaken = () => problem(409, 'conflict', 'A tenant with that tenant code already exists.');
 const tenantNotFound = () => problem(404, 'resource_not_found', 'Tenant not found.');
+// The platform's binding refusals (RegulatoryBindingErrors): fixed text, never the pack's code.
+const packNotFound = () =>
+  problem(
+    422,
+    'regulatory.binding_pack_not_found',
+    'The regulatory pack named for the binding was not found.',
+  );
+const packRetired = () =>
+  problem(
+    422,
+    'regulatory.binding_pack_retired',
+    'The regulatory pack named for the binding is retired.',
+  );
+const packMarketMismatch = () =>
+  problem(
+    422,
+    'regulatory.binding_market_mismatch',
+    'The regulatory pack named for the binding is for another market.',
+  );
+const packChangeNotRequester = () =>
+  problem(
+    403,
+    'regulatory.binding_pack_change_not_requester',
+    'Only the person who requested the pending binding may change its pack.',
+  );
+const bindingRequired = () =>
+  problem(
+    409,
+    'regulatory.binding_required',
+    'The tenant has no regulatory binding awaiting approval.',
+  );
 
 /** Mirrors FoundationQueryService's `requireValidSort` (BG-26): an off-list sort is a 400. */
 function sortTenants(tenants: FakeOrganisation[], query: URLSearchParams): FakeOrganisation[] {
@@ -132,6 +165,7 @@ function detail(access: AccessContext, tenant: FakeOrganisation) {
     status_reason: tenant.statusReason ?? null,
     bootstrap_status: tenant.bootstrapStatus,
     bootstrap_failure_code: tenant.bootstrapFailureCode,
+    regulatory_pack_code: tenant.regulatoryPackCode ?? null,
     updated_at: tenant.updatedAt,
     admin: admin
       ? {
@@ -210,6 +244,8 @@ interface DraftFields {
   registrationNumber: string | null | undefined;
   /** `undefined`: not sent (or `null`), which on amend keeps the draft's administrator. */
   admin: FakeTenantAdmin | undefined;
+  /** `null` or absent: no pack named (on amend, the draft's own pack stays, BG-14 style). */
+  regulatoryPackCode: string | null | undefined;
 }
 
 /** A sent key's value: `undefined` when the key is absent (amend's "unchanged", BG-14). */
@@ -237,6 +273,7 @@ function draftFields(body: Record<string, unknown>, options: { amend: boolean })
   const countryCode = stringField(body, 'country_code', { required: true }) ?? '';
   const baseCurrencyCode = stringField(body, 'base_currency_code', { required: true }) ?? '';
   const timezone = stringField(body, 'timezone', { required: true }) ?? '';
+  const regulatoryPackCode = optionalString(body, 'regulatory_pack_code');
   const email = stringField(admin, 'email', { required: adminSent }) ?? '';
   const username = stringField(admin, 'username', { required: adminSent }) ?? '';
   const adminName = stringField(admin, 'display_name', { required: adminSent }) ?? '';
@@ -330,6 +367,7 @@ function draftFields(body: Record<string, unknown>, options: { amend: boolean })
     timezone,
     legalName,
     registrationNumber: registration,
+    regulatoryPackCode,
     admin: adminSent
       ? {
           email,
@@ -351,11 +389,34 @@ function localeRules(draft: DraftFields): void {
   if (!isIanaZone(draft.timezone)) throw invalidOperation();
 }
 
+/** The deployment serves the markets its packs are seeded for (V64: Kenya and Tanzania). An
+ * institution in any other country is refused before its pack is looked at (ADR 0060 D8). */
+function requireDeployedMarket(countryCode: string): void {
+  if (!REGULATORY_PACKS.some((pack) => pack.marketCode === countryCode)) {
+    throw problem(
+      422,
+      'regulatory.market_not_deployed',
+      "The tenant's country is not served by this deployment.",
+    );
+  }
+}
+
+/** The binding's check of a named pack (ADR 0060 Q5): it must exist, be ACTIVE and belong to the
+ * institution's country. The platform's order: not found, retired, another market. */
+function packRules(packCode: string, countryCode: string): void {
+  const pack = REGULATORY_PACKS.find((candidate) => candidate.packCode === packCode);
+  if (!pack) throw packNotFound();
+  if (pack.status === 'RETIRED') throw packRetired();
+  if (pack.marketCode !== countryCode) throw packMarketMismatch();
+}
+
 /** createDraft's checks: then each initial setting against the catalogue (retention outside
- * 2555–36500 days, or a `base_currency` other than `base_currency_code`, is a 422). */
+ * 2555–36500 days, or a `base_currency` other than `base_currency_code`, is a 422), then the pack. */
 function createDraftRules(draft: DraftFields, body: Record<string, unknown>): void {
   localeRules(draft);
   checkInitialSettings(body.initial_settings, draft.baseCurrencyCode);
+  requireDeployedMarket(draft.countryCode);
+  if (draft.regulatoryPackCode) packRules(draft.regulatoryPackCode, draft.countryCode);
 }
 
 /** validateAmend, after the state check: then a non-empty `initial_settings`, which an amend can't
@@ -386,6 +447,9 @@ interface TransitionOptions {
   /** `false` for the one route that is no lifecycle transition (bootstrap retry), so it leaves
    * `status_reason` alone. Every transition overwrites it (BG-01). */
   transition?: boolean;
+  /** Submit and approve need a pack on the institution (`regulatory.binding_required`, a 409),
+   * checked after the state, as the platform does. */
+  requiresPack?: boolean;
 }
 
 /** `adminBootstrapStore.reject`, which reject and return both run: the bootstrap record becomes a
@@ -441,6 +505,7 @@ function transition(
         if (!allowed(tenant)) {
           throw problem(409, 'conflict', `This transition isn't allowed from ${tenant.status}.`);
         }
+        if (options.requiresPack && !tenant.regulatoryPackCode) throw bindingRequired();
         apply(tenant, access);
         // JooqFoundationLifecyclePersistence.saveOrganisation: every transition writes its own
         // reason (trimmed, `Reason`/`DecisionRemark`) as `status_reason`, or null when it has none
@@ -513,6 +578,8 @@ export const platformTenantRoutes: Route[] = [
         const now = new Date().toISOString();
         const created: FakeOrganisation = {
           id: randomUUID(),
+          regulatoryPackCode: draft.regulatoryPackCode ?? null,
+          ...(draft.regulatoryPackCode && { packRequestedBy: access.claims.userId }),
           code: draft.code,
           displayName: draft.displayName,
           countryCode: draft.countryCode,
@@ -556,6 +623,20 @@ export const platformTenantRoutes: Route[] = [
       ) {
         throw codeTaken();
       }
+      requireDeployedMarket(draft.countryCode);
+      // BG-14 for the pack: a sent code is the new pack, a null or absent one keeps the draft's. A
+      // pack the institution's country does not take is refused, even when it stays the same.
+      const packCode = draft.regulatoryPackCode ?? tenant.regulatoryPackCode ?? null;
+      if (packCode) packRules(packCode, draft.countryCode);
+      if (draft.regulatoryPackCode && draft.regulatoryPackCode !== tenant.regulatoryPackCode) {
+        // Anyone may name the first pack; once one is named, only the person who chose it may
+        // change it (TenantDraftBindingService.proposeForDraft, ADR 0060 Q12).
+        if (tenant.regulatoryPackCode && tenant.packRequestedBy !== access.claims.userId) {
+          throw packChangeNotRequester();
+        }
+        tenant.regulatoryPackCode = draft.regulatoryPackCode;
+        tenant.packRequestedBy = access.claims.userId;
+      }
       // BG-14: the five required fields always; an absent legal name, registration number or
       // admin keeps the draft's, a null legal name or registration number clears it, and a sent
       // admin replaces the administrator whole. `status_reason` stays: an amend is no transition.
@@ -588,7 +669,7 @@ export const platformTenantRoutes: Route[] = [
       tenant.bootstrapStatus = 'PENDING_ACTIVATION';
       tenant.submittedBy = access.claims.userId;
     },
-    { reason: 'none' },
+    { reason: 'none', requiresPack: true },
   ),
   transition(
     'approve',
@@ -601,7 +682,7 @@ export const platformTenantRoutes: Route[] = [
     },
     // A decision remark (platform #179, BG-01), which becomes the tenant's `status_reason` (null
     // when it is blank or absent), as every transition's reason does.
-    { reason: 'optional', status: 202, checker: true },
+    { reason: 'optional', status: 202, checker: true, requiresPack: true },
   ),
   transition(
     'reject',
@@ -610,6 +691,9 @@ export const platformTenantRoutes: Route[] = [
     (tenant) => {
       tenant.status = 'REJECTED';
       resetBootstrap(tenant);
+      // The platform rejects the pending binding with the tenant (TenantRegulatoryBindings.rejectWithDraft).
+      tenant.regulatoryPackCode = null;
+      delete tenant.packRequestedBy;
     },
     { reason: 'required', checker: true },
   ),

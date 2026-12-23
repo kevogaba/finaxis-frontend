@@ -178,6 +178,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   the root at depth at most 6, with no row cap beyond the tenant's chart), so they are reports, not
   data-listing directories — no licence for an unbounded list. The account ledger is paged (plan
   `docs/superpowers/plans/2026-12-16-accounting-06-reports.md`, R18).
+  The institution wizard's Regulatory pack picker and the institution record's Regulatory pack line
+  (`modules/platform-administration/regulatory/pack-service.ts`'s `listCountryPacks`: one country's
+  packs, one page of 100, read with or without the ACTIVE filter) are a fourteenth, named exception: a
+  picker's option set and one record's pack name, not a data-listing directory — no licence for an
+  unbounded list (plan `docs/superpowers/plans/2026-12-22-regulatory-01-onboarding.md`). The wizard's
+  read is the one read done through a Server Action (`listPacksForCountry` in
+  `modules/platform-administration/regulatory/pack-actions.ts`), which answers a failure rather than
+  redirecting, so a failed or forbidden read never blocks saving a draft.
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

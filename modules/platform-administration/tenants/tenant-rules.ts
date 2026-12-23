@@ -55,23 +55,32 @@ export function availableTenantActions(
 export const TENANT_MAKER_BLOCKED =
   'You requested or submitted this institution, so another platform administrator must decide it.';
 
+/** A draft with no regulatory pack cannot be submitted (the platform's `binding_required`). */
+export const TENANT_PACK_REQUIRED = 'Add a regulatory pack before submitting.';
+
 /** BG-08 (TenantCheckerRule): its requester and its submitter never approve, return or reject it,
  * and no tenant switch relaxes the platform's own checker. An amender may still return it (the
  * platform refuses them only an approval or a rejection, by name). `callerId` null (no profile):
- * nothing blocks. */
+ * nothing blocks the makers. A draft with no regulatory pack blocks Submit with its reason. */
 export function blockedTenantActions(
   actions: readonly TenantLifecycleAction[],
-  tenant: Pick<TenantDetail, 'requestedBy' | 'submittedBy'>,
+  tenant: Pick<TenantDetail, 'requestedBy' | 'submittedBy' | 'status' | 'regulatoryPackCode'>,
   callerId: string | null,
 ): Partial<Record<TenantLifecycleAction, string>> {
+  const blocked: Partial<Record<TenantLifecycleAction, string>> = {};
+  if (actions.includes('submit') && tenant.status === 'DRAFT' && !tenant.regulatoryPackCode) {
+    blocked.submit = TENANT_PACK_REQUIRED;
+  }
   const maker =
     callerId !== null && isMaker([tenant.requestedBy?.id, tenant.submittedBy?.id], callerId);
-  if (!maker) return {};
-  return Object.fromEntries(
-    actions
-      .filter((action) => action === 'approve' || action === 'return' || action === 'reject')
-      .map((action) => [action, TENANT_MAKER_BLOCKED]),
-  );
+  if (maker) {
+    for (const action of actions) {
+      if (action === 'approve' || action === 'return' || action === 'reject') {
+        blocked[action] = TENANT_MAKER_BLOCKED;
+      }
+    }
+  }
+  return blocked;
 }
 
 /** Contract §E.2: a retry needs a FAILED bootstrap (else 409), and it reads the tenant back. */
@@ -283,6 +292,11 @@ const draftFieldsSchema = z.object({
   countryCode: z.string().regex(/^[A-Z]{2}$/, 'Choose a country.'),
   baseCurrencyCode: z.string().regex(/^[A-Z]{3}$/, 'Choose a currency.'),
   timezone: z.string().refine(isTimeZone, 'Choose a timezone.'),
+  // The regulatory pack's code (`''` = none), as the platform's wire form: upper-case, digits, hyphens.
+  regulatoryPackCode: z
+    .string()
+    .trim()
+    .regex(/^$|^[A-Z0-9-]{1,64}$/, 'Choose a regulatory pack.'),
   businessDate,
   adminEmail: z.email('Enter a valid email address.'),
   adminUsername: z
@@ -353,6 +367,7 @@ export const tenantAmendSchema = draftFieldsSchema
     legalName: true,
     registrationNumber: true,
     businessDate: true,
+    regulatoryPackCode: true,
     adminEmail: true,
     adminUsername: true,
     adminDisplayName: true,
@@ -377,6 +392,7 @@ export const EMPTY_TENANT_DRAFT: TenantDraftValues = {
   countryCode: '',
   baseCurrencyCode: '',
   timezone: '',
+  regulatoryPackCode: '',
   businessDate: '',
   adminEmail: '',
   adminUsername: '',
@@ -401,6 +417,7 @@ export function tenantAmendDefaults(
     | 'countryCode'
     | 'baseCurrencyCode'
     | 'timezone'
+    | 'regulatoryPackCode'
     | 'admin'
   >,
 ): TenantDraftValues {
@@ -414,6 +431,7 @@ export function tenantAmendDefaults(
     countryCode: tenant.countryCode,
     baseCurrencyCode: tenant.baseCurrencyCode,
     timezone: tenant.timezone,
+    regulatoryPackCode: tenant.regulatoryPackCode ?? '',
     ...(admin && {
       adminEmail: admin.email,
       adminUsername: admin.username,
@@ -445,6 +463,10 @@ export function changedTenantFields(
   const changed = (name: keyof TenantDraftValues) => values[name] !== stored[name].trim();
   if (changed('legalName')) changes.legalName = values.legalName;
   if (changed('registrationNumber')) changes.registrationNumber = values.registrationNumber;
+  // A pack is sent only when chosen and different: an empty value never clears the stored one.
+  if (values.regulatoryPackCode && changed('regulatoryPackCode')) {
+    changes.regulatoryPackCode = values.regulatoryPackCode;
+  }
   if (ADMIN_FIELDS.some(changed)) {
     for (const name of ADMIN_FIELDS) changes[name] = values[name];
   }
@@ -454,7 +476,7 @@ export function changedTenantFields(
 
 /** CreateTenantDraft, built field by field (spec §6.2: never spread form values). */
 export function tenantDraftBody(values: TenantDraftValues): Record<string, unknown> {
-  return {
+  const body: Record<string, unknown> = {
     tenant_code: values.tenantCode,
     display_name: values.displayName,
     legal_name: values.legalName || null,
@@ -470,6 +492,8 @@ export function tenantDraftBody(values: TenantDraftValues): Record<string, unkno
       send_application_invite: values.adminSendApplicationInvite === 'true',
     },
   };
+  if (values.regulatoryPackCode) body.regulatory_pack_code = values.regulatoryPackCode;
+  return body;
 }
 
 /**
@@ -490,6 +514,7 @@ export function tenantAmendBody(input: TenantAmendValues): Record<string, unknow
   if (input.registrationNumber !== undefined) {
     body.registration_number = input.registrationNumber || null;
   }
+  if (input.regulatoryPackCode) body.regulatory_pack_code = input.regulatoryPackCode;
   // The schema's refinement sends the five together or none, so the email stands for them all.
   if (input.adminEmail !== undefined) {
     body.admin = {

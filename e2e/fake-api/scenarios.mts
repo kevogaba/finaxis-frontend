@@ -933,6 +933,7 @@ export const LONG_RETURN_REASON = (
 /** Real platform codes (PLATFORM_SUPER_ADMIN holds all 80, contract §J), granted only here, so that
  * `platform-operator` stays the read-only gating scenario (e2e/platform-tenants.spec.ts). */
 const PLATFORM_TENANT_CODES = [
+  'regulatory_pack.view',
   'tenant.create',
   'tenant.update_draft',
   'tenant.submit_for_approval',
@@ -964,6 +965,9 @@ function platformTenantsScenario(): RunState {
         status: 'DRAFT',
         bootstrapStatus: 'DRAFT',
         createdBy: IDS.jane,
+        regulatoryPackCode: 'KE-SASRA-NWDT',
+        // Another maker chose Umoja's pack, so Jane (who created the draft) may not change it.
+        packRequestedBy: ids.otherOperator,
         legalName: 'Umoja Teachers Co-operative Society Ltd',
         statusReason: LONG_RETURN_REASON,
         admin: {
@@ -978,9 +982,12 @@ function platformTenantsScenario(): RunState {
         ...on('2026-09-04T08:00:00Z'),
         status: 'PENDING_APPROVAL',
         bootstrapStatus: 'PENDING_ACTIVATION',
-        countryCode: 'UG',
-        baseCurrencyCode: 'UGX',
-        timezone: 'Africa/Kampala',
+        // Tanzania: the deployment serves only the Kenyan and Tanzanian packs (V64).
+        countryCode: 'TZ',
+        baseCurrencyCode: 'TZS',
+        timezone: 'Africa/Dar_es_Salaam',
+        regulatoryPackCode: 'TZ-TCDC-TIER3A',
+        packRequestedBy: ids.otherOperator,
         createdBy: ids.otherOperator,
         submittedBy: ids.otherOperator,
         legalName: 'Harambee Farmers Savings and Credit Co-operative Society Ltd',
@@ -997,6 +1004,8 @@ function platformTenantsScenario(): RunState {
         ...on('2026-09-03T08:00:00Z'),
         status: 'PENDING_APPROVAL',
         bootstrapStatus: 'PENDING_ACTIVATION',
+        regulatoryPackCode: 'KE-SASRA-NWDT',
+        packRequestedBy: ids.otherOperator,
         createdBy: ids.otherOperator,
         submittedBy: IDS.jane,
         admin: {
@@ -2873,6 +2882,11 @@ const BUILDERS = {
     const state = platformTenantsScenario();
     const umoja = state.organisations.find((tenant) => tenant.id === TENANT_SCENARIO_IDS.umoja);
     if (umoja) delete umoja.admin;
+    // A draft from before the pack rule: no pack, so Submit is disabled until one is chosen.
+    if (umoja) {
+      umoja.regulatoryPackCode = null;
+      delete umoja.packRequestedBy;
+    }
     return state;
   },
   // Layer 10 (users). `users-limited` lacks the membership read and audit; `users-read-only` lacks

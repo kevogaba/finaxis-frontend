@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 
@@ -8,16 +8,23 @@ const INSTITUTION = '17000000-0000-4000-8000-0000000000ac';
 
 const ME = '17000000-0000-4000-8000-0000000000ef';
 
-const { getTenant } = vi.hoisted(() => ({ getTenant: vi.fn() }));
+const { getTenant, listCountryPacks, profile } = vi.hoisted(() => ({
+  getTenant: vi.fn(),
+  listCountryPacks: vi.fn(),
+  profile: { permissions: [] as string[] },
+}));
 
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('@/config/env.server', () => ({ serverEnv: { PLATFORM_ORGANISATION_ID: PLATFORM } }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () =>
-    Promise.resolve({ kind: 'resolved', profile: { user_id: ME, permissions: [] } }),
+    Promise.resolve({ kind: 'resolved', profile: { user_id: ME, ...profile } }),
 }));
 vi.mock('@/modules/platform-administration/tenants/tenant-service', () => ({
   getTenant: (...args: unknown[]) => getTenant(...args) as unknown,
+}));
+vi.mock('@/modules/platform-administration/regulatory/pack-service', () => ({
+  listCountryPacks: (...args: unknown[]) => listCountryPacks(...args) as unknown,
 }));
 
 const { default: TenantOverviewPage } = await import('./page');
@@ -31,10 +38,17 @@ interface Overrides {
   statusReason?: string | null;
   legalName?: string | null;
   registrationNumber?: string | null;
+  regulatoryPackCode?: string | null;
 }
 
-async function show(bootstrapStatus: string | null, overrides: Overrides = {}) {
+async function show(
+  bootstrapStatus: string | null,
+  overrides: Overrides = {},
+  permissions: string[] = [],
+) {
+  profile.permissions = permissions;
   getTenant.mockResolvedValue({
+    regulatoryPackCode: null,
     id: INSTITUTION,
     tenantCode: 'acme',
     displayName: 'Acme SACCO',
@@ -58,6 +72,69 @@ async function show(bootstrapStatus: string | null, overrides: Overrides = {}) {
   if (!element) throw new Error('the Overview rendered nothing');
   renderWithProviders(element);
 }
+
+const PACK_VIEW = ['regulatory_pack.view'];
+const PACK = {
+  id: '18000000-0000-4000-8000-000000000001',
+  packCode: 'KE-SASRA-NWDT',
+  marketCode: 'KE',
+  name: 'Kenya SACCO Non-Deposit Taking',
+  status: 'ACTIVE',
+};
+
+const packLine = () =>
+  screen.getByText('Regulatory pack', { selector: 'dt' }).nextElementSibling?.textContent;
+
+describe('TenantOverviewPage: the regulatory pack', () => {
+  beforeEach(() => {
+    listCountryPacks.mockReset();
+    listCountryPacks.mockResolvedValue({ items: [PACK], page: { hasNext: false } });
+  });
+
+  it('names the pack and its code, read by country', async () => {
+    await show('DRAFT', { regulatoryPackCode: 'KE-SASRA-NWDT' }, PACK_VIEW);
+
+    expect(packLine()).toBe('Kenya SACCO Non-Deposit Taking (KE-SASRA-NWDT)');
+    expect(listCountryPacks).toHaveBeenCalledWith('KE');
+  });
+
+  it('keeps a retired pack named: the read has no status filter', async () => {
+    listCountryPacks.mockResolvedValue({
+      items: [{ ...PACK, status: 'RETIRED' }],
+      page: { hasNext: false },
+    });
+    await show('ACTIVE', { regulatoryPackCode: 'KE-SASRA-NWDT' }, PACK_VIEW);
+
+    expect(packLine()).toBe('Kenya SACCO Non-Deposit Taking (KE-SASRA-NWDT)');
+  });
+
+  it('shows the bare code without the view, and does not read the packs', async () => {
+    await show('DRAFT', { regulatoryPackCode: 'KE-SASRA-NWDT' });
+
+    expect(packLine()).toBe('KE-SASRA-NWDT');
+    expect(listCountryPacks).not.toHaveBeenCalled();
+  });
+
+  it('shows the bare code when the read fails', async () => {
+    listCountryPacks.mockRejectedValue(new Error('upstream'));
+    await show('DRAFT', { regulatoryPackCode: 'KE-SASRA-NWDT' }, PACK_VIEW);
+
+    expect(packLine()).toBe('KE-SASRA-NWDT');
+  });
+
+  it('says Not set on a draft with no pack', async () => {
+    await show('DRAFT', {}, PACK_VIEW);
+
+    expect(packLine()).toBe('Not set');
+    expect(listCountryPacks).not.toHaveBeenCalled();
+  });
+
+  it('says No pack in force on an approved institution with no pack', async () => {
+    await show('COMPLETED', { status: 'ACTIVE' }, PACK_VIEW);
+
+    expect(packLine()).toBe('No pack in force');
+  });
+});
 
 describe('TenantOverviewPage', () => {
   it('writes the country as the directory and the hero do', async () => {
