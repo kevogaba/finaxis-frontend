@@ -12,7 +12,7 @@ import {
   ledgerPageSchema,
   trialBalanceSchema,
 } from './report-contract';
-import { isLedgerCursor } from './report-query';
+import { isLedgerCursor, parsePeriodicReportQuery } from './report-query';
 
 export const REPORTS = '/api/v1/accounting/reports';
 export const GL_ACCOUNTS = '/api/v1/accounting/gl-accounts';
@@ -48,6 +48,22 @@ export async function getTrialBalance(
     })}`,
     trialBalanceSchema,
   );
+}
+
+/**
+ * The platform path of the trial balance CSV for our own URL's parameters: a period, or an ISO
+ * window, and a branch. `null` when they aren't usable. The file always includes closing journals.
+ */
+export function trialBalanceExportPath(params: URLSearchParams): string | null {
+  const { scope, branchId } = parsePeriodicReportQuery(params);
+  // A branch we can't read must never widen the file to the whole organisation.
+  if (params.has('branch_id') && branchId === null) return null;
+  if (scope.kind === 'window' && (scope.from === null || scope.to === null)) return null;
+  const span =
+    scope.kind === 'period'
+      ? { fiscalPeriodId: scope.fiscalPeriodId }
+      : { from: scope.from ?? '', to: scope.to ?? '' };
+  return `${REPORTS}/trial-balance/export${toQueryString(scopeQuery(span, branchId))}`;
 }
 
 /**

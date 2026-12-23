@@ -67,6 +67,7 @@ function account(code: string, id: string, overrides: Partial<GlAccount> = {}): 
     controlSubledgerKind: null,
     currencyCode: 'KES',
     designation: null,
+    balanceWatch: null,
     isMonetary: true,
     statusReason: null,
     rowVersion: 1,

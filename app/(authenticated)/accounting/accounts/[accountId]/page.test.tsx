@@ -60,6 +60,7 @@ const ACCOUNT: GlAccount = {
   controlSubledgerKind: null,
   currencyCode: 'KES',
   designation: null,
+  balanceWatch: null,
   isMonetary: true,
   statusReason: 'Sent back for a clearer name.',
   rowVersion: 2,

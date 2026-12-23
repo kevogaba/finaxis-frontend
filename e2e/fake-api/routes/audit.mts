@@ -6,6 +6,7 @@ import {
   requirePlatformContext,
   requireTenantContext,
 } from '../access.mts';
+import { countExport, csvCell } from '../csv.mts';
 import { pageOf, parseInstantParam, problem, sendJson } from '../http.mts';
 import { route } from '../router.mts';
 import type { Route } from '../router.mts';
@@ -26,14 +27,6 @@ const EXPORT_COLUMNS = [
   'request_id',
 ];
 const DAY_MS = 86_400_000;
-const EXPORT_LIMIT_PER_MINUTE = 5;
-
-/** The platform's formula-injection guard: a cell starting `= + - @` TAB or CR gets a `'` first. */
-function csvCell(value: string | null): string {
-  if (value === null) return '';
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
-}
 
 const SEVERITY_ORDER = ['INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const OUTCOMES = ['SUCCESS', 'FAILURE', 'DENIED'];
@@ -163,11 +156,7 @@ export const auditRoutes: Route[] = [
         'Too many events match; narrow the window or add filters.',
       );
     }
-    const recent = (state.auditExportTimes ?? []).filter((time) => now - time < 60_000);
-    if (recent.length >= EXPORT_LIMIT_PER_MINUTE) {
-      throw problem(429, 'rate_limit_exceeded', 'Too many requests.');
-    }
-    state.auditExportTimes = [...recent, now];
+    countExport(state);
     recordAuditEvent(state, access, {
       entityType: 'AUDIT_EVENT',
       entityId: null,

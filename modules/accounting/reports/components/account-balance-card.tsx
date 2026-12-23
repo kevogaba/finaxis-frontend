@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
@@ -19,6 +20,8 @@ interface AccountBalanceCardProps {
   failure: keyof typeof FAILURE_SENTENCES | null;
   /** The scope the balance is read for: "All branches", or the branch's name. */
   branchLabel: string;
+  /** For a watched account read across all branches: how it compares with its threshold. */
+  watch?: { over: boolean; text: string } | null;
   /** The ledger for this account, carrying the branch when the balance is branch-scoped. */
   ledgerHref: string;
 }
@@ -32,6 +35,7 @@ export function AccountBalanceCard({
   balance,
   failure,
   branchLabel,
+  watch = null,
   ledgerHref,
 }: AccountBalanceCardProps) {
   return (
@@ -48,6 +52,11 @@ export function AccountBalanceCard({
             {`As of ${formatBusinessDate(balance.asOfDate, 'long')} (today's business date)`}
           </Typography>
           <DescriptionList columns={1} items={balanceItems(balance, branchLabel)} />
+          {watch !== null && (
+            <Alert severity={watch.over ? 'warning' : 'info'} role="note" sx={{ mx: 4, mb: 3 }}>
+              {watch.text}
+            </Alert>
+          )}
         </>
       )}
       <Box sx={{ px: 4, pb: 3 }}>

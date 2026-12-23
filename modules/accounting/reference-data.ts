@@ -70,6 +70,12 @@ export const DESIGNATION_HELP: Readonly<Record<string, string>> = {
     'Needs a postable asset or liability account in the organisation currency, with manual posting off, and not monetary, contra or control.',
 };
 
+/** `BalanceWatchKind`: what a holding account is for, so its balance is watched against a threshold. */
+export const BALANCE_WATCH_KINDS: ReferenceTable = [
+  { value: 'SUSPENSE', label: 'Suspense' },
+  { value: 'CLEARING', label: 'Clearing' },
+];
+
 /** `ControlSubledgerKind`, `SubledgerProofProvider.kt`. */
 export const CONTROL_SUBLEDGER_KINDS: ReferenceTable = [
   { value: 'SAVINGS_DEPOSITS', label: 'Savings deposits' },

@@ -11,6 +11,7 @@ import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined';
+import { downloadFile } from '@/lib/download-file';
 import { exportFailureMessage, exportWindowError } from '../audit-export';
 
 const WEEK_MS = 7 * 86_400_000;
@@ -31,12 +32,6 @@ function toLocalInput(instant: number): string {
   const date = new Date(instant);
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/** The file name the platform chose (`audit-events-dd-MM-yyyy.csv`), or a fixed one. */
-function downloadName(disposition: string | null): string {
-  const match = disposition ? /filename="([\w.-]+)"/.exec(disposition) : null;
-  return match?.[1] ?? 'audit-events.csv';
 }
 
 /**
@@ -116,32 +111,15 @@ function ExportForm({
     }
     setError(null);
     setPending(true);
-    try {
-      const query = new URLSearchParams({
-        ...filters,
-        occurred_from: startIso,
-        occurred_to: endIso,
-      });
-      const response = await fetch(`${EXPORT_PATH}?${query.toString()}`);
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { code?: string | null } | null;
-        setError(exportFailureMessage(response.status, body?.code ?? null));
-        return;
-      }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = downloadName(response.headers.get('Content-Disposition'));
-      document.body.append(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      onClose();
-    } catch {
-      setError(exportFailureMessage(502, null));
-    } finally {
-      setPending(false);
-    }
+    const query = new URLSearchParams({
+      ...filters,
+      occurred_from: startIso,
+      occurred_to: endIso,
+    });
+    const result = await downloadFile(`${EXPORT_PATH}?${query.toString()}`, 'audit-events.csv');
+    setPending(false);
+    if (result.ok) onClose();
+    else setError(exportFailureMessage(result.status, result.code));
   };
 
   return (

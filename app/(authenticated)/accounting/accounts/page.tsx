@@ -24,6 +24,10 @@ import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { toSearchParams } from '@/lib/api/query-string';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
+import {
+  canReadThresholds,
+  THRESHOLDS_PATH,
+} from '@/modules/accounting/balance-watch/threshold-rules';
 import { canCreateAccount } from '@/modules/accounting/chart/chart-rules';
 import { ChartTable } from '@/modules/accounting/chart/components/chart-table';
 import {
@@ -82,16 +86,23 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
       title="Chart of accounts"
       description="Every general ledger account, in code order, with its class, usage and status."
       actions={
-        mayCreate ? (
-          <Button
-            component={NextLink}
-            href="/accounting/accounts/new"
-            variant="contained"
-            startIcon={<AddOutlined />}
-          >
-            New account
-          </Button>
-        ) : undefined
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+          {canReadThresholds(holder) && (
+            <Button component={NextLink} href={THRESHOLDS_PATH} variant="outlined">
+              Balance watch
+            </Button>
+          )}
+          {mayCreate && (
+            <Button
+              component={NextLink}
+              href="/accounting/accounts/new"
+              variant="contained"
+              startIcon={<AddOutlined />}
+            >
+              New account
+            </Button>
+          )}
+        </Box>
       }
     />
   );

@@ -35,6 +35,7 @@ const DRAFT: GlAccount = {
   controlSubledgerKind: 'TELLER_CASH',
   currencyCode: 'KES',
   designation: null,
+  balanceWatch: null,
   isMonetary: true,
   statusReason: null,
   rowVersion: 3,
@@ -101,7 +102,7 @@ describe('AccountForm', () => {
     expect(box).toHaveAccessibleDescription('A control account needs a sub-ledger kind.');
   });
 
-  it('on an active account leaves only the name, description and monetary flag editable', () => {
+  it('on an active account leaves only the name, description, monetary flag and balance watch editable', () => {
     renderForm({ account: { ...DRAFT, status: 'ACTIVE' }, contextOrganisationId: ORG });
 
     for (const name of [/^Name/, /^Description/]) {
@@ -114,6 +115,9 @@ describe('AccountForm', () => {
     for (const name of [/^Usage/, /Designation/, /Control sub-ledger kind/]) {
       expect(screen.getByRole('combobox', { name })).toHaveAttribute('aria-disabled', 'true');
     }
+    expect(screen.getByRole('combobox', { name: 'Balance watch' })).not.toHaveAttribute(
+      'aria-disabled',
+    );
     for (const name of ['Manual posting allowed', 'Control account', 'Contra account']) {
       expect(screen.getByRole('checkbox', { name })).toBeDisabled();
     }

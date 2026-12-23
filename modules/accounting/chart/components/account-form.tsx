@@ -25,6 +25,7 @@ import {
   ACCOUNT_USAGES,
   CONTROL_SUBLEDGER_KINDS,
   DESIGNATION_HELP,
+  BALANCE_WATCH_KINDS,
   DESIGNATIONS,
   labelFor,
   type ReferenceTable,
@@ -49,6 +50,7 @@ const FIELDS: readonly FormField[] = [
   'controlSubledgerKind',
   'currencyCode',
   'designation',
+  'balanceWatch',
   'isMonetary',
 ];
 
@@ -89,6 +91,7 @@ function defaultsFor(account: GlAccount | undefined, parentAccountId?: string): 
     controlSubledgerKind: account?.controlSubledgerKind ?? '',
     currencyCode: account?.currencyCode ?? '',
     designation: account?.designation ?? '',
+    balanceWatch: account?.balanceWatch ?? '',
     isMonetary: account?.isMonetary ?? true,
   };
 }
@@ -113,6 +116,7 @@ function createFields(values: FormOutput): Record<string, string> {
     controlSubledgerKind: values.controlSubledgerKind ?? '',
     currencyCode: values.currencyCode ?? '',
     designation: values.designation ?? '',
+    balanceWatch: values.balanceWatch ?? '',
   };
 }
 
@@ -209,7 +213,7 @@ export function AccountForm({
   const locked = account?.status === 'ACTIVE';
 
   const referenceSelect = (
-    name: 'accountClass' | 'usage' | 'controlSubledgerKind' | 'designation',
+    name: 'accountClass' | 'usage' | 'controlSubledgerKind' | 'designation' | 'balanceWatch',
     label: string,
     table: ReferenceTable,
     options: { required: boolean; none?: string; helper?: string; locked?: boolean },
@@ -372,6 +376,14 @@ export function AccountForm({
         required: false,
         none: 'None',
         helper: DESIGNATION_HELP[designation] ?? DESIGNATION_HELP[''],
+      })}
+      {referenceSelect('balanceWatch', 'Balance watch', BALANCE_WATCH_KINDS, {
+        required: false,
+        // An active account may still change it.
+        locked: false,
+        none: 'None',
+        helper:
+          'Optional. For an account that should return to zero. Needs a postable asset or liability account that is not a control account.',
       })}
       {referenceSelect('controlSubledgerKind', 'Control sub-ledger kind', CONTROL_SUBLEDGER_KINDS, {
         required: false,

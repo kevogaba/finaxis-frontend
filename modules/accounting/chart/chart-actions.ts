@@ -70,9 +70,13 @@ const SHARED_FAILURES: Failures = {
     'designation',
     'Another account already holds this designation.',
   ),
+  gl_account_balance_watch_invalid: onField(
+    'balanceWatch',
+    'Only a postable asset or liability account that is not a control account can be watched.',
+  ),
   gl_account_designation_invalid: onField(
     'designation',
-    "This account can't hold this designation. Check its class, usage, currency, and the manual posting and monetary settings.",
+    "This account can't hold this designation. Check its class, usage, currency, balance watch, and the manual posting and monetary settings.",
   ),
   control_account_duplicate: onField(
     'controlSubledgerKind',
@@ -253,6 +257,7 @@ function createBody(input: z.output<typeof createInput>): Record<string, unknown
     // Absent: the organisation's functional currency.
     ...(input.currencyCode ? { currency_code: input.currencyCode } : {}),
     designation: blankAsNull(input.designation),
+    balance_watch: blankAsNull(input.balanceWatch),
     // Absent: the platform's default by class.
     ...(input.isMonetary === undefined ? {} : { is_monetary: input.isMonetary }),
   };
@@ -277,8 +282,8 @@ export async function createAccountAction(
 
 const editInput = accountEditSchema.extend({ idempotencyKey, accountId: uuidSchema });
 
-/** The PATCH body: only the fields the form sent. A blank parent, description, control kind or
- * designation is an explicit null (it clears); a blank currency never reaches here (refused). */
+/** The PATCH body: only the fields the form sent. A blank parent, description, control kind,
+ * designation or balance watch is an explicit null (it clears); a blank currency never reaches here (refused). */
 function editBody(input: z.output<typeof editInput>): Record<string, unknown> {
   const body: Record<string, unknown> = {};
   const set = (key: string, value: unknown) => {
@@ -298,6 +303,7 @@ function editBody(input: z.output<typeof editInput>): Record<string, unknown> {
     body.control_subledger_kind = blankAsNull(input.controlSubledgerKind);
   }
   if (input.designation !== undefined) body.designation = blankAsNull(input.designation);
+  if (input.balanceWatch !== undefined) body.balance_watch = blankAsNull(input.balanceWatch);
   return body;
 }
 

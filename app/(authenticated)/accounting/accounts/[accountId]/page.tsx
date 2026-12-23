@@ -20,6 +20,8 @@ import {
   type AccountAction,
 } from '@/modules/accounting/chart/chart-rules';
 import { getAncestry, getGlAccount } from '@/modules/accounting/chart/chart-service';
+import { canReadThresholds, watchText } from '@/modules/accounting/balance-watch/threshold-rules';
+import { readApprovedThresholds } from '@/modules/accounting/balance-watch/threshold-service';
 import {
   AccountActions,
   type AccountActionView,
@@ -99,6 +101,19 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
       ? balanceScope(holder, resolved?.profile.selected_branch?.id ?? null)
       : null;
   const balance = scope === null ? null : await load(getAccountBalance(accountId, scope.branchId));
+  // A threshold judges the balance across all branches, so one branch's balance isn't compared.
+  const watch =
+    record.balanceWatch !== null &&
+    scope?.branchId === null &&
+    balance?.ok === true &&
+    canReadThresholds(holder)
+      ? watchText(
+          balance.value.balanceSigned,
+          record.balanceWatch,
+          await readApprovedThresholds(),
+          balance.value.functionalCurrencyCode,
+        )
+      : null;
   const actions: AccountActionView[] = [
     ...(accountActionPermitted(holder, 'edit')
       ? [{ action: 'edit' as const, ...accountActionState(holder, record, 'edit') }]
@@ -146,6 +161,7 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
         <AccountBalanceCard
           balance={balance.ok ? balance.value : null}
           failure={balance.ok ? null : balanceFailure(balance.problem.code)}
+          watch={watch}
           branchLabel={
             scope.branchId === null
               ? 'All branches'

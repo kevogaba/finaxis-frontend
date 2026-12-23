@@ -34,6 +34,7 @@ const CODE_PATTERN = /^[A-Za-z0-9._-]{1,32}$/;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 const CLASSES: readonly string[] = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'];
 const USAGES: readonly string[] = ['HEADER', 'POSTABLE'];
+const WATCH_KINDS: readonly string[] = ['SUSPENSE', 'CLEARING'];
 const DESIGNATIONS: readonly string[] = [
   'FX_ROUNDING',
   'FX_REVALUATION',
@@ -72,6 +73,7 @@ const CREATE_KEYS = [
   'control_subledger_kind',
   'currency_code',
   'designation',
+  'balance_watch',
   'is_monetary',
 ];
 const UPDATE_KEYS = [
@@ -85,6 +87,7 @@ const UPDATE_KEYS = [
   'control_subledger_kind',
   'currency_code',
   'designation',
+  'balance_watch',
   'is_monetary',
 ];
 
@@ -197,6 +200,7 @@ function seedChart(): FakeGlAccount[] {
       // `1000-3.2` is a USD asset (manual journals, slice 4); every other seeded account is KES.
       currencyCode: row.code === '1000-3.2' ? 'USD' : 'KES',
       designation: row.code === SEED_FX_REALISED ? 'FX_REALISED' : null,
+      balanceWatch: null,
       isMonetary: monetaryByDefault(row.accountClass),
       statusReason: status === 'INACTIVE' ? 'Dormant since the 2025 review' : null,
       rowVersion: approved ? 2 : 1,
@@ -230,6 +234,7 @@ function openingChartAccounts(): FakeGlAccount[] {
     controlSubledgerKind: null,
     currencyCode: 'KES',
     isMonetary: monetaryDefault(values.accountClass, values.designation),
+    balanceWatch: null,
     statusReason: null,
     rowVersion: 2,
     createdBy: SEED_MAKER,
@@ -268,6 +273,8 @@ export function chartOf(state: RunState): FakeGlAccount[] {
     ].sort(byCode);
     const retained = state.glAccounts.find((account) => account.code === YEAR_END_RETAINED);
     if (state.atYearEnd && retained) retained.designation = 'RETAINED_EARNINGS';
+    const watched = state.glAccounts.find((account) => account.code === state.watchedAccountCode);
+    if (watched) watched.balanceWatch = 'SUSPENSE';
     const gainLoss = state.glAccounts.find((account) => account.code === REVALUATION_GAIN_LOSS);
     if (state.revaluesFx && gainLoss) {
       gainLoss.designation = 'FX_REVALUATION';
@@ -304,6 +311,7 @@ const accountWire = (account: FakeGlAccount) => ({
   control_subledger_kind: account.controlSubledgerKind,
   currency_code: account.currencyCode,
   designation: account.designation,
+  balance_watch: account.balanceWatch,
   is_monetary: account.isMonetary,
   status_reason: account.statusReason,
   row_version: account.rowVersion,
@@ -514,6 +522,7 @@ function requireDesignationShape(
   account: Pick<
     FakeGlAccount,
     | 'designation'
+    | 'balanceWatch'
     | 'accountClass'
     | 'usage'
     | 'isControlAccount'
@@ -535,6 +544,7 @@ function requireDesignationShape(
       monetaryByDefault(account.accountClass) &&
       !account.isContraAccount &&
       !account.manualPostingAllowed &&
+      account.balanceWatch === null &&
       !account.isMonetary,
   };
   const fits =
@@ -543,6 +553,24 @@ function requireDesignationShape(
     !account.isControlAccount &&
     account.currencyCode === functional;
   if (!fits) throw designationInvalid();
+}
+
+/** `chk_gl_account_balance_watch_shape`: a postable, non-control asset or liability. */
+function requireBalanceWatchShape(
+  account: Pick<FakeGlAccount, 'balanceWatch' | 'accountClass' | 'usage' | 'isControlAccount'>,
+): void {
+  if (account.balanceWatch === null) return;
+  if (
+    !['ASSET', 'LIABILITY'].includes(account.accountClass) ||
+    account.usage !== 'POSTABLE' ||
+    account.isControlAccount
+  ) {
+    throw problem(
+      422,
+      'accounting.gl_account_balance_watch_invalid',
+      'The account cannot be watched.',
+    );
+  }
 }
 
 /** A currency the chart can hold: a known code, and a P&L account only in the functional one. */
@@ -567,6 +595,7 @@ interface NewAccount {
   controlSubledgerKind: string | null;
   currencyCode: string | null;
   designation: string | null;
+  balanceWatch: string | null;
   isMonetary: boolean | null;
 }
 
@@ -599,6 +628,7 @@ function newAccountOf(body: Record<string, unknown>): NewAccount {
         ? null
         : currencyOf(body.currency_code),
     designation: optionalEnum('designation', DESIGNATIONS),
+    balanceWatch: optionalEnum('balance_watch', WATCH_KINDS),
     isMonetary:
       body.is_monetary === undefined || body.is_monetary === null
         ? null
@@ -632,6 +662,7 @@ function createAccount(state: RunState, access: AccessContext, fields: NewAccoun
     },
     functional,
   );
+  requireBalanceWatchShape(fields);
   requireCurrency(fields.accountClass, currency, functional);
   const parent =
     fields.parentId === null
@@ -657,6 +688,7 @@ function createAccount(state: RunState, access: AccessContext, fields: NewAccoun
     controlSubledgerKind: fields.controlSubledgerKind,
     currencyCode: currency,
     designation: fields.designation,
+    balanceWatch: fields.balanceWatch,
     isMonetary,
     statusReason: null,
     rowVersion: 1,
@@ -675,7 +707,7 @@ function createAccount(state: RunState, access: AccessContext, fields: NewAccoun
   return account;
 }
 
-/** The PATCH body's changes: a key absent or `null` is unchanged, except the five clearable carriers. */
+/** The PATCH body's changes: a key absent or `null` is unchanged, except the clearable carriers. */
 type Changes = Partial<
   Pick<
     FakeGlAccount,
@@ -690,6 +722,7 @@ type Changes = Partial<
     | 'parentAccountId'
     | 'controlSubledgerKind'
     | 'designation'
+    | 'balanceWatch'
   >
 >;
 
@@ -728,6 +761,10 @@ function changesOf(body: Record<string, unknown>): Changes {
   if ('designation' in body) {
     changes.designation = body.designation === null ? null : enumOf(body.designation, DESIGNATIONS);
   }
+  if ('balance_watch' in body) {
+    changes.balanceWatch =
+      body.balance_watch === null ? null : enumOf(body.balance_watch, WATCH_KINDS);
+  }
   return changes;
 }
 
@@ -743,6 +780,7 @@ const CHANGE_FIELDS = [
   'parentAccountId',
   'controlSubledgerKind',
   'designation',
+  'balanceWatch',
 ] as const satisfies readonly (keyof FakeGlAccount)[];
 
 /**
@@ -771,7 +809,7 @@ function amendAccount(
         'The account has a posted position.',
       );
     }
-    if (!only(['name', 'description', 'isMonetary'])) throw notAmendable();
+    if (!only(['name', 'description', 'isMonetary', 'balanceWatch'])) throw notAmendable();
   } else if (account.status === 'INACTIVE') {
     // Only releasing the control classification (contract §B.3).
     if (!only(['isControlAccount', 'controlSubledgerKind']) || next.isControlAccount) {
@@ -796,6 +834,7 @@ function amendAccount(
     throw duplicateCode();
   }
   requireDesignationShape(next, access.organisation.baseCurrencyCode);
+  requireBalanceWatchShape(next);
   if (changed.includes('designation')) requireDesignation(chart, account, next.designation);
   if (changed.includes('isMonetary') && next.isMonetary && !monetaryByDefault(next.accountClass)) {
     throw monetaryInvalid();

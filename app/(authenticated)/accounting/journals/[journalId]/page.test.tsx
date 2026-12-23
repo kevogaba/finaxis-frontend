@@ -94,6 +94,7 @@ const CHART_ROW = {
   controlSubledgerKind: null,
   currencyCode: 'KES',
   designation: null,
+  balanceWatch: null,
   isMonetary: true,
   statusReason: null,
   rowVersion: 1,
