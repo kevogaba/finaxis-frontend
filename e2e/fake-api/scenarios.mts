@@ -986,6 +986,23 @@ function marketHolidaysScenario(holidayCodes: readonly string[]): RunState {
   };
 }
 
+/**
+ * #505: the platform operator on the platform tenants fixtures (Pwani Fishermen, an ACTIVE institution
+ * whose key the run seeds, and Umoja, a draft with none), with the given data-key codes added to the
+ * administrator role.
+ */
+function dataKeysScenario(codes: readonly string[]): RunState {
+  const state = platformTenantsScenario();
+  return {
+    ...state,
+    roles: state.roles.map((candidate) =>
+      candidate.id === IDS.platformAdminRole
+        ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
+        : candidate,
+    ),
+  };
+}
+
 /** The platform operator with the given pack codes added to the administrator role. */
 function regulatoryPacksScenario(codes: readonly string[]): RunState {
   const state = platformOperator();
@@ -4000,6 +4017,17 @@ const BUILDERS = {
   // holds the view; the other holds no pack code, so the gate refuses it.
   'regulatory-packs': () => regulatoryPacksScenario(['regulatory_pack.view']),
   'regulatory-packs-denied': () => regulatoryPacksScenario([]),
+  // #505, ADR 0060 W6: an institution's data keys, with and without the rotate code, and without the view.
+  'data-keys': () => dataKeysScenario(['tenant_data_key.view', 'tenant_data_key.rotate']),
+  'data-keys-read-only': () => dataKeysScenario(['tenant_data_key.view']),
+  'data-keys-denied': () => dataKeysScenario([]),
+  // The rotate code without its view: the route's authority passes, then the view is named.
+  'data-keys-rotate-only': () => dataKeysScenario(['tenant_data_key.rotate']),
+  // An eligible institution with no version at all: the empty copy, and no_active_key on rotate.
+  'data-keys-no-active': () => ({
+    ...dataKeysScenario(['tenant_data_key.view', 'tenant_data_key.rotate']),
+    dataKeys: [],
+  }),
   // The author's run: the operator proposes, amends, submits, withdraws and approves (not their own).
   'regulatory-pack-author': () =>
     regulatoryPacksScenario([

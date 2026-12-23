@@ -7,6 +7,7 @@ import { accountingRoutes } from './routes/accounting.mts';
 import { authorityLimitRoutes } from './routes/authority-limits.mts';
 import { businessCalendarRoutes } from './routes/business-calendar.mts';
 import { marketHolidayRoutes } from './routes/market-holidays.mts';
+import { dataKeyRoutes } from './routes/data-keys.mts';
 import { configurationChangeRoutes } from './routes/configuration-changes.mts';
 import { approvalCountRoutes } from './routes/approval-counts.mts';
 import { authRoutes } from './routes/auth.mts';
@@ -34,6 +35,7 @@ const routes: Route[] = [
   ...authorityLimitRoutes,
   ...businessCalendarRoutes,
   ...marketHolidayRoutes,
+  ...dataKeyRoutes,
   ...configurationChangeRoutes,
   ...regulatoryProfileRoutes,
   ...tenantReadRoutes,
