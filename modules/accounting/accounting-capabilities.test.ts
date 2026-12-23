@@ -94,6 +94,19 @@ describe('exchange rate capabilities', () => {
       ['Approve exchange rates', 'organisation-wide'],
     ]);
   });
+
+  it('lists the two tolerance capabilities apart', () => {
+    const codes = [
+      'exchange_rate.view',
+      'exchange_rate_tolerance.propose',
+      'exchange_rate_tolerance.approve',
+    ];
+    expect(summary({ permissions: codes, tenantPermissions: codes })).toEqual([
+      ['View exchange rates', 'organisation-wide'],
+      ['Propose exchange rate tolerances', 'organisation-wide'],
+      ['Approve and retire exchange rate tolerances', 'organisation-wide'],
+    ]);
+  });
 });
 
 describe('accountingCapabilities scope rules', () => {

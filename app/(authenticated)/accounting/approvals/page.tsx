@@ -29,6 +29,7 @@ import {
 } from '@/modules/accounting/approvals/approvals-rules';
 import { DecidedElsewhereCard } from '@/modules/accounting/approvals/components/decided-elsewhere-card';
 import { pendingRatesSection } from '@/modules/accounting/exchange-rates/components/pending-rates-section';
+import { pendingTolerancesSection } from '@/modules/accounting/exchange-rates/components/pending-tolerances-section';
 import { ManualJournalsTable } from '@/modules/accounting/journals/components/manual-journals-table';
 import {
   DEFAULT_JOURNAL_PAGE_SIZE,
@@ -54,9 +55,9 @@ interface ApprovalsPageProps {
 
 /**
  * The accounting approvals area (`/accounting/approvals`): the opening balances and manual journals
- * waiting for a decision, the journals one cursor page at a time, the newest pending exchange rates,
- * and a pointer to where chart accounts and period closes are
- * decided. The layout has already gated the workspace.
+ * waiting for a decision, the journals one cursor page at a time, the newest pending exchange rates
+ * and tolerances, and a pointer to where chart accounts and period closes are decided. The layout has
+ * already gated the workspace.
  */
 export default async function AccountingApprovalsPage({ searchParams }: ApprovalsPageProps) {
   const requested = parseApprovalsQuery(toSearchParams(await searchParams));
@@ -93,6 +94,9 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
         {access.openingBalances ? await openingBalancesSection() : null}
         {access.journals ? await journalsSection({ requested, timeZone, profile }) : null}
         {access.rates ? await pendingRatesSection({ callerId: profile.user_id, timeZone }) : null}
+        {access.tolerances
+          ? await pendingTolerancesSection({ callerId: profile.user_id, timeZone })
+          : null}
         <DecidedElsewhereCard accounts={access.accounts} periods={access.periods} />
       </Box>
     </>

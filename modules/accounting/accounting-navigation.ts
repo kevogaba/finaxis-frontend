@@ -76,6 +76,7 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
       'fiscal_period.close',
       'opening_balance.approve',
       'exchange_rate.approve',
+      'exchange_rate_tolerance.approve',
     ],
     tenantWide: true,
   },

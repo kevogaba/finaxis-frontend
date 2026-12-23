@@ -40,12 +40,13 @@ import type { FakeExchangeRate } from '../state.mts';
 const TYPES = ['DAILY', 'CLOSING'] as const;
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'] as const;
 const KNOWN_CURRENCIES: readonly string[] = ['KES', 'UGX', 'TZS', 'USD', 'EUR', 'GBP'];
-const CURRENCY = /^[A-Z]{3}$/;
+export const CURRENCY = /^[A-Z]{3}$/;
 const RATE = /^(?=.*[1-9])0*\d{1,10}(\.\d{1,10}0*)?$/;
 const MAX_ITEMS = 100;
 
-const invalidParameter = (name: string) => problem(400, 'invalid_parameter', `Invalid ${name}.`);
-const invalidJson = () => problem(400, 'invalid_json', 'Malformed request body.');
+export const invalidParameter = (name: string) =>
+  problem(400, 'invalid_parameter', `Invalid ${name}.`);
+export const invalidJson = () => problem(400, 'invalid_json', 'Malformed request body.');
 
 /** `dd-MM-yyyy` to ISO, or null when it is no calendar date. */
 function isoOfWire(value: string): string | null {
@@ -57,7 +58,7 @@ function isoOfWire(value: string): string | null {
 }
 const wireOfIso = (iso: string) => iso.split('-').reverse().join('-');
 
-function enumParam<T extends string>(
+export function enumParam<T extends string>(
   query: URLSearchParams,
   name: string,
   values: readonly T[],
@@ -78,7 +79,7 @@ function dateParam(query: URLSearchParams, name: string): string | null {
 }
 
 /** A page or size that is no number is a 400; one out of range is accounting's own 422. */
-function requirePageBounds(query: URLSearchParams): void {
+export function requirePageBounds(query: URLSearchParams): void {
   const whole = (name: string, fallback: number) => {
     const raw = query.get(name);
     if (raw === null) return fallback;
@@ -117,19 +118,21 @@ function rateWire(rate: FakeExchangeRate, functionalCurrency: string) {
   };
 }
 
-function ratesAccess(context: RouteContext): AccessContext {
+export function ratesAccess(context: RouteContext): AccessContext {
   const access = requireContext(context);
   requireTenantContext(access);
   return access;
 }
 
-function authorise(access: AccessContext, code: string): void {
+export function authorise(access: AccessContext, code: string): void {
   requireAuthority(access, [code]);
   requirePermission(access, code);
 }
 
 /** Newest proposal first, then the highest id. */
-const newestFirst = <T extends { proposedAt: string; id: string }>(rows: readonly T[]): T[] =>
+export const newestFirst = <T extends { proposedAt: string; id: string }>(
+  rows: readonly T[],
+): T[] =>
   [...rows].sort(
     (a, b) =>
       instantKey(b.proposedAt).localeCompare(instantKey(a.proposedAt)) || b.id.localeCompare(a.id),

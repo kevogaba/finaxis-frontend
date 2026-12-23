@@ -25,6 +25,10 @@ vi.mock('@/modules/accounting/opening-balances/opening-service', () => ({
 }));
 
 const listExchangeRates = vi.fn();
+const listTolerances = vi.fn();
+vi.mock('@/modules/accounting/exchange-rates/tolerance-service', () => ({
+  listTolerances: (query: unknown) => listTolerances(query) as unknown,
+}));
 vi.mock('@/modules/accounting/exchange-rates/rate-service', () => ({
   listExchangeRates: (query: unknown) => listExchangeRates(query) as unknown,
 }));
@@ -225,6 +229,43 @@ describe('Accounting approvals page', () => {
     expect(
       within(card).getByRole('link', { name: 'Open the fiscal calendar' }),
     ).toBeInTheDocument();
+  });
+
+  it('previews the newest pending tolerances, apart from the rates', async () => {
+    resolved(['exchange_rate_tolerance.approve', 'exchange_rate.view']);
+    listTolerances.mockResolvedValue({
+      items: [
+        {
+          id: ROW_ID,
+          currencyCode: null,
+          bandBps: 50,
+          maxRateAgeDays: 3,
+          status: 'PENDING',
+          proposedBy: 'u-maker',
+          proposedAt: '2026-09-07T06:00:00Z',
+          decidedBy: null,
+          decidedAt: null,
+          decisionReason: null,
+          retiredBy: null,
+          retiredAt: null,
+        },
+      ],
+      page: { number: 0, size: 5, totalItems: 6, totalPages: 2, hasNext: true, hasPrevious: false },
+    });
+    await show();
+    expect(listTolerances).toHaveBeenCalledWith({ status: 'PENDING', page: 0, size: 5 });
+    const section = screen.getByRole('region', {
+      name: 'Exchange rate tolerances waiting for approval',
+    });
+    expect(within(section).getByRole('link', { name: 'Default tolerance' })).toHaveAttribute(
+      'href',
+      `/accounting/exchange-rates/tolerances/${ROW_ID}`,
+    );
+    expect(within(section).getByRole('link', { name: 'View all 6 tolerances' })).toHaveAttribute(
+      'href',
+      '/accounting/exchange-rates/tolerances?status=PENDING',
+    );
+    expect(listExchangeRates).not.toHaveBeenCalled();
   });
 
   it('previews the newest pending rates and links to the rest', async () => {

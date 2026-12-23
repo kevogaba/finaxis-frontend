@@ -26,6 +26,7 @@ describe('accountingApprovalsAccess', () => {
       periods: false,
       openingBalances: false,
       rates: false,
+      tolerances: false,
     });
   });
 
@@ -36,6 +37,7 @@ describe('accountingApprovalsAccess', () => {
       periods: false,
       openingBalances: false,
       rates: false,
+      tolerances: false,
     });
     expect(accountingApprovalsAccess(wide(['gl_account.approve', 'gl_account.view']))).toEqual({
       journals: false,
@@ -43,6 +45,7 @@ describe('accountingApprovalsAccess', () => {
       periods: false,
       openingBalances: false,
       rates: false,
+      tolerances: false,
     });
     expect(accountingApprovalsAccess(wide(['fiscal_period.close', 'fiscal_period.view']))).toEqual({
       journals: false,
@@ -50,6 +53,7 @@ describe('accountingApprovalsAccess', () => {
       periods: true,
       openingBalances: false,
       rates: false,
+      tolerances: false,
     });
   });
 });
@@ -59,6 +63,15 @@ describe('opening balances access', () => {
     const codes = ['opening_balance.approve', 'opening_balance.view', 'journal.view'];
     expect(accountingApprovalsAccess(wide(codes)).openingBalances).toBe(true);
     expect(accountingApprovalsAccess(wide(codes.slice(0, 2))).openingBalances).toBe(false);
+  });
+});
+
+describe('tolerances access', () => {
+  it('follows exchange_rate_tolerance.approve with the rates view', () => {
+    const codes = ['exchange_rate_tolerance.approve', 'exchange_rate.view'];
+    expect(accountingApprovalsAccess(wide(codes)).tolerances).toBe(true);
+    expect(accountingApprovalsAccess(wide(codes)).rates).toBe(false);
+    expect(accountingApprovalsAccess(wide(codes.slice(0, 1))).tolerances).toBe(false);
   });
 });
 
@@ -78,10 +91,18 @@ describe('hasAccountingApprovals', () => {
     periods: false,
     openingBalances: false,
     rates: false,
+    tolerances: false,
   };
   it('is false when no flag is set and true when any is', () => {
     expect(hasAccountingApprovals(NONE)).toBe(false);
-    for (const flag of ['journals', 'accounts', 'periods', 'openingBalances', 'rates'] as const) {
+    for (const flag of [
+      'journals',
+      'accounts',
+      'periods',
+      'openingBalances',
+      'rates',
+      'tolerances',
+    ] as const) {
       expect(hasAccountingApprovals({ ...NONE, [flag]: true })).toBe(true);
     }
   });

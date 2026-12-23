@@ -463,6 +463,23 @@ export interface FakeAuthorityLimit {
   rowVersion: number;
 }
 
+/** An exchange-rate tolerance as the fake stores it; `currencyCode: null` is the default. */
+export interface FakeExchangeRateTolerance {
+  id: string;
+  currencyCode: string | null;
+  bandBps: number;
+  maxRateAgeDays: number;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'RETIRED';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  retiredBy: string | null;
+  retiredAt: string | null;
+  rowVersion: number;
+}
+
 /** A reference exchange rate as the fake stores it: the date is ISO, the rate at ten decimals. */
 export interface FakeExchangeRate {
   id: string;
@@ -555,6 +572,9 @@ export interface RunState {
   glAccounts?: FakeGlAccount[];
   /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
   authorityLimits?: FakeAuthorityLimit[];
+  /** The exchange-rate tolerances (routes/exchange-rate-tolerances.mts), seeded by its scenarios only:
+   * while an approved default is among them, a journal's foreign rates are checked. */
+  exchangeRateTolerances?: FakeExchangeRateTolerance[];
   /** The reference exchange rates (routes/exchange-rates.mts), seeded by the rates scenarios only. */
   exchangeRates?: FakeExchangeRate[];
   /** The tenant's regulatory bindings (#513, V65), seeded on first use (routes/regulatory-bindings.mts). */

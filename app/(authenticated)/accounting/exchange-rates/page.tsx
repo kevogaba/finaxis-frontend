@@ -24,6 +24,7 @@ import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { ExchangeRatesTable } from '@/modules/accounting/exchange-rates/components/exchange-rates-table';
+import { RateSectionTabs } from '@/modules/accounting/exchange-rates/components/rate-section-tabs';
 import { parseRatesQuery } from '@/modules/accounting/exchange-rates/rate-query';
 import {
   canProposeRates,
@@ -84,6 +85,7 @@ export default async function ExchangeRatesPage({ searchParams }: ExchangeRatesP
     return (
       <>
         {header}
+        <RateSectionTabs />
         <Paper>
           <ErrorState problem={result.problem} />
         </Paper>
@@ -108,6 +110,7 @@ export default async function ExchangeRatesPage({ searchParams }: ExchangeRatesP
   return (
     <>
       {header}
+      <RateSectionTabs />
       <ListNavigationProvider>
         <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
           <ListToolbar

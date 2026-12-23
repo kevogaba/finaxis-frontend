@@ -9,6 +9,7 @@ import type {
   FakeBusinessDateEvent,
   FakeAuthorityLimit,
   FakeExchangeRate,
+  FakeExchangeRateTolerance,
   FakeMembership,
   FakeOrganisation,
   FakeRole,
@@ -3744,6 +3745,105 @@ function exchangeRatesActingAs(
   };
 }
 
+/** The tolerance scenarios' seeds, oldest proposal first; index + 1 numbers each id. */
+export const RATE_TOLERANCE_IDS = {
+  defaultRetired: accountingUuid('eb000000', 1),
+  defaultApproved: accountingUuid('eb000000', 2),
+  gbpRejected: accountingUuid('eb000000', 3),
+  eurApproved: accountingUuid('eb000000', 4),
+  defaultPending: accountingUuid('eb000000', 5),
+  usdPending: accountingUuid('eb000000', 6),
+};
+
+type ToleranceSeed = Pick<
+  FakeExchangeRateTolerance,
+  'currencyCode' | 'bandBps' | 'maxRateAgeDays' | 'status'
+> &
+  Partial<FakeExchangeRateTolerance>;
+
+/** The default in force was approved by the approver, the EUR one by the all-roles member. */
+function toleranceSeeds(): FakeExchangeRateTolerance[] {
+  const accountant = RATE_MEMBERS.accountant.user;
+  const approver = RATE_MEMBERS.approver.user;
+  const allRoles = RATE_MEMBERS.allRoles.user;
+  const seeds: ToleranceSeed[] = [
+    {
+      currencyCode: null,
+      bandBps: 100,
+      maxRateAgeDays: 0,
+      status: 'RETIRED',
+      decidedBy: allRoles,
+      retiredBy: approver,
+      retiredAt: '2026-09-07T05:01:30Z',
+    },
+    { currencyCode: null, bandBps: 50, maxRateAgeDays: 3, status: 'APPROVED' },
+    {
+      currencyCode: 'GBP',
+      bandBps: 1000,
+      maxRateAgeDays: 7,
+      status: 'REJECTED',
+      decisionReason: 'Ten per cent is too wide.',
+    },
+    {
+      currencyCode: 'EUR',
+      bandBps: 75,
+      maxRateAgeDays: 1,
+      status: 'APPROVED',
+      decidedBy: allRoles,
+    },
+    { currencyCode: null, bandBps: 25, maxRateAgeDays: 3, status: 'PENDING' },
+    {
+      currencyCode: 'USD',
+      bandBps: 100,
+      maxRateAgeDays: 1,
+      status: 'PENDING',
+      proposedBy: allRoles,
+    },
+  ];
+  return seeds.map((seed, index) => {
+    const decided = seed.status !== 'PENDING';
+    return {
+      proposedBy: accountant,
+      decisionReason: null,
+      retiredBy: null,
+      retiredAt: null,
+      ...seed,
+      id: accountingUuid('eb000000', index + 1),
+      proposedAt: `2026-09-07T05:0${index}:00Z`,
+      decidedBy: decided ? (seed.decidedBy ?? approver) : null,
+      decidedAt: decided ? `2026-09-07T05:0${index}:30Z` : null,
+      rowVersion: seed.status === 'RETIRED' ? 2 : decided ? 1 : 0,
+    };
+  });
+}
+
+/** A member with the tolerance codes named, over the rates scenarios' reads and rates. */
+function tolerancesActingAs(
+  member: AccountingMemberKey,
+  codes: readonly string[],
+  options: { empty?: boolean } = {},
+): () => RunState {
+  return () => {
+    const state = exchangeRatesActingAs(member, ['exchange_rate.view', ...codes])();
+    state.exchangeRateTolerances = options.empty ? [] : toleranceSeeds();
+    return state;
+  };
+}
+
+/** The accountant with the rate check on (0.5%, three days) and one approved USD rate, or none. */
+function rateCheckedAccountant(usdRate: string | null, codes: readonly string[]): () => RunState {
+  return () => {
+    const state = withBaselineGrants(accountingActingAs('accountant')(), codes);
+    state.exchangeRateTolerances = toleranceSeeds().filter((row) => row.status === 'APPROVED');
+    state.exchangeRates = exchangeRateSeeds().flatMap((rate) =>
+      usdRate !== null && rate.id === EXCHANGE_RATE_IDS.usdApproved
+        ? [{ ...rate, rate: usdRate }]
+        : [],
+    );
+    return state;
+  };
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4389,6 +4489,25 @@ const BUILDERS = {
     ['exchange_rate.view', 'exchange_rate.propose'],
     { empty: true, reads: false },
   ),
+  // Tolerances: the same people, and an accountant whose journals are checked against a rate that is
+  // too far off, or against none.
+  'rate-tolerances-as-proposer': tolerancesActingAs('accountant', [
+    'exchange_rate_tolerance.propose',
+  ]),
+  'rate-tolerances-as-approver': tolerancesActingAs('approver', [
+    'exchange_rate_tolerance.approve',
+  ]),
+  'rate-tolerances-as-both': tolerancesActingAs('allRoles', [
+    'exchange_rate_tolerance.propose',
+    'exchange_rate_tolerance.approve',
+  ]),
+  'rate-tolerances-empty': tolerancesActingAs(
+    'allRoles',
+    ['exchange_rate_tolerance.propose', 'exchange_rate_tolerance.approve'],
+    { empty: true },
+  ),
+  'rate-check-outside': rateCheckedAccountant('135.0000000000', ['exchange_rate.view']),
+  'rate-check-missing': rateCheckedAccountant(null, []),
 } satisfies Record<string, () => RunState>;
 
 /** Single source of truth for scenario names — `e2e/support/auth.ts` imports this as a type. */
