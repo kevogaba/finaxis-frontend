@@ -459,6 +459,31 @@ export interface FakeOpeningBatch {
   lines: FakeOpeningLine[];
 }
 
+/** A surplus appropriation (`SurplusAppropriationController`). Dates are ISO here. */
+export interface FakeAppropriation {
+  id: string;
+  yearEndDate: string;
+  agmDate: string;
+  postingDate: string;
+  surplusSource: string;
+  netSurplus: string;
+  minimumPercent: string | null;
+  narrative: string | null;
+  status: string;
+  statusReason: string | null;
+  createdBy: string;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  postingRequestId: string | null;
+  reversedBy: string | null;
+  reversedAt: string | null;
+  reversalPostingRequestId: string | null;
+  rowVersion: number;
+  lines: { kind: string; accountId: string; amount: string }[];
+}
+
 /** A fiscal year (contract C.3). Dates are ISO `yyyy-MM-dd` here; the wire is `dd-MM-yyyy`. */
 export interface FakeFiscalYear {
   id: string;
@@ -769,6 +794,12 @@ export interface RunState {
   openingMovesOnLinesRead?: boolean;
   /** The opening-balance batches (routes/opening-balances.mts), seeded on its first route call. */
   openingBatches?: FakeOpeningBatch[];
+  /** Which surplus appropriation the run starts with; the run then has the two designated accounts. */
+  appropriationSeed?: 'draft' | 'rejected' | 'pending' | 'posted';
+  /** The regulatory pack holds no minimum reserve transfer, as every seeded pack today. */
+  noReserveMinimum?: boolean;
+  /** The surplus appropriations (routes/appropriations.mts), seeded on its first route call. */
+  appropriations?: FakeAppropriation[];
 }
 
 const runs = new Map<string, RunState>();

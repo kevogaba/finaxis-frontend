@@ -274,6 +274,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   when there are more) are a twenty-fourth, named exception: a regulatory pack's few templates beside the requests,
   which own the page's URL; no licence for an unbounded list. A template's accounts and the requests are paginated
   (plan `docs/superpowers/plans/2026-12-24-platform-drift-02a-chart-templates.md`).
+  The Accounting approvals page's surplus appropriations waiting for approval (the ten newest, with a link to the
+  paginated, filtered list when there are more) and a posted appropriation's journal (`findAppropriationJournal`: the
+  posting date's first page of 100 journals, at most 20 appropriations compared) are a twenty-fifth, named exception:
+  a bounded preview and a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
+  `docs/superpowers/plans/2026-12-24-platform-drift-04a-appropriations.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

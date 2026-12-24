@@ -118,8 +118,8 @@ const SEED_CONTROLS: Readonly<Record<string, string>> = {
 };
 /** Holds realised FX, so a manual journal can settle a line at its carrying value. */
 const SEED_FX_REALISED = '4000-2.1';
-/** Holds retained earnings in the year-end scenarios only. */
-const YEAR_END_RETAINED = '3000-1.1';
+/** Holds retained earnings in the year-end and surplus-appropriation scenarios only. */
+export const YEAR_END_RETAINED = '3000-1.1';
 /** Holds the revaluation gain or loss in the FX revaluation scenarios only. */
 const REVALUATION_GAIN_LOSS = '4000-2.2';
 const SEED_STATUSES: Readonly<Record<string, string>> = {
@@ -220,11 +220,34 @@ export const OPENING_EXTRA_ACCOUNTS = 130;
 export const OPENING_INTER_BRANCH_ID = 'e4000000-0000-4000-8000-000000000999';
 export const openingExtraAccountId = (n: number): string => glAccountSeedId(1000 + n);
 
-/** The accounts only an opening-balance run has: the inter-branch account and many plain ones. */
-function openingChartAccounts(): FakeGlAccount[] {
-  const account = (
-    values: Pick<FakeGlAccount, 'id' | 'code' | 'name' | 'accountClass' | 'designation'>,
-  ): FakeGlAccount => ({
+/** The reserve accounts only a surplus-appropriation run has. */
+export const APPROPRIATION_ACCOUNTS = {
+  statutory: 'e4000000-0000-4000-8000-000000000901',
+  welfare: 'e4000000-0000-4000-8000-000000000902',
+};
+
+const appropriationChartAccounts = (): FakeGlAccount[] => [
+  specialAccount({
+    id: APPROPRIATION_ACCOUNTS.statutory,
+    code: '3000-8.1',
+    name: 'Statutory reserve',
+    accountClass: 'EQUITY',
+    designation: 'STATUTORY_RESERVE',
+  }),
+  specialAccount({
+    id: APPROPRIATION_ACCOUNTS.welfare,
+    code: '3000-8.2',
+    name: 'Member welfare reserve',
+    accountClass: 'EQUITY',
+    designation: null,
+  }),
+];
+
+/** An active, postable account that only some runs have. */
+function specialAccount(
+  values: Pick<FakeGlAccount, 'id' | 'code' | 'name' | 'accountClass' | 'designation'>,
+): FakeGlAccount {
+  return {
     ...values,
     usage: 'POSTABLE',
     status: 'ACTIVE',
@@ -244,9 +267,13 @@ function openingChartAccounts(): FakeGlAccount[] {
     approvedBy: SEED_APPROVER,
     createdAt: SEED_TIME,
     updatedAt: SEED_TIME,
-  });
+  };
+}
+
+/** The accounts only an opening-balance run has: the inter-branch account and many plain ones. */
+function openingChartAccounts(): FakeGlAccount[] {
   return [
-    account({
+    specialAccount({
       id: OPENING_INTER_BRANCH_ID,
       code: '2000-9.9',
       name: 'Inter-branch settlement',
@@ -255,7 +282,7 @@ function openingChartAccounts(): FakeGlAccount[] {
     }),
     ...Array.from({ length: OPENING_EXTRA_ACCOUNTS }, (_, index) => {
       const n = String(index + 1).padStart(3, '0');
-      return account({
+      return specialAccount({
         id: openingExtraAccountId(index + 1),
         code: `1900-${n}`,
         name: `Branch equipment ${n}`,
@@ -272,9 +299,11 @@ export function chartOf(state: RunState): FakeGlAccount[] {
     state.glAccounts = [
       ...seedChart(),
       ...(state.openingSeed === undefined ? [] : openingChartAccounts()),
+      ...(state.appropriationSeed === undefined ? [] : appropriationChartAccounts()),
     ].sort(byCode);
     const retained = state.glAccounts.find((account) => account.code === YEAR_END_RETAINED);
-    if (state.atYearEnd && retained) retained.designation = 'RETAINED_EARNINGS';
+    const holdsRetained = state.atYearEnd === true || state.appropriationSeed !== undefined;
+    if (holdsRetained && retained) retained.designation = 'RETAINED_EARNINGS';
     const watched = state.glAccounts.find((account) => account.code === state.watchedAccountCode);
     if (watched) watched.balanceWatch = 'SUSPENSE';
     const gainLoss = state.glAccounts.find((account) => account.code === REVALUATION_GAIN_LOSS);

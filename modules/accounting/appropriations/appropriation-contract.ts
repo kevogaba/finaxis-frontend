@@ -1,0 +1,83 @@
+import { z } from 'zod';
+import { trimToMinorUnit } from '@/lib/accounting/money';
+import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+
+/**
+ * Surplus appropriations (platform `SurplusAppropriationController`, ADR 0061 D11). Amounts stay
+ * decimal strings in the functional currency; a loss is negative.
+ */
+const decimalSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
+
+const lineWire = z.object({
+  line_number: z.number().int().min(1),
+  kind: z.string(),
+  gl_account_id: uuidSchema,
+  amount: decimalSchema,
+});
+
+export const appropriationSchema = z
+  .object({
+    id: uuidSchema,
+    year_end_date: businessDateSchema,
+    // `null` for a declared year that ended before the fiscal calendar.
+    fiscal_year_id: uuidSchema.nullable(),
+    agm_date: businessDateSchema,
+    posting_date: businessDateSchema,
+    surplus_source: z.string(),
+    net_surplus: decimalSchema,
+    functional_currency_code: z.string().regex(/^[A-Z]{3}$/),
+    // The minimum it was judged by, recorded when it posts.
+    minimum_percent: decimalSchema.nullable(),
+    narrative: z.string().nullable(),
+    status: z.string(),
+    status_reason: z.string().nullable(),
+    created_by: uuidSchema,
+    submitted_by: uuidSchema.nullable(),
+    submitted_at: instantSchema.nullable(),
+    decided_by: uuidSchema.nullable(),
+    decided_at: instantSchema.nullable(),
+    posting_request_id: uuidSchema.nullable(),
+    reversed_by: uuidSchema.nullable(),
+    reversed_at: instantSchema.nullable(),
+    row_version: z.number().int().min(0),
+    // The list sends null.
+    lines: z.array(lineWire).nullable(),
+  })
+  .transform((wire) => ({
+    id: wire.id,
+    yearEndDate: wire.year_end_date,
+    fiscalYearId: wire.fiscal_year_id,
+    agmDate: wire.agm_date,
+    postingDate: wire.posting_date,
+    surplusSource: wire.surplus_source,
+    netSurplus: trimToMinorUnit(wire.net_surplus, wire.functional_currency_code),
+    functionalCurrencyCode: wire.functional_currency_code,
+    minimumPercent: wire.minimum_percent,
+    narrative: wire.narrative,
+    status: wire.status,
+    statusReason: wire.status_reason,
+    createdBy: wire.created_by,
+    submittedBy: wire.submitted_by,
+    submittedAt: wire.submitted_at,
+    decidedBy: wire.decided_by,
+    decidedAt: wire.decided_at,
+    postingRequestId: wire.posting_request_id,
+    reversedBy: wire.reversed_by,
+    reversedAt: wire.reversed_at,
+    rowVersion: wire.row_version,
+    lines:
+      wire.lines?.map((line) => ({
+        lineNumber: line.line_number,
+        kind: line.kind,
+        accountId: line.gl_account_id,
+        amount: trimToMinorUnit(line.amount, wire.functional_currency_code),
+      })) ?? null,
+  }));
+
+export type Appropriation = z.output<typeof appropriationSchema>;
+export type AppropriationLine = NonNullable<Appropriation['lines']>[number];
+
+export const appropriationPageSchema = pageSchema(appropriationSchema);
+
+/** The platform's limit on a narrative or a reason, in characters. */
+export const APPROPRIATION_TEXT_MAX = 500;

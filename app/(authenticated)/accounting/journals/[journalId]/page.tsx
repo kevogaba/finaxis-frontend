@@ -27,6 +27,7 @@ import {
   resolveBranchNames,
 } from '@/modules/accounting/journals/journal-service';
 import { canReadManualJournals } from '@/modules/accounting/journals/journal-rules';
+import { canReadAppropriations } from '@/modules/accounting/appropriations/appropriation-rules';
 import { canReadOpeningBalances } from '@/modules/accounting/opening-balances/opening-rules';
 import type { GlAccount } from '@/modules/accounting/chart/chart-contract';
 import { JournalLineageCard } from '@/modules/accounting/posted-journals/components/journal-lineage-card';
@@ -171,6 +172,13 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
       ? `/accounting/opening-balances/${source.sourceEntityId}`
       : null;
 
+  const appropriationHref =
+    source?.sourceModule === 'accounting' &&
+    source.sourceEntityType === 'SURPLUS_APPROPRIATION' &&
+    canReadAppropriations(holder)
+      ? `/accounting/appropriations/${source.sourceEntityId}`
+      : null;
+
   const branchName = record.branchId === null ? null : (branchNames.get(record.branchId) ?? null);
   const branchLabel =
     record.branchId === null
@@ -238,7 +246,7 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
         </SectionCard>
         <JournalLineageCard
           lineage={lineage}
-          links={{ manualJournal, openingBatchHref, numbers }}
+          links={{ manualJournal, openingBatchHref, appropriationHref, numbers }}
         />
       </PageStack>
     </>

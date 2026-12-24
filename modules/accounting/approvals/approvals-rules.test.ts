@@ -25,6 +25,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: false,
       openingBalances: false,
+      appropriations: false,
       chartTemplates: false,
       rates: false,
       tolerances: false,
@@ -37,6 +38,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: false,
       openingBalances: false,
+      appropriations: false,
       chartTemplates: false,
       rates: false,
       tolerances: false,
@@ -46,6 +48,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: true,
       periods: false,
       openingBalances: false,
+      appropriations: false,
       chartTemplates: false,
       rates: false,
       tolerances: false,
@@ -55,6 +58,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: true,
       openingBalances: false,
+      appropriations: false,
       chartTemplates: false,
       rates: false,
       tolerances: false,
@@ -67,6 +71,14 @@ describe('opening balances access', () => {
     const codes = ['opening_balance.approve', 'opening_balance.view', 'journal.view'];
     expect(accountingApprovalsAccess(wide(codes)).openingBalances).toBe(true);
     expect(accountingApprovalsAccess(wide(codes.slice(0, 2))).openingBalances).toBe(false);
+  });
+});
+
+describe('appropriations access', () => {
+  it('needs the approve code with both of its views', () => {
+    const codes = ['appropriation.approve', 'appropriation.view', 'journal.view'];
+    expect(accountingApprovalsAccess(wide(codes)).appropriations).toBe(true);
+    expect(accountingApprovalsAccess(wide(codes.slice(0, 2))).appropriations).toBe(false);
   });
 });
 
@@ -102,6 +114,7 @@ describe('hasAccountingApprovals', () => {
     accounts: false,
     periods: false,
     openingBalances: false,
+    appropriations: false,
     chartTemplates: false,
     rates: false,
     tolerances: false,

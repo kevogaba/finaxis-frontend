@@ -3629,6 +3629,25 @@ function openingActingAs(
   });
 }
 
+/** A member of the tenant with one surplus appropriation, its journals left as they are. */
+function appropriationActingAs(
+  member: AccountingMemberKey,
+  seed: NonNullable<RunState['appropriationSeed']>,
+  codes: readonly string[],
+  more: Partial<RunState> = {},
+): () => RunState {
+  return () => ({
+    ...withBaselineGrants(accountingActingAs(member)(), [
+      'appropriation.view',
+      'business_date.view',
+      'user.view',
+      ...codes,
+    ]),
+    appropriationSeed: seed,
+    ...more,
+  });
+}
+
 /** Slice 3: the preparer of a tenant that has traded, so it can no longer open its books. */
 function openingAfterTrading(): RunState {
   return withBaselineGrants(accountingActingAs('accountant')(), [
@@ -4775,6 +4794,32 @@ const BUILDERS = {
     'opening_balance.reverse',
   ]),
   'opening-after-trading-as-preparer': openingAfterTrading,
+  // Surplus appropriation, by who acts and where the one appropriation stands.
+  'appropriation-draft-as-preparer': appropriationActingAs('accountant', 'draft', [
+    'appropriation.prepare',
+  ]),
+  'appropriation-rejected-as-preparer': appropriationActingAs('accountant', 'rejected', [
+    'appropriation.prepare',
+  ]),
+  'appropriation-no-minimum-as-preparer': appropriationActingAs(
+    'accountant',
+    'draft',
+    ['appropriation.prepare'],
+    { noReserveMinimum: true },
+  ),
+  'appropriation-pending-as-preparer': appropriationActingAs('accountant', 'pending', [
+    'appropriation.prepare',
+  ]),
+  'appropriation-pending-as-approver': appropriationActingAs('approver', 'pending', [
+    'appropriation.approve',
+  ]),
+  'appropriation-posted-as-approver': appropriationActingAs('approver', 'posted', [
+    'journal.reverse',
+  ]),
+  'appropriation-posted-as-administrator': appropriationActingAs('allRoles', 'posted', [
+    'appropriation.prepare',
+    'appropriation.approve',
+  ]),
   // Completion slice 4: a rate proposer, a rate approver, one person with both, a reader with no
   // other read, and a proposer before the first rate.
   'exchange-rates-as-proposer': exchangeRatesActingAs('accountant', [

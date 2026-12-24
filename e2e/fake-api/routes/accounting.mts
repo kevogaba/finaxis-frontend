@@ -4,6 +4,7 @@ import { balanceWatchThresholdRoutes } from './balance-watch-thresholds.mts';
 import { classificationRoutes } from './classifications.mts';
 import { exchangeRateRoutes } from './exchange-rates.mts';
 import { accountMappingRoutes } from './account-mappings.mts';
+import { appropriationRoutes } from './appropriations.mts';
 import { chartTemplateRoutes } from './chart-templates.mts';
 import { fiscalCalendarRoutes } from './fiscal-calendar.mts';
 import { fxRevaluationRoutes } from './fx-revaluations.mts';
@@ -25,6 +26,7 @@ export const accountingRoutes: readonly Route[] = [
   ...journalRoutes,
   ...reportRoutes,
   ...openingBalanceRoutes,
+  ...appropriationRoutes,
   ...exchangeRateRoutes,
   ...exchangeRateToleranceRoutes,
   ...balanceWatchThresholdRoutes,

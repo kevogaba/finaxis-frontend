@@ -51,6 +51,7 @@ describe('accountingNavigationItems', () => {
       'Chart of accounts',
       'Fiscal calendar',
       'Opening balances',
+      'Appropriations',
       'Account mapping',
       'Posting rules',
       'Manual journals',
@@ -63,6 +64,9 @@ describe('accountingNavigationItems', () => {
     expect(
       accountingNavigationItems.find((item) => item.href === '/accounting/opening-balances'),
     ).toMatchObject({ requiresAny: ['opening_balance.view'], tenantWide: true });
+    expect(
+      accountingNavigationItems.find((item) => item.href === '/accounting/appropriations'),
+    ).toMatchObject({ requiresAny: ['appropriation.view'], tenantWide: true });
     expect(
       accountingNavigationItems.find((item) => item.href === '/accounting/mapping-sets'),
     ).toMatchObject({ requiresAny: ['account_mapping.view'], tenantWide: true });
@@ -85,6 +89,7 @@ describe('accountingNavigationItems', () => {
         'chart_template.approve',
         'fiscal_period.close',
         'opening_balance.approve',
+        'appropriation.approve',
         'exchange_rate.approve',
         'exchange_rate_tolerance.approve',
       ],

@@ -16,6 +16,8 @@ export interface JournalLineageLinks {
   manualJournal: { href: string | null; label: string } | null;
   /** The page of the opening batch an `OPENING_BALANCE_BATCH` source names; `null` without access. */
   openingBatchHref?: string | null;
+  /** The page of the appropriation a `SURPLUS_APPROPRIATION` source names; `null` without access. */
+  appropriationHref?: string | null;
   /** The entry numbers of the linked journals, by id; a missing one shows a short id. */
   numbers: ReadonlyMap<string, string>;
 }
@@ -75,6 +77,14 @@ export function JournalLineageCard({ lineage, links }: JournalLineageCardProps) 
       </Link>
     ) : (
       'Opening balances'
+    );
+  } else if (fromAccounting && request.sourceEntityType === 'SURPLUS_APPROPRIATION') {
+    source = links.appropriationHref ? (
+      <Link component={NextLink} href={links.appropriationHref}>
+        Surplus appropriation
+      </Link>
+    ) : (
+      'Surplus appropriation'
     );
   } else if (fromAccounting && request.sourceEntityType === 'JOURNAL_REVERSAL') {
     const number = numberOf(request.sourceEntityId);

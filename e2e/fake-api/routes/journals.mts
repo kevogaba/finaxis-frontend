@@ -96,6 +96,12 @@ const openingNotReversible = () =>
     'accounting.opening_journal_not_reversible',
     'An opening journal is not reversed on its own.',
   );
+const appropriationNotReversible = () =>
+  problem(
+    422,
+    'accounting.appropriation_journal_not_reversible',
+    'An appropriation journal is reversed only through its appropriation.',
+  );
 const reversalDateBeforeOriginal = () =>
   problem(
     422,
@@ -264,6 +270,7 @@ function reverse(
   if (original.entryType === 'REVERSAL') throw notReversible();
   if (original.entryType === 'CLOSING') throw closingNotReversible();
   if (original.entryType === 'OPENING') throw openingNotReversible();
+  if (original.entryType === 'APPROPRIATION') throw appropriationNotReversible();
   if (original.postedBy === actor || original.preparedBy === actor) throw selfReversal();
   if (requestedIso !== null && requestedIso < original.postingDate) {
     throw reversalDateBeforeOriginal();

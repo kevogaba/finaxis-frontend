@@ -7,6 +7,7 @@ export interface AccountingApprovalsAccess {
   accounts: boolean;
   periods: boolean;
   openingBalances: boolean;
+  appropriations: boolean;
   chartTemplates: boolean;
   rates: boolean;
   tolerances: boolean;
@@ -18,6 +19,7 @@ export function accountingApprovalsAccess(holder: PermissionHolder): AccountingA
     accounts: canAllTenantWide(holder, withViews(['gl_account.approve'])),
     periods: canAllTenantWide(holder, withViews(['fiscal_period.close'])),
     openingBalances: canAllTenantWide(holder, withViews(['opening_balance.approve'])),
+    appropriations: canAllTenantWide(holder, withViews(['appropriation.approve'])),
     chartTemplates: canAllTenantWide(holder, withViews(['chart_template.approve'])),
     rates: canAllTenantWide(holder, withViews(['exchange_rate.approve'])),
     tolerances: canAllTenantWide(holder, withViews(['exchange_rate_tolerance.approve'])),

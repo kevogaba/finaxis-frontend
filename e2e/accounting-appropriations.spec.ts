@@ -1,0 +1,182 @@
+import { expect, test, type Page } from '@playwright/test';
+import { appropriationSeedId } from './fake-api/routes/appropriations.mts';
+import {
+  A11Y_CASES,
+  applyA11yCase,
+  enterAdmin,
+  expectA11yCaseApplied,
+  expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
+  mainText,
+  statusChip,
+} from './support/admin';
+import { authenticate, selectMuiOption } from './support/auth';
+
+// Surplus appropriation in the browser, against the e2e fake API. Each test mints its own run. The
+// seed (fake-api/routes/appropriations.mts) is one appropriation of FY2025's 500,000.00 surplus, by
+// scenario a draft, a rejected draft, one waiting for approval or one posted.
+
+const LIST = '/accounting/appropriations';
+const RECORD = `${LIST}/${appropriationSeedId(1)}`;
+const LIST_HEADING = 'Surplus appropriation';
+const RECORD_HEADING = 'Surplus for the year to 31 Dec 2025';
+
+const enter = (page: Page, path: string, heading: string) =>
+  enterAdmin(page, path, { heading, branch: null });
+const main = (page: Page) => page.getByRole('main');
+const button = (page: Page, name: string) => main(page).getByRole('button', { name, exact: true });
+const dialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
+const confirm = (page: Page, name: string) =>
+  dialog(page).getByRole('button', { name, exact: true });
+const rows = (page: Page, table: string) =>
+  main(page).getByRole('table', { name: table, exact: true }).locator('tbody tr');
+
+test('lists a page at a time, filters by status and opens one', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-draft-as-preparer');
+  await enter(page, LIST, LIST_HEADING);
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Accounting', exact: true })
+      .getByRole('link', { name: 'Appropriations' }),
+  ).toBeVisible();
+  await expect(rows(page, 'Surplus appropriations')).toHaveCount(10);
+  await selectMuiOption(page, 'Status', /^Draft$/);
+  await expect(page).toHaveURL(/status=DRAFT/);
+  await expect(rows(page, 'Surplus appropriations')).toHaveCount(1);
+  await main(page).getByRole('link', { name: '31 Dec 2025' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(rows(page, 'Transfers')).toHaveCount(3);
+  await expect(rows(page, 'Transfers').first()).toContainText('3000-8.1 · Statutory reserve');
+  await expect(rows(page, 'Transfers').last()).toContainText('150,000.00');
+});
+
+test('a maker submits a rejected draft again, then waits', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-rejected-as-preparer');
+  await enter(page, RECORD, RECORD_HEADING);
+  await expect(main(page).getByRole('note')).toContainText('The AGM resolved 60,000 for welfare.');
+  await button(page, 'Submit for approval').click();
+  await confirm(page, 'Submit for approval').click();
+  await expect(statusChip(page, 'Pending approval')).toBeVisible();
+  await expect(mainText(page, /so someone else must approve it/)).toBeVisible();
+  await expect(mainText(page, 'Last rejected by')).toBeVisible();
+  await expect(button(page, 'Approve and post')).toHaveCount(0);
+});
+
+test('says why it cannot be submitted while the pack holds no minimum', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-no-minimum-as-preparer');
+  await enter(page, RECORD, RECORD_HEADING);
+  await button(page, 'Submit for approval').click();
+  await confirm(page, 'Submit for approval').click();
+  await expect(
+    dialog(page).getByText(/doesn't hold the minimum reserve transfer yet/),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(statusChip(page, 'Draft')).toBeVisible();
+});
+
+test('a maker cancels a draft from the menu', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-draft-as-preparer');
+  await enter(page, RECORD, RECORD_HEADING);
+  await headerMenuItem(page, 'this appropriation', 'Cancel draft');
+  await dialog(page).getByRole('textbox', { name: 'Reason' }).fill('Wrong year');
+  await confirm(page, 'Cancel draft').click();
+  await expect(mainText(page, 'Cancelled with this reason: Wrong year')).toBeVisible();
+});
+
+test('an approver finds it under Approvals, posts it, and follows its journal back', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-pending-as-approver');
+  await enter(page, '/accounting/approvals', 'Approvals');
+  await rows(page, 'Surplus appropriations waiting for approval').getByRole('link').click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await button(page, 'Approve and post').click();
+  await expect(dialog(page)).toContainText('posts the journal straight away');
+  await confirm(page, 'Approve and post').click();
+  await expect(statusChip(page, 'Posted')).toBeVisible();
+  await expect(mainText(page, '20% of the surplus')).toBeVisible();
+  await main(page)
+    .getByRole('link', { name: /^Journal \d+$/ })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: /^Journal \d+$/ })).toBeVisible();
+  await main(page).getByRole('link', { name: 'Surplus appropriation', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+});
+
+test('rejects with a reason, from the keyboard', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-pending-as-approver');
+  await enter(page, RECORD, RECORD_HEADING);
+  await button(page, 'Reject').press('Enter');
+  const reason = dialog(page).getByRole('textbox', { name: 'What needs to change' });
+  await expect(reason).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(reason).toBeFocused();
+  await page.keyboard.type('Check the welfare amount');
+  await confirm(page, 'Reject').press('Enter');
+  await expect(main(page).getByRole('note')).toContainText('Check the welfare amount');
+  await expect(statusChip(page, 'Draft')).toBeVisible();
+});
+
+test('its approver cannot reverse it', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-posted-as-approver');
+  await enter(page, RECORD, RECORD_HEADING);
+  await expect(mainText(page, /so someone else must reverse it/)).toBeVisible();
+  await expect(button(page, 'Reverse appropriation')).toHaveCount(0);
+});
+
+test('a third person reverses it, with a reason', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-posted-as-administrator');
+  await enter(page, RECORD, RECORD_HEADING);
+  await button(page, 'Reverse appropriation').click();
+  await dialog(page)
+    .getByRole('textbox', { name: 'Reason for the reversal' })
+    .fill('The AGM resolution was withdrawn');
+  await confirm(page, 'Reverse appropriation').click();
+  await expect(statusChip(page, 'Reversed')).toBeVisible();
+  await expect(
+    mainText(page, 'Reversed with this reason: The AGM resolution was withdrawn'),
+  ).toBeVisible();
+});
+
+test('is hidden from, and refused to, a member without the permission', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'accounting-as-accountant');
+  await enter(page, LIST, LIST_HEADING);
+  await expect(mainText(page, /need access across the organisation/)).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Accounting', exact: true });
+  await expect(nav.getByRole('link', { name: 'Manual journals' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Appropriations' })).toHaveCount(0);
+});
+
+for (const a11yCase of A11Y_CASES) {
+  test(`has no serious accessibility problem (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
+    page,
+    context,
+  }, testInfo) => {
+    await applyA11yCase(page, a11yCase);
+    await authenticate(context, testInfo, 'appropriation-draft-as-preparer');
+    await enter(page, LIST, LIST_HEADING);
+    const scan = async () => {
+      await expectA11yCaseApplied(page, a11yCase);
+      await expectNoSeriousOrCriticalViolations(page);
+    };
+    await expect(rows(page, 'Surplus appropriations')).toHaveCount(10);
+    await scan();
+    await page.goto(RECORD);
+    await expect(rows(page, 'Transfers')).toHaveCount(3);
+    await scan();
+    await button(page, 'Submit for approval').click();
+    await expect(dialog(page)).toBeVisible();
+    await scan();
+  });
+}

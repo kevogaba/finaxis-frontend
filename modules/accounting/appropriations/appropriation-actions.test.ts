@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActionResult } from '@/lib/api/action-result';
+import { APPROPRIATION_ID, appropriation } from './appropriation-fixtures';
+
+const { apiPost, readAppropriation, rethrow } = vi.hoisted(() => ({
+  rethrow: vi.fn<(error: unknown) => void>(),
+  apiPost: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  readAppropriation: vi.fn<(id: string) => Promise<unknown>>(),
+}));
+vi.mock('next/navigation', () => ({ unstable_rethrow: rethrow }));
+vi.mock('@/lib/api/tenant-api', () => ({ apiPost }));
+vi.mock('./appropriation-service', () => ({
+  APPROPRIATIONS: '/api/v1/accounting/surplus-appropriations',
+  readAppropriation,
+}));
+// The real one reads the request; this keeps its contract: validate, run, and turn a refusal into
+// a failure with its code.
+vi.mock('@/lib/api/action-result', () => ({
+  runServerAction: async (
+    schema: { safeParse: (value: unknown) => { success: boolean; data?: unknown } },
+    formData: FormData,
+    run: (input: unknown) => Promise<void>,
+  ): Promise<ActionResult> => {
+    const parsed = schema.safeParse(Object.fromEntries(formData));
+    const failure = (code: string | null) => ({
+      ok: false as const,
+      formError: 'generic',
+      fieldErrors: {},
+      code,
+      requestId: null,
+    });
+    if (!parsed.success) return failure('invalid_input');
+    try {
+      await run(parsed.data);
+      return { ok: true };
+    } catch (error) {
+      if (error instanceof BackendApiError) return failure(error.code);
+      throw error;
+    }
+  },
+}));
+
+const { BackendApiError } = await import('@/auth/backend-api');
+const { appropriationTransitionAction } = await import('./appropriation-actions');
+
+const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+const PATH = `/api/v1/accounting/surplus-appropriations/${APPROPRIATION_ID}`;
+
+function form(values: Record<string, string> = {}): FormData {
+  const data = new FormData();
+  Object.entries({ idempotencyKey: KEY, rowVersion: '3', ...values }).forEach(([name, value]) => {
+    data.set(name, value);
+  });
+  return data;
+}
+type Action = Parameters<typeof appropriationTransitionAction>[1];
+const act = (action: Action, values?: Record<string, string>) =>
+  appropriationTransitionAction(APPROPRIATION_ID, action, null, form(values));
+function failed(result: ActionResult) {
+  if (result.ok) throw new Error('expected a failure');
+  return result;
+}
+
+describe('appropriationTransitionAction', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiPost.mockResolvedValue({});
+    readAppropriation.mockResolvedValue(appropriation());
+  });
+
+  it('submits with no reason, after checking the version', async () => {
+    expect((await act('submit', { reason: 'ignored' })).ok).toBe(true);
+    expect(apiPost).toHaveBeenCalledWith(`${PATH}/submit`, {}, KEY);
+  });
+
+  it('will not judge a version the page did not show', async () => {
+    readAppropriation.mockResolvedValue(
+      appropriation({ status: 'PENDING_APPROVAL', rowVersion: 5 }),
+    );
+    expect(failed(await act('approve')).formError).toMatch(/changed after you opened it/);
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('lets the platform answer once it has moved on, so a retry replays', async () => {
+    readAppropriation.mockResolvedValue(appropriation({ status: 'POSTED', rowVersion: 5 }));
+    expect((await act('approve', { reason: 'Agreed' })).ok).toBe(true);
+    expect(apiPost).toHaveBeenCalledWith(`${PATH}/approve`, { reason: 'Agreed' }, KEY);
+  });
+
+  it('needs a reason to reject or reverse', async () => {
+    for (const action of ['reject', 'reverse'] as const) {
+      failed(await act(action, { reason: ' ' }));
+    }
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('sends a reversal date only when one was given', async () => {
+    await act('reverse', { reason: 'Wrong amount', postingDate: '' });
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/reverse`, { reason: 'Wrong amount' }, KEY);
+    await act('reject', { reason: 'Wrong amount', postingDate: '2026-04-02' });
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/reject`, { reason: 'Wrong amount' }, KEY);
+    await act('reverse', { reason: 'Wrong amount', postingDate: '2026-04-02' });
+    expect(apiPost).toHaveBeenLastCalledWith(
+      `${PATH}/reverse`,
+      { reason: 'Wrong amount', posting_date: '02-04-2026' },
+      KEY,
+    );
+  });
+
+  it.each([
+    ['submit', 'regulatory.parameter_missing', /doesn't hold the minimum reserve transfer yet/],
+    ['submit', 'accounting.reserve_transfer_below_minimum', /below the minimum/],
+    ['approve', 'accounting.appropriation_surplus_changed', /surplus changed after/],
+    ['approve', 'accounting.appropriation_self_approval', /someone else must decide/],
+    ['reverse', 'accounting.appropriation_self_reversal', /someone else must reverse/],
+  ] as const)('names %s refused with %s', async (action, code, sentence) => {
+    apiPost.mockRejectedValue(new BackendApiError(409, { code }));
+    expect(failed(await act(action, { reason: 'A reason' })).formError).toMatch(sentence);
+  });
+
+  it('puts a reversal date refusal on its field', async () => {
+    apiPost.mockRejectedValue(
+      new BackendApiError(422, { code: 'accounting.reversal_date_before_original' }),
+    );
+    expect(
+      failed(await act('reverse', { reason: 'A reason', postingDate: '2026-01-01' })).fieldErrors
+        .postingDate,
+    ).toMatch(/before the journal it reverses/);
+  });
+
+  it('lets a redirect through', async () => {
+    const redirect = new Error('NEXT_REDIRECT');
+    apiPost.mockRejectedValue(redirect);
+    rethrow.mockImplementationOnce((error) => {
+      throw error;
+    });
+    await expect(act('cancel')).rejects.toBe(redirect);
+  });
+
+  it('sends no verb it does not know, and hides an unexpected error', async () => {
+    failed(await act('delete' as Action));
+    expect(apiPost).not.toHaveBeenCalled();
+    apiPost.mockRejectedValue(new Error('boom'));
+    expect(failed(await act('cancel')).formError).not.toContain('boom');
+  });
+});
