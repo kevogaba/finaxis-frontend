@@ -158,6 +158,63 @@ test('is hidden from, and refused to, a member without the permission', async ({
   await expect(nav.getByRole('link', { name: 'Appropriations' })).toHaveCount(0);
 });
 
+const field = (page: Page, name: string) => main(page).getByRole('textbox', { name, exact: true });
+const day = (page: Page, label: string) => main(page).getByLabel(new RegExp(`^${label}`));
+
+test('prepares a draft from the list, and submits it', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-draft-as-preparer');
+  await enter(page, LIST, LIST_HEADING);
+  await main(page).getByRole('link', { name: 'New appropriation' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New appropriation' })).toBeVisible();
+  await button(page, 'Create draft').click();
+  await expect(mainText(page, 'Choose a date.')).toHaveCount(3);
+  await day(page, 'Year end').fill('2026-06-30');
+  await day(page, 'AGM date').fill('2026-08-28');
+  await day(page, 'Posting date').fill('2026-09-07');
+  await field(page, 'Transfer to the statutory reserve').fill('120000');
+  await button(page, 'Add a transfer').click();
+  // Only the welfare reserve can take one: never the statutory reserve or retained earnings.
+  await main(page).getByRole('combobox', { name: 'Reserve account 1' }).click();
+  await expect(page.getByRole('option', { name: /Statutory reserve/ })).toHaveCount(0);
+  await page.getByRole('option', { name: /Member welfare reserve/ }).click();
+  await field(page, 'Amount 1').fill('30000.50');
+  await expect(main(page).getByRole('status').filter({ hasText: 'Total' })).toContainText(
+    '150,000.50',
+  );
+  // The platform's own refusal lands on its field, and nothing typed is lost.
+  await button(page, 'Create draft').click();
+  await expect(mainText(page, /No closed fiscal year ends on this date/)).toBeVisible();
+  await day(page, 'Year end').fill('2025-12-31');
+  await button(page, 'Create draft').click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(rows(page, 'Transfers').last()).toContainText('150,000.50');
+  await button(page, 'Submit for approval').click();
+  await confirm(page, 'Submit for approval').click();
+  await expect(statusChip(page, 'Pending approval')).toBeVisible();
+});
+
+test('a maker corrects a rejected draft', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-rejected-as-preparer');
+  await enter(page, RECORD, RECORD_HEADING);
+  await main(page).getByRole('link', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit appropriation' })).toBeVisible();
+  await expect(main(page).getByRole('note')).toContainText('The AGM resolved 60,000 for welfare.');
+  await expect(main(page).getByRole('combobox', { name: 'Reserve account 1' })).toHaveValue(
+    '3000-8.2 · Member welfare reserve',
+  );
+  await field(page, 'Amount 1').fill('60000');
+  await button(page, 'Save changes').click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(rows(page, 'Transfers').last()).toContainText('160,000.00');
+});
+
+test('only a draft can be edited', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-pending-as-preparer');
+  await enter(page, `${RECORD}/edit`, 'Edit appropriation');
+  await expect(mainText(page, 'Only a draft can be changed.')).toBeVisible();
+  await expect(button(page, 'Save changes')).toHaveCount(0);
+});
+
 for (const a11yCase of A11Y_CASES) {
   test(`has no serious accessibility problem (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
     page,
@@ -177,6 +234,12 @@ for (const a11yCase of A11Y_CASES) {
     await scan();
     await button(page, 'Submit for approval').click();
     await expect(dialog(page)).toBeVisible();
+    await scan();
+    await page.goto(`${RECORD}/edit`);
+    await expect(field(page, 'Amount 1')).toHaveValue('50000.00');
+    await day(page, 'AGM date').fill('2025-01-01');
+    await button(page, 'Save changes').click();
+    await expect(mainText(page, 'The AGM must be after the year end.')).toBeVisible();
     await scan();
   });
 }

@@ -182,6 +182,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   code, saying so when there are more (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-07b-posting-rules.md`). A version record also reads
   its rule's newest 100 versions to say what an approval replaces, and the dry run to start from the one in force.
+  The surplus appropriation form's reserve picker (`modules/accounting/appropriations/appropriation-options.ts`) reuses
+  the chart read too, filtered to the equity accounts a transfer may go to.
   The posted-journal search's and the report pages' Branch filter (`modules/accounting/posted-journals/posted-service.ts`'s
   `postedBranchOptions`, the same options for `journal.view` (posted journals) and
   `accounting_report.view` (reports): for a reader holding the code tenant-wide, the branch index

@@ -25,7 +25,7 @@ describe('appropriation rules', () => {
 
   it('gives a draft to its maker alone', () => {
     expect(appropriationNextSteps(PREPARER, appropriation(), MAKER)).toEqual({
-      actions: ['submit', 'cancel'],
+      actions: ['submit', 'edit', 'cancel'],
     });
     expect(appropriationNextSteps(PREPARER, appropriation(), THIRD)).toEqual({
       actions: [],

@@ -108,6 +108,42 @@ const ENGINE: Failures = {
   posting_request_conflict: say('This was already posted. Refresh to see it.'),
 };
 
+/** Creating or changing a draft: a refusal about one field is said on it. */
+export const SAVE_FAILURES: Failures = {
+  ...COMMON,
+  ...JUDGED,
+  appropriation_not_the_maker: say('Only the person who created this draft can change it.'),
+  appropriation_year_not_closed: onField(
+    'yearEndDate',
+    'No closed fiscal year ends on this date. Close the year first, or correct the date.',
+  ),
+  appropriation_declared_year_overlaps: onField(
+    'yearEndDate',
+    'Another posted appropriation has a year end less than twelve months from this one.',
+  ),
+  appropriation_dates_invalid: onField(
+    'agmDate',
+    'The AGM must be after the year end, and the posting date on or after the AGM.',
+  ),
+  appropriation_surplus_not_in_ledger: onField(
+    'surplusSource',
+    "This year ended before your opening balances and the ledger has no close for it. Declare the year's surplus instead.",
+  ),
+  appropriation_declared_surplus_not_allowed: onField(
+    'surplusSource',
+    'A surplus can be declared only for a year that ended on or before the date of your opening balances, and that the ledger has no close for. Take it from the ledger instead.',
+  ),
+  appropriation_surplus_source_invalid: onField(
+    'surplusSource',
+    'Declare a surplus only when it is not taken from the ledger.',
+  ),
+  statutory_reserve_account_missing: onField(
+    'statutoryReserveAmount',
+    'No account is designated as the statutory reserve. Set one up in the chart of accounts first.',
+  ),
+  appropriation_narrative_too_long: onField('narrative', 'Keep the narrative to 500 characters.'),
+};
+
 const SELF_APPROVAL = say('You prepared this appropriation, so someone else must decide.');
 const NOT_THE_MAKER = say('Only the person who created this draft can do this.');
 
