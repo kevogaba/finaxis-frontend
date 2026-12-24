@@ -212,7 +212,8 @@ app/
 │   │                            # adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account
-│   │                            # roll-up, the balance sheet, the income statement and the account ledger
+│   │                            # roll-up, the balance sheet, the income statement, the cash flow statement,
+│   │                            # changes in equity and the account ledger
 │   │                            # (ledger/[accountId]/: one sealed cursor in the URL, no trail)
 │   │                            # exchange-rates/: the reference rates (list, propose up to 100, record
 │   │                            # with approve, reject and withdraw), and tolerances/ (the band a

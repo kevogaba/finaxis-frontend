@@ -191,9 +191,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `docs/superpowers/plans/2026-12-16-accounting-05-posted-journals.md`, R12; the report filter, plan
   `docs/superpowers/plans/2026-12-16-accounting-06-reports.md`, R3).
   The accounting reports (`modules/accounting/reports`: the trial balance, account roll-up, balance
-  sheet and income statement) are a thirteenth, named exception: the platform serves each whole
+  sheet, income statement, cash flow statement and changes in equity) are a thirteenth, named exception: the platform serves each whole
   (`ReportController`: one row per account with a balance or movement, or every chart node beneath
-  the root at depth at most 6, with no row cap beyond the tenant's chart), so they are reports, not
+  the root at depth at most 6, with no row cap beyond the tenant's chart; the last two, `ClassifiedStatementController`, one row or
+  column per reporting line of the pack), so they are reports, not
   data-listing directories — no licence for an unbounded list. The account ledger is paged (plan
   `docs/superpowers/plans/2026-12-16-accounting-06-reports.md`, R18).
   The institution wizard's Regulatory pack picker and the institution record's Regulatory pack line

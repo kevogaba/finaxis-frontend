@@ -4073,6 +4073,83 @@ function classificationActingAs(
   };
 }
 
+/** Drift slice 3b: every balance sheet account has a line, the pack has two languages and the books
+ * opened the day before 2026, so both classified statements can be read. */
+function classifiedStatements({ classified }: { classified: boolean }): RunState {
+  const line = (
+    position: number,
+    lineCode: string,
+    label: string,
+    section: string | null,
+  ): FakeReportingLine => {
+    const scheme = section === null ? 'EQUITY_COMPONENT' : 'CASH_FLOW';
+    return {
+      id: reportingLineSeedId(position),
+      scheme,
+      statementCode: scheme,
+      section,
+      lineCode,
+      label,
+      inForce: true,
+    };
+  };
+  const held: Record<string, string[]> = {};
+  // The seeded chart in code order: ten accounts a root (assets, liabilities, equity, income,
+  // expenses, other assets). Account 4 is `1000-1.2`, the cash account.
+  const classify = (first: number, last: number, ...lines: number[]) => {
+    for (let position = first; position <= last; position += 1) {
+      held[`e4000000-0000-4000-8000-${String(position).padStart(12, '0')}`] =
+        lines.map(reportingLineSeedId);
+    }
+  };
+  classify(1, 10, 2);
+  classify(4, 4, 1);
+  classify(11, 20, 3);
+  classify(21, 25, 5, 6);
+  classify(26, 30, 5, 7);
+  classify(51, 60, 4);
+  return {
+    ...withBaselineGrants(accountingControllerWithReads(), [
+      'gl_account.view',
+      'regulatory_policy.view',
+    ]),
+    chartTemplates: { languages: ['en', 'sw'], adoptions: [] },
+    classification: {
+      requiredSchemes: ['CASH_FLOW', 'EQUITY_COMPONENT'],
+      lines: [
+        line(1, 'CF_CASH', 'Cash and bank balances', 'CASH'),
+        line(2, 'CF_LOANS', 'Change in member loans', 'OPERATING'),
+        line(3, 'CF_SAVINGS', 'Change in member savings', 'OPERATING'),
+        line(4, 'CF_ASSETS', 'Purchase of equipment', 'INVESTING'),
+        line(5, 'CF_SHARES', 'Member shares issued', 'FINANCING'),
+        line(6, 'EQ_SHARES', 'Member share capital', null),
+        line(7, 'EQ_RESERVES', 'Reserves', null),
+      ],
+      held: classified ? held : {},
+    },
+    openingBatches: [
+      {
+        id: accountingUuid('0c1d0000', 1),
+        openingDate: '2025-12-31',
+        description: 'Balances from the old system',
+        status: 'POSTED',
+        statusReason: null,
+        createdBy: ACCOUNTING_SCENARIO_IDS.members.accountant.user,
+        submittedBy: ACCOUNTING_SCENARIO_IDS.members.accountant.user,
+        submittedAt: '2026-01-01T07:00:00Z',
+        decidedBy: ACCOUNTING_SCENARIO_IDS.members.approver.user,
+        decidedAt: '2026-01-01T08:00:00Z',
+        postingRequestId: accountingUuid('0c1d0000', 2),
+        reversedBy: null,
+        reversedAt: null,
+        reversalPostingRequestId: null,
+        rowVersion: 2,
+        lines: [],
+      },
+    ],
+  };
+}
+
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
 const BUILDERS = {
@@ -4670,6 +4747,9 @@ const BUILDERS = {
   // all three roles with the prior-period break-glass for the stale-cursor case.
   'accounting-branch-report-viewer': branchReportViewer,
   'accounting-as-controller-with-reads': accountingControllerWithReads,
+  'accounting-classified-statements': () => classifiedStatements({ classified: true }),
+  // The same reader before any account has a line: both statements are refused.
+  'accounting-unclassified-statements': () => classifiedStatements({ classified: false }),
   'accounting-as-all-roles-with-prior-period': accountingAllRolesWithPriorPeriod,
   // Completion slice 3: opening balances, by who acts and what the tenant already has.
   'opening-empty-as-preparer': openingActingAs('accountant', 'empty', ['opening_balance.prepare']),

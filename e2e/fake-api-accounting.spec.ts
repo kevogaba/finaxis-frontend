@@ -2444,6 +2444,68 @@ test.describe('fake API reports (slice 6, contract F)', () => {
     ).toEqual({ status: 400, code: 'invalid_parameter' });
   });
 
+  test('the classified statements tie out, follow the language and explain a year before the books opened', async ({
+    request,
+  }) => {
+    interface CashFlowWire {
+      covers_from: string | null;
+      books_opened_on: string | null;
+      opening_cash: string;
+      net_surplus: string;
+      operating: { lines: { line_code: string; label: string }[]; total: string };
+      net_change_in_cash: string;
+      closing_cash: string;
+      comparative: Omit<CashFlowWire, 'comparative'> | null;
+    }
+    interface EquityWire {
+      components: { line_code: string }[];
+      unclosed_earnings: { surplus: string };
+      total: { opening: string; closing: string };
+      comparative: unknown;
+    }
+    const headers = await contextFor(request, 'accounting-classified-statements', null);
+    const cash = await read<CashFlowWire>(
+      request,
+      `${REPORTS}/cash-flow-statement?${YTD}&comparative=true&language_code=sw`,
+      headers,
+    );
+    expect(cash).toMatchObject({
+      covers_from: '01-01-2026',
+      books_opened_on: '31-12-2025',
+      opening_cash: '0',
+      net_surplus: '134215.000000',
+      net_change_in_cash: '98765432110249758.210000',
+      closing_cash: '98765432110249758.210000',
+      comparative: { covers_from: null, closing_cash: '0' },
+    });
+    expect(cash.operating.lines.map((line) => line.label)).toEqual([
+      'Change in member loans (sw)',
+      'Change in member savings (sw)',
+    ]);
+
+    const equity = await read<EquityWire>(request, `${REPORTS}/changes-in-equity?${YTD}`, headers);
+    expect(equity.components.map((component) => component.line_code)).toEqual([
+      'EQ_SHARES',
+      'EQ_RESERVES',
+    ]);
+    // The assets less the liabilities, all of it the year's surplus.
+    expect(equity.unclosed_earnings.surplus).toBe('134215.000000');
+    expect(equity.total).toMatchObject({ opening: '0', closing: '134215.000000' });
+    expect(equity.comparative).toBeNull();
+
+    expect(
+      await refusal(
+        await request.get(`${REPORTS}/cash-flow-statement?${YTD}&language_code=fr`, { headers }),
+      ),
+    ).toEqual({ status: 422, code: 'accounting.statement_language_unavailable' });
+    const unclassified = await contextFor(request, 'accounting-as-controller', null);
+    expect(
+      await refusal(
+        await request.get(`${REPORTS}/changes-in-equity?${YTD}`, { headers: unclassified }),
+      ),
+    ).toEqual({ status: 422, code: 'accounting.statement_accounts_unclassified' });
+  });
+
   test('the roll-up YTD returns 60 nodes in code order, root 1000 subtree_signed 98765432110379258.210000 and own_signed 0; rooted at 1000-1 it starts with that node at depth 1; an unknown root 404 gl_account_not_found', async ({
     request,
   }) => {

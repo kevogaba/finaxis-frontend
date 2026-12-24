@@ -33,6 +33,10 @@ const BALANCE_SHEET = `${REPORTS}/balance-sheet`;
 const BALANCE_SHEET_HEADING = 'Balance sheet';
 const INCOME = `${REPORTS}/income-statement`;
 const INCOME_HEADING = 'Income statement';
+const CASH_FLOW = `${REPORTS}/cash-flow`;
+const CASH_FLOW_HEADING = 'Cash flow statement';
+const EQUITY = `${REPORTS}/changes-in-equity`;
+const EQUITY_HEADING = 'Changes in equity';
 const CHART = '/accounting/accounts';
 const FISCAL = '/accounting/fiscal';
 
@@ -181,6 +185,8 @@ test.describe('reports: hub and access', () => {
       'Open trial balance',
       'Open balance sheet',
       'Open income statement',
+      'Open cash flow statement',
+      'Open changes in equity',
       'Open account roll-up',
     ]) {
       await expect(mainLink(page, name)).toBeVisible();
@@ -558,6 +564,70 @@ test.describe('reports: statements and roll-up', () => {
     await expect(mainText(page, 'Net income, 1 Jan 2026 to 7 Sep 2026')).toBeVisible();
   });
 
+  test('the cash flow ends at the cash account, in either language, beside a year earlier', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-classified-statements');
+    await open(page, `${CASH_FLOW}?${WINDOW}`, CASH_FLOW_HEADING);
+    const change = main(page).getByRole('table', { name: 'Change in cash' });
+    await expect(cellsOf(rowOf(change, 'Cash at the end'))).toHaveText([`KES ${LEAF_CLOSING}`]);
+
+    await selectMuiOption(page, 'Language', /Swahili/);
+    await expect(page).toHaveURL(/language=sw/);
+    await expect(mainText(page, 'Change in member loans (sw)')).toBeVisible();
+
+    await selectMuiOption(page, 'Compare with', /A year earlier/);
+    await expect(
+      mainText(
+        page,
+        'Your books opened on 31 Dec 2025, so there are no movements for 1 Jan 2025 to 7 Sep 2025.',
+      ),
+    ).toBeVisible();
+    await expect(cellsOf(rowOf(change, 'Cash at the end'))).toHaveText([
+      `KES ${LEAF_CLOSING}`,
+      'KES 0.00',
+    ]);
+  });
+
+  test('changes in equity closes at the surplus not yet closed', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-classified-statements');
+    await open(page, `${EQUITY}?${WINDOW}`, EQUITY_HEADING);
+    const table = main(page).getByRole('table', { name: 'Changes in equity' });
+    await expect(table.getByRole('columnheader')).toHaveText([
+      'Movement',
+      'Member share capital',
+      'Reserves',
+      'Earnings not yet closed',
+      'Total',
+    ]);
+    await expect(cellsOf(rowOf(table, 'Closing balance'))).toHaveText([
+      'KES 0.00',
+      'KES 0.00',
+      'KES 134,215.00',
+      'KES 134,215.00',
+    ]);
+  });
+
+  test('a statement with unclassified accounts is not shown and links to them', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-unclassified-statements');
+    await open(page, `${CASH_FLOW}?${WINDOW}`, CASH_FLOW_HEADING);
+    await expect(
+      mainText(
+        page,
+        'Some accounts have no line on this statement yet. It can be shown once every account has one.',
+      ),
+    ).toBeVisible();
+    await mainLink(page, 'See the accounts').click();
+    await expect(page).toHaveURL(/\/accounting\/accounts\/unclassified\?scheme=CASH_FLOW$/);
+  });
+
   test('the income statement says amounts are in the functional currency', async ({
     context,
     page,
@@ -721,6 +791,25 @@ test.describe('reports: accessibility', () => {
       await expectA11yCaseApplied(page, a11yCase);
       await expectNoSeriousOrCriticalViolations(page);
     });
+
+    for (const [name, path, heading] of [
+      ['the cash flow statement', CASH_FLOW, CASH_FLOW_HEADING],
+      ['changes in equity', EQUITY, EQUITY_HEADING],
+    ] as const) {
+      test(`${name} beside a year earlier has no serious accessibility violations and no horizontal overflow at 375 px (${label})`, async ({
+        context,
+        page,
+      }, testInfo) => {
+        await authenticate(context, testInfo, 'accounting-classified-statements');
+        await applyA11yCase(page, a11yCase);
+        await open(page, `${path}?${WINDOW}&comparative=true`, heading);
+        await expect(
+          mainText(page, 'Both years use the lines your accounts have today.'),
+        ).toBeVisible();
+        await expectA11yCaseApplied(page, a11yCase);
+        await expectNoSeriousOrCriticalViolations(page);
+      });
+    }
 
     test(`the account roll-up has no serious accessibility violations and no horizontal overflow at 375 px (${label})`, async ({
       context,

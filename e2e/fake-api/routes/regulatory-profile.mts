@@ -205,6 +205,10 @@ function profileFor(state: RunState, access: AccessContext) {
   };
 }
 
+/** The pack's languages: the chart template and statement scenarios add one to version 1's. */
+export const supportedLanguages = (state: RunState): readonly string[] =>
+  state.chartTemplates?.languages ?? ['en'];
+
 export const regulatoryProfileRoutes: Route[] = [
   route('GET', '/api/v1/tenant/regulatory-profile', (context) => {
     const access = requireContext(context);

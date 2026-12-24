@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comparativeSpanLabel, joinComparativeLines } from './report-comparison';
+import { comparativeSpanLabel, joinComparativeLines, coverageNote } from './report-comparison';
 
 const CASH = {
   accountId: 'a1',
@@ -55,5 +55,39 @@ describe('comparativeSpanLabel', () => {
     expect(comparativeSpanLabel('01-03-2027', '28-02-2027')).toBe(
       'A year earlier (no matching day)',
     );
+  });
+});
+
+describe('coverageNote', () => {
+  const window = { fromDate: '01-01-2027', toDate: '07-09-2027' };
+
+  it('says nothing when the books were open for the whole window or no opening is known', () => {
+    expect(
+      coverageNote({ ...window, coversFrom: '01-01-2027', booksOpenedOn: '31-12-2026' }),
+    ).toBeNull();
+    expect(coverageNote({ ...window, coversFrom: '01-01-2027', booksOpenedOn: null })).toBeNull();
+  });
+
+  it('names the first day covered when the books opened inside the window', () => {
+    expect(coverageNote({ ...window, coversFrom: '01-04-2027', booksOpenedOn: '31-03-2027' })).toBe(
+      'Your books opened on 31 Mar 2027, so the movements for 1 Jan 2027 to 7 Sep 2027 start on 1 Apr 2027.',
+    );
+  });
+
+  it('says there are no movements when the books opened at or after its end', () => {
+    expect(coverageNote({ ...window, coversFrom: null, booksOpenedOn: '30-09-2027' })).toBe(
+      'Your books opened on 30 Sep 2027, so there are no movements for 1 Jan 2027 to 7 Sep 2027.',
+    );
+  });
+
+  it('says nothing about the opening for a window with no day in it', () => {
+    expect(
+      coverageNote({
+        fromDate: '01-03-2027',
+        toDate: '28-02-2027',
+        coversFrom: null,
+        booksOpenedOn: '31-12-2020',
+      }),
+    ).toBeNull();
   });
 });

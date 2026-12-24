@@ -24,10 +24,12 @@ import type {
   FakeGlAccount,
   FakeJournalEntry,
   FakeJournalLine,
+  FakeReportingLine,
   RunState,
 } from '../state.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
-import { chartOf } from './gl-accounts.mts';
+import { chartOf, unclassifiedSchemes } from './gl-accounts.mts';
+import { supportedLanguages } from './regulatory-profile.mts';
 import { ensureManualJournalsSeeded } from './manual-journals.mts';
 
 /**
@@ -51,8 +53,8 @@ import { ensureManualJournalsSeeded } from './manual-journals.mts';
  * before the cursor makes the cursor stale (`422 accounting.report_cursor_stale`, R19).
  *
  * Not modelled (the fake's limits): the `accounting-report` rate limit,
- * `accounting.trial_balance_unbalanced` and `accounting.balance_sheet_unbalanced` (the fake ledger always
- * balances), and the 4096-character cap's growth with write concurrency.
+ * `accounting.trial_balance_unbalanced`, `accounting.balance_sheet_unbalanced` and the two `_unreconciled`
+ * codes (the fake ledger always balances), a tenant without a pack, an equity account on a cash line, and the 4096-character cap's growth with write concurrency.
  */
 
 const EXPORT_CODE = 'accounting_report.export';
@@ -646,6 +648,233 @@ function pageSizeOf(raw: string | null): number {
 
 // --- Routes -----------------------------------------------------------------------------------
 
+// --- Statements read through the pack's lines --------------------------------------------------
+
+/** `JooqStatementMovementQueries.classOf`: a reversal takes the class of the journal it reverses. */
+function movementClassOf(state: RunState, entry: FakeJournalEntry): string | null {
+  const original = entriesOf(state).find((other) => other.id === entry.reversesJournalEntryId);
+  const type = (original ?? entry).entryType;
+  return ['OPENING', 'CLOSING', 'APPROPRIATION', 'REVALUATION'].includes(type) ? type : null;
+}
+
+/** The figures of a set of accounts over a window (`WindowLedger`), debit positive. */
+function windowLedger(state: RunState, branchId: string | null, span: Span) {
+  const rows = rowsOf(state)
+    .filter(onBranch(branchId))
+    .filter((row) => row.postingDate <= span.to);
+  return (accountIds: ReadonlySet<string>) => {
+    const mine = rows.filter((row) => accountIds.has(row.accountId));
+    const inside = mine.filter((row) => row.postingDate >= span.from);
+    const moved = (movementClass: string | null) =>
+      sumOf(
+        inside.filter((row) => movementClassOf(state, row.entry) === movementClass),
+        signedFunctional,
+      );
+    return {
+      before: sumOf(
+        mine.filter((row) => row.postingDate < span.from),
+        signedFunctional,
+      ),
+      after: sumOf(mine, signedFunctional),
+      opening: moved('OPENING'),
+      closing: moved('CLOSING'),
+      appropriation: moved('APPROPRIATION'),
+      revaluation: moved('REVALUATION'),
+      ordinary: moved(null),
+    };
+  };
+}
+
+/** A figure the platform computes from sums: a nil one is `0` whatever contributed. */
+const wire = (units: bigint): string => (units === ZERO_UNITS ? ZERO : wireUnits(units));
+
+const accountsWhere = (state: RunState, matches: (account: FakeGlAccount) => boolean) =>
+  new Set(
+    chartOf(state)
+      .filter(matches)
+      .map((account) => account.id),
+  );
+const isProfitAndLoss = (account: FakeGlAccount): boolean =>
+  account.accountClass === 'INCOME' || account.accountClass === 'EXPENSE';
+
+type LineAccounts = (line: FakeReportingLine) => ReadonlySet<string>;
+
+function cashFlowFigures(
+  state: RunState,
+  branchId: string | null,
+  span: Span,
+  lines: readonly FakeReportingLine[],
+  accountsOn: LineAccounts,
+  labelOf: (line: FakeReportingLine) => string,
+) {
+  const ledger = windowLedger(state, branchId, span);
+  const earnings = ledger(accountsWhere(state, isProfitAndLoss));
+  const cash = ledger(
+    new Set(
+      lines.filter((line) => line.section === 'CASH').flatMap((line) => [...accountsOn(line)]),
+    ),
+  );
+  const netIncome = -(earnings.after - earnings.before - earnings.closing);
+  const openedEarnings = -earnings.opening;
+  const netSurplus = netIncome - openedEarnings;
+  const section = (name: string, added = ZERO_UNITS) => {
+    const amounts = lines
+      .filter((line) => line.section === name)
+      .map((line) => ({ line, amount: -ledger(accountsOn(line)).ordinary }));
+    const total = amounts.reduce((sum, { amount }) => sum + amount, added);
+    return {
+      total,
+      body: {
+        lines: amounts.map(({ line, amount }) => ({
+          line_code: line.lineCode,
+          label: labelOf(line),
+          amount: wire(amount),
+        })),
+        total: wire(total),
+      },
+    };
+  };
+  const operating = section('OPERATING', netSurplus + earnings.revaluation);
+  const investing = section('INVESTING');
+  const financing = section('FINANCING');
+  return {
+    opening_cash: wire(cash.before + cash.opening),
+    net_income: wire(netIncome),
+    opened_earnings: wire(openedEarnings),
+    net_surplus: wire(netSurplus),
+    unrealised_exchange_differences: wire(earnings.revaluation),
+    operating: operating.body,
+    investing: investing.body,
+    financing: financing.body,
+    exchange_effect_on_cash: wire(cash.revaluation),
+    net_change_in_cash: wire(
+      operating.total + investing.total + financing.total + cash.revaluation,
+    ),
+    closing_cash: wire(cash.after),
+  };
+}
+
+function equityFigures(
+  state: RunState,
+  branchId: string | null,
+  span: Span,
+  lines: readonly FakeReportingLine[],
+  accountsOn: LineAccounts,
+  labelOf: (line: FakeReportingLine) => string,
+) {
+  const ledger = windowLedger(state, branchId, span);
+  const rowsFor = (accountIds: ReadonlySet<string>, earnings: boolean) => {
+    const net = ledger(accountIds);
+    const moved = -(net.ordinary + net.revaluation);
+    return {
+      opening: wire(-(net.before + net.opening)),
+      surplus: earnings ? wire(moved) : ZERO,
+      year_end_close: wire(-net.closing),
+      appropriation: wire(-net.appropriation),
+      other_movements: earnings ? ZERO : wire(moved),
+      closing: wire(-net.after),
+    };
+  };
+  const columns = [
+    ...lines.map((line) => rowsFor(accountsOn(line), false)),
+    rowsFor(accountsWhere(state, isProfitAndLoss), true),
+  ];
+  const total = (key: keyof ReturnType<typeof rowsFor>) =>
+    wire(columns.reduce((sum, column) => sum + unitsOf(column[key]), ZERO_UNITS));
+  return {
+    components: lines.map((line, index) => ({
+      line_code: line.lineCode,
+      label: labelOf(line),
+      rows: columns[index],
+    })),
+    unclosed_earnings: columns.at(-1),
+    total: {
+      opening: total('opening'),
+      surplus: total('surplus'),
+      year_end_close: total('year_end_close'),
+      appropriation: total('appropriation'),
+      other_movements: total('other_movements'),
+      closing: total('closing'),
+    },
+  };
+}
+
+/** `ClassifiedStatementService.statement`: the window, the language, then every account classified. */
+function classifiedStatement(
+  context: RouteContext,
+  scheme: 'CASH_FLOW' | 'EQUITY_COMPONENT',
+  figures: typeof cashFlowFigures | typeof equityFigures,
+): void {
+  const access = reportAccess(context);
+  const { query, state } = context;
+  const from = wireDateParam(query, 'from');
+  const to = wireDateParam(query, 'to');
+  const periodId = uuidParam(query, 'fiscal_period_id');
+  const branchId = uuidParam(query, 'branch_id');
+  const comparative = booleanParam(query, 'comparative');
+
+  requireReportView(access, branchId);
+  const span = spanOf(state, { periodId, from, to });
+  requireBranchInOrganisation(access, branchId);
+  const language = query.get('language_code') ?? 'en';
+  if (!supportedLanguages(state).includes(language)) {
+    throw problem(
+      422,
+      'accounting.statement_language_unavailable',
+      'The statement is not available in this language.',
+    );
+  }
+  const held = (accountId: string) => state.classification?.held[accountId] ?? [];
+  const missing = chartOf(state)
+    .filter((account) => account.status === 'ACTIVE' || account.status === 'INACTIVE')
+    .filter(
+      (account) => unclassifiedSchemes(state, account, held(account.id), [scheme]).length > 0,
+    );
+  if (missing.length > 0) {
+    const codes = missing.map((account) => account.code).sort();
+    throw problem(
+      422,
+      'accounting.statement_accounts_unclassified',
+      `These accounts are not classified under ${scheme}: ${codes.slice(0, 50).join(', ')}.`,
+    );
+  }
+
+  const lines = (state.classification?.lines ?? []).filter(
+    (line) => line.scheme === scheme && line.inForce,
+  );
+  const opened = (state.openingBatches ?? []).find((batch) => batch.status === 'POSTED');
+  const year = (window: Span) => {
+    const firstDay =
+      opened !== undefined && shiftDay(opened.openingDate, 1) > window.from
+        ? shiftDay(opened.openingDate, 1)
+        : window.from;
+    return {
+      fiscal_period_id: window.periodId,
+      from_date: wireOfIso(window.from),
+      to_date: wireOfIso(window.to),
+      covers_from: firstDay <= window.to ? wireOfIso(firstDay) : null,
+      books_opened_on: opened === undefined ? null : wireOfIso(opened.openingDate),
+      ...figures(
+        state,
+        branchId,
+        window,
+        lines,
+        (line) => accountsWhere(state, (account) => held(account.id).includes(line.id)),
+        // The fake's lines have an English label only; another language is marked with its code.
+        (line) => (language === 'en' ? line.label : `${line.label} (${language})`),
+      ),
+    };
+  };
+  sendJson(context.res, 200, {
+    functional_currency_code: GREENFIELD_FUNCTIONAL_CURRENCY,
+    branch_id: branchId,
+    pack_version_id: '0c1c0000-0000-4000-8000-000000000001',
+    language_code: language,
+    ...year(span),
+    comparative: comparative ? year(comparativeSpan(span)) : null,
+  });
+}
+
 export const reportRoutes: readonly Route[] = [
   route('GET', '/api/v1/accounting/reports/trial-balance', (context) => {
     const access = reportAccess(context);
@@ -781,6 +1010,14 @@ export const reportRoutes: readonly Route[] = [
         ? incomeStatementFigures(state, branchId, comparativeSpan(span))
         : null,
     });
+  }),
+
+  route('GET', '/api/v1/accounting/reports/cash-flow-statement', (context) => {
+    classifiedStatement(context, 'CASH_FLOW', cashFlowFigures);
+  }),
+
+  route('GET', '/api/v1/accounting/reports/changes-in-equity', (context) => {
+    classifiedStatement(context, 'EQUITY_COMPONENT', equityFigures);
   }),
 
   route('GET', '/api/v1/accounting/reports/balance-sheet', (context) => {

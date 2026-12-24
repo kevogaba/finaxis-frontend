@@ -337,3 +337,8 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   `comparative` is all zeros, with nothing to tell that apart from a year without postings; the cash flow and changes in
   equity carry `books_opened_on` and `covers_from`. The pages say the books may not have been open. Ask: the same two
   fields on these two statements.
+- **AG-61: a line of the cash flow or of changes in equity can't be traced to its accounts.** Each line is a sum over
+  the accounts classified to it, and no route names them, so the pages can't link a figure to its ledgers. The refusals
+  `statement_accounts_unclassified` and `classification_not_applicable` name the accounts only in their prose, which the
+  frontend doesn't show; the first links to the unclassified list, the second has no list to link to. Ask: the account
+  ids and amounts behind a line, and the account ids on both refusals.
