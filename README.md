@@ -738,6 +738,11 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   platform's, and its parameter checks are an approximation of the catalogue (the platform's catalogue
   holds the key and value rules); it requires the four keys every licence class carries in a set, and
   it stamps every write with one fixed instant rather than the wall clock.
+  A pack's record also has a tab for its chart templates (`.../templates`, filtered by status, each
+  with a page of its accounts in every language) and one for its reporting lines
+  (`.../statement-lines`, by statement and by the date they are in force; today when none is given).
+  Both are read only: the platform's migrations write them (`/api/v1/platform/chart-templates` and
+  `/reporting-lines`, platform #523).
 - Configuration changes (`/admin/configuration-changes`, `modules/administration/configuration-changes/`)
   lists who changed which configuration value, when, and from what to what, newest first
   (`GET /api/v1/tenant/configuration-changes`, platform #504, `config_change.view`, tenant-wide).

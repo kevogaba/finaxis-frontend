@@ -17,6 +17,7 @@ import { businessDateRoutes } from './routes/business-date.mts';
 import { invitationRoutes } from './routes/invitations.mts';
 import { membershipRoutes } from './routes/memberships.mts';
 import { platformRecordRoutes } from './routes/platform-records.mts';
+import { packReferenceDataRoutes } from './routes/pack-reference-data.mts';
 import { regulatoryPackRoutes } from './routes/regulatory-packs.mts';
 import { regulatoryBindingRoutes } from './routes/regulatory-bindings.mts';
 import { regulatoryProfileRoutes } from './routes/regulatory-profile.mts';
@@ -31,6 +32,7 @@ const routes: Route[] = [
   ...authRoutes,
   ...platformTenantRoutes,
   ...regulatoryPackRoutes,
+  ...packReferenceDataRoutes,
   ...regulatoryBindingRoutes,
   ...authorityLimitRoutes,
   ...businessCalendarRoutes,

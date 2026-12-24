@@ -28,7 +28,7 @@ import {
   labelFor,
 } from '../../reference-data';
 import type { TemplateAccount } from '../template-contract';
-import type { TemplateLanguages } from '../template-rules';
+import { languagesOf, nameHeading, type TemplateLanguages } from '../template-rules';
 
 const TITLE = 'Accounts in this template';
 
@@ -58,8 +58,8 @@ function Lines({ values }: { values: readonly string[] }) {
 
 interface TemplateAccountsSectionProps {
   result: Loaded<{ items: TemplateAccount[]; page: PageMetadata }>;
-  /** The language the names are in. */
-  language: string;
+  /** The language the names are in. Omit it to show every language the accounts carry. */
+  language?: string;
   /** Offered as a choice when there is more than one. Omit it where the language is settled. */
   languages?: TemplateLanguages;
 }
@@ -94,6 +94,8 @@ export function TemplateAccountsSection({
         ]
       : [];
 
+  const shown =
+    language === undefined ? languagesOf(items.map((account) => account.names)) : [language];
   const countLabel = `${page.totalItems} ${page.totalItems === 1 ? 'account' : 'accounts'}`;
 
   return (
@@ -109,7 +111,9 @@ export function TemplateAccountsSection({
               <TableHead>
                 <TableRow>
                   <TableCell>Code</TableCell>
-                  <TableCell>Name</TableCell>
+                  {shown.map((code) => (
+                    <TableCell key={code}>{nameHeading(code, shown)}</TableCell>
+                  ))}
                   <TableCell>Under</TableCell>
                   <TableCell>Class</TableCell>
                   <TableCell>Usage</TableCell>
@@ -123,9 +127,11 @@ export function TemplateAccountsSection({
                     <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700 }}>
                       {account.code}
                     </TableCell>
-                    <TableCell>
-                      <TruncatedText value={account.names[language] ?? '—'} maxWidth={280} />
-                    </TableCell>
+                    {shown.map((code) => (
+                      <TableCell key={code}>
+                        <TruncatedText value={account.names[code] ?? '—'} maxWidth={280} />
+                      </TableCell>
+                    ))}
                     <TableCell sx={{ fontFamily: 'monospace' }}>
                       {account.parentCode ?? '—'}
                     </TableCell>
