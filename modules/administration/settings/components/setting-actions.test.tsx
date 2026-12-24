@@ -64,6 +64,35 @@ describe('SettingActions', () => {
     expect(await screen.findByText('Default time zone updated')).toBeInTheDocument();
   });
 
+  it.each([
+    ['member_number_prefix', 'Member number prefix', 'GF-', 'Prefix'],
+    ['member_number_padding', 'Member number digits', '6', 'Digits'],
+  ] as const)(
+    'edits %s as typed text, starting from the current value',
+    async (key, label, value, field) => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <SettingActions settingKey={key} label={label} value={value} reset={false} />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Edit' }));
+      const dialog = screen.getByRole('dialog', { name: `Edit ${label.toLowerCase()}` });
+      const input = within(dialog).getByRole('textbox', { name: field });
+      expect(input).toHaveValue(value);
+      expect(input).toBeRequired();
+      await user.clear(input);
+      await user.type(input, '8');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => {
+        expect(updateSetting).toHaveBeenCalledTimes(1);
+      });
+      expect(sent(updateSetting)?.get('key')).toBe(key);
+      expect(sent(updateSetting)?.get('value')).toBe('8');
+      expect(await screen.findByText(`${label} updated`)).toBeInTheDocument();
+    },
+  );
+
   it('offers no raw offset, and keeps a stored zone the list lacks', async () => {
     const user = userEvent.setup();
     renderWithProviders(

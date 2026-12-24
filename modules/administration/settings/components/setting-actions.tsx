@@ -11,7 +11,13 @@ import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import { timeZones } from '@/modules/administration/branches/branch-rules';
 import { resetSetting, updateSetting } from '../settings-actions';
-import { resetTurnsOff, resetWarning, switchChange, type EditableKey } from '../settings-rules';
+import {
+  resetTurnsOff,
+  resetWarning,
+  switchChange,
+  TYPED_SETTINGS,
+  type EditableKey,
+} from '../settings-rules';
 
 const RESET_DESCRIPTION = "The stored value is removed, so the platform's default applies again.";
 
@@ -61,7 +67,7 @@ interface SettingActionsProps {
   contextOrganisationId?: string;
 }
 
-/** Edit (the time zone; a switch edits itself) and Reset to default, with their dialogs. */
+/** Edit (the time zone or a typed value; a switch edits itself) and Reset to default, with their dialogs. */
 export function SettingActions({
   settingKey,
   label,
@@ -77,7 +83,8 @@ export function SettingActions({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const editRef = useRef<HTMLButtonElement | null>(null);
   const previousReset = useRef<boolean | null>(null);
-  const editsValue = settingKey === 'default_timezone';
+  const typed = TYPED_SETTINGS[settingKey];
+  const editsValue = settingKey === 'default_timezone' || typed !== undefined;
 
   // I3 (07's pattern, business-date-actions.tsx): a successful Reset flips `reset` to false, which
   // unmounts the Reset button and its dialog, so focus would fall to <body>. Comparing against the
@@ -135,7 +142,19 @@ export function SettingActions({
           fields={(fieldErrors) => (
             <>
               {keyField}
-              <TimeZoneField current={value} error={fieldErrors.value} />
+              {typed ? (
+                <TextField
+                  name="value"
+                  label={typed.field}
+                  defaultValue={value ?? ''}
+                  required
+                  autoComplete="off"
+                  error={Boolean(fieldErrors.value)}
+                  helperText={fieldErrors.value ?? typed.problem}
+                />
+              ) : (
+                <TimeZoneField current={value} error={fieldErrors.value} />
+              )}
             </>
           )}
         />

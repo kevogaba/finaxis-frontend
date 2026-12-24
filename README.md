@@ -648,7 +648,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     (BG-16).
 - Settings (`/admin/settings`, `modules/administration/settings/`) reads the catalogue and the
   tenant's stored keys in one bounded read, and files them under the platform's own groups
-  (General, Approvals, Business date, Audit) with its labels and descriptions; keys outside the
+  (General, Approvals, Business date, Audit, Members) with its labels and descriptions; keys outside the
   catalogue stay in a collapsed "Other stored settings". A holder of `settings.update` (and its
   view) tenant-wide edits the default time zone (an IANA zone) and flips the three maker-checker
   switches and automatic advance, each after a confirmation; turning a maker-checker switch off
@@ -657,6 +657,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   (platform #379, #416), has the opposite polarity: it starts Off and is on only for a stored
   `true`. Reset to default is offered once a value is stored (`is_default`); for a switch whose
   default is off (that one) Reset turns the control off, so it needs the same reason and says so.
+  The Members group sets how a new member number is written (platform #532): a prefix of up to six
+  capital letters, digits, `/` or `-`, the number of digits (1 to 12), and whether the home branch's
+  code is in it. The two typed values are checked on their field before they are sent.
   Base currency (the institution's own currency) is read-only, and audit retention (the
   platform's) is edited on the institution record's Settings tab in the platform workspace
   (`docs/backend-gaps.md` BG-04, BG-12).

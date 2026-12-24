@@ -11,6 +11,7 @@ import {
   settingActions,
   settingNote,
   settingValueLabel,
+  settingValueProblem,
   switchChange,
   resetTurnsOff,
   resetWarning,
@@ -63,6 +64,7 @@ describe('settings rules', () => {
       setting('business_date_auto_advance_enabled', { group: 'Business date' }),
       setting('default_timezone'),
       setting('legacy.operational_profile', { group: null, label: null, description: null }),
+      setting('member_number_padding', { group: 'Members' }),
       setting('new_key', { group: 'Security' }),
       setting('require_maker_checker_for_branch_creation', { group: 'Approvals' }),
       setting('require_maker_checker_for_user_invites', { group: 'Approvals' }),
@@ -78,18 +80,22 @@ describe('settings rules', () => {
       ],
       ['Business date', ['business_date_auto_advance_enabled']],
       ['Audit', ['audit_retention_days']],
+      ['Members', ['member_number_padding']],
       // A group the platform adds later still shows, after the known ones.
       ['Security', ['new_key']],
     ]);
   });
 
-  it('changes the time zone and the four switches, and nothing else', () => {
+  it('changes the time zone, the five switches and the member-number format, and nothing else', () => {
     expect(EDITABLE_KEYS).toEqual([
       'default_timezone',
       'require_maker_checker_for_user_invites',
       'require_maker_checker_for_branch_creation',
       'require_maker_checker_for_period_close',
       'business_date_auto_advance_enabled',
+      'member_number_prefix',
+      'member_number_padding',
+      'member_number_includes_branch_code',
     ]);
   });
 
@@ -184,6 +190,9 @@ describe('settings rules', () => {
     [setting('audit_retention_days', { value: '2555', valueType: 'INT' }), '2555 days'],
     [setting('audit_retention_days', { redacted: true, valueType: 'INT' }), 'Hidden'],
     [setting('default_timezone'), 'Not set'],
+    [setting('member_number_prefix'), 'Not set'],
+    [setting('member_number_padding', { value: '6', valueType: 'INT' }), '6 digits'],
+    [setting('member_number_padding', { value: '1', valueType: 'INT' }), '1 digit'],
   ])('labels %j', (value, label) => {
     expect(settingValueLabel(value)).toBe(label);
   });
@@ -258,6 +267,50 @@ describe('settings rules', () => {
       title: 'Turn on second-person approval to close a fiscal period?',
       reason: 'optional',
     });
+  });
+
+  // TenantSettingCatalog @ d157449: `[A-Z0-9/-]{1,6}`, and 1 to 12.
+  it.each([
+    ['member_number_prefix', 'M/', true],
+    ['member_number_prefix', 'AB-9/Z', true],
+    ['member_number_prefix', 'ABCDEFG', false],
+    ['member_number_prefix', 'ab', false],
+    ['member_number_prefix', 'A B', false],
+    ['member_number_padding', '1', true],
+    ['member_number_padding', '12', true],
+    ['member_number_padding', '0', false],
+    ['member_number_padding', '13', false],
+    ['member_number_padding', '6.5', false],
+    ['member_number_padding', 'six', false],
+    ['default_timezone', 'anything', true],
+  ])('checks %s = %j before sending it (allowed: %s)', (key, value, allowed) => {
+    expect(settingValueProblem(key, value) === null).toBe(allowed);
+  });
+
+  it('says what a member-number value may hold', () => {
+    expect(settingValueProblem('member_number_prefix', 'ab')).toBe(
+      "Use one to six capital letters, digits, '/' or '-'.",
+    );
+    expect(settingValueProblem('member_number_padding', '13')).toBe(
+      'Enter a whole number from 1 to 12.',
+    );
+  });
+
+  it('says the branch code changes new member numbers only, and asks for no reason', () => {
+    expect(switchChange('member_number_includes_branch_code', true)).toEqual({
+      title: 'Turn on the branch code in member numbers?',
+      description:
+        "Each new member number will carry the code of the member's home branch. Existing numbers don't change.",
+      confirmLabel: 'Turn on',
+      reason: 'optional',
+      done: 'The branch code in member numbers turned on',
+    });
+    expect(switchChange('member_number_includes_branch_code', false)).toMatchObject({
+      description: "New member numbers won't carry the branch code. Existing numbers don't change.",
+      reason: 'optional',
+    });
+    expect(switchChecked({ key: 'member_number_includes_branch_code', value: null })).toBe(false);
+    expect(resetTurnsOff('member_number_includes_branch_code')).toBe(false);
   });
 
   // Reset restores the catalogue default, so a default-off maker-checker switch ends off.
