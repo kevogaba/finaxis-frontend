@@ -115,6 +115,22 @@ describe('backendApi', () => {
     expect(init.body).toBe(JSON.stringify({ organisation_id: '123' }));
   });
 
+  it('sends a read that carries a body without an idempotency key', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+
+    await expect(
+      backendApi.postRead('/api/v1/members/search', { name: 'sample' }, requestHeaders, 'ctx'),
+    ).resolves.toEqual({ items: [] });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const headers = new Headers(init.headers);
+    expect(init.method).toBe('POST');
+    expect(headers.has('Idempotency-Key')).toBe(false);
+    expect(headers.get('Content-Type')).toBe('application/json');
+    expect(headers.get('X-Active-Organisation-Context')).toBe('ctx');
+    expect(init.body).toBe(JSON.stringify({ name: 'sample' }));
+  });
+
   it('forwards a caller-supplied idempotency key', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const key = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';

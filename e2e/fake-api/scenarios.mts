@@ -5117,6 +5117,7 @@ const BUILDERS = {
   members: membersScenario,
   'members-branch-scoped': membersBranchScopedScenario,
   'members-empty': greenfieldTenant,
+  'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),
   'members-keys-unavailable': () => ({ ...membersScenario(), memberKeysUnavailable: true }),
   'members-denied': () =>
     withoutPermission(membersScenario(), 'member.view', 'member.capture', 'member.approve'),

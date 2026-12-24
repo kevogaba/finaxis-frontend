@@ -223,6 +223,26 @@ export const backendApi = {
     return request<T>(path, headers, { method: 'GET', signal }, contextToken);
   },
 
+  /** A read whose criteria travel in the body (the platform's `@BodyCarriedRead`), so that no name
+   * or number is ever in a URL. It changes nothing, so it carries no idempotency key. */
+  postRead<T>(
+    path: string,
+    body: Record<string, unknown>,
+    headers: Headers,
+    contextToken?: string,
+  ): Promise<T> {
+    return request<T>(
+      path,
+      headers,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      contextToken,
+    );
+  },
+
   post<T>(
     path: string,
     body: Record<string, unknown>,

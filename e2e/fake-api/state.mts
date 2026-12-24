@@ -860,6 +860,9 @@ export interface RunState {
   members?: FakeMember[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
+  /** When this person searched the members, for the 30 a minute; the limit unless a scenario sets it. */
+  memberSearchTimes?: number[];
+  memberSearchesPerMinute?: number;
   /** The exchange-rate tolerances (routes/exchange-rate-tolerances.mts), seeded by its scenarios only:
    * while an approved default is among them, a journal's foreign rates are checked. */
   exchangeRateTolerances?: FakeExchangeRateTolerance[];

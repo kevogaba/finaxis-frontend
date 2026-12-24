@@ -199,8 +199,9 @@ app/
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
 │   │                              # access, Branch assignments and Audit tabs)
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
-│   │                            # (page.tsx) and a member's record, read only ([memberId]/(record)/:
-│   │                            # Overview, addresses/, identity/, related-parties/). layout.tsx redirects a
+│   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
+│   │                            # member's record, read only ([memberId]/(record)/: Overview,
+│   │                            # addresses/, identity/, related-parties/). layout.tsx redirects a
 │   │                            # platform context and shows a forbidden state without member.view
 │   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
 │   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
@@ -314,8 +315,9 @@ modules/
 │                                # and cards (modules/administration/overview/)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
-│                                # table) and record/ (contract, rules, service and the record's
-│                                # tables); wire contract in
+│                                # table), find/ (the search's criterion, read-only Server Action
+│                                # and form) and record/ (contract, rules, service and the
+│                                # record's tables); wire contract in
 │                                # docs/superpowers/specs/2026-12-24-members-api-contract.md
 ├── accounting/                # Accounting module: access check, capabilities summary,
 │                                # navigation, the chart of accounts (chart/), the fiscal calendar

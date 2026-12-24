@@ -152,10 +152,11 @@ describe('UnsavedChangesProvider', () => {
   });
 });
 
-/** These send nothing that is kept: they only try a rule with sample figures. */
+/** These send nothing that is kept: they try a rule with sample figures, or search. */
 const NOTHING_TO_SAVE = [
   'modules/accounting/posting-rules/components/dry-run-form.tsx',
   'modules/accounting/posting-rules/components/preview-version-form.tsx',
+  'modules/members/find/components/find-member.tsx',
 ];
 
 it('every React Hook Form in the app holds its unsaved changes', () => {

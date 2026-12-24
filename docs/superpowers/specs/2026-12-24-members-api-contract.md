@@ -46,6 +46,34 @@ An item:
 
 A tenant-wide reader who names an unknown branch gets an empty page.
 
+## `POST /api/v1/members/search`
+
+A read sent as a `POST`, so that a name or an identity number is never in a URL. No `Idempotency-Key`: the platform
+keeps no record of it. Needs `member.view`, target-aware as the list is. The body names **exactly one** criterion:
+
+| Field           | Meaning                                                                               |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `member_number` | The whole number, at most 100 characters                                              |
+| `name`          | Any part of a name, case ignored: 3 to 200 characters after trimming                  |
+| `identifier`    | `identifier_type` and the whole `value` (at most 254), written in any form it accepts |
+| `page`, `size`  | 0 and 25 when left out; `size` at most 100                                            |
+
+It answers a page of the list's items, in the list's order, of **every** status, drafts included. An identity number
+is compared after the platform's own clean-up: spaces and hyphens dropped and letters capitalised in a document's
+number, a phone number read in the institution's country unless it starts with `+`, an email address in lower case.
+
+A search by `identifier` writes one audit row, `member.identifier_search`, with the type and the number of
+matches and never the value. No other search writes anything. One person has 30 searches a minute.
+
+| Refusal                         | When                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| 400 `invalid_parameter`         | Not exactly one criterion, a name blank or under 3 characters, a bad page or size       |
+| 400 `validation_failed`         | An over-long value, a blank `member_number` or identifier `value`, no `identifier_type` |
+| 403 `forbidden`                 | `member.view` is held nowhere                                                           |
+| 422 `member.identifier_invalid` | The value cannot be one of its type                                                     |
+| 409 `data_keys.unavailable`     | A search by `identifier`, when the institution's index key cannot be opened             |
+| 429 `rate_limit_exceeded`       | Too many searches                                                                       |
+
 ## `GET /api/v1/members/{member_id}`
 
 One member in full: the list's fields, and `preferred_language`, `person` (`null` for a member who is not one

@@ -94,6 +94,8 @@ export function createNextConfig(env: NextConfigEnv): NextConfig {
   return {
     output: 'standalone',
     distDir: isE2eBuild ? '.next-e2e' : '.next',
+    // `next dev` would print each Server Action's arguments, and a member search's are personal data.
+    logging: { serverFunctions: false },
     compiler: {
       defineServer: { 'process.env.FINAXIS_E2E_BUILD': isE2eBuild ? '1' : '' },
     },

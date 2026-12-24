@@ -1,9 +1,10 @@
 import { branchVisibility, canSee, requireContext, requireTenantContext } from '../access.mts';
 import type { AccessContext, BranchVisibility } from '../access.mts';
-import { pageOf, problem, sendJson } from '../http.mts';
+import { recordAuditEvent } from '../audit-log.mts';
+import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeMember, FakeMemberIdentifier, FakeMemberPerson } from '../state.mts';
+import type { FakeMember, FakeMemberIdentifier, FakeMemberPerson, RunState } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 
 /**
@@ -81,6 +82,127 @@ function list(context: RouteContext): void {
     )
     .sort(byName);
   const page = pageOf(rows, query);
+  sendJson(context.res, 200, { ...page, items: page.items.map(wireSummary) });
+}
+
+const IDENTIFIER_TYPES: readonly FakeMemberIdentifier['type'][] = [
+  'NATIONAL_ID',
+  'PASSPORT',
+  'TAX_ID',
+  'REGISTRATION_NUMBER',
+  'PHONE',
+  'EMAIL',
+];
+
+/**
+ * The platform's canonical form of an identifier (`IdentifierNormalisation`), or `null` for text that
+ * cannot be one. A phone number without a `+` is read as a Kenyan one, the tenant's country, with or
+ * without its 254, so another country's number written without the `+` is refused.
+ */
+function canonicalIdentifier(type: FakeMemberIdentifier['type'], raw: string): string | null {
+  const shaped = (value: string, shape: RegExp) => (shape.test(value) ? value : null);
+  const upper = raw.normalize('NFKC').toUpperCase();
+  switch (type) {
+    case 'EMAIL':
+      return shaped(raw.trim().toLowerCase(), /^[^@\s]+@[^@\s]+$/);
+    case 'PHONE': {
+      const text = raw.normalize('NFKC').trim();
+      if (!/^\+?[0-9 ().-]{3,30}$/.test(text)) return null;
+      const digits = text.replace(/\D/g, '');
+      if (text.startsWith('+')) return shaped(`+${digits}`, /^\+\d{9,15}$/);
+      return shaped(`+254${digits.replace(/^(254(?=\d{9}$)|0)/, '')}`, /^\+254\d{7,10}$/);
+    }
+    case 'REGISTRATION_NUMBER':
+      return shaped(upper.replace(/\s/g, ''), /^(?=.*[A-Z0-9])[A-Z0-9/.-]{4,30}$/);
+    default:
+      return shaped(upper.replace(/[\s-]/g, ''), /^[A-Z0-9]{4,30}$/);
+  }
+}
+
+const invalidBody = () => problem(400, 'validation_failed', 'Validation failed.');
+
+/** The `member-search` policy, 30 a minute for one person. Counts this one. */
+function countSearch(state: RunState): void {
+  const now = Date.now();
+  const recent = (state.memberSearchTimes ?? []).filter((time) => now - time < 60_000);
+  if (recent.length >= (state.memberSearchesPerMinute ?? 30)) {
+    throw problem(429, 'rate_limit_exceeded', 'Too many requests.');
+  }
+  state.memberSearchTimes = [...recent, now];
+}
+
+/** An optional text of the body: absent or `null`, or 1 to `max` characters that are not blank. */
+function boundedText(value: unknown, max: number): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || value.trim() === '' || value.length > max) throw invalidBody();
+  return value;
+}
+
+/** `POST /members/search`, a `@BodyCarriedRead`: one criterion, every status, nothing kept. */
+async function search(context: RouteContext): Promise<void> {
+  countSearch(context.state);
+  const access = requireContext(context);
+  const body = objectBody(await readBody(context.req), [
+    'member_number',
+    'name',
+    'identifier',
+    'page',
+    'size',
+  ]);
+  const number = boundedText(body.member_number, 100)?.trim() ?? null;
+  // Unlike the other two, a blank name passes the body's own validation and is refused as too short.
+  const blankName = typeof body.name === 'string' && body.name.trim() === '';
+  const name = blankName ? '' : (boundedText(body.name, 200)?.trim().toLowerCase() ?? null);
+  const sought =
+    body.identifier === undefined || body.identifier === null
+      ? null
+      : objectBody(body.identifier, ['identifier_type', 'value']);
+  const type = IDENTIFIER_TYPES.find((known) => known === sought?.identifier_type);
+  const value = boundedText(sought?.value, 254);
+  if (sought && (type === undefined || value === null)) throw invalidBody();
+
+  const visibility = requireView(access);
+  if ([number, name, sought].filter((criterion) => criterion !== null).length !== 1) {
+    throw invalidParameter('criterion');
+  }
+  if (name !== null && Array.from(name).length < 3) throw invalidParameter('name');
+  const canonical = type && value !== null ? canonicalIdentifier(type, value) : null;
+  if (sought && canonical === null) {
+    throw problem(422, 'member.identifier_invalid', 'The value is not a valid identifier.');
+  }
+  // The institution's index key is sealed by the same data key as the values.
+  if (sought && context.state.memberKeysUnavailable) {
+    throw problem(409, 'data_keys.unavailable', 'No usable data key.');
+  }
+
+  const rows = (context.state.members ?? [])
+    .filter(
+      (member) =>
+        member.organisationId === access.organisation.id &&
+        canSee(visibility, member.homeBranchId) &&
+        (number === null || member.memberNumber === number) &&
+        (name === null || member.displayName.toLowerCase().includes(name)) &&
+        (canonical === null ||
+          (member.identifiers ?? []).some(
+            (identifier) => identifier.type === type && identifier.value === canonical,
+          )),
+    )
+    .sort(byName);
+  const paging = new URLSearchParams();
+  for (const key of ['page', 'size'] as const) {
+    const given = body[key];
+    if (typeof given === 'number') paging.set(key, String(given));
+  }
+  const page = pageOf(rows, paging);
+  if (type) {
+    recordAuditEvent(context.state, access, {
+      entityType: 'MEMBER',
+      entityId: null,
+      action: 'member.identifier_search',
+      reason: null,
+      metadata: { identifierType: type, hitCount: String(rows.length) },
+    });
+  }
   sendJson(context.res, 200, { ...page, items: page.items.map(wireSummary) });
 }
 
@@ -213,6 +335,7 @@ function relatedParties(context: RouteContext): void {
 
 export const memberRoutes: Route[] = [
   route('GET', PATH, list),
+  route('POST', `${PATH}/search`, search),
   route('GET', `${PATH}/:member_id`, detail),
   route('GET', `${PATH}/:member_id/identifiers`, identifiers),
   route('GET', `${PATH}/:member_id/related-parties`, relatedParties),
