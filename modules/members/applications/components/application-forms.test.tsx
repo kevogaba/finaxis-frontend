@@ -5,23 +5,30 @@ import type { ActionResult } from '@/lib/api/action-result';
 import { renderWithProviders } from '@/test/test-utils';
 
 type Action = (previous: ActionResult | null, formData: FormData) => Promise<ActionResult>;
-const { startApplication, saveNameAndMembership, savePersonalDetails, saveAddresses } = vi.hoisted(
-  () => ({
-    startApplication: vi.fn<Action>(),
-    saveNameAndMembership: vi.fn<Action>(),
-    savePersonalDetails: vi.fn<Action>(),
-    saveAddresses: vi.fn<Action>(),
-  }),
-);
+const {
+  startApplication,
+  saveNameAndMembership,
+  savePersonalDetails,
+  saveAddresses,
+  saveIdentity,
+} = vi.hoisted(() => ({
+  startApplication: vi.fn<Action>(),
+  saveNameAndMembership: vi.fn<Action>(),
+  savePersonalDetails: vi.fn<Action>(),
+  saveAddresses: vi.fn<Action>(),
+  saveIdentity: vi.fn<Action>(),
+}));
 vi.mock('../application-actions', () => ({
   startApplication,
   saveNameAndMembership,
   savePersonalDetails,
   saveAddresses,
+  saveIdentity,
 }));
 
 const { StartApplicationForm } = await import('./start-application-form');
 const { NameAndMembershipForm, PersonalDetailsForm } = await import('./personal-details-form');
+const { IdentityForm } = await import('./identity-form');
 const { AddressesForm } = await import('./addresses-form');
 
 const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
@@ -387,5 +394,42 @@ describe('AddressesForm', () => {
       'href',
       `/members/${MEMBER}/addresses`,
     );
+  });
+});
+
+describe('IdentityForm', () => {
+  it('asks for a number with its expiry date, and sends what was typed', async () => {
+    saveIdentity.mockResolvedValue(failure({ fieldErrors: { phone: 'Check the number.' } }));
+    renderWithProviders(
+      <IdentityForm
+        draft={{ memberId: MEMBER, rowVersion: 4 }}
+        defaults={{
+          nationalId: '',
+          nationalIdExpiresOn: '2030-12-31',
+          passport: '',
+          passportExpiresOn: '',
+          taxId: '',
+          phone: '0700',
+          email: '',
+        }}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Check the highlighted fields: National ID.',
+    );
+    expect(saveIdentity).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'National ID' }), '1234-5678');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const phone = screen.getByRole('textbox', { name: 'Phone' });
+    await waitFor(() => {
+      expect(phone).toHaveAccessibleDescription('Check the number.');
+    });
+    expect(phone).toHaveFocus();
+    expect(sent(saveIdentity)).toMatchObject({
+      rest: { memberId: MEMBER, rowVersion: '4' },
+      values: { nationalId: '1234-5678', nationalIdExpiresOn: '2030-12-31', phone: '0700' },
+    });
   });
 });

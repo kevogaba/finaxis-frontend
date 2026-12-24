@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
-import { getMember } from '../record/member-record-service';
+import { explain } from '@/lib/api/explain-action-result';
+import { getMember, getMemberIdentifiers } from '../record/member-record-service';
 import {
   addressesFormSchema,
   addressesWire,
@@ -23,6 +24,7 @@ import {
   explainWithoutMembership,
   startInput,
 } from './draft-input';
+import { identityFormSchema, identityWire } from './identity-schema';
 
 const startedSchema = z.object({ id: uuidSchema });
 
@@ -64,11 +66,12 @@ export async function startApplication(
 async function amend(
   input: { idempotencyKey: string; memberId: string; rowVersion: number },
   body: Record<string, unknown>,
+  section: '' | '/identifiers' = '',
   /** The record's tab that shows what was saved; the Overview without one. */
   tab: '' | '/addresses' = '',
 ): Promise<never> {
   await apiPut(
-    `/api/v1/members/${input.memberId}`,
+    `/api/v1/members/${input.memberId}${section}`,
     { row_version: input.rowVersion, ...body },
     input.idempotencyKey,
   );
@@ -119,8 +122,41 @@ export async function saveAddresses(
           person: storedPersonWire(member),
           addresses: addressesWire(input.values, member),
         },
+        '',
         '/addresses',
       );
     }),
+  );
+}
+
+/** `PUT /members/{id}/identifiers` replaces the whole set. */
+export async function saveIdentity(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const sent = { phone: false };
+  const result = await runServerAction(draftInput(identityFormSchema), formData, async (input) => {
+    sent.phone = input.values.phone !== '';
+    const { identifiers } = await getMemberIdentifiers(input.memberId);
+    return await amend(
+      input,
+      { identifiers: identityWire(input.values, identifiers) },
+      '/identifiers',
+    );
+  });
+  // The refusal doesn't say which value. The form checks the others as the platform does, so what is
+  // left is a phone number of the wrong length for its country.
+  return explain(
+    explainDraft(result),
+    'member.identifier_invalid',
+    sent.phone
+      ? "The phone number wasn't accepted. Nothing was saved."
+      : "One of these wasn't accepted. Nothing was saved. Check them and try again.",
+    sent.phone
+      ? {
+          phone:
+            'Check the number. Start with + and the country code if it is from another country.',
+        }
+      : {},
   );
 }

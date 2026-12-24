@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import type { MemberIdentifier } from '../record/member-record-contract';
+import {
+  identityDefaults,
+  identityFormSchema,
+  identityWire,
+  type IdentityFormValues,
+} from './identity-schema';
+
+const blank: IdentityFormValues = {
+  nationalId: '',
+  nationalIdExpiresOn: '',
+  passport: '',
+  passportExpiresOn: '',
+  taxId: '',
+  phone: '',
+  email: '',
+};
+const problems = (over: Partial<IdentityFormValues>) => {
+  const parsed = identityFormSchema.safeParse({ ...blank, ...over });
+  return parsed.success
+    ? {}
+    : Object.fromEntries(parsed.error.issues.map(({ path, message }) => [path.join('.'), message]));
+};
+const held = (type: string, value: string, expiresOn: string | null = null): MemberIdentifier => ({
+  id: `id-${type}`,
+  type,
+  value,
+  verificationStatus: 'UNVERIFIED',
+  expiresOn,
+});
+
+describe('identityFormSchema', () => {
+  it('needs nothing, and takes numbers as people write them', () => {
+    expect(problems({})).toEqual({});
+    expect(
+      problems({
+        nationalId: ' 1234-5678 ',
+        nationalIdExpiresOn: '2030-12-31',
+        passport: 'ak 012345',
+        taxId: 'a00-123',
+        phone: '0700 000 101',
+        email: 'Neema@Example.org',
+      }),
+    ).toEqual({});
+  });
+
+  it('says what cannot be right, at its field', () => {
+    expect(problems({ nationalId: '123', passport: 'AK/01234', taxId: 'x'.repeat(31) })).toEqual({
+      nationalId: 'Use 4 to 30 letters and digits.',
+      passport: 'Use 4 to 30 letters and digits.',
+      taxId: 'Use 4 to 30 letters and digits.',
+    });
+    expect(problems({ phone: 'call me', email: 'neema' })).toEqual({
+      phone: 'Use digits, with + and the country code if it is from another country.',
+      email: 'Enter an email address, like name@example.org.',
+    });
+  });
+
+  it('refuses an expiry date without its number, and one that is no date', () => {
+    expect(problems({ passportExpiresOn: '2030-01-01' })).toEqual({
+      passport: 'Enter the number, or clear its expiry date.',
+    });
+    expect(problems({ nationalId: '12345678', nationalIdExpiresOn: '0030-01-01' })).toEqual({
+      nationalIdExpiresOn: 'Check the year.',
+    });
+  });
+});
+
+describe('identityDefaults and identityWire', () => {
+  it('opens on what is held', () => {
+    expect(
+      identityDefaults([held('NATIONAL_ID', '12345678', '31-12-2030'), held('PHONE', '+254700')]),
+    ).toEqual({
+      ...blank,
+      nationalId: '12345678',
+      nationalIdExpiresOn: '2030-12-31',
+      phone: '+254700',
+    });
+  });
+
+  it('sends the whole set, without the blanks, and keeps a type it has no field for', () => {
+    expect(
+      identityWire(
+        {
+          ...blank,
+          nationalId: '12345678',
+          nationalIdExpiresOn: '2030-12-31',
+          email: 'neema@example.org',
+        },
+        [held('PASSPORT', 'AK012345'), held('A_NEW_TYPE', 'N1', '01-02-2031')],
+      ),
+    ).toEqual([
+      { identifier_type: 'NATIONAL_ID', value: '12345678', expires_on: '31-12-2030' },
+      { identifier_type: 'EMAIL', value: 'neema@example.org' },
+      { identifier_type: 'A_NEW_TYPE', value: 'N1', expires_on: '01-02-2031' },
+    ]);
+  });
+});

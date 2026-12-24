@@ -144,6 +144,29 @@ are never verified.
 Values are whole only for the author of a `DRAFT` (`masked: false`). Everyone else gets the last four characters
 (never more than half), or an email address's first letter and domain.
 
+## `PUT /api/v1/members/{member_id}/identifiers`
+
+Replaces the whole set a draft holds: what is left out goes, and an unchanged identifier keeps its row. Needs
+`member.capture` as the draft's `PUT` does, takes an `Idempotency-Key`, and answers `{id, status, row_version}`.
+
+- `row_version`, the member's own, and `identifiers`, at most six: `identifier_type`, `value` (at most 254, not
+  blank) and `expires_on` (`dd-MM-yyyy`, or left out).
+- National ID, passport and tax numbers are kept without spaces and hyphens, in capitals: 4 to 30 letters and digits. A phone
+  number is kept with its country code; without a `+` it is read as one of the institution's country, and only its
+  length is checked. An email address is kept in lower case.
+- Another member's equal number is **not** reported here, so that nobody can find out who is registered. It is
+  refused at submission.
+
+Refused first as the draft's `PUT` is (`member.not_author`, `member.not_draft`, `member.stale`), then:
+
+| Refusal                                    | When                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| 422 `member.identifier_type_repeated`      | Two of one type                                                                 |
+| 422 `member.identifier_type_not_allowed`   | A registration number for an individual                                         |
+| 422 `member.identifier_expiry_not_allowed` | An expiry date on anything but a national ID or a passport                      |
+| 422 `member.identifier_invalid`            | A value that can't be one of its type. Only the platform's text says which type |
+| 409 `data_keys.unavailable`                | The values cannot be protected                                                  |
+
 ## `GET /api/v1/members/{member_id}/related-parties`
 
 `member_id`, `row_version`, `masked` and `related_parties`, in the order they were added and at most 20 stated in

@@ -18,7 +18,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 3   | [A member's record](2026-12-24-members-03-record.md), read only: personal details, addresses, identity, related parties | now                       |
 | 4   | [Find a member](2026-12-24-members-04-find.md)                                                                          | now                       |
 | 5   | [Start an application](2026-12-24-members-05-start.md); Drafts; edit personal details and addresses                     | now                       |
-| 6   | Edit identity and contacts                                                                                              | now                       |
+| 6   | [Edit identity and contacts](2026-12-24-members-06-identity.md)                                                         | now                       |
 | 7   | Edit next of kin, nominees and beneficiaries                                                                            | now                       |
 | 8   | Message templates (Administration)                                                                                      | now                       |
 | 9   | Employers: register, change, close, reopen, decide                                                                      | platform 775 merges       |

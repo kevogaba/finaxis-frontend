@@ -48,7 +48,7 @@ test.describe('member applications', () => {
 
     await expect(heading(page, 'Neema Example')).toBeVisible();
     await expect(page).toHaveTitle(/^Member record/);
-    await expect(mainText(page, 'Not started')).toHaveCount(2);
+    await expect(mainText(page, 'Not started')).toHaveCount(3);
 
     await main(page).getByRole('link', { name: 'Add personal details' }).first().click();
     await expect(heading(page, 'Edit personal details')).toBeVisible();
@@ -97,7 +97,21 @@ test.describe('member applications', () => {
     await page.getByRole('tab', { name: 'Overview' }).click();
     // Saving the addresses kept the person.
     await expect(mainText(page, '1 Feb 1990')).toBeVisible();
+    await expect(mainText(page, 'Not started')).toHaveCount(1);
+
+    // The main button now leads to what is left.
+    await main(page).getByRole('link', { name: 'Add identity and contacts' }).first().click();
+    await expect(heading(page, 'Edit identity and contacts')).toBeVisible();
+    await field(page, /^National ID$/).fill('9876-5432');
+    await main(page).getByLabel('National ID expiry date').fill('2031-12-31');
+    await field(page, /^Phone/).fill('0700 000 199');
+    await main(page).getByRole('button', { name: 'Save changes' }).click();
+    await expect(heading(page, 'Neema Asha Example')).toBeVisible();
     await expect(mainText(page, 'Not started')).toHaveCount(0);
+    await main(page).getByRole('tab', { name: 'Identity and contacts' }).click();
+    await expect(rowsOf(page, 'Identity and contacts')).toHaveCount(3);
+    await expect(mainText(page, '98765432')).toBeVisible();
+    await expect(mainText(page, '+254700000199')).toBeVisible();
 
     await main(page).getByRole('link', { name: 'Back to applications' }).click();
     await expect(rowsOf(page, 'Applications')).toHaveCount(4);
@@ -129,6 +143,25 @@ test.describe('member applications', () => {
     await main(page).getByRole('button', { name: 'Save changes' }).click();
     await expect(heading(page, 'Amina Draftee')).toBeVisible();
     await expect(mainText(page, 'Teacher')).toBeVisible();
+  });
+
+  test('takes a phone number of another length to its field, and saves nothing', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, `${OWN}/edit/identity`, { heading: 'Edit identity and contacts' });
+    const held = await field(page, /^National ID$/).inputValue();
+    await field(page, /^National ID$/).fill('');
+    await field(page, /^Phone/).fill('256 772 123 456');
+    await main(page).getByRole('button', { name: 'Save changes' }).click();
+    await expect(
+      mainText(page, "The phone number wasn't accepted. Nothing was saved."),
+    ).toBeVisible();
+    await expect(field(page, /^Phone/)).toBeFocused();
+    await expect(field(page, /^Phone/)).toHaveValue('256 772 123 456');
+    await page.goto(`${OWN}/edit/identity`);
+    await expect(field(page, /^National ID$/)).toHaveValue(held);
   });
 
   test('keeps another person’s draft closed', async ({ context, page }, testInfo) => {
@@ -203,6 +236,7 @@ test.describe('member applications', () => {
         [`${OWN}/addresses`, 'Amina Draftee'],
         [`${OWN}/edit/addresses`, 'Add addresses'],
         [`${OWN}/edit/addresses/postal`, 'Edit postal address'],
+        [`${OWN}/edit/identity`, 'Edit identity and contacts'],
       ] as const) {
         await page.goto(path);
         await expect(heading(page, title)).toBeVisible();

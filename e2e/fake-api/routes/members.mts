@@ -632,6 +632,73 @@ async function amend(context: RouteContext): Promise<void> {
   });
 }
 
+const IDENTIFIER_KEYS = ['identifier_type', 'value', 'expires_on'] as const;
+
+/**
+ * `PUT /members/{id}/identifiers`: the whole set a draft is to hold. An unchanged identifier keeps
+ * its row. Another member's equal number is not looked for: that happens at submission.
+ */
+async function replaceIdentifiers(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'identifiers']);
+  const rowVersion = versionOf(body);
+  const listed = body.identifiers;
+  if (!Array.isArray(listed) || listed.length > 6) throw invalidBody();
+  const stated = listed.map((item: unknown) => {
+    const identifier = objectBody(item, IDENTIFIER_KEYS);
+    const type = IDENTIFIER_TYPES.find((known) => known === identifier.identifier_type);
+    if (type === undefined) throw invalidBody();
+    return {
+      type,
+      value: required(identifier.value, 254),
+      expiresOn: wireDate(identifier.expires_on),
+    };
+  });
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = lockDraft(context, access, rowVersion);
+    if (new Set(stated.map(({ type }) => type)).size !== stated.length) {
+      throw problem(422, 'member.identifier_type_repeated', 'At most one of each type.');
+    }
+    if (stated.some(({ type }) => type === 'REGISTRATION_NUMBER')) {
+      throw problem(422, 'member.identifier_type_not_allowed', 'Not held by an individual.');
+    }
+    if (
+      stated.some(
+        ({ type, expiresOn }) => expiresOn && type !== 'NATIONAL_ID' && type !== 'PASSPORT',
+      )
+    ) {
+      throw problem(422, 'member.identifier_expiry_not_allowed', 'This type has no expiry date.');
+    }
+    const wanted = stated.map(({ type, value, expiresOn }) => {
+      const canonical = canonicalIdentifier(type, value);
+      if (canonical === null) {
+        throw problem(422, 'member.identifier_invalid', `The ${type} identifier is not valid.`);
+      }
+      return { type, value: canonical, expiresOn };
+    });
+    if (context.state.memberKeysUnavailable) {
+      throw problem(409, 'data_keys.unavailable', 'No usable data key.');
+    }
+    member.identifiers = wanted.map(
+      (next) =>
+        member.identifiers?.find(
+          (held) =>
+            held.type === next.type &&
+            held.value === next.value &&
+            held.expiresOn === next.expiresOn,
+        ) ?? { id: randomUUID(), verificationStatus: 'UNVERIFIED', ...next },
+    );
+    member.rowVersion += 1;
+    member.updatedAt = new Date().toISOString();
+    recordMemberEvent(context, access, member, 'member.identifiers_replace');
+    return mutationAnswer(member);
+  });
+}
+
 export const memberRoutes: Route[] = [
   route('POST', PATH, capture),
   route('GET', PATH, list),
@@ -639,5 +706,6 @@ export const memberRoutes: Route[] = [
   route('GET', `${PATH}/:member_id`, detail),
   route('PUT', `${PATH}/:member_id`, amend),
   route('GET', `${PATH}/:member_id/identifiers`, identifiers),
+  route('PUT', `${PATH}/:member_id/identifiers`, replaceIdentifiers),
   route('GET', `${PATH}/:member_id/related-parties`, relatedParties),
 ];

@@ -468,4 +468,55 @@ test.describe('fake API members (platform #532, V76)', () => {
     expect(await refusal(randomUUID(), amendment(0))).toBe('404 resource_not_found');
     expect(await refusal(MEMBER_IDS.recorded, amendment(3))).toBe('403 member.not_author');
   });
+
+  test('replaces a draft’s identifiers whole, in their canonical form', async ({ request }) => {
+    const { get, send } = await reader(request, 'members');
+    const replace = (id: string, row_version: number, ...identifiers: Record<string, unknown>[]) =>
+      send('PUT', `/${id}/identifiers`, { row_version, identifiers });
+    const read = async () =>
+      (
+        (await (await get(`/${MEMBER_IDS.draft}/identifiers`)).json()) as {
+          identifiers: { id: string; identifier_type: string; value: string }[];
+        }
+      ).identifiers;
+    const national = {
+      identifier_type: 'NATIONAL_ID',
+      value: ' 1234-5678 ',
+      expires_on: '31-12-2030',
+    };
+    const first = await replace(MEMBER_IDS.draft, 0, national, {
+      identifier_type: 'EMAIL',
+      value: 'Neema@Example.org',
+    });
+    expect(await first.json()).toEqual({ id: MEMBER_IDS.draft, status: 'DRAFT', row_version: 1 });
+    const held = await read();
+    expect(held.map(({ identifier_type, value }) => [identifier_type, value])).toEqual([
+      ['EMAIL', 'neema@example.org'],
+      ['NATIONAL_ID', '12345678'],
+    ]);
+    // What is left out goes; what is unchanged keeps its row.
+    await replace(MEMBER_IDS.draft, 1, { ...national, value: '12345678' });
+    expect(await read()).toEqual(held.slice(1));
+
+    const refusal = async (id: string, version: number, ...of: Record<string, unknown>[]) => {
+      const response = await replace(id, version, ...of);
+      return `${response.status()} ${await codeOf(response)}`;
+    };
+    const own = MEMBER_IDS.draft;
+    expect(await refusal(own, 1, national)).toBe('409 member.stale');
+    expect(await refusal(MEMBER_IDS.checkerDraft, 0, national)).toBe('403 member.not_author');
+    expect(await refusal(own, 2, national, national)).toBe('422 member.identifier_type_repeated');
+    expect(await refusal(own, 2, { identifier_type: 'REGISTRATION_NUMBER', value: 'REG/1' })).toBe(
+      '422 member.identifier_type_not_allowed',
+    );
+    expect(
+      await refusal(own, 2, { identifier_type: 'TAX_ID', value: 'A123', expires_on: '01-01-2030' }),
+    ).toBe('422 member.identifier_expiry_not_allowed');
+    expect(await refusal(own, 2, { identifier_type: 'PHONE', value: '12' })).toBe(
+      '422 member.identifier_invalid',
+    );
+    expect(await refusal(own, 2, { identifier_type: 'PHONE', value: ' ' })).toBe(
+      '400 validation_failed',
+    );
+  });
 });

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { apiPost, apiPut, getMember, redirect, refresh } = vi.hoisted(() => ({
+const { apiPost, apiPut, getMember, getMemberIdentifiers, redirect, refresh } = vi.hoisted(() => ({
   apiPost: vi.fn(),
   apiPut: vi.fn(),
   getMember: vi.fn(),
+  getMemberIdentifiers: vi.fn(),
   redirect: vi.fn((to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
   }),
@@ -22,11 +23,16 @@ vi.mock('@/auth/get-authenticated-user', () => ({
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
 vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPut }));
-vi.mock('../record/member-record-service', () => ({ getMember }));
+vi.mock('../record/member-record-service', () => ({ getMember, getMemberIdentifiers }));
 
 const { BackendApiError } = await import('@/auth/backend-api');
-const { saveAddresses, saveNameAndMembership, savePersonalDetails, startApplication } =
-  await import('./application-actions');
+const {
+  saveAddresses,
+  saveIdentity,
+  saveNameAndMembership,
+  savePersonalDetails,
+  startApplication,
+} = await import('./application-actions');
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
@@ -258,6 +264,45 @@ describe('member application actions', () => {
     apiPut.mockRejectedValueOnce(refusedWith(409, 'idempotency_key_reused'));
     expect(await savePersonalDetails(null, form(personal, draft))).toMatchObject({
       formError: 'Your first try was saved, without what you changed since.',
+    });
+  });
+
+  describe('saveIdentity', () => {
+    const identity = {
+      nationalId: '12345678',
+      nationalIdExpiresOn: '',
+      passport: '',
+      passportExpiresOn: '',
+      taxId: '',
+      phone: '',
+      email: '',
+    };
+    beforeEach(() => {
+      getMemberIdentifiers.mockResolvedValue({ identifiers: [] });
+    });
+
+    it('replaces the set, on the version the page was opened on', async () => {
+      await expect(saveIdentity(null, form(identity, draft))).rejects.toThrow(
+        `NEXT_REDIRECT:/members/${MEMBER}`,
+      );
+      expect(apiPut).toHaveBeenCalledWith(
+        `/api/v1/members/${MEMBER}/identifiers`,
+        { row_version: 4, identifiers: [{ identifier_type: 'NATIONAL_ID', value: '12345678' }] },
+        KEY,
+      );
+    });
+
+    it('takes a refused number to the phone, the one value only the platform can check', async () => {
+      apiPut.mockRejectedValue(refusedWith(422, 'member.identifier_invalid'));
+      expect(await saveIdentity(null, form({ ...identity, phone: '12345' }, draft))).toMatchObject({
+        ok: false,
+        formError: "The phone number wasn't accepted. Nothing was saved.",
+        fieldErrors: { phone: expect.stringContaining('Check the number.') as string },
+      });
+      expect(await saveIdentity(null, form(identity, draft))).toMatchObject({
+        ok: false,
+        fieldErrors: {},
+      });
     });
   });
 });
