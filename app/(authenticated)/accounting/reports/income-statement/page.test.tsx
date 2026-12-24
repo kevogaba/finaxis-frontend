@@ -29,8 +29,8 @@ vi.mock('@/modules/accounting/posted-journals/posted-service', () => ({
 
 const getIncomeStatement = vi.fn();
 vi.mock('@/modules/accounting/reports/report-service', () => ({
-  getIncomeStatement: (scope: unknown, branchId: unknown) =>
-    getIncomeStatement(scope, branchId) as unknown,
+  getIncomeStatement: (scope: unknown, branchId: unknown, comparative: unknown) =>
+    getIncomeStatement(scope, branchId, comparative) as unknown,
 }));
 
 const getFiscalPeriod = vi.fn();
@@ -104,6 +104,7 @@ function statement(overrides: Record<string, unknown> = {}) {
     },
     expenses: { section: 'EXPENSES', total: '0', lines: [] },
     net_income: '134215.000000',
+    comparative: null,
     ...overrides,
   });
 }
@@ -161,7 +162,7 @@ describe('income statement page', () => {
     );
     await show(`fiscal_period_id=${PERIOD}`);
 
-    expect(getIncomeStatement).toHaveBeenCalledWith({ fiscalPeriodId: PERIOD }, null);
+    expect(getIncomeStatement).toHaveBeenCalledWith({ fiscalPeriodId: PERIOD }, null, false);
     expect(screen.getByText('Fiscal period: August 2026')).toBeInTheDocument();
     expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Use dates instead' })).toHaveAttribute(
@@ -185,6 +186,26 @@ describe('income statement page', () => {
     expect(screen.getByRole('link', { name: 'Use dates instead' })).toHaveAttribute(
       'href',
       '/accounting/reports/income-statement?from=2026-01-01&to=2026-12-31',
+    );
+  });
+
+  it('comparative=true asks for the year earlier in both modes and survives Use dates instead', async () => {
+    getIncomeStatement
+      .mockReset()
+      .mockResolvedValue(
+        statement({ fiscal_period_id: PERIOD, from_date: '01-08-2026', to_date: '31-08-2026' }),
+      );
+    await show(`fiscal_period_id=${PERIOD}&comparative=true`);
+
+    expect(getIncomeStatement).toHaveBeenCalledWith({ fiscalPeriodId: PERIOD }, null, true);
+    expect(screen.getByLabelText('Compare with')).toHaveTextContent('A year earlier');
+    expect(screen.getByRole('link', { name: 'Use dates instead' })).toHaveAttribute(
+      'href',
+      '/accounting/reports/income-statement?from=2026-08-01&to=2026-08-31&comparative=true',
+    );
+
+    expect(await redirectTo('from=2026-01-01&to=2026-09-07&comparative=1')).toBe(
+      'REDIRECT:/accounting/reports/income-statement?from=2026-01-01&to=2026-09-07',
     );
   });
 
@@ -219,7 +240,11 @@ describe('income statement page', () => {
   it('ledger links carry the statement from and to', async () => {
     await show('from=2026-01-01&to=2026-09-07');
 
-    expect(getIncomeStatement).toHaveBeenCalledWith({ from: '2026-01-01', to: '2026-09-07' }, null);
+    expect(getIncomeStatement).toHaveBeenCalledWith(
+      { from: '2026-01-01', to: '2026-09-07' },
+      null,
+      false,
+    );
     const table = screen.getByRole('table', { name: 'Income' });
     expect(within(table).getByRole('link', { name: '4000-1.2' })).toHaveAttribute(
       'href',

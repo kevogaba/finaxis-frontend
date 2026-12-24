@@ -271,7 +271,9 @@ describe('balanceSheetSchema (contract F.2)', () => {
       total_assets: '1000.000000',
       total_liabilities_and_equity: '0',
       balanced: false,
+      comparative: null,
     });
+    expect(sheet.comparative).toBeNull();
     expect(sheet.equity).toEqual({ section: 'EQUITY', lines: [], total: '0' });
     expect(sheet.assets.lines[0]).toMatchObject({
       signedAmount: '1000.00',
@@ -283,6 +285,65 @@ describe('balanceSheetSchema (contract F.2)', () => {
     expect(sheet.totalAssets).toBe('1000.00');
     expect(sheet.currentEarnings).toBe('0');
     expect(sheet.asOfDate).toBe('07-09-2026');
+  });
+});
+
+describe('comparative figures (contract F.2, AG-24)', () => {
+  it('parses the balance sheet a year earlier in the same functional currency', () => {
+    const sheet = balanceSheetSchema.parse({
+      functional_currency_code: 'KES',
+      branch_id: null,
+      as_of_date: '07-09-2026',
+      assets: section('ASSETS', [], '0'),
+      liabilities: section('LIABILITIES', [], '0'),
+      equity: section('EQUITY', [], '0'),
+      current_earnings: '0',
+      total_assets: '0',
+      total_liabilities_and_equity: '0',
+      balanced: true,
+      comparative: {
+        as_of_date: '07-09-2025',
+        assets: section('ASSETS', [], '80.000000'),
+        liabilities: section('LIABILITIES', [], '50.000000'),
+        equity: section('EQUITY', [], '0'),
+        current_earnings: '30.000000',
+        total_assets: '80.000000',
+        total_liabilities_and_equity: '80.000000',
+        balanced: true,
+      },
+    });
+    expect(sheet.comparative).toMatchObject({
+      asOfDate: '07-09-2025',
+      assets: { total: '80.00' },
+      currentEarnings: '30.00',
+      totalLiabilitiesAndEquity: '80.00',
+      balanced: true,
+    });
+  });
+
+  it('parses the income statement a year earlier', () => {
+    const statement = incomeStatementSchema.parse({
+      branch_id: null,
+      fiscal_period_id: PERIOD,
+      from_date: '01-01-2026',
+      to_date: '31-01-2026',
+      income: section('INCOME', [], '0'),
+      expenses: section('EXPENSES', [], '0'),
+      net_income: '0',
+      comparative: {
+        fiscal_period_id: null,
+        from_date: '01-01-2025',
+        to_date: '31-01-2025',
+        income: section('INCOME', [], '12.500000'),
+        expenses: section('EXPENSES', [], '0'),
+        net_income: '12.500000',
+      },
+    });
+    expect(statement.comparative).toMatchObject({
+      fromDate: '01-01-2025',
+      toDate: '31-01-2025',
+      netIncome: '12.5',
+    });
   });
 });
 
@@ -311,7 +372,9 @@ describe('incomeStatementSchema (contract F.2)', () => {
       ),
       expenses: section('EXPENSES', [], '0'),
       net_income: '134215.000000',
+      comparative: null,
     });
+    expect(statement.comparative).toBeNull();
     expect(statement.fiscalPeriodId).toBe(PERIOD);
     expect(statement.income.lines[0]).toMatchObject({
       signedAmount: '-134215',
@@ -331,6 +394,7 @@ describe('incomeStatementSchema (contract F.2)', () => {
       income: section('OTHER', [], '0'),
       expenses: section('EXPENSES', [], '0'),
       net_income: '0',
+      comparative: null,
     });
     expect(statement.income.section).toBe('OTHER');
   });

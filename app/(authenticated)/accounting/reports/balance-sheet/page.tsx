@@ -19,6 +19,7 @@ import { formatBusinessDate } from '@/lib/format';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { BalanceSheetView } from '@/modules/accounting/reports/components/balance-sheet-view';
 import { ReportNotes } from '@/modules/accounting/reports/components/report-notes';
+import { COMPARATIVE } from '@/modules/accounting/reports/report-comparison';
 import { loadReportContext } from '@/modules/accounting/reports/report-context';
 import { parseBalanceSheetQuery } from '@/modules/accounting/reports/report-query';
 import { getBalanceSheet } from '@/modules/accounting/reports/report-service';
@@ -35,6 +36,13 @@ const EYEBROW = accountingWorkspace.name;
 const PATH = '/accounting/reports/balance-sheet';
 const DESCRIPTION = 'Assets, liabilities and equity as of a date, with earnings not yet closed.';
 const FORBIDDEN_DESCRIPTION = 'Reports need the report view permission.';
+const COMPARE_FIELD: ToolbarField = {
+  kind: 'select',
+  name: COMPARATIVE,
+  label: 'Compare with',
+  allLabel: 'Nothing',
+  options: [{ value: 'true', label: 'A year earlier' }],
+};
 
 interface BalanceSheetPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -43,11 +51,12 @@ interface BalanceSheetPageProps {
 /**
  * The balance sheet as of a date (R13), one read per page (R20). The canonical URL carries the
  * date and branch (R4), and a read the platform refuses shows its named sentence under the toolbar
- * (R16). The balance sheet has no window rule (Assumption 3): any date is sent.
+ * (R16). `comparative=true` sets the sheet a year earlier beside it. The balance sheet has no window rule (Assumption 3): any date is sent.
  */
 export default async function BalanceSheetPage({ searchParams }: BalanceSheetPageProps) {
   const params = toSearchParams(await searchParams);
   const requested = parseBalanceSheetQuery(params);
+  const comparative = params.get(COMPARATIVE) === 'true';
   const context = await loadReportContext();
   const header = <PageHeader eyebrow={EYEBROW} title="Balance sheet" description={DESCRIPTION} />;
 
@@ -71,7 +80,11 @@ export default async function BalanceSheetPage({ searchParams }: BalanceSheetPag
   );
   // A tenant-wide reader's unknown branch stays in the URL, so its note shows (as on journals).
   const branchWanted = dropped ? requested.branchId : branchId;
-  const target = canonicalReportUrl(PATH, params, { as_of: asOf, branch_id: branchWanted });
+  const target = canonicalReportUrl(PATH, params, {
+    as_of: asOf,
+    branch_id: branchWanted,
+    [COMPARATIVE]: comparative ? 'true' : null,
+  });
   if (target !== null) redirect(target);
 
   const branchName = context.branchOptions.find((option) => option.value === branchId)?.label;
@@ -91,6 +104,7 @@ export default async function BalanceSheetPage({ searchParams }: BalanceSheetPag
       // A scoped reader has no "all" choice: only its own branches are listed (R3).
       ...(context.scope.tenantWide ? { allLabel: 'All branches' } : {}),
     },
+    COMPARE_FIELD,
   ];
   const ledgerHref = (accountId: string) =>
     reportHref(`/accounting/reports/ledger/${accountId}`, {
@@ -99,7 +113,7 @@ export default async function BalanceSheetPage({ searchParams }: BalanceSheetPag
       branch_id: branchId,
     });
 
-  const read = await load(getBalanceSheet(asOf, branchId));
+  const read = await load(getBalanceSheet(asOf, branchId, comparative));
   const frame = (resultLabel: string, body: ReactNode) => (
     <>
       {header}

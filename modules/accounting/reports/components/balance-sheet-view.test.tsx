@@ -9,7 +9,7 @@ const DEPOSITS_ID = '0196c8a2-7d2f-7b1e-8a55-000000000201';
 const EARNINGS = 'Current earnings (profit not yet closed to retained earnings)';
 
 // Assets 98,765,432,110,379,258.21 = liabilities 98,765,432,110,245,043.21 + current earnings 134,215.00.
-const sheet = balanceSheetSchema.parse({
+const wire = {
   functional_currency_code: 'KES',
   branch_id: null,
   as_of_date: '07-09-2026',
@@ -56,7 +56,9 @@ const sheet = balanceSheetSchema.parse({
   total_assets: '98765432110379258.210000',
   total_liabilities_and_equity: '98765432110379258.210000',
   balanced: true,
-});
+  comparative: null,
+};
+const sheet = balanceSheetSchema.parse(wire);
 
 const ledgerHref = (accountId: string) =>
   `/accounting/reports/ledger/${accountId}?from=2026-01-01&to=2026-09-07`;
@@ -112,5 +114,69 @@ describe('BalanceSheetView', () => {
     const amount = row.lastElementChild as HTMLElement;
     expect(amount).toHaveTextContent('KES 98,765,432,110,245,043.21');
     expect(amount.textContent).not.toContain('-');
+  });
+
+  it('sets the sheet a year earlier in a second column', () => {
+    const compared = balanceSheetSchema.parse({
+      ...wire,
+      comparative: {
+        as_of_date: '07-09-2025',
+        assets: {
+          section: 'ASSETS',
+          total: '80.000000',
+          lines: [{ ...wire.assets.lines[0], signed_amount: '80.000000', amount: '80.000000' }],
+        },
+        liabilities: { section: 'LIABILITIES', total: '50.000000', lines: [] },
+        equity: { section: 'EQUITY', total: '0', lines: [] },
+        current_earnings: '30.000000',
+        total_assets: '80.000000',
+        total_liabilities_and_equity: '80.000000',
+        balanced: true,
+      },
+    });
+    renderWithProviders(<BalanceSheetView sheet={compared} ledgerHref={ledgerHref} />);
+
+    const assets = within(screen.getByRole('table', { name: 'Assets' }));
+    expect(assets.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Account',
+      '7 Sep 2026',
+      '7 Sep 2025',
+    ]);
+    expect(assets.getByRole('row', { name: /1000-1\.2/ }).lastElementChild).toHaveTextContent(
+      'KES 80.00',
+    );
+    const equity = within(screen.getByRole('table', { name: 'Equity' }));
+    expect(
+      equity.getByRole('row', { name: /^Current earnings/ }).lastElementChild,
+    ).toHaveTextContent('KES 30.00');
+    expect(equity.getByRole('row', { name: /^Total equity/ }).lastElementChild).toHaveTextContent(
+      'KES 30.00',
+    );
+    expect(screen.getByText('Total assets, 7 Sep 2025').nextSibling).toHaveTextContent('KES 80.00');
+    expect(screen.queryByText(/no figures as of 7 Sep 2025/)).not.toBeInTheDocument();
+  });
+
+  it('says so when there is nothing a year earlier', () => {
+    const nil = { total: '0', lines: [] };
+    const compared = balanceSheetSchema.parse({
+      ...wire,
+      comparative: {
+        as_of_date: '07-09-2025',
+        assets: { section: 'ASSETS', ...nil },
+        liabilities: { section: 'LIABILITIES', ...nil },
+        equity: { section: 'EQUITY', ...nil },
+        current_earnings: '0',
+        total_assets: '0',
+        total_liabilities_and_equity: '0',
+        balanced: true,
+      },
+    });
+    renderWithProviders(<BalanceSheetView sheet={compared} ledgerHref={ledgerHref} />);
+
+    expect(
+      screen.getByText(
+        'There are no figures as of 7 Sep 2025. Your books may not have been open then.',
+      ),
+    ).toBeInTheDocument();
   });
 });

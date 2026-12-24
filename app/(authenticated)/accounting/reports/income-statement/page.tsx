@@ -30,6 +30,7 @@ import { completeWindow, windowProblem } from '@/modules/accounting/posted-journ
 import { IncomeStatementView } from '@/modules/accounting/reports/components/income-statement-view';
 import { ReportNotes } from '@/modules/accounting/reports/components/report-notes';
 import { ReportScopeLine } from '@/modules/accounting/reports/components/report-scope-line';
+import { COMPARATIVE } from '@/modules/accounting/reports/report-comparison';
 import { loadReportContext } from '@/modules/accounting/reports/report-context';
 import { parsePeriodicReportQuery } from '@/modules/accounting/reports/report-query';
 import {
@@ -49,6 +50,13 @@ const DESCRIPTION =
   'Income, expenses and net income over a fiscal period or a window of up to 366 days.';
 const FORBIDDEN_DESCRIPTION = 'Reports need the report view permission.';
 const FALLBACK_PERIOD_NAME = 'the chosen period';
+const COMPARE_FIELD: ToolbarField = {
+  kind: 'select',
+  name: COMPARATIVE,
+  label: 'Compare with',
+  allLabel: 'Nothing',
+  options: [{ value: 'true', label: 'A year earlier' }],
+};
 
 /** The span the statement covers: a fiscal period, or an ISO window already completed (R4). */
 type Span =
@@ -61,11 +69,13 @@ interface IncomeStatementPageProps {
 /**
  * The income statement over a fiscal period or a date window (R14), one read per page (R20). A
  * period is sent as `fiscal_period_id` alone; a window is canonicalised (R4) and checked before any
- * request (R6). The period's name is read only with `fiscal_period.view` (R5).
+ * request (R6). `comparative=true` sets the statement a year earlier beside it. The period's name is read only with `fiscal_period.view` (R5).
  */
 export default async function IncomeStatementPage({ searchParams }: IncomeStatementPageProps) {
   const params = toSearchParams(await searchParams);
   const requested = parsePeriodicReportQuery(params);
+  const comparative = params.get(COMPARATIVE) === 'true';
+  const compared = { [COMPARATIVE]: comparative ? 'true' : null };
   const context = await loadReportContext();
   const header = (
     <PageHeader eyebrow={EYEBROW} title="Income statement" description={DESCRIPTION} />
@@ -101,8 +111,20 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
     PATH,
     params,
     span.kind === 'period'
-      ? { fiscal_period_id: span.fiscalPeriodId, from: null, to: null, branch_id: branchWanted }
-      : { fiscal_period_id: null, from: span.from, to: span.to, branch_id: branchWanted },
+      ? {
+          fiscal_period_id: span.fiscalPeriodId,
+          from: null,
+          to: null,
+          branch_id: branchWanted,
+          ...compared,
+        }
+      : {
+          fiscal_period_id: null,
+          from: span.from,
+          to: span.to,
+          branch_id: branchWanted,
+          ...compared,
+        },
   );
   if (target !== null) redirect(target);
 
@@ -126,6 +148,7 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
     { kind: 'date', name: 'from', label: 'From', clears: ['fiscal_period_id'] },
     { kind: 'date', name: 'to', label: 'To', clears: ['fiscal_period_id'] },
     branchField,
+    COMPARE_FIELD,
   ];
 
   const frame = (
@@ -176,7 +199,7 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
       ? { fiscalPeriodId: span.fiscalPeriodId }
       : { from: span.from, to: span.to };
   const [read, currency, periodRead] = await Promise.all([
-    load(getIncomeStatement(reportScope, branchId)),
+    load(getIncomeStatement(reportScope, branchId, comparative)),
     readFunctionalCurrency(context.holder, null),
     span.kind === 'period' && canTenantWide(context.holder, 'fiscal_period.view')
       ? load(getFiscalPeriod(span.fiscalPeriodId))
@@ -189,7 +212,7 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
     span.kind === 'period'
       ? [{ label: `Fiscal period: ${periodName}`, removeParam: 'fiscal_period_id' }]
       : [];
-  const periodFields: ToolbarField[] = [branchField];
+  const periodFields: ToolbarField[] = [branchField, COMPARE_FIELD];
 
   if (!read.ok) {
     const problem = reportProblem(read.problem.code, { periodScoped: span.kind === 'period' });
@@ -226,6 +249,7 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
               from: fromWireDate(knownPeriod.startDate),
               to: fromWireDate(knownPeriod.endDate),
               branch_id: branchId,
+              ...compared,
             })}
             underline="hover"
           >
@@ -245,7 +269,13 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
       to: toISO,
       branch_id: branchId,
     });
-  const lineCount = statement.income.lines.length + statement.expenses.lines.length;
+  const lineCount = new Set(
+    [statement, statement.comparative].flatMap((figures) =>
+      figures === null
+        ? []
+        : [...figures.income.lines, ...figures.expenses.lines].map((line) => line.accountId),
+    ),
+  ).size;
   const resultLabel = `${lineCount} ${lineCount === 1 ? 'account' : 'accounts'} with movements`;
   const statementView = (
     <IncomeStatementView statement={statement} currency={currency} ledgerHref={ledgerHref} />
@@ -265,7 +295,7 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
         />
         <Link
           component={NextLink}
-          href={reportHref(PATH, { from: fromISO, to: toISO, branch_id: branchId })}
+          href={reportHref(PATH, { from: fromISO, to: toISO, branch_id: branchId, ...compared })}
           underline="hover"
         >
           Use dates instead

@@ -171,4 +171,38 @@ describe('StatementSectionTable', () => {
     expect(within(table).getByRole('rowheader', { name: /1000-1\.2/ })).toBeInTheDocument();
     expect(table).toHaveTextContent('1,000.00');
   });
+
+  it('with a year earlier, a foreign account shows both own-currency amounts', () => {
+    renderWithProviders(
+      <StatementSectionTable
+        caption="Assets"
+        lines={[
+          {
+            accountId: USD_ID,
+            accountCode: '1000-3.2',
+            accountName: 'USD operating account',
+            amount: '129500.00',
+            comparativeAmount: '90000.00',
+            ownCurrency: { code: 'USD', amount: '1000.00', comparative: '900.00' },
+          },
+        ]}
+        total="129500.00"
+        totalLabel="Total assets"
+        emptyText="No assets balances."
+        currency="KES"
+        comparison={{
+          amountLabel: '7 Sep 2026',
+          comparativeLabel: '7 Sep 2025',
+          total: '90000.00',
+        }}
+        ledgerHref={ledgerHref}
+      />,
+    );
+
+    const row = within(screen.getByRole('table', { name: 'Assets' })).getByRole('row', {
+      name: /1000-3\.2/,
+    });
+    expect(row).toHaveTextContent('In USD: USD 1,000.00, a year earlier USD 900.00');
+    expect(row.lastElementChild).toHaveTextContent('KES 90,000.00');
+  });
 });

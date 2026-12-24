@@ -2144,6 +2144,7 @@ test.describe('fake API reports (slice 6, contract F)', () => {
     income: SectionWire;
     expenses: SectionWire;
     net_income: string;
+    comparative: Omit<IncomeWire, 'comparative'> | null;
   }
 
   interface BalanceSheetWire {
@@ -2155,6 +2156,7 @@ test.describe('fake API reports (slice 6, contract F)', () => {
     total_assets: string;
     total_liabilities_and_equity: string;
     balanced: boolean;
+    comparative: Omit<BalanceSheetWire, 'comparative'> | null;
   }
 
   interface RollupNodeWire {
@@ -2386,6 +2388,60 @@ test.describe('fake API reports (slice 6, contract F)', () => {
       status: 400,
       code: 'missing_parameter',
     });
+  });
+
+  test('comparative=true adds the same figures a year earlier: a month end stays one, a window starts the day after its eve a year before, and without it comparative is null', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'accounting-as-controller', null);
+    const sheet = await read<BalanceSheetWire>(
+      request,
+      `${BALANCE_SHEET}?as_of=07-09-2027&comparative=true`,
+      headers,
+    );
+    expect(sheet.comparative?.as_of_date).toBe('07-09-2026');
+    expect(sheet.comparative?.total_assets).toBe('98765432110379258.210000');
+    const monthEnd = await read<BalanceSheetWire>(
+      request,
+      `${BALANCE_SHEET}?as_of=28-02-2025&comparative=true`,
+      headers,
+    );
+    expect(monthEnd.comparative?.as_of_date).toBe('29-02-2024');
+
+    const statement = await read<IncomeWire>(
+      request,
+      `${INCOME}?from=01-01-2027&to=07-09-2027&comparative=true`,
+      headers,
+    );
+    expect(statement.net_income).toBe('0');
+    expect(statement.comparative).toMatchObject({
+      fiscal_period_id: null,
+      from_date: '01-01-2026',
+      to_date: '07-09-2026',
+      net_income: '134215.000000',
+    });
+    const leapDay = await read<IncomeWire>(
+      request,
+      `${INCOME}?from=29-02-2028&to=29-02-2028&comparative=true`,
+      headers,
+    );
+    expect(leapDay.comparative).toMatchObject({
+      from_date: '01-03-2027',
+      to_date: '28-02-2027',
+      net_income: '0',
+    });
+
+    const plain = await read<BalanceSheetWire>(
+      request,
+      `${BALANCE_SHEET}?as_of=07-09-2026`,
+      headers,
+    );
+    expect(plain.comparative).toBeNull();
+    expect(
+      await refusal(
+        await request.get(`${BALANCE_SHEET}?as_of=07-09-2026&comparative=yes`, { headers }),
+      ),
+    ).toEqual({ status: 400, code: 'invalid_parameter' });
   });
 
   test('the roll-up YTD returns 60 nodes in code order, root 1000 subtree_signed 98765432110379258.210000 and own_signed 0; rooted at 1000-1 it starts with that node at depth 1; an unknown root 404 gl_account_not_found', async ({

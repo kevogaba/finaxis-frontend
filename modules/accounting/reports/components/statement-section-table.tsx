@@ -20,12 +20,22 @@ export interface StatementSectionLine {
   /** The presented amount, as the statement shows it (its sign kept). */
   amount: string;
   /** The account's own-currency amount, when the account is in a foreign currency. */
-  ownCurrency?: { code: string; amount: string };
+  ownCurrency?: { code: string; amount: string; comparative?: string };
+  /** The amount a year earlier, when the table compares. */
+  comparativeAmount?: string;
 }
 
 export interface StatementExtraRow {
   label: string;
   amount: string;
+  comparativeAmount?: string;
+}
+
+/** The second amount column: both columns' headings and the section's total a year earlier. */
+export interface StatementComparison {
+  amountLabel: string;
+  comparativeLabel: string;
+  total: string;
 }
 
 interface StatementSectionTableProps {
@@ -38,10 +48,14 @@ interface StatementSectionTableProps {
   currency: string | null;
   /** Rows after the lines and before the total (current earnings on the balance sheet). */
   extraRows?: readonly StatementExtraRow[];
+  /** Set when the statement is shown beside the one a year earlier. */
+  comparison?: StatementComparison;
   ledgerHref: (accountId: string) => string;
 }
 
 const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
+/** The dates wrap on a narrow screen; the fixed width lines the columns up from section to section. */
+const HEADING = { textAlign: 'right', whiteSpace: 'normal', width: { md: '28%' } };
 
 /** A functional figure in the report currency (R9), or a plain decimal when the currency is unknown. */
 function functionalAmount(value: string, currency: string | null): string {
@@ -58,7 +72,8 @@ function ownCurrencyAmount(value: string, code: string): string {
 
 /**
  * One section of a statement (R13, R14): a line per account in the order given, an empty-section
- * row, any extra rows, and the section total in `tfoot`. A Server Component throughout.
+ * row, any extra rows, and the section total in `tfoot`. `comparison` adds the amounts a year earlier
+ * in a second column. A Server Component throughout.
  */
 export function StatementSectionTable({
   caption,
@@ -68,6 +83,7 @@ export function StatementSectionTable({
   emptyText,
   currency,
   extraRows = [],
+  comparison,
   ledgerHref,
 }: StatementSectionTableProps) {
   return (
@@ -81,15 +97,20 @@ export function StatementSectionTable({
             <TableCell component="th" scope="col">
               Account
             </TableCell>
-            <TableCell component="th" scope="col" sx={NUMERIC}>
-              Amount
+            <TableCell component="th" scope="col" sx={HEADING}>
+              {comparison?.amountLabel ?? 'Amount'}
             </TableCell>
+            {comparison !== undefined && (
+              <TableCell component="th" scope="col" sx={HEADING}>
+                {comparison.comparativeLabel}
+              </TableCell>
+            )}
           </TableRow>
         </TableHead>
         <TableBody>
           {lines.length === 0 && (
             <TableRow>
-              <TableCell colSpan={2}>
+              <TableCell colSpan={comparison === undefined ? 2 : 3}>
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   {emptyText}
                 </Typography>
@@ -103,7 +124,7 @@ export function StatementSectionTable({
                   component={NextLink}
                   href={ledgerHref(line.accountId)}
                   underline="hover"
-                  sx={{ fontWeight: 700, mr: 1 }}
+                  sx={{ fontWeight: 700, mr: 1, whiteSpace: 'nowrap' }}
                 >
                   {line.accountCode}
                   <LinkPendingIndicator />
@@ -119,10 +140,17 @@ export function StatementSectionTable({
                   >
                     In {line.ownCurrency.code}:{' '}
                     {ownCurrencyAmount(line.ownCurrency.amount, line.ownCurrency.code)}
+                    {line.ownCurrency.comparative !== undefined &&
+                      `, a year earlier ${ownCurrencyAmount(line.ownCurrency.comparative, line.ownCurrency.code)}`}
                   </Typography>
                 )}
               </TableCell>
               <TableCell sx={NUMERIC}>{functionalAmount(line.amount, currency)}</TableCell>
+              {comparison !== undefined && (
+                <TableCell sx={NUMERIC}>
+                  {functionalAmount(line.comparativeAmount ?? '0', currency)}
+                </TableCell>
+              )}
             </TableRow>
           ))}
           {extraRows.map((row) => (
@@ -133,6 +161,11 @@ export function StatementSectionTable({
                 </Typography>
               </TableCell>
               <TableCell sx={NUMERIC}>{functionalAmount(row.amount, currency)}</TableCell>
+              {comparison !== undefined && (
+                <TableCell sx={NUMERIC}>
+                  {functionalAmount(row.comparativeAmount ?? '0', currency)}
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>
@@ -144,6 +177,11 @@ export function StatementSectionTable({
             <TableCell sx={{ ...NUMERIC, fontWeight: 700 }}>
               {functionalAmount(total, currency)}
             </TableCell>
+            {comparison !== undefined && (
+              <TableCell sx={{ ...NUMERIC, fontWeight: 700 }}>
+                {functionalAmount(comparison.total, currency)}
+              </TableCell>
+            )}
           </TableRow>
         </TableFooter>
       </Table>
