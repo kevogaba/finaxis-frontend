@@ -239,6 +239,20 @@ export interface FakeMappingSet {
   mappings: Record<string, string>;
 }
 
+/** `chart_template_adoption` (V73). */
+export interface FakeAdoption {
+  id: string;
+  templateId: string;
+  languageCode: string;
+  status: string;
+  accountCount: number | null;
+  statusReason: string | null;
+  createdBy: string;
+  createdAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+}
+
 /** `posting_rule` (V8). */
 export interface FakePostingRule {
   id: string;
@@ -692,6 +706,9 @@ export interface RunState {
   /** The chart of accounts. Absent until its first route call seeds it (routes/gl-accounts.mts), so
    * each run gets its own 60-account chart without touching the scenario builders. */
   glAccounts?: FakeGlAccount[];
+  /** The pack's chart template (routes/chart-templates.mts): its languages, which are then the
+   * regulatory profile's too, and the requests to adopt it, oldest first. Absent: no template. */
+  chartTemplates?: { languages: string[]; adoptions: FakeAdoption[] };
   /** The account mapping sets, seeded on first use (routes/account-mappings.mts). */
   mappingSets?: FakeMappingSet[];
   /** The posting rules and their versions, seeded on first use (routes/posting-rules.mts). */

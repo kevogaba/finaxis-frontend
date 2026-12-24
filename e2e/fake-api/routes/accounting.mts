@@ -4,6 +4,7 @@ import { balanceWatchThresholdRoutes } from './balance-watch-thresholds.mts';
 import { classificationRoutes } from './classifications.mts';
 import { exchangeRateRoutes } from './exchange-rates.mts';
 import { accountMappingRoutes } from './account-mappings.mts';
+import { chartTemplateRoutes } from './chart-templates.mts';
 import { fiscalCalendarRoutes } from './fiscal-calendar.mts';
 import { fxRevaluationRoutes } from './fx-revaluations.mts';
 import { glAccountRoutes } from './gl-accounts.mts';
@@ -16,6 +17,7 @@ import { reportRoutes } from './reports.mts';
 /** The accounting routes (`/api/v1/accounting`, contract §A.9). Each later slice appends its own. */
 export const accountingRoutes: readonly Route[] = [
   ...glAccountRoutes,
+  ...chartTemplateRoutes,
   ...accountMappingRoutes,
   ...postingRuleRoutes,
   ...fiscalCalendarRoutes,

@@ -7,6 +7,7 @@ import type {
   FakeBranch,
   FakeBranchAssignment,
   FakeBusinessDateEvent,
+  FakeAdoption,
   FakeAuthorityLimit,
   FakeBalanceWatchThreshold,
   FakeReportingLine,
@@ -3926,6 +3927,48 @@ function mappingActingAs(member: AccountingMemberKey, codes: readonly string[]):
   return () => withBaselineGrants(accountingActingAs(member)(), ['account_mapping.view', ...codes]);
 }
 
+export const chartAdoptionSeedId = (position: number) =>
+  `c7100000-0000-4000-8000-${String(position).padStart(12, '0')}`;
+
+/** Platform drift slice 2a: an institution with an empty chart whose pack offers a template in
+ * English and Swahili. A request was rejected; `pending` adds one by the accountant. */
+function chartTemplateActingAs(
+  member: AccountingMemberKey,
+  codes: readonly string[],
+  { pending = false, started = false }: { pending?: boolean; started?: boolean } = {},
+): () => RunState {
+  return () => {
+    const seed = (position: number, status: string, day: string): FakeAdoption => ({
+      id: chartAdoptionSeedId(position),
+      templateId: 'c7000000-0000-4000-8000-000000000001',
+      languageCode: position === 1 ? 'sw' : 'en',
+      status,
+      accountCount: null,
+      statusReason: status === 'REJECTED' ? 'Use the English names' : null,
+      createdBy: ACCOUNTING_SCENARIO_IDS.members.accountant.user,
+      createdAt: `${day}T08:00:00Z`,
+      decidedBy: status === 'REJECTED' ? ACCOUNTING_SCENARIO_IDS.members.approver.user : null,
+      decidedAt: status === 'REJECTED' ? `${day}T11:30:00Z` : null,
+    });
+    return {
+      ...withBaselineGrants(accountingActingAs(member)(), [
+        'gl_account.view',
+        'user.view',
+        'regulatory_policy.view',
+        ...codes,
+      ]),
+      ...(started ? {} : { glAccounts: [] }),
+      chartTemplates: {
+        languages: ['en', 'sw'],
+        adoptions: [
+          seed(1, 'REJECTED', '2026-12-01'),
+          ...(pending ? [seed(2, 'PENDING_APPROVAL', '2026-12-02')] : []),
+        ],
+      },
+    };
+  };
+}
+
 /** A member who holds `code` at Westlands alone: the platform refuses a read it checks tenant-wide,
  * whichever branch is selected. */
 function branchReaderOf(code: string): () => RunState {
@@ -4715,6 +4758,19 @@ const BUILDERS = {
   ),
   'rate-check-outside': rateCheckedAccountant('135.0000000000', ['exchange_rate.view']),
   'rate-check-missing': rateCheckedAccountant(null, []),
+  // Platform drift slice 2a: chart templates.
+  'chart-template-as-accountant': chartTemplateActingAs('accountant', ['chart_template.adopt']),
+  'chart-template-pending-as-accountant': chartTemplateActingAs(
+    'accountant',
+    ['chart_template.adopt'],
+    { pending: true },
+  ),
+  'chart-template-as-approver': chartTemplateActingAs('approver', ['chart_template.approve'], {
+    pending: true,
+  }),
+  'chart-template-started': chartTemplateActingAs('accountant', ['chart_template.adopt'], {
+    started: true,
+  }),
   // Completion slice 7: account mapping sets.
   'accounting-mapping-as-accountant': mappingActingAs('accountant', ['account_mapping.propose']),
   'accounting-mapping-as-approver': mappingActingAs('approver', ['account_mapping.approve']),

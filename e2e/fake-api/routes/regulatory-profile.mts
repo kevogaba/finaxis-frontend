@@ -198,7 +198,8 @@ function profileFor(state: RunState, access: AccessContext) {
       effective_from: businessDateOf(version.effectiveFrom),
       effective_to: version.effectiveTo === null ? null : businessDateOf(version.effectiveTo),
     },
-    supported_languages: stored('supported_languages'),
+    // The chart template scenarios add a language to the pack.
+    supported_languages: state.chartTemplates?.languages ?? stored('supported_languages'),
     default_language: stored('default_language'),
     parameters: parameters.map((parameter) => ({ ...parameter })),
   };
