@@ -221,7 +221,7 @@ app/
 │   │                            # accounts/templates/: chart templates (on offer, preview, request, and
 │   │                            # a request's record with approve, reject and withdraw)
 │   │                            # appropriations/: surplus appropriation (list, record with submit,
-│   │                            # cancel, approve, reject and reverse)
+│   │                            # cancel, approve, reject and reverse, create and edit a draft)
 │   │                            # mapping-sets/: account mapping sets (list, record, create or copy,
 │   │                            # edit a draft)
 │   │                            # posting-rules/: posting rules (list, record with its versions, create a

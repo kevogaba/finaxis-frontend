@@ -23,7 +23,7 @@ import type { FakeAppropriation, FakeJournalEntry, FakeJournalLine, RunState } f
 import { retainedEarningsOf } from '../year-end.mts';
 import { requireWithinLimit } from './authority-limits.mts';
 import { fiscalPeriodCovering, fiscalYearSeedId } from './fiscal-calendar.mts';
-import { APPROPRIATION_ACCOUNTS } from './gl-accounts.mts';
+import { APPROPRIATION_ACCOUNTS, chartOf } from './gl-accounts.mts';
 import { ensureManualJournalsSeeded } from './manual-journals.mts';
 
 /**
@@ -401,6 +401,176 @@ function transition(verb: string, permission: string, act: Act): Route {
   });
 }
 
+// --- Creating and changing a draft --------------------------------------------------------------
+
+const DRAFT_KEYS = [
+  'year_end_date',
+  'agm_date',
+  'posting_date',
+  'surplus_source',
+  'declared_net_surplus',
+  'statutory_reserve_amount',
+  'transfers',
+  'narrative',
+];
+const TRANSFERS_MAX = 20;
+const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
+const SURPLUS = /^-?\d{1,17}(\.\d{1,6})?$/;
+
+const invalidField = (field: string, code: string) =>
+  problem(400, 'validation_failed', 'Validation failed.', [
+    { field, code, message: 'is not valid' },
+  ]);
+const malformed = () => problem(400, 'invalid_json', 'Malformed request body.');
+
+type DraftInput = Pick<
+  FakeAppropriation,
+  'yearEndDate' | 'agmDate' | 'postingDate' | 'surplusSource' | 'narrative'
+> & {
+  declared: string | null;
+  statutory: string | null;
+  transfers: { accountId: string; amount: string }[];
+};
+
+function patternField(body: Record<string, unknown>, key: string, pattern: RegExp): string | null {
+  const value = stringField(body, key, { required: false });
+  if (value !== null && !pattern.test(value)) throw invalidField(key, 'Pattern');
+  return value;
+}
+
+function transfersOf(raw: unknown): DraftInput['transfers'] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) throw malformed();
+  if (raw.length > TRANSFERS_MAX) throw invalidField('transfers', 'Size');
+  return raw.map((entry: unknown) => {
+    const transfer = objectBody(entry, ['gl_account_id', 'amount']);
+    const accountId = stringField(transfer, 'gl_account_id', { required: false });
+    const amount = patternField(transfer, 'amount', AMOUNT);
+    if (accountId === null) throw invalidField('transfers.gl_account_id', 'NotNull');
+    if (amount === null) throw invalidField('transfers.amount', 'NotNull');
+    if (!UUID.test(accountId)) throw malformed();
+    return { accountId: accountId.toLowerCase(), amount };
+  });
+}
+
+function draftInput(body: Record<string, unknown>): DraftInput {
+  const date = (key: string): string => {
+    const wire = stringField(body, key, { required: false });
+    if (wire === null) throw invalidField(key, 'NotNull');
+    const iso = isoOfWire(wire);
+    if (iso === null) throw malformed();
+    return iso;
+  };
+  const surplusSource = stringField(body, 'surplus_source', { required: false });
+  if (surplusSource === null) throw invalidField('surplus_source', 'NotNull');
+  if (!['LEDGER', 'DECLARED'].includes(surplusSource)) throw malformed();
+  return {
+    yearEndDate: date('year_end_date'),
+    agmDate: date('agm_date'),
+    postingDate: date('posting_date'),
+    surplusSource,
+    declared: patternField(body, 'declared_net_surplus', SURPLUS),
+    statutory: patternField(body, 'statutory_reserve_amount', AMOUNT),
+    transfers: transfersOf(body.transfers),
+    narrative: stringField(body, 'narrative', { required: false }),
+  };
+}
+
+function requireNarrative(input: DraftInput): void {
+  if (input.narrative !== null && Array.from(input.narrative).length > TEXT_MAX) {
+    throw refuse(422, 'appropriation_narrative_too_long', 'A reason is at most 500 characters.');
+  }
+}
+
+/** The lines, the statutory reserve's first, each on an account that may take it. */
+function judgeLines(state: RunState, input: DraftInput): FakeAppropriation['lines'] {
+  const chart = chartOf(state);
+  const accounts = input.transfers.map(({ accountId }) => {
+    const account = chart.find((candidate) => candidate.id === accountId);
+    if (account === undefined) {
+      throw refuse(404, 'gl_account_not_found', 'No such account exists for this organisation.');
+    }
+    return account;
+  });
+  const statutory = chart.find((account) => account.designation === 'STATUTORY_RESERVE');
+  if (input.statutory !== null && statutory === undefined) {
+    throw refuse(
+      409,
+      'statutory_reserve_account_missing',
+      'No account is designated as the statutory reserve.',
+    );
+  }
+  const suitable = accounts.every(
+    (account) =>
+      account.status === 'ACTIVE' &&
+      account.usage === 'POSTABLE' &&
+      account.accountClass === 'EQUITY' &&
+      account.currencyCode === 'KES' &&
+      !account.isControlAccount &&
+      !['RETAINED_EARNINGS', 'STATUTORY_RESERVE'].includes(account.designation ?? ''),
+  );
+  const lines = [
+    ...(input.statutory === null
+      ? []
+      : [
+          {
+            kind: 'STATUTORY_RESERVE',
+            accountId: statutory?.id ?? '',
+            amount: atStorageScale(input.statutory),
+          },
+        ]),
+    ...input.transfers.map(({ accountId, amount }) => ({
+      kind: 'RESERVE_TRANSFER',
+      accountId,
+      amount: atStorageScale(amount),
+    })),
+  ];
+  // KES has two decimal places, so the last four of six are zero.
+  const amounts = lines.every(
+    ({ amount }) => micros(amount) > BigInt(0) && micros(amount) % BigInt(10_000) === BigInt(0),
+  );
+  if (lines.length === 0 || !suitable || !amounts) {
+    throw refuse(422, 'appropriation_lines_invalid', 'The lines are not valid.');
+  }
+  return lines;
+}
+
+/** `AppropriationValidator.judge`: the declared figure, the dates, the accounts, then the year. */
+function judged(state: RunState, input: DraftInput) {
+  if ((input.surplusSource === 'DECLARED') !== (input.declared !== null)) {
+    throw refuse(422, 'appropriation_surplus_source_invalid', 'The declared figure is not valid.');
+  }
+  if (input.agmDate <= input.yearEndDate || input.postingDate < input.agmDate) {
+    throw refuse(422, 'appropriation_dates_invalid', 'The dates are not in order.');
+  }
+  const lines = judgeLines(state, input);
+  if (input.surplusSource === 'DECLARED') {
+    // These runs have no posted opening balances, so no year can be declared.
+    throw refuse(
+      422,
+      'appropriation_declared_surplus_not_allowed',
+      'A declared surplus is only for a year before the opening balances.',
+    );
+  }
+  const period = fiscalPeriodCovering(state, input.yearEndDate);
+  const closed =
+    input.yearEndDate.endsWith('-12-31') &&
+    period !== undefined &&
+    ['CLOSED', 'LOCKED'].includes(period.status);
+  if (!closed) {
+    throw refuse(409, 'appropriation_year_not_closed', 'No closed fiscal year ends on this date.');
+  }
+  return {
+    yearEndDate: input.yearEndDate,
+    agmDate: input.agmDate,
+    postingDate: input.postingDate,
+    surplusSource: input.surplusSource,
+    netSurplus: input.yearEndDate === '2025-12-31' ? NET_SURPLUS : '0.000000',
+    narrative: (input.narrative ?? '').trim() || null,
+    lines,
+  };
+}
+
 const now = (): string => new Date().toISOString();
 
 function makersDraft(context: RouteContext, caller: AccessContext): FakeAppropriation {
@@ -446,6 +616,46 @@ export const appropriationRoutes: readonly Route[] = [
   route('GET', `${BASE}/:appropriation_id`, (context) => {
     access(context, 'appropriation.view');
     sendJson(context.res, 200, itemWire(itemOr404(context)));
+  }),
+  route('POST', BASE, async (context) => {
+    const caller = access(context, 'appropriation.prepare');
+    const body = objectBody(await readBody(context.req), DRAFT_KEYS);
+    const input = draftInput(body);
+    sendIdempotent(
+      context,
+      body,
+      () => {
+        requireNarrative(input);
+        const items = itemsOf(context.state);
+        const item = seedItem(0, {
+          ...judged(context.state, input),
+          id: randomUUID(),
+          createdBy: caller.claims.userId,
+        });
+        items.unshift(item);
+        return itemWire(item);
+      },
+      201,
+    );
+  }),
+  route('PUT', `${BASE}/:appropriation_id`, async (context) => {
+    const caller = access(context, 'appropriation.prepare');
+    const body = objectBody(await readBody(context.req), ['row_version', ...DRAFT_KEYS]);
+    const version = body.row_version;
+    if (version === undefined || version === null) throw invalidField('row_version', 'NotNull');
+    if (typeof version !== 'number' || !Number.isInteger(version)) throw malformed();
+    if (version < 0) throw invalidField('row_version', 'PositiveOrZero');
+    const input = draftInput(body);
+    sendIdempotent(context, body, () => {
+      requireNarrative(input);
+      const item = makersDraft(context, caller);
+      if (item.rowVersion !== version) {
+        throw refuse(409, 'appropriation_stale', 'The appropriation changed since it was read.');
+      }
+      Object.assign(item, judged(context.state, input));
+      item.rowVersion += 1;
+      return itemWire(item);
+    });
   }),
   transition('submit', 'appropriation.prepare', (context, caller) => {
     const item = makersDraft(context, caller);

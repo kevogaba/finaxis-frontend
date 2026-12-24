@@ -13,6 +13,7 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { resolveUserNames } from '@/lib/api/lookups';
@@ -21,7 +22,10 @@ import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { AppropriationsTable } from '@/modules/accounting/appropriations/components/appropriations-table';
 import { parseAppropriationListQuery } from '@/modules/accounting/appropriations/appropriation-query';
-import { canReadAppropriations } from '@/modules/accounting/appropriations/appropriation-rules';
+import {
+  canPrepareAppropriations,
+  canReadAppropriations,
+} from '@/modules/accounting/appropriations/appropriation-rules';
 import { listAppropriations } from '@/modules/accounting/appropriations/appropriation-service';
 import { APPROPRIATION_STATUSES } from '@/modules/accounting/reference-data';
 
@@ -49,6 +53,14 @@ export default async function AppropriationsPage({ searchParams }: Appropriation
       eyebrow={accountingWorkspace.name}
       title="Surplus appropriation"
       description="How each year's surplus moves from retained earnings to the reserves, as the AGM resolved."
+      actions={
+        canPrepareAppropriations(holder) && (
+          <HeaderActions
+            subject="surplus appropriation"
+            primary={{ id: 'new', label: 'New appropriation', href: `${PATH}/new` }}
+          />
+        )
+      }
     />
   );
   if (!canRead) {

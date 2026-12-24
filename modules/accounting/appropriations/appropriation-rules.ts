@@ -4,6 +4,8 @@ import { sumAmounts } from '@/lib/accounting/money';
 import type { Appropriation, AppropriationLine } from './appropriation-contract';
 
 export type AppropriationTransition = 'submit' | 'cancel' | 'approve' | 'reject' | 'reverse';
+/** What the record offers: its transitions, and the form that changes a draft. */
+export type AppropriationAction = AppropriationTransition | 'edit';
 
 /** Reading appropriations needs `appropriation.view` tenant-wide. */
 export function canReadAppropriations(holder: PermissionHolder): boolean {
@@ -43,13 +45,13 @@ export function appropriationNextSteps(
   holder: PermissionHolder,
   appropriation: Pick<Appropriation, 'status' | 'createdBy' | 'submittedBy' | 'decidedBy'>,
   userId: string,
-): { actions: AppropriationTransition[]; note?: string } {
+): { actions: AppropriationAction[]; note?: string } {
   const isMaker = appropriation.createdBy === userId || appropriation.submittedBy === userId;
   switch (appropriation.status) {
     case 'DRAFT':
       if (!canPrepareAppropriations(holder)) return { actions: [] };
       return appropriation.createdBy === userId
-        ? { actions: ['submit', 'cancel'] }
+        ? { actions: ['submit', 'edit', 'cancel'] }
         : {
             actions: [],
             note: 'Only the person who created this draft can change, submit or cancel it.',

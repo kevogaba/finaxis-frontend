@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 import { appropriationSeedId } from './fake-api/routes/appropriations.mts';
+import { APPROPRIATION_ACCOUNTS } from './fake-api/routes/gl-accounts.mts';
 import type { ScenarioName } from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
 
@@ -25,6 +26,8 @@ async function run(request: APIRequestContext, scenario: ScenarioName) {
     get: (url: string) => request.get(url, { headers }),
     post: (url: string, data?: object, key = randomUUID()) =>
       request.post(url, { headers: { ...headers, 'Idempotency-Key': key }, data }),
+    put: (url: string, data: object) =>
+      request.put(url, { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data }),
   };
 }
 
@@ -133,4 +136,100 @@ test('reverses by a third person only, never through the journal', async ({ requ
   expect(
     await itemOf(await caller.post(`${SEEDED}/reverse`, { reason: 'Wrong year' })),
   ).toMatchObject({ status: 'REVERSED', status_reason: 'Wrong year' });
+});
+
+const DRAFT = {
+  year_end_date: '31-12-2025',
+  agm_date: '28-08-2026',
+  posting_date: '07-09-2026',
+  surplus_source: 'LEDGER',
+  declared_net_surplus: null,
+  statutory_reserve_amount: '120000.00',
+  transfers: [{ gl_account_id: APPROPRIATION_ACCOUNTS.welfare, amount: '30000' }],
+  narrative: null,
+};
+
+test('creates a draft with the surplus the ledger holds', async ({ request }) => {
+  const caller = await run(request, 'appropriation-draft-as-preparer');
+  const key = randomUUID();
+  const created = await caller.post(LIST, DRAFT, key);
+  expect(created.status()).toBe(201);
+  const item = (await created.json()) as Item;
+  expect(item).toMatchObject({
+    status: 'DRAFT',
+    row_version: 0,
+    net_surplus: '500000.000000',
+    narrative: null,
+  });
+  expect(item.lines).toMatchObject([
+    { kind: 'STATUTORY_RESERVE', amount: '120000.000000' },
+    { kind: 'RESERVE_TRANSFER', amount: '30000.000000' },
+  ]);
+  expect(((await (await caller.post(LIST, DRAFT, key)).json()) as Item).id).toBe(item.id);
+  const approver = await run(request, 'appropriation-pending-as-approver');
+  await refused(await approver.post(LIST, DRAFT), 403, 'forbidden');
+});
+
+test('refuses a draft in the order the platform judges it', async ({ request }) => {
+  const caller = await run(request, 'appropriation-draft-as-preparer');
+  const cases: [object, number, string][] = [
+    [{ agm_date: null }, 400, 'validation_failed'],
+    [{ statutory_reserve_amount: '1,000' }, 400, 'validation_failed'],
+    [{ surplus_source: 'OTHER' }, 400, 'invalid_json'],
+    [{ narrative: 'x'.repeat(501) }, 422, 'accounting.appropriation_narrative_too_long'],
+    [{ declared_net_surplus: '5' }, 422, 'accounting.appropriation_surplus_source_invalid'],
+    [{ agm_date: '31-12-2025' }, 422, 'accounting.appropriation_dates_invalid'],
+    [
+      { transfers: [{ gl_account_id: randomUUID(), amount: '1' }] },
+      404,
+      'accounting.gl_account_not_found',
+    ],
+    [
+      { transfers: [{ gl_account_id: APPROPRIATION_ACCOUNTS.statutory, amount: '1' }] },
+      422,
+      'accounting.appropriation_lines_invalid',
+    ],
+    [{ statutory_reserve_amount: '1.005' }, 422, 'accounting.appropriation_lines_invalid'],
+    [
+      { statutory_reserve_amount: null, transfers: [] },
+      422,
+      'accounting.appropriation_lines_invalid',
+    ],
+    [
+      { surplus_source: 'DECLARED', declared_net_surplus: '-5' },
+      422,
+      'accounting.appropriation_declared_surplus_not_allowed',
+    ],
+    [{ year_end_date: '30-06-2026' }, 409, 'accounting.appropriation_year_not_closed'],
+  ];
+  for (const [change, status, code] of cases) {
+    await refused(await caller.post(LIST, { ...DRAFT, ...change }), status, code);
+  }
+});
+
+test('replaces a draft whole, at its version, for its maker alone', async ({ request }) => {
+  const caller = await run(request, 'appropriation-rejected-as-preparer');
+  await refused(await caller.put(SEEDED, DRAFT), 400, 'validation_failed');
+  await refused(
+    await caller.put(SEEDED, { ...DRAFT, row_version: 1 }),
+    409,
+    'accounting.appropriation_stale',
+  );
+  const changed = await itemOf(
+    await caller.put(SEEDED, { ...DRAFT, row_version: 2, transfers: [] }),
+  );
+  expect(changed).toMatchObject({
+    status: 'DRAFT',
+    row_version: 3,
+    narrative: null,
+    // Why it was rejected stays until it is submitted again.
+    status_reason: 'The AGM resolved 60,000 for welfare.',
+  });
+  expect(changed.lines).toHaveLength(1);
+  const waiting = await run(request, 'appropriation-pending-as-preparer');
+  await refused(
+    await waiting.put(SEEDED, { ...DRAFT, row_version: 1 }),
+    409,
+    'accounting.appropriation_transition_not_allowed',
+  );
 });

@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '@/lib/api/action-result';
-import { APPROPRIATION_ID, appropriation } from './appropriation-fixtures';
+import { APPROPRIATION_ID, appropriation, appropriationWire } from './appropriation-fixtures';
+import { appropriationBody, formValuesOf } from './appropriation-form-schema';
 
-const { apiPost, readAppropriation, rethrow } = vi.hoisted(() => ({
+const { apiPost, apiPut, readAppropriation, redirect, rethrow } = vi.hoisted(() => ({
+  apiPut: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  redirect: vi.fn<(path: string) => void>(),
   rethrow: vi.fn<(error: unknown) => void>(),
   apiPost: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   readAppropriation: vi.fn<(id: string) => Promise<unknown>>(),
 }));
-vi.mock('next/navigation', () => ({ unstable_rethrow: rethrow }));
-vi.mock('@/lib/api/tenant-api', () => ({ apiPost }));
+vi.mock('next/navigation', () => ({ redirect, unstable_rethrow: rethrow }));
+vi.mock('next/cache', () => ({ refresh: vi.fn() }));
+vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPut }));
 vi.mock('./appropriation-service', () => ({
   APPROPRIATIONS: '/api/v1/accounting/surplus-appropriations',
   readAppropriation,
@@ -41,7 +45,8 @@ vi.mock('@/lib/api/action-result', () => ({
 }));
 
 const { BackendApiError } = await import('@/auth/backend-api');
-const { appropriationTransitionAction } = await import('./appropriation-actions');
+const { amendAppropriationAction, appropriationTransitionAction, createAppropriationAction } =
+  await import('./appropriation-actions');
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 const PATH = `/api/v1/accounting/surplus-appropriations/${APPROPRIATION_ID}`;
@@ -142,5 +147,65 @@ describe('appropriationTransitionAction', () => {
     expect(apiPost).not.toHaveBeenCalled();
     apiPost.mockRejectedValue(new Error('boom'));
     expect(failed(await act('cancel')).formError).not.toContain('boom');
+  });
+});
+
+describe('creating and changing a draft', () => {
+  const values = formValuesOf(appropriation());
+  const saving = (value: unknown = values) => form({ valuesJson: JSON.stringify(value) });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    apiPost.mockResolvedValue(appropriationWire());
+    apiPut.mockResolvedValue(appropriationWire());
+  });
+
+  it('creates the draft and opens it', async () => {
+    await createAppropriationAction(null, saving());
+    expect(apiPost).toHaveBeenCalledWith(
+      '/api/v1/accounting/surplus-appropriations',
+      appropriationBody(values),
+      KEY,
+    );
+    expect(redirect).toHaveBeenCalledWith(`/accounting/appropriations/${APPROPRIATION_ID}`);
+  });
+
+  it('replaces the whole draft at the version the form was opened with', async () => {
+    await amendAppropriationAction(APPROPRIATION_ID, null, saving());
+    expect(apiPut).toHaveBeenCalledWith(
+      PATH,
+      { row_version: 3, ...appropriationBody(values) },
+      KEY,
+    );
+    expect(redirect).toHaveBeenCalledWith(`/accounting/appropriations/${APPROPRIATION_ID}`);
+  });
+
+  it('sends nothing for a form or an id that is not valid', async () => {
+    failed(await createAppropriationAction(null, form({ valuesJson: 'nonsense' })));
+    failed(await createAppropriationAction(null, saving({ ...values, agmDate: '2025-01-01' })));
+    failed(await amendAppropriationAction('../users', null, saving()));
+    expect(apiPost).not.toHaveBeenCalled();
+    expect(apiPut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['appropriation_year_not_closed', 'yearEndDate'],
+    ['appropriation_dates_invalid', 'agmDate'],
+    ['appropriation_surplus_not_in_ledger', 'surplusSource'],
+    ['appropriation_declared_surplus_not_allowed', 'surplusSource'],
+    ['statutory_reserve_account_missing', 'statutoryReserveAmount'],
+    ['appropriation_narrative_too_long', 'narrative'],
+  ])('puts %s on its field', async (code, field) => {
+    apiPost.mockRejectedValue(new BackendApiError(409, { code: `accounting.${code}` }));
+    expect(failed(await createAppropriationAction(null, saving())).fieldErrors).toHaveProperty(
+      field,
+    );
+  });
+
+  it('says so when someone saved it first', async () => {
+    apiPut.mockRejectedValue(new BackendApiError(409, { code: 'accounting.appropriation_stale' }));
+    expect(
+      failed(await amendAppropriationAction(APPROPRIATION_ID, null, saving())).formError,
+    ).toMatch(/changed after you opened it/);
   });
 });

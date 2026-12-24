@@ -1,15 +1,26 @@
 'use server';
 
-import { unstable_rethrow } from 'next/navigation';
+import { refresh } from 'next/cache';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { BackendApiError } from '@/auth/backend-api';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
-import { apiPost } from '@/lib/api/tenant-api';
+import { apiPost, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { toWireDate } from '@/lib/accounting/wire-date';
 import { namedFailure } from '../opening-balances/opening-failures';
-import { APPROPRIATION_TEXT_MAX } from './appropriation-contract';
-import { REASON_MIN, REASON_TOO_LONG, TRANSITION_FAILURES } from './appropriation-failures';
+import { APPROPRIATION_TEXT_MAX, appropriationSchema } from './appropriation-contract';
+import {
+  REASON_MIN,
+  REASON_TOO_LONG,
+  SAVE_FAILURES,
+  TRANSITION_FAILURES,
+} from './appropriation-failures';
+import {
+  appropriationBody,
+  appropriationFormSchemaFor,
+  valuesFromForm,
+} from './appropriation-form-schema';
 import type { AppropriationTransition } from './appropriation-rules';
 import { APPROPRIATIONS, readAppropriation } from './appropriation-service';
 
@@ -113,5 +124,63 @@ export async function appropriationTransitionAction(
       );
     });
     return namedFailure(result, TRANSITION_FAILURES[verb]);
+  });
+}
+
+const RECORDS = '/accounting/appropriations';
+
+const createInput = z.preprocess(
+  valuesFromForm,
+  appropriationFormSchemaFor(null).and(z.object({ idempotencyKey: z.uuid() })),
+);
+
+/** POST /surplus-appropriations (`appropriation.prepare`), then the new draft opens. */
+export async function createAppropriationAction(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return settle(async () => {
+    const result = await runServerAction(createInput, formData, async (input) => {
+      const created = appropriationSchema.parse(
+        await apiPost(APPROPRIATIONS, appropriationBody(input), input.idempotencyKey),
+      );
+      redirect(`${RECORDS}/${created.id}`);
+    });
+    return namedFailure(result, SAVE_FAILURES);
+  });
+}
+
+const amendInput = z.preprocess(
+  valuesFromForm,
+  appropriationFormSchemaFor(null).and(
+    z.object({
+      idempotencyKey: z.uuid(),
+      appropriationId: uuidSchema,
+      rowVersion: z.coerce.number().int().min(0),
+    }),
+  ),
+);
+
+/**
+ * PUT /surplus-appropriations/{id}: the whole draft is replaced, at the version the form was opened
+ * with, so a newer one is refused as stale.
+ */
+export async function amendAppropriationAction(
+  id: string,
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  formData.set('appropriationId', id);
+  return settle(async () => {
+    const result = await runServerAction(amendInput, formData, async (input) => {
+      await apiPut(
+        `${APPROPRIATIONS}/${input.appropriationId}`,
+        { row_version: input.rowVersion, ...appropriationBody(input) },
+        input.idempotencyKey,
+      );
+      refresh();
+      redirect(`${RECORDS}/${input.appropriationId}`);
+    });
+    return namedFailure(result, SAVE_FAILURES);
   });
 }

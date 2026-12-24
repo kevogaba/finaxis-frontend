@@ -13,7 +13,7 @@ import { toWireDate } from '@/lib/accounting/wire-date';
 import { formatBusinessDate } from '@/lib/format';
 import type { ReversalDateRule } from '../../posted-journals/posted-rules';
 import { appropriationTransitionAction } from '../appropriation-actions';
-import type { AppropriationTransition } from '../appropriation-rules';
+import type { AppropriationAction, AppropriationTransition } from '../appropriation-rules';
 
 const LABELS: Readonly<Record<AppropriationTransition, string>> = {
   submit: 'Submit for approval',
@@ -39,7 +39,7 @@ interface AppropriationActionBarProps {
   /** Sent with submit and approve, so content newer than the page isn't acted on unseen. */
   rowVersion: number;
   /** What the reader may do now (`appropriationNextSteps`). */
-  actions: readonly AppropriationTransition[];
+  actions: readonly AppropriationAction[];
   reversalDate: ReversalDateRule;
   contextOrganisationId?: string;
 }
@@ -84,6 +84,9 @@ export function AppropriationActionBar({
       return appropriationTransitionAction(appropriationId, action, previous, formData);
     },
   });
+  const edit: HeaderAction | null = actions.includes('edit')
+    ? { id: 'edit', label: 'Edit', href: `/accounting/appropriations/${appropriationId}/edit` }
+    : null;
   const today =
     reversalDate.businessDate === null
       ? "today's business date"
@@ -94,7 +97,7 @@ export function AppropriationActionBar({
       <HeaderActions
         subject="this appropriation"
         primary={button('submit') ?? button('approve')}
-        secondary={button('reject') ?? button('reverse')}
+        secondary={button('reject') ?? button('reverse') ?? edit}
         more={[button('cancel')].filter((item) => item !== null)}
       />
       {has('submit') && (

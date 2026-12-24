@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import { APPROPRIATION_ID } from '../appropriation-fixtures';
-import type { AppropriationTransition } from '../appropriation-rules';
+import type { AppropriationAction } from '../appropriation-rules';
 import { AppropriationActionBar } from './appropriation-action-bar';
 
 const { transition } = vi.hoisted(() => ({
@@ -14,7 +14,7 @@ const { transition } = vi.hoisted(() => ({
 }));
 vi.mock('../appropriation-actions', () => ({ appropriationTransitionAction: transition }));
 
-const show = (actions: AppropriationTransition[], dateField = false) => {
+const show = (actions: AppropriationAction[], dateField = false) => {
   renderWithProviders(
     <AppropriationActionBar
       appropriationId={APPROPRIATION_ID}
@@ -34,6 +34,14 @@ describe('AppropriationActionBar', () => {
   beforeEach(() => {
     transition.mockReset();
     transition.mockResolvedValue({ ok: true });
+  });
+
+  it('links to the edit form', () => {
+    show(['submit', 'edit', 'cancel']);
+    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
+      'href',
+      `/accounting/appropriations/${APPROPRIATION_ID}/edit`,
+    );
   });
 
   it('says what submitting checks', async () => {
