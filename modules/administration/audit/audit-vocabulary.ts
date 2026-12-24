@@ -12,6 +12,9 @@ export const AUDIT_ENTITY_TYPES = [
   { value: 'ORGANISATION', label: 'Organisation' },
   { value: 'ORGANISATION_SETTING', label: 'Setting' },
   { value: 'BUSINESS_DATE', label: 'Business date' },
+  { value: 'MEMBER', label: 'Member' },
+  { value: 'BYLAW_POLICY_VERSION', label: 'By-laws' },
+  { value: 'NOTIFICATION_TEMPLATE', label: 'Message template' },
   { value: 'API_ROUTE', label: 'Request' },
   { value: 'AUDIT_EVENT', label: 'Audit trail' },
 ] as const;
@@ -134,6 +137,34 @@ export const AUDIT_ACTIONS = [
   { value: 'cob.start', label: 'Started close of business', entityType: 'BUSINESS_DATE' },
   { value: 'cob.complete', label: 'Completed close of business', entityType: 'BUSINESS_DATE' },
   { value: 'business_date.reopen', label: 'Reopened business date', entityType: 'BUSINESS_DATE' },
+  // ADR 0062: a member of the society, never a staff membership.
+  { value: 'member.capture', label: 'Captured member', entityType: 'MEMBER' },
+  { value: 'member.amend', label: 'Amended member', entityType: 'MEMBER' },
+  {
+    value: 'member.identifiers_replace',
+    label: 'Changed identity numbers and contacts',
+    entityType: 'MEMBER',
+  },
+  { value: 'member.identifier_verify', label: 'Checked identity number', entityType: 'MEMBER' },
+  {
+    value: 'member.identifier_search',
+    label: 'Searched members by identity number or contact',
+    entityType: 'MEMBER',
+  },
+  {
+    value: 'member.related_parties_replace',
+    label: 'Changed next of kin and nominees',
+    entityType: 'MEMBER',
+  },
+  { value: 'bylaw.propose', label: 'Proposed by-laws', entityType: 'BYLAW_POLICY_VERSION' },
+  { value: 'bylaw.approve', label: 'Approved by-laws', entityType: 'BYLAW_POLICY_VERSION' },
+  { value: 'bylaw.reject', label: 'Rejected by-laws', entityType: 'BYLAW_POLICY_VERSION' },
+  { value: 'bylaw.withdraw', label: 'Withdrew by-laws', entityType: 'BYLAW_POLICY_VERSION' },
+  {
+    value: 'notification_template.manage',
+    label: 'Changed message template',
+    entityType: 'NOTIFICATION_TEMPLATE',
+  },
   { value: 'api.access_denied', label: 'Access denied', entityType: 'API_ROUTE' },
   { value: 'audit.export', label: 'Exported audit events', entityType: 'AUDIT_EVENT' },
   {

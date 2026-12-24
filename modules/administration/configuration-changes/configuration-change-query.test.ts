@@ -46,7 +46,23 @@ describe('configuration change query', () => {
       'AUTHORITY_LIMIT',
       'ORGANISATION_REGULATORY_BINDING',
       'BYLAW_POLICY_VERSION',
+      'MEMBER',
+      'MEMBER_ADDRESS',
+      'MEMBER_IDENTIFIER',
+      'MEMBER_RELATED_PARTY',
+      'NOTIFICATION_TEMPLATE',
     ]);
+  });
+
+  it('names what changed on a member', () => {
+    const labels = new Map<string, string>(
+      CONFIGURATION_ENTITY_TYPES.map((type) => [type.value, type.label]),
+    );
+    expect(labels.get('MEMBER')).toBe('Member');
+    expect(labels.get('MEMBER_ADDRESS')).toBe('Member address');
+    expect(labels.get('MEMBER_IDENTIFIER')).toBe('Member identity number or contact');
+    expect(labels.get('MEMBER_RELATED_PARTY')).toBe('Next of kin or nominee');
+    expect(labels.get('NOTIFICATION_TEMPLATE')).toBe('Message template');
   });
 
   it('defaults to a size the rows-per-page control offers', () => {

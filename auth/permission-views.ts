@@ -109,6 +109,8 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'bylaw.propose': ['bylaw.view'],
   'bylaw.approve': ['bylaw.view'],
   'background_job.rerun': ['background_job.view'],
+  'notification_template.manage': ['notification_template.view'],
+  'member_identity.verify': ['member.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */
