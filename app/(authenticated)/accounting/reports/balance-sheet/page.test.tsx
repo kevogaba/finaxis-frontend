@@ -29,7 +29,8 @@ vi.mock('@/modules/accounting/posted-journals/posted-service', () => ({
 
 const getBalanceSheet = vi.fn();
 vi.mock('@/modules/accounting/reports/report-service', () => ({
-  getBalanceSheet: (asOf: unknown, branchId: unknown) => getBalanceSheet(asOf, branchId) as unknown,
+  getBalanceSheet: (asOf: unknown, branchId: unknown, comparative: unknown) =>
+    getBalanceSheet(asOf, branchId, comparative) as unknown,
 }));
 
 vi.mock('@/lib/api/load', async () => {
@@ -78,6 +79,7 @@ const sheet = balanceSheetSchema.parse({
   total_assets: '0',
   total_liabilities_and_equity: '0',
   balanced: true,
+  comparative: null,
 });
 
 function resolved(codes: string[], branchOnly: string[] = []) {
@@ -135,8 +137,18 @@ describe('balance sheet page', () => {
   it('sends as_of as 07-09-2026', async () => {
     await show('as_of=2026-09-07');
 
-    expect(getBalanceSheet).toHaveBeenCalledWith('2026-09-07', null);
+    expect(getBalanceSheet).toHaveBeenCalledWith('2026-09-07', null, false);
     expect(screen.getByRole('heading', { level: 1, name: 'Balance sheet' })).toBeInTheDocument();
+  });
+
+  it('comparative=true asks for the year earlier; any other value is dropped', async () => {
+    await show('as_of=2026-09-07&comparative=true');
+    expect(getBalanceSheet).toHaveBeenCalledWith('2026-09-07', null, true);
+    expect(screen.getByLabelText('Compare with')).toHaveTextContent('A year earlier');
+
+    expect(await redirectTo('as_of=2026-09-07&comparative=yes')).toBe(
+      'REDIRECT:/accounting/reports/balance-sheet?as_of=2026-09-07',
+    );
   });
 
   it('409 balance_sheet_unbalanced warns with the toolbar', async () => {
@@ -165,7 +177,7 @@ describe('balance sheet page', () => {
     );
 
     await show(`as_of=2026-09-07&branch_id=${HEAD_OFFICE}`);
-    expect(getBalanceSheet).toHaveBeenCalledWith('2026-09-07', HEAD_OFFICE);
+    expect(getBalanceSheet).toHaveBeenCalledWith('2026-09-07', HEAD_OFFICE, false);
     const notes = screen.getAllByRole('note');
     expect(notes[0]).toHaveTextContent(SCOPED_NOTE);
     expect(notes[1]).toHaveTextContent('Figures for Head Office only.');

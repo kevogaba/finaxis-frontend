@@ -84,20 +84,34 @@ export async function getAccountRollup(
   );
 }
 
-/** The income statement of a period or window. Not paged. */
-export async function getIncomeStatement(scope: ReportScope, branchId: string | null) {
+/**
+ * The income statement of a period or window. Not paged. `comparative` also asks for the same
+ * statement a year earlier.
+ */
+export async function getIncomeStatement(
+  scope: ReportScope,
+  branchId: string | null,
+  comparative = false,
+) {
   return await apiGet(
-    `${REPORTS}/income-statement${toQueryString(scopeQuery(scope, branchId))}`,
+    `${REPORTS}/income-statement${toQueryString({
+      ...scopeQuery(scope, branchId),
+      comparative: comparative ? 'true' : undefined,
+    })}`,
     incomeStatementSchema,
   );
 }
 
-/** The balance sheet as of an ISO date, sent as `dd-MM-yyyy`. Not paged. */
-export async function getBalanceSheet(asOf: string, branchId: string | null) {
+/**
+ * The balance sheet as of an ISO date, sent as `dd-MM-yyyy`. Not paged. `comparative` also asks for
+ * the same sheet a year earlier.
+ */
+export async function getBalanceSheet(asOf: string, branchId: string | null, comparative = false) {
   return await apiGet(
     `${REPORTS}/balance-sheet${toQueryString({
       as_of: toWireDate(asOf),
       branch_id: branchId === null ? undefined : uuidSchema.parse(branchId),
+      comparative: comparative ? 'true' : undefined,
     })}`,
     balanceSheetSchema,
   );

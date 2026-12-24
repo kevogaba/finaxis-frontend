@@ -74,6 +74,17 @@ describe('report service', () => {
     expect(lastRequest().path).toBe('/api/v1/accounting/reports/balance-sheet?as_of=09-07-2026');
   });
 
+  it('the statements ask for the year earlier only when wanted', async () => {
+    await service.getBalanceSheet('2026-07-09', BRANCH, true);
+    expect(lastRequest().path).toBe(
+      `/api/v1/accounting/reports/balance-sheet?as_of=09-07-2026&branch_id=${BRANCH}&comparative=true`,
+    );
+    await service.getIncomeStatement({ fiscalPeriodId: PERIOD }, null, true);
+    expect(lastRequest().path).toBe(
+      `/api/v1/accounting/reports/income-statement?fiscal_period_id=${PERIOD}&comparative=true`,
+    );
+  });
+
   it('ledger sends from, to, size always and the cursor unchanged', async () => {
     await service.getAccountLedger({
       accountId: ACCOUNT,

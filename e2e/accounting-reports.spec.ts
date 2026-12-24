@@ -516,6 +516,48 @@ test.describe('reports: statements and roll-up', () => {
     await expect(main(page).getByText('Net income', { exact: true })).toBeVisible();
   });
 
+  test('Compare with sets the balance sheet a year earlier beside it, or says there is none', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-controller-with-reads');
+    await open(page, `${BALANCE_SHEET}?as_of=2026-09-07`, BALANCE_SHEET_HEADING);
+    await selectMuiOption(page, 'Compare with', /A year earlier/);
+    await expect(page).toHaveURL(/comparative=true/);
+    await expect(
+      mainText(
+        page,
+        'There are no figures as of 7 Sep 2025. Your books may not have been open then.',
+      ),
+    ).toBeVisible();
+
+    await visit(page, `${BALANCE_SHEET}?as_of=2027-09-07&comparative=true`, BALANCE_SHEET_HEADING);
+    const assets = main(page).getByRole('table', { name: 'Assets' });
+    await expect(assets.getByRole('columnheader')).toHaveText([
+      'Account',
+      '7 Sep 2027',
+      '7 Sep 2026',
+    ]);
+    await expect(
+      assets
+        .getByRole('row', { name: /^Total assets/ })
+        .getByRole('cell')
+        .last(),
+    ).toHaveText(FUNCTIONAL_TOTAL);
+    await expect(mainText(page, 'Total assets, 7 Sep 2026')).toBeVisible();
+  });
+
+  test('an account with income only a year earlier shows zero this year', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-controller-with-reads');
+    await open(page, `${INCOME}?from=2027-01-01&to=2027-09-07&comparative=true`, INCOME_HEADING);
+    const row = rowOf(main(page).getByRole('table', { name: 'Income' }), '4000-1.2');
+    await expect(cellsOf(row)).toHaveText(['KES 0.00', 'KES 134,215.00']);
+    await expect(mainText(page, 'Net income, 1 Jan 2026 to 7 Sep 2026')).toBeVisible();
+  });
+
   test('the income statement says amounts are in the functional currency', async ({
     context,
     page,
@@ -664,6 +706,18 @@ test.describe('reports: accessibility', () => {
       await applyA11yCase(page, a11yCase);
       await open(page, INCOME, INCOME_HEADING);
       await expect(mainText(page, 'No expenses in this window.')).toBeVisible();
+      await expectA11yCaseApplied(page, a11yCase);
+      await expectNoSeriousOrCriticalViolations(page);
+    });
+
+    test(`the income statement beside a year earlier has no serious accessibility violations and no horizontal overflow at 375 px (${label})`, async ({
+      context,
+      page,
+    }, testInfo) => {
+      await authenticate(context, testInfo, 'accounting-as-controller-with-reads');
+      await applyA11yCase(page, a11yCase);
+      await open(page, `${INCOME}?from=2027-01-01&to=2027-09-07&comparative=true`, INCOME_HEADING);
+      await expect(mainText(page, 'Net income, 1 Jan 2026 to 7 Sep 2026')).toBeVisible();
       await expectA11yCaseApplied(page, a11yCase);
       await expectNoSeriousOrCriticalViolations(page);
     });

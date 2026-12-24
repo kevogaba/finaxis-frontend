@@ -219,7 +219,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-23: the roll-up and the income statement carry no `functional_currency_code`.** The trial balance and
   the balance sheet carry one, so the UI reads the currency with `settings.view` (AG-16) for these two. Ask:
   add `functional_currency_code` to the roll-up and income statement responses, as the other two have.
-- **AG-24 (resolved by the platform at `d157449`, adopted in drift slice 3): no report offers a comparative period.** The statements take one window (or one `as_of`), so a
+- **AG-24 (resolved by the platform at `d157449` and adopted): no report offers a comparative period.** The statements take one window (or one `as_of`), so a
   reader cannot set this year beside last year on one page. Ask: an optional comparative window on the
   income statement and the balance sheet.
 - **AG-25: the statements omit header accounts.** The balance sheet and the income statement list postable
@@ -333,3 +333,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   needs `regulatory_policy.view`; anyone else is offered English. No route reads one template either, so a request
   names a template that is no longer offered by a short id. Ask: the languages on the tenant's template list, and the
   template's name and version on an adoption.
+- **AG-60: the balance sheet and the income statement don't say when the books opened.** A year before go-live their
+  `comparative` is all zeros, with nothing to tell that apart from a year without postings; the cash flow and changes in
+  equity carry `books_opened_on` and `covers_from`. The pages say the books may not have been open. Ask: the same two
+  fields on these two statements.

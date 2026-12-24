@@ -6,7 +6,11 @@ import { IncomeStatementView } from './income-statement-view';
 
 const INTEREST_ID = '0196c8a2-7d2f-7b1e-8a55-000000000401';
 
-function statementWire(netIncome: string, expenseLines: unknown[] = []) {
+function statementWire(
+  netIncome: string,
+  expenseLines: unknown[] = [],
+  comparative: unknown = null,
+) {
   return {
     branch_id: null,
     fiscal_period_id: null,
@@ -34,6 +38,7 @@ function statementWire(netIncome: string, expenseLines: unknown[] = []) {
       lines: expenseLines,
     },
     net_income: netIncome,
+    comparative,
   };
 }
 
@@ -75,5 +80,57 @@ describe('IncomeStatementView', () => {
 
     const table = screen.getByRole('table', { name: 'Expenses' });
     expect(within(table).getByText('No expenses in this window.')).toBeInTheDocument();
+  });
+
+  it('sets the statement a year earlier in a second column, its loss named', () => {
+    const figures = statementWire('-20.000000');
+    const statement = incomeStatementSchema.parse(
+      statementWire('134215.000000', [], {
+        ...figures,
+        from_date: '01-01-2025',
+        to_date: '07-09-2025',
+        income: { section: 'INCOME', total: '0', lines: [] },
+      }),
+    );
+    renderWithProviders(
+      <IncomeStatementView statement={statement} currency="KES" ledgerHref={ledgerHref} />,
+    );
+
+    const income = within(screen.getByRole('table', { name: 'Income' }));
+    expect(income.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Account',
+      '1 Jan 2026 to 7 Sep 2026',
+      '1 Jan 2025 to 7 Sep 2025',
+    ]);
+    expect(income.getByRole('row', { name: /4000-1\.2/ }).lastElementChild).toHaveTextContent(
+      'KES 0.00',
+    );
+    expect(screen.getByText('Net income').nextSibling).toHaveTextContent('KES 134,215.00');
+    expect(screen.getByText('Net loss, 1 Jan 2025 to 7 Sep 2025').nextSibling).toHaveTextContent(
+      'KES 20.00',
+    );
+  });
+
+  it('says so when nothing was posted a year earlier', () => {
+    const nil = { total: '0', lines: [] };
+    const statement = incomeStatementSchema.parse(
+      statementWire('134215.000000', [], {
+        fiscal_period_id: null,
+        from_date: '01-01-2025',
+        to_date: '07-09-2025',
+        income: { section: 'INCOME', ...nil },
+        expenses: { section: 'EXPENSES', ...nil },
+        net_income: '0',
+      }),
+    );
+    renderWithProviders(
+      <IncomeStatementView statement={statement} currency="KES" ledgerHref={ledgerHref} />,
+    );
+
+    expect(
+      screen.getByText(
+        'There are no figures for 1 Jan 2025 to 7 Sep 2025. Your books may not have been open then.',
+      ),
+    ).toBeInTheDocument();
   });
 });

@@ -514,6 +514,114 @@ function sectionTotal(lines: readonly StatementLine[]): string {
   );
 }
 
+/** `ComparativeDates.priorYear`: a year earlier; a month's last day stays its last day. ISO. */
+function priorYear(date: string): string {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  const day = Number(date.slice(8, 10));
+  const lastDay = (inYear: number) => new Date(Date.UTC(inYear, month, 0)).getUTCDate();
+  const priorDay = day === lastDay(year) ? lastDay(year - 1) : Math.min(day, lastDay(year - 1));
+  return `${String(year - 1).padStart(4, '0')}-${date.slice(5, 7)}-${String(priorDay).padStart(2, '0')}`;
+}
+
+function shiftDay(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+}
+
+/** `ComparativeDates.window`: it starts the day after the prior date of the window's eve. */
+function comparativeSpan(span: Span): Span {
+  return {
+    from: shiftDay(priorYear(shiftDay(span.from, -1)), 1),
+    to: priorYear(span.to),
+    periodId: null,
+  };
+}
+
+/** One window's figures of the income statement: its own, or those a year earlier. */
+function incomeStatementFigures(state: RunState, branchId: string | null, span: Span) {
+  const chart = chartOf(state);
+  const depthOf = depthFunction(chart);
+  const rows = rowsOf(state)
+    .filter(onBranch(branchId))
+    .filter((row) => inRange(row.postingDate, span.from, span.to))
+    // The statement always leaves the year-end closing journals out.
+    .filter((row) => row.entry.entryType !== 'CLOSING');
+  const income = statementLinesOf(chart, rows, 'INCOME', depthOf);
+  const expenses = statementLinesOf(chart, rows, 'EXPENSE', depthOf);
+  const incomeTotal = income.reduce((total, line) => total + line.amount, ZERO_UNITS);
+  const expenseTotal = expenses.reduce((total, line) => total + line.amount, ZERO_UNITS);
+  return {
+    fiscal_period_id: span.periodId,
+    from_date: wireOfIso(span.from),
+    to_date: wireOfIso(span.to),
+    income: {
+      section: 'INCOME',
+      lines: income.map((line) => line.wire),
+      total: sectionTotal(income),
+    },
+    expenses: {
+      section: 'EXPENSES',
+      lines: expenses.map((line) => line.wire),
+      total: sectionTotal(expenses),
+    },
+    net_income: figure(income.length + expenses.length, incomeTotal - expenseTotal),
+  };
+}
+
+/** One date's figures of the balance sheet: its own, or those a year earlier. */
+function balanceSheetFigures(state: RunState, branchId: string | null, asOf: string) {
+  const chart = chartOf(state);
+  const depthOf = depthFunction(chart);
+  const rows = rowsOf(state)
+    .filter(onBranch(branchId))
+    .filter((row) => row.postingDate <= asOf);
+  const assets = statementLinesOf(chart, rows, 'ASSET', depthOf);
+  const liabilities = statementLinesOf(chart, rows, 'LIABILITY', depthOf);
+  const equity = statementLinesOf(chart, rows, 'EQUITY', depthOf);
+  // Current earnings: income less expenses not yet closed (a year-end close clears them).
+  const earningIds = new Set(
+    chart
+      .filter(
+        (account) =>
+          account.usage === 'POSTABLE' &&
+          (account.accountClass === 'INCOME' || account.accountClass === 'EXPENSE'),
+      )
+      .map((account) => account.id),
+  );
+  const earningRows = rows.filter((row) => earningIds.has(row.accountId));
+  const currentEarnings = -sumOf(earningRows, signedFunctional);
+  const assetTotal = assets.reduce((total, line) => total + line.amount, ZERO_UNITS);
+  const liabilityAndEquity = [...liabilities, ...equity].reduce(
+    (total, line) => total + line.amount,
+    currentEarnings,
+  );
+  return {
+    as_of_date: wireOfIso(asOf),
+    assets: {
+      section: 'ASSETS',
+      lines: assets.map((line) => line.wire),
+      total: sectionTotal(assets),
+    },
+    liabilities: {
+      section: 'LIABILITIES',
+      lines: liabilities.map((line) => line.wire),
+      total: sectionTotal(liabilities),
+    },
+    equity: {
+      section: 'EQUITY',
+      lines: equity.map((line) => line.wire),
+      total: sectionTotal(equity),
+    },
+    current_earnings: figure(earningRows.length, currentEarnings),
+    total_assets: figure(assets.length, assetTotal),
+    total_liabilities_and_equity: figure(
+      liabilities.length + equity.length + earningRows.length,
+      liabilityAndEquity,
+    ),
+    balanced: true,
+  };
+}
+
 // --- Ledger -----------------------------------------------------------------------------------
 
 /** A place in the ledger's order: a posting date, then a line id. */
@@ -661,38 +769,17 @@ export const reportRoutes: readonly Route[] = [
     const to = wireDateParam(query, 'to');
     const periodId = uuidParam(query, 'fiscal_period_id');
     const branchId = uuidParam(query, 'branch_id');
+    const comparative = booleanParam(query, 'comparative');
 
     requireReportView(access, branchId);
     const span = spanOf(state, { periodId, from, to });
     requireBranchInOrganisation(access, branchId);
-
-    const chart = chartOf(state);
-    const depthOf = depthFunction(chart);
-    const rows = rowsOf(state)
-      .filter(onBranch(branchId))
-      .filter((row) => inRange(row.postingDate, span.from, span.to))
-      // The statement always leaves the year-end closing journals out.
-      .filter((row) => row.entry.entryType !== 'CLOSING');
-    const income = statementLinesOf(chart, rows, 'INCOME', depthOf);
-    const expenses = statementLinesOf(chart, rows, 'EXPENSE', depthOf);
-    const incomeTotal = income.reduce((total, line) => total + line.amount, ZERO_UNITS);
-    const expenseTotal = expenses.reduce((total, line) => total + line.amount, ZERO_UNITS);
     sendJson(context.res, 200, {
       branch_id: branchId,
-      fiscal_period_id: span.periodId,
-      from_date: wireOfIso(span.from),
-      to_date: wireOfIso(span.to),
-      income: {
-        section: 'INCOME',
-        lines: income.map((line) => line.wire),
-        total: sectionTotal(income),
-      },
-      expenses: {
-        section: 'EXPENSES',
-        lines: expenses.map((line) => line.wire),
-        total: sectionTotal(expenses),
-      },
-      net_income: figure(income.length + expenses.length, incomeTotal - expenseTotal),
+      ...incomeStatementFigures(state, branchId, span),
+      comparative: comparative
+        ? incomeStatementFigures(state, branchId, comparativeSpan(span))
+        : null,
     });
   }),
 
@@ -701,61 +788,15 @@ export const reportRoutes: readonly Route[] = [
     const { query, state } = context;
     const asOf = requiredWireDate(query, 'as_of');
     const branchId = uuidParam(query, 'branch_id');
+    const comparative = booleanParam(query, 'comparative');
 
     requireReportView(access, branchId);
     requireBranchInOrganisation(access, branchId);
-
-    const chart = chartOf(state);
-    const depthOf = depthFunction(chart);
-    const rows = rowsOf(state)
-      .filter(onBranch(branchId))
-      .filter((row) => row.postingDate <= asOf);
-    const assets = statementLinesOf(chart, rows, 'ASSET', depthOf);
-    const liabilities = statementLinesOf(chart, rows, 'LIABILITY', depthOf);
-    const equity = statementLinesOf(chart, rows, 'EQUITY', depthOf);
-    // Current earnings: income less expenses not yet closed (a year-end close clears them).
-    const earningIds = new Set(
-      chart
-        .filter(
-          (account) =>
-            account.usage === 'POSTABLE' &&
-            (account.accountClass === 'INCOME' || account.accountClass === 'EXPENSE'),
-        )
-        .map((account) => account.id),
-    );
-    const earningRows = rows.filter((row) => earningIds.has(row.accountId));
-    const currentEarnings = -sumOf(earningRows, signedFunctional);
-    const assetTotal = assets.reduce((total, line) => total + line.amount, ZERO_UNITS);
-    const liabilityAndEquity = [...liabilities, ...equity].reduce(
-      (total, line) => total + line.amount,
-      currentEarnings,
-    );
     sendJson(context.res, 200, {
       functional_currency_code: GREENFIELD_FUNCTIONAL_CURRENCY,
       branch_id: branchId,
-      as_of_date: wireOfIso(asOf),
-      assets: {
-        section: 'ASSETS',
-        lines: assets.map((line) => line.wire),
-        total: sectionTotal(assets),
-      },
-      liabilities: {
-        section: 'LIABILITIES',
-        lines: liabilities.map((line) => line.wire),
-        total: sectionTotal(liabilities),
-      },
-      equity: {
-        section: 'EQUITY',
-        lines: equity.map((line) => line.wire),
-        total: sectionTotal(equity),
-      },
-      current_earnings: figure(earningRows.length, currentEarnings),
-      total_assets: figure(assets.length, assetTotal),
-      total_liabilities_and_equity: figure(
-        liabilities.length + equity.length + earningRows.length,
-        liabilityAndEquity,
-      ),
-      balanced: true,
+      ...balanceSheetFigures(state, branchId, asOf),
+      comparative: comparative ? balanceSheetFigures(state, branchId, priorYear(asOf)) : null,
     });
   }),
 

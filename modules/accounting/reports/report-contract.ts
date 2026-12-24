@@ -269,37 +269,53 @@ function balanceSheetSectionFrom(
   };
 }
 
+/** One date's figures: the sheet's own, and `BalanceSheetComparativeResponse` a year earlier. */
+const balanceSheetFiguresWire = z.object({
+  as_of_date: businessDateSchema,
+  assets: balanceSheetSectionWire,
+  liabilities: balanceSheetSectionWire,
+  equity: balanceSheetSectionWire,
+  current_earnings: decimalSchema,
+  total_assets: decimalSchema,
+  total_liabilities_and_equity: decimalSchema,
+  balanced: z.boolean(),
+});
+
+function balanceSheetFiguresFrom(
+  wire: z.output<typeof balanceSheetFiguresWire>,
+  functional: string,
+) {
+  return {
+    asOfDate: wire.as_of_date,
+    assets: balanceSheetSectionFrom(wire.assets, functional),
+    liabilities: balanceSheetSectionFrom(wire.liabilities, functional),
+    equity: balanceSheetSectionFrom(wire.equity, functional),
+    currentEarnings: trimToMinorUnit(wire.current_earnings, functional),
+    totalAssets: trimToMinorUnit(wire.total_assets, functional),
+    totalLiabilitiesAndEquity: trimToMinorUnit(wire.total_liabilities_and_equity, functional),
+    balanced: wire.balanced,
+  };
+}
+
 /**
  * `BalanceSheetResponse`: balances as of `as_of_date`. `current_earnings` is the profit
  * not yet closed to retained earnings. The platform proves it balanced or refuses, so `balanced` is kept
- * as sent.
+ * as sent. `comparative` is the same sheet a year earlier, `null` unless asked for.
  */
-export const balanceSheetSchema = z
-  .object({
+export const balanceSheetSchema = balanceSheetFiguresWire
+  .extend({
     functional_currency_code: z.string(),
     branch_id: uuidSchema.nullable(),
-    as_of_date: businessDateSchema,
-    assets: balanceSheetSectionWire,
-    liabilities: balanceSheetSectionWire,
-    equity: balanceSheetSectionWire,
-    current_earnings: decimalSchema,
-    total_assets: decimalSchema,
-    total_liabilities_and_equity: decimalSchema,
-    balanced: z.boolean(),
+    comparative: balanceSheetFiguresWire.nullable(),
   })
   .transform((wire) => {
     const functional = wire.functional_currency_code;
     return {
       functionalCurrencyCode: functional,
       branchId: wire.branch_id,
-      asOfDate: wire.as_of_date,
-      assets: balanceSheetSectionFrom(wire.assets, functional),
-      liabilities: balanceSheetSectionFrom(wire.liabilities, functional),
-      equity: balanceSheetSectionFrom(wire.equity, functional),
-      currentEarnings: trimToMinorUnit(wire.current_earnings, functional),
-      totalAssets: trimToMinorUnit(wire.total_assets, functional),
-      totalLiabilitiesAndEquity: trimToMinorUnit(wire.total_liabilities_and_equity, functional),
-      balanced: wire.balanced,
+      ...balanceSheetFiguresFrom(wire, functional),
+      comparative:
+        wire.comparative === null ? null : balanceSheetFiguresFrom(wire.comparative, functional),
     };
   });
 
@@ -345,28 +361,41 @@ function statementSectionFrom(wire: z.output<typeof incomeStatementSectionWire>)
   };
 }
 
-/**
- * `IncomeStatementResponse`: movements in the window. It has no `functional_currency_code` and no
- * own-currency fields, so every figure drops only its trailing zeros.
- */
-export const incomeStatementSchema = z
-  .object({
-    branch_id: uuidSchema.nullable(),
-    fiscal_period_id: uuidSchema.nullable(),
-    from_date: businessDateSchema,
-    to_date: businessDateSchema,
-    income: incomeStatementSectionWire,
-    expenses: incomeStatementSectionWire,
-    net_income: decimalSchema,
-  })
-  .transform((wire) => ({
-    branchId: wire.branch_id,
+/** One window's figures: the statement's own, and `IncomeStatementComparativeResponse`. */
+const incomeStatementFiguresWire = z.object({
+  fiscal_period_id: uuidSchema.nullable(),
+  from_date: businessDateSchema,
+  to_date: businessDateSchema,
+  income: incomeStatementSectionWire,
+  expenses: incomeStatementSectionWire,
+  net_income: decimalSchema,
+});
+
+function incomeStatementFiguresFrom(wire: z.output<typeof incomeStatementFiguresWire>) {
+  return {
     fiscalPeriodId: wire.fiscal_period_id,
     fromDate: wire.from_date,
     toDate: wire.to_date,
     income: statementSectionFrom(wire.income),
     expenses: statementSectionFrom(wire.expenses),
     netIncome: trimTrailingZeros(wire.net_income),
+  };
+}
+
+/**
+ * `IncomeStatementResponse`: movements in the window. It has no `functional_currency_code` and no
+ * own-currency fields, so every figure drops only its trailing zeros. `comparative` is the same
+ * statement a year earlier, `null` unless asked for; it names no fiscal period.
+ */
+export const incomeStatementSchema = incomeStatementFiguresWire
+  .extend({
+    branch_id: uuidSchema.nullable(),
+    comparative: incomeStatementFiguresWire.nullable(),
+  })
+  .transform((wire) => ({
+    branchId: wire.branch_id,
+    ...incomeStatementFiguresFrom(wire),
+    comparative: wire.comparative === null ? null : incomeStatementFiguresFrom(wire.comparative),
   }));
 
 export type IncomeStatement = z.output<typeof incomeStatementSchema>;
