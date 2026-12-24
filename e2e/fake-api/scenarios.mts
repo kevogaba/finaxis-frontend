@@ -11,6 +11,7 @@ import type {
   FakeAdoption,
   FakeAuthorityLimit,
   FakeBylawVersion,
+  FakeMessageTemplate,
   FakeBalanceWatchThreshold,
   FakeReportingLine,
   FakeExchangeRate,
@@ -782,6 +783,44 @@ function bylawsScenario(pendingProposer?: string): RunState {
       membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
     ],
     bylaws: versions,
+  };
+}
+
+/** Greenfield's own wording of three messages: one sent, one switched off, and one in a language the
+ * pack does not have, as if it had since dropped it. */
+function messageTemplatesScenario(): RunState {
+  const own = (id: string, over: Partial<FakeMessageTemplate>): FakeMessageTemplate => ({
+    id: `1d000000-0000-4000-8000-00000000000${id}`,
+    organisationId: IDS.greenfield,
+    eventCode: 'member.admitted',
+    channel: 'SMS',
+    language: 'en',
+    subject: null,
+    body: '',
+    active: true,
+    updatedAt: '2026-08-14T09:30:00Z',
+    rowVersion: 1,
+    ...over,
+  });
+  return {
+    ...greenfieldTenant(),
+    messageTemplates: [
+      own('1', {
+        body: '{society_name}: Karibu {member_name}! Your member number is {member_number}.',
+      }),
+      own('2', {
+        eventCode: 'member.dormant',
+        channel: 'EMAIL',
+        subject: 'We miss you, {member_name}',
+        body: 'Dear {member_name},\n\nVisit us to use your membership again.\n\n{society_name}',
+        active: false,
+      }),
+      own('3', {
+        eventCode: 'member.exited',
+        language: 'sw',
+        body: '{society_name}: Kwaheri {member_name}.',
+      }),
+    ],
   };
 }
 
@@ -5116,6 +5155,14 @@ const BUILDERS = {
   'bylaws-empty': greenfieldTenant,
   'bylaws-denied': () =>
     withoutPermission(bylawsScenario(), 'bylaw.view', 'bylaw.propose', 'bylaw.approve'),
+  // #536: three messages reworded, one of them switched off; and nobody to read them.
+  'message-templates': messageTemplatesScenario,
+  'message-templates-denied': () =>
+    withoutPermission(
+      messageTemplatesScenario(),
+      'notification_template.view',
+      'notification_template.manage',
+    ),
   // #532: the society's members, read tenant-wide, at one branch only, with none, and not at all.
   members: membersScenario,
   'members-branch-scoped': () => membersBranchScopedScenario(),

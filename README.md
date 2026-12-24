@@ -712,6 +712,13 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   starting from the approved one's values; a second person with `bylaw.approve` approves or rejects
   it, and only the proposer withdraws it. The platform keeps one pending version, so the form gives
   way to a link to it. An approval ends the version before it the day before the new one starts.
+- Message templates (`/admin/message-templates`, `modules/administration/message-templates/`) lists the
+  texts of the messages to applicants and members (`GET /api/v1/tenant/notification-templates`,
+  platform #536): the institution's own wording, then the platform's. A message's page shows both and
+  says which is sent; a holder of `notification_template.manage` writes, changes or switches off the
+  institution's. The platform publishes no list of messages or placeholders and checks no version on a
+  save (`docs/backend-member-gaps.md` MG-9), so `message-catalogue.ts` is a copy pinned by its test, and
+  the save reads the text again first and refuses to replace one changed since the page opened.
 - Regulatory pack bindings (the institution record's Regulatory pack tab,
   `app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/regulatory-pack`, and
   `modules/platform-administration/regulatory/`) list an institution's pack history, newest request

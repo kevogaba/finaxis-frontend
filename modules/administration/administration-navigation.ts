@@ -9,14 +9,15 @@ import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import SmsOutlined from '@mui/icons-material/SmsOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
 /**
  * Tenant Administration navigation, in spec §8's order: Overview, Approval queue, Users & access,
- * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, By-laws, Business date, Business
- * calendar, Audit trail, Configuration changes. Each stack layer inserts its
+ * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, By-laws, Message templates,
+ * Business date, Business calendar, Audit trail, Configuration changes. Each stack layer inserts its
  * page at its place when it ships, with `requiresAny` set to the page's read permission, and
  * `tenantWide` when the platform checks that read tenant-wide (BG-33): every page here except the
  * target-aware Branches, which `anyBranch` also shows for a `branch.view` held at any branch (BG-03).
@@ -82,6 +83,14 @@ export const administrationNavigationItems: readonly WorkspaceNavigationItem[] =
     icon: MenuBookOutlined,
     // GET /tenant/bylaws checks bylaw.view tenant-wide: by-laws carry no branch (ADR 0062 D6).
     requiresAny: ['bylaw.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/admin/message-templates',
+    label: 'Message templates',
+    icon: SmsOutlined,
+    // GET /tenant/notification-templates checks its view tenant-wide: a template has no branch.
+    requiresAny: ['notification_template.view'],
     tenantWide: true,
   },
   {
