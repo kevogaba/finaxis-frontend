@@ -12,6 +12,7 @@ export const ACCOUNTING_VIEW_CODES: readonly string[] = [
   'exchange_rate.view',
   'fx_revaluation.view',
   'opening_balance.view',
+  'appropriation.view',
 ];
 
 /** The reads the platform answers target-aware (BG-03): a BRANCH grant at any branch counts. */

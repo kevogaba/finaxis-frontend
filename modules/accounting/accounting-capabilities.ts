@@ -76,6 +76,11 @@ const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
     codes: ['opening_balance.approve'],
   },
   {
+    id: 'appropriation.read',
+    label: 'View surplus appropriations',
+    codes: ['appropriation.view'],
+  },
+  {
     id: 'appropriation.prepare',
     label: 'Prepare surplus appropriations',
     codes: ['appropriation.prepare'],

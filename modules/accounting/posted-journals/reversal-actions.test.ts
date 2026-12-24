@@ -2,24 +2,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 import type { ActionResult } from '@/lib/api/action-result';
 
-const { apiPost, runServerAction, unstableRethrow, ApiFailure } = vi.hoisted(() => {
-  /** A backend refusal as the real runServerAction reads it: its problem code. */
-  class ApiFailure extends Error {
-    constructor(readonly code: string) {
-      super('backend refused');
+const { apiPost, getCurrentContextProfile, runServerAction, unstableRethrow, ApiFailure } =
+  vi.hoisted(() => {
+    /** A backend refusal as the real runServerAction reads it: its problem code. */
+    class ApiFailure extends Error {
+      constructor(readonly code: string) {
+        super('backend refused');
+      }
     }
-  }
-  return {
-    apiPost: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
-      Promise.resolve<unknown>(WIRE_REVERSAL_RESPONSE),
-    ),
-    runServerAction: vi.fn(),
-    unstableRethrow: vi.fn((error: unknown) => {
-      if (error instanceof Error && error.message.startsWith('NEXT_REDIRECT')) throw error;
-    }),
-    ApiFailure,
-  };
-});
+    return {
+      apiPost: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
+        Promise.resolve<unknown>(WIRE_REVERSAL_RESPONSE),
+      ),
+      getCurrentContextProfile: vi.fn(),
+      runServerAction: vi.fn(),
+      unstableRethrow: vi.fn((error: unknown) => {
+        if (error instanceof Error && error.message.startsWith('NEXT_REDIRECT')) throw error;
+      }),
+      ApiFailure,
+    };
+  });
 
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
@@ -28,6 +30,9 @@ vi.mock('next/navigation', () => ({
   unstable_rethrow: (error: unknown) => {
     unstableRethrow(error);
   },
+}));
+vi.mock('@/auth/context-service', () => ({
+  getCurrentContextProfile: () => getCurrentContextProfile() as unknown,
 }));
 vi.mock('@/lib/api/tenant-api', () => ({
   apiPost: (path: string, body: Record<string, unknown>, key: string) => apiPost(path, body, key),
@@ -99,9 +104,35 @@ const failed = (result: ActionResult) => {
   return result;
 };
 
+const BRANCH_ID = '0f000000-0000-4000-8000-000000000001';
+
+/** The session a refused reversal is explained from: these codes tenant-wide, one branch selected. */
+const session = (codes: readonly string[], branchPermissions: Record<string, string[]> = {}) => ({
+  kind: 'resolved',
+  context: { branch: { id: BRANCH_ID } },
+  profile: {
+    permissions: codes,
+    permission_scopes: [
+      ...codes.map((code) => ({ code, scope: 'TENANT' })),
+      ...Object.entries(branchPermissions).map(([code, branchIds]) => ({
+        code,
+        scope: 'BRANCH',
+        branch_ids: branchIds,
+      })),
+    ],
+  },
+});
+
+const REVERSER = ['journal.view', 'journal.reverse'];
+const INTER_BRANCH =
+  'This posting covers more than one branch, so reversing it also needs the permission to post between branches. Ask someone who has it to reverse this journal.';
+const NO_LONGER =
+  'You no longer have permission to reverse journals. Refresh to check your access.';
+
 describe('reverseJournalAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getCurrentContextProfile.mockResolvedValue({ kind: 'none' });
     // Mirrors the real runServerAction for this file's purposes: field validation first, then the
     // write; a backend refusal becomes a failure carrying its code; anything else propagates.
     runServerAction.mockImplementation(
@@ -237,6 +268,58 @@ describe('reverseJournalAction', () => {
       'You no longer have permission to reverse journals. Refresh to check your access.',
     );
     expect(result.fieldErrors).toEqual({});
+  });
+
+  it('403 forbidden to someone who may still reverse names the inter-branch permission', async () => {
+    getCurrentContextProfile.mockResolvedValue(session(REVERSER));
+    apiPost.mockRejectedValueOnce(new ApiFailure('forbidden'));
+    const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));
+    expect(result.formError).toBe(INTER_BRANCH);
+    expect(result.fieldErrors).toEqual({});
+  });
+
+  it('403 forbidden with a date names the inter-branch permission when the date is allowed', async () => {
+    getCurrentContextProfile.mockResolvedValue(session([...REVERSER, 'journal.post_prior_period']));
+    apiPost.mockRejectedValueOnce(new ApiFailure('forbidden'));
+    const result = failed(
+      await actions.reverseJournalAction(ID, null, form({ ...BASE, postingDate: '2026-08-15' })),
+    );
+    expect(result.formError).toBe(INTER_BRANCH);
+    expect(result.fieldErrors).toEqual({});
+  });
+
+  it('403 forbidden with a date the caller may not use still names the date', async () => {
+    getCurrentContextProfile.mockResolvedValue(session(REVERSER));
+    apiPost.mockRejectedValueOnce(new ApiFailure('forbidden'));
+    const result = failed(
+      await actions.reverseJournalAction(ID, null, form({ ...BASE, postingDate: '2026-08-15' })),
+    );
+    expect(result.fieldErrors.postingDate).toMatch(/needs the prior-period permission/);
+  });
+
+  it.each([
+    ['no longer holds journal.reverse', session(['journal.view'])],
+    [
+      'holds the inter-branch permission organisation-wide',
+      session([...REVERSER, 'journal.post_inter_branch']),
+    ],
+    [
+      'holds the inter-branch permission at the selected branch',
+      session(REVERSER, { 'journal.post_inter_branch': [BRANCH_ID] }),
+    ],
+  ])('403 forbidden keeps the general sentence when the caller %s', async (_case, selected) => {
+    getCurrentContextProfile.mockResolvedValue(selected);
+    apiPost.mockRejectedValueOnce(new ApiFailure('forbidden'));
+    const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));
+    expect(result.formError).toBe(NO_LONGER);
+  });
+
+  it('403 forbidden keeps the general sentence when the access read fails', async () => {
+    getCurrentContextProfile.mockRejectedValue(new Error('unreachable'));
+    apiPost.mockRejectedValueOnce(new ApiFailure('forbidden'));
+    const result = failed(await actions.reverseJournalAction(ID, null, form({ ...BASE })));
+    expect(result.code).toBe('forbidden');
+    expect(result.formError).toBe(NO_LONGER);
   });
 
   it('409 accounting.fiscal_period_closed lands on postingDate', async () => {

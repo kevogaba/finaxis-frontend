@@ -2,12 +2,15 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { permissionHolder } from '@/auth/permissions';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { AUTHORITY_LIMIT_EXCEEDED_MESSAGE } from '@/lib/api/problem';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { toWireDate } from '@/lib/accounting/wire-date';
 import { journalReversalSchema } from './posted-contract';
+import { canPostBetweenBranches, canPostPriorPeriod, canReverseJournals } from './posted-rules';
 
 // One fixed path: the journal id is parsed by uuidSchema before it is put in the URL (R20).
 const JOURNALS = '/api/v1/accounting/journals';
@@ -51,11 +54,38 @@ function namedFailure(result: ActionResult, failures: Failures): ActionResult {
   };
 }
 
+const INTER_BRANCH_NEEDED =
+  'This posting covers more than one branch, so reversing it also needs the permission to post between branches. Ask someone who has it to reverse this journal.';
+
 /**
- * The 403 `forbidden` is ambiguous (R8): the route gate or the prior-period break-glass. Named by
- * what was sent: a date entered points at the date; none entered is the permission itself.
+ * Whether a 403 `forbidden` can only be the inter-branch check: the caller may still reverse, may
+ * use the date they sent, and lacks `journal.post_inter_branch`. The wire doesn't say that a posting
+ * covers several branches (AG-63), so this is read only once the platform has refused. A failed
+ * read leaves the general sentence.
  */
-function forbiddenFailure(postingDateSent: boolean): Named {
+async function lacksInterBranch(postingDateSent: boolean): Promise<boolean> {
+  try {
+    const selected = await getCurrentContextProfile();
+    if (selected.kind !== 'resolved') return false;
+    const holder = permissionHolder(selected.profile);
+    return (
+      canReverseJournals(holder) &&
+      (!postingDateSent || canPostPriorPeriod(holder)) &&
+      !canPostBetweenBranches(holder, selected.context.branch?.id ?? null)
+    );
+  } catch (error) {
+    unstable_rethrow(error);
+    return false;
+  }
+}
+
+/**
+ * The 403 `forbidden` is ambiguous (R8): the route gate, the prior-period break-glass or the
+ * inter-branch permission. The last is named from what the caller holds; the others by what was
+ * sent: a date entered points at the date; none entered is the permission itself.
+ */
+async function forbiddenFailure(postingDateSent: boolean): Promise<Named> {
+  if (await lacksInterBranch(postingDateSent)) return { formError: INTER_BRANCH_NEEDED };
   if (postingDateSent) {
     return onField(
       'postingDate',
@@ -94,9 +124,8 @@ const FIELD_CAUSES: Failures = {
   ),
 };
 
-const REVERSE_FAILURES = (postingDateSent: boolean): Failures => ({
+const REVERSE_FAILURES: Failures = {
   ...FIELD_CAUSES,
-  forbidden: forbiddenFailure(postingDateSent),
   reversal_not_reversible: { formError: REVERSAL_NOT_REVERSIBLE },
   closing_journal_not_reversible: {
     formError:
@@ -153,7 +182,7 @@ const REVERSE_FAILURES = (postingDateSent: boolean): Failures => ({
   posting_retries_exhausted: {
     formError: "The ledger was busy. Try again; it's safe to retry.",
   },
-});
+};
 
 /**
  * The reason, as the platform sees it: trimmed, required, 3 to 500 characters (R21). Zod 4's
@@ -217,6 +246,9 @@ export async function reverseJournalAction(
         await apiPost(`${JOURNALS}/${input.journalId}/reversal`, body, input.idempotencyKey),
       );
     });
-    return namedFailure(result, REVERSE_FAILURES(postingDateSent));
+    if (!result.ok && result.code === 'forbidden') {
+      return { ...result, ...(await forbiddenFailure(postingDateSent)) };
+    }
+    return namedFailure(result, REVERSE_FAILURES);
   });
 }

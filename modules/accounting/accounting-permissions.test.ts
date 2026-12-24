@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
+import { accountingNavigationItems } from './accounting-navigation';
 import {
   ACCOUNTING_ANY_BRANCH_CODES,
   ACCOUNTING_VIEW_CODES,
@@ -38,11 +39,12 @@ describe('holdsAccountingCode journal mutations (R2)', () => {
 });
 
 describe('ACCOUNTING_VIEW_CODES', () => {
-  it('lists the nine accounting view codes', () => {
+  it('lists the accounting view codes', () => {
     expect([...ACCOUNTING_VIEW_CODES].sort()).toEqual(
       [
         'account_mapping.view',
         'accounting_report.view',
+        'appropriation.view',
         'exchange_rate.view',
         'fiscal_period.view',
         'fx_revaluation.view',
@@ -53,6 +55,14 @@ describe('ACCOUNTING_VIEW_CODES', () => {
         'reconciliation.view',
       ].sort(),
     );
+  });
+
+  it('opens the workspace to every view code that shows a navigation item', () => {
+    const shown = accountingNavigationItems
+      .flatMap((entry) => entry.requiresAny ?? [])
+      .filter((code) => code.endsWith('.view'));
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.filter((code) => !ACCOUNTING_VIEW_CODES.includes(code))).toEqual([]);
   });
 
   it('marks journal and report reads as the any-branch codes', () => {

@@ -106,9 +106,10 @@ const READINESS_COMMON: Failures = {
     formError:
       'Manual journals in this period are still drafts or awaiting approval. Post or cancel them first.',
   },
+  // No screen resolves a break until a product module brings a sub-ledger, so none is promised.
   fiscal_period_reconciliation_break: {
     formError:
-      'A control-account reconciliation in this period has an open break. Resolve it first.',
+      "A control account doesn't agree with its sub-ledger, so this period can't be closed. The app can't clear the difference yet. Contact support.",
   },
   fiscal_period_trial_balance_unbalanced: {
     formError: "This period's trial balance doesn't balance. Correct it before closing.",

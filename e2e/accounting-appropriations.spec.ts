@@ -53,6 +53,23 @@ test('lists a page at a time, filters by status and opens one', async ({
   await expect(rows(page, 'Transfers').last()).toContainText('150,000.00');
 });
 
+test('opens the workspace to a reader whose only accounting permission is appropriations', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-posted-as-reader');
+  await enter(page, '/accounting', 'Accounting');
+  await expect(mainText(page, 'View surplus appropriations')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Accounting', exact: true })
+    .getByRole('link', { name: 'Appropriations' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: LIST_HEADING })).toBeVisible();
+  await main(page).getByRole('link', { name: '31 Dec 2025' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(button(page, 'Reverse')).toHaveCount(0);
+});
+
 test('a maker submits a rejected draft again, then waits', async ({ page, context }, testInfo) => {
   await authenticate(context, testInfo, 'appropriation-rejected-as-preparer');
   await enter(page, RECORD, RECORD_HEADING);
