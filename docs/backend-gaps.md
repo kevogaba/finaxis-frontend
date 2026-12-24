@@ -1006,7 +1006,9 @@ the same bullets): the first is the gap as found, the second what the UI still d
   the invitation is sent.
 - **Backend resolution:**
   - `member_number`, a per-organisation number assigned at first activation and never edited, is on
-    membership items and detail, with a `member_number` filter (V35, V38).
+    membership items and detail, with a `member_number` filter (V35, V38). Renamed `staff_number`,
+    field and filter, by platform #722; the old name is kept for one release, and the frontend
+    reads only the new one.
   - `PATCH /tenant/memberships/{membership_id}` changes `membership_type` (STAFF, ADMIN, AUDITOR) and
     `primary_branch_id` (`null` clears it), with `membership.update`; an empty body, a REVOKED or
     SYSTEM membership, or a non-ACTIVE branch is 422.
@@ -1015,7 +1017,7 @@ the same bullets): the first is the gap as found, the second what the UI still d
     `phone_e164` (the phone can't be cleared), with `user.update`.
 - **Still open:** no MFA or credential status; no self-service profile edit; by decision, a tenant
   administrator can't see or edit a phone or display name; `joined_at` isn't returned; user items
-  and the global directory carry no member number; an invitation that reuses an existing account
+  and the global directory carry no staff number; an invitation that reuses an existing account
   ignores its profile fields (ADR 0033 decision 5).
 - **Verified 2026-11-24:** the membership PATCH is also 409 `conflict` when an ACTIVE membership
   becomes STAFF or ADMIN while its user has no active branch assignment; the platform user PATCH is
@@ -1027,7 +1029,7 @@ the same bullets): the first is the gap as found, the second what the UI still d
   self rule here). It sends only what changed, never a blank phone (`null` reads as absent, so a
   phone can be replaced but not removed), and sends nothing, saying so, when saved unchanged. The
   422 (a terminal account, or no field) is explained. Done in frontend #126, the tenant part:
-  - The user record's Membership card shows the member number ("—" until the first activation),
+  - The user record's Membership card shows the staff number ("—" until the first activation),
     who last invited them ("Last invited by": `created_by`, the re-inviter after a re-invite, "—"
     for the system) and when they were first invited (the membership's `created_at`, which a
     re-invite keeps).

@@ -132,13 +132,13 @@ describe('an email already in use here (BG-28)', () => {
 
   it('re-invites a revoked member by name, saying what the platform keeps and ignores, and what Continue does', () => {
     expect(reinviteLead('Hassan Ali')).toBe('This re-invites Hassan Ali.');
-    // A member number is taken at first activation (platform V35): one revoked while pending has
+    // A staff number is taken at first activation (platform V35): one revoked while pending has
     // none, so the copy says "any".
     expect(REINVITE_NOTE).toBe(
-      'Their revoked membership returns to awaiting approval with the access you choose next. They keep any member number they had, and their existing account details stay as they are, so the name, username and phone you enter here are ignored. Someone else must approve them. Continue to choose their access, or change the email.',
+      'Their revoked membership returns to awaiting approval with the access you choose next. They keep any staff number they had, and their existing account details stay as they are, so the name, username and phone you enter here are ignored. Someone else must approve them. Continue to choose their access, or change the email.',
     );
     expect(reinviteReviewNote('Hassan Ali')).toBe(
-      'Sending re-invites Hassan Ali now: their revoked membership returns to awaiting approval with the access above. They keep any member number they had, and their existing account details stay as they are, so the name, username and phone above are ignored. A different administrator must approve it before they can use this institution.',
+      'Sending re-invites Hassan Ali now: their revoked membership returns to awaiting approval with the access above. They keep any staff number they had, and their existing account details stay as they are, so the name, username and phone above are ignored. A different administrator must approve it before they can use this institution.',
     );
   });
 });

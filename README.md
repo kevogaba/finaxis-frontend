@@ -801,7 +801,7 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
     leave a row out only when you may not read it; the Branch assignments empty state names what
     could not be seen (the branches a branch-scoped view can't see); and an empty role index (a
     failed read) reads "Roles couldn't be loaded", not "no active roles".
-  - The Membership card shows the member number ("—" until the first activation), who last
+  - The Membership card shows the staff number ("—" until the first activation), who last
     invited them (the re-inviter after a re-invite) and when they were first invited, and Edit
     membership changes the type and the primary branch, sending only what changed. Its branch
     options are one page of 100 active branches by name, with the current one always offered, and

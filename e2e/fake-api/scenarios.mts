@@ -1,4 +1,4 @@
-import { numberSeededMembers } from './member-number.mts';
+import { numberSeededStaff } from './staff-number.mts';
 import type {
   FakeBusinessCalendarClosure,
   FakeConfigurationChange,
@@ -2120,7 +2120,7 @@ function usersScenario(): RunState {
       }),
       member(ids.gladysMembership, ids.gladys, 'STAFF', 'SUSPENDED'),
       // Hassan was rejected and revoked here before his approval: never active in Greenfield, so
-      // no member number (V35 numbers only a membership that was), and no identity dispatch of
+      // no staff number (V35 numbers only a membership that was), and no identity dispatch of
       // its own, since his account was already ACTIVE through another institution. His HOME
       // assignment and Teller grant were revoked with the membership. A re-invite keeps the null.
       member(ids.hassanMembership, ids.hassan, 'STAFF', 'REVOKED'),
@@ -4752,6 +4752,6 @@ export function seedScenario(name: string): RunState {
     throw new Error(`Unknown fake API scenario "${name}".`);
   }
   const state = build();
-  numberSeededMembers(state.memberships);
+  numberSeededStaff(state.memberships);
   return state;
 }

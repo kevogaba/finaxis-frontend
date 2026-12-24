@@ -58,7 +58,7 @@ const wireDetail = {
   created_at: '2026-07-01T08:00:00Z',
   updated_at: '2026-07-24T08:00:00Z',
   invitation: { status: 'COMPLETED', attempts: 1, last_error_code: null, updated_at: null },
-  member_number: 4,
+  staff_number: 4,
 };
 
 describe('user contract', () => {
@@ -184,14 +184,19 @@ describe('user contract', () => {
       updatedAt: '2026-07-24T08:00:00Z',
       createdBy: { id: VICTOR, displayName: 'Victor Otieno' },
       invitation: { status: 'COMPLETED', attempts: 1, lastErrorCode: null, updatedAt: null },
-      memberNumber: 4,
+      staffNumber: 4,
     });
   });
 
+  // Platform #533: `member_number`, the former name, is sent for one release and isn't read.
+  it('reads staff_number whatever the deprecated member_number holds', () => {
+    expect(membershipDetailSchema.parse({ ...wireDetail, member_number: 9 }).staffNumber).toBe(4);
+  });
+
   // BG-17 (ADR 0040): null until the membership is first activated.
-  it('keeps a null member number', () => {
+  it('keeps a null staff number', () => {
     expect(
-      membershipDetailSchema.parse({ ...wireDetail, member_number: null }).memberNumber,
+      membershipDetailSchema.parse({ ...wireDetail, staff_number: null }).staffNumber,
     ).toBeNull();
   });
 
@@ -259,10 +264,10 @@ describe('user contract', () => {
     ['an unknown membership status', { ...wireDetail, membership_status: 'INVITED' }],
     ['an unknown membership type', { ...wireDetail, membership_type: 'GUEST' }],
     ['a malformed organisation id', { ...wireDetail, organisation_id: 'not-a-uuid' }],
-    ['an absent member number', { ...wireDetail, member_number: undefined }],
-    ['a member number of 0', { ...wireDetail, member_number: 0 }],
-    ['a fractional member number', { ...wireDetail, member_number: 4.5 }],
-    ['a member number as text', { ...wireDetail, member_number: '4' }],
+    ['an absent staff number', { ...wireDetail, staff_number: undefined }],
+    ['a staff number of 0', { ...wireDetail, staff_number: 0 }],
+    ['a fractional staff number', { ...wireDetail, staff_number: 4.5 }],
+    ['a staff number as text', { ...wireDetail, staff_number: '4' }],
   ])('rejects %s on the detail', (_case, wire) => {
     expect(membershipDetailSchema.safeParse(wire).success).toBe(false);
   });

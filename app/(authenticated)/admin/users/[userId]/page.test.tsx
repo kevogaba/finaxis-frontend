@@ -84,7 +84,7 @@ const DETAIL = {
   createdAt: '2026-08-01T08:00:00Z',
   updatedAt: '2026-08-02T09:30:00Z',
   createdBy: { id: VICTOR, displayName: 'Victor Otieno' },
-  memberNumber: 4,
+  staffNumber: 4,
 };
 
 /** Programs every service the Overview reads. A test names only what it varies. */
@@ -338,7 +338,7 @@ describe('UserOverviewPage: the membership card', () => {
     );
     // 08:00Z and 09:30Z, five and a half hours ahead: not the runner's own zone.
     // BG-17: the number, who invited them and when (a re-invite keeps the creation, spec §6.3).
-    expect(fact(card('Membership'), 'Member no.')).toHaveTextContent(/^4$/);
+    expect(fact(card('Membership'), 'Staff no.')).toHaveTextContent(/^4$/);
     expect(fact(card('Membership'), 'Last invited by')).toHaveTextContent(/^Victor Otieno$/);
     expect(fact(card('Membership'), 'First invited (Asia/Kolkata)')).toHaveTextContent(
       /^1 Aug 2026 · 13:30$/,
@@ -410,14 +410,14 @@ describe('UserOverviewPage: the membership card', () => {
   });
 });
 
-describe('UserOverviewPage: member number and inviter (BG-17, BG-08)', () => {
+describe('UserOverviewPage: staff number and inviter (BG-17, BG-08)', () => {
   // Review Focus 4: null fields render "—", never "null" or nothing.
   it('shows "—" for a membership not yet numbered and for one the system created', async () => {
-    setup({ detail: { ...DETAIL, memberNumber: null, createdBy: null } });
+    setup({ detail: { ...DETAIL, staffNumber: null, createdBy: null } });
 
     await show();
 
-    expect(fact(card('Membership'), 'Member no.')).toHaveTextContent(/^—$/);
+    expect(fact(card('Membership'), 'Staff no.')).toHaveTextContent(/^—$/);
     expect(fact(card('Membership'), 'Last invited by')).toHaveTextContent(/^—$/);
   });
 
