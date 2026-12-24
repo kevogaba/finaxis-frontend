@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { SectionCard } from '@/components/data-display/section-card';
+import { formatDecimal, trimToFractionDigits } from '@/lib/accounting/money';
 import { formatBusinessDate } from '@/lib/format';
 import type { CloseEvidence } from '../fiscal-contract';
 
@@ -12,18 +13,18 @@ interface CloseEvidenceCardProps {
 
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
 
-/** A decimal total as the backend gave it: kept as text, digit for digit, with tabular figures. */
+/** A decimal total, grouped, without the zeros the platform's scale of 6 adds. Never rounded. */
 function Total({ value }: { value: string }) {
   return (
     <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-      {value}
+      {formatDecimal(trimToFractionDigits(value, 2))}
     </Box>
   );
 }
 
 /**
  * The close evidence (Assumption 8): a `204` from the backend is "never closed", not an error. The
- * totals carry no currency, so they are shown as the plain decimal string.
+ * totals carry no currency, so none is shown beside them.
  */
 export function CloseEvidenceCard({ evidence }: CloseEvidenceCardProps) {
   if (evidence === null) {
