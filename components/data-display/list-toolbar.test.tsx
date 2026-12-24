@@ -599,6 +599,13 @@ describe('ListToolbar', () => {
 });
 
 describe('ListToolbar clearQuery', () => {
+  it('offers no Clear filters on a list with nothing to filter by', () => {
+    search = 'page=2';
+    renderWithProviders(<ListToolbar timeZone="UTC" resultLabel="13 failed jobs" fields={[]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('13 failed jobs');
+    expect(screen.queryByRole('link', { name: 'Clear filters' })).toBeNull();
+  });
+
   it('keeps the query the clear-filters link names, so a tab survives "Clear filters"', () => {
     search = 'from=2026-01-01';
     renderWithProviders(

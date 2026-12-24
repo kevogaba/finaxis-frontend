@@ -1,3 +1,4 @@
+import AssignmentLateOutlined from '@mui/icons-material/AssignmentLateOutlined';
 import DomainOutlined from '@mui/icons-material/DomainOutlined';
 import EventOutlined from '@mui/icons-material/EventOutlined';
 import GavelOutlined from '@mui/icons-material/GavelOutlined';
@@ -37,5 +38,11 @@ export const platformAdministrationNavigationItems: readonly WorkspaceNavigation
     label: 'Regulatory packs',
     icon: GavelOutlined,
     requiresAny: ['regulatory_pack.view'],
+  },
+  {
+    href: '/platform-admin/failed-jobs',
+    label: 'Failed jobs',
+    icon: AssignmentLateOutlined,
+    requiresAny: ['background_job.view'],
   },
 ];

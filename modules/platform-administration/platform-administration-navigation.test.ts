@@ -15,6 +15,7 @@ describe('platformAdministrationNavigationItems', () => {
       '/platform-admin/audit',
       '/platform-admin/market-holidays',
       '/platform-admin/regulatory-packs',
+      '/platform-admin/failed-jobs',
     ]);
     expect(platformAdministrationNavigationItems[2]).toMatchObject({
       label: 'Users',
@@ -48,8 +49,8 @@ describe('platformAdministrationNavigationItems', () => {
     expect(labels(['market_holiday.manage'])).toEqual(['Overview']);
   });
 
-  it('lists Regulatory packs last, gated on regulatory_pack.view, with a label that fits the sidebar', () => {
-    expect(platformAdministrationNavigationItems.at(-1)).toMatchObject({
+  it('lists Regulatory packs before Failed jobs, gated on regulatory_pack.view, with a label that fits the sidebar', () => {
+    expect(platformAdministrationNavigationItems.at(-2)).toMatchObject({
       href: '/platform-admin/regulatory-packs',
       label: 'Regulatory packs',
       requiresAny: ['regulatory_pack.view'],
@@ -77,5 +78,13 @@ describe('platformAdministrationNavigationItems', () => {
     expect(active(`/platform-admin/tenants/${INSTITUTION}/users/${USER}`)).toEqual([
       'SACCO institutions',
     ]);
+  });
+
+  it('lists Failed jobs last, gated on background_job.view', () => {
+    expect(platformAdministrationNavigationItems.at(-1)).toMatchObject({
+      href: '/platform-admin/failed-jobs',
+      label: 'Failed jobs',
+      requiresAny: ['background_job.view'],
+    });
   });
 });

@@ -699,6 +699,15 @@ export interface FakeMarketHoliday {
   updatedAt: string;
 }
 
+/** A background job whose retries have ended, as the platform lists it (ADR 0063 decision 13). */
+export interface FakeFailedJob {
+  id: string;
+  kind: string;
+  failure: string;
+  failedAt: string;
+  failures: number;
+}
+
 export interface RunState {
   actorUserId: string;
   forbidOrganisationSelection: boolean;
@@ -767,6 +776,10 @@ export interface RunState {
   dataKeys?: FakeDataKey[];
   /** The platform's market public holidays (#507, V62), read by the tenant's market. */
   marketHolidays?: FakeMarketHoliday[];
+  /** The failed background jobs; one leaves the list when it is queued again (routes/failed-jobs.mts). */
+  failedJobs?: FakeFailedJob[];
+  /** The jobs queued again: running one of them once more is a 409, not a 404. */
+  rerunJobIds?: string[];
   /** The fiscal calendar (routes/fiscal-calendar.mts). Each is absent until its first route call
    * seeds it, so each run gets its own calendar without touching the scenario builders. */
   /** Seeds the calendar at the year's end: FY2026's last period open, and a retained earnings

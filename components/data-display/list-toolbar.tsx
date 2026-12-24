@@ -409,15 +409,17 @@ export function ListToolbar({
           sx={{ alignSelf: 'center' }}
         />
       ))}
-      <Link
-        ref={clearFiltersRef}
-        component={NextLink}
-        href={clearQuery ? `${pathname}?${clearQuery}` : pathname}
-        sx={{ alignSelf: 'center', fontSize: '0.75rem', fontWeight: 700 }}
-      >
-        Clear filters
-        <LinkPendingIndicator />
-      </Link>
+      {(fields.length > 0 || chips.length > 0 || Boolean(children)) && (
+        <Link
+          ref={clearFiltersRef}
+          component={NextLink}
+          href={clearQuery ? `${pathname}?${clearQuery}` : pathname}
+          sx={{ alignSelf: 'center', fontSize: '0.75rem', fontWeight: 700 }}
+        >
+          Clear filters
+          <LinkPendingIndicator />
+        </Link>
+      )}
       <Typography
         variant="caption"
         role="status"
