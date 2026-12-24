@@ -210,6 +210,11 @@ describe('member application actions', () => {
     ],
     [
       409,
+      'member.erased',
+      "This person's details were erased, so the application can't be changed.",
+    ],
+    [
+      409,
       'member.business_date_missing',
       'The institution has no business date yet, so only English can be saved. Choose English, or ask your administrator to open the business date.',
     ],
@@ -268,6 +273,22 @@ describe('member application actions', () => {
     };
     expect(await saveAddresses(null, form(values, draft))).toMatchObject(explained);
     expect(await savePersonalDetails(null, form(personal, draft))).toMatchObject(explained);
+  });
+
+  it.each([
+    [
+      422,
+      'member.member_type_not_allowed',
+      "The institution's by-laws don't admit individual members, so the application can't be started.",
+    ],
+    [
+      409,
+      'member.bylaw_parameter_missing',
+      "The by-laws in force don't say who can be a member, so the application can't be started. Ask your administrator.",
+    ],
+  ])('names what the by-laws keep from starting (%i %s)', async (status, code, formError) => {
+    apiPost.mockRejectedValueOnce(refusedWith(status, code));
+    expect(await startApplication(null, form(start))).toMatchObject({ formError, fieldErrors: {} });
   });
 
   it('says that an earlier try was saved when the same key returns with other values', async () => {

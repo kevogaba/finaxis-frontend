@@ -76,7 +76,12 @@ export function languageOptions(
   }));
 }
 
-export type DraftEditBlock = 'not-draft' | 'no-access' | 'unknown' | 'not-author' | 'select-branch';
+export type DraftEditBlock =
+  'erased' | 'not-draft' | 'no-access' | 'unknown' | 'not-author' | 'select-branch';
+
+/** What the platform leaves of a name it erased (`DataProtection.ERASED_TEXT`). The record has no
+ * flag of its own (MG-13), and an erased draft stays a draft. */
+const ERASED_NAME = '[erased]';
 
 /**
  * Why this person can't change the application, or `null` when they can. The platform names no
@@ -84,21 +89,25 @@ export type DraftEditBlock = 'not-draft' | 'no-access' | 'unknown' | 'not-author
  * `masked` says it, and identifiers that could not be read leave it unknown.
  */
 export function draftEditBlock(
-  member: Pick<MemberRecord, 'status' | 'homeBranchId'>,
+  member: Pick<MemberRecord, 'status' | 'homeBranchId' | 'displayName'>,
   identifiers: { masked: boolean } | null,
   holder: PermissionHolder,
 ): DraftEditBlock | null {
   if (member.status !== 'DRAFT') return 'not-draft';
+  if (member.displayName === ERASED_NAME) return 'erased';
   if (!canAllAtBranch(holder, withViews([MEMBER_CAPTURE]), member.homeBranchId)) return 'no-access';
   if (identifiers === null) return 'unknown';
   if (identifiers.masked) return 'not-author';
   return can(holder, MEMBER_CAPTURE) ? null : 'select-branch';
 }
 
+export const ERASED =
+  "This person's details were erased on request, so the application can't be changed.";
 export const NOT_AUTHOR = 'Only the person who started this application can change it.';
 
 /** Why the record offers no change, where the reader can do something about it. */
 export const DRAFT_NOTE: Partial<Record<DraftEditBlock, string>> = {
+  erased: ERASED,
   'not-author': NOT_AUTHOR,
   'select-branch': 'To change this application, choose its branch at the top of the page.',
   unknown:

@@ -110,7 +110,7 @@ describe('languageOptions', () => {
 });
 
 describe('draftEditBlock', () => {
-  const draft = { status: 'DRAFT', homeBranchId: HEAD_OFFICE };
+  const draft = { status: 'DRAFT', homeBranchId: HEAD_OFFICE, displayName: 'Amina Sample' };
   const own = { masked: false };
 
   it('is open to the author of a draft', () => {
@@ -128,6 +128,13 @@ describe('draftEditBlock', () => {
     expect(draftEditBlock(draft, { masked: true }, tenantWide)).toBe('not-author');
     // Choosing the branch would not open somebody else's.
     expect(draftEditBlock(draft, { masked: true }, atHeadOffice(false))).toBe('not-author');
+  });
+
+  it('offers no change to a draft whose details were erased, to its author either', () => {
+    const erased = { ...draft, displayName: '[erased]' };
+    expect(draftEditBlock(erased, own, tenantWide)).toBe('erased');
+    expect(draftEditBlock(erased, null, tenantWide)).toBe('erased');
+    expect(draftEditBlock(erased, own, viewer)).toBe('erased');
   });
 
   it('does not call a draft somebody else’s when its identifiers could not be read', () => {

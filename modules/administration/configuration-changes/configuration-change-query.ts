@@ -16,6 +16,10 @@ export const CONFIGURATION_ENTITY_TYPES = [
   { value: 'MEMBER_ADDRESS', label: 'Member address' },
   { value: 'MEMBER_IDENTIFIER', label: 'Member identity number or contact' },
   { value: 'MEMBER_RELATED_PARTY', label: 'Next of kin or nominee' },
+  { value: 'MEMBER_EMPLOYMENT', label: 'Member employment' },
+  { value: 'MEMBER_SIGNATORY', label: 'Member signatory' },
+  { value: 'MEMBER_DOCUMENT', label: 'Member document' },
+  { value: 'EMPLOYER', label: 'Employer' },
   { value: 'NOTIFICATION_TEMPLATE', label: 'Message template' },
 ] as const;
 

@@ -408,7 +408,7 @@ test.describe('fake API members (platform #532, V76)', () => {
     expect(await refusal({ person: { ...DRAFT.person, date_of_birth: '01-01-2999' } })).toBe(
       '400 validation_failed',
     );
-    expect(await refusal({ member_type: 'GROUP' })).toBe('422 member.member_type_not_supported');
+    expect(await refusal({ member_type: 'GROUP' })).toBe('422 member.member_type_not_allowed');
     expect(await refusal({ home_branch_id: randomUUID() })).toBe(
       '422 member.home_branch_not_active',
     );

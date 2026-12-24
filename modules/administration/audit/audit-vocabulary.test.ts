@@ -62,6 +62,33 @@ describe('audit vocabulary', () => {
         value: 'member.related_parties_replace',
         label: 'Changed next of kin and nominees',
       }),
+      ...[
+        ['member.employments_replace', 'Changed employment'],
+        ['member.signatories_replace', 'Changed signatories'],
+        ['member.document_upload', 'Added document'],
+        ['member.document_update', 'Changed document details'],
+        ['member.document_remove', 'Removed document'],
+        ['member.document_view', 'Opened document'],
+        ['member.consent_record', 'Recorded consent'],
+        ['data_subject_request.open', 'Recorded data request'],
+        ['data_subject_request.complete', 'Completed data request'],
+        ['data_subject_request.refuse', 'Refused data request'],
+        ['member.data_export', 'Exported personal data'],
+        ['member.erase', 'Erased personal data'],
+      ].map(([value, label]): unknown => expect.objectContaining({ value, label })),
+    ]);
+  });
+
+  it('names an employer’s proposals and their decisions (#540)', () => {
+    expect(entityTypeLabel('EMPLOYER')).toBe('Employer');
+    expect(actionsForEntityType('EMPLOYER').map(({ value, label }) => [value, label])).toEqual([
+      ['employer.create', 'Registered employer'],
+      ['employer.change', 'Proposed employer change'],
+      ['employer.deactivate', 'Proposed employer deactivation'],
+      ['employer.reactivate', 'Proposed employer reactivation'],
+      ['employer.approve', 'Approved employer proposal'],
+      ['employer.reject', 'Rejected employer proposal'],
+      ['employer.withdraw', 'Withdrew employer proposal'],
     ]);
   });
 

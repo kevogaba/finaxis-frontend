@@ -545,7 +545,7 @@ async function capture(context: RouteContext): Promise<void> {
     () => {
       requireBranchPermission(access, CAPTURE, draft.homeBranchId);
       if (type !== 'INDIVIDUAL') {
-        throw problem(422, 'member.member_type_not_supported', 'Only an INDIVIDUAL member.');
+        throw problem(422, 'member.member_type_not_allowed', 'The by-laws do not admit it.');
       }
       requireActiveBranch(context, access, draft.homeBranchId);
       const now = new Date().toISOString();

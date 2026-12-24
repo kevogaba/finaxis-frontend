@@ -676,7 +676,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   default is off (that one) Reset turns the control off, so it needs the same reason and says so.
   The Members group sets how a new member number is written (platform #532): a prefix of up to six
   capital letters, digits, `/` or `-`, the number of digits (1 to 12), and whether the home branch's
-  code is in it. The two typed values are checked on their field before they are sent.
+  code is in it. It also sets how many years (7 to 100) a former member's personal data is kept before an
+  approved erasure may remove it (platform #781). The typed values are checked on their field before they are sent.
   Base currency (the institution's own currency) is read-only, and audit retention (the
   platform's) is edited on the institution record's Settings tab in the platform workspace
   (`docs/backend-gaps.md` BG-04, BG-12).

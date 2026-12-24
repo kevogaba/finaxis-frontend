@@ -26,6 +26,7 @@ export const EDITABLE_KEYS = [
   'member_number_prefix',
   'member_number_padding',
   'member_number_includes_branch_code',
+  'member_exited_retention_years',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
 
@@ -43,6 +44,11 @@ export const TYPED_SETTINGS: Partial<
     field: 'Digits',
     pattern: /^([1-9]|1[0-2])$/,
     problem: 'Enter a whole number from 1 to 12.',
+  },
+  member_exited_retention_years: {
+    field: 'Years',
+    pattern: /^([7-9]|[1-9]\d|100)$/,
+    problem: 'Enter a whole number from 7 to 100.',
   },
 };
 
@@ -157,6 +163,7 @@ export function settingValueLabel(setting: TenantSetting): string {
   if (value === null) return 'Not set';
   if (setting.valueType === 'CURRENCY') return currencyLabel(value);
   if (setting.key === 'audit_retention_days') return `${value} days`;
+  if (setting.key === 'member_exited_retention_years') return `${value} years`;
   if (setting.key === 'member_number_padding')
     return `${value} ${value === '1' ? 'digit' : 'digits'}`;
   return value;
