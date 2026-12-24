@@ -20,9 +20,9 @@ const INVITE_FORBIDDEN =
   'Inviting someone needs permission for the whole institution to invite users and to view users and memberships, and permission to assign branches and to view branch assignments, roles and branches. Ask an administrator if you need access.';
 const ACTIVE_EMAIL = 'This email already belongs to a member of this institution.';
 const REINVITE_NOTE =
-  'This re-invites Hassan Ali. Their revoked membership returns to awaiting approval with the access you choose next. They keep any member number they had, and their existing account details stay as they are, so the name, username and phone you enter here are ignored. Someone else must approve them. Continue to choose their access, or change the email.';
+  'This re-invites Hassan Ali. Their revoked membership returns to awaiting approval with the access you choose next. They keep any staff number they had, and their existing account details stay as they are, so the name, username and phone you enter here are ignored. Someone else must approve them. Continue to choose their access, or change the email.';
 const REINVITE_REVIEW_NOTE =
-  'Sending re-invites Hassan Ali now: their revoked membership returns to awaiting approval with the access above. They keep any member number they had, and their existing account details stay as they are, so the name, username and phone above are ignored. A different administrator must approve it before they can use this institution.';
+  'Sending re-invites Hassan Ali now: their revoked membership returns to awaiting approval with the access above. They keep any staff number they had, and their existing account details stay as they are, so the name, username and phone above are ignored. A different administrator must approve it before they can use this institution.';
 const NEEDS_A_BRANCH = 'Add a branch: staff and admin members need at least one.';
 const ROLE_BRANCH_UNASSIGNED = 'Assign them to this branch under Branch assignments first.';
 const INVITE_CONFLICT =
@@ -261,13 +261,13 @@ test.describe('users invite: entry and identity', () => {
     await expect(mainText(page, USER_MAKER_CHECKER_BLOCKED)).toBeVisible();
     // BG-17: the re-invite keeps the membership's creation (ADR 0037), so the card names Jane as
     // who last invited him, beside the first invitation's date; revoked before his approval, he
-    // has no member number to keep.
+    // has no staff number to keep.
     const membership = page.getByRole('region', { name: 'Membership', exact: true });
     await expect(fact(membership, 'Last invited by')).toHaveText('You (Backend Jane Manager)');
     await expect(fact(membership, 'First invited (Africa/Nairobi)')).toHaveText(
       '1 Jul 2026 · 11:00',
     );
-    await expect(fact(membership, 'Member no.')).toHaveText('—');
+    await expect(fact(membership, 'Staff no.')).toHaveText('—');
   });
 });
 

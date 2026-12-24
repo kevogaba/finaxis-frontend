@@ -52,7 +52,9 @@ interface MembershipDetail {
   membership_status: string;
   membership_type: string;
   primary_branch_id: string | null;
+  /** Deprecated by the platform for one release: `staff_number`'s value. */
   member_number: number | null;
+  staff_number: number | null;
   updated_at: string;
 }
 
@@ -111,6 +113,7 @@ test.describe('fake API memberships and the users scenarios (contract §E.3, lay
       'created_at',
       'created_by',
       'member_number',
+      'staff_number',
     ]);
     expect(nested.items[0]).toMatchObject({
       id: USERS.joannMembership,
@@ -236,6 +239,7 @@ test.describe('fake API memberships and the users scenarios (contract §E.3, lay
       'created_by',
       'invitation',
       'member_number',
+      'staff_number',
     ]);
     // Felix's account already had an identity: nothing was provisioned (BG-11).
     expect(detail.invitation).toEqual({
@@ -932,7 +936,7 @@ test.describe('fake API memberships and the users scenarios (contract §E.3, lay
   }) => {
     const { get, post } = await signIn(request);
     const numberOf = async (membershipId: string) =>
-      (await read<MembershipDetail>(await get(membershipPath(membershipId)))).member_number;
+      (await read<MembershipDetail>(await get(membershipPath(membershipId)))).staff_number;
 
     // The seed numbers everyone ever active, in order; a pending one has none, nor Hassan, revoked
     // before his approval.
@@ -944,29 +948,30 @@ test.describe('fake API memberships and the users scenarios (contract §E.3, lay
     expect(await numberOf(USERS.brianMembership)).toBeNull();
     expect(await numberOf(USERS.hassanMembership)).toBeNull();
     // The list carries it too.
-    const list = await read<Paged<MembershipSummary & { member_number: number | null }>>(
-      await get(`/tenant/memberships?user_id=${USERS.felix}`),
-    );
-    expect(list.items[0]?.member_number).toBe(4);
+    const list = await read<
+      Paged<MembershipSummary & { staff_number: number | null; member_number: number | null }>
+    >(await get(`/tenant/memberships?user_id=${USERS.felix}`));
+    // The former name still comes with it, for one release (platform #533).
+    expect(list.items[0]).toMatchObject({ staff_number: 4, member_number: 4 });
 
     // Brian's account has an identity, so his approval activates him (200): the next number.
     const approved = await post(`${membershipPath(USERS.brianMembership)}/activate`, {});
     expect(approved.status()).toBe(200);
-    expect(await read(approved)).toMatchObject({ membership_status: 'ACTIVE', member_number: 9 });
+    expect(await read(approved)).toMatchObject({ membership_status: 'ACTIVE', staff_number: 9 });
 
     // A suspension and a reactivation keep it.
     const felix = membershipPath(USERS.felixMembership);
     expect(await read(await post(`${felix}/suspend`, { reason: 'Cash audit' }))).toMatchObject({
-      member_number: 4,
+      staff_number: 4,
     });
     expect(await read(await post(`${felix}/reactivate`))).toMatchObject({
       membership_status: 'ACTIVE',
-      member_number: 4,
+      staff_number: 4,
     });
     // A pending approval that queues identity provisioning (202) takes no number yet.
     const queued = await post(`${membershipPath(USERS.aminaMembership)}/activate`, {});
     expect(queued.status()).toBe(202);
-    expect(await read(queued)).toMatchObject({ member_number: null });
+    expect(await read(queued)).toMatchObject({ staff_number: null });
   });
 
   // BG-17 (platform #161, ProfileUpdateService.updateMembership).
@@ -983,7 +988,7 @@ test.describe('fake API memberships and the users scenarios (contract §E.3, lay
       membership_status: 'ACTIVE',
       membership_type: 'AUDITOR',
       primary_branch_id: IDS.westlands,
-      member_number: 4,
+      staff_number: 4,
     });
     // An explicit null clears the branch; an id sets it; an absent type stays.
     expect(await read(await patch(felix, { primary_branch_id: null }))).toMatchObject({

@@ -186,7 +186,7 @@ function membershipBody(
     <DescriptionList
       items={[
         // BG-17 (ADR 0040): taken at the first activation and kept for life; none before it.
-        { label: 'Member no.', value: value.memberNumber ?? '—' },
+        { label: 'Staff no.', value: value.staffNumber ?? '—' },
         { label: 'Membership type', value: humanizeEnum(value.type) },
         { label: 'Membership status', value: <StatusChip value={value.status} /> },
         {

@@ -716,12 +716,12 @@ test.describe('users: directory and lifecycle', () => {
     await openUser(page, USERS.felix, 'Felix Omondi');
     await expect(fact(page, 'First invited (Africa/Nairobi)')).toHaveText('1 Jul 2026 · 11:00');
     // BG-17: the seed numbers everyone ever active, Felix fourth; the system invited him.
-    await expect(fact(page, 'Member no.')).toHaveText('4');
+    await expect(fact(page, 'Staff no.')).toHaveText('4');
     await expect(fact(page, 'Last invited by')).toHaveText('—');
 
     // Victor invited Amina, who is pending, so she has no number yet (ADR 0040).
     await openUser(page, USERS.amina, 'Amina Odhiambo');
-    await expect(fact(page, 'Member no.')).toHaveText('—');
+    await expect(fact(page, 'Staff no.')).toHaveText('—');
     await expect(fact(page, 'Last invited by')).toHaveText('Victor Otieno');
   });
 
@@ -746,7 +746,7 @@ test.describe('users: directory and lifecycle', () => {
     await expect(toast(page, 'Membership updated')).toBeVisible();
     await expect(fact(page, 'Membership type')).toHaveText('Auditor');
     await expect(fact(page, 'Primary branch')).toHaveText('Head Office (HEAD_OFFICE)');
-    await expect(fact(page, 'Member no.')).toHaveText('4');
+    await expect(fact(page, 'Staff no.')).toHaveText('4');
 
     // Back to no primary branch: None sends null.
     await press(page.getByRole('button', { name: 'Edit membership' }));

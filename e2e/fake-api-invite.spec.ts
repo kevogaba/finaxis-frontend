@@ -256,12 +256,12 @@ test.describe('fake API invitations (contract §E.3, layer 11)', () => {
     const { get, invite, revoke } = await signIn(request);
     const membershipPath = `/tenant/memberships/${USERS.estherMembership}`;
     // Esther's identity was provisioned when she first joined; revoking her keeps that dispatch,
-    // and her member number (BG-17, ADR 0040).
+    // and her staff number (BG-17, ADR 0040).
     expect((await revoke(USERS.estherMembership)).status()).toBe(200);
     expect(await read(await get(membershipPath))).toMatchObject({
       membership_status: 'REVOKED',
       invitation: { status: 'COMPLETED', attempts: 1 },
-      member_number: 3,
+      staff_number: 3,
     });
 
     const created = await invite({ ...BODY, email: 'esther.njoki@greenfield.example' });
@@ -280,7 +280,7 @@ test.describe('fake API invitations (contract §E.3, layer 11)', () => {
         last_error_code: null,
         updated_at: null,
       },
-      member_number: 3,
+      staff_number: 3,
     });
   });
 

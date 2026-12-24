@@ -130,11 +130,11 @@ export function memberEmailMessage(status: BlockingMembershipStatus): string {
 /** BG-28: a revoked member's email re-invites them, on the same membership. The Identity step says
  * so before Continue goes on: the lead in bold, then the note, which ends with what the next
  * Continue does. The account is matched by email, so the identity entered here is ignored, and the
- * re-inviter becomes the maker (entry 08). A member number is taken at a membership's first
+ * re-inviter becomes the maker (entry 08). A staff number is taken at a membership's first
  * activation (platform V35), so one revoked while still pending, or by Reject & revoke, has none. */
 export const reinviteLead = (name: string) => `This re-invites ${name}.`;
 export const REINVITE_NOTE =
-  'Their revoked membership returns to awaiting approval with the access you choose next. They keep any member number they had, and their existing account details stay as they are, so the name, username and phone you enter here are ignored. Someone else must approve them. Continue to choose their access, or change the email.';
+  'Their revoked membership returns to awaiting approval with the access you choose next. They keep any staff number they had, and their existing account details stay as they are, so the name, username and phone you enter here are ignored. Someone else must approve them. Continue to choose their access, or change the email.';
 
 /** The route handler's answer to the email check (Ruling 1): the membership status this email
  * already has here, or null. Only a revoked member's answer carries their name, which the re-invite
@@ -207,7 +207,7 @@ export const REVIEW_NOTE =
   'Sending creates the invitation now. A different administrator must approve it before they can use this institution. If this email already has a Finaxis account, that account is reused: its name, username and phone stay as they are.';
 /** REVIEW_NOTE for a revoked member's email (BG-28). */
 export const reinviteReviewNote = (name: string) =>
-  `Sending re-invites ${name} now: their revoked membership returns to awaiting approval with the access above. They keep any member number they had, and their existing account details stay as they are, so the name, username and phone above are ignored. A different administrator must approve it before they can use this institution.`;
+  `Sending re-invites ${name} now: their revoked membership returns to awaiting approval with the access above. They keep any staff number they had, and their existing account details stay as they are, so the name, username and phone above are ignored. A different administrator must approve it before they can use this institution.`;
 /** BG-25: the identity provider's email asks them to verify their address and set a password,
  * with a 72-hour link (platform #274); whether it goes out depends on the deployment. A failed
  * identity provisioning shows on the user record (BG-11); an undelivered email doesn't. */

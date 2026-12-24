@@ -74,7 +74,7 @@ const PROPS: Props = {
         updatedAt: null,
       },
       // Pending: no number until the first activation (ADR 0040).
-      memberNumber: null,
+      staffNumber: null,
     },
   },
   roles: {

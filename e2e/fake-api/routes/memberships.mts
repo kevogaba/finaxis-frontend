@@ -21,7 +21,7 @@ import {
   tenantListOrder,
 } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
-import { numberOnActivation } from '../member-number.mts';
+import { numberOnActivation } from '../staff-number.mts';
 import { makerCheckerRequired } from './settings.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -62,8 +62,15 @@ const inviterWire = (access: AccessContext, membership: FakeMembership) => ({
   created_by: actorRef(access, membership.organisationId, membership.invitedBy),
 });
 
+/** The staff number, `null` until the first activation (BG-17), after its deprecated former name,
+ * which the platform sends with the same value for one release (#533). */
+const staffNumberWire = ({ staffNumber = null }: { staffNumber?: number | null }) => ({
+  member_number: staffNumber,
+  staff_number: staffNumber,
+});
+
 /** MembershipSummaryResponse: the member's names, the primary branch's name and `created_at` come
- * embedded (BG-09), and `member_number` last, `null` until the first activation (BG-17). */
+ * embedded (BG-09), and the staff number last. */
 const summaryWire = (access: AccessContext, { membership, user }: Member) => ({
   id: membership.id,
   user_id: membership.userId,
@@ -77,7 +84,7 @@ const summaryWire = (access: AccessContext, { membership, user }: Member) => ({
     access.state.branches.find((branch) => branch.id === membership.primaryBranchId)?.name ?? null,
   created_at: membership.createdAt,
   ...inviterWire(access, membership),
-  member_number: membership.memberNumber ?? null,
+  ...staffNumberWire(membership),
 });
 
 /** `allowedMembershipSorts`; without `sort_by`, newest first. */
@@ -158,7 +165,7 @@ function requeueFailedProvisioning(dispatch: FakeDispatch | undefined): string {
 const RESEND_COOLDOWN_MS = 5 * 60 * 1000;
 
 /** MembershipDetailResponse: every read and membership mutation carries `invitation` (BG-11), and
- * `member_number` (BG-17). */
+ * the staff number (BG-17). */
 const detailWire = (access: AccessContext, { membership, user }: Member) => ({
   id: membership.id,
   organisation_id: membership.organisationId,
@@ -174,7 +181,7 @@ const detailWire = (access: AccessContext, { membership, user }: Member) => ({
   updated_at: membership.updatedAt,
   ...inviterWire(access, membership),
   invitation: invitationWire(membership),
-  member_number: membership.memberNumber ?? null,
+  ...staffNumberWire(membership),
 });
 
 function memberOf(context: RouteContext, access: AccessContext): Member | null {
