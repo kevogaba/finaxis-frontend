@@ -10,31 +10,31 @@ Everything the platform offers for members has a screen, up to the end of its E2
 
 ## The stack
 
-| #   | Chunk                                                                                                     | Ready when                |
-| --- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
-| 0   | Design, gaps, this plan and the plans of chunks 1 and 2                                                   | now                       |
-| 1   | [Platform catch-up](2026-12-24-members-01-catch-up.md): newer permissions, audit and change-history names | now                       |
-| 2   | [Members workspace and Register](2026-12-24-members-02-workspace-register.md)                             | now                       |
-| 3   | A member's record, read only: personal details, addresses, identity, related parties                      | now                       |
-| 4   | Find a member                                                                                             | now                       |
-| 5   | Start an application; Drafts; edit personal details and addresses                                         | now                       |
-| 6   | Edit identity and contacts                                                                                | now                       |
-| 7   | Edit next of kin, nominees and beneficiaries                                                              | now                       |
-| 8   | Message templates (Administration)                                                                        | now                       |
-| 9   | Employers: register, change, close, reopen, decide                                                        | platform 775 merges       |
-| 10  | A member's employment                                                                                     | platform 775 merges       |
-| 11  | Joint, group and corporate members                                                                        | platform 776 merges       |
-| 12  | Signatories and the signing rule                                                                          | platform 776 merges       |
-| 13  | Documents; submit an application                                                                          | platform issue 543 merges |
-| 14  | Verify identity                                                                                           | platform issue 543 merges |
-| 15  | Return, reject, approve and admit; the remaining Applications tabs                                        | platform issue 543 merges |
-| 16  | Entrance fee                                                                                              | platform issue 544 merges |
-| 17  | Consent and data-subject requests                                                                         | platform issue 542 merges |
-| 18  | Changes to an admitted member, with a second person                                                       | platform issue 545 merges |
-| 19  | KYC reviews and standing                                                                                  | platform issue 546 merges |
-| 20  | Dormancy, suspension and exit                                                                             | platform issue 547 merges |
-| 21  | Guarantor acknowledgements                                                                                | platform issue 548 merges |
-| 22  | Member import                                                                                             | platform issue 549 merges |
+| #   | Chunk                                                                                                                   | Ready when                |
+| --- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 0   | Design, gaps, this plan and the plans of chunks 1 and 2                                                                 | now                       |
+| 1   | [Platform catch-up](2026-12-24-members-01-catch-up.md): newer permissions, audit and change-history names               | now                       |
+| 2   | [Members workspace and Register](2026-12-24-members-02-workspace-register.md)                                           | now                       |
+| 3   | [A member's record](2026-12-24-members-03-record.md), read only: personal details, addresses, identity, related parties | now                       |
+| 4   | Find a member                                                                                                           | now                       |
+| 5   | Start an application; Drafts; edit personal details and addresses                                                       | now                       |
+| 6   | Edit identity and contacts                                                                                              | now                       |
+| 7   | Edit next of kin, nominees and beneficiaries                                                                            | now                       |
+| 8   | Message templates (Administration)                                                                                      | now                       |
+| 9   | Employers: register, change, close, reopen, decide                                                                      | platform 775 merges       |
+| 10  | A member's employment                                                                                                   | platform 775 merges       |
+| 11  | Joint, group and corporate members                                                                                      | platform 776 merges       |
+| 12  | Signatories and the signing rule                                                                                        | platform 776 merges       |
+| 13  | Documents; submit an application                                                                                        | platform issue 543 merges |
+| 14  | Verify identity                                                                                                         | platform issue 543 merges |
+| 15  | Return, reject, approve and admit; the remaining Applications tabs                                                      | platform issue 543 merges |
+| 16  | Entrance fee                                                                                                            | platform issue 544 merges |
+| 17  | Consent and data-subject requests                                                                                       | platform issue 542 merges |
+| 18  | Changes to an admitted member, with a second person                                                                     | platform issue 545 merges |
+| 19  | KYC reviews and standing                                                                                                | platform issue 546 merges |
+| 20  | Dormancy, suspension and exit                                                                                           | platform issue 547 merges |
+| 21  | Guarantor acknowledgements                                                                                              | platform issue 548 merges |
+| 22  | Member import                                                                                                           | platform issue 549 merges |
 
 Chunk 14's route is on the platform's `main` already, but a member can only be verified once submitted,
 so it waits for 13. From 9 on the order follows the platform's merges: a chunk whose change lands first goes

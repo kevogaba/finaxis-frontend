@@ -87,7 +87,7 @@ Preferred language offers what the institution's pack supports, for a reader who
 `regulatory_policy.view`; for anyone else it offers English and Swahili, and starts empty, which the
 platform stores as English. A language the pack does not support is refused on save, at that field.
 
-**The record.** `RecordHero` and tabs: Overview, Identity, Next of kin and nominees, then Employment,
+**The record.** `RecordHero` and tabs: Overview, Addresses, Identity, Next of kin and nominees, then Employment,
 Signatories (not for an individual), Documents and Activity as their reads arrive. A tab appears only
 when its read exists. A draft's Overview starts with the section list ("What is needed"), and its
 author's main button goes to the first unfinished section.

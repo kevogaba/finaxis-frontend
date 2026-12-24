@@ -1,3 +1,4 @@
+import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -7,6 +8,8 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TruncatedText } from '@/components/data-display/truncated-text';
+import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
+import NextLink from '@/components/navigation/next-link';
 import type { MemberSummary } from '../member-contract';
 import { memberTypeLabel } from '../member-rules';
 
@@ -40,7 +43,17 @@ export function MemberDirectoryTable({ rows }: { rows: readonly MemberRow[] }) {
           {rows.map(({ member, branch }) => (
             <TableRow key={member.id}>
               <TableCell>
-                <TruncatedText value={member.displayName} maxWidth={320} />
+                <Link
+                  component={NextLink}
+                  href={`/members/${member.id}`}
+                  variant="body2"
+                  noWrap
+                  title={member.displayName}
+                  sx={{ display: 'block', maxWidth: 320, fontWeight: 700 }}
+                >
+                  {member.displayName}
+                  <LinkPendingIndicator />
+                </Link>
               </TableCell>
               <TableCell>
                 {member.memberNumber === null ? (

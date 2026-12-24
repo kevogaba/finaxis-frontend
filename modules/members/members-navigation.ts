@@ -10,5 +10,7 @@ export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: GroupsOutlined,
     requiresAny: MEMBERS_ANY_BRANCH_CODES,
     anyBranch: true,
+    // A member's record: `/members/<uuid>` and its tabs.
+    ownPages: /^\/members\/[0-9a-f]{8}-[0-9a-f-]{27}(\/|$)/i,
   },
 ];
