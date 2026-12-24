@@ -64,6 +64,21 @@ An edit form with a page of its own has its own `PageHeader` ("Edit role", with 
 the eyebrow), and no record tabs or actions: any of them could leave a half-typed form. Put the
 record's header, tabs and tab pages in a `(record)` route group, and `edit/` beside it.
 
+## Forms
+
+A form reads like the user, branch, role and by-law forms (owner decision, 2026-12-24):
+
+- One left-aligned column, 640 px wide (`maxWidth: 640`), in a `Paper`: one field to a row, on every
+  screen size. Don't put fields side by side to save height.
+- The label is above the field and its help below. A required field has the asterisk; an optional one
+  says "Optional." in its help.
+- One choice out of several is a select. Sections sit under a heading in the same column, and
+  repeated items (nominees, signatories) are bordered blocks in it, with Remove inside and Add below.
+- Cancel (outlined), then the one filled button, end the form at the column's right edge.
+
+A table-like editor, whose rows pair an account with an amount (journal lines, exchange rates, mapping
+sets), is the exception.
+
 ## Unsaved changes
 
 Leaving a page with unsaved changes asks "Leave without saving?" first
