@@ -350,3 +350,10 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   can cancel a draft whose maker has left, as `accounting_draft.cancel` can for a manual journal. Ask: the journal ids
   on the record, the minimum and the available balance on a draft, an optional `row_version`, and the stranded-draft
   cancellation.
+- **AG-63: a journal doesn't say that it belongs to a posting across branches.** Such a posting writes one journal per
+  branch and reverses as a whole, from its first journal's branch, with `journal.post_inter_branch` as well. The record
+  and its lineage name neither the other journals nor the first one, so the page can't warn before the reversal. The
+  refusal for the permission is the shared `403 forbidden` (as AG-21), which the frontend names from what the caller
+  holds; reversing a later journal of the posting from its own branch answers `reversal_branch_mismatch`, whose message
+  can't name the right branch. Ask: the posting's journals on the record or its lineage, and a named code for the
+  permission.

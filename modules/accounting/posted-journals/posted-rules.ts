@@ -1,5 +1,6 @@
 import { withViews } from '@/auth/permission-views';
 import {
+  canAllAtBranch,
   canAllTenantWide,
   canAnywhere,
   canTenantWide,
@@ -40,6 +41,14 @@ export function canReverseJournals(holder: PermissionHolder): boolean {
 /** The prior-period break-glass (`journal.post_prior_period`), checked tenant-wide (R7). */
 export function canPostPriorPeriod(holder: PermissionHolder): boolean {
   return canAllTenantWide(holder, withViews(['journal.post_prior_period']));
+}
+
+/**
+ * Reversing a posting that covers several branches also needs `journal.post_inter_branch` in the
+ * branch it is reversed from, tenant-wide or there (platform ADR 0061 B2).
+ */
+export function canPostBetweenBranches(holder: PermissionHolder, branchId: string | null): boolean {
+  return canAllAtBranch(holder, withViews(['journal.post_inter_branch']), branchId);
 }
 
 /** The selected context a reversal is judged against. */

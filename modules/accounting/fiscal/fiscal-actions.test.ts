@@ -377,6 +377,11 @@ describe('fiscal actions', () => {
     it.each([
       [
         'close',
+        'fiscal_period_reconciliation_break',
+        "A control account doesn't agree with its sub-ledger, so this period can't be closed. The app can't clear the difference yet. Contact support.",
+      ],
+      [
+        'close',
         'fiscal_year_has_open_period',
         'This is the last period of the fiscal year, and another period of the year is still open. Close every other period first.',
       ],

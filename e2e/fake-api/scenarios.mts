@@ -4969,6 +4969,7 @@ const BUILDERS = {
   'appropriation-posted-as-approver': appropriationActingAs('approver', 'posted', [
     'journal.reverse',
   ]),
+  'appropriation-posted-as-reader': appropriationActingAs('noAccounting', 'posted', []),
   'appropriation-posted-as-administrator': appropriationActingAs('allRoles', 'posted', [
     'appropriation.prepare',
     'appropriation.approve',
