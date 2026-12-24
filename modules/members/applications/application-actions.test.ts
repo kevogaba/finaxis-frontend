@@ -1,10 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { apiPost, apiPut, getMember, getMemberIdentifiers, redirect, refresh } = vi.hoisted(() => ({
+const {
+  apiPost,
+  apiPut,
+  getMember,
+  getMemberIdentifiers,
+  getMemberRelatedParties,
+  redirect,
+  refresh,
+} = vi.hoisted(() => ({
   apiPost: vi.fn(),
   apiPut: vi.fn(),
   getMember: vi.fn(),
   getMemberIdentifiers: vi.fn(),
+  getMemberRelatedParties: vi.fn(),
   redirect: vi.fn((to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
   }),
@@ -23,14 +32,20 @@ vi.mock('@/auth/get-authenticated-user', () => ({
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
 vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPut }));
-vi.mock('../record/member-record-service', () => ({ getMember, getMemberIdentifiers }));
+vi.mock('../record/member-record-service', () => ({
+  getMember,
+  getMemberIdentifiers,
+  getMemberRelatedParties,
+}));
 
 const { BackendApiError } = await import('@/auth/backend-api');
 const {
+  removeRelatedParty,
   saveAddresses,
   saveIdentity,
   saveNameAndMembership,
   savePersonalDetails,
+  saveRelatedParties,
   startApplication,
 } = await import('./application-actions');
 
@@ -302,6 +317,125 @@ describe('member application actions', () => {
       expect(await saveIdentity(null, form(identity, draft))).toMatchObject({
         ok: false,
         fieldErrors: {},
+      });
+    });
+  });
+
+  describe('saveRelatedParties', () => {
+    const party = {
+      kind: 'NOMINEE',
+      fullName: 'Adhiambo Sample',
+      relationship: 'Daughter',
+      contact: '0700 000 102',
+      share: '40',
+      dateOfBirth: '2015-09-09',
+      guardianName: '',
+      guardianContact: '',
+      identificationType: '',
+      identificationNumber: '',
+    };
+    beforeEach(() => {
+      getMemberRelatedParties.mockResolvedValue({ parties: [] });
+    });
+
+    it('replaces everybody, and leaves a nominee’s age to the platform', async () => {
+      await expect(saveRelatedParties(null, form({ parties: [party] }, draft))).rejects.toThrow(
+        `NEXT_REDIRECT:/members/${MEMBER}/related-parties`,
+      );
+      expect(apiPut).toHaveBeenCalledWith(
+        `/api/v1/members/${MEMBER}/related-parties`,
+        {
+          row_version: 4,
+          related_parties: [
+            {
+              relation_kind: 'NOMINEE',
+              full_name: 'Adhiambo Sample',
+              relationship: 'Daughter',
+              contact: '0700 000 102',
+              allocation_percent: '40',
+              date_of_birth: '09-09-2015',
+            },
+          ],
+        },
+        KEY,
+      );
+    });
+
+    it('returns a problem to the person it is about', async () => {
+      const values = { parties: [party, { ...party, share: 'half' }] };
+      expect(await saveRelatedParties(null, form(values, draft))).toMatchObject({
+        ok: false,
+        fieldErrors: { 'parties.1.share': expect.any(String) as string },
+      });
+      expect(apiPut).not.toHaveBeenCalled();
+    });
+
+    it('explains a missing guardian and a missing business date', async () => {
+      const save = () => saveRelatedParties(null, form({ parties: [party] }, draft));
+      apiPut.mockRejectedValue(refusedWith(422, 'member.guardian_required'));
+      expect(await save()).toMatchObject({
+        code: 'member.guardian_required',
+        formError: expect.stringContaining('A nominee is under 18') as string,
+      });
+      apiPut.mockRejectedValue(refusedWith(409, 'member.business_date_missing'));
+      expect(await save()).toMatchObject({
+        formError: expect.stringContaining("a nominee's age can't be checked") as string,
+      });
+    });
+
+    it('takes one person out and returns the rest as stored', async () => {
+      const stored = (id: string, fullName: string) => ({
+        id,
+        kind: 'NEXT_OF_KIN',
+        fullName,
+        relationship: 'Aunt',
+        contact: null,
+        allocationPercent: null,
+        dateOfBirth: null,
+        guardianName: null,
+        guardianContact: null,
+        identificationType: null,
+        identificationNumber: null,
+      });
+      const [gone, kept] = [
+        '1e300000-0000-4000-8000-000000000001',
+        '1e300000-0000-4000-8000-000000000002',
+      ] as const;
+      getMemberRelatedParties.mockResolvedValue({
+        parties: [stored(gone, 'Otieno Sample'), stored(kept, 'Adhiambo Sample')],
+      });
+      expect(await removeRelatedParty(null, form({}, { ...draft, partyId: gone }))).toEqual({
+        ok: true,
+      });
+      expect(apiPut).toHaveBeenCalledWith(
+        `/api/v1/members/${MEMBER}/related-parties`,
+        {
+          row_version: 4,
+          related_parties: [
+            { relation_kind: 'NEXT_OF_KIN', full_name: 'Adhiambo Sample', relationship: 'Aunt' },
+          ],
+        },
+        KEY,
+      );
+      apiPut.mockRejectedValueOnce(refusedWith(409, 'member.stale'));
+      expect(await removeRelatedParty(null, form({}, { ...draft, partyId: gone }))).toMatchObject({
+        formError:
+          'This application changed after you opened this page. Nobody was removed. Close this and reload the page.',
+      });
+      apiPut.mockRejectedValueOnce(refusedWith(409, 'member.business_date_missing'));
+      expect(await removeRelatedParty(null, form({}, { ...draft, partyId: gone }))).toMatchObject({
+        formError: expect.stringMatching(/nominee's age can't be checked/) as string,
+      });
+    });
+
+    it('leaves what is recorded about the others to the platform', async () => {
+      const other = { ...party, dateOfBirth: '1899-12-31' };
+      const values = { parties: [other, party] };
+      await expect(saveRelatedParties(null, form(values, { ...draft, own: '1' }))).rejects.toThrow(
+        'NEXT_REDIRECT',
+      );
+      expect(await saveRelatedParties(null, form(values, { ...draft, own: '0' }))).toMatchObject({
+        fieldErrors: { 'parties.0.dateOfBirth': 'Check the year.' },
       });
     });
   });

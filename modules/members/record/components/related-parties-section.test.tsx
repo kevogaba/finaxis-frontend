@@ -74,6 +74,22 @@ describe('RelatedPartiesSections', () => {
     expect(within(section('Trustee contact')).getByText('Otieno Sample')).toBeInTheDocument();
   });
 
+  it('gives an author a way in, on each card and each person', () => {
+    renderWithProviders(
+      <RelatedPartiesSections
+        parties={[party({}), adult]}
+        cardAction={(kind) => <button type="button">Add {kind}</button>}
+        rowActions={({ id }) => <button type="button">Edit {id}</button>}
+      />,
+    );
+    expect(
+      within(section('Beneficiaries')).getByRole('button', { name: 'Add BENEFICIARY' }),
+    ).toBeInTheDocument();
+    expect(
+      within(section('Nominees')).getByRole('button', { name: `Edit ${adult.id}` }),
+    ).toBeInTheDocument();
+  });
+
   it('says so for each kind that has nobody, and adds up no shares', () => {
     renderWithProviders(<RelatedPartiesSections parties={[]} />);
     for (const name of ['Next of kin', 'Nominees', 'Beneficiaries']) {

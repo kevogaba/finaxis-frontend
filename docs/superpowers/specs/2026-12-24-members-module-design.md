@@ -94,13 +94,13 @@ when its read exists. A draft's Overview starts with the section list ("What is 
 author's main button goes to the first unfinished section.
 
 - Until MG-1 lands the page knows only the platform's fixed rules (an individual needs a next of kin;
-  nominee shares come to exactly 100.00%). Sections then read "Added" or "Not started", next of kin and
+  nominee shares come to exactly 100.00%). Sections then read "Added" or "Not started",
   nominees may read "To finish", and there is no "x of y complete".
 - _Builder's rule for "Added" (my call):_ Personal details once a date of birth is recorded; Addresses,
-  Identity and Employment once they hold one entry; Next of kin and nominees once there is a next of kin
-  and the shares come to 100.00%. The main button goes to the first of Personal, Identity, and Next of
-  kin and nominees that is not "Added". Addresses and Employment never hold it up, since we do not know
-  that they are needed. When all three are added there is no main button until Submit exists (chunk 13).
+  Identity, Employment, Next of kin and Beneficiaries once they hold one entry; Nominees once their
+  shares come to 100.00%. The main button goes to the first of Personal, Identity and Next of kin that is
+  not "Added", then to nominees left "To finish". Addresses and Employment never hold it up, since we do
+  not know that they are needed. After that there is no main button until Submit exists (chunk 13).
 - Only the draft's author may edit. Until MG-2 lands, that is `masked === false` on `GET
 /members/{id}/identifiers`, which is true for exactly the author of a draft, with `member.capture` at
   the home branch. Edit actions are left out for everyone else.
@@ -117,7 +117,7 @@ changed and offers to reload, keeping nothing silently.
 - _Next of kin_, _Nominees_ and _Beneficiaries_ have a form each, one person per page, reached from their
   card on the tab (owner decision, 2026-12-24). A nominee has nine fields, so two steps. Guardian fields appear for a nominee under 18 on the business date, where the
   reader holds `business_date.view`, and otherwise on today's date in the organisation's time zone. The
-  two can differ, so a `member.guardian_required` refusal also reveals them on every nominee. Shares are
+  two can differ, so a `member.guardian_required` refusal also reveals them. Shares are
   decimal strings summed in hundredths, never floats. A total under 100.00% can be saved; one above
   cannot.
 

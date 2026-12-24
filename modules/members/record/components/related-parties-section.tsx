@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -63,9 +64,20 @@ const KINDS: readonly { kind: string; title: string }[] = [
   { kind: 'BENEFICIARY', title: 'Beneficiaries' },
 ];
 
+interface RelatedPartiesSectionsProps {
+  parties: readonly RelatedParty[];
+  /** What a draft's author can do with a whole kind, and with one person; nothing for anyone else. */
+  cardAction?: (kind: string) => ReactNode;
+  rowActions?: (party: RelatedParty) => ReactNode;
+}
+
 /** A member's next of kin, nominees and beneficiaries, each in its own card, then any kind the
  * platform adds: nobody recorded is ever left out. */
-export function RelatedPartiesSections({ parties }: { parties: readonly RelatedParty[] }) {
+export function RelatedPartiesSections({
+  parties,
+  cardAction,
+  rowActions,
+}: RelatedPartiesSectionsProps) {
   const others = [...new Set(parties.map((party) => party.kind))]
     .filter((kind) => !KINDS.some((known) => known.kind === kind))
     .map((kind) => ({ kind, title: humanizeEnum(kind) }));
@@ -76,6 +88,7 @@ export function RelatedPartiesSections({ parties }: { parties: readonly RelatedP
       <SectionCard
         key={kind}
         title={title}
+        actions={cardAction?.(kind)}
         description={
           kind === 'NOMINEE' && people.length > 0
             ? `Shares come to ${nomineeShareTotal(people)}%.`
@@ -90,12 +103,16 @@ export function RelatedPartiesSections({ parties }: { parties: readonly RelatedP
           </Box>
         ) : (
           <TableContainer tabIndex={0} role="region" aria-label={`${title} table`}>
-            <Table aria-label={title} sx={{ minWidth: 140 * columns.length }}>
+            <Table
+              aria-label={title}
+              sx={{ minWidth: (rowActions ? 116 : 140) * columns.length + (rowActions ? 250 : 0) }}
+            >
               <TableHead>
                 <TableRow>
                   {columns.map(({ label }) => (
                     <TableCell key={label}>{label}</TableCell>
                   ))}
+                  {rowActions && <TableCell align="right">Actions</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -106,6 +123,7 @@ export function RelatedPartiesSections({ parties }: { parties: readonly RelatedP
                         {value(party) ?? '—'}
                       </TableCell>
                     ))}
+                    {rowActions && <TableCell align="right">{rowActions(party)}</TableCell>}
                   </TableRow>
                 ))}
               </TableBody>

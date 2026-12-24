@@ -11,16 +11,24 @@ import { dateProblem, isoOf } from './application-schemas';
 const canonicalNumber = (value: string) =>
   value.normalize('NFKC').toUpperCase().replace(/[\s-]/g, '');
 
+export const NOT_A_NUMBER = 'Use 4 to 30 letters and digits.';
+
+/** A national ID, passport or tax number, where spaces and hyphens do not count. */
+export const isDocumentNumber = (value: string) => /^[A-Z0-9]{4,30}$/.test(canonicalNumber(value));
+
+/** A registration or birth certificate number, where `/`, `-` and `.` are part of it. */
+export const isRegistrationNumber = (value: string) =>
+  /^(?=.*[A-Z0-9])[A-Z0-9/.-]{4,30}$/.test(
+    value.normalize('NFKC').toUpperCase().replace(/\s/g, ''),
+  );
+
 const checked = (accepts: (value: string) => boolean, message: string) =>
   z
     .string()
     .trim()
     .refine((value) => value === '' || (value.length <= 254 && accepts(value)), message);
 
-const documentNumber = checked(
-  (value) => /^[A-Z0-9]{4,30}$/.test(canonicalNumber(value)),
-  'Use 4 to 30 letters and digits.',
-);
+const documentNumber = checked(isDocumentNumber, NOT_A_NUMBER);
 
 const expiry = z.string().superRefine((value, context) => {
   const message = value === '' ? null : dateProblem(value);

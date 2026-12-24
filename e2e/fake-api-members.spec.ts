@@ -519,4 +519,79 @@ test.describe('fake API members (platform #532, V76)', () => {
       '400 validation_failed',
     );
   });
+
+  test('replaces a draft’s related parties, and refuses what the register does', async ({
+    request,
+  }) => {
+    const { get, send } = await reader(request, 'members');
+    const own = `/${MEMBER_IDS.draft}/related-parties`;
+    const replace = (row_version: number, ...related_parties: Record<string, unknown>[]) =>
+      send('PUT', own, { row_version, related_parties });
+    const kin = {
+      relation_kind: 'NEXT_OF_KIN',
+      full_name: 'Otieno Sample',
+      relationship: 'Spouse',
+    };
+    const nominee = {
+      ...kin,
+      relation_kind: 'NOMINEE',
+      contact: '0700 000 102',
+      allocation_percent: '33.3',
+      date_of_birth: '02-05-1985',
+    };
+    // Under 100.00 is a draft's to have.
+    expect((await replace(0, kin, nominee)).status()).toBe(200);
+    expect(await (await get(own)).json()).toMatchObject({
+      row_version: 1,
+      masked: false,
+      related_parties: [
+        { ...kin, contact: null, allocation_percent: null },
+        { ...nominee, allocation_percent: '33.30' },
+      ],
+    });
+
+    const refusal = async (...parties: Record<string, unknown>[]) => {
+      const response = await replace(1, ...parties);
+      return `${response.status()} ${await codeOf(response)}`;
+    };
+    expect(await refusal({ ...kin, allocation_percent: '10' })).toBe(
+      '422 member.allocation_not_allowed',
+    );
+    expect(await refusal({ ...nominee, contact: undefined })).toBe('422 member.nominee_incomplete');
+    expect(await refusal({ ...nominee, allocation_percent: '33.333' })).toBe(
+      '422 member.allocation_invalid',
+    );
+    expect(await refusal({ ...nominee, allocation_percent: '0' })).toBe(
+      '422 member.allocation_invalid',
+    );
+    expect(await refusal({ ...kin, guardian_name: 'Neema Example' })).toBe(
+      '422 member.guardian_incomplete',
+    );
+    expect(await refusal({ ...kin, identification_type: 'PASSPORT' })).toBe(
+      '422 member.identification_incomplete',
+    );
+    expect(
+      await refusal({ ...kin, identification_type: 'PASSPORT', identification_number: '1/2/3' }),
+    ).toBe('422 member.identification_invalid');
+    expect(await refusal({ ...nominee, date_of_birth: '09-09-2015' })).toBe(
+      '422 member.guardian_required',
+    );
+    expect(
+      await refusal(
+        { ...nominee, allocation_percent: '60' },
+        { ...nominee, allocation_percent: '40.01' },
+      ),
+    ).toBe('422 member.allocation_exceeded');
+    expect(await refusal({ ...kin, full_name: ' ' })).toBe('400 validation_failed');
+    expect(await refusal(...Array.from({ length: 21 }, () => kin))).toBe('400 validation_failed');
+
+    // Somebody stated as recorded keeps their row; a change is a new person, read last.
+    const recorded = async () =>
+      ((await (await get(own)).json()) as { related_parties: { id: string }[] }).related_parties;
+    const [first, second] = await recorded();
+    expect((await replace(1, { ...kin, relationship: 'Husband' }, nominee)).status()).toBe(200);
+    const after = await recorded();
+    expect(after).toMatchObject([{ id: second?.id }, { relationship: 'Husband' }]);
+    expect(after[1]?.id).not.toBe(first?.id);
+  });
 });

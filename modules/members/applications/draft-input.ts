@@ -49,6 +49,14 @@ export function draftInput<S extends z.ZodType>(schema: S) {
     }));
 }
 
+/** The people of a draft without one of them. */
+export const removePartyInput = z.object({
+  idempotencyKey: z.uuid(),
+  memberId: uuidSchema,
+  rowVersion: z.coerce.number().int().min(0),
+  partyId: uuidSchema,
+});
+
 type Explained = readonly [string, string, Partial<Record<string, string>>?];
 
 /** The pack that lists the languages can't be read: English alone needs none. */

@@ -42,6 +42,14 @@ describe('DraftSections', () => {
     ).toBeInTheDocument();
   });
 
+  it('says which section an application can go without', () => {
+    const nominees = { id: 'nominees', label: 'Nominees', href: '/x', optional: true } as const;
+    renderWithProviders(
+      <DraftSections sections={[{ ...nominees, state: 'not-started' }]} editable />,
+    );
+    expect(screen.getByText('Not started, optional')).toBeInTheDocument();
+  });
+
   it('shows everyone else the progress alone', () => {
     renderWithProviders(<DraftSections sections={sections} editable={false} />);
     expect(screen.getByText('Not started')).toBeInTheDocument();

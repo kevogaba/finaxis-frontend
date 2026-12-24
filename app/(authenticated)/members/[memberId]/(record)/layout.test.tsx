@@ -30,6 +30,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@/modules/members/record/member-record-service', () => ({
   getMember: (...args: unknown[]) => getMember(...args) as unknown,
   getMemberIdentifiers: (...args: unknown[]) => getMemberIdentifiers(...args) as unknown,
+  getMemberRelatedParties: () => Promise.resolve({ masked: false, parties: [] }),
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
