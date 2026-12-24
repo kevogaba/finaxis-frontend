@@ -145,6 +145,19 @@ async function request<T>(
     return undefined as T;
   }
 
+  if (response.status === 202) {
+    // Accepted: the work comes later, and a route may answer with no body at all (failed jobs).
+    const accepted = await response.text().catch(() => {
+      throw toBackendApiError(UPSTREAM_FAILURE_STATUS);
+    });
+    if (accepted === '') return undefined as T;
+    try {
+      return JSON.parse(accepted) as T;
+    } catch {
+      throw toBackendApiError(UPSTREAM_FAILURE_STATUS);
+    }
+  }
+
   try {
     return (await response.json()) as T;
   } catch {

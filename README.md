@@ -716,6 +716,13 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   lands on the list filtered to the new holiday. Known limit: the end-to-end fake pins its "today" to a
   fixed day (`e2e/fake-api/routes/market-holidays.mts`), so its refusals agree with the platform only for
   the dates its fixtures use.
+- Failed jobs (`/platform-admin/failed-jobs`, `modules/platform-administration/failed-jobs/`) lists the
+  background jobs whose retries have ended, across all institutions, the latest failure first, in UTC
+  (`GET /api/v1/platform/failed-jobs`, platform ADR 0063 decision 13). `background_job.view` reads;
+  `background_job.rerun` (with its view) runs one job again, or up to 1,000 of its kind, each with a
+  reason. A job is safe to run again: it first checks what is already done. The platform has no filter
+  and shows none of a job's data, only its kind and a failure code. A kind the page doesn't know is
+  spelled out from its name.
 - Regulatory packs (`/platform-admin/regulatory-packs`, `modules/platform-administration/regulatory/`)
   lists the platform's packs by code, filtered by market and status; a pack's record lists its
   versions, newest first, filtered by status; a version's record shows its facts and who proposed,

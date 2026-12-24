@@ -207,6 +207,17 @@ describe('backendApi', () => {
     await expect(call()).resolves.toBeUndefined();
   });
 
+  it('resolves an accepted request with no body to undefined, and still reads one that has it', async () => {
+    const post = () => backendApi.post('/jobs', {}, new Headers(), undefined, 'key');
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 202 }));
+    await expect(post()).resolves.toBeUndefined();
+    fetchMock.mockResolvedValueOnce(Response.json({ id: 1 }, { status: 202 }));
+    await expect(post()).resolves.toEqual({ id: 1 });
+    // An empty 200 is not what any route promises.
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 200 }));
+    await expect(post()).rejects.toMatchObject({ status: 502 });
+  });
+
   it('reads a problem code lower-cased, so a platform on the old upper-case codes maps the same', async () => {
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ code: 'IDEMPOTENCY_KEY_REUSED', request_id: 'req-9' }), {

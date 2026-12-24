@@ -991,6 +991,49 @@ function marketHolidaysScenario(holidayCodes: readonly string[]): RunState {
   };
 }
 
+/** Two failed jobs of known ids, among the thirteen `failedJobsScenario` seeds. */
+export const FAILED_JOB_IDS = {
+  provisioning: '1c000000-0000-4000-8000-000000000001',
+  welcome: '1c000000-0000-4000-8000-000000000002',
+} as const;
+
+/**
+ * ADR 0063 decision 13: thirteen failed jobs, one an hour back from 23 December 2026: the provisioning
+ * job first, then a welcome email, a data re-key, and ten more provisioning jobs.
+ */
+function failedJobsScenario(codes: readonly string[]): RunState {
+  const state = platformOperator();
+  type Kind = [kind: string, failure: string, failures: number];
+  const provisioning: Kind = [
+    'KeycloakUserProvisioning',
+    'IDENTITY_PROVIDER_FAILED:UNAVAILABLE',
+    21,
+  ];
+  const kinds: Kind[] = [
+    provisioning,
+    ['SendWelcomeEmail', 'MailSendException', 21],
+    ['TenantDataRekey', 'IllegalStateException', 1],
+  ];
+  return {
+    ...state,
+    roles: state.roles.map((candidate) =>
+      candidate.id === IDS.platformAdminRole
+        ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
+        : candidate,
+    ),
+    failedJobs: Array.from({ length: 13 }, (_, index) => {
+      const [kind, failure, failures] = kinds[index] ?? provisioning;
+      return {
+        id: `1c000000-0000-4000-8000-${(index + 1).toString().padStart(12, '0')}`,
+        kind,
+        failure,
+        failures,
+        failedAt: new Date(Date.UTC(2026, 11, 23, 22 - index, 28)).toISOString(),
+      };
+    }),
+  };
+}
+
 /**
  * #505: the platform operator on the platform tenants fixtures (Pwani Fishermen, an ACTIVE institution
  * whose key the run seeds, and Umoja, a draft with none), with the given data-key codes added to the
@@ -4586,6 +4629,9 @@ const BUILDERS = {
   }),
   'business-calendar-branch-scoped': businessCalendarBranchScopedScenario,
   'business-calendar-actions': businessCalendarActionsScenario,
+  // ADR 0063 decision 13: failed background jobs, with and without `background_job.rerun`.
+  'failed-jobs': () => failedJobsScenario(['background_job.view', 'background_job.rerun']),
+  'failed-jobs-read-only': () => failedJobsScenario(['background_job.view']),
   // #507, ADR 0060 Q7: the platform's holidays, with and without `market_holiday.manage`.
   'market-holidays': () =>
     marketHolidaysScenario(['business_calendar.view', 'market_holiday.manage']),
