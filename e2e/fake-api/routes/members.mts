@@ -1,11 +1,29 @@
-import { branchVisibility, canSee, requireContext, requireTenantContext } from '../access.mts';
+import { randomUUID } from 'node:crypto';
+import {
+  branchVisibility,
+  canSee,
+  mutationVisibility,
+  requireAuthority,
+  requireBranchPermission,
+  requireContext,
+  requireTenantContext,
+} from '../access.mts';
 import type { AccessContext, BranchVisibility } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
 import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeMember, FakeMemberIdentifier, FakeMemberPerson, RunState } from '../state.mts';
+import type {
+  FakeMember,
+  FakeMemberAddress,
+  FakeMemberIdentifier,
+  FakeMemberPerson,
+  RunState,
+} from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
+import { businessDateOf } from './fiscal-calendar.mts';
+import { supportedLanguages } from './regulatory-profile.mts';
 
 /**
  * The society's members (platform #532, V76, `MemberController`). Mirrors the platform's answers and
@@ -333,10 +351,293 @@ function relatedParties(context: RouteContext): void {
   });
 }
 
+const CAPTURE = 'member.capture';
+const PERSON_KEYS = [
+  'first_name',
+  'middle_name',
+  'last_name',
+  'date_of_birth',
+  'place_of_birth',
+  'occupation',
+  'gender',
+  'marital_status',
+  'nationality',
+] as const;
+const ADDRESS_KEYS = [
+  'address_type',
+  'line1',
+  'line2',
+  'locality',
+  'region',
+  'postal_code',
+  'country_code',
+] as const;
+const GENDERS = ['FEMALE', 'MALE', 'OTHER', 'UNDISCLOSED'];
+const MARITAL = ['SINGLE', 'MARRIED', 'DIVORCED', 'WIDOWED', 'SEPARATED', 'UNDISCLOSED'];
+
+/** An optional value of a closed set or a pattern (`null` and absent are the same). */
+function matching(value: unknown, accepts: (text: string) => boolean): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'string' || !accepts(value)) throw invalidBody();
+  return value;
+}
+const oneOf = (value: unknown, known: readonly string[]) =>
+  matching(value, (text) => known.includes(text));
+
+function required(value: unknown, max: number): string {
+  const text = boundedText(value, max);
+  if (text === null) throw invalidBody();
+  return text;
+}
+
+/** A wire `dd-MM-yyyy` date that exists. */
+function wireDate(value: unknown): string | undefined {
+  return matching(value, (text) => {
+    const [day, month, year] = text.split('-');
+    const iso = `${year ?? ''}-${month ?? ''}-${day ?? ''}`;
+    const parsed = new Date(`${iso}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso;
+  });
+}
+
+const isoOfWire = (wire: string) => wire.split('-').reverse().join('-');
+
+interface DraftBody {
+  homeBranchId: string;
+  preferredLanguage: string | undefined;
+  person: FakeMemberPerson;
+  addresses: FakeMemberAddress[];
+}
+
+/** The request's own validation (`MemberApiDtos`): every failure is one 400 that names nothing. */
+function draftBody(body: Record<string, unknown>): DraftBody {
+  const homeBranchId = body.home_branch_id;
+  if (typeof homeBranchId !== 'string' || !UUID_PATTERN.test(homeBranchId)) throw invalidBody();
+  const person = objectBody(body.person, PERSON_KEYS);
+  const dateOfBirth = wireDate(person.date_of_birth);
+  if (dateOfBirth && isoOfWire(dateOfBirth) > new Date().toISOString().slice(0, 10)) {
+    throw invalidBody();
+  }
+  const listed = body.addresses ?? [];
+  if (!Array.isArray(listed) || listed.length > 2) throw invalidBody();
+  const alpha2 = (text: string) => /^[A-Z]{2}$/.test(text);
+  return {
+    homeBranchId,
+    preferredLanguage: matching(body.preferred_language, (text) => /^[a-z]{2}$/.test(text)),
+    person: {
+      firstName: required(person.first_name, 100),
+      middleName: boundedText(person.middle_name, 100) ?? undefined,
+      lastName: required(person.last_name, 100),
+      dateOfBirth,
+      placeOfBirth: boundedText(person.place_of_birth, 100) ?? undefined,
+      occupation: boundedText(person.occupation, 100) ?? undefined,
+      gender: oneOf(person.gender, GENDERS),
+      maritalStatus: oneOf(person.marital_status, MARITAL),
+      nationality: matching(person.nationality, alpha2),
+    },
+    addresses: listed.map((item: unknown) => {
+      const address = objectBody(item, ADDRESS_KEYS);
+      const type = address.address_type;
+      const countryCode = matching(address.country_code, alpha2);
+      if ((type !== 'PHYSICAL' && type !== 'POSTAL') || countryCode === undefined) {
+        throw invalidBody();
+      }
+      return {
+        type,
+        line1: required(address.line1, 200),
+        line2: boundedText(address.line2, 200) ?? undefined,
+        locality: boundedText(address.locality, 100) ?? undefined,
+        region: boundedText(address.region, 100) ?? undefined,
+        postalCode: boundedText(address.postal_code, 20) ?? undefined,
+        countryCode,
+      };
+    }),
+  };
+}
+
+function requireActiveBranch(context: RouteContext, access: AccessContext, branchId: string): void {
+  const active = context.state.branches.some(
+    (branch) =>
+      branch.id === branchId &&
+      branch.organisationId === access.organisation.id &&
+      branch.status === 'ACTIVE',
+  );
+  if (!active) {
+    throw problem(422, 'member.home_branch_not_active', 'The home branch must be active.');
+  }
+}
+
+/** `MemberDraftRules.detailsOf`: what the register accepts beyond the request's shape. */
+function detailsOf(
+  state: RunState,
+  { organisation }: AccessContext,
+  draft: DraftBody,
+): Partial<FakeMember> & { displayName: string } {
+  if (new Set(draft.addresses.map(({ type }) => type)).size !== draft.addresses.length) {
+    throw problem(422, 'member.duplicate_address_type', 'At most one address of each type.');
+  }
+  const { firstName, middleName, lastName } = draft.person;
+  const displayName = [firstName, middleName, lastName].filter(Boolean).join(' ');
+  if (Array.from(displayName).length > 200) {
+    throw problem(422, 'member.display_name_too_long', 'The names together are too long.');
+  }
+  const language = draft.preferredLanguage ?? 'en';
+  if (language !== 'en') {
+    if (businessDateOf(state, organisation.id) === null) {
+      throw problem(409, 'member.business_date_missing', 'No business date.');
+    }
+    if (!organisation.regulatoryPackCode) {
+      throw problem(409, 'regulatory.binding_missing', 'No regulatory pack binding in force.');
+    }
+    if (!supportedLanguages(state).includes(language)) {
+      throw problem(422, 'member.language_not_supported', 'The language is not supported.');
+    }
+  }
+  return {
+    homeBranchId: draft.homeBranchId,
+    displayName,
+    preferredLanguage: language,
+    person: draft.person,
+    addresses: draft.addresses,
+  };
+}
+
+const mutationAnswer = (member: FakeMember) => ({
+  id: member.id,
+  status: member.status,
+  row_version: member.rowVersion,
+});
+
+function recordMemberEvent(
+  context: RouteContext,
+  access: AccessContext,
+  member: FakeMember,
+  action: string,
+): void {
+  recordAuditEvent(context.state, access, {
+    entityType: 'MEMBER',
+    entityId: member.id,
+    action,
+    reason: null,
+  });
+}
+
+/** `POST /members`: a DRAFT, by the person who becomes its author. */
+async function capture(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, [
+    'member_type',
+    'home_branch_id',
+    'preferred_language',
+    'person',
+    'addresses',
+  ]);
+  const type = oneOf(body.member_type, ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE']);
+  if (type === undefined) throw invalidBody();
+  const draft = draftBody(body);
+  requireTenantContext(access);
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      requireBranchPermission(access, CAPTURE, draft.homeBranchId);
+      if (type !== 'INDIVIDUAL') {
+        throw problem(422, 'member.member_type_not_supported', 'Only an INDIVIDUAL member.');
+      }
+      requireActiveBranch(context, access, draft.homeBranchId);
+      const now = new Date().toISOString();
+      const member: FakeMember = {
+        id: randomUUID(),
+        organisationId: access.organisation.id,
+        memberNumber: null,
+        memberType: 'INDIVIDUAL',
+        status: 'DRAFT',
+        homeBranchId: draft.homeBranchId,
+        createdBy: access.membership.userId,
+        rowVersion: 0,
+        createdAt: now,
+        updatedAt: now,
+        ...detailsOf(context.state, access, draft),
+      };
+      (context.state.members ??= []).push(member);
+      recordMemberEvent(context, access, member, 'member.capture');
+      return mutationAnswer(member);
+    },
+    201,
+  );
+}
+
+/** `MemberDraftLock.lock`: the draft a write is about to change, for its author, as they read it. */
+function lockDraft(context: RouteContext, access: AccessContext, rowVersion: number): FakeMember {
+  const visibility = mutationVisibility(access, CAPTURE);
+  const member = (context.state.members ?? []).find(
+    (candidate) =>
+      candidate.id === context.params.member_id &&
+      candidate.organisationId === access.organisation.id &&
+      canSee(visibility, candidate.homeBranchId),
+  );
+  if (!member) {
+    throw visibility === 'all'
+      ? problem(404, 'resource_not_found', 'The requested resource was not found.')
+      : problem(403, 'forbidden', 'You are not permitted to perform this action.');
+  }
+  if (member.createdBy !== access.membership.userId) {
+    throw problem(403, 'member.not_author', 'Only the person who captured it may amend it.');
+  }
+  if (member.status !== 'DRAFT') {
+    throw problem(409, 'member.not_draft', 'Only a draft member can be amended.');
+  }
+  if (member.rowVersion !== rowVersion) {
+    throw problem(409, 'member.stale', 'The member changed since it was read.');
+  }
+  return member;
+}
+
+function versionOf(body: Record<string, unknown>): number {
+  const version = body.row_version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) throw invalidBody();
+  return version;
+}
+
+/** `PUT /members/{id}`: replaces the draft; an optional value that is left out is cleared. */
+async function amend(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, [
+    'row_version',
+    'home_branch_id',
+    'preferred_language',
+    'person',
+    'addresses',
+  ]);
+  const rowVersion = versionOf(body);
+  const draft = draftBody(body);
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = lockDraft(context, access, rowVersion);
+    if (draft.homeBranchId !== member.homeBranchId) {
+      requireBranchPermission(access, CAPTURE, draft.homeBranchId);
+      requireActiveBranch(context, access, draft.homeBranchId);
+    }
+    Object.assign(member, detailsOf(context.state, access, draft), {
+      rowVersion: member.rowVersion + 1,
+      updatedAt: new Date().toISOString(),
+    });
+    recordMemberEvent(context, access, member, 'member.amend');
+    return mutationAnswer(member);
+  });
+}
+
 export const memberRoutes: Route[] = [
+  route('POST', PATH, capture),
   route('GET', PATH, list),
   route('POST', `${PATH}/search`, search),
   route('GET', `${PATH}/:member_id`, detail),
+  route('PUT', `${PATH}/:member_id`, amend),
   route('GET', `${PATH}/:member_id/identifiers`, identifiers),
   route('GET', `${PATH}/:member_id/related-parties`, relatedParties),
 ];

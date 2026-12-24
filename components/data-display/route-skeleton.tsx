@@ -27,7 +27,8 @@ export function shapeFor(
 ): SkeletonShape {
   if (pathname === base || tabs.includes(pathname)) return root;
   const last = pathname.slice(pathname.lastIndexOf('/') + 1);
-  return FORM_SEGMENTS.includes(last) ? 'form' : 'record';
+  // `/edit/<section>`: a record whose sections each have a form of their own.
+  return FORM_SEGMENTS.includes(last) || pathname.includes('/edit/') ? 'form' : 'record';
 }
 
 /**

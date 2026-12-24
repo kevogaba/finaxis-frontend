@@ -1,0 +1,126 @@
+import { z } from 'zod';
+import type { ActionResult } from '@/lib/api/action-result';
+import { explain } from '@/lib/api/explain-action-result';
+import { uuidSchema } from '@/lib/api/wire';
+
+const RELOAD = 'Reload the page and try again.';
+
+/** The form's values, sent as one JSON field, checked by the schema the form itself uses. An issue
+ * keeps the form's own path (`postal.line1`), so it returns to its field. */
+function formValues<S extends z.ZodType>(schema: S) {
+  return (input: { values: string }, context: z.RefinementCtx): z.output<S> => {
+    let sent: unknown;
+    try {
+      sent = JSON.parse(input.values);
+    } catch {
+      context.addIssue({ code: 'custom', path: ['values'], message: RELOAD });
+      return z.NEVER;
+    }
+    const parsed = schema.safeParse(sent);
+    if (parsed.success) return parsed.data;
+    for (const issue of parsed.error.issues) {
+      context.addIssue({ code: 'custom', path: issue.path, message: issue.message });
+    }
+    return z.NEVER;
+  };
+}
+
+export function startInput<S extends z.ZodType>(schema: S) {
+  return z.object({ idempotencyKey: z.uuid(), values: z.string() }).transform((input, context) => ({
+    idempotencyKey: input.idempotencyKey,
+    values: formValues(schema)(input, context),
+  }));
+}
+
+/** One section of a draft: `rowVersion` is the one its page was opened on. */
+export function draftInput<S extends z.ZodType>(schema: S) {
+  return z
+    .object({
+      idempotencyKey: z.uuid(),
+      memberId: uuidSchema,
+      rowVersion: z.coerce.number().int().min(0),
+      values: z.string(),
+    })
+    .transform((input, context) => ({
+      idempotencyKey: input.idempotencyKey,
+      memberId: input.memberId,
+      rowVersion: input.rowVersion,
+      values: formValues(schema)(input, context),
+    }));
+}
+
+type Explained = readonly [string, string, Partial<Record<string, string>>?];
+
+/** The pack that lists the languages can't be read: English alone needs none. */
+const PACK_UNREADABLE = [
+  'regulatory.binding_missing',
+  'regulatory.pack_version_missing',
+  'regulatory.parameter_missing',
+  'regulatory.pack_version_content_mismatch',
+];
+
+const EXPLAINED: readonly Explained[] = [
+  ['member.stale', 'This application changed after you opened this page. Nothing was saved.'],
+  ['member.not_author', 'Only the person who started this application can change it.'],
+  ['member.not_draft', "This application is no longer a draft, so it can't be changed here."],
+  [
+    'member.home_branch_not_active',
+    'The application needs an active home branch.',
+    { homeBranchId: "This branch isn't active. Choose another." },
+  ],
+  [
+    'member.language_not_supported',
+    "The preferred language wasn't accepted.",
+    { preferredLanguage: "The institution doesn't use this language. Choose another." },
+  ],
+  [
+    'member.business_date_missing',
+    'The institution has no business date yet, so only English can be saved. Choose English, or ask your administrator to open the business date.',
+  ],
+  ...PACK_UNREADABLE.map((code): Explained => [
+    code,
+    "The institution's list of languages can't be read, so only English can be saved.",
+    { preferredLanguage: 'Choose English, or ask your administrator.' },
+  ]),
+  ['idempotency_key_reused', 'Your first try was saved, without what you changed since.'],
+  [
+    'data_keys.unavailable',
+    "Protected details can't be saved right now. Try again in a moment, and tell your administrator if it keeps happening.",
+  ],
+];
+
+const explainAll = (result: ActionResult, explained: readonly Explained[]): ActionResult =>
+  explained.reduce(
+    (current, [code, message, fields]) => explain(current, code, message, fields),
+    result,
+  );
+
+/** The register's refusals of a draft in plain words, never the platform's own text. */
+export const explainDraft = (result: ActionResult): ActionResult => explainAll(result, EXPLAINED);
+
+/** The same for the page that starts one, which has no application to open again. */
+export const explainStart = (result: ActionResult): ActionResult =>
+  explain(
+    explainDraft(result),
+    'idempotency_key_reused',
+    'Your first try was saved, without what you changed since. Look for it under Applications before you start another.',
+  );
+
+const ELSEWHERE = 'Change it under Name and membership, then save this again.';
+const LANGUAGE_ELSEWHERE = `The application's preferred language can't be used now. ${ELSEWHERE}`;
+const ELSEWHERE_EXPLAINED: readonly Explained[] = [
+  [
+    'member.home_branch_not_active',
+    `The application's home branch isn't active any more. ${ELSEWHERE}`,
+  ],
+  ...['member.language_not_supported', 'member.business_date_missing', ...PACK_UNREADABLE].map(
+    (code): Explained => [code, LANGUAGE_ELSEWHERE],
+  ),
+];
+
+/** The same for the personal details and the addresses, saved together with a branch and a language
+ * their pages have no field for. */
+export function explainWithoutMembership(result: ActionResult): ActionResult {
+  const elsewhere = explainAll(result, ELSEWHERE_EXPLAINED);
+  return elsewhere === result ? explainDraft(result) : elsewhere;
+}

@@ -201,8 +201,10 @@ app/
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
-│   │                            # addresses/, identity/, related-parties/). layout.tsx redirects a
-│   │                            # platform context and shows a forbidden state without member.view
+│   │                            # addresses/, identity/, related-parties/), its applications/ (the drafts, and
+│   │                            # new/) and a draft's sections, one form page each
+│   │                            # ([memberId]/edit/). layout.tsx redirects a platform context and
+│   │                            # shows a forbidden state without member.view
 │   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
 │   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
 │   │                            # and the fiscal calendar (fiscal/: years, year record with the year-end
@@ -316,8 +318,10 @@ modules/
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
 │                                # table), find/ (the search's criterion, read-only Server Action
-│                                # and form) and record/ (contract, rules, service and the
-│                                # record's tables); wire contract in
+│                                # and form), record/ (contract, rules, service and the record's
+│                                # tables) and applications/ (who may change a draft, the forms'
+│                                # schemas and Server Actions, and their shared parts); wire
+│                                # contract in
 │                                # docs/superpowers/specs/2026-12-24-members-api-contract.md
 ├── accounting/                # Accounting module: access check, capabilities summary,
 │                                # navigation, the chart of accounts (chart/), the fiscal calendar

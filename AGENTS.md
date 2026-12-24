@@ -77,6 +77,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `fieldErrors` back with `applyFieldErrors` (`lib/apply-field-errors.ts`). Dialogs with one or
   two fields keep `useActionState` + native constraints. Name specific guard failures (a 409/403
   with a known cause) in the action, never with a raw backend message.
+- A form, or one step of a form, has at most 8 fields (owner decision, 2026-12-24). More than that is
+  organised in steps with `WizardForm`, never one long form, and what a step saved is then edited on
+  a small form of its own. Different things get different forms, each on its own page (next of kin,
+  nominees and beneficiaries), never one form of repeated blocks. Forms older than this rule follow it
+  when they are next changed.
 - Multi-step forms use `components/data-display/wizard-form.tsx`'s `WizardForm` (the themed MUI
   `Stepper` and a sticky action bar) with one React Hook Form across the steps: Continue
   `trigger`s the step's own fields, the last step submits them all with one idempotency key, and
@@ -291,6 +296,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   alone: it is server-paginated, but its criterion and page are component state, because a name or an identity number
   may never be in a URL (platform ADR 0062 P11). No field in it has a `name`, so a submit before hydration puts
   nothing in the address either (plan `docs/superpowers/plans/2026-12-24-members-04-find.md`).
+  An application's Home branch picker (`modules/members/applications/application-choices.ts`: the branch index, at most
+  500 branches by name and saying so when there are more, with the profile's branches, kept to the ACTIVE ones where
+  the holder has `member.capture`) is a twenty-eighth, named exception: a picker's option set, no licence for an
+  unbounded list. The applications list is paginated (plan `docs/superpowers/plans/2026-12-24-members-05-start.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

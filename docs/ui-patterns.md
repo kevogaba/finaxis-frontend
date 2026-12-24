@@ -72,9 +72,13 @@ A form reads like the user, branch, role and by-law forms (owner decision, 2026-
   screen size. Don't put fields side by side to save height.
 - The label is above the field and its help below. A required field has the asterisk; an optional one
   says "Optional." in its help.
-- One choice out of several is a select. Sections sit under a heading in the same column, and
-  repeated items (nominees, signatories) are bordered blocks in it, with Remove inside and Add below.
+- One choice out of several is a select. Sections sit under a heading in the same column.
 - Cancel (outlined), then the one filled button, end the form at the column's right edge.
+- At most 8 fields in a form, or in one step of it. More are organised in steps with `WizardForm`,
+  whose steps keep the same 640 px column, and each step is then edited on a small form of its own (a
+  member's addresses: both in two steps the first time, then one at a time).
+- Different things get different forms, each on its own page, never one form of repeated blocks: next of
+  kin, nominees and beneficiaries are added and edited one person at a time, from their own card.
 
 A table-like editor, whose rows pair an account with an amount (journal lines, exchange rates, mapping
 sets), is the exception.

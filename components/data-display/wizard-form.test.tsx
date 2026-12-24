@@ -175,4 +175,13 @@ describe('WizardForm', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('takes a double-click on Continue as one, so that it never submits the next step too', async () => {
+    const onSubmit = vi.fn((event: SyntheticEvent) => {
+      event.preventDefault();
+    });
+    renderWithProviders(wizard(0, { onSubmit }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Continue' }));
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
 });

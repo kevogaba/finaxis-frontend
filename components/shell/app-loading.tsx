@@ -46,7 +46,7 @@ export function AppLoading() {
       ? 'record'
       : workspace === 'members'
         ? // It opens on its register, whose records sit right beneath it.
-          shapeFor(pathname, '/members', 'list')
+          shapeFor(pathname, '/members', 'list', ['/members/applications'])
         : section === undefined
           ? 'overview'
           : shapeFor(pathname, `/${workspace}/${section}`, 'list');

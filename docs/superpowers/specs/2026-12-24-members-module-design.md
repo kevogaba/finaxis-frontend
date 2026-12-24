@@ -56,7 +56,8 @@ scope may enter; anyone else sees the inline forbidden state.
 A person has **one address for life**, `/members/[memberId]`, whatever their status, so a link kept from
 the application still works after admission. "Back" goes to Applications or the Register by status. The
 start form is `/members/applications/new`. Edit pages are `/members/[memberId]/edit/<section>`:
-`personal`, `addresses`, `identity`, `related-parties`, then `employment` and `signatories`.
+`name`, `personal`, `addresses` (and `addresses/physical`, `addresses/postal`), `identity`, one page per
+person for next of kin, nominees and beneficiaries, then `employment` and `signatories`.
 
 ## Screens
 
@@ -108,11 +109,13 @@ author's main button goes to the first unfinished section.
 section shares the member's `row_version`: a stale save (409 `member.stale`) says the application
 changed and offers to reload, keeping nothing silently.
 
-- _Personal_ and _Addresses_ are two pages over one route (`PUT /members/{id}`): each sends the loaded
-  values of the other unchanged. Personal also holds home branch and preferred language.
+- _Name and membership_ (names, home branch, preferred language), _Personal details_ and _Addresses_ are
+  pages over one route (`PUT /members/{id}`): each sends the loaded values of the others unchanged.
+- _Addresses_ are filled in the first time in two steps, physical then postal, and afterwards edited one
+  at a time from their own tab.
 - _Identity and contacts_ replaces the whole set. It is masked for a non-author, who never reaches it.
-- _Next of kin and nominees_ also holds beneficiaries. Everyone is a repeated block in the one column,
-  with Add and Remove. Guardian fields appear for a nominee under 18 on the business date, where the
+- _Next of kin_, _Nominees_ and _Beneficiaries_ have a form each, one person per page, reached from their
+  card on the tab (owner decision, 2026-12-24). A nominee has nine fields, so two steps. Guardian fields appear for a nominee under 18 on the business date, where the
   reader holds `business_date.view`, and otherwise on today's date in the organisation's time zone. The
   two can differ, so a `member.guardian_required` refusal also reveals them on every nominee. Shares are
   decimal strings summed in hundredths, never floats. A total under 100.00% can be saved; one above
@@ -135,7 +138,8 @@ Every form is the user, branch and by-law forms' shape, and `docs/ui-patterns.md
 one card, one left-aligned column 640 px wide, one field per row, label above and help below, an
 asterisk on what is required and "Optional." under what is not, a select for one choice of several,
 sections under a heading in the same column, and Cancel then the one filled button at the column's right
-edge. An edit page has the trail above its title and no tabs or actions.
+edge. An edit page has the trail above its title and no tabs or actions. A form or a step has at most
+eight fields: more are steps, and each step is then edited on its own (owner decision, 2026-12-24).
 
 ## Personal data
 

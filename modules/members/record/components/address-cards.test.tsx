@@ -24,6 +24,25 @@ describe('AddressCards', () => {
     expect(card('Postal address').getByText('None recorded.')).toBeInTheDocument();
   });
 
+  it('gives its author a way into each address, and nobody else', () => {
+    const addresses = [address('PHYSICAL', '12 Example Road'), address('WORK_SITE', 'Plot 4')];
+    const { unmount } = renderWithProviders(
+      <AddressCards addresses={addresses} editHref="/members/m/edit/addresses" />,
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Edit physical address' })).toHaveAttribute(
+      'href',
+      '/members/m/edit/addresses/physical',
+    );
+    expect(screen.getByRole('link', { name: 'Add postal address' })).toHaveAttribute(
+      'href',
+      '/members/m/edit/addresses/postal',
+    );
+    unmount();
+    renderWithProviders(<AddressCards addresses={addresses} />);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('leaves out no address of a type this page does not know', () => {
     renderWithProviders(<AddressCards addresses={[address('WORK_SITE', 'Plot 4')]} />);
     expect(card('Work site address').getByText('Plot 4')).toBeInTheDocument();

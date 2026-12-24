@@ -16,10 +16,11 @@ export const getMember = cache(async (memberId: string) => {
   return await apiGet(path(memberId), memberRecordSchema);
 });
 
-/** The member's current identifiers, at most one of each type. */
-export async function getMemberIdentifiers(memberId: string) {
+/** The member's current identifiers, at most one of each type. Cached for the request: a draft's
+ * header, its Overview and its Identity tab all read it. */
+export const getMemberIdentifiers = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/identifiers`, memberIdentifiersSchema);
-}
+});
 
 /** The member's current next of kin, nominees and beneficiaries, in the order they were added. */
 export async function getMemberRelatedParties(memberId: string) {

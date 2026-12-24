@@ -19,7 +19,7 @@ import { SectionCard } from '@/components/data-display/section-card';
 import type { PageMetadata } from '@/lib/api/wire';
 import { identifierTypeLabel } from '../../record/member-record-rules';
 import { MemberDirectoryTable } from '../../register/components/member-directory-table';
-import { registerCountLabel, SCOPED_MEMBERS_NOTE } from '../../register/member-rules';
+import { countLabel, MEMBERS, SCOPED_MEMBERS_NOTE } from '../../register/member-rules';
 import { searchMembers, type SearchOutcome } from '../search-actions';
 import {
   IDENTIFIER_TYPES,
@@ -45,7 +45,7 @@ function valueHelp({ by, identifierType }: Pick<SearchFormValues, 'by' | 'identi
 
 /** Read out when a search ends, and when its page changes. */
 function foundLabel(page: PageMetadata): string {
-  const count = `${registerCountLabel(page.totalItems, false)} found`;
+  const count = `${countLabel(page.totalItems, MEMBERS, false)} found`;
   return page.totalPages > 1
     ? `${count}, page ${String(page.number + 1)} of ${String(page.totalPages)}`
     : count;
@@ -239,7 +239,7 @@ export function FindMember({ contextOrganisationId, scoped }: FindMemberProps) {
       {found && results && (
         <SectionCard
           title="Results"
-          description={registerCountLabel(results.page.totalItems, scoped)}
+          description={countLabel(results.page.totalItems, MEMBERS, scoped)}
         >
           {problem !== null && (
             <Alert severity="error" sx={{ mx: 4, my: 3 }}>
