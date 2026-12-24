@@ -689,6 +689,12 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   is a role or a person; a person's limit replaces its roles' limits, and no limit in force means
   the act proceeds. The proposer never decides its own limit, and the record says why a decision is
   blocked.
+- By-laws (`/admin/bylaws`, `modules/administration/bylaws/`) lists the versions of the institution's
+  by-laws (`GET /api/v1/tenant/bylaws`, platform #534, ADR 0062 D6): the entrance fee, the exit
+  notice, the dormancy period and who may join. A holder of `bylaw.propose` proposes a whole version,
+  starting from the approved one's values; a second person with `bylaw.approve` approves or rejects
+  it, and only the proposer withdraws it. The platform keeps one pending version, so the form gives
+  way to a link to it. An approval ends the version before it the day before the new one starts.
 - Regulatory pack bindings (the institution record's Regulatory pack tab,
   `app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/regulatory-pack`, and
   `modules/platform-administration/regulatory/`) list an institution's pack history, newest request

@@ -9,6 +9,7 @@ import type {
   FakeBusinessDateEvent,
   FakeAdoption,
   FakeAuthorityLimit,
+  FakeBylawVersion,
   FakeBalanceWatchThreshold,
   FakeReportingLine,
   FakeExchangeRate,
@@ -77,6 +78,10 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'business_calendar.view',
   'business_calendar.propose',
   'business_calendar.approve',
+  // V77 (#534): the seeded administrators hold the three; no non-admin bundle does.
+  'bylaw.view',
+  'bylaw.propose',
+  'bylaw.approve',
 ];
 
 export const PLATFORM_ADMIN_PERMISSIONS = [
@@ -673,6 +678,100 @@ function authorityLimitsScenario(): RunState {
       membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
     ],
     authorityLimits: authorityLimitsSeed(IDS.greenfield),
+  };
+}
+
+// #534: the by-laws (V77), in the 1b block.
+export const BYLAW_IDS = {
+  superseded: '1b000000-0000-4000-8000-000000000001',
+  approved: '1b000000-0000-4000-8000-000000000002',
+  rejected: '1b000000-0000-4000-8000-000000000003',
+  /** The pending version of the `bylaws-pending` and `bylaws-own-pending` scenarios. */
+  pending: '1b000000-0000-4000-8000-000000000004',
+} as const;
+
+function bylaw(
+  overrides: Partial<FakeBylawVersion> &
+    Pick<FakeBylawVersion, 'id' | 'versionNumber' | 'status' | 'effectiveFrom'>,
+): FakeBylawVersion {
+  const pending = overrides.status === 'PENDING';
+  return {
+    organisationId: IDS.greenfield,
+    effectiveTo: null,
+    parameters: {
+      entrance_fee: { amount: '500', currency: 'KES' },
+      exit_notice_days: 60,
+      dormancy_months: 12,
+      allowed_member_types: ['INDIVIDUAL', 'GROUP'],
+    },
+    proposedBy: IDS.checker,
+    proposedAt: '2026-07-02T09:00:00Z',
+    decidedBy: pending ? null : IDS.jane,
+    decidedAt: pending ? null : '2026-07-03T09:00:00Z',
+    decisionReason: null,
+    rowVersion: pending ? 0 : 1,
+    ...overrides,
+  };
+}
+
+/** Three decided versions: one superseded, the approved one that followed it, and one rejected. */
+function bylawsScenario(pendingProposer?: string): RunState {
+  const state = greenfieldTenant();
+  const versions = [
+    bylaw({
+      id: BYLAW_IDS.superseded,
+      versionNumber: 1,
+      status: 'SUPERSEDED',
+      effectiveFrom: '2025-01-01',
+      effectiveTo: '2025-12-31',
+      parameters: {
+        entrance_fee: { amount: '300', currency: 'KES' },
+        exit_notice_days: 30,
+        dormancy_months: 6,
+        allowed_member_types: ['INDIVIDUAL'],
+      },
+    }),
+    bylaw({
+      id: BYLAW_IDS.approved,
+      versionNumber: 2,
+      status: 'APPROVED',
+      effectiveFrom: '2026-01-01',
+    }),
+    bylaw({
+      id: BYLAW_IDS.rejected,
+      versionNumber: 3,
+      status: 'REJECTED',
+      effectiveFrom: '2026-10-01',
+      proposedBy: IDS.jane,
+      decidedBy: IDS.checker,
+      decisionReason: 'The notice is not the one the members voted for.',
+    }),
+  ];
+  if (pendingProposer !== undefined) {
+    versions.push(
+      bylaw({
+        id: BYLAW_IDS.pending,
+        versionNumber: 4,
+        status: 'PENDING',
+        effectiveFrom: '2027-01-01',
+        proposedBy: pendingProposer,
+        parameters: {
+          entrance_fee: { amount: '750', currency: 'KES' },
+          exit_notice_days: 90,
+          dormancy_months: 12,
+          allowed_member_types: ['INDIVIDUAL', 'JOINT', 'GROUP'],
+        },
+      }),
+    );
+  }
+  return {
+    ...state,
+    users: [...state.users, { ...checker }],
+    memberships: [
+      ...state.memberships,
+      membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
+    ],
+    bylaws: versions,
   };
 }
 
@@ -4691,6 +4790,14 @@ const BUILDERS = {
   // detail, and no read is made.
   'authority-limits-denied': () =>
     withoutPermission(authorityLimitsScenario(), 'authority_limit.view'),
+  // #534: the by-laws, without a pending version, then with the checker's (Jane decides it) and
+  // with Jane's own (she may withdraw it and never decides it).
+  bylaws: () => bylawsScenario(),
+  'bylaws-pending': () => bylawsScenario(IDS.checker),
+  'bylaws-own-pending': () => bylawsScenario(IDS.jane),
+  'bylaws-empty': greenfieldTenant,
+  'bylaws-denied': () =>
+    withoutPermission(bylawsScenario(), 'bylaw.view', 'bylaw.propose', 'bylaw.approve'),
   // #504: the seeded log (a masked value, an ADD, a JSON null) for Jane, the tenant administrator.
   'configuration-changes': () => {
     const state = greenfieldTenant();

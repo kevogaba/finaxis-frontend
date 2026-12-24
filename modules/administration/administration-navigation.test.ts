@@ -74,6 +74,14 @@ describe('administrationNavigationItems', () => {
     expect(labels(['authority_limit.view'], [])).toEqual(['Overview']);
   });
 
+  // GET /tenant/bylaws checks bylaw.view tenant-wide: by-laws carry no branch (ADR 0062 D6).
+  it('lists By-laws right after the Regulatory profile, for a tenant-wide holder only', () => {
+    const all = administrationNavigationItems.map((item) => item.label);
+    expect(all[all.indexOf('Regulatory profile') + 1]).toBe('By-laws');
+    expect(labels(['bylaw.view'])).toEqual(['Overview', 'By-laws']);
+    expect(labels(['bylaw.view'], [])).toEqual(['Overview']);
+  });
+
   it('shows the Approval queue to a holder of either decision, and only then', () => {
     expect(labels(['user.approve'])).toEqual(['Overview', 'Approval queue']);
     expect(labels(['branch.approve', 'branch.view'])).toEqual([

@@ -514,6 +514,80 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     title: 'Only the proposer can withdraw',
     message: 'Only the person who proposed this limit can withdraw it.',
   },
+  // By-laws (#534, ADR 0062 D6): each named refusal of a proposal, a decision or a withdrawal.
+  'member.bylaw_parameter_unknown': {
+    title: 'Check the details',
+    message: 'This form is out of date. Refresh the page and try again.',
+  },
+  'member.bylaw_parameter_duplicate': {
+    title: 'Check the details',
+    message: 'This form is out of date. Refresh the page and try again.',
+  },
+  'member.bylaw_parameter_required': {
+    title: 'Check the details',
+    message: 'By-laws are proposed whole. Fill in every value and try again.',
+  },
+  'member.bylaw_value_invalid': {
+    title: 'Check the details',
+    message:
+      'A value is outside what the by-laws allow. Check the fee, the notice, the dormancy and the member types.',
+  },
+  'member.bylaw_currency_not_functional': {
+    title: 'Check the details',
+    message:
+      "The entrance fee is set in this institution's currency. Refresh the page and try again.",
+  },
+  'member.bylaw_date_invalid': {
+    title: 'Check the details',
+    message: 'The start date must fall in a year from 1 to 9999.',
+  },
+  'member.bylaw_effective_from_past': {
+    title: 'Check the details',
+    message:
+      "The start date can't be before the business date. Propose the by-laws with a later date.",
+  },
+  'member.bylaw_effective_from_too_far': {
+    title: 'Check the details',
+    message:
+      "The start date can't be more than one year after the business date. Choose an earlier date.",
+  },
+  'member.bylaw_starts_before_predecessor': {
+    title: 'Check the details',
+    message: 'The start must be later than the start of the approved version. Choose a later date.',
+  },
+  'member.bylaw_reason_required': {
+    title: 'Give a reason',
+    message: 'Give a reason for this decision.',
+  },
+  'member.bylaw_reason_too_long': {
+    title: 'Reason too long',
+    message: 'Keep the reason under 500 characters.',
+  },
+  'member.bylaw_pending_exists': {
+    title: 'Already pending',
+    message: 'By-laws are already waiting for a decision. Decide or withdraw them first.',
+  },
+  'member.bylaw_version_conflict': {
+    title: 'Someone else just proposed',
+    message: 'Other by-laws were proposed at the same moment. Refresh to see them, then try again.',
+  },
+  'member.bylaw_not_pending': {
+    title: 'No longer pending',
+    message: 'These by-laws are no longer pending. Refresh to see their status.',
+  },
+  'member.bylaw_self_decision': {
+    title: CHECKER,
+    message: 'You proposed these by-laws, so someone else must decide them.',
+  },
+  'member.bylaw_not_proposer': {
+    title: 'Only the proposer can withdraw',
+    message: 'Only the person who proposed these by-laws can withdraw them.',
+  },
+  'member.business_date_missing': {
+    title: 'No business date',
+    message:
+      "This institution has no business date yet, so a start date can't be judged. Ask an administrator.",
+  },
   // The journal act over the actor's limit (ADR 0060 W5): approving a manual journal and reversing
   // a journal. The journal actions name it too, so the copy lives here once.
   'accounting.authority_limit_exceeded': {

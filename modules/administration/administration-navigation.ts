@@ -7,6 +7,7 @@ import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
+import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
@@ -14,7 +15,7 @@ import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navig
 
 /**
  * Tenant Administration navigation, in spec §8's order: Overview, Approval queue, Users & access,
- * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, Business date, Business
+ * Branches, Roles & permissions, Authority limits, Settings, Regulatory profile, By-laws, Business date, Business
  * calendar, Audit trail, Configuration changes. Each stack layer inserts its
  * page at its place when it ships, with `requiresAny` set to the page's read permission, and
  * `tenantWide` when the platform checks that read tenant-wide (BG-33): every page here except the
@@ -73,6 +74,14 @@ export const administrationNavigationItems: readonly WorkspaceNavigationItem[] =
     icon: GavelOutlined,
     // GET /tenant/regulatory-profile checks regulatory_policy.view tenant-wide (ADR 0060 W2).
     requiresAny: ['regulatory_policy.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/admin/bylaws',
+    label: 'By-laws',
+    icon: MenuBookOutlined,
+    // GET /tenant/bylaws checks bylaw.view tenant-wide: by-laws carry no branch (ADR 0062 D6).
+    requiresAny: ['bylaw.view'],
     tenantWide: true,
   },
   {

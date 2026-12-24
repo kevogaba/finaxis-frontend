@@ -1,0 +1,168 @@
+import { expect, test, type Page } from '@playwright/test';
+import { BYLAW_IDS } from './fake-api/scenarios.mts';
+import {
+  A11Y_CASES,
+  applyA11yCase,
+  enterAdmin,
+  expectA11yCaseApplied,
+  expectNoSeriousOrCriticalViolations,
+  mainText,
+  statusChip,
+} from './support/admin';
+import { authenticate } from './support/auth';
+
+const PATH = '/admin/bylaws';
+const main = (page: Page) => page.getByRole('main');
+const openDialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
+
+test.describe('by-laws', () => {
+  test('lists the versions with their values, reached from the menu', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws');
+    await enterAdmin(page, PATH, { heading: 'By-laws' });
+
+    const rows = main(page).getByRole('row');
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(1)).toContainText('Version 3');
+    await expect(rows.nth(2)).toContainText('KES 500.00');
+    await expect(rows.nth(2)).toContainText('60 days');
+    await expect(rows.nth(2)).toContainText('12 months');
+    await expect(rows.nth(2)).toContainText('Individual, Group');
+    await expect(rows.nth(3)).toContainText('31 Dec 2025');
+
+    await main(page).getByRole('link', { name: 'Version 2' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Version 2' })).toBeVisible();
+    await expect(statusChip(page, 'Approved')).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  });
+
+  test('says so when no by-laws are recorded, and offers the first version', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws-empty');
+    await enterAdmin(page, PATH, { heading: 'By-laws' });
+    await expect(mainText(page, /No by-laws are recorded yet/)).toBeVisible();
+
+    await main(page).getByRole('link', { name: 'New version' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'New by-laws' })).toBeVisible();
+    await expect(main(page).getByLabel(/Entrance fee/)).toHaveValue('');
+  });
+
+  test('proposes a version from the approved one, then lands on the pending record', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws');
+    await enterAdmin(page, `${PATH}/new`, { heading: 'New by-laws' });
+
+    await expect(main(page).getByLabel(/Entrance fee/)).toHaveValue('500');
+    await main(page)
+      .getByLabel(/In force from/)
+      .fill('2027-01-01');
+    await main(page)
+      .getByLabel(/Exit notice/)
+      .fill('90');
+    await main(page).getByRole('checkbox', { name: 'Joint' }).check();
+    await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
+
+    await expect(page).toHaveURL(/\/admin\/bylaws\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Version 4' })).toBeVisible();
+    await expect(statusChip(page, 'Pending approval')).toBeVisible();
+    await expect(mainText(page, '90 days')).toBeVisible();
+    await expect(mainText(page, 'Individual, Joint, Group')).toBeVisible();
+    await expect(
+      mainText(page, 'You proposed these by-laws, so someone else must decide them.'),
+    ).toBeVisible();
+  });
+
+  test('names a start the platform refuses, and keeps what was typed', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws');
+    await enterAdmin(page, `${PATH}/new`, { heading: 'New by-laws' });
+    await main(page)
+      .getByLabel(/In force from/)
+      .fill('2026-01-02');
+    await main(page)
+      .getByLabel(/Exit notice/)
+      .fill('90');
+    await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
+
+    await expect(mainText(page, /can't be before the business date/)).toBeVisible();
+    await expect(main(page).getByLabel(/Exit notice/)).toHaveValue('90');
+  });
+
+  test('points to the pending version instead of a form that would be refused', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws-pending');
+    await enterAdmin(page, `${PATH}/new`, { heading: 'New by-laws' });
+    await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toHaveCount(0);
+    await main(page).getByRole('link', { name: 'Version 4' }).click();
+    await expect(page).toHaveURL(new RegExp(`${PATH}/${BYLAW_IDS.pending}$`));
+  });
+
+  test('approves another person’s version, which ends the one before it', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws-pending');
+    await enterAdmin(page, `${PATH}/${BYLAW_IDS.pending}`, { heading: 'Version 4' });
+    await main(page).getByRole('button', { name: 'Approve', exact: true }).click();
+    await openDialog(page).getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(statusChip(page, 'Approved')).toBeVisible();
+
+    await page.goto(`${PATH}/${BYLAW_IDS.approved}`);
+    await expect(statusChip(page, 'Superseded')).toBeVisible();
+    await expect(mainText(page, '31 Dec 2026', { exact: true })).toBeVisible();
+  });
+
+  test('rejects with a reason, which the record keeps', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws-pending');
+    await enterAdmin(page, `${PATH}/${BYLAW_IDS.pending}`, { heading: 'Version 4' });
+    await main(page).getByRole('button', { name: 'Reject', exact: true }).click();
+    const dialog = openDialog(page);
+    await dialog.getByRole('textbox', { name: 'Reason for rejecting' }).fill('Not as adopted.');
+    await dialog.getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect(statusChip(page, 'Rejected')).toBeVisible();
+    await expect(mainText(page, 'Not as adopted.')).toBeVisible();
+  });
+
+  test('leaves the proposer the withdrawal only', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws-own-pending');
+    await enterAdmin(page, `${PATH}/${BYLAW_IDS.pending}`, { heading: 'Version 4' });
+    await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    await main(page).getByRole('button', { name: 'Withdraw', exact: true }).click();
+    await openDialog(page).getByRole('button', { name: 'Withdraw', exact: true }).click();
+    await expect(statusChip(page, 'Withdrawn')).toBeVisible();
+  });
+
+  test.describe('accessibility', () => {
+    for (const a11yCase of A11Y_CASES) {
+      test(`has no serious violation (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
+        context,
+        page,
+      }, testInfo) => {
+        await applyA11yCase(page, a11yCase);
+        await authenticate(context, testInfo, 'bylaws');
+        await enterAdmin(page, PATH, { heading: 'By-laws' });
+        await expectA11yCaseApplied(page, a11yCase);
+        await expectNoSeriousOrCriticalViolations(page);
+
+        await page.goto(`${PATH}/new`);
+        await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
+        await expect(mainText(page, 'Choose the start date.')).toBeVisible();
+        await expectNoSeriousOrCriticalViolations(page);
+
+        await page.goto(`${PATH}/${BYLAW_IDS.rejected}`);
+        await expect(statusChip(page, 'Rejected')).toBeVisible();
+        await expectNoSeriousOrCriticalViolations(page);
+      });
+    }
+  });
+});
