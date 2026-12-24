@@ -12,6 +12,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import DomainOutlined from '@mui/icons-material/DomainOutlined';
 import KeyboardArrowDownOutlined from '@mui/icons-material/KeyboardArrowDownOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
@@ -54,6 +55,8 @@ interface AppSwitcherProps {
   moduleName?: string;
   /** The user reads some accounting page: the Accounting tile is offered. */
   viewsAccounting?: boolean;
+  /** The user views some member: the Members tile is offered. */
+  viewsMembers?: boolean;
 }
 
 interface TileProps {
@@ -111,7 +114,7 @@ function Tile({ title, description, selected, icon: Icon, onClick }: TileProps) 
   );
 }
 
-/** Fiori-style two-workspace switcher (prototype `.app-switch`). Switching is a real context change. */
+/** Fiori-style workspace switcher (prototype `.app-switch`). Switching is a real context change. */
 export function AppSwitcher({
   currentModuleId,
   platformOrganisationId,
@@ -119,6 +122,7 @@ export function AppSwitcher({
   trigger,
   moduleName,
   viewsAccounting = false,
+  viewsMembers = false,
 }: AppSwitcherProps) {
   const router = useRouter();
   const { guard } = useUnsavedChangesGuard();
@@ -151,26 +155,18 @@ export function AppSwitcher({
     setAnchorEl(null);
   };
 
-  // Accounting is a tenant workspace, so moving between it and Administration keeps the context:
-  // a plain navigation, with no context dialog.
-  const openAdministration = () => {
+  // Administration, Accounting and Members share the tenant context, so moving between them is a
+  // plain navigation. From the platform workspace there is no tenant context yet: choose one first.
+  const openTenantWorkspace = (id: WorkspaceId, href: string) => {
     close();
-    if (currentModuleId === 'accounting') {
-      guard(() => {
-        router.push('/admin');
-      });
-    } else if (currentModuleId !== 'administration') {
+    if (currentModuleId === id) return;
+    if (currentModuleId === 'platform-administration') {
       onOpenContextSwitcher();
+      return;
     }
-  };
-
-  const openAccounting = () => {
-    close();
-    if (currentModuleId !== 'accounting') {
-      guard(() => {
-        router.push('/accounting');
-      });
-    }
+    guard(() => {
+      router.push(href);
+    });
   };
 
   const openPlatform = async (name: string) => {
@@ -292,7 +288,9 @@ export function AppSwitcher({
               description="Institution controls"
               icon={SettingsOutlined}
               selected={currentModuleId === 'administration'}
-              onClick={openAdministration}
+              onClick={() => {
+                openTenantWorkspace('administration', '/admin');
+              }}
             />
             {viewsAccounting && (
               <Tile
@@ -300,7 +298,20 @@ export function AppSwitcher({
                 description="Ledger and reports"
                 icon={AccountBalanceOutlined}
                 selected={currentModuleId === 'accounting'}
-                onClick={openAccounting}
+                onClick={() => {
+                  openTenantWorkspace('accounting', '/accounting');
+                }}
+              />
+            )}
+            {viewsMembers && (
+              <Tile
+                title="Members"
+                description="The society's register"
+                icon={GroupsOutlined}
+                selected={currentModuleId === 'members'}
+                onClick={() => {
+                  openTenantWorkspace('members', '/members');
+                }}
               />
             )}
             {platform && (

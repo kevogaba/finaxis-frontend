@@ -26,6 +26,12 @@ describe('status chip', () => {
     ['CLOSED', 'default'],
     ['ARCHIVED', 'default'],
     ['DEPRECATED', 'warning'],
+    ['SUBMITTED', 'warning'],
+    ['UNDER_REVIEW', 'warning'],
+    ['DORMANT', 'warning'],
+    ['EXITING', 'warning'],
+    ['EXITED', 'default'],
+    ['WITHDRAWN', 'default'],
     ['INFO', 'default'],
     ['SOMETHING_NEW', 'default'],
   ])('%s has the %s tone', (value, tone) => {

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
 import {
-  calendarBranchOptions,
-  withAppliedBranch,
   closuresCountLabel,
   holdsProposeAtBranch,
   proposalScope,
@@ -33,53 +31,6 @@ describe('closuresCountLabel', () => {
     expect(closuresCountLabel(3, false)).toBe('3 closures');
     expect(closuresCountLabel(1, false)).toBe('1 closure');
     expect(closuresCountLabel(3, true)).toBe('3 closures you can view');
-  });
-});
-
-describe('calendarBranchOptions', () => {
-  const index = new Map([
-    [WEST, { name: 'Westlands', code: 'W', parentId: null, status: 'ACTIVE' }],
-    [HEAD, { name: 'Head Office', code: 'H', parentId: null, status: 'ACTIVE' }],
-  ]);
-
-  it('offers every indexed branch to a tenant-wide holder, by name', () => {
-    const options = calendarBranchOptions(
-      holder({ tenantPermissions: ['business_calendar.view'] }),
-      index,
-    );
-    expect(options).toEqual([
-      { value: HEAD, label: 'Head Office' },
-      { value: WEST, label: 'Westlands' },
-    ]);
-  });
-
-  it('offers only the branches a branch-scoped holder is granted, never the whole index', () => {
-    const options = calendarBranchOptions(
-      holder({ branchPermissions: { 'business_calendar.view': [WEST] } }),
-      index,
-    );
-    expect(options).toEqual([{ value: WEST, label: 'Westlands' }]);
-  });
-});
-
-describe('withAppliedBranch', () => {
-  const OTHER = '33333333-3333-4333-8333-333333333333';
-  const options = [{ value: WEST, label: 'Westlands' }];
-
-  it('leaves the options alone when no branch is applied, or the applied one is listed', () => {
-    expect(withAppliedBranch(options, null)).toBe(options);
-    expect(withAppliedBranch(options, WEST)).toBe(options);
-  });
-
-  it('adds an applied branch the options do not list, labelled with its short id', () => {
-    expect(withAppliedBranch(options, OTHER)).toEqual([
-      { value: WEST, label: 'Westlands' },
-      { value: OTHER, label: 'Branch 33333333' },
-    ]);
-  });
-
-  it('offers an applied branch when there are no other options at all', () => {
-    expect(withAppliedBranch([], OTHER)).toEqual([{ value: OTHER, label: 'Branch 33333333' }]);
   });
 });
 

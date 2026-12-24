@@ -26,6 +26,8 @@ interface GlobalHeaderProps {
   workspace: Workspace;
   /** The user reads some accounting page: the switcher offers the Accounting tile. */
   viewsAccounting?: boolean;
+  /** The user views some member: the switcher offers the Members tile. */
+  viewsMembers?: boolean;
   onOpenNavigation: () => void;
   onOpenContextSwitcher: () => void;
   /** App-bar business date chip (spec §8); absent when the workspace or permission excludes it. */
@@ -42,6 +44,7 @@ export function GlobalHeader({
   platformOrganisationId,
   workspace,
   viewsAccounting = false,
+  viewsMembers = false,
   onOpenNavigation,
   onOpenContextSwitcher,
   businessDate,
@@ -86,6 +89,7 @@ export function GlobalHeader({
           platformOrganisationId={platformOrganisationId}
           onOpenContextSwitcher={openContextSwitcher}
           viewsAccounting={viewsAccounting}
+          viewsMembers={viewsMembers}
         />
 
         <Button
@@ -147,6 +151,7 @@ export function GlobalHeader({
             platformOrganisationId={platformOrganisationId}
             onOpenContextSwitcher={openContextSwitcher}
             viewsAccounting={viewsAccounting}
+            viewsMembers={viewsMembers}
           />
           {notifications}
           <ThemeModeMenu />

@@ -75,7 +75,7 @@ export interface RegisterQuery {
 export function parseRegisterQuery(params: URLSearchParams): RegisterQuery;
 export function registerApiPath(query: RegisterQuery): string;
 
-export const memberTypeLabel: (type: string) => string; // INDIVIDUAL Individual, JOINT Joint, GROUP Group, CORPORATE Company
+export const memberTypeLabel: (type: string) => string; // INDIVIDUAL Individual, JOINT Joint, GROUP Group, CORPORATE Corporate (the by-laws page's word)
 export function registerCountLabel(total: number, scoped: boolean): string;
 export const SCOPED_MEMBERS_NOTE = 'Only members of branches you can view are shown.';
 export function listMembers(query: RegisterQuery): Promise<Page<MemberSummary>>;
@@ -94,7 +94,7 @@ expect(parseRegisterQuery(new URLSearchParams('branch_id=nope')).branchId).toBeU
 expect(registerApiPath({ status: 'EXITED', page: 1, size: 20 })).toBe(
   '/api/v1/members?status=EXITED&page=1&size=20',
 );
-expect(memberTypeLabel('CORPORATE')).toBe('Company');
+expect(memberTypeLabel('CORPORATE')).toBe('Corporate');
 expect(memberTypeLabel('TRUST_FUND')).toBe('Trust fund');
 expect(registerCountLabel(1, false)).toBe('1 member');
 expect(registerCountLabel(3, true)).toBe('3 members you can view');
@@ -119,7 +119,7 @@ The contract test parses a snake_case row and rejects one without `home_branch_i
 
 **Produces:** `membersNavigationItems` (one item now: `{ href: '/members', label: 'Register', requiresAny: ['member.view'], anyBranch: true }`), and the shell prop `viewsMembers?: boolean`, passed as `viewsAccounting` is.
 
-- [ ] **Step 1: failing tests**, beside the accounting ones: `resolveWorkspace('/members/x', administrationModule)` is Members and `/membersx` is Administration; `safeContextDestination('/members/find')` is kept; the proxy sends a session-less `/members` to login; the switcher shows a "Members" tile ("Register and applications") only with `viewsMembers`; from Members, Administration pushes `/admin` and opens no context dialog; the members layout redirects a platform context to `/platform-admin`, shows "No members access" without the code, and renders for a branch-only holder; `AppLoading` on `/members` shows the list shape.
+- [ ] **Step 1: failing tests**, beside the accounting ones: `resolveWorkspace('/members/x', administrationModule)` is Members and `/membersx` is Administration; `safeContextDestination('/members/find')` is kept; the proxy sends a session-less `/members` to login; the switcher shows a "Members" tile ("The society's register") only with `viewsMembers`; from Members, Administration pushes `/admin` and opens no context dialog; the members layout redirects a platform context to `/platform-admin`, shows "No members access" without the code, and renders for a branch-only holder; `AppLoading` on `/members` shows the list shape.
 - [ ] **Step 2:** run them. Expected: FAIL.
 - [ ] **Step 3:** implement. In the switcher, replace the two accounting-only branches with one helper, `openTenantWorkspace(id, href)`, used by Administration, Accounting and Members: it navigates between tenant workspaces and opens the context dialog only from the platform one. Give Members the tenant notifications, as Accounting has. Add the members codes to `heldAtAnyBranch`.
 - [ ] **Step 4:** run them. Expected: PASS.

@@ -44,36 +44,6 @@ export function sawWholeCalendar(holder: PermissionHolder): boolean {
 }
 
 /**
- * The branch filter's options: every indexed branch for a tenant-wide reader, or only the branches a
- * branch-scoped reader's grants name, each named from the index (or its short id), by name.
- */
-export function calendarBranchOptions(
-  holder: PermissionHolder,
-  index: ReadonlyMap<string, BranchIndexEntry>,
-): { value: string; label: string }[] {
-  const ids = sawWholeCalendar(holder)
-    ? [...index.keys()]
-    : (holder.branchPermissions?.[CALENDAR_VIEW] ?? []);
-  return ids
-    .map((id) => ({ value: id, label: index.get(id)?.name ?? `Branch ${shortId(id)}` }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-}
-
-/**
- * The branch filter's options with the applied `branch_id` among them. The list reads the branches
- * the caller may see, so a URL id it does not name (another institution's, a branch beyond the
- * index's cap, one the caller's grant does not reach) is still applied to the query: it is added
- * here, labelled with its short id, so the select shows the filter and can clear it.
- */
-export function withAppliedBranch(
-  options: readonly { value: string; label: string }[],
-  appliedId: string | null,
-): readonly { value: string; label: string }[] {
-  if (appliedId === null || options.some((option) => option.value === appliedId)) return options;
-  return [...options, { value: appliedId, label: `Branch ${shortId(appliedId)}` }];
-}
-
-/**
  * A branch's label in the scope picker: its name, with a status that is not ACTIVE after it (a
  * tenant-wide proposer may name a suspended branch, and the picker says so), or its short id.
  */

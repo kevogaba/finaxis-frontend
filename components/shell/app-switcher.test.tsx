@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
@@ -506,6 +507,61 @@ describe('AppSwitcher', () => {
 
     expect(router.push).toHaveBeenCalledWith('/admin');
     expect(onOpenContextSwitcher).not.toHaveBeenCalled();
+  });
+
+  function showTiles(props: Partial<ComponentProps<typeof AppSwitcher>>) {
+    const onOpenContextSwitcher = vi.fn();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));
+    renderWithProviders(
+      <AppSwitcher
+        currentModuleId="administration"
+        platformOrganisationId="platform"
+        onOpenContextSwitcher={onOpenContextSwitcher}
+        trigger="icon"
+        {...props}
+      />,
+    );
+    return onOpenContextSwitcher;
+  }
+
+  it('offers no Members tile to a user who can view no member', async () => {
+    const user = userEvent.setup();
+    showTiles({ viewsAccounting: true });
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    await screen.findByRole('button', { name: /Administration/ });
+    expect(screen.queryByRole('button', { name: /^Members/ })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['administration', /^Members/, '/members'],
+    ['accounting', /^Members/, '/members'],
+    ['members', /^Accounting/, '/accounting'],
+    ['members', /^Administration/, '/admin'],
+  ] as const)(
+    'moves from %s to the tile %s without the context dialog',
+    async (currentModuleId, tile, href) => {
+      const user = userEvent.setup();
+      const onOpenContextSwitcher = showTiles({
+        currentModuleId,
+        viewsAccounting: true,
+        viewsMembers: true,
+      });
+      await user.click(screen.getByRole('button', { name: 'Switch application' }));
+      await user.click(await screen.findByRole('button', { name: tile }));
+
+      expect(router.push).toHaveBeenCalledWith(href);
+      expect(onOpenContextSwitcher).not.toHaveBeenCalled();
+    },
+  );
+
+  it('opens the context dialog for a tenant tile from the platform workspace', async () => {
+    const user = userEvent.setup();
+    const onOpenContextSwitcher = showTiles({ currentModuleId: 'platform-administration' });
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    await user.click(await screen.findByRole('button', { name: /^Administration/ }));
+
+    expect(onOpenContextSwitcher).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it('closes on Escape and returns focus to the trigger', async () => {

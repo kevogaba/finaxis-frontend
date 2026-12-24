@@ -191,7 +191,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   reader, only the ACTIVE branches its grants name) is a twelfth, named exception: a filter's option
   set, not a data-listing directory — no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-16-accounting-05-posted-journals.md`, R12; the report filter, plan
-  `docs/superpowers/plans/2026-12-16-accounting-06-reports.md`, R3).
+  `docs/superpowers/plans/2026-12-16-accounting-06-reports.md`, R3). The members Register's Branch filter is the
+  same kind (`lib/api/branch-options.ts`'s `viewableBranchOptions` on `member.view`, saying so past 500 branches;
+  plan `docs/superpowers/plans/2026-12-24-members-02-workspace-register.md`).
   The accounting reports (`modules/accounting/reports`: the trial balance, account roll-up, balance
   sheet, income statement, cash flow statement and changes in equity) are a thirteenth, named exception: the platform serves each whole
   (`ReportController`: one row per account with a balance or movement, or every chart node beneath
@@ -225,7 +227,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   for an unbounded list (plan `docs/superpowers/plans/2026-12-22-regulatory-03-authority-limits.md`,
   Task 2). The authority limits list and its record are paginated like any directory.
   The business calendar list's Branch filter and the closure form's Scope picker
-  (`modules/administration/business-calendar/business-calendar-rules.ts`'s `calendarBranchOptions` and
+  (`lib/api/branch-options.ts`'s `viewableBranchOptions` and `business-calendar-rules.ts`'s
   `proposalScope`: for a tenant-wide reader, the branch index (`getBranchIndex`, at most 500 branches by
   name); for a branch-scoped reader, only the ACTIVE branches its view or propose grant names) is a
   seventeenth, named exception: a filter's and a picker's option set, not a data-listing directory —
@@ -361,6 +363,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Reports (`/accounting/reports`) are read
   target-aware on `accounting_report.view` (`canAnywhere`; a branch-scoped reader names one of its
   branches, and a branch report excludes institution-level postings).
+- Members (`/members`) is a route-level workspace too, wired as Accounting is. A **member** is a member of the
+  society (`member.*`); a **membership** is a staff user's access (`membership.*`): never use one for the other.
+  `member.view` is read target-aware (`canAnywhere`), and a branch-scoped reader's `branch_id` outside its
+  branches is a 403, not an empty page. The Register always sends one admitted status, because the platform
+  lists drafts too when none is named. No name, identity number or date of birth goes into a URL or a log line.
+  Contract: `docs/superpowers/specs/2026-12-24-members-api-contract.md`; the platform's gaps:
+  `docs/backend-member-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

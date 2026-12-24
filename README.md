@@ -173,7 +173,8 @@ palette paths, e.g. `sx={{ color: 'brand.onNavy' }}`. `theme/tokens.test.ts` (wi
 app/
 ├── (public)/login/page.tsx  # Split-screen login page (Better Auth Keycloak sign-in)
 ├── (authenticated)/          # Server-guarded routes: layout.tsx validates session + context
-│   ├── layout.tsx             # Authoritative auth guard for /admin, /accounting, /profile, /platform-admin
+│   ├── layout.tsx             # Authoritative auth guard for /admin, /accounting, /members, /profile,
+│   │                            # /platform-admin
 │   ├── admin/                 # Overview, Approval queue, Users & access, Branches, Roles &
 │   │                            # permissions, Settings, Business date, and Audit trail pages
 │   │   ├── layout.tsx           # Redirects a platform context to /platform-admin
@@ -197,6 +198,9 @@ app/
 │   │                              # filters), the Invite user wizard (new/), and the record
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
 │   │                              # access, Branch assignments and Audit tabs)
+│   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
+│   │                            # (page.tsx). layout.tsx redirects a platform context and shows a
+│   │                            # forbidden state without member.view
 │   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
 │   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
 │   │                            # and the fiscal calendar (fiscal/: years, year record with the year-end
@@ -307,6 +311,10 @@ modules/
 │                                # actions and components (modules/administration/approvals/);
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
+├── members/                   # Members module (the society's members, not staff memberships): access
+│                                # check, navigation, and register/ (contract, query, rules, service,
+│                                # table); wire contract in
+│                                # docs/superpowers/specs/2026-12-24-members-api-contract.md
 ├── accounting/                # Accounting module: access check, capabilities summary,
 │                                # navigation, the chart of accounts (chart/), the fiscal calendar
 │                                # (fiscal/) and posted journals (posted-journals/: contract, query,
@@ -435,7 +443,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   at All branches, or at the one branch it pinned. Choosing All branches always clears the branch.
 - Accounting is a route-level workspace inside the tenant context, not a third context module: the
   shell picks its navigation from the pathname (`components/shell/workspace.ts`), and the switcher's
-  Accounting tile (shown with any accounting view permission) just navigates to `/accounting`.
+  Accounting tile (shown with any accounting view permission) just navigates to `/accounting`. Members
+  (`/members`, shown with `member.view` held anywhere) works the same way.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
   (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
   `TablePagination` (`docs/ui-patterns.md`, Pagination).

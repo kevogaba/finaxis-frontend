@@ -10,6 +10,7 @@ import { canTenantWide } from '@/auth/permissions';
 import type { ApplicationContext } from '@/config/application-context';
 import { accountingNavigationItems } from '@/modules/accounting/accounting-navigation';
 import { administrationNavigationItems } from '@/modules/administration/administration-navigation';
+import { membersNavigationItems } from '@/modules/members/members-navigation';
 import { platformAdministrationNavigationItems } from '@/modules/platform-administration/platform-administration-navigation';
 import { UnsavedChangesProvider } from '@/components/navigation/unsaved-changes';
 import { AppFooter } from './app-footer';
@@ -25,6 +26,7 @@ const NAVIGATION: Record<WorkspaceId, readonly WorkspaceNavigationItem[]> = {
   administration: administrationNavigationItems,
   'platform-administration': platformAdministrationNavigationItems,
   accounting: accountingNavigationItems,
+  members: membersNavigationItems,
 };
 
 interface AppShellProps {
@@ -39,13 +41,15 @@ interface AppShellProps {
   notifications?: Partial<Record<WorkspaceId, ReactNode>>;
   /** Workspace search, keyed the same way (BG-19): only the institution workspace has one. */
   search?: Partial<Record<WorkspaceId, ReactNode>>;
-  /** The target-aware codes (BG-03: `branch.view`, and the accounting journal and report reads)
+  /** The target-aware codes (BG-03: `branch.view`, `member.view`, and the accounting journal and report reads)
    * held anywhere, a BRANCH grant at any branch included, worked out on the server: `user` leaves
    * out where branch grants are held. An item with `anyBranch` shows when one of its codes is here. */
   heldAtAnyBranch?: readonly string[];
   /** The user reads some accounting page (the switcher's Accounting tile), worked out on the server
    * in a tenant context only. */
   viewsAccounting?: boolean;
+  /** The same for the switcher's Members tile. */
+  viewsMembers?: boolean;
 }
 
 /**
@@ -63,6 +67,7 @@ export function AppShell({
   search,
   heldAtAnyBranch = [],
   viewsAccounting = false,
+  viewsMembers = false,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(initialNavCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -106,6 +111,7 @@ export function AppShell({
               platformOrganisationId={platformOrganisationId}
               workspace={workspace}
               viewsAccounting={viewsAccounting}
+              viewsMembers={viewsMembers}
               onOpenNavigation={() => {
                 setMobileOpen(true);
               }}

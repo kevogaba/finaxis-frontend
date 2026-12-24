@@ -15,6 +15,7 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
+import { viewableBranchOptions, withAppliedBranch } from '@/lib/api/branch-options';
 import { load } from '@/lib/api/load';
 import { getBranchIndexResult, resolveUserNames } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
@@ -28,9 +29,7 @@ import {
 } from '@/modules/administration/business-calendar/business-calendar-query';
 import {
   CALENDAR_VIEW,
-  calendarBranchOptions,
   closuresCountLabel,
-  withAppliedBranch,
   CALENDAR_SCOPED_NOTE,
   sawWholeCalendar,
   scopeLabel,
@@ -105,7 +104,7 @@ export default async function BusinessCalendarPage({ searchParams }: BusinessCal
   const hasFilters = Boolean(query.branchId ?? query.status ?? query.from ?? query.to);
   // The applied branch is offered even when the caller's list omits it, so the filter stays visible.
   const branchOptions = withAppliedBranch(
-    calendarBranchOptions(holder, branches),
+    viewableBranchOptions(holder, CALENDAR_VIEW, branches),
     query.branchId ?? null,
   );
   const fields: ToolbarField[] = [

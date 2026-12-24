@@ -13,6 +13,8 @@ describe('AppLoading', () => {
     ['/accounting/journals/17', 'record'],
     ['/platform-admin/tenants/new', 'form'],
     ['/profile/roles', 'record'],
+    // The Members workspace opens on its register, not an overview.
+    ['/members', 'list'],
   ])('shows the shape of the signed-in page at %s: %s', (pathname, shape) => {
     usePathname.mockReturnValue(pathname);
     renderWithProviders(<AppLoading />);

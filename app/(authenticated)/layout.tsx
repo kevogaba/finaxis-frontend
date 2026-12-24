@@ -19,6 +19,10 @@ import {
   holdsAccountingAccess,
 } from '@/modules/accounting/accounting-permissions';
 import { BusinessDateIndicator } from '@/modules/administration/business-date/components/business-date-indicator';
+import {
+  holdsMembersAccess,
+  MEMBERS_ANY_BRANCH_CODES,
+} from '@/modules/members/members-permissions';
 import { platformAdministrationModule } from '@/modules/platform-administration/platform-administration-module';
 
 export default async function AuthenticatedLayout({ children }: { children: ReactNode }) {
@@ -44,11 +48,14 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   const holder = permissionHolder(selectedContext.profile);
   // BG-03: the target-aware reads answer a branch-scoped grant at All branches too. Only the codes
   // held anywhere reach the shell, never where the branch grants are held.
-  const heldAtAnyBranch = ['branch.view', ...ACCOUNTING_ANY_BRANCH_CODES].filter((code) =>
-    canAnywhere(holder, code),
-  );
-  // The Accounting workspace is a tenant workspace: the platform context can't call its routes.
+  const heldAtAnyBranch = [
+    'branch.view',
+    ...ACCOUNTING_ANY_BRANCH_CODES,
+    ...MEMBERS_ANY_BRANCH_CODES,
+  ].filter((code) => canAnywhere(holder, code));
+  // Accounting and Members are tenant workspaces: the platform context can't call their routes.
   const viewsAccounting = !isPlatformContext && holdsAccountingAccess(holder);
+  const viewsMembers = !isPlatformContext && holdsMembersAccess(holder);
 
   return (
     <AppShell
@@ -58,6 +65,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       platformOrganisationId={serverEnv.PLATFORM_ORGANISATION_ID}
       heldAtAnyBranch={heldAtAnyBranch}
       viewsAccounting={viewsAccounting}
+      viewsMembers={viewsMembers}
       businessDate={
         showBusinessDate ? (
           <Suspense fallback={null}>
@@ -69,6 +77,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       notifications={{
         administration: <TenantNotifications />,
         accounting: <TenantNotifications />,
+        members: <TenantNotifications />,
         'platform-administration': <PlatformNotifications />,
       }}
     >

@@ -15,6 +15,7 @@ import type {
   FakeReportingLine,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
+  FakeMember,
   FakeMembership,
   FakeOrganisation,
   FakeRole,
@@ -83,6 +84,14 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'bylaw.view',
   'bylaw.propose',
   'bylaw.approve',
+  // V76 (#532): the seeded administrators hold the three; no non-admin bundle does.
+  'member.view',
+  'member.capture',
+  'member.approve',
+  // V80 and V82: the seeded administrators hold these too.
+  'notification_template.view',
+  'notification_template.manage',
+  'member_identity.verify',
 ];
 
 export const PLATFORM_ADMIN_PERMISSIONS = [
@@ -773,6 +782,170 @@ function bylawsScenario(pendingProposer?: string): RunState {
       membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
     ],
     bylaws: versions,
+  };
+}
+
+// #532: the society's members (V76), in the 1e block. Every person is invented.
+export const MEMBER_IDS = {
+  dormant: '1e000000-0000-4000-8000-000000000026',
+  suspended: '1e000000-0000-4000-8000-000000000027',
+  exiting: '1e000000-0000-4000-8000-000000000028',
+  exited: '1e000000-0000-4000-8000-000000000029',
+  draft: '1e000000-0000-4000-8000-000000000030',
+  checkerDraft: '1e000000-0000-4000-8000-000000000031',
+  branchReaderRole: '1e100000-0000-4000-8000-000000000001',
+  branchReaderGrant: '1e100000-0000-4000-8000-000000000002',
+} as const;
+
+/** The 25 ACTIVE members: the first 15 at Head Office, the rest at Westlands. */
+const ACTIVE_MEMBER_NAMES = [
+  'Achieng Sample',
+  'baraka Sample',
+  'Chebet Sample',
+  'Daudi Sample',
+  'Esther Sample',
+  'Farida Sample',
+  'Gathoni Sample',
+  'Hamisi Sample',
+  'Imani Sample',
+  'Jabali Sample',
+  'Kamau Sample',
+  'Lulu Sample',
+  'Makena Sample',
+  'Njeri Sample',
+  'Otieno Sample',
+  'Pendo Sample',
+  'Rehema Sample',
+  'Salim Sample',
+  'Tumaini Sample',
+  'Upendo Sample',
+  'Vaati Sample',
+  'Wekesa Sample',
+  'Yusuf Sample',
+  'Zawadi Sample',
+  'Umoja Example Traders Ltd',
+];
+
+function member(
+  overrides: Partial<FakeMember> & Pick<FakeMember, 'id' | 'displayName'>,
+): FakeMember {
+  return {
+    organisationId: IDS.greenfield,
+    memberNumber: null,
+    memberType: 'INDIVIDUAL',
+    status: 'ACTIVE',
+    homeBranchId: IDS.headOffice,
+    createdBy: IDS.checker,
+    rowVersion: 3,
+    ...overrides,
+  };
+}
+
+function membersSeed(): FakeMember[] {
+  const active = ACTIVE_MEMBER_NAMES.map((displayName, index) => {
+    const number = index + 1;
+    return member({
+      id: `1e000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
+      displayName,
+      memberNumber: `GF-${String(number).padStart(6, '0')}`,
+      memberType: number === ACTIVE_MEMBER_NAMES.length ? 'CORPORATE' : 'INDIVIDUAL',
+      homeBranchId: number <= 15 ? IDS.headOffice : IDS.westlands,
+    });
+  });
+  return [
+    ...active,
+    member({
+      id: MEMBER_IDS.dormant,
+      displayName: 'Wanjiru Example',
+      memberNumber: 'GF-000026',
+      status: 'DORMANT',
+    }),
+    member({
+      id: MEMBER_IDS.suspended,
+      displayName: 'Mosi Example',
+      memberNumber: 'GF-000027',
+      status: 'SUSPENDED',
+      homeBranchId: IDS.westlands,
+    }),
+    member({
+      id: MEMBER_IDS.exiting,
+      displayName: 'Nuru Example',
+      memberNumber: 'GF-000028',
+      status: 'EXITING',
+    }),
+    member({
+      id: MEMBER_IDS.exited,
+      displayName: 'Omari Example',
+      memberNumber: 'GF-000029',
+      status: 'EXITED',
+    }),
+    // Drafts: one Jane captured, one the checker did. Neither has a number yet.
+    member({
+      id: MEMBER_IDS.draft,
+      displayName: 'Amina Draftee',
+      status: 'DRAFT',
+      createdBy: IDS.jane,
+      rowVersion: 0,
+    }),
+    member({
+      id: MEMBER_IDS.checkerDraft,
+      displayName: 'Bakari Draftee',
+      status: 'DRAFT',
+      homeBranchId: IDS.westlands,
+      rowVersion: 0,
+    }),
+  ];
+}
+
+function membersScenario(): RunState {
+  const state = greenfieldTenant();
+  return {
+    ...state,
+    users: [...state.users, { ...checker }],
+    memberships: [
+      ...state.memberships,
+      membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
+    ],
+    members: membersSeed(),
+  };
+}
+
+/** Jane holds `member.view` at Head Office only (BG-03), whichever branch she selects. */
+function membersBranchScopedScenario(): RunState {
+  const state = withoutPermission(
+    membersScenario(),
+    'member.view',
+    'member.capture',
+    'member.approve',
+  );
+  return {
+    ...state,
+    roles: [
+      ...state.roles,
+      {
+        ...role(
+          MEMBER_IDS.branchReaderRole,
+          IDS.greenfield,
+          'HEAD_OFFICE_MEMBER_READER',
+          'Head Office member reader',
+          ['member.view'],
+        ),
+        systemRole: false,
+      },
+    ],
+    roleAssignments: [
+      ...state.roleAssignments,
+      {
+        ...tenantRoleAssignment(
+          MEMBER_IDS.branchReaderGrant,
+          IDS.greenfield,
+          IDS.jane,
+          MEMBER_IDS.branchReaderRole,
+        ),
+        scopeType: 'BRANCH',
+        branchId: IDS.headOffice,
+      },
+    ],
   };
 }
 
@@ -4824,6 +4997,12 @@ const BUILDERS = {
   'bylaws-empty': greenfieldTenant,
   'bylaws-denied': () =>
     withoutPermission(bylawsScenario(), 'bylaw.view', 'bylaw.propose', 'bylaw.approve'),
+  // #532: the society's members, read tenant-wide, at one branch only, with none, and not at all.
+  members: membersScenario,
+  'members-branch-scoped': membersBranchScopedScenario,
+  'members-empty': greenfieldTenant,
+  'members-denied': () =>
+    withoutPermission(membersScenario(), 'member.view', 'member.capture', 'member.approve'),
   // #504: the seeded log (a masked value, an ADD, a JSON null) for Jane, the tenant administrator.
   'configuration-changes': () => {
     const state = greenfieldTenant();

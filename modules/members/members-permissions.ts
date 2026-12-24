@@ -1,0 +1,12 @@
+import { canAnywhere, type PermissionHolder } from '@/auth/permissions';
+
+/** The read every members page needs. Not `membership.view`, which is a staff user's access. */
+export const MEMBER_VIEW = 'member.view';
+
+/** The reads the platform answers target-aware (BG-03): a BRANCH grant at any branch counts. */
+export const MEMBERS_ANY_BRANCH_CODES: readonly string[] = [MEMBER_VIEW];
+
+/** Whether the holder sees the Members workspace: `member.view` held tenant-wide or at any branch. */
+export function holdsMembersAccess(holder: PermissionHolder): boolean {
+  return canAnywhere(holder, MEMBER_VIEW);
+}

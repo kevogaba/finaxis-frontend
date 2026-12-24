@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { getSessionCookie } from 'better-auth/cookies';
 import { AUTH_COOKIE_PREFIX, REQUEST_PATHNAME_HEADER } from '@/auth/auth.types';
 
-const PROTECTED_PREFIXES = ['/admin', '/accounting', '/platform-admin', '/profile'];
+const PROTECTED_PREFIXES = ['/admin', '/accounting', '/members', '/platform-admin', '/profile'];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -26,5 +26,11 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/accounting/:path*', '/platform-admin/:path*', '/profile/:path*'],
+  matcher: [
+    '/admin/:path*',
+    '/accounting/:path*',
+    '/members/:path*',
+    '/platform-admin/:path*',
+    '/profile/:path*',
+  ],
 };
