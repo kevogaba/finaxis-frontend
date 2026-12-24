@@ -39,15 +39,18 @@ const MAKER_CHECKER = new Set([
 const INTERNAL = new Set(['settings.operational']);
 
 interface Definition {
-  valueType: 'TIMEZONE' | 'CURRENCY' | 'BOOLEAN' | 'INT';
+  valueType: 'TIMEZONE' | 'CURRENCY' | 'BOOLEAN' | 'INT' | 'STRING';
   platformAdminOnly: boolean;
   defaultValue: string | null;
   label: string;
   description: string;
   group: string;
+  /** The canonical value's rule: a STRING's pattern, an INT's bounds. */
+  pattern?: RegExp;
+  bounds?: readonly [number, number];
 }
 
-/** lifecycle/domain/TenantSettingCatalog.kt @ 5f7daa3, metadata verbatim. A Map, so `toString` is
+/** lifecycle/domain/TenantSettingCatalog.kt @ d157449, metadata verbatim. A Map, so `toString` is
  * never a key. */
 const CATALOGUE = new Map<string, Definition>([
   [
@@ -132,6 +135,44 @@ const CATALOGUE = new Map<string, Definition>([
       description:
         'How many days audit events are kept. Unset keeps them for good. Once the platform operator turns the retention job on, routine successful events older than this are deleted; refused, failed and high-severity events are kept. At least 2555 days (seven years). Platform administrators only.',
       group: 'Audit',
+      bounds: [2555, 36500],
+    },
+  ],
+  [
+    'member_number_prefix',
+    {
+      valueType: 'STRING',
+      platformAdminOnly: false,
+      defaultValue: null,
+      label: 'Member number prefix',
+      description:
+        "Up to six capital letters, digits, '/' or '-' written before every new member number. Unset, there is none. Existing numbers do not change.",
+      group: 'Members',
+      pattern: /^[A-Z0-9/-]{1,6}$/,
+    },
+  ],
+  [
+    'member_number_padding',
+    {
+      valueType: 'INT',
+      platformAdminOnly: false,
+      defaultValue: '6',
+      label: 'Member number digits',
+      description: 'New member numbers are padded with zeros to this many digits, from 1 to 12.',
+      group: 'Members',
+      bounds: [1, 12],
+    },
+  ],
+  [
+    'member_number_includes_branch_code',
+    {
+      valueType: 'BOOLEAN',
+      platformAdminOnly: false,
+      defaultValue: 'false',
+      label: 'Include the branch code in member numbers',
+      description:
+        "When on, a new member number carries the code of the member's home branch and a hyphen before the digits.",
+      group: 'Members',
     },
   ],
 ]);
@@ -213,8 +254,7 @@ function writable(access: AccessContext, key: string): Definition {
 const invalidValue = () =>
   problem(422, 'invalid_operation', 'The value is not valid for this setting.');
 
-/** TenantSettingCatalog.canonicalize for the keys a tenant (BOOLEAN, TIMEZONE) or the platform
- * (INT) may write. */
+/** TenantSettingCatalog.canonicalize for the keys a tenant or the platform may write. */
 function canonical(definition: Definition, raw: string): string {
   const value = raw.trim();
   if (definition.valueType === 'BOOLEAN') {
@@ -223,11 +263,15 @@ function canonical(definition: Definition, raw: string): string {
     return lower;
   }
   if (definition.valueType === 'INT') {
-    // The retention floor and ceiling (2555-36500); the platform names them, so a 422 here too.
-    if (!/^\+?\d+$/.test(value) || Number(value) < 2555 || Number(value) > 36500) {
+    const [minimum, maximum] = definition.bounds ?? [0, 2147483647];
+    if (!/^\+?\d+$/.test(value) || Number(value) < minimum || Number(value) > maximum) {
       throw invalidValue();
     }
     return String(Number(value)); // toIntOrNull accepts a leading +
+  }
+  if (definition.valueType === 'STRING') {
+    if (definition.pattern && !definition.pattern.test(value)) throw invalidValue();
+    return value;
   }
   if (!isIanaZone(value)) throw invalidValue();
   return value;

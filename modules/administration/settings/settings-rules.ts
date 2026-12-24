@@ -3,7 +3,13 @@ import { withViews } from '@/auth/permission-views';
 import type { TenantSetting } from './settings-contract';
 
 /** The platform's groups (TenantSettingCatalog), in page order; the list itself is sorted by key. */
-export const SETTING_GROUP_ORDER = ['General', 'Approvals', 'Business date', 'Audit'] as const;
+export const SETTING_GROUP_ORDER = [
+  'General',
+  'Approvals',
+  'Business date',
+  'Audit',
+  'Members',
+] as const;
 
 /** Platform #379/#416 (ADR 0048): a second person to close a fiscal period. The opposite polarity
  * of the other two maker-checker switches: on only while the stored value is the literal `true`. */
@@ -17,8 +23,34 @@ export const EDITABLE_KEYS = [
   'require_maker_checker_for_branch_creation',
   PERIOD_CLOSE_KEY,
   'business_date_auto_advance_enabled',
+  'member_number_prefix',
+  'member_number_padding',
+  'member_number_includes_branch_code',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
+
+/** The number and text settings an Edit dialog types, by key, with their field's name and the
+ * catalogue's own rule (platform #532, ADR 0062 P7). */
+export const TYPED_SETTINGS: Partial<
+  Record<string, { field: string; pattern: RegExp; problem: string }>
+> = {
+  member_number_prefix: {
+    field: 'Prefix',
+    pattern: /^[A-Z0-9/-]{1,6}$/,
+    problem: "Use one to six capital letters, digits, '/' or '-'.",
+  },
+  member_number_padding: {
+    field: 'Digits',
+    pattern: /^([1-9]|1[0-2])$/,
+    problem: 'Enter a whole number from 1 to 12.',
+  },
+};
+
+/** What is wrong with a typed value, or null: the platform's 422 names no rule. */
+export function settingValueProblem(key: string, value: string): string | null {
+  const rule = TYPED_SETTINGS[key];
+  return !rule || rule.pattern.test(value) ? null : rule.problem;
+}
 
 export const AUTO_ADVANCE_KEY = 'business_date_auto_advance_enabled';
 export const MAKER_CHECKER_KEYS: readonly string[] = [
@@ -40,6 +72,7 @@ const SWITCH_DEFAULTS: Record<string, boolean> = {
   require_maker_checker_for_branch_creation: true,
   [PERIOD_CLOSE_KEY]: false,
   business_date_auto_advance_enabled: false,
+  member_number_includes_branch_code: false,
 };
 
 /** Whether Reset to default leaves a maker-checker control off, which is turning it off: the same
@@ -124,11 +157,13 @@ export function settingValueLabel(setting: TenantSetting): string {
   if (value === null) return 'Not set';
   if (setting.valueType === 'CURRENCY') return currencyLabel(value);
   if (setting.key === 'audit_retention_days') return `${value} days`;
+  if (setting.key === 'member_number_padding')
+    return `${value} ${value === '1' ? 'digit' : 'digits'}`;
   return value;
 }
 
 export interface AllowedSettingActions {
-  /** Edit the time zone, or flip a switch. */
+  /** Edit a value, or flip a switch. */
   edit: boolean;
   /** Only while a value is stored (`is_default` false). */
   reset: boolean;
@@ -193,6 +228,11 @@ const SWITCHES: Record<string, { name: string; on: string; off: string }> = {
     name: 'automatic business date advance',
     on: "The platform will advance an open business date one day at a time until it reaches today in the institution's time zone, once the platform operator has switched scheduled advances on.",
     off: 'The business date will advance only when someone advances it.',
+  },
+  member_number_includes_branch_code: {
+    name: 'the branch code in member numbers',
+    on: "Each new member number will carry the code of the member's home branch. Existing numbers don't change.",
+    off: "New member numbers won't carry the branch code. Existing numbers don't change.",
   },
 };
 

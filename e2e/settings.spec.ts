@@ -33,7 +33,7 @@ test.describe('settings', () => {
         .getByRole('navigation', { name: 'Administration' })
         .getByRole('link', { name: 'Settings' }),
     ).toBeVisible();
-    for (const group of ['General', 'Approvals', 'Business date', 'Audit']) {
+    for (const group of ['General', 'Approvals', 'Business date', 'Audit', 'Members']) {
       await expect(page.getByRole('main').getByRole('region', { name: group })).toBeVisible();
     }
     await expect(row(page, 'Default time zone')).toContainText('Africa/Nairobi');
@@ -88,6 +88,50 @@ test.describe('settings', () => {
     await expect(
       row(page, 'Default time zone').getByRole('button', { name: 'Reset to default' }),
     ).toHaveCount(0);
+  });
+
+  // Platform #532 (ADR 0062 P7): how a new member's number is written.
+  test('sets how member numbers are written, refusing a prefix the platform would', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo);
+    await enter(page);
+
+    const prefix = row(page, 'Member number prefix');
+    await expect(prefix).toContainText('Not set');
+    await prefix.getByRole('button', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit member number prefix' });
+    const input = edit.getByRole('textbox', { name: 'Prefix' });
+    await input.fill('green');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(input).toHaveAttribute('aria-invalid', 'true');
+    await expect(edit).toContainText("Use one to six capital letters, digits, '/' or '-'.");
+    await input.fill('GF/');
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(edit).toBeHidden();
+    await expect(toast(page, 'Member number prefix updated')).toBeVisible();
+    await expect(prefix).toContainText('GF/');
+
+    const digits = row(page, 'Member number digits');
+    await expect(digits).toContainText('6 digits');
+    await digits.getByRole('button', { name: 'Edit' }).click();
+    const editDigits = page.getByRole('dialog', { name: 'Edit member number digits' });
+    await expect(editDigits.getByRole('textbox', { name: 'Digits' })).toHaveValue('6');
+    await editDigits.getByRole('textbox', { name: 'Digits' }).fill('8');
+    await editDigits.getByRole('button', { name: 'Save' }).click();
+    await expect(editDigits).toBeHidden();
+    await expect(digits).toContainText('8 digits');
+    await expect(digits.getByRole('button', { name: 'Reset to default' })).toBeVisible();
+
+    const BRANCH = 'Include the branch code in member numbers';
+    await expect(toggle(page, BRANCH)).not.toBeChecked();
+    await toggle(page, BRANCH).click();
+    const on = page.getByRole('dialog', { name: 'Turn on the branch code in member numbers?' });
+    await expect(on).toContainText("Existing numbers don't change.");
+    await on.getByRole('button', { name: 'Turn on' }).click();
+    await expect(on).toBeHidden();
+    await expect(toggle(page, BRANCH)).toBeChecked();
   });
 
   test('turns the user-invitation switch off with a reason, and on again', async ({

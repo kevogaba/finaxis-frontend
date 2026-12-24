@@ -183,6 +183,30 @@ describe('settings actions', () => {
     });
   });
 
+  it('checks a member-number value on its field before any call, and sends a good one', async () => {
+    const PREFIX = 'member_number_prefix';
+    await expect(
+      updateSetting(null, form({ idempotencyKey: KEY, key: PREFIX, value: 'sacco' })),
+    ).resolves.toMatchObject({
+      ok: false,
+      fieldErrors: { value: "Use one to six capital letters, digits, '/' or '-'." },
+    });
+    await expect(
+      updateSetting(null, form({ idempotencyKey: KEY, key: 'member_number_padding', value: '13' })),
+    ).resolves.toMatchObject({
+      ok: false,
+      fieldErrors: { value: 'Enter a whole number from 1 to 12.' },
+    });
+    expect(apiPut).not.toHaveBeenCalled();
+
+    await updateSetting(null, form({ idempotencyKey: KEY, key: PREFIX, value: ' GF/ ' }));
+    expect(apiPut).toHaveBeenLastCalledWith(
+      `/api/v1/tenant/settings/${PREFIX}`,
+      { value: 'GF/' },
+      KEY,
+    );
+  });
+
   it('names a refused value on its field', async () => {
     apiPut.mockRejectedValueOnce(new BackendApiError(422, { code: 'invalid_operation' }));
 

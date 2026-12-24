@@ -10,6 +10,7 @@ import {
   INVALID_VALUE,
   MAKER_CHECKER_KEYS,
   resetTurnsOff,
+  settingValueProblem,
 } from './settings-rules';
 
 // 07's verbatim (business-date-actions.ts:9-16); controller ruling: copy it rather than the brief's transform.
@@ -41,7 +42,11 @@ const updateInput = baseInput
       !(MAKER_CHECKER_KEYS.includes(input.key) && input.value.toLowerCase() === 'false') ||
       (input.reason?.length ?? 0) >= 3,
     { path: ['reason'], error: 'Give a reason of at least 3 characters.' },
-  );
+  )
+  .superRefine((input, ctx) => {
+    const problem = settingValueProblem(input.key, input.value);
+    if (problem) ctx.addIssue({ code: 'custom', path: ['value'], message: problem });
+  });
 
 const settingPath = (key: string) => `/api/v1/tenant/settings/${encodeURIComponent(key)}`;
 // `reason` only when there is one (contract §D).

@@ -43,6 +43,9 @@ test.describe('fake API tenant settings', () => {
       'business_date_auto_advance_enabled',
       'default_timezone',
       'legacy.operational_profile',
+      'member_number_includes_branch_code',
+      'member_number_padding',
+      'member_number_prefix',
       'require_maker_checker_for_branch_creation',
       'require_maker_checker_for_period_close',
       'require_maker_checker_for_user_invites',
@@ -191,6 +194,36 @@ test.describe('fake API tenant settings', () => {
     const items = await list(request, headers);
     expect(items.find((item) => item.key === 'base_currency')?.value).toBe('KES');
     expect(items.find((item) => item.key === INVITES)?.value).toBe('true');
+  });
+
+  test("holds the member-number settings to the catalogue's own rules", async ({ request }) => {
+    const headers = await tenantHeaders(request);
+    const put = (key: string, value: string) =>
+      request.put(`${SETTINGS}/${key}`, {
+        headers: { ...headers, 'Idempotency-Key': randomUUID() },
+        data: { value },
+      });
+    const items = await list(request, headers);
+    expect(items.filter((item) => item.group === 'Members').map((item) => item.value)).toEqual([
+      'false',
+      '6',
+      null,
+    ]);
+
+    for (const [key, value] of [
+      ['member_number_prefix', 'gf/'],
+      ['member_number_prefix', 'ABCDEFG'],
+      ['member_number_padding', '0'],
+      ['member_number_padding', '13'],
+    ] as const) {
+      expect((await put(key, value)).status(), `${key}=${value}`).toBe(422);
+    }
+    expect(await (await put('member_number_prefix', 'GF/')).json()).toMatchObject({
+      value: 'GF/',
+      value_type: 'STRING',
+      is_default: false,
+    });
+    expect(await (await put('member_number_padding', '+8')).json()).toMatchObject({ value: '8' });
   });
 
   test('turns automatic advance on only with business_date.advance, and off with settings.update', async ({
