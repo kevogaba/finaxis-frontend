@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
@@ -40,10 +41,11 @@ export function listRegulatoryPacks(query: PackListQuery) {
   return apiGet(packListApiPath(query), regulatoryPackPageSchema);
 }
 
-/** One pack, in any status (`regulatory_pack.view`). */
-export function getRegulatoryPack(packId: string) {
-  return apiGet(packApiPath(uuidSchema.parse(packId)), regulatoryPackSchema);
-}
+/** One pack, in any status (`regulatory_pack.view`). One read per request: the record's header and
+ * its first tab share it. `async`, so a malformed id rejects instead of throwing past `load()`. */
+export const getRegulatoryPack = cache(async (packId: string) => {
+  return await apiGet(packApiPath(uuidSchema.parse(packId)), regulatoryPackSchema);
+});
 
 /** One page of a pack's versions, newest version number first. */
 export function listPackVersions(packId: string, query: PackVersionListQuery) {

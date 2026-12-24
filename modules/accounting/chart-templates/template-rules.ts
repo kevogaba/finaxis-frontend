@@ -3,6 +3,7 @@ import { canAllTenantWide, canTenantWide, type PermissionHolder } from '@/auth/p
 import { parsePaging } from '@/lib/api/paging';
 import { shortId } from '@/lib/format';
 import { isSameUser } from '@/modules/administration/approvals/maker-checker';
+import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
 import { CHART_TEMPLATE_ADOPTION_STATUSES } from '../reference-data';
 import type { Adoption, ChartTemplate } from './template-contract';
 
@@ -116,4 +117,15 @@ export function isTemplateNotFound(code: string | null): boolean {
 
 export function isAdoptionNotFound(code: string | null): boolean {
   return code === 'accounting.chart_template_adoption_not_found' || code === 'resource_not_found';
+}
+
+/** The languages some names or labels are in, English first. */
+export function languagesOf(names: readonly Readonly<Record<string, string>>[]): string[] {
+  const codes = [...new Set(names.flatMap((name) => Object.keys(name)))].sort();
+  return codes.includes('en') ? ['en', ...codes.filter((code) => code !== 'en')] : codes;
+}
+
+/** A name column's heading, which says the language only where there is more than one. */
+export function nameHeading(code: string, shown: readonly string[]): string {
+  return shown.length === 1 ? 'Name' : `Name (${languageName(code)})`;
 }

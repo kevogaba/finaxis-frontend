@@ -324,6 +324,12 @@ export const CHART_TEMPLATE_ADOPTION_STATUSES: ReferenceTable = [
   { value: 'WITHDRAWN', label: 'Withdrawn' },
 ];
 
+/** `ChartTemplateStatus`, `domain/ChartTemplateModel.kt`. */
+export const CHART_TEMPLATE_STATUSES: ReferenceTable = [
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'RETIRED', label: 'Retired' },
+];
+
 const CHART_TEMPLATE_ADOPTION_TONES: Readonly<Record<string, StatusTone>> = {
   PENDING_APPROVAL: 'warning',
   APPROVED: 'success',

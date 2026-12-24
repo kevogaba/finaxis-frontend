@@ -30,9 +30,10 @@ const STATUSES: readonly string[] = ['PENDING_APPROVAL', 'APPROVED', 'REJECTED',
 const REASON_MAX = 500;
 
 export const CHART_TEMPLATE_ID = 'c7000000-0000-4000-8000-000000000001';
-const TEMPLATE = {
+/** One template of the Tanzanian tier 3A pack (`REGULATORY_PACKS`). */
+export const CHART_TEMPLATE = {
   id: CHART_TEMPLATE_ID,
-  pack_id: 'c7000000-0000-4000-8000-0000000000aa',
+  pack_id: '18000000-0000-4000-8000-000000000001',
   code: 'SACCO-GENERIC',
   version_number: 1,
   name: 'Generic SACCO chart (provisional)',
@@ -182,7 +183,7 @@ const manual = (code: string, special: Special) =>
 const accountWire = (
   [code, parent, accountClass, en, sw, special = {}]: Seed,
   index: number,
-  language: string,
+  languages: readonly string[],
 ) => ({
   account_code: code,
   parent_code: parent,
@@ -194,11 +195,15 @@ const accountWire = (
   control_subledger_kind: special.control ?? null,
   designation: special.designation ?? null,
   balance_watch: special.watch ?? null,
-  names: { [language]: language === 'sw' ? sw : en },
+  names: Object.fromEntries(languages.map((code) => [code, code === 'sw' ? sw : en])),
   classifications:
     special.cashFlow === undefined ? {} : { CASH_FLOW: { CASH_FLOW: special.cashFlow } },
   sort_order: index + 1,
 });
+
+/** The template's accounts, named in `languages`. */
+export const templateAccounts = (languages: readonly string[]) =>
+  ACCOUNTS.map((account, index) => accountWire(account, index, languages));
 
 const adoptionWire = (adoption: FakeAdoption) => ({
   id: adoption.id,
@@ -216,7 +221,7 @@ const adoptionWire = (adoption: FakeAdoption) => ({
 const adoptionsOf = (state: RunState): FakeAdoption[] => state.chartTemplates?.adoptions ?? [];
 
 /** An offset page whose bad `page` or `size` is a 422, as every accounting history page. */
-function historyPage<T>(items: readonly T[], query: URLSearchParams) {
+export function historyPage<T>(items: readonly T[], query: URLSearchParams) {
   const bounds = [
     ['page', 0, Number.MAX_SAFE_INTEGER],
     ['size', 1, 100],
@@ -245,7 +250,7 @@ function idParam(context: RouteContext): string {
   return id.toLowerCase();
 }
 
-const templateNotFound = () =>
+export const templateNotFound = () =>
   problem(404, 'accounting.chart_template_not_found', 'The chart template does not exist.');
 
 function requireLanguage(state: RunState, language: string): void {
@@ -381,7 +386,7 @@ export const chartTemplateRoutes: readonly Route[] = [
   route('GET', TEMPLATES, (context) => {
     const access = accessFor(context, VIEW);
     requirePermission(access, VIEW);
-    const offered = context.state.chartTemplates === undefined ? [] : [TEMPLATE];
+    const offered = context.state.chartTemplates === undefined ? [] : [CHART_TEMPLATE];
     sendJson(context.res, 200, historyPage(offered, context.query));
   }),
 
@@ -394,12 +399,10 @@ export const chartTemplateRoutes: readonly Route[] = [
     }
     requirePermission(access, VIEW);
     historyPage([], context.query);
-    if (context.state.chartTemplates === undefined || id !== TEMPLATE.id) throw templateNotFound();
+    if (context.state.chartTemplates === undefined || id !== CHART_TEMPLATE.id)
+      throw templateNotFound();
     requireLanguage(context.state, language);
-    const page = historyPage(
-      ACCOUNTS.map((account, index) => accountWire(account, index, language)),
-      context.query,
-    );
+    const page = historyPage(templateAccounts([language]), context.query);
     sendJson(context.res, 200, page);
   }),
 
@@ -452,7 +455,7 @@ export const chartTemplateRoutes: readonly Route[] = [
       () => {
         const { state } = context;
         const templates = state.chartTemplates;
-        if (templates === undefined || templateId.toLowerCase() !== TEMPLATE.id) {
+        if (templates === undefined || templateId.toLowerCase() !== CHART_TEMPLATE.id) {
           throw templateNotFound();
         }
         requireLanguage(state, language);
@@ -468,7 +471,7 @@ export const chartTemplateRoutes: readonly Route[] = [
         }
         const created: FakeAdoption = {
           id: randomUUID(),
-          templateId: TEMPLATE.id,
+          templateId: CHART_TEMPLATE.id,
           languageCode: language,
           status: 'PENDING_APPROVAL',
           accountCount: null,
