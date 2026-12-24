@@ -64,6 +64,7 @@ vi.mock('@/components/shell/app-shell', () => ({
     notifications,
     heldAtAnyBranch,
     viewsAccounting,
+    viewsMembers,
   }: {
     children: React.ReactNode;
     context: unknown;
@@ -74,6 +75,7 @@ vi.mock('@/components/shell/app-shell', () => ({
     notifications: unknown;
     heldAtAnyBranch: unknown;
     viewsAccounting: unknown;
+    viewsMembers: unknown;
   }) => {
     renderedShell({
       context,
@@ -84,6 +86,7 @@ vi.mock('@/components/shell/app-shell', () => ({
       notifications,
       heldAtAnyBranch,
       viewsAccounting,
+      viewsMembers,
     });
     return children;
   },
@@ -162,9 +165,11 @@ describe('AuthenticatedLayout', () => {
         administration: expect.anything(),
         'platform-administration': expect.anything(),
         accounting: expect.anything(),
+        members: expect.anything(),
       }),
       heldAtAnyBranch: [],
       viewsAccounting: false,
+      viewsMembers: false,
     });
     expect(profileToFinaxisUser).toHaveBeenCalledWith(profile, user);
   });
@@ -203,6 +208,12 @@ describe('AuthenticatedLayout', () => {
       [],
       [{ code: 'accounting_report.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
       ['accounting_report.view'],
+    ],
+    [
+      'member.view held at a branch only',
+      [],
+      [{ code: 'member.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
+      ['member.view'],
     ],
     [
       'gl_account.view held at a branch only (not a target-aware read)',
@@ -308,6 +319,44 @@ describe('AuthenticatedLayout', () => {
       render(await AuthenticatedLayout({ children: <div /> }));
 
       expect(renderedShell).toHaveBeenCalledWith(expect.objectContaining({ viewsAccounting }));
+    },
+  );
+
+  it.each([
+    ['administration', true],
+    // The platform context can't call the tenant's member routes.
+    ['platform-administration', false],
+  ])(
+    'tells the shell whether members are viewable, from a branch grant, in %s: %s',
+    async (moduleId, viewsMembers) => {
+      getAuthenticatedUser.mockResolvedValueOnce({
+        id: 'user-1',
+        name: 'Jane Muthoni',
+        email: 'jane.muthoni@finaxis.test',
+        roles: [],
+        branches: [],
+      });
+      getCurrentContextProfile.mockResolvedValueOnce({
+        kind: 'resolved',
+        context: {
+          branch: null,
+          module: { id: moduleId, name: 'Workspace' },
+          organization: { id: 'organisation-1', name: 'Finaxis Holdings' },
+        },
+        profile: {
+          user_id: 'u',
+          full_name: 'Jane',
+          email: 'j@x',
+          branches: [],
+          roles: [],
+          permissions: [],
+          permission_scopes: [{ code: 'member.view', scope: 'BRANCH', branch_ids: ['b-2'] }],
+        },
+      });
+
+      render(await AuthenticatedLayout({ children: <div /> }));
+
+      expect(renderedShell).toHaveBeenCalledWith(expect.objectContaining({ viewsMembers }));
     },
   );
 

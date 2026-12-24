@@ -8,6 +8,8 @@ describe('safeContextDestination', () => {
     '/platform-admin/tenants',
     '/accounting',
     '/accounting/journals',
+    '/members',
+    '/members/find',
     '/profile',
     '/profile/contexts',
   ])('keeps the allowed in-app path %s', (path) => {

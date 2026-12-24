@@ -1,0 +1,69 @@
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
+import { StatusChip } from '@/components/data-display/status-chip';
+import { TruncatedText } from '@/components/data-display/truncated-text';
+import type { MemberSummary } from '../member-contract';
+import { memberTypeLabel } from '../member-rules';
+
+export interface MemberRow {
+  member: MemberSummary;
+  /** The home branch's name, or its short id: the platform sends only the id (MG-10). */
+  branch: string;
+}
+
+/** The register, by name, which is the platform's one order: no column sorts (MG-5). */
+export function MemberDirectoryTable({ rows }: { rows: readonly MemberRow[] }) {
+  return (
+    // Keyboard-scrollable at 375 px, where the 760 px table overflows, as the other directories.
+    <TableContainer
+      tabIndex={0}
+      role="region"
+      aria-label="Members table"
+      sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}
+    >
+      <Table stickyHeader aria-label="Members" sx={{ minWidth: 760 }}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Name</TableCell>
+            <TableCell>Member number</TableCell>
+            <TableCell>Type</TableCell>
+            <TableCell>Branch</TableCell>
+            <TableCell>Status</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map(({ member, branch }) => (
+            <TableRow key={member.id}>
+              <TableCell>
+                <TruncatedText value={member.displayName} maxWidth={320} />
+              </TableCell>
+              <TableCell>
+                {member.memberNumber === null ? (
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Not issued
+                  </Typography>
+                ) : (
+                  <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
+                    {member.memberNumber}
+                  </Typography>
+                )}
+              </TableCell>
+              <TableCell>{memberTypeLabel(member.memberType)}</TableCell>
+              <TableCell>
+                <TruncatedText value={branch} maxWidth={200} />
+              </TableCell>
+              <TableCell>
+                <StatusChip value={member.status} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+}

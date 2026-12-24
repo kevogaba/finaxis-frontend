@@ -586,6 +586,31 @@ export interface FakeBylawVersion {
   rowVersion: number;
 }
 
+/** A member of the society (platform V76, #532), never a staff membership. */
+export interface FakeMember {
+  id: string;
+  organisationId: string;
+  /** Issued at admission: `null` until then. */
+  memberNumber: string | null;
+  memberType: 'INDIVIDUAL' | 'JOINT' | 'GROUP' | 'CORPORATE';
+  status:
+    | 'DRAFT'
+    | 'SUBMITTED'
+    | 'UNDER_REVIEW'
+    | 'APPROVED'
+    | 'ACTIVE'
+    | 'DORMANT'
+    | 'SUSPENDED'
+    | 'EXITING'
+    | 'EXITED'
+    | 'REJECTED'
+    | 'WITHDRAWN';
+  homeBranchId: string;
+  displayName: string;
+  createdBy: string;
+  rowVersion: number;
+}
+
 /** An exchange-rate tolerance as the fake stores it; `currencyCode: null` is the default. */
 export interface FakeExchangeRateTolerance {
   id: string;
@@ -774,6 +799,8 @@ export interface RunState {
   authorityLimits?: FakeAuthorityLimit[];
   /** The tenant's by-law versions (#534, V77). */
   bylaws?: FakeBylawVersion[];
+  /** The society's members (#532, V76). */
+  members?: FakeMember[];
   /** The exchange-rate tolerances (routes/exchange-rate-tolerances.mts), seeded by its scenarios only:
    * while an approved default is among them, a journal's foreign rates are checked. */
   exchangeRateTolerances?: FakeExchangeRateTolerance[];

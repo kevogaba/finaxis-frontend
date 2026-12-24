@@ -24,6 +24,13 @@ describe('resolveWorkspace', () => {
     });
   });
 
+  it('resolves /members and its pages to the Members workspace', () => {
+    const members = { id: 'members', name: 'Members' };
+    expect(resolveWorkspace('/members', administrationModule)).toEqual(members);
+    expect(resolveWorkspace('/members/find', administrationModule)).toEqual(members);
+    expect(resolveWorkspace('/membersx', administrationModule).id).toBe('administration');
+  });
+
   it('resolves every other path to the context module', () => {
     expect(resolveWorkspace('/admin/users', administrationModule)).toEqual({
       id: 'administration',

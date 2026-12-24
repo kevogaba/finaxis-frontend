@@ -1,0 +1,14 @@
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
+import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
+import { MEMBERS_ANY_BRANCH_CODES } from './members-permissions';
+
+/** Members navigation. The Register is the workspace's landing page: there is no overview. */
+export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
+  {
+    href: '/members',
+    label: 'Register',
+    icon: GroupsOutlined,
+    requiresAny: MEMBERS_ANY_BRANCH_CODES,
+    anyBranch: true,
+  },
+];

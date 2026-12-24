@@ -12,6 +12,7 @@ import { RAIL_EXPANDED_WIDTH } from './workspace-drawer';
 const WORKSPACES: readonly (string | undefined)[] = [
   'admin',
   'accounting',
+  'members',
   'platform-admin',
   'profile',
 ];
@@ -44,7 +45,10 @@ export function AppLoading() {
     workspace === 'profile'
       ? 'record'
       : section === undefined
-        ? 'overview'
+        ? // The Members workspace opens on its register, the others on an overview.
+          workspace === 'members'
+          ? 'list'
+          : 'overview'
         : shapeFor(pathname, `/${workspace}/${section}`, 'list');
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>

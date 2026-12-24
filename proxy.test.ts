@@ -19,6 +19,15 @@ describe('proxy', () => {
     );
   });
 
+  it('redirects members routes without a session cookie', () => {
+    const response = proxy(requestFor('/members'));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:3100/login?reason=session_expired',
+    );
+  });
+
   it('redirects accounting routes without a session cookie', () => {
     const response = proxy(requestFor('/accounting/journals'));
 
@@ -59,6 +68,7 @@ describe('proxy', () => {
     expect(config.matcher).toEqual([
       '/admin/:path*',
       '/accounting/:path*',
+      '/members/:path*',
       '/platform-admin/:path*',
       '/profile/:path*',
     ]);

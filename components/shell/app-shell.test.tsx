@@ -171,6 +171,30 @@ describe('AppShell', () => {
     expect(screen.queryByText('Tenant node')).not.toBeInTheDocument();
   });
 
+  it('shows the Members navigation and notifications on a members path', () => {
+    pathname.value = '/members';
+    renderWithProviders(
+      <AppShell
+        user={USER}
+        context={ADMINISTRATION}
+        initialNavCollapsed={false}
+        platformOrganisationId="platform"
+        heldAtAnyBranch={['member.view']}
+        viewsMembers
+        notifications={{ members: <span>Members node</span> }}
+      >
+        <div />
+      </AppShell>,
+    );
+
+    expect(screen.getByRole('navigation', { name: 'Members' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Register' })).toHaveAttribute('href', '/members');
+    expect(screen.getByText('Members node')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Current workspace: Members. Switch application' }),
+    ).toBeInTheDocument();
+  });
+
   it('persists the collapse preference in a cookie', async () => {
     const user = userEvent.setup();
     renderWithProviders(
