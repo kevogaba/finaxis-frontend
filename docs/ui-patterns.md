@@ -64,6 +64,22 @@ An edit form with a page of its own has its own `PageHeader` ("Edit role", with 
 the eyebrow), and no record tabs or actions: any of them could leave a half-typed form. Put the
 record's header, tabs and tab pages in a `(record)` route group, and `edit/` beside it.
 
+## Unsaved changes
+
+Leaving a page with unsaved changes asks "Leave without saving?" first
+(`components/navigation/unsaved-changes.tsx`).
+
+- A React Hook Form calls `useUnsavedForm(control)`; an editor with its own state calls
+  `useUnsavedChanges(unsaved)`. A test fails on a form without it. Pass `{ shouldDirty: true }` to a
+  `setValue` that is the person's own edit, or the form won't notice it.
+- Every link asks, because every link is `components/navigation/next-link.tsx`: don't import
+  `next/link`. A control that navigates without a link wraps it: `guard(() => router.push(...))`.
+- A link whose words, or the error it sits in, already say it ("Leave without saving", "Reload the
+  lines") takes `dropsChanges` and doesn't ask.
+- Back and Forward ask where the browser has the Navigation API. Closing or reloading the tab brings
+  up the browser's own question. A save never asks: its redirect is not a link.
+- Dialogs, drawers and forms that keep nothing (a dry run) don't ask.
+
 ## Loading
 
 - Every section has a `loading.tsx` that renders `RouteSkeleton` with its own address. It shows the

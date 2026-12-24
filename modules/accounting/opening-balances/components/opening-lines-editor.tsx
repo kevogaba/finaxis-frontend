@@ -17,6 +17,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedChanges } from '@/components/navigation/unsaved-changes';
 import { replaceOpeningLinesAction } from '../opening-actions';
 import { OPENING_MAX_LINES, type OpeningLine } from '../opening-contract';
 import type { OpeningActionResult } from '../opening-failures';
@@ -85,11 +86,14 @@ export function OpeningLinesEditor({
 }: OpeningLinesEditorProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const nextKey = useRef(1);
-  const [lines, setLines] = useState<readonly EditorLine[]>(() =>
+  const [firstLines] = useState<readonly EditorLine[]>(() =>
     initialLines.length === 0
       ? [blankLine('start-1'), { ...blankLine('start-2'), side: 'CREDIT' }]
       : editorLinesFrom(initialLines, functionalCurrency),
   );
+  const [lines, setLines] = useState(firstLines);
+  // Every edit makes a new array, so an edit that is undone by hand still counts as a change.
+  useUnsavedChanges(lines !== firstLines);
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState('');
   /** The lines the filter matched when it was typed, so that editing one doesn't make it vanish. */
@@ -258,7 +262,7 @@ export function OpeningLinesEditor({
           {stale && (
             <>
               {' '}
-              <NextLink href={`/accounting/opening-balances/${batchId}/lines`}>
+              <NextLink href={`/accounting/opening-balances/${batchId}/lines`} dropsChanges>
                 Reload the lines
               </NextLink>
             </>
@@ -413,6 +417,7 @@ export function OpeningLinesEditor({
           component={NextLink}
           href={`/accounting/opening-balances/${batchId}`}
           variant="outlined"
+          dropsChanges
         >
           Leave without saving
         </Button>

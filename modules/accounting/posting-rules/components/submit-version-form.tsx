@@ -8,6 +8,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { factsFormSchema, type FactsFormValues } from '../facts-schema';
 import { submitRuleVersionAction } from '../posting-rule-actions';
@@ -45,6 +46,7 @@ export function SubmitVersionForm({
     resolver: zodResolver(schema),
     defaultValues: { mappingSetId: '', facts: prompts.map(blankFact) },
   });
+  useUnsavedForm(control);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {

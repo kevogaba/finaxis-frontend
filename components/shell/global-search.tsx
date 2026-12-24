@@ -14,6 +14,7 @@ import Typography from '@mui/material/Typography';
 import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { useApplicationContext } from '@/components/shell/organization-context';
+import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
 import { searchResponseSchema } from '@/modules/administration/search/search-contract';
 import {
   searchOptions,
@@ -54,6 +55,7 @@ function SearchBox({
   onNavigate?: () => void;
 }) {
   const router = useRouter();
+  const { guard } = useUnsavedChangesGuard();
   const [input, setInput] = useState('');
   const [open, setOpen] = useState(false);
   // The answer is kept with the text that produced it, so a newer text never shows an older list.
@@ -136,7 +138,10 @@ function SearchBox({
         if (!chosen?.href) return;
         onNavigate?.();
         setInput('');
-        router.push(chosen.href);
+        const { href } = chosen;
+        guard(() => {
+          router.push(href);
+        });
       }}
       // MUI's default group is an `li` inside the listbox, which ARIA does not allow: the group is a
       // presentational wrapper around a labelled `group` of options.

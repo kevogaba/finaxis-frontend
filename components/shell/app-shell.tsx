@@ -11,6 +11,7 @@ import type { ApplicationContext } from '@/config/application-context';
 import { accountingNavigationItems } from '@/modules/accounting/accounting-navigation';
 import { administrationNavigationItems } from '@/modules/administration/administration-navigation';
 import { platformAdministrationNavigationItems } from '@/modules/platform-administration/platform-administration-navigation';
+import { UnsavedChangesProvider } from '@/components/navigation/unsaved-changes';
 import { AppFooter } from './app-footer';
 import { ContextSwitcherDialog } from './context-switcher-dialog';
 import { GlobalHeader } from './global-header';
@@ -81,53 +82,55 @@ export function AppShell({
 
   return (
     <ApplicationContextProvider value={context}>
-      <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
-        <WorkspaceDrawer
-          items={items}
-          navigationAriaLabel={workspace.name}
-          collapsed={collapsed}
-          onToggleCollapsed={() => {
-            const next = !collapsed;
-            setCollapsed(next);
-            writeNavCollapsed(next);
-          }}
-          mobileOpen={mobileOpen && !isDesktop}
-          onMobileClose={() => {
-            setMobileOpen(false);
-          }}
-          footerTitle={context.organization.name}
-          footerSubtitle={context.branch?.name ?? 'All branches'}
-        />
-        <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <GlobalHeader
-            user={user}
-            platformOrganisationId={platformOrganisationId}
-            workspace={workspace}
-            viewsAccounting={viewsAccounting}
-            onOpenNavigation={() => {
-              setMobileOpen(true);
+      <UnsavedChangesProvider>
+        <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
+          <WorkspaceDrawer
+            items={items}
+            navigationAriaLabel={workspace.name}
+            collapsed={collapsed}
+            onToggleCollapsed={() => {
+              const next = !collapsed;
+              setCollapsed(next);
+              writeNavCollapsed(next);
             }}
-            onOpenContextSwitcher={() => {
-              setContextOpen(true);
+            mobileOpen={mobileOpen && !isDesktop}
+            onMobileClose={() => {
+              setMobileOpen(false);
             }}
-            businessDate={businessDate}
-            notifications={notifications?.[workspace.id]}
-            search={search?.[workspace.id]}
+            footerTitle={context.organization.name}
+            footerSubtitle={context.branch?.name ?? 'All branches'}
           />
-          <Box component="main" sx={{ flexGrow: 1, px: { xs: 3.5, md: 6 }, pt: 5, pb: 4 }}>
-            {children}
+          <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <GlobalHeader
+              user={user}
+              platformOrganisationId={platformOrganisationId}
+              workspace={workspace}
+              viewsAccounting={viewsAccounting}
+              onOpenNavigation={() => {
+                setMobileOpen(true);
+              }}
+              onOpenContextSwitcher={() => {
+                setContextOpen(true);
+              }}
+              businessDate={businessDate}
+              notifications={notifications?.[workspace.id]}
+              search={search?.[workspace.id]}
+            />
+            <Box component="main" sx={{ flexGrow: 1, px: { xs: 3.5, md: 6 }, pt: 5, pb: 4 }}>
+              {children}
+            </Box>
+            <AppFooter />
           </Box>
-          <AppFooter />
         </Box>
-      </Box>
-      <ContextSwitcherDialog
-        open={contextOpen}
-        onClose={() => {
-          setContextOpen(false);
-        }}
-        platformOrganisationId={platformOrganisationId}
-        canSelectBranch={canTenantWide(user, 'auth.select_branch')}
-      />
+        <ContextSwitcherDialog
+          open={contextOpen}
+          onClose={() => {
+            setContextOpen(false);
+          }}
+          platformOrganisationId={platformOrganisationId}
+          canSelectBranch={canTenantWide(user, 'auth.select_branch')}
+        />
+      </UnsavedChangesProvider>
     </ApplicationContextProvider>
   );
 }

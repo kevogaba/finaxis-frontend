@@ -14,6 +14,7 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { BALANCE_WATCH_KINDS } from '../../reference-data';
@@ -50,6 +51,7 @@ export function ProposeThresholdForm({
     resolver: zodResolver(proposeThresholdSchema),
     defaultValues: { watchKind: initialKind ?? 'SUSPENSE', amount: '' },
   });
+  useUnsavedForm(control);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {

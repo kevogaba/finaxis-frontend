@@ -19,6 +19,7 @@ import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { createFiscalYearAction } from '../fiscal-actions';
@@ -168,6 +169,7 @@ export function FiscalYearForm({ contextOrganisationId, cancelHref }: FiscalYear
     resolver: zodResolver(yearFormResolverSchema),
     defaultValues: defaultsFor(),
   });
+  useUnsavedForm(control);
   const rows = useFieldArray({ control, name: 'periods' });
   const atMinimum = rows.fields.length <= 1;
   const atLimit = rows.fields.length >= MAX_PERIODS;

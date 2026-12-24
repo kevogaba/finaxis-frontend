@@ -14,6 +14,7 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import { basisPointsAsPercent } from '@/lib/accounting/money';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
@@ -56,6 +57,7 @@ export function ProposeToleranceForm({
       maxRateAgeDays: '0',
     },
   });
+  useUnsavedForm(control);
   const [scope, bandBps] = useWatch({ control, name: ['scope', 'bandBps'] });
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {

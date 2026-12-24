@@ -15,6 +15,7 @@ import FormHelperText from '@mui/material/FormHelperText';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { createAccountAction, updateAccountAction } from '../chart-actions';
@@ -160,6 +161,7 @@ export function AccountForm({
     resolver: zodResolver(account ? accountEditFormSchema : accountFormSchema),
     defaultValues: defaultsFor(account, initialParentAccountId),
   });
+  useUnsavedForm(control);
   const designation = useWatch({ control, name: 'designation' }) ?? '';
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {

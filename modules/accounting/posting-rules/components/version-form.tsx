@@ -10,6 +10,7 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { canHoldLeg, type LegAccount } from '../leg-accounts';
@@ -87,6 +88,7 @@ export function VersionForm({
         legs: [blankLeg('DEBIT'), blankLeg('CREDIT')],
       },
     });
+  useUnsavedForm(control);
   const { fields, append, remove } = useFieldArray({ control, name: 'legs' });
   const legs = useWatch({ control, name: 'legs' });
   const { errors } = useFormState({ control });

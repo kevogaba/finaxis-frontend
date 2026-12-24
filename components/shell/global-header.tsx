@@ -11,6 +11,7 @@ import Typography from '@mui/material/Typography';
 import DomainOutlined from '@mui/icons-material/DomainOutlined';
 import KeyboardArrowDownOutlined from '@mui/icons-material/KeyboardArrowDownOutlined';
 import MenuOutlined from '@mui/icons-material/MenuOutlined';
+import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
 import type { FinaxisUser } from '@/auth/auth.types';
 import { AppSwitcher } from './app-switcher';
 import { ThemeModeMenu } from './theme-mode-menu';
@@ -48,6 +49,10 @@ export function GlobalHeader({
   search,
 }: GlobalHeaderProps) {
   const { organization, branch } = useApplicationContext();
+  const { guard } = useUnsavedChangesGuard();
+  const openContextSwitcher = () => {
+    guard(onOpenContextSwitcher);
+  };
 
   return (
     <AppBar position="sticky">
@@ -79,12 +84,12 @@ export function GlobalHeader({
           moduleName={workspace.name}
           currentModuleId={workspace.id}
           platformOrganisationId={platformOrganisationId}
-          onOpenContextSwitcher={onOpenContextSwitcher}
+          onOpenContextSwitcher={openContextSwitcher}
           viewsAccounting={viewsAccounting}
         />
 
         <Button
-          onClick={onOpenContextSwitcher}
+          onClick={openContextSwitcher}
           aria-haspopup="dialog"
           color="inherit"
           // Its name contains the visible words, in order (WCAG 2.5.3); the two names are separate
@@ -140,7 +145,7 @@ export function GlobalHeader({
             trigger="icon"
             currentModuleId={workspace.id}
             platformOrganisationId={platformOrganisationId}
-            onOpenContextSwitcher={onOpenContextSwitcher}
+            onOpenContextSwitcher={openContextSwitcher}
             viewsAccounting={viewsAccounting}
           />
           {notifications}

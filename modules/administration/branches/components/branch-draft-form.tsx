@@ -11,6 +11,7 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { createBranchDraft, updateBranch } from '../branch-actions';
@@ -125,6 +126,7 @@ export function BranchDraftForm({
       ...Object.fromEntries(ADDRESS_KEYS.map((key) => [key, branch?.address[key] ?? ''])),
     },
   });
+  useUnsavedForm(control);
   const otherAddress = otherAddressEntries(branch?.address ?? {});
   const submitRef = useRef<HTMLButtonElement>(null);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(

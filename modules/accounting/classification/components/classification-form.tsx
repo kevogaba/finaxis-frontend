@@ -10,6 +10,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { classifyAccountAction } from '../classification-actions';
@@ -48,6 +49,7 @@ export function ClassificationForm({
     resolver: zodResolver(classificationFormSchema),
     defaultValues: { lines: fields.map((field) => field.value) },
   });
+  useUnsavedForm(control);
   const { errors } = useFormState({ control });
   // The resolver puts an error on the whole list under `root`; the action's is set on it directly.
   const linesError = errors.lines?.root?.message ?? errors.lines?.message;

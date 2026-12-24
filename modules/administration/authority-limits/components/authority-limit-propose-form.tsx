@@ -11,6 +11,7 @@ import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { proposeAuthorityLimit } from '../authority-limit-actions';
@@ -117,6 +118,7 @@ export function AuthorityLimitProposeForm({
       effectiveTo: '',
     },
   });
+  useUnsavedForm(control);
   const subjectType = useWatch({ control, name: 'subjectType' });
   const roleId = useWatch({ control, name: 'roleId' });
   const userId = useWatch({ control, name: 'userId' });

@@ -13,6 +13,7 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { EXCHANGE_RATE_TYPES } from '../../reference-data';
@@ -66,6 +67,7 @@ export function ProposeRatesForm({
     resolver: zodResolver(schema),
     defaultValues: { rates: [{ ...blankRow(), ...initial }] },
   });
+  useUnsavedForm(control);
   const { fields, append, remove } = useFieldArray({ control, name: 'rates' });
   const rows = useWatch({ control, name: 'rates' });
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(

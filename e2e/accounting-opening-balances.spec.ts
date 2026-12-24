@@ -155,6 +155,37 @@ test('shows a rejection first, and edits every line of a long draft', async ({
   await expect(bodyRows(page, LINES_TABLE)).toHaveCount(10);
 });
 
+test('leaving unsaved lines or a chosen file asks first, unless the link says so', async ({
+  page,
+  context,
+}, testInfo) => {
+  const question = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+  const overview = page
+    .getByRole('navigation', { name: 'Accounting' })
+    .getByRole('link', { name: 'Overview', exact: true });
+  const askThenStay = async () => {
+    await overview.click();
+    await question.getByRole('button', { name: 'Stay on this page' }).click();
+    await expect(question).toHaveCount(0);
+  };
+  await authenticate(context, testInfo, 'opening-draft-as-preparer');
+  await enter(page, LINES, 'Edit lines');
+  await field(page, 'Amount in KES, line 1').fill('5');
+  await askThenStay();
+  await expect(field(page, 'Amount in KES, line 1')).toHaveValue('5');
+  await main(page).getByRole('link', { name: 'Leave without saving' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+
+  await headerMenuItem(page, 'opening balances', 'Import lines');
+  await expect(page.getByRole('heading', { level: 1, name: 'Import CSV' })).toBeVisible();
+  await chooseFile(page, ['1000-1.2,,KES,DEBIT,500.00,,']);
+  await expect(mainText(page, 'balances.csv: 1 line after the header.')).toBeVisible();
+  await askThenStay();
+  await main(page).getByRole('link', { name: 'Leave without importing' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(question).toHaveCount(0);
+});
+
 test('refuses a save made from an older version of the lines', async ({
   page,
   context,

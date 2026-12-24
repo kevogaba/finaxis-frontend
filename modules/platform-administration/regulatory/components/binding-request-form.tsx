@@ -10,6 +10,7 @@ import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { requestRegulatoryBinding } from '../binding-actions';
@@ -64,6 +65,7 @@ export function BindingRequestForm({
     resolver: zodResolver(requestFormSchema(bound)),
     defaultValues: { packCode: '', effectiveFrom: '' },
   });
+  useUnsavedForm(control);
   const submitRef = useRef<HTMLButtonElement>(null);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {

@@ -9,6 +9,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { createRole, updateRole } from '../role-actions';
@@ -43,6 +44,7 @@ interface RoleFormProps {
 export function RoleForm({ role, contextOrganisationId }: RoleFormProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const {
+    control,
     register,
     handleSubmit,
     setError,
@@ -55,6 +57,7 @@ export function RoleForm({ role, contextOrganisationId }: RoleFormProps) {
       description: role?.description ?? '',
     },
   });
+  useUnsavedForm(control);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {

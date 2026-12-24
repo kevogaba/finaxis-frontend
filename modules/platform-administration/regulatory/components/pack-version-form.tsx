@@ -11,6 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { amendPackVersion, proposePackVersion } from '../pack-version-actions';
@@ -114,6 +115,7 @@ export function PackVersionForm({
       parameters: rows.length > 0 ? [...rows] : [blankRow()],
     },
   });
+  useUnsavedForm(control);
   const { fields, append, remove } = useFieldArray({ control, name: 'parameters' });
   // The rows as the user has them now: the field array's own copies keep the values the row opened on.
   const current = useWatch({ control, name: 'parameters' });
@@ -317,9 +319,15 @@ export function PackVersionForm({
                     value={choice}
                     onChange={(event) => {
                       const next = applyTypeChoice(row, event.target.value as TypeChoice);
-                      setValue(`parameters.${index}.valueType`, next.valueType);
-                      setValue(`parameters.${index}.enumList`, next.enumList);
-                      setValue(`parameters.${index}.valueText`, next.valueText);
+                      setValue(`parameters.${index}.valueType`, next.valueType, {
+                        shouldDirty: true,
+                      });
+                      setValue(`parameters.${index}.enumList`, next.enumList, {
+                        shouldDirty: true,
+                      });
+                      setValue(`parameters.${index}.valueText`, next.valueText, {
+                        shouldDirty: true,
+                      });
                     }}
                   >
                     {TYPE_CHOICES.map((type) => (
@@ -346,7 +354,9 @@ export function PackVersionForm({
                       required
                       value={row.valueText}
                       onChange={(event) => {
-                        setValue(`parameters.${index}.valueText`, event.target.value);
+                        setValue(`parameters.${index}.valueText`, event.target.value, {
+                          shouldDirty: true,
+                        });
                       }}
                       error={Boolean(rowErrors?.valueText)}
                       helperText={rowErrors?.valueText?.message ?? VALUE_HINTS.BOOLEAN}

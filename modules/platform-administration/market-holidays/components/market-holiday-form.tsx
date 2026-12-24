@@ -11,6 +11,7 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { countryOptions } from '@/modules/platform-administration/tenants/tenant-rules';
@@ -59,6 +60,7 @@ export function MarketHolidayForm({
     resolver: zodResolver(marketHolidayFormSchema),
     defaultValues: { marketCode: '', holidayDate: '', name: '', sourceCitation: '' },
   });
+  useUnsavedForm(control);
   const submitRef = useRef<HTMLButtonElement>(null);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
