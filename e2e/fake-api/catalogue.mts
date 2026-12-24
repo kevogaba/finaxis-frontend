@@ -135,6 +135,19 @@ opening_balance.view VIEW     TENANT   LOW      accounting -                    
 opening_balance.prepare MUTATION TENANT   MEDIUM   accounting gl_account.view,opening_balance.view Prepare opening balances
 opening_balance.approve MUTATION TENANT   HIGH     accounting journal.view,opening_balance.view Approve opening balances
 opening_balance.reverse MUTATION TENANT   HIGH     accounting journal.view,opening_balance.view Reverse opening balances
+chart_template.adopt MUTATION TENANT   MEDIUM   accounting gl_account.view           Request a chart template
+chart_template.approve MUTATION TENANT   HIGH     accounting gl_account.view           Approve a chart template
+appropriation.view VIEW     TENANT   LOW      accounting -                         View surplus appropriations
+appropriation.prepare MUTATION TENANT   MEDIUM   accounting appropriation.view,gl_account.view Prepare a surplus appropriation
+appropriation.approve MUTATION TENANT   HIGH     accounting appropriation.view,journal.view Approve a surplus appropriation
+member.view VIEW     TENANT   LOW      member     -                         View members
+member.capture MUTATION TENANT   MEDIUM   member     member.view               Capture members
+member.approve MUTATION TENANT   HIGH     member     member.view               Approve members
+bylaw.view VIEW     TENANT   LOW      member     -                         View by-laws
+bylaw.propose MUTATION TENANT   HIGH     member     bylaw.view                Propose by-laws
+bylaw.approve MUTATION TENANT   HIGH     member     bylaw.view                Approve by-laws
+background_job.view VIEW     PLATFORM LOW      lifecycle  -                         View failed jobs
+background_job.rerun MUTATION PLATFORM HIGH     lifecycle  background_job.view       Run failed jobs again
 `;
 
 export interface CatalogueEntry {

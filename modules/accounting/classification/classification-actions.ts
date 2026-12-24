@@ -29,7 +29,8 @@ const FAILURES: NamedFailures = {
     formError: 'One of these lines is no longer in force. Reload the page and choose again.',
   },
   classification_not_applicable: {
-    formError: "One of these statements doesn't take this account's class. Reload the page.",
+    formError:
+      "This account's class can't take one of these lines. An equity account can't be on a cash line, for example. Choose another line.",
   },
   classification_pack_missing: {
     formError:

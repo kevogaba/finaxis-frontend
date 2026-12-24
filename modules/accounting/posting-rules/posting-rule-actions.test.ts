@@ -174,6 +174,8 @@ describe('saving a version', () => {
     ['posting_rule_version_stale', 409, /changed since you opened it/],
     ['posting_rule_version_not_editable', 409, /no longer a draft/],
     ['account_not_postable', 422, /must be active and postable/],
+    ['retained_earnings_account_restricted', 422, /retained earnings account/],
+    ['statutory_reserve_account_restricted', 422, /statutory reserve account/],
   ])('names %s', async (code, status, message) => {
     apiPatch.mockRejectedValue(refuse(status, code));
     expect(

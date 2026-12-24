@@ -130,6 +130,10 @@ async function replaceClassifications(context: RouteContext): Promise<void> {
       if (account.usage !== 'POSTABLE' || !schemeAppliesTo(item.scheme, account.accountClass)) {
         throw refused('classification_not_applicable');
       }
+      // `requireNoEquityAsCash`.
+      if (account.accountClass === 'EQUITY' && line.section === 'CASH') {
+        throw refused('classification_not_applicable');
+      }
     }
     const ids = wanted.map((item) => item.lineId);
     if (account.status !== 'DRAFT') requireClassified(state, account, ids);

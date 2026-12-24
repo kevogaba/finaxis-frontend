@@ -56,13 +56,15 @@ const NOT_REVERSIBLE: Readonly<Record<string, string | undefined>> = {
     "A year-end closing journal can't be reversed. Reopen the year's final period and close it again.",
   OPENING:
     "An opening journal can't be reversed on its own. Reverse the whole batch from Opening balances.",
+  APPROPRIATION:
+    "A surplus appropriation journal can't be reversed on its own. Reverse the appropriation instead.",
 };
 
 /**
  * Whether the journal can be reversed from the selected context, and the note for a holder who
- * must do something else first. The refusals come in R6's order (a reversal, a closing or opening
- * journal, then an already-reversed journal) and then R5's branch rule. Self-reversal is not
- * pre-empted: the wire carries no poster (AG-18).
+ * must do something else first. The refusals come in R6's order (a reversal, a closing, opening or
+ * appropriation journal, then an already-reversed journal) and then R5's branch rule. Self-reversal
+ * is not pre-empted: the wire carries no poster (AG-18).
  */
 export function reversalState(
   journal: Pick<PostedJournal, 'entryType' | 'branchId' | 'reversedByJournalEntryId'>,

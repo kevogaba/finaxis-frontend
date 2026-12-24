@@ -219,7 +219,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-23: the roll-up and the income statement carry no `functional_currency_code`.** The trial balance and
   the balance sheet carry one, so the UI reads the currency with `settings.view` (AG-16) for these two. Ask:
   add `functional_currency_code` to the roll-up and income statement responses, as the other two have.
-- **AG-24: no report offers a comparative period.** The statements take one window (or one `as_of`), so a
+- **AG-24 (resolved by the platform at `d157449`, adopted in drift slice 3): no report offers a comparative period.** The statements take one window (or one `as_of`), so a
   reader cannot set this year beside last year on one page. Ask: an optional comparative window on the
   income statement and the balance sheet.
 - **AG-25: the statements omit header accounts.** The balance sheet and the income statement list postable
@@ -324,7 +324,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-56: saving an account's reporting lines takes no `row_version`.** It replaces the whole set, so two people can
   overwrite each other. The frontend reads the set again first, which narrows the window without closing it. Ask: a
   version on the read and the save.
-- **AG-57: no regulatory pack has reporting lines yet** (platform #525). Until one does, the pages say there is nothing
+- **AG-57 (resolved by the platform at `d157449`, V75): no regulatory pack has reporting lines yet** (platform #525). Until one does, the pages say there is nothing
   to choose. Ask: the first pack's lines.
 - **AG-58: a refused submit or approve doesn't say which statement or return lacks a line.** Ask: the missing schemes on
   `gl_account_unclassified`.

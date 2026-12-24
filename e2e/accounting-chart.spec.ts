@@ -286,6 +286,29 @@ test.describe('chart of accounts: the all-roles member', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Retained earnings/);
   });
 
+  test('refuses the statutory reserve designation with manual posting on, then creates it with it off', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-all-roles');
+    await enter(page, `${CHART}/new`, 'New account');
+
+    const main = page.getByRole('main');
+    await main.getByRole('textbox', { name: 'Code', exact: true }).fill('RESERVE');
+    await main.getByRole('textbox', { name: 'Name', exact: true }).fill('Statutory reserve fund');
+    await selectMuiOption(page, 'Account class', /^Equity$/);
+    await selectMuiOption(page, 'Usage', /^Postable$/);
+    await selectMuiOption(page, 'Designation', /^Statutory reserve$/);
+    await main.getByRole('checkbox', { name: 'Manual posting allowed' }).check();
+    await main.getByRole('button', { name: 'Create draft' }).click();
+    await expect(mainText(page, /This account can't hold this designation/)).toBeVisible();
+
+    await main.getByRole('checkbox', { name: 'Manual posting allowed' }).uncheck();
+    await main.getByRole('button', { name: 'Create draft' }).click();
+    await expect(page).toHaveURL(/\/accounting\/accounts\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Statutory reserve fund/);
+  });
+
   test('renames an active account on the edit page, where only name, description and monetary are editable', async ({
     context,
     page,

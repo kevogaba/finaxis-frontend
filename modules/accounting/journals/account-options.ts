@@ -54,15 +54,18 @@ export const getChartIndex = cache(async (pageCeiling?: number): Promise<ChartIn
   return { accounts, truncated: true };
 });
 
+/** Designated accounts only the ledger itself posts to; the platform refuses a manual line on one. */
+const RESERVED: readonly string[] = ['FX_REVALUATION', 'RETAINED_EARNINGS', 'STATUTORY_RESERVE'];
+
 /** Manual journals take an account that is active, postable, open to manual posting, not a control
- * account, and not the FX revaluation account (Assumption 4). */
+ * account, and not reserved for the ledger (Assumption 4). */
 export function isJournalPostable(account: GlAccount): boolean {
   return (
     account.status === 'ACTIVE' &&
     account.usage === 'POSTABLE' &&
     account.manualPostingAllowed &&
     !account.isControlAccount &&
-    account.designation !== 'FX_REVALUATION'
+    (account.designation === null || !RESERVED.includes(account.designation))
   );
 }
 

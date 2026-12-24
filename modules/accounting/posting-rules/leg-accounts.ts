@@ -14,7 +14,13 @@ export interface LegAccount {
 }
 
 /** Accounts only the ledger itself posts to; the platform refuses a rule that names one. */
-const RESERVED: readonly string[] = ['FX_REVALUATION', 'FX_REALISED', 'INTER_BRANCH'];
+const RESERVED: readonly string[] = [
+  'FX_REVALUATION',
+  'FX_REALISED',
+  'RETAINED_EARNINGS',
+  'STATUTORY_RESERVE',
+  'INTER_BRANCH',
+];
 
 export function toLegAccount(account: GlAccount): LegAccount {
   return {

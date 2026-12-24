@@ -269,10 +269,11 @@ const COUNTS_ATTEMPTS: readonly InvitationStatus[] = ['FAILED', 'IN_PROGRESS'];
 
 /** The Onboarding card's invitation facts (BG-11): where the identity provisioning stands, with the
  * attempts once there was more than one while it failed or is in progress, the reason while it is
- * FAILED, and when it last changed, in the organisation's zone. A time it lacks is left out, never
- * shown blank. Labelled "Identity provisioning", not "Invitation": a NOT_REQUIRED one (an account
- * that already had an identity) can still be sent its invitation again. `retryable`: Retry
- * provisioning is offered beside it, so the reason may say to retry. */
+ * FAILED or the last error while the platform retries it, and when it last changed, in the
+ * organisation's zone. A time it lacks is left out, never shown blank. Labelled "Identity
+ * provisioning", not "Invitation": a NOT_REQUIRED one (an account that already had an identity) can
+ * still be sent its invitation again. `retryable`: Retry provisioning is offered beside it, so the
+ * reason may say to retry. */
 export function invitationFacts(
   invitation: Invitation,
   timeZone: string,
@@ -291,6 +292,10 @@ export function invitationFacts(
       label: 'Reason',
       value: invitationErrorText(invitation.lastErrorCode, retryable),
     });
+  }
+  // A failed attempt the platform will retry itself, so the words never say to retry.
+  if (invitation.status === 'IN_PROGRESS' && invitation.lastErrorCode !== null) {
+    facts.push({ label: 'Last error', value: invitationErrorText(invitation.lastErrorCode) });
   }
   if (invitation.updatedAt !== null) {
     const when = formatInstant(invitation.updatedAt, timeZone);

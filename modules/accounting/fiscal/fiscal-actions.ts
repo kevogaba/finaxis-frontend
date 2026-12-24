@@ -252,6 +252,10 @@ const PERIOD_FAILURES: Record<PeriodAction, Failures> = {
       formError:
         'A later fiscal year already has closed periods. Reopen those first, latest first.',
     },
+    fiscal_year_appropriated: {
+      formError:
+        "This fiscal year's surplus has been appropriated. Reverse the appropriation first.",
+    },
     forbidden: { formError: 'Reopening a period needs the reopen permission.' },
   },
   lock: {

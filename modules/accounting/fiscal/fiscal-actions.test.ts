@@ -400,6 +400,11 @@ describe('fiscal actions', () => {
         'fiscal_year_followed_by_closed_year',
         'A later fiscal year already has closed periods. Reopen those first, latest first.',
       ],
+      [
+        'reopen',
+        'fiscal_year_appropriated',
+        "This fiscal year's surplus has been appropriated. Reverse the appropriation first.",
+      ],
     ] as const)('names a %s refused with accounting.%s', async (action, code, formError) => {
       apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
 

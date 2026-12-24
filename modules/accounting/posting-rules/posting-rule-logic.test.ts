@@ -337,6 +337,8 @@ describe('permissions, filters and rule fields', () => {
     expect(canHoldLeg(account(), 'AMOUNT')).toBe(true);
     expect(canHoldLeg(account({ usable: false }), 'AMOUNT')).toBe(false);
     expect(canHoldLeg(account({ designation: 'FX_REALISED' }), 'AMOUNT')).toBe(false);
+    expect(canHoldLeg(account({ designation: 'RETAINED_EARNINGS' }), 'AMOUNT')).toBe(false);
+    expect(canHoldLeg(account({ designation: 'STATUTORY_RESERVE' }), 'AMOUNT')).toBe(false);
     expect(canHoldLeg(account(), 'ROUNDING')).toBe(false);
     expect(canHoldLeg(account({ designation: 'FX_ROUNDING' }), 'ROUNDING')).toBe(true);
   });

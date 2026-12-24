@@ -58,6 +58,7 @@ describe('accounting reference data (contract B.4)', () => {
       'FX_REVALUATION',
       'FX_REALISED',
       'RETAINED_EARNINGS',
+      'STATUTORY_RESERVE',
       'INTER_BRANCH',
     ]);
     expect(values(CONTROL_SUBLEDGER_KINDS)).toEqual([
@@ -78,6 +79,7 @@ describe('accounting reference data (contract B.4)', () => {
     expect(labelFor(DESIGNATIONS, 'FX_REVALUATION')).toBe('FX revaluation');
     expect(labelFor(DESIGNATIONS, 'FX_REALISED')).toBe('Realised FX gain or loss');
     expect(labelFor(DESIGNATIONS, 'RETAINED_EARNINGS')).toBe('Retained earnings');
+    expect(labelFor(DESIGNATIONS, 'STATUTORY_RESERVE')).toBe('Statutory reserve');
     expect(labelFor(DESIGNATIONS, 'INTER_BRANCH')).toBe('Inter-branch');
     expect(labelFor(GL_ACCOUNT_STATUSES, 'PENDING_APPROVAL')).toBe('Pending approval');
     expect(labelFor(CONTROL_SUBLEDGER_KINDS, 'ACCRUED_INTEREST_RECEIVABLE')).toBe(
@@ -184,6 +186,7 @@ describe('posted journal reference data (contract E.4)', () => {
       'REVALUATION',
       'CLOSING',
       'OPENING',
+      'APPROPRIATION',
     ]);
     expect(values(POSTING_REQUEST_STATUSES)).toEqual(['PENDING', 'POSTED']);
   });
@@ -195,6 +198,7 @@ describe('posted journal reference data (contract E.4)', () => {
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'REVALUATION')).toBe('FX revaluation');
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'CLOSING')).toBe('Year-end closing');
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'OPENING')).toBe('Opening balances');
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'APPROPRIATION')).toBe('Surplus appropriation');
     expect(labelFor(POSTING_REQUEST_STATUSES, 'PENDING')).toBe('Pending');
     expect(labelFor(POSTING_REQUEST_STATUSES, 'POSTED')).toBe('Posted');
   });
