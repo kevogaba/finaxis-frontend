@@ -351,9 +351,23 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     message:
       'The key could not be used just now. Try again in a moment. If it keeps failing, the platform team must check the key configuration.',
   },
+  'data_keys.version_not_found': {
+    title: 'No such version',
+    message: 'This key version no longer exists. Refresh to see the current versions.',
+  },
+  'data_keys.version_not_retired': {
+    title: 'Not a retired version',
+    message:
+      'Only a retired version that has not been destroyed can be destroyed. Refresh to see its status.',
+  },
+  'data_keys.ciphertext_remains': {
+    title: 'Still in use',
+    message:
+      'Some items are still encrypted under this version, so it was not destroyed. They are re-encrypted in the background. Try again later.',
+  },
   'data_keys.reason_required': {
     title: 'Reason needed',
-    message: 'Give a reason for rotating the key.',
+    message: 'Give a reason.',
   },
   'data_keys.reason_too_long': {
     title: 'Reason too long',

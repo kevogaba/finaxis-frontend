@@ -7,10 +7,13 @@ import TableRow from '@mui/material/TableRow';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { formatInstant } from '@/lib/format';
 import type { DataKeyVersion } from '../data-key-contract';
-import { DATA_KEY_STATUS_LABELS } from '../data-key-rules';
+import { canDestroyVersion, DATA_KEY_STATUS_LABELS } from '../data-key-rules';
+import { DestroyDataKeyAction } from './destroy-data-key-action';
 
 interface DataKeyTableProps {
   versions: readonly DataKeyVersion[];
+  /** Set for a holder of the rotate code: the institution whose versions they may destroy. */
+  destroyFor?: { tenantId: string; tenantName: string; contextOrganisationId?: string };
 }
 
 /** A UTC instant as its date and time on two lines; an absent one is a dash. */
@@ -30,7 +33,7 @@ function utcCell(iso: string | null) {
  * for every platform holder. The table carries no key material: a version is its number, status and
  * key-encryption key reference only.
  */
-export function DataKeyTable({ versions }: DataKeyTableProps) {
+export function DataKeyTable({ versions, destroyFor }: DataKeyTableProps) {
   return (
     <TableContainer
       tabIndex={0}
@@ -49,6 +52,7 @@ export function DataKeyTable({ versions }: DataKeyTableProps) {
             <TableCell>Retired</TableCell>
             <TableCell>Destroyed</TableCell>
             <TableCell align="right">Items still encrypted</TableCell>
+            {destroyFor && <TableCell align="right">Actions</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -64,6 +68,15 @@ export function DataKeyTable({ versions }: DataKeyTableProps) {
               <TableCell>{utcCell(version.retiredAt)}</TableCell>
               <TableCell>{utcCell(version.destroyedAt)}</TableCell>
               <TableCell align="right">{version.ciphertextCount.toLocaleString('en-GB')}</TableCell>
+              {destroyFor && (
+                <TableCell align="right">
+                  <DestroyDataKeyAction
+                    {...destroyFor}
+                    version={version.version}
+                    destroyable={canDestroyVersion(version)}
+                  />
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { DataKeyVersion } from './data-key-contract';
 import {
   activeVersionOf,
+  canDestroyVersion,
   canRotateDataKey,
   emptyKeyCopy,
+  rewrapNotice,
   rotatableVersion,
   rotationNotice,
 } from './data-key-rules';
@@ -104,5 +106,27 @@ describe('emptyKeyCopy', () => {
     const copy = emptyKeyCopy('DRAFT');
     expect(copy.description).toBe('The institution holds no live data, so it has no data key.');
     expect(`${copy.title} ${copy.description}`).not.toMatch(/yet/i);
+  });
+});
+
+describe('canDestroyVersion', () => {
+  it.each([
+    ['DECRYPT_ONLY', 0, true],
+    ['DECRYPT_ONLY', 1, false],
+    ['ACTIVE', 0, false],
+    ['DESTROYED', 0, false],
+  ] as const)('%s with %i items: %s', (status, count, expected) => {
+    expect(canDestroyVersion(version({ status, ciphertextCount: count }))).toBe(expected);
+  });
+});
+
+describe('rewrapNotice', () => {
+  it.each([
+    [500, 1704, false, '500 keys re-wrapped. 1,704 still use an earlier key-encryption key.'],
+    [1, 1, false, '1 key re-wrapped. 1 still uses an earlier key-encryption key.'],
+    [12, 0, true, '12 keys re-wrapped. Every key now uses the current key-encryption key.'],
+    [0, 0, true, 'Nothing to re-wrap. Every key already uses the current key-encryption key.'],
+  ])('%i re-wrapped, %i left', (rewrapped, remaining, done, message) => {
+    expect(rewrapNotice({ rewrapped, remaining })).toEqual({ done, message });
   });
 });

@@ -140,4 +140,74 @@ test.describe('institution data keys (platform #505, ADR 0060 W6)', () => {
     await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Data keys' })).toHaveCount(0);
   });
+
+  test('destroys a retired version with nothing under it, once its number is typed', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'data-keys-retired');
+    await openKeysTab(page, 'Pwani Fishermen SACCO');
+
+    const region = page.getByRole('region', { name: 'Data key versions table' });
+    // Version 2 still has items under it and version 3 is active, so only version 1 offers it.
+    await expect(region.getByRole('button', { name: /^Destroy version/ })).toHaveCount(1);
+    await region.getByRole('button', { name: 'Destroy version 1' }).click();
+
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('Destroy version 1 for Pwani Fishermen SACCO?');
+    await expect(dialog).toContainText("This can't be undone.");
+    await dialog.getByRole('textbox', { name: 'Type 1 to confirm' }).fill('2');
+    await dialog.getByRole('textbox', { name: 'Reason for destroying' }).fill('Re-encryption done');
+    await dialog.getByRole('button', { name: 'Destroy version', exact: true }).click();
+    await expect(dialog.getByText('Type the version number exactly as shown.')).toBeVisible();
+    await expectNoSeriousOrCriticalViolations(page);
+
+    await dialog.getByRole('textbox', { name: 'Type 1 to confirm' }).fill('1');
+    await dialog.getByRole('button', { name: 'Destroy version', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(region.getByRole('row', { name: /^Version 1\b/ })).toContainText('Destroyed');
+    await expect(region.getByRole('button', { name: /^Destroy version/ })).toHaveCount(0);
+    await expect(region).toBeFocused();
+    await expectNoSeriousOrCriticalViolations(page);
+  });
+
+  test('re-wraps the keys of every institution, a batch at a time', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'data-keys-retired');
+    await openDirectory(page);
+    await page.getByRole('link', { name: 'Encryption keys' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Encryption keys' })).toBeVisible();
+    await expectNoSeriousOrCriticalViolations(page);
+
+    const run = async (label: string) => {
+      await page.getByRole('main').getByRole('button', { name: label }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox', { name: 'Reason for re-wrapping' }).fill('New key');
+      await dialog.getByRole('button', { name: label, exact: true }).click();
+      await expect(dialog).toBeHidden();
+    };
+    await run('Re-wrap keys');
+    await expect(
+      mainText(page, '2 keys re-wrapped. 1 still uses an earlier key-encryption key.'),
+    ).toBeVisible();
+    await run('Re-wrap next batch');
+    await expect(
+      mainText(page, '1 key re-wrapped. Every key now uses the current key-encryption key.'),
+    ).toBeVisible();
+    await expectNoSeriousOrCriticalViolations(page);
+  });
+
+  test('the Encryption keys page refuses a reader and is not in their navigation', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'data-keys-read-only');
+    await openDirectory(page);
+    await expect(page.getByRole('link', { name: 'Encryption keys' })).toHaveCount(0);
+    await page.goto('/platform-admin/encryption-keys');
+    await expect(page.getByRole('heading', { level: 1, name: 'Encryption keys' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
+  });
 });

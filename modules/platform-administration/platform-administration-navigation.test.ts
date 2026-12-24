@@ -15,6 +15,7 @@ describe('platformAdministrationNavigationItems', () => {
       '/platform-admin/audit',
       '/platform-admin/market-holidays',
       '/platform-admin/regulatory-packs',
+      '/platform-admin/encryption-keys',
       '/platform-admin/failed-jobs',
     ]);
     expect(platformAdministrationNavigationItems[2]).toMatchObject({
@@ -49,8 +50,8 @@ describe('platformAdministrationNavigationItems', () => {
     expect(labels(['market_holiday.manage'])).toEqual(['Overview']);
   });
 
-  it('lists Regulatory packs before Failed jobs, gated on regulatory_pack.view, with a label that fits the sidebar', () => {
-    expect(platformAdministrationNavigationItems.at(-2)).toMatchObject({
+  it('lists Regulatory packs before Encryption keys, gated on regulatory_pack.view, with a label that fits the sidebar', () => {
+    expect(platformAdministrationNavigationItems.at(-3)).toMatchObject({
       href: '/platform-admin/regulatory-packs',
       label: 'Regulatory packs',
       requiresAny: ['regulatory_pack.view'],
@@ -78,6 +79,15 @@ describe('platformAdministrationNavigationItems', () => {
     expect(active(`/platform-admin/tenants/${INSTITUTION}/users/${USER}`)).toEqual([
       'SACCO institutions',
     ]);
+  });
+
+  it('shows Encryption keys only to a holder of the code its one action needs', () => {
+    const labels = (permissions: string[]) =>
+      visibleNavigationItems(platformAdministrationNavigationItems, { permissions }).map(
+        (item) => item.label,
+      );
+    expect(labels(['tenant_data_key.rotate'])).toEqual(['Overview', 'Encryption keys']);
+    expect(labels(['tenant_data_key.view'])).toEqual(['Overview']);
   });
 
   it('lists Failed jobs last, gated on background_job.view', () => {

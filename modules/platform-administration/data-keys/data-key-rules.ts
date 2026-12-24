@@ -1,6 +1,6 @@
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
-import type { DataKeyStatus, DataKeyVersion } from './data-key-contract';
+import type { DataKeyStatus, DataKeyVersion, KekRewrapOutcome } from './data-key-contract';
 
 export const DATA_KEY_STATUS_LABELS: Readonly<Record<DataKeyStatus, string>> = {
   ACTIVE: 'Active',
@@ -19,7 +19,7 @@ export const ROTATABLE_STATUSES: readonly string[] = [
   'DEPROVISIONING',
 ];
 
-/** Rotation needs the rotate code and its view, held tenant-wide on the platform. */
+/** Every key action needs the rotate code and its view, held tenant-wide on the platform. */
 export function canRotateDataKey(holder: PermissionHolder): boolean {
   return canAllTenantWide(holder, withViews(['tenant_data_key.rotate']));
 }
@@ -75,5 +75,35 @@ export function emptyKeyCopy(status: string): { title: string; description: stri
   return {
     title: 'No data key',
     description: 'The institution holds no live data, so it has no data key.',
+  };
+}
+
+/** Whether a version can be destroyed: it is retired, and nothing is still encrypted under it. */
+export function canDestroyVersion(version: DataKeyVersion): boolean {
+  return version.status === 'DECRYPT_ONLY' && version.ciphertextCount === 0;
+}
+
+const CURRENT_KEY = 'the current key-encryption key';
+
+/** What a re-wrap batch did, and whether any key is left for another. */
+export function rewrapNotice({ rewrapped, remaining }: KekRewrapOutcome): {
+  done: boolean;
+  message: string;
+} {
+  const count = (value: number) => value.toLocaleString('en-GB');
+  const moved = `${count(rewrapped)} ${rewrapped === 1 ? 'key' : 'keys'} re-wrapped.`;
+  if (remaining > 0) {
+    const use = remaining === 1 ? 'uses' : 'use';
+    return {
+      done: false,
+      message: `${moved} ${count(remaining)} still ${use} an earlier key-encryption key.`,
+    };
+  }
+  return {
+    done: true,
+    message:
+      rewrapped === 0
+        ? `Nothing to re-wrap. Every key already uses ${CURRENT_KEY}.`
+        : `${moved} Every key now uses ${CURRENT_KEY}.`,
   };
 }

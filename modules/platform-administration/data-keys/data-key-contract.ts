@@ -43,3 +43,14 @@ export const dataKeyRotationSchema = z
     version: rotation.version,
     previousVersion: rotation.previous_version,
   }));
+
+/**
+ * One re-wrap batch (`POST /api/v1/platform/data-keys/kek-rewrap`): the keys it moved to the current
+ * key-encryption key, and the live keys of every institution still under another one.
+ */
+export const kekRewrapSchema = z.object({
+  rewrapped: z.number().int().nonnegative(),
+  remaining: z.number().int().nonnegative(),
+});
+
+export type KekRewrapOutcome = z.output<typeof kekRewrapSchema>;

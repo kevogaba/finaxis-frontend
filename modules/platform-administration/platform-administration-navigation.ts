@@ -5,6 +5,7 @@ import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
+import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
 
 export const platformAdministrationNavigationItems: readonly WorkspaceNavigationItem[] = [
@@ -38,6 +39,12 @@ export const platformAdministrationNavigationItems: readonly WorkspaceNavigation
     label: 'Regulatory packs',
     icon: GavelOutlined,
     requiresAny: ['regulatory_pack.view'],
+  },
+  {
+    href: '/platform-admin/encryption-keys',
+    label: 'Encryption keys',
+    icon: VpnKeyOutlined,
+    requiresAny: ['tenant_data_key.rotate'],
   },
   {
     href: '/platform-admin/failed-jobs',
