@@ -11,6 +11,7 @@ export const CONFIGURATION_ENTITY_TYPES = [
   { value: 'BUSINESS_CALENDAR_CLOSURE', label: 'Business closure' },
   { value: 'AUTHORITY_LIMIT', label: 'Authority limit' },
   { value: 'ORGANISATION_REGULATORY_BINDING', label: 'Regulatory pack binding' },
+  { value: 'BYLAW_POLICY_VERSION', label: 'By-laws' },
 ] as const;
 
 /** One of `PAGE_SIZES`, as the audit trail's default is. */

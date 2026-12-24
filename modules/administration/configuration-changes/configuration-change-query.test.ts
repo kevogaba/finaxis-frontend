@@ -45,6 +45,7 @@ describe('configuration change query', () => {
       'BUSINESS_CALENDAR_CLOSURE',
       'AUTHORITY_LIMIT',
       'ORGANISATION_REGULATORY_BINDING',
+      'BYLAW_POLICY_VERSION',
     ]);
   });
 

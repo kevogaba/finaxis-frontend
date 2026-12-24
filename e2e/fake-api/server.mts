@@ -5,6 +5,7 @@ import { matchRoute } from './router.mts';
 import type { Route } from './router.mts';
 import { accountingRoutes } from './routes/accounting.mts';
 import { authorityLimitRoutes } from './routes/authority-limits.mts';
+import { bylawRoutes } from './routes/bylaws.mts';
 import { businessCalendarRoutes } from './routes/business-calendar.mts';
 import { marketHolidayRoutes } from './routes/market-holidays.mts';
 import { failedJobRoutes } from './routes/failed-jobs.mts';
@@ -36,6 +37,7 @@ const routes: Route[] = [
   ...packReferenceDataRoutes,
   ...regulatoryBindingRoutes,
   ...authorityLimitRoutes,
+  ...bylawRoutes,
   ...businessCalendarRoutes,
   ...marketHolidayRoutes,
   ...failedJobRoutes,

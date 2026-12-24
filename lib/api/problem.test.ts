@@ -254,6 +254,35 @@ describe('describeProblem', () => {
     });
   });
 
+  // The by-laws' refusals (`BylawErrors`, platform #534), one entry per code: none falls back to the
+  // generic copy, and none shows the platform's detail.
+  it.each([
+    [422, 'member.bylaw_parameter_unknown'],
+    [422, 'member.bylaw_parameter_duplicate'],
+    [422, 'member.bylaw_parameter_required'],
+    [422, 'member.bylaw_value_invalid'],
+    [422, 'member.bylaw_currency_not_functional'],
+    [422, 'member.bylaw_date_invalid'],
+    [422, 'member.bylaw_effective_from_past'],
+    [422, 'member.bylaw_effective_from_too_far'],
+    [422, 'member.bylaw_starts_before_predecessor'],
+    [422, 'member.bylaw_reason_required'],
+    [422, 'member.bylaw_reason_too_long'],
+    [409, 'member.bylaw_pending_exists'],
+    [409, 'member.bylaw_version_conflict'],
+    [409, 'member.bylaw_not_pending'],
+    [409, 'member.business_date_missing'],
+    [403, 'member.bylaw_self_decision'],
+    [403, 'member.bylaw_not_proposer'],
+  ])('explains %i %s by its code', (status, code) => {
+    const named = describeProblem(new BackendApiError(status, { code, requestId: 'req-8' }));
+    const generic = describeProblem(
+      new BackendApiError(status, { code: 'member.not_a_code', requestId: 'req-8' }),
+    );
+    expect(named.code).toBe(code);
+    expect(named.message).not.toBe(generic.message);
+  });
+
   it.each([
     [
       403,

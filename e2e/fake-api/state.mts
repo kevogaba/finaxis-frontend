@@ -563,6 +563,29 @@ export interface FakeAuthorityLimit {
   rowVersion: number;
 }
 
+/** A by-law version (platform V77, #534). Dates are ISO here and `dd-MM-yyyy` on the wire. */
+export interface FakeBylawVersion {
+  id: string;
+  organisationId: string;
+  versionNumber: number;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  /** The four values in the platform's canonical wire form. */
+  parameters: {
+    entrance_fee: { amount: string; currency: string };
+    exit_notice_days: number;
+    dormancy_months: number;
+    allowed_member_types: string[];
+  };
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
 /** An exchange-rate tolerance as the fake stores it; `currencyCode: null` is the default. */
 export interface FakeExchangeRateTolerance {
   id: string;
@@ -749,6 +772,8 @@ export interface RunState {
   postingRules?: { rules: FakePostingRule[]; versions: FakeRuleVersion[] };
   /** The tenant's authority limits (#508, V63), newest proposal first when listed. */
   authorityLimits?: FakeAuthorityLimit[];
+  /** The tenant's by-law versions (#534, V77). */
+  bylaws?: FakeBylawVersion[];
   /** The exchange-rate tolerances (routes/exchange-rate-tolerances.mts), seeded by its scenarios only:
    * while an approved default is among them, a journal's foreign rates are checked. */
   exchangeRateTolerances?: FakeExchangeRateTolerance[];
