@@ -161,7 +161,7 @@ export default async function FiscalPeriodRecordPage({
   const decisions = availableRequestDecisions(holder, pendingRequest, callerId);
   // Unknown when the year read failed: the dialogs then say only what holds for any period.
   const closesYear = year.ok && closesFiscalYear(record, year.value) ? year.value.name : null;
-  // R21: the period's trial balance and income statement, for a holder who reads reports.
+  // R21: the reports a period can be read over, for a holder who reads reports.
   const links: HeaderAction[] = [
     ...(canReadReports(holder)
       ? [
@@ -174,6 +174,16 @@ export default async function FiscalPeriodRecordPage({
             id: 'income-statement',
             label: 'Income statement',
             href: `/accounting/reports/income-statement?fiscal_period_id=${record.id}`,
+          },
+          {
+            id: 'cash-flow',
+            label: 'Cash flow statement',
+            href: `/accounting/reports/cash-flow?fiscal_period_id=${record.id}`,
+          },
+          {
+            id: 'changes-in-equity',
+            label: 'Changes in equity',
+            href: `/accounting/reports/changes-in-equity?fiscal_period_id=${record.id}`,
           },
         ]
       : []),

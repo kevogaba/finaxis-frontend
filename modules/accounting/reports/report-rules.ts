@@ -13,6 +13,8 @@ const PERIOD_TOO_WIDE =
   "This fiscal period is longer than 366 days, so it can't be reported as one window. Use dates instead.";
 const UNBALANCED =
   "The ledger doesn't balance for this scope, so the report isn't shown. It needs investigating before the figures can be trusted.";
+const UNRECONCILED =
+  "This statement doesn't agree with the ledger, so it isn't shown. The ledger needs investigating before the figures can be trusted.";
 
 /** A client-side window the platform would refuse (R6), in the sentence the page shows for it. */
 export function windowProblemMessage(
@@ -105,6 +107,32 @@ export function reportProblem(
     case 'trial_balance_unbalanced':
     case 'balance_sheet_unbalanced':
       return { kind: 'warning', message: UNBALANCED };
+    case 'cash_flow_unreconciled':
+    case 'changes_in_equity_unreconciled':
+      return { kind: 'warning', message: UNRECONCILED };
+    case 'classification_pack_missing':
+      return {
+        kind: 'warning',
+        message:
+          "Your organisation has no regulatory pack in force, so this statement can't be produced.",
+      };
+    case 'statement_accounts_unclassified':
+      return {
+        kind: 'warning',
+        message:
+          'Some accounts have no line on this statement yet. It can be shown once every account has one.',
+      };
+    case 'classification_not_applicable':
+      return {
+        kind: 'warning',
+        message:
+          'An equity account is on a cash line, so the cash figures would be wrong. It needs a line from another section before the statement can be shown.',
+      };
+    case 'statement_language_unavailable':
+      return {
+        kind: 'warning',
+        message: "This statement isn't available in that language. Choose another one.",
+      };
     case 'functional_currency_unavailable':
       return {
         kind: 'warning',
@@ -115,6 +143,11 @@ export function reportProblem(
     default:
       return null;
   }
+}
+
+/** Whether a refusal is about accounts without a line, which the unclassified list names. */
+export function isUnclassifiedRefusal(code: string | null): boolean {
+  return code === 'accounting.statement_accounts_unclassified';
 }
 
 /**

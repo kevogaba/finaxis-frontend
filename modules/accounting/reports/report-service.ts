@@ -4,6 +4,7 @@ import { toWireDate } from '@/lib/accounting/wire-date';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { cashFlowSchema, changesInEquitySchema } from './classified-contract';
 import {
   accountBalanceSchema,
   accountRollupSchema,
@@ -114,6 +115,48 @@ export async function getBalanceSheet(asOf: string, branchId: string | null, com
       comparative: comparative ? 'true' : undefined,
     })}`,
     balanceSheetSchema,
+  );
+}
+
+export interface ClassifiedStatementOptions {
+  comparative: boolean;
+  /** A language of the pack; `null` leaves the choice to the platform, which uses the pack's default. */
+  languageCode: string | null;
+}
+
+function classifiedQuery(
+  scope: ReportScope,
+  branchId: string | null,
+  { comparative, languageCode }: ClassifiedStatementOptions,
+) {
+  return toQueryString({
+    ...scopeQuery(scope, branchId),
+    comparative: comparative ? 'true' : undefined,
+    language_code: languageCode ?? undefined,
+  });
+}
+
+/** The cash flow statement of a period or window. Not paged: a row per line of the pack. */
+export async function getCashFlow(
+  scope: ReportScope,
+  branchId: string | null,
+  options: ClassifiedStatementOptions,
+) {
+  return await apiGet(
+    `${REPORTS}/cash-flow-statement${classifiedQuery(scope, branchId, options)}`,
+    cashFlowSchema,
+  );
+}
+
+/** The changes in equity of a period or window. Not paged: a column per line of the pack. */
+export async function getChangesInEquity(
+  scope: ReportScope,
+  branchId: string | null,
+  options: ClassifiedStatementOptions,
+) {
+  return await apiGet(
+    `${REPORTS}/changes-in-equity${classifiedQuery(scope, branchId, options)}`,
+    changesInEquitySchema,
   );
 }
 

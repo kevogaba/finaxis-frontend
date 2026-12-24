@@ -14,7 +14,7 @@ import { businessDateSchema, uuidSchema } from '@/lib/api/wire';
  */
 
 /** A decimal string as the backend writes an amount: optional sign, digits, optional fraction. */
-const decimalSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
+export const decimalSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
 
 /** A journal's gapless entry number: a decimal string of digits, never a JavaScript number. */
 const entryNumberSchema = z.string().regex(/^\d+$/);

@@ -31,6 +31,8 @@ const reportReads = vi.hoisted(() => ({
   getAccountRollup: vi.fn(),
   getIncomeStatement: vi.fn(),
   getBalanceSheet: vi.fn(),
+  getCashFlow: vi.fn(),
+  getChangesInEquity: vi.fn(),
   getAccountLedger: vi.fn(),
   getAccountBalance: vi.fn(),
 }));
@@ -80,7 +82,7 @@ describe('Reports hub page', () => {
     for (const read of Object.values(reportReads)) read.mockReset();
   });
 
-  it('one h1 Reports and four report links', async () => {
+  it('one h1 Reports and a link to each report', async () => {
     resolved(['accounting_report.view']);
     await renderHub();
 
@@ -90,6 +92,8 @@ describe('Reports hub page', () => {
       'Open trial balance',
       'Open balance sheet',
       'Open income statement',
+      'Open cash flow statement',
+      'Open changes in equity',
       'Open account roll-up',
     ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();

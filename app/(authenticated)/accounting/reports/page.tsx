@@ -80,6 +80,18 @@ export default async function ReportsHubPage() {
             linkText="Open income statement"
           />
           <ReportCard
+            title="Cash flow statement"
+            sentence="Where cash came from and went over a period or a date window."
+            href="/accounting/reports/cash-flow"
+            linkText="Open cash flow statement"
+          />
+          <ReportCard
+            title="Changes in equity"
+            sentence="How each part of equity moved over a period or a date window."
+            href="/accounting/reports/changes-in-equity"
+            linkText="Open changes in equity"
+          />
+          <ReportCard
             title="Account roll-up"
             sentence="Each account with its sub-accounts, over a period or a date window."
             href="/accounting/reports/rollup"

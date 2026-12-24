@@ -190,7 +190,7 @@ describe('FiscalPeriodRecordPage', () => {
     await expect(render()).rejects.toThrow();
   });
 
-  it('links the period to its trial balance and income statement when the holder reads reports', async () => {
+  it('links the period to its reports when the holder reads reports', async () => {
     auth.codes = ['fiscal_period.view', 'accounting_report.view'];
     await render();
 
@@ -202,6 +202,14 @@ describe('FiscalPeriodRecordPage', () => {
     expect(screen.getByRole('menuitem', { name: 'Income statement' })).toHaveAttribute(
       'href',
       `/accounting/reports/income-statement?fiscal_period_id=${PERIOD_ID}`,
+    );
+    expect(screen.getByRole('menuitem', { name: 'Cash flow statement' })).toHaveAttribute(
+      'href',
+      `/accounting/reports/cash-flow?fiscal_period_id=${PERIOD_ID}`,
+    );
+    expect(screen.getByRole('menuitem', { name: 'Changes in equity' })).toHaveAttribute(
+      'href',
+      `/accounting/reports/changes-in-equity?fiscal_period_id=${PERIOD_ID}`,
     );
   });
 

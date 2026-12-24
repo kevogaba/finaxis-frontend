@@ -136,6 +136,19 @@ describe('report rules', () => {
     expect(reportProblem(null, { periodScoped: false })).toBeNull();
   });
 
+  it.each([
+    ['classification_pack_missing', /no regulatory pack in force/],
+    ['statement_accounts_unclassified', /Some accounts have no line on this statement yet/],
+    ['classification_not_applicable', /An equity account is on a cash line/],
+    ['statement_language_unavailable', /isn't available in that language/],
+    ['cash_flow_unreconciled', /doesn't agree with the ledger/],
+    ['changes_in_equity_unreconciled', /doesn't agree with the ledger/],
+  ])('says why a classified statement was refused: %s', (code, sentence) => {
+    const problem = reportProblem(`accounting.${code}`, { periodScoped: false });
+    expect(problem?.kind).toBe('warning');
+    expect(problem?.message).toMatch(sentence);
+  });
+
   it('balanceScope: tenant-wide → null branch; scoped at a granted selected branch → that branch; scoped at All branches → null (no card)', () => {
     expect(balanceScope(tenantWide(VIEW), null)).toEqual({ branchId: null });
     expect(balanceScope(tenantWide(VIEW), HEAD_OFFICE)).toEqual({ branchId: null });

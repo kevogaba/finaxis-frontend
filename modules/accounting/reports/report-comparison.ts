@@ -1,5 +1,6 @@
 import { daysInclusive, fromWireDate } from '@/lib/accounting/wire-date';
 import { formatBusinessDate } from '@/lib/format';
+import type { StatementDates } from './classified-contract';
 import type { StatementSectionLine } from './components/statement-section-table';
 
 /** The URL key and the platform's parameter: the same statement a year earlier beside this one. */
@@ -67,4 +68,23 @@ export function comparativeSpanLabel(fromDate: string, toDate: string): string {
   return daysInclusive(fromWireDate(fromDate), fromWireDate(toDate)) < 1
     ? 'A year earlier (no matching day)'
     : spanLabel(fromDate, toDate);
+}
+
+/**
+ * What the opening balances do to a window: they are its starting position, so its movements start the
+ * day after, or there are none. `null` when they fall before it, or when none are known.
+ */
+export function coverageNote({
+  fromDate,
+  toDate,
+  coversFrom,
+  booksOpenedOn,
+}: Pick<StatementDates, 'fromDate' | 'toDate' | 'coversFrom' | 'booksOpenedOn'>): string | null {
+  if (booksOpenedOn === null || coversFrom === fromDate) return null;
+  if (daysInclusive(fromWireDate(fromDate), fromWireDate(toDate)) < 1) return null;
+  const opened = `Your books opened on ${formatBusinessDate(booksOpenedOn, 'short')}`;
+  const span = spanLabel(fromDate, toDate);
+  return coversFrom === null
+    ? `${opened}, so there are no movements for ${span}.`
+    : `${opened}, so the movements for ${span} start on ${formatBusinessDate(coversFrom, 'short')}.`;
 }

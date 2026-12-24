@@ -85,6 +85,23 @@ describe('report service', () => {
     );
   });
 
+  it('the classified statements send the scope, the year earlier and a chosen language', async () => {
+    await service.getCashFlow({ from: '2026-01-01', to: '2026-07-09' }, BRANCH, {
+      comparative: false,
+      languageCode: null,
+    });
+    expect(lastRequest().path).toBe(
+      `/api/v1/accounting/reports/cash-flow-statement?from=01-01-2026&to=09-07-2026&branch_id=${BRANCH}`,
+    );
+    await service.getChangesInEquity({ fiscalPeriodId: PERIOD }, null, {
+      comparative: true,
+      languageCode: 'sw',
+    });
+    expect(lastRequest().path).toBe(
+      `/api/v1/accounting/reports/changes-in-equity?fiscal_period_id=${PERIOD}&comparative=true&language_code=sw`,
+    );
+  });
+
   it('ledger sends from, to, size always and the cursor unchanged', async () => {
     await service.getAccountLedger({
       accountId: ACCOUNT,
