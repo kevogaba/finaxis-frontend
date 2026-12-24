@@ -799,6 +799,8 @@ export interface RunState {
   businessCalendarClosures?: FakeBusinessCalendarClosure[];
   /** An institution's data-key versions (#505, V61), seeded on first use (routes/data-keys.mts). */
   dataKeys?: FakeDataKey[];
+  /** The keys one KEK re-wrap call covers (`rewrap-batch-size`); the platform's default is 500. */
+  rewrapBatchSize?: number;
   /** The platform's market public holidays (#507, V62), read by the tenant's market. */
   marketHolidays?: FakeMarketHoliday[];
   /** The failed background jobs; one leaves the list when it is queued again (routes/failed-jobs.mts). */

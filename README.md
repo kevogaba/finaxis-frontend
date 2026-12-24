@@ -713,9 +713,14 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   (`GET /api/v1/platform/tenants/{tenant_id}/data-keys`, platform #505, ADR 0060 W6). The tab needs
   `tenant_data_key.view`. A holder of `tenant_data_key.rotate` (with its view, tenant-wide) rotates the
   key: the dialog names the institution and both versions, and a reason is required. Rotation is
-  offered only for an institution whose status holds data and that has an active version; otherwise the
-  control says why. Destroy and the key-encryption-key re-wrap have no UI (irreversible, an owner
-  decision). No key material is ever shown.
+  offered only for an institution whose status holds data and that has an active version. The same
+  holder destroys a retired version once nothing is encrypted under it: the version number is typed
+  again, since it can't be undone, and the version stays listed as Destroyed. No key material is ever shown.
+- Encryption keys (`/platform-admin/encryption-keys`, same module) re-wraps every institution's data keys
+  under the current key-encryption key (`POST /api/v1/platform/data-keys/kek-rewrap`), with
+  `tenant_data_key.rotate` and its view. Each press is one batch (500 by default) with a reason of its
+  own, and the page says how many keys are left. The platform has no read of that number, so nothing is
+  claimed before the first batch.
 - Market holidays (`/platform-admin/market-holidays`, `modules/platform-administration/market-holidays/`)
   lists the platform's public holidays of every market, filtered by market, status and a window of
   dates, and adds, renames and cancels them (`/api/v1/platform/market-holidays`, platform #507,

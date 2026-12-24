@@ -205,4 +205,55 @@ test.describe('fake API tenant data keys (platform #505, ADR 0060 W6)', () => {
       detail: 'Missing permission: tenant_data_key.view.',
     });
   });
+
+  test('destroys a retired version once, and refuses an active, used, destroyed or unknown one', async ({
+    request,
+  }) => {
+    const headers = await signIn(request, 'data-keys-retired', IDS.platformOrganisation);
+    const destroy = (version: number, key: string = randomUUID()) =>
+      request.post(api(`/platform/tenants/${PWANI}/data-keys/${version}/destroy`), {
+        headers: { ...headers, 'Idempotency-Key': key },
+        data: { reason: 'Re-encryption done' },
+      });
+
+    for (const [version, status, code] of [
+      [3, 409, 'data_keys.version_not_retired'],
+      [2, 409, 'data_keys.ciphertext_remains'],
+      [9, 404, 'data_keys.version_not_found'],
+    ] as const) {
+      const refused = await destroy(version);
+      expect(refused.status()).toBe(status);
+      expect(await refused.json()).toMatchObject({ code });
+    }
+
+    const key = randomUUID();
+    expect((await destroy(1, key)).status()).toBe(204);
+    const replayed = await destroy(1, key);
+    expect(replayed.status()).toBe(204);
+    expect(replayed.headers()['idempotency-replayed']).toBe('true');
+    const again = await destroy(1);
+    expect(await again.json()).toMatchObject({ code: 'data_keys.version_not_retired' });
+
+    const listed = await request.get(api(`/platform/tenants/${PWANI}/data-keys`), { headers });
+    expect(await listed.json()).toMatchObject({
+      items: [{ version: 3 }, { version: 2 }, { version: 1, status: 'DESTROYED' }],
+    });
+  });
+
+  test('re-wraps a batch at a time until none remain, and refuses a reader', async ({
+    request,
+  }) => {
+    const headers = await signIn(request, 'data-keys-retired', IDS.platformOrganisation);
+    const rewrap = (as: Record<string, string>) =>
+      request.post(api('/platform/data-keys/kek-rewrap'), {
+        headers: as,
+        data: { reason: 'New key-encryption key' },
+      });
+    expect(await (await rewrap(headers)).json()).toEqual({ rewrapped: 2, remaining: 1 });
+    expect(await (await rewrap(headers)).json()).toEqual({ rewrapped: 1, remaining: 0 });
+    expect(await (await rewrap(headers)).json()).toEqual({ rewrapped: 0, remaining: 0 });
+
+    const reader = await signIn(request, 'data-keys-read-only', IDS.platformOrganisation);
+    expect((await rewrap(reader)).status()).toBe(403);
+  });
 });

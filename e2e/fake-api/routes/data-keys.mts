@@ -13,8 +13,8 @@ import type { FakeDataKey, FakeOrganisation, RunState } from '../state.mts';
 
 /**
  * An institution's data-key versions on the platform (#505, ADR 0060 W6; `docs/api/foundation-api.md`,
- * "Tenant Data Keys (Platform)"). The list and the rotation are in the UI; destroy and the KEK re-wrap
- * are not (irreversible, an owner decision), so they have no route here.
+ * "Tenant Data Keys (Platform)"): the list, the rotation, the destroy of a retired version and the KEK
+ * re-wrap.
  *
  * The order of checks mirrors the platform's controller and service:
  *
@@ -30,6 +30,10 @@ import type { FakeDataKey, FakeOrganisation, RunState } from '../state.mts';
  * - The tenant: 404 `resource_not_found` when it does not exist.
  * - Rotation only: the tenant's status (`data_keys.tenant_not_eligible`), then its active version
  *   (`data_keys.no_active_key`).
+ * - Destroy only: the version (404 `data_keys.version_not_found`), that it is DECRYPT_ONLY
+ *   (`data_keys.version_not_retired`), then that nothing is under it (`data_keys.ciphertext_remains`).
+ *   It has no tenant-status check.
+ * - The re-wrap names no tenant, and takes at most one batch of the live keys under another KEK.
  *
  * Timestamps are fixed, so a run never depends on the wall clock.
  */
@@ -42,6 +46,7 @@ const VIEW = 'tenant_data_key.view';
 const ROTATE = 'tenant_data_key.rotate';
 const ALGORITHM = 'AES-256-GCM';
 const KEK = 'config:local1';
+const REWRAP_BATCH = 500;
 const REASON_MAX = 500;
 const ELIGIBLE = ['PROVISIONING', 'ACTIVE', 'SUSPENDED', 'DEPROVISIONING'];
 /** Ciphertexts a seeded key still protects, so the column is not zero in a fresh run. */
@@ -115,8 +120,8 @@ function pagingOf(context: RouteContext): { page: number; size: number } {
   return { page: number, size: count };
 }
 
-/** The reason a rotation records: not blank, and at most 500 UTF-16 units (the DTO's bound). */
-function rotationReason(raw: unknown): string {
+/** The reason a key action records: not blank, and at most 500 UTF-16 units (the DTO's bound). */
+function keyReason(raw: unknown): string {
   const body = objectBody(raw ?? {}, ['reason']);
   const reason = body.reason;
   if (typeof reason !== 'string' || reason.trim() === '') {
@@ -155,7 +160,7 @@ async function rotateKey(context: RouteContext): Promise<void> {
   const tenantId = context.params.tenant_id ?? '';
   if (!UUID.test(tenantId)) throw problem(400, 'invalid_parameter', 'Invalid tenant id.');
   const raw = await readBody(context.req);
-  const reason = rotationReason(raw);
+  const reason = keyReason(raw);
   const access = requireContext(context);
   requireAuthority(access, [ROTATE]);
   requirePlatformContext(access);
@@ -195,7 +200,60 @@ async function rotateKey(context: RouteContext): Promise<void> {
   });
 }
 
+async function destroyKey(context: RouteContext): Promise<void> {
+  const tenantId = context.params.tenant_id ?? '';
+  const version = context.params.version_number ?? '';
+  if (!UUID.test(tenantId) || !/^-?\d+$/.test(version)) {
+    throw problem(400, 'invalid_parameter', 'Invalid path parameter.');
+  }
+  const reason = keyReason(await readBody(context.req));
+  const access = requireContext(context);
+  requireAuthority(access, [ROTATE]);
+  requirePlatformContext(access);
+  requirePermission(access, ROTATE);
+  sendIdempotentWith(context, { reason }, () => {
+    const tenant = institutionOf(context);
+    const key = keysOf(context.state).find(
+      (candidate) =>
+        candidate.organisationId === tenant.id && candidate.version === Number(version),
+    );
+    if (!key) {
+      throw problem(404, 'data_keys.version_not_found', 'The tenant has no such version.');
+    }
+    if (key.status !== 'DECRYPT_ONLY') {
+      throw problem(409, 'data_keys.version_not_retired', 'Only a retired version is destroyed.');
+    }
+    if (key.ciphertextCount > 0) {
+      throw problem(409, 'data_keys.ciphertext_remains', 'Ciphertext remains under the version.');
+    }
+    key.status = 'DESTROYED';
+    key.destroyedAt = ROTATED_AT;
+    return { status: 204, body: undefined };
+  });
+}
+
+async function rewrapKeys(context: RouteContext): Promise<void> {
+  const reason = keyReason(await readBody(context.req));
+  const access = requireContext(context);
+  requireAuthority(access, [ROTATE]);
+  requirePlatformContext(access);
+  requirePermission(access, ROTATE);
+  sendIdempotentWith(context, { reason }, () => {
+    const stale = () =>
+      keysOf(context.state).filter((key) => key.status !== 'DESTROYED' && key.kekReference !== KEK);
+    const batch = stale().slice(0, context.state.rewrapBatchSize ?? REWRAP_BATCH);
+    for (const key of batch) key.kekReference = KEK;
+    return { status: 200, body: { rewrapped: batch.length, remaining: stale().length } };
+  });
+}
+
 export const dataKeyRoutes: Route[] = [
   route('GET', '/api/v1/platform/tenants/:tenant_id/data-keys', listKeys),
   route('POST', '/api/v1/platform/tenants/:tenant_id/data-keys/rotate', rotateKey),
+  route(
+    'POST',
+    '/api/v1/platform/tenants/:tenant_id/data-keys/:version_number/destroy',
+    destroyKey,
+  ),
+  route('POST', '/api/v1/platform/data-keys/kek-rewrap', rewrapKeys),
 ];

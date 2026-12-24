@@ -1,5 +1,6 @@
 import { numberSeededStaff } from './staff-number.mts';
 import type {
+  FakeDataKey,
   FakeBusinessCalendarClosure,
   FakeConfigurationChange,
   FakeMarketHoliday,
@@ -1147,6 +1148,30 @@ function dataKeysScenario(codes: readonly string[]): RunState {
         ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
         : candidate,
     ),
+  };
+}
+
+/**
+ * Pwani's key after two rotations: version 3 is active, version 2 still has 12 items under it, and
+ * version 1 has none, so it can be destroyed. All three are under an earlier key-encryption key, and
+ * a re-wrap takes two a call, so it needs two.
+ */
+function retiredDataKeysScenario(): RunState {
+  const key = (version: number, ciphertextCount: number): FakeDataKey => ({
+    organisationId: TENANT_SCENARIO_IDS.pwani,
+    version,
+    status: version === 3 ? 'ACTIVE' : 'DECRYPT_ONLY',
+    algorithm: 'AES-256-GCM',
+    kekReference: 'config:local0',
+    activatedAt: `2026-0${version + 5}-01T08:00:00.000Z`,
+    retiredAt: version === 3 ? null : `2026-0${version + 6}-01T08:00:00.000Z`,
+    destroyedAt: null,
+    ciphertextCount,
+  });
+  return {
+    ...dataKeysScenario(['tenant_data_key.view', 'tenant_data_key.rotate']),
+    dataKeys: [key(3, 1192), key(2, 12), key(1, 0)],
+    rewrapBatchSize: 2,
   };
 }
 
@@ -4745,6 +4770,7 @@ const BUILDERS = {
   'data-keys-denied': () => dataKeysScenario([]),
   // The rotate code without its view: the route's authority passes, then the view is named.
   'data-keys-rotate-only': () => dataKeysScenario(['tenant_data_key.rotate']),
+  'data-keys-retired': retiredDataKeysScenario,
   // An eligible institution with no version at all: the empty copy, and no_active_key on rotate.
   'data-keys-no-active': () => ({
     ...dataKeysScenario(['tenant_data_key.view', 'tenant_data_key.rotate']),

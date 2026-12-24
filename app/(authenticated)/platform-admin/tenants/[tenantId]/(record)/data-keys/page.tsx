@@ -45,7 +45,7 @@ interface DataKeysTabProps {
 /**
  * An institution's data key versions, newest first (ADR 0060 W6). The layout holds the hero; a holder
  * of `tenant_data_key.view` reads the list, and a holder of the rotate code, with its view, sees
- * "Rotate key" while the key can rotate.
+ * "Rotate key" while the key can rotate, and "Destroy" on a retired version with nothing under it.
  */
 export default async function DataKeysTab({ params, searchParams }: DataKeysTabProps) {
   const tenantId = parseInstitutionId((await params).tenantId);
@@ -132,7 +132,18 @@ export default async function DataKeysTab({ params, searchParams }: DataKeysTabP
             <Box sx={{ position: 'relative' }}>
               <ListNavigationProgress />
               <ListBusyRegion>
-                <DataKeyTable versions={keys.value.items} />
+                <DataKeyTable
+                  versions={keys.value.items}
+                  destroyFor={
+                    canRotateDataKey(holder)
+                      ? {
+                          tenantId,
+                          tenantName: tenant.value.displayName,
+                          contextOrganisationId: resolved?.context.organization.id,
+                        }
+                      : undefined
+                  }
+                />
               </ListBusyRegion>
               <TablePaginationBar page={keys.value.page} />
             </Box>
