@@ -316,6 +316,25 @@ export function mappingSetTone(status: string): StatusTone {
   return MAPPING_SET_TONES[status] ?? 'default';
 }
 
+/** `ChartTemplateAdoptionStatus`, `domain/ChartTemplateModel.kt`. */
+export const CHART_TEMPLATE_ADOPTION_STATUSES: ReferenceTable = [
+  { value: 'PENDING_APPROVAL', label: 'Pending approval' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'WITHDRAWN', label: 'Withdrawn' },
+];
+
+const CHART_TEMPLATE_ADOPTION_TONES: Readonly<Record<string, StatusTone>> = {
+  PENDING_APPROVAL: 'warning',
+  APPROVED: 'success',
+  REJECTED: 'error',
+};
+
+/** The chip tone of a template request; withdrawn and unknown are neutral. */
+export function adoptionTone(status: string): StatusTone {
+  return CHART_TEMPLATE_ADOPTION_TONES[status] ?? 'default';
+}
+
 /** `PostingRuleVersionStatus`. The platform's `ACTIVE` only says that the version is approved: its
  * dates say whether it is in force, so the label doesn't claim it. */
 export const RULE_VERSION_STATUSES: ReferenceTable = [

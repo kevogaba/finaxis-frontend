@@ -82,6 +82,7 @@ describe('accountingNavigationItems', () => {
       requiresAny: [
         'journal.approve',
         'gl_account.approve',
+        'chart_template.approve',
         'fiscal_period.close',
         'opening_balance.approve',
         'exchange_rate.approve',

@@ -22,6 +22,10 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { toSearchParams } from '@/lib/api/query-string';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
+import {
+  canRequestTemplate,
+  TEMPLATES_PATH,
+} from '@/modules/accounting/chart-templates/template-rules';
 import { canCreateAccount } from '@/modules/accounting/chart/chart-rules';
 import { ChartTable } from '@/modules/accounting/chart/components/chart-table';
 import {
@@ -48,6 +52,7 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
   ]);
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
   const mayCreate = canCreateAccount(holder);
+  const mayRequestTemplate = canRequestTemplate(holder);
   // A holder of fiscal or journal codes only reaches this URL with no chart read: show the state,
   // not the read's refusal in an error box.
   if (!holdsAccountingCode(holder, 'gl_account.view')) {
@@ -132,15 +137,24 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
                   : 'The chart of accounts is empty.'
               }
               action={
-                mayCreate && !filtered ? (
-                  <Button
-                    component={NextLink}
-                    href="/accounting/accounts/new"
-                    variant="contained"
-                    startIcon={<AddOutlined />}
-                  >
-                    New account
-                  </Button>
+                (mayCreate || mayRequestTemplate) && !filtered ? (
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'center' }}>
+                    {mayCreate && (
+                      <Button
+                        component={NextLink}
+                        href="/accounting/accounts/new"
+                        variant="contained"
+                        startIcon={<AddOutlined />}
+                      >
+                        New account
+                      </Button>
+                    )}
+                    {mayRequestTemplate && (
+                      <Button component={NextLink} href={TEMPLATES_PATH} variant="outlined">
+                        Start from a template
+                      </Button>
+                    )}
+                  </Box>
                 ) : undefined
               }
             />

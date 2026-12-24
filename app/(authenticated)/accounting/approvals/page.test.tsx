@@ -24,6 +24,13 @@ vi.mock('@/modules/accounting/opening-balances/opening-service', () => ({
   listOpeningBatches: (query: unknown) => listOpeningBatches(query) as unknown,
 }));
 
+const listAdoptions = vi.fn();
+const listOfferedTemplates = vi.fn();
+vi.mock('@/modules/accounting/chart-templates/template-service', () => ({
+  listAdoptions: (query: unknown) => listAdoptions(query) as unknown,
+  listOfferedTemplates: () => listOfferedTemplates() as unknown,
+}));
+
 const listExchangeRates = vi.fn();
 const listTolerances = vi.fn();
 vi.mock('@/modules/accounting/exchange-rates/tolerance-service', () => ({
@@ -172,6 +179,55 @@ describe('Accounting approvals page', () => {
       expect(
         screen.getByRole('region', { name: 'Opening balances waiting for approval' }),
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('chart template', () => {
+    const APPROVE = ['chart_template.approve', 'gl_account.view'];
+    const TITLE = 'Chart template waiting for approval';
+
+    it('lists the request waiting, with a link to decide it', async () => {
+      resolved(APPROVE);
+      listOfferedTemplates.mockResolvedValue({
+        items: [{ id: 't-1', name: 'Generic SACCO chart', versionNumber: 1 }],
+      });
+      listAdoptions.mockResolvedValue({
+        items: [
+          {
+            id: ROW_ID,
+            templateId: 't-1',
+            languageCode: 'en',
+            status: 'PENDING_APPROVAL',
+            createdBy: 'u-maker',
+            createdAt: '2026-12-01T08:00:00Z',
+          },
+        ],
+      });
+      await show();
+      expect(listAdoptions).toHaveBeenCalledWith({
+        page: 0,
+        size: 10,
+        status: 'PENDING_APPROVAL',
+      });
+      const table = screen.getByRole('table', { name: TITLE });
+      expect(within(table).getByRole('link', { name: 'Generic SACCO chart' })).toHaveAttribute(
+        'href',
+        `/accounting/accounts/templates/requests/${ROW_ID}`,
+      );
+      expect(within(table).getByText('Ama Accountant')).toBeInTheDocument();
+    });
+
+    it('says when none is waiting, and when the list could not be read', async () => {
+      resolved(APPROVE);
+      listOfferedTemplates.mockResolvedValue({ items: [] });
+      listAdoptions.mockResolvedValueOnce({ items: [] });
+      const { unmount } = await show();
+      expect(screen.getByText('No chart template is waiting.')).toBeInTheDocument();
+      unmount();
+      listAdoptions.mockRejectedValueOnce(new BackendApiError(503));
+      await show();
+      expect(screen.queryByText('No chart template is waiting.')).not.toBeInTheDocument();
+      expect(screen.getByRole('region', { name: TITLE })).toBeInTheDocument();
     });
   });
 

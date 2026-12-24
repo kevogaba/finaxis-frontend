@@ -25,6 +25,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: false,
       openingBalances: false,
+      chartTemplates: false,
       rates: false,
       tolerances: false,
     });
@@ -36,6 +37,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: false,
       openingBalances: false,
+      chartTemplates: false,
       rates: false,
       tolerances: false,
     });
@@ -44,6 +46,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: true,
       periods: false,
       openingBalances: false,
+      chartTemplates: false,
       rates: false,
       tolerances: false,
     });
@@ -52,6 +55,7 @@ describe('accountingApprovalsAccess', () => {
       accounts: false,
       periods: true,
       openingBalances: false,
+      chartTemplates: false,
       rates: false,
       tolerances: false,
     });
@@ -75,6 +79,14 @@ describe('tolerances access', () => {
   });
 });
 
+describe('chart templates access', () => {
+  it('follows chart_template.approve with its view', () => {
+    const codes = ['chart_template.approve', 'gl_account.view'];
+    expect(accountingApprovalsAccess(wide(codes)).chartTemplates).toBe(true);
+    expect(accountingApprovalsAccess(wide(codes.slice(0, 1))).chartTemplates).toBe(false);
+  });
+});
+
 describe('rates access', () => {
   it('follows exchange_rate.approve with its view', () => {
     expect(
@@ -90,6 +102,7 @@ describe('hasAccountingApprovals', () => {
     accounts: false,
     periods: false,
     openingBalances: false,
+    chartTemplates: false,
     rates: false,
     tolerances: false,
   };
@@ -100,6 +113,7 @@ describe('hasAccountingApprovals', () => {
       'accounts',
       'periods',
       'openingBalances',
+      'chartTemplates',
       'rates',
       'tolerances',
     ] as const) {

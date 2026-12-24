@@ -12,6 +12,8 @@ import {
   exchangeRateTone,
   FISCAL_PERIOD_STATUSES,
   FISCAL_YEAR_LAYOUT_KINDS,
+  adoptionTone,
+  CHART_TEMPLATE_ADOPTION_STATUSES,
   JOURNAL_ENTRY_TYPES,
   journalEntryTypeTone,
   POSTING_REQUEST_STATUSES,
@@ -40,6 +42,18 @@ describe('accounting reference data (contract B.4)', () => {
       ['CANCELLED', 'default'],
       ['REVERSED', 'warning'],
     ]);
+  });
+
+  it('pins the chart template request statuses, with a tone for each', () => {
+    expect(
+      CHART_TEMPLATE_ADOPTION_STATUSES.map(({ value }) => [value, adoptionTone(value)]),
+    ).toEqual([
+      ['PENDING_APPROVAL', 'warning'],
+      ['APPROVED', 'success'],
+      ['REJECTED', 'error'],
+      ['WITHDRAWN', 'default'],
+    ]);
+    expect(adoptionTone('A_NEW_STATUS')).toBe('default');
   });
 
   it('pins each table to the backend enum values, in the contract order', () => {

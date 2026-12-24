@@ -30,6 +30,7 @@ import {
   hasAccountingApprovals,
 } from '@/modules/accounting/approvals/approvals-rules';
 import { DecidedElsewhereCard } from '@/modules/accounting/approvals/components/decided-elsewhere-card';
+import { pendingAdoptionSection } from '@/modules/accounting/chart-templates/components/pending-adoption-section';
 import { pendingRatesSection } from '@/modules/accounting/exchange-rates/components/pending-rates-section';
 import { pendingTolerancesSection } from '@/modules/accounting/exchange-rates/components/pending-tolerances-section';
 import { ManualJournalsTable } from '@/modules/accounting/journals/components/manual-journals-table';
@@ -56,8 +57,8 @@ interface ApprovalsPageProps {
 }
 
 /**
- * The accounting approvals area (`/accounting/approvals`): the opening balances and manual journals
- * waiting for a decision, the journals one cursor page at a time, the newest pending exchange rates
+ * The accounting approvals area (`/accounting/approvals`): the chart template, opening balances and
+ * manual journals waiting for a decision, the journals one cursor page at a time, the newest pending exchange rates
  * and tolerances, and a pointer to where chart accounts and period closes are decided. The layout has
  * already gated the workspace.
  */
@@ -93,6 +94,9 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
     <>
       {header}
       <PageStack>
+        {access.chartTemplates
+          ? await pendingAdoptionSection({ callerId: profile.user_id, timeZone })
+          : null}
         {access.openingBalances ? await openingBalancesSection() : null}
         {access.journals ? await journalsSection({ requested, timeZone, profile }) : null}
         {access.rates ? await pendingRatesSection({ callerId: profile.user_id, timeZone }) : null}

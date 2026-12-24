@@ -4,7 +4,11 @@ export default function Loading() {
   return (
     <RouteSkeleton
       base="/accounting/accounts"
-      tabs={['/accounting/accounts/unclassified', '/accounting/accounts/balance-watch']}
+      tabs={[
+        '/accounting/accounts/unclassified',
+        '/accounting/accounts/balance-watch',
+        '/accounting/accounts/templates',
+      ]}
     />
   );
 }

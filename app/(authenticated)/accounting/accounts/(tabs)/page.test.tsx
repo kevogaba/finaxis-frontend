@@ -246,6 +246,20 @@ describe('Chart of accounts page', () => {
     expect(screen.queryByRole('link', { name: 'New account' })).toBeNull();
   });
 
+  it('points an empty chart to the templates for someone who may request one', async () => {
+    resolved([...CREATOR, 'chart_template.adopt']);
+    listGlAccounts.mockResolvedValue(page([], null));
+    const { unmount } = await show();
+    expect(screen.getByRole('link', { name: 'Start from a template' })).toHaveAttribute(
+      'href',
+      '/accounting/accounts/templates',
+    );
+    unmount();
+    resolved(CREATOR);
+    await show();
+    expect(screen.queryByRole('link', { name: 'Start from a template' })).toBeNull();
+  });
+
   it('says no account matches when the control filter empties the first page', async () => {
     resolved(VIEW);
     listGlAccounts.mockResolvedValue(page([], null));
@@ -260,10 +274,10 @@ describe('Chart of accounts tabs', () => {
   const layout = async () => renderWithProviders(await ChartTabsLayout({ children: null }));
   const tabs = () => screen.queryAllByRole('tab').map((tab) => tab.textContent);
 
-  it('shows the three tabs to someone who may read them', async () => {
+  it('shows the four tabs to someone who may read them', async () => {
     resolved(VIEW);
     await layout();
-    expect(tabs()).toEqual(['Accounts', 'Unclassified accounts', 'Balance watch']);
+    expect(tabs()).toEqual(['Accounts', 'Unclassified accounts', 'Balance watch', 'Templates']);
   });
 
   it('shows no tab without gl_account.view', async () => {

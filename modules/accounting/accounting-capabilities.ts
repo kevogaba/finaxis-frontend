@@ -23,6 +23,16 @@ const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
     codes: ['gl_account.create', 'gl_account.update', 'gl_account.submit'],
   },
   { id: 'chart.approve', label: 'Approve chart changes', codes: ['gl_account.approve'] },
+  {
+    id: 'template.request',
+    label: 'Request a chart template',
+    codes: ['chart_template.adopt'],
+  },
+  {
+    id: 'template.approve',
+    label: 'Approve a chart template',
+    codes: ['chart_template.approve'],
+  },
   { id: 'mapping.view', label: 'View account mapping sets', codes: ['account_mapping.view'] },
   {
     id: 'mapping.prepare',

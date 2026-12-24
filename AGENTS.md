@@ -269,6 +269,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   page of 50, the platform's maximum) are a twenty-third, named exception: a picker's option set and one account's
   bounded set, no licence for an unbounded list. The unclassified accounts are paginated (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-08-account-classification.md`, Tasks 1 and 3).
+  The chart templates on offer (`/accounting/accounts/templates`, `listOfferedTemplates`: one page of 100, saying so
+  when there are more) are a twenty-fourth, named exception: a regulatory pack's few templates beside the requests,
+  which own the page's URL; no licence for an unbounded list. A template's accounts and the requests are paginated
+  (plan `docs/superpowers/plans/2026-12-24-platform-drift-02a-chart-templates.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

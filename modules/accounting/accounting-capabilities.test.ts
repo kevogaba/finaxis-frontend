@@ -35,6 +35,13 @@ describe('accountingCapabilities', () => {
     ).toEqual(['Prepare opening balances', 'Approve opening balances']);
   });
 
+  it('names requesting and approving a chart template', () => {
+    const codes = ['chart_template.adopt', 'chart_template.approve'];
+    expect(
+      summary({ permissions: codes, tenantPermissions: codes }).map(([label]) => label),
+    ).toEqual(['Request a chart template', 'Approve a chart template']);
+  });
+
   it('gives an approver-only holder only the approval entries', () => {
     const holder: PermissionHolder = {
       permissions: ['gl_account.approve', 'journal.approve'],

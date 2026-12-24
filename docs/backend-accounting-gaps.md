@@ -328,3 +328,8 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   to choose. Ask: the first pack's lines.
 - **AG-58: a refused submit or approve doesn't say which statement or return lacks a line.** Ask: the missing schemes on
   `gl_account_unclassified`.
+- **AG-59: a tenant can't see which languages a chart template has.** The template list and preview name none, and a
+  missing one is refused only when asked for. The pages take the pack's languages from the regulatory profile, which
+  needs `regulatory_policy.view`; anyone else is offered English. No route reads one template either, so a request
+  names a template that is no longer offered by a short id. Ask: the languages on the tenant's template list, and the
+  template's name and version on an adoption.

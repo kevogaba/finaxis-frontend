@@ -12,6 +12,10 @@ import {
   canReadThresholds,
   THRESHOLDS_PATH,
 } from '@/modules/accounting/balance-watch/threshold-rules';
+import {
+  canReadTemplates,
+  TEMPLATES_PATH,
+} from '@/modules/accounting/chart-templates/template-rules';
 import { canCreateAccount } from '@/modules/accounting/chart/chart-rules';
 import {
   canReadClassifications,
@@ -32,6 +36,7 @@ export default async function ChartTabsLayout({ children }: { children: ReactNod
       ? [{ href: UNCLASSIFIED_PATH, label: 'Unclassified accounts' }]
       : []),
     ...(canReadThresholds(holder) ? [{ href: THRESHOLDS_PATH, label: 'Balance watch' }] : []),
+    ...(canReadTemplates(holder) ? [{ href: TEMPLATES_PATH, label: 'Templates' }] : []),
   ];
   const actions = [
     ...(canCreateAccount(holder)
