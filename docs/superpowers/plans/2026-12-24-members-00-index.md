@@ -1,0 +1,67 @@
+# Members module: build plan
+
+Spec: [`../specs/2026-12-24-members-module-design.md`](../specs/2026-12-24-members-module-design.md).
+Gaps: [`../../backend-member-gaps.md`](../../backend-member-gaps.md). Contract, started by chunk 2 and
+grown by each later one: `../specs/2026-12-24-members-api-contract.md`.
+
+## Goal
+
+Everything the platform offers for members has a screen, up to the end of its E2 epic (platform issue 530). The work ships as one stack of review-sized pull requests, each reviewed on its own.
+
+## The stack
+
+| #   | Chunk                                                                                                     | Ready when                |
+| --- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 0   | Design, gaps, this plan and the plans of chunks 1 and 2                                                   | now                       |
+| 1   | [Platform catch-up](2026-12-24-members-01-catch-up.md): newer permissions, audit and change-history names | now                       |
+| 2   | [Members workspace and Register](2026-12-24-members-02-workspace-register.md)                             | now                       |
+| 3   | A member's record, read only: personal details, addresses, identity, related parties                      | now                       |
+| 4   | Find a member                                                                                             | now                       |
+| 5   | Start an application; Drafts; edit personal details and addresses                                         | now                       |
+| 6   | Edit identity and contacts                                                                                | now                       |
+| 7   | Edit next of kin, nominees and beneficiaries                                                              | now                       |
+| 8   | Message templates (Administration)                                                                        | now                       |
+| 9   | Employers: register, change, close, reopen, decide                                                        | platform 775 merges       |
+| 10  | A member's employment                                                                                     | platform 775 merges       |
+| 11  | Joint, group and corporate members                                                                        | platform 776 merges       |
+| 12  | Signatories and the signing rule                                                                          | platform 776 merges       |
+| 13  | Documents; submit an application                                                                          | platform issue 543 merges |
+| 14  | Verify identity                                                                                           | platform issue 543 merges |
+| 15  | Return, reject, approve and admit; the remaining Applications tabs                                        | platform issue 543 merges |
+| 16  | Entrance fee                                                                                              | platform issue 544 merges |
+| 17  | Consent and data-subject requests                                                                         | platform issue 542 merges |
+| 18  | Changes to an admitted member, with a second person                                                       | platform issue 545 merges |
+| 19  | KYC reviews and standing                                                                                  | platform issue 546 merges |
+| 20  | Dormancy, suspension and exit                                                                             | platform issue 547 merges |
+| 21  | Guarantor acknowledgements                                                                                | platform issue 548 merges |
+| 22  | Member import                                                                                             | platform issue 549 merges |
+
+Chunk 14's route is on the platform's `main` already, but a member can only be verified once submitted,
+so it waits for 13. From 9 on the order follows the platform's merges: a chunk whose change lands first goes
+on top of the stack next. Verification through NIDA or IPRS (platform issue 774) joins chunk 14 if it
+has merged by then, and is its own chunk otherwise.
+
+## How the stack works
+
+- Each chunk is one branch, one commit and one draft pull request whose base is the branch below it:
+  `claude/tender-fermi-7sq0ek`, then `claude/tender-fermi-7sq0ek-01-catch-up`,
+  `claude/tender-fermi-7sq0ek-02-register`, and so on.
+- `pnpm check` and `pnpm test:e2e` pass on every branch, on its own base. A UI chunk shows screenshots.
+- Review runs from the bottom up. A review fix amends that chunk's commit and rebases the ones above it.
+- A merged chunk leaves the bottom of the stack: the next one is rebased onto `main` and retargeted.
+- Work continues on the next ready chunk while lower ones are in review, at most three ahead of the lowest
+  unreviewed one, so that a changed mind never costs a tall rebase.
+
+## How the platform's changes come in
+
+- The platform repository is fetched again only when the owner says so. The chunk that uses a merged change
+  then starts with its contract capture: routes, fields, refusals and permissions read from `main`.
+- The same step re-checks the open gaps. A gap the platform closed drops its workaround in that chunk, and
+  `docs/backend-member-gaps.md` records the resolution.
+- No chunk is built against an open platform pull request.
+
+## Every chunk contains
+
+A plan in this folder, the contract entries it uses, fake API routes that mirror the platform's checks and
+refusals, the pages, unit and browser tests (with axe and a 375 px check), and the README and AGENTS.md lines
+it makes true. The next chunk's plan is written when the one below it is ready for review.
