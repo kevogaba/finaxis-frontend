@@ -33,6 +33,8 @@ describe('audit vocabulary', () => {
   it('names the invitation retry and resend, on the user (BG-11)', () => {
     expect(actionLabel('user.invitation_retry')).toBe('Retried identity provisioning');
     expect(actionLabel('user.invitation_resend')).toBe('Resent invitation');
+    // Recorded only when the resent email fails (platform #730), so it doesn't say "Sent".
+    expect(actionLabel('user.keycloak_invitation_email')).toBe('Identity invitation email');
     expect(actionsForEntityType('USER').map((action) => action.value)).toEqual(
       expect.arrayContaining(['user.invitation_retry', 'user.invitation_resend']),
     );

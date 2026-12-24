@@ -231,6 +231,8 @@ describe('journal actions', () => {
       ['settlement_not_reducing', /must be on a foreign-currency monetary account/],
       ['settlement_lines_not_combined', /Only one line per account/],
       ['fx_realised_account_missing', /Realised FX gain or loss designation/],
+      ['retained_earnings_account_restricted', /retained earnings account/],
+      ['statutory_reserve_account_restricted', /statutory reserve account/],
     ])('a 422 accounting.%s becomes a lines error', async (code, sentence) => {
       apiPost.mockRejectedValueOnce(new ApiFailure(`accounting.${code}`));
       const result = failed(await actions.createManualJournalAction(null, form(withLines(HEADER))));

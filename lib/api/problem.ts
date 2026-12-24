@@ -520,6 +520,11 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     title: 'Above your limit',
     message: AUTHORITY_LIMIT_EXCEEDED_MESSAGE,
   },
+  // Something the platform needs is down (a 503 with `Retry-After`).
+  service_unavailable: {
+    title: 'Temporarily unavailable',
+    message: 'The platform is temporarily unavailable. Try again in a moment.',
+  },
   ...REGULATORY_REFUSALS,
 };
 

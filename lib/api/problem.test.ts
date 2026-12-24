@@ -20,6 +20,14 @@ describe('describeProblem', () => {
     consoleError.mockRestore();
   });
 
+  it('says the platform is temporarily unavailable, keeping the reference', () => {
+    expect(
+      describeProblem(
+        new BackendApiError(503, { requestId: 'req-3', code: 'service_unavailable' }),
+      ),
+    ).toMatchObject({ title: 'Temporarily unavailable', requestId: 'req-3' });
+  });
+
   it('keeps the backend request id as a support reference', () => {
     const view = describeProblem(
       new BackendApiError(500, { requestId: 'req-9', code: 'internal_error' }),

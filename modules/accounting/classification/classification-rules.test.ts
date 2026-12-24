@@ -83,6 +83,18 @@ describe('classificationFields', () => {
     expect(fields.map((field) => field.hint)).toEqual([hint, hint]);
   });
 
+  it('offers an equity account no cash line, but keeps one it already holds', () => {
+    const lines = [
+      line('a', 'CASH_FLOW', { section: 'CASH' }),
+      line('b', 'CASH_FLOW', { section: 'FINANCING' }),
+    ];
+    const equity = { accountClass: 'EQUITY' };
+    const ids = (held: Classification[]) =>
+      classificationFields(equity, lines, held, requirements)[0]?.options.map(({ id }) => id);
+    expect(ids([])).toEqual(['b']);
+    expect(ids([held('a', 'CASH_FLOW')])).toEqual(['b', 'a']);
+  });
+
   it('keeps a held line the read left out, and drops one no longer in force', () => {
     const fields = classificationFields(
       { accountClass: 'ASSET' },

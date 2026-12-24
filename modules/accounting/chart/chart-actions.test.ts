@@ -431,6 +431,10 @@ describe('chart actions', () => {
         "This is the retained earnings account, so it can't be deactivated.",
       ],
       [
+        'statutory_reserve_account_in_use',
+        "This is the statutory reserve account, so it can't be deactivated.",
+      ],
+      [
         'inter_branch_account_in_use',
         "This is the inter-branch account, so it can't be deactivated.",
       ],

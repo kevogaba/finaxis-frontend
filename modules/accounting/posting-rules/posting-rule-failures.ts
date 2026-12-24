@@ -50,6 +50,12 @@ export const ACCOUNTS: Failures = {
   fx_realised_account_restricted: say(
     'The realised gain or loss is posted for you. Choose another account.',
   ),
+  retained_earnings_account_restricted: say(
+    'Only the year-end close and a surplus appropriation post to the retained earnings account. Choose another account.',
+  ),
+  statutory_reserve_account_restricted: say(
+    'Only a surplus appropriation posts to the statutory reserve account. Choose another account.',
+  ),
   inter_branch_account_restricted: say(
     'Inter-branch lines are posted for you. Choose another account.',
   ),

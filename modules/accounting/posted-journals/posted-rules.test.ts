@@ -115,6 +115,10 @@ describe('reversalState (R6, then R5)', () => {
       'OPENING',
       "An opening journal can't be reversed on its own. Reverse the whole batch from Opening balances.",
     ],
+    [
+      'APPROPRIATION',
+      "A surplus appropriation journal can't be reversed on its own. Reverse the appropriation instead.",
+    ],
   ])('a %s journal is closed before the reversed and branch checks', (entryType, note) => {
     expect(
       reversalState(

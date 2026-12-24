@@ -114,6 +114,14 @@ const LINE_CAUSES: Failures = {
     'lines',
     'Settling at the carrying value needs an account with the Realised FX gain or loss designation. Set one up in the chart of accounts first.',
   ),
+  retained_earnings_account_restricted: onField(
+    'lines',
+    'A line is on the retained earnings account, which only the year-end close and a surplus appropriation post to. Choose another account.',
+  ),
+  statutory_reserve_account_restricted: onField(
+    'lines',
+    'A line is on the statutory reserve account, which only a surplus appropriation posts to. Choose another account.',
+  ),
 };
 
 const CREATE_FAILURES: Failures = {

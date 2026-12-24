@@ -106,6 +106,10 @@ const REVERSE_FAILURES = (postingDateSent: boolean): Failures => ({
     formError:
       "An opening journal can't be reversed on its own. Reverse the whole batch from Opening balances.",
   },
+  appropriation_journal_not_reversible: {
+    formError:
+      "A surplus appropriation journal can't be reversed on its own. Reverse the appropriation instead.",
+  },
   // ADR 0060 W5: the reverser's limit on the original's functional debit total (no amount named).
   authority_limit_exceeded: { formError: AUTHORITY_LIMIT_EXCEEDED_MESSAGE },
   journal_already_reversed: { formError: ALREADY_REVERSED },

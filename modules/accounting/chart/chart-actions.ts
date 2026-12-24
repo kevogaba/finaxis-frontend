@@ -216,6 +216,9 @@ const TRANSITION_FAILURES: Record<Transition, Failures> = {
     retained_earnings_account_in_use: {
       formError: "This is the retained earnings account, so it can't be deactivated.",
     },
+    statutory_reserve_account_in_use: {
+      formError: "This is the statutory reserve account, so it can't be deactivated.",
+    },
     inter_branch_account_in_use: {
       formError: "This is the inter-branch account, so it can't be deactivated.",
     },

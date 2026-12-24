@@ -97,13 +97,15 @@ describe('getChartIndex', () => {
 });
 
 describe('isJournalPostable', () => {
-  it('is true only for active, postable, manual, non-control, non-revaluation accounts', () => {
+  it('is true only for active, postable, manual, non-control accounts the ledger does not reserve', () => {
     expect(service.isJournalPostable(account())).toBe(true);
     expect(service.isJournalPostable(account({ status: 'DRAFT' }))).toBe(false);
     expect(service.isJournalPostable(account({ usage: 'HEADER' }))).toBe(false);
     expect(service.isJournalPostable(account({ manualPostingAllowed: false }))).toBe(false);
     expect(service.isJournalPostable(account({ isControlAccount: true }))).toBe(false);
     expect(service.isJournalPostable(account({ designation: 'FX_REVALUATION' }))).toBe(false);
+    expect(service.isJournalPostable(account({ designation: 'RETAINED_EARNINGS' }))).toBe(false);
+    expect(service.isJournalPostable(account({ designation: 'STATUTORY_RESERVE' }))).toBe(false);
     expect(service.isJournalPostable(account({ designation: 'FX_ROUNDING' }))).toBe(true);
   });
 });

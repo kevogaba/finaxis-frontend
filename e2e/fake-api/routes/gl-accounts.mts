@@ -41,6 +41,7 @@ const DESIGNATIONS: readonly string[] = [
   'FX_REVALUATION',
   'FX_REALISED',
   'RETAINED_EARNINGS',
+  'STATUTORY_RESERVE',
   'INTER_BRANCH',
 ];
 const SUBLEDGER_KINDS: readonly string[] = [
@@ -541,6 +542,10 @@ function requireDesignationShape(
     FX_REVALUATION: pnl && !account.manualPostingAllowed,
     FX_REALISED: pnl && !account.manualPostingAllowed,
     RETAINED_EARNINGS: account.accountClass === 'EQUITY' && !account.isContraAccount,
+    STATUTORY_RESERVE:
+      account.accountClass === 'EQUITY' &&
+      !account.isContraAccount &&
+      !account.manualPostingAllowed,
     INTER_BRANCH:
       monetaryByDefault(account.accountClass) &&
       !account.isContraAccount &&

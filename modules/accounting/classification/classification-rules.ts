@@ -169,7 +169,11 @@ export function classificationFields(
       group: line.section === null ? null : labelFor(CASH_FLOW_SECTIONS, line.section),
     });
   };
-  lines.forEach(add);
+  // Equity is never cash (`ClassificationRequirements.requireNoEquityAsCash`). One already held is
+  // still shown, below, so it can be changed.
+  lines
+    .filter((line) => !(account.accountClass === 'EQUITY' && line.section === 'CASH'))
+    .forEach(add);
   current.forEach((row) => {
     add({ ...row, id: row.lineId, section: null });
   });

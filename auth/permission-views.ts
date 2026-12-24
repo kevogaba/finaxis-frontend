@@ -76,6 +76,10 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'opening_balance.prepare': ['gl_account.view', 'opening_balance.view'],
   'opening_balance.approve': ['journal.view', 'opening_balance.view'],
   'opening_balance.reverse': ['journal.view', 'opening_balance.view'],
+  'chart_template.adopt': ['gl_account.view'],
+  'chart_template.approve': ['gl_account.view'],
+  'appropriation.prepare': ['appropriation.view', 'gl_account.view'],
+  'appropriation.approve': ['appropriation.view', 'journal.view'],
   'account_mapping.propose': ['account_mapping.view', 'gl_account.view'],
   'account_mapping.approve': ['account_mapping.view', 'gl_account.view'],
   'posting_rule.create': ['posting_rule.view'],
@@ -100,6 +104,11 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'regulatory_pack.propose': ['regulatory_pack.view'],
   'regulatory_pack.approve': ['regulatory_pack.view'],
   'tenant_data_key.rotate': ['tenant_data_key.view'],
+  'member.capture': ['member.view'],
+  'member.approve': ['member.view'],
+  'bylaw.propose': ['bylaw.view'],
+  'bylaw.approve': ['bylaw.view'],
+  'background_job.rerun': ['background_job.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */

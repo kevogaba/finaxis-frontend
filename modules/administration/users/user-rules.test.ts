@@ -676,6 +676,19 @@ describe('invitationFacts (BG-11)', () => {
     ).toEqual({ label: LABEL, value: 'In progress after 3 attempts' });
   });
 
+  // Platform #730: a failed attempt that will be retried stays IN_PROGRESS and carries its code.
+  it('gives an IN_PROGRESS invitation its last error, in words, and never the raw code', () => {
+    const facts = (lastErrorCode: string) =>
+      invitationFacts({ ...failed, status: 'IN_PROGRESS', lastErrorCode }, ZONE, {
+        retryable: true,
+      })[1];
+    expect(facts('IDENTITY_PROVIDER_FAILED')).toEqual({
+      label: 'Last error',
+      value: "The identity provider refused the request. Check that it's configured.",
+    });
+    expect(facts('A_NEW_CODE')?.value).not.toContain('A_NEW_CODE');
+  });
+
   // Review (should-fix 1): a resend adds one to a succeeded dispatch's attempts (platform #274), so
   // a count there would read one resend as a failed attempt.
   it.each([

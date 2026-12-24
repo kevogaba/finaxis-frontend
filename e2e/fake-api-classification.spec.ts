@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
-import { glAccountSeedId } from './fake-api/routes/gl-accounts.mts';
+import { glAccountIdForCode, glAccountSeedId } from './fake-api/routes/gl-accounts.mts';
 import { reportingLineSeedId, type ScenarioName } from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
 
@@ -73,6 +73,15 @@ test.describe('fake API account classification', () => {
     ]);
     expect(
       await outcome(await put([CASH, wanted('EQUITY_COMPONENT', 'EQUITY_COMPONENT', 4)])),
+    ).toEqual([422, 'accounting.classification_not_applicable']);
+    // 3000-1.1 is an equity account, which is never cash.
+    expect(
+      await outcome(
+        await put(
+          [CASH],
+          `/accounting/gl-accounts/${glAccountIdForCode('3000-1.1')}/classifications`,
+        ),
+      ),
     ).toEqual([422, 'accounting.classification_not_applicable']);
     expect(await outcome(await put(Array.from({ length: 51 }, () => CASH)))).toEqual([
       400,

@@ -49,6 +49,7 @@ export const DESIGNATIONS: ReferenceTable = [
   { value: 'FX_REVALUATION', label: 'FX revaluation' },
   { value: 'FX_REALISED', label: 'Realised FX gain or loss' },
   { value: 'RETAINED_EARNINGS', label: 'Retained earnings' },
+  { value: 'STATUTORY_RESERVE', label: 'Statutory reserve' },
   { value: 'INTER_BRANCH', label: 'Inter-branch' },
 ];
 
@@ -66,6 +67,8 @@ export const DESIGNATION_HELP: Readonly<Record<string, string>> = {
     'Needs a postable income or expense account in the organisation currency, with manual posting off and not a control account.',
   RETAINED_EARNINGS:
     'Needs a postable equity account in the organisation currency that is not a contra or control account. The year-end close moves profit or loss here.',
+  STATUTORY_RESERVE:
+    'Needs a postable equity account in the organisation currency, with manual posting off, that is not a contra or control account. A surplus appropriation transfers to it.',
   INTER_BRANCH:
     'Needs a postable asset or liability account in the organisation currency, with manual posting off, and not monetary, contra or control.',
 };
@@ -142,6 +145,7 @@ export const JOURNAL_ENTRY_TYPES: ReferenceTable = [
   { value: 'REVALUATION', label: 'FX revaluation' },
   { value: 'CLOSING', label: 'Year-end closing' },
   { value: 'OPENING', label: 'Opening balances' },
+  { value: 'APPROPRIATION', label: 'Surplus appropriation' },
 ];
 
 /** `PostingRequestStatus`, `domain/LedgerModel.kt` (contract E.4). */
