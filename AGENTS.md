@@ -283,6 +283,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   posting date's first page of 100 journals, at most 20 appropriations compared) are a twenty-fifth, named exception:
   a bounded preview and a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
   `docs/superpowers/plans/2026-12-24-platform-drift-04a-appropriations.md`).
+  A member's identifiers (at most one of each type) and next of kin, nominees and beneficiaries (at most 20 in one
+  save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
+  sets, which the platform answers whole; no licence for an unbounded list (plan
+  `docs/superpowers/plans/2026-12-24-members-03-record.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

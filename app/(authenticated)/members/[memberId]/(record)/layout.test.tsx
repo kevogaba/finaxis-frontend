@@ -1,0 +1,117 @@
+import { screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BackendApiError } from '@/auth/backend-api';
+import { renderWithProviders } from '@/test/test-utils';
+
+const { getMember, getBranchIndex, redirect } = vi.hoisted(() => ({
+  getMember: vi.fn(),
+  getBranchIndex: vi.fn(),
+  redirect: vi.fn(),
+}));
+
+const MEMBER = '1e000000-0000-4000-8000-000000000001';
+const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
+
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+  redirect: (to: string) => redirect(to) as unknown,
+  usePathname: () => `/members/${MEMBER}`,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+vi.mock('@/modules/members/record/member-record-service', () => ({
+  getMember: (...args: unknown[]) => getMember(...args) as unknown,
+}));
+vi.mock('@/lib/api/lookups', () => ({ getBranchIndex: () => getBranchIndex() as unknown }));
+
+const { default: MemberRecordLayout, metadata } = await import('./layout');
+
+const record = {
+  id: MEMBER,
+  memberNumber: 'GF-000001',
+  memberType: 'INDIVIDUAL',
+  status: 'DORMANT',
+  homeBranchId: HEAD_OFFICE,
+  displayName: 'Achieng Sample',
+  preferredLanguage: 'en',
+  person: null,
+  addresses: [],
+  createdAt: '2026-01-12T08:30:00Z',
+  updatedAt: '2026-01-12T08:30:00Z',
+  rowVersion: 3,
+};
+
+async function show(memberId = MEMBER) {
+  renderWithProviders(
+    await MemberRecordLayout({
+      children: <p>Open tab</p>,
+      params: Promise.resolve({ memberId }),
+    }),
+  );
+}
+
+const refusal = (status: number, code: string) =>
+  new BackendApiError(status, { code, requestId: 'req-1' });
+
+describe('MemberRecordLayout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getMember.mockResolvedValue(record);
+    getBranchIndex.mockResolvedValue(new Map([[HEAD_OFFICE, { name: 'Head Office' }]]));
+  });
+
+  it('names the member once, with their number, type, branch and status', async () => {
+    await show();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Achieng Sample' })).toBeInTheDocument();
+    expect(screen.getByText('GF-000001 · Individual · Head Office')).toBeInTheDocument();
+    expect(screen.getByText('Dormant')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the register' })).toHaveAttribute(
+      'href',
+      '/members?status=DORMANT',
+    );
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Overview',
+      'Addresses',
+      'Identity and contacts',
+      'Next of kin and nominees',
+    ]);
+    expect(screen.getByText('Open tab')).toBeInTheDocument();
+  });
+
+  it('leaves out a number not issued yet, and falls back to the branch’s short id', async () => {
+    getMember.mockResolvedValue({ ...record, memberNumber: null, status: 'DRAFT' });
+    getBranchIndex.mockResolvedValue(new Map());
+    await show();
+    expect(screen.getByText(/^Individual · Branch /)).toBeInTheDocument();
+  });
+
+  it('keeps the member’s name out of the page title', () => {
+    expect(metadata.title).toBe('Member record');
+  });
+
+  it('says so when the member is another branch’s', async () => {
+    getMember.mockRejectedValue(refusal(403, 'forbidden'));
+    await show();
+    expect(screen.getByText("You don't have access to this member.")).toBeInTheDocument();
+    expect(screen.queryByText('Open tab')).not.toBeInTheDocument();
+  });
+
+  it('is a missing page for an unknown member or a malformed id', async () => {
+    getMember.mockRejectedValue(refusal(404, 'resource_not_found'));
+    await expect(show()).rejects.toThrow('NEXT_NOT_FOUND');
+    await expect(show('nope')).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('explains protected details that cannot be opened, with the reference', async () => {
+    getMember.mockRejectedValue(refusal(409, 'data_keys.unavailable'));
+    await show();
+    expect(
+      screen.getByText("This member's protected details can't be opened right now."),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Reference: req-1')).toBeInTheDocument();
+  });
+});

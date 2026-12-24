@@ -787,6 +787,8 @@ function bylawsScenario(pendingProposer?: string): RunState {
 
 // #532: the society's members (V76), in the 1e block. Every person is invented.
 export const MEMBER_IDS = {
+  /** Active, with every detail recorded. */
+  recorded: '1e000000-0000-4000-8000-000000000001',
   dormant: '1e000000-0000-4000-8000-000000000026',
   suspended: '1e000000-0000-4000-8000-000000000027',
   exiting: '1e000000-0000-4000-8000-000000000028',
@@ -841,6 +843,111 @@ function member(
   };
 }
 
+/** Everything the record shows, for an invented person. */
+const RECORDED_DETAILS: Partial<FakeMember> = {
+  preferredLanguage: 'sw',
+  createdAt: '2026-01-12T08:30:00Z',
+  updatedAt: '2026-02-03T11:05:00Z',
+  person: {
+    firstName: 'Achieng',
+    lastName: 'Sample',
+    dateOfBirth: '14-02-1988',
+    placeOfBirth: 'Kisumu',
+    occupation: 'Teacher',
+    gender: 'FEMALE',
+    maritalStatus: 'MARRIED',
+    nationality: 'KE',
+  },
+  addresses: [
+    {
+      type: 'PHYSICAL',
+      line1: '12 Example Road',
+      locality: 'Kisumu',
+      region: 'Nyanza',
+      countryCode: 'KE',
+    },
+    {
+      type: 'POSTAL',
+      line1: 'P.O. Box 100',
+      locality: 'Kisumu',
+      postalCode: '40100',
+      countryCode: 'KE',
+    },
+  ],
+  identifiers: [
+    {
+      id: '1e200000-0000-4000-8000-000000000001',
+      type: 'EMAIL',
+      value: 'achieng@example.com',
+      verificationStatus: 'UNVERIFIED',
+    },
+    {
+      id: '1e200000-0000-4000-8000-000000000002',
+      type: 'NATIONAL_ID',
+      value: '11234567',
+      verificationStatus: 'VERIFIED',
+    },
+    {
+      id: '1e200000-0000-4000-8000-000000000003',
+      type: 'PASSPORT',
+      value: 'BK012345',
+      verificationStatus: 'UNVERIFIED',
+      expiresOn: '30-06-2031',
+    },
+    {
+      id: '1e200000-0000-4000-8000-000000000004',
+      type: 'PHONE',
+      value: '+254700000101',
+      verificationStatus: 'UNVERIFIED',
+    },
+    {
+      id: '1e200000-0000-4000-8000-000000000005',
+      type: 'TAX_ID',
+      value: 'A001234432Z',
+      verificationStatus: 'FAILED',
+    },
+  ],
+  relatedParties: [
+    {
+      id: '1e300000-0000-4000-8000-000000000001',
+      kind: 'NEXT_OF_KIN',
+      fullName: 'Otieno Sample',
+      relationship: 'Spouse',
+      contact: '+254700000102',
+    },
+    {
+      id: '1e300000-0000-4000-8000-000000000002',
+      kind: 'NOMINEE',
+      fullName: 'Otieno Sample',
+      relationship: 'Spouse',
+      contact: '+254700000102',
+      allocationPercent: '60.00',
+      dateOfBirth: '02-05-1985',
+      identificationType: 'NATIONAL_ID',
+      identificationNumber: '22345678',
+    },
+    {
+      id: '1e300000-0000-4000-8000-000000000003',
+      kind: 'NOMINEE',
+      fullName: 'Adhiambo Sample',
+      relationship: 'Daughter',
+      contact: '+254700000102',
+      allocationPercent: '40.00',
+      dateOfBirth: '09-09-2015',
+      guardianName: 'Otieno Sample',
+      guardianContact: '+254700000102',
+      identificationType: 'BIRTH_CERTIFICATE',
+      identificationNumber: '123456',
+    },
+    {
+      id: '1e300000-0000-4000-8000-000000000004',
+      kind: 'BENEFICIARY',
+      fullName: 'Adhiambo Sample',
+      relationship: 'Daughter',
+    },
+  ],
+};
+
 function membersSeed(): FakeMember[] {
   const active = ACTIVE_MEMBER_NAMES.map((displayName, index) => {
     const number = index + 1;
@@ -850,6 +957,7 @@ function membersSeed(): FakeMember[] {
       memberNumber: `GF-${String(number).padStart(6, '0')}`,
       memberType: number === ACTIVE_MEMBER_NAMES.length ? 'CORPORATE' : 'INDIVIDUAL',
       homeBranchId: number <= 15 ? IDS.headOffice : IDS.westlands,
+      ...(number === 1 && RECORDED_DETAILS),
     });
   });
   return [
@@ -884,6 +992,14 @@ function membersSeed(): FakeMember[] {
       id: MEMBER_IDS.draft,
       displayName: 'Amina Draftee',
       status: 'DRAFT',
+      identifiers: [
+        {
+          id: '1e200000-0000-4000-8000-000000000006',
+          type: 'NATIONAL_ID',
+          value: '20000001',
+          verificationStatus: 'UNVERIFIED',
+        },
+      ],
       createdBy: IDS.jane,
       rowVersion: 0,
     }),
@@ -5001,6 +5117,7 @@ const BUILDERS = {
   members: membersScenario,
   'members-branch-scoped': membersBranchScopedScenario,
   'members-empty': greenfieldTenant,
+  'members-keys-unavailable': () => ({ ...membersScenario(), memberKeysUnavailable: true }),
   'members-denied': () =>
     withoutPermission(membersScenario(), 'member.view', 'member.capture', 'member.approve'),
   // #504: the seeded log (a masked value, an ADD, a JSON null) for Jane, the tenant administrator.

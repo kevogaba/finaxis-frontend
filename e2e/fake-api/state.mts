@@ -609,6 +609,63 @@ export interface FakeMember {
   displayName: string;
   createdBy: string;
   rowVersion: number;
+  /** Absent = English, the platform's default. */
+  preferredLanguage?: string;
+  /** Absent = the display name's words, and nothing else recorded. */
+  person?: FakeMemberPerson;
+  addresses?: FakeMemberAddress[];
+  /** The current identifiers, whole: the route masks them. */
+  identifiers?: FakeMemberIdentifier[];
+  /** The current related parties, whole, in the order they were added. */
+  relatedParties?: FakeRelatedParty[];
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** Dates are the wire's `dd-MM-yyyy`. */
+export interface FakeMemberPerson {
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+  dateOfBirth?: string;
+  placeOfBirth?: string;
+  occupation?: string;
+  gender?: string;
+  maritalStatus?: string;
+  nationality?: string;
+}
+
+export interface FakeMemberAddress {
+  type: 'PHYSICAL' | 'POSTAL';
+  line1: string;
+  line2?: string;
+  locality?: string;
+  region?: string;
+  postalCode?: string;
+  countryCode: string;
+}
+
+export interface FakeMemberIdentifier {
+  id: string;
+  type: 'NATIONAL_ID' | 'PASSPORT' | 'TAX_ID' | 'REGISTRATION_NUMBER' | 'PHONE' | 'EMAIL';
+  value: string;
+  verificationStatus: 'UNVERIFIED' | 'VERIFIED' | 'FAILED';
+  expiresOn?: string;
+}
+
+export interface FakeRelatedParty {
+  id: string;
+  kind: 'NEXT_OF_KIN' | 'NOMINEE' | 'BENEFICIARY';
+  fullName: string;
+  relationship: string;
+  contact?: string;
+  /** Two decimals, as the platform stores a share. */
+  allocationPercent?: string;
+  dateOfBirth?: string;
+  guardianName?: string;
+  guardianContact?: string;
+  identificationType?: 'NATIONAL_ID' | 'PASSPORT' | 'BIRTH_CERTIFICATE';
+  identificationNumber?: string;
 }
 
 /** An exchange-rate tolerance as the fake stores it; `currencyCode: null` is the default. */
@@ -801,6 +858,8 @@ export interface RunState {
   bylaws?: FakeBylawVersion[];
   /** The society's members (#532, V76). */
   members?: FakeMember[];
+  /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
+  memberKeysUnavailable?: boolean;
   /** The exchange-rate tolerances (routes/exchange-rate-tolerances.mts), seeded by its scenarios only:
    * while an approved default is among them, a journal's foreign rates are checked. */
   exchangeRateTolerances?: FakeExchangeRateTolerance[];

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { visibleNavigationItems } from '@/components/shell/workspace-navigation';
+import {
+  isNavigationItemCurrent,
+  visibleNavigationItems,
+} from '@/components/shell/workspace-navigation';
 import { membersNavigationItems } from './members-navigation';
+
+const ID = '1e000000-0000-4000-8000-000000000001';
 
 describe('membersNavigationItems', () => {
   it('opens on the Register, for a holder of member.view at any branch', () => {
@@ -11,5 +16,20 @@ describe('membersNavigationItems', () => {
         ({ href, label }) => [href, label],
       ),
     ).toEqual([['/members', 'Register']]);
+  });
+});
+
+describe('the Register on a member’s record', () => {
+  const [register] = membersNavigationItems;
+
+  it.each([
+    ['/members', true],
+    [`/members/${ID}`, true],
+    [`/members/${ID}/identity`, true],
+    // The workspace's own other pages are not the Register's.
+    ['/members/find', false],
+    ['/members/applications/new', false],
+  ])('%s is the Register’s: %s', (pathname, current) => {
+    expect(register && isNavigationItemCurrent(pathname, register)).toBe(current);
   });
 });

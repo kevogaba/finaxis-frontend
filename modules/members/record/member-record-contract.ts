@@ -1,0 +1,159 @@
+import { z } from 'zod';
+import { businessDateSchema, instantSchema, uuidSchema } from '@/lib/api/wire';
+import { memberSummarySchema } from '../register/member-contract';
+
+/**
+ * One member's record, as the platform's three reads give it (#532, #537, #539). Every enum stays a
+ * plain string, so a value the platform adds shows in words. Identity numbers and contacts come
+ * masked unless the caller is the author of a draft; `masked` says which.
+ */
+const personSchema = z
+  .object({
+    first_name: z.string(),
+    middle_name: z.string().nullable(),
+    last_name: z.string(),
+    date_of_birth: businessDateSchema.nullable(),
+    place_of_birth: z.string().nullable(),
+    occupation: z.string().nullable(),
+    gender: z.string().nullable(),
+    marital_status: z.string().nullable(),
+    nationality: z.string().nullable(),
+  })
+  .transform((person) => ({
+    firstName: person.first_name,
+    middleName: person.middle_name,
+    lastName: person.last_name,
+    dateOfBirth: person.date_of_birth,
+    placeOfBirth: person.place_of_birth,
+    occupation: person.occupation,
+    gender: person.gender,
+    maritalStatus: person.marital_status,
+    nationality: person.nationality,
+  }));
+
+export type MemberPerson = z.output<typeof personSchema>;
+
+const addressSchema = z
+  .object({
+    address_type: z.string(),
+    line1: z.string(),
+    line2: z.string().nullable(),
+    locality: z.string().nullable(),
+    region: z.string().nullable(),
+    postal_code: z.string().nullable(),
+    country_code: z.string(),
+  })
+  .transform((address) => ({
+    type: address.address_type,
+    line1: address.line1,
+    line2: address.line2,
+    locality: address.locality,
+    region: address.region,
+    postalCode: address.postal_code,
+    countryCode: address.country_code,
+  }));
+
+export type MemberAddress = z.output<typeof addressSchema>;
+
+const detailsSchema = z
+  .object({
+    preferred_language: z.string(),
+    /** `null` for a member who is not one person. */
+    person: personSchema.nullable(),
+    addresses: z.array(addressSchema),
+    created_at: instantSchema,
+    updated_at: instantSchema,
+  })
+  .transform((details) => ({
+    preferredLanguage: details.preferred_language,
+    person: details.person,
+    addresses: details.addresses,
+    createdAt: details.created_at,
+    updatedAt: details.updated_at,
+  }));
+
+export const memberRecordSchema = z
+  .intersection(memberSummarySchema, detailsSchema)
+  .transform((member) => member);
+
+export type MemberRecord = z.output<typeof memberRecordSchema>;
+
+const identifierSchema = z
+  .object({
+    id: uuidSchema,
+    identifier_type: z.string(),
+    value: z.string(),
+    verification_status: z.string(),
+    expires_on: businessDateSchema.nullable(),
+  })
+  .transform((identifier) => ({
+    id: identifier.id,
+    type: identifier.identifier_type,
+    value: identifier.value,
+    verificationStatus: identifier.verification_status,
+    expiresOn: identifier.expires_on,
+  }));
+
+export type MemberIdentifier = z.output<typeof identifierSchema>;
+
+export const memberIdentifiersSchema = z
+  .object({
+    member_id: uuidSchema,
+    row_version: z.number().int(),
+    masked: z.boolean(),
+    identifiers: z.array(identifierSchema),
+  })
+  .transform((set) => ({
+    memberId: set.member_id,
+    rowVersion: set.row_version,
+    masked: set.masked,
+    identifiers: set.identifiers,
+  }));
+
+const relatedPartySchema = z
+  .object({
+    id: uuidSchema,
+    relation_kind: z.string(),
+    full_name: z.string(),
+    relationship: z.string(),
+    contact: z.string().nullable(),
+    /** A nominee's share of 100.00, as decimal text: never read as a float. */
+    allocation_percent: z
+      .string()
+      .regex(/^\d{1,3}(\.\d{1,2})?$/)
+      .nullable(),
+    date_of_birth: businessDateSchema.nullable(),
+    guardian_name: z.string().nullable(),
+    guardian_contact: z.string().nullable(),
+    identification_type: z.string().nullable(),
+    identification_number: z.string().nullable(),
+  })
+  .transform((party) => ({
+    id: party.id,
+    kind: party.relation_kind,
+    fullName: party.full_name,
+    relationship: party.relationship,
+    contact: party.contact,
+    allocationPercent: party.allocation_percent,
+    dateOfBirth: party.date_of_birth,
+    guardianName: party.guardian_name,
+    guardianContact: party.guardian_contact,
+    identificationType: party.identification_type,
+    identificationNumber: party.identification_number,
+  }));
+
+export type RelatedParty = z.output<typeof relatedPartySchema>;
+
+export const memberRelatedPartiesSchema = z
+  .object({
+    member_id: uuidSchema,
+    row_version: z.number().int(),
+    masked: z.boolean(),
+    related_parties: z.array(relatedPartySchema),
+  })
+  .transform((set) => ({
+    memberId: set.member_id,
+    rowVersion: set.row_version,
+    masked: set.masked,
+    parties: set.related_parties,
+  }));

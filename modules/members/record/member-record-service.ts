@@ -1,0 +1,27 @@
+import 'server-only';
+import { cache } from 'react';
+import { apiGet } from '@/lib/api/tenant-api';
+import { uuidSchema } from '@/lib/api/wire';
+import {
+  memberIdentifiersSchema,
+  memberRecordSchema,
+  memberRelatedPartiesSchema,
+} from './member-record-contract';
+
+const path = (memberId: string) => `/api/v1/members/${uuidSchema.parse(memberId)}`;
+
+/** One member in full (`member.view`, target-aware). Cached for the request: the record's header
+ * and its Overview read it once between them. */
+export const getMember = cache(async (memberId: string) => {
+  return await apiGet(path(memberId), memberRecordSchema);
+});
+
+/** The member's current identifiers, at most one of each type. */
+export async function getMemberIdentifiers(memberId: string) {
+  return await apiGet(`${path(memberId)}/identifiers`, memberIdentifiersSchema);
+}
+
+/** The member's current next of kin, nominees and beneficiaries, in the order they were added. */
+export async function getMemberRelatedParties(memberId: string) {
+  return await apiGet(`${path(memberId)}/related-parties`, memberRelatedPartiesSchema);
+}

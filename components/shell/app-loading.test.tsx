@@ -15,6 +15,8 @@ describe('AppLoading', () => {
     ['/profile/roles', 'record'],
     // The Members workspace opens on its register, not an overview.
     ['/members', 'list'],
+    ['/members/1e000000-0000-4000-8000-000000000001', 'record'],
+    ['/members/1e000000-0000-4000-8000-000000000001/identity', 'record'],
   ])('shows the shape of the signed-in page at %s: %s', (pathname, shape) => {
     usePathname.mockReturnValue(pathname);
     renderWithProviders(<AppLoading />);

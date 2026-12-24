@@ -45,3 +45,41 @@ An item:
 | 403 `forbidden`         | A branch-scoped reader names a branch it may not view, unknown ones included |
 
 A tenant-wide reader who names an unknown branch gets an empty page.
+
+## `GET /api/v1/members/{member_id}`
+
+One member in full: the list's fields, and `preferred_language`, `person` (`null` for a member who is not one
+person), `addresses` (by type, at most one of each), `created_at` and `updated_at`. Needs `member.view`, target-aware.
+
+- `person`: `first_name`, `middle_name`, `last_name`, `date_of_birth`, `place_of_birth`, `occupation`, `gender`
+  (`FEMALE`, `MALE`, `OTHER`, `UNDISCLOSED`), `marital_status` (`SINGLE`, `MARRIED`, `DIVORCED`, `WIDOWED`,
+  `SEPARATED`, `UNDISCLOSED`), `nationality` (a country code). Only the first and last names are always there.
+- An address: `address_type` (`PHYSICAL`, `POSTAL`), `line1`, `line2`, `locality`, `region`, `postal_code`,
+  `country_code`.
+
+## `GET /api/v1/members/{member_id}/identifiers`
+
+`member_id`, `row_version`, `masked` and `identifiers`, by type: `id`, `identifier_type`, `value`,
+`verification_status` (`UNVERIFIED`, `VERIFIED`, `FAILED`) and `expires_on`. At most one of each type:
+`NATIONAL_ID`, `PASSPORT`, `TAX_ID`, `REGISTRATION_NUMBER`, `PHONE`, `EMAIL`. A phone number and an email address
+are never verified.
+
+Values are whole only for the author of a `DRAFT` (`masked: false`). Everyone else gets the last four characters
+(never more than half), or an email address's first letter and domain.
+
+## `GET /api/v1/members/{member_id}/related-parties`
+
+`member_id`, `row_version`, `masked` and `related_parties`, in the order they were added and at most 20 stated in
+one save: `id`, `relation_kind` (`NEXT_OF_KIN`, `NOMINEE`, `BENEFICIARY`), `full_name`, `relationship`, `contact`,
+`allocation_percent` (a nominee's share, decimal text with two places), `date_of_birth`, `guardian_name`,
+`guardian_contact`, `identification_type` (`NATIONAL_ID`, `PASSPORT`, `BIRTH_CERTIFICATE`) and
+`identification_number`. Contacts and identification numbers are masked as identifiers are. Names and dates are not.
+
+## Refusals of the three record reads
+
+| Refusal                     | When                                                                                                     |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 400 `invalid_parameter`     | The id is not a UUID                                                                                     |
+| 403 `forbidden`             | `member.view` is held nowhere; or, for a branch-scoped reader, the member is another branch's or unknown |
+| 404 `resource_not_found`    | A tenant-wide reader names an unknown member                                                             |
+| 409 `data_keys.unavailable` | A protected value cannot be opened                                                                       |

@@ -44,12 +44,12 @@ export function AppLoading() {
   const shape =
     workspace === 'profile'
       ? 'record'
-      : section === undefined
-        ? // The Members workspace opens on its register, the others on an overview.
-          workspace === 'members'
-          ? 'list'
-          : 'overview'
-        : shapeFor(pathname, `/${workspace}/${section}`, 'list');
+      : workspace === 'members'
+        ? // It opens on its register, whose records sit right beneath it.
+          shapeFor(pathname, '/members', 'list')
+        : section === undefined
+          ? 'overview'
+          : shapeFor(pathname, `/${workspace}/${section}`, 'list');
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
       <Box

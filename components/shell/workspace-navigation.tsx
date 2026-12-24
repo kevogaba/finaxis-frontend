@@ -21,6 +21,9 @@ export interface WorkspaceNavigationItem {
   /** The page's read is target-aware (BG-03): a BRANCH grant of a code at any branch counts too,
    * whichever branch is selected, which `heldAtAnyBranch` reports. */
   anyBranch?: boolean;
+  /** Addresses of the item's own pages that its `href` does not say: a list at a workspace's root
+   * owns its records, but not the workspace's other pages. */
+  ownPages?: RegExp;
 }
 
 /**
@@ -58,6 +61,14 @@ export function isNavigationItemActive(pathname: string, href: string): boolean 
   return pathname.startsWith(`${href}/`);
 }
 
+/** Whether `pathname` is the item's page, one beneath it, or one of its `ownPages`. */
+export function isNavigationItemCurrent(
+  pathname: string,
+  { href, ownPages }: Pick<WorkspaceNavigationItem, 'href' | 'ownPages'>,
+): boolean {
+  return isNavigationItemActive(pathname, href) || (ownPages?.test(pathname) ?? false);
+}
+
 interface WorkspaceNavigationProps {
   items: readonly WorkspaceNavigationItem[];
   ariaLabel: string;
@@ -77,7 +88,7 @@ export function WorkspaceNavigation({
   return (
     <List component="nav" aria-label={ariaLabel} sx={{ flex: 1, overflowY: 'auto', py: 3 }}>
       {items.map((item) => {
-        const isActive = isNavigationItemActive(pathname, item.href);
+        const isActive = isNavigationItemCurrent(pathname, item);
         const button = (
           <ListItemButton
             key={item.href}
