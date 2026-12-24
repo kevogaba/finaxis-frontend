@@ -61,28 +61,28 @@ member_identity.verify       MUTATION TENANT MEDIUM  requires member.view
 
 - [ ] **Step 1: failing tests.** Each table row below is an assertion: the audit entity types and actions through `actionLabel(value)` and `AUDIT_ENTITY_TYPES`, the change types through `CONFIGURATION_ENTITY_TYPES`. Add one test that `MEMBER` reads "Member" while `MEMBERSHIP` still reads "Membership".
 
-| Audit action                     | Label                               | Entity type             |
-| -------------------------------- | ----------------------------------- | ----------------------- |
-| `member.capture`                 | Captured member                     | `MEMBER`                |
-| `member.amend`                   | Amended member                      | `MEMBER`                |
-| `member.identifiers_replace`     | Changed identity numbers            | `MEMBER`                |
-| `member.identifier_verify`       | Checked identity number             | `MEMBER`                |
-| `member.identifier_search`       | Searched members by identity number | `MEMBER`                |
-| `member.related_parties_replace` | Changed next of kin and nominees    | `MEMBER`                |
-| `notification_template.manage`   | Changed message template            | `NOTIFICATION_TEMPLATE` |
+| Audit action                     | Label                                          | Entity type             |
+| -------------------------------- | ---------------------------------------------- | ----------------------- |
+| `member.capture`                 | Captured member                                | `MEMBER`                |
+| `member.amend`                   | Amended member                                 | `MEMBER`                |
+| `member.identifiers_replace`     | Changed identity numbers and contacts          | `MEMBER`                |
+| `member.identifier_verify`       | Checked identity number                        | `MEMBER`                |
+| `member.identifier_search`       | Searched members by identity number or contact | `MEMBER`                |
+| `member.related_parties_replace` | Changed next of kin and nominees               | `MEMBER`                |
+| `notification_template.manage`   | Changed message template                       | `NOTIFICATION_TEMPLATE` |
 
 | Audit entity type       | Label            |
 | ----------------------- | ---------------- |
 | `MEMBER`                | Member           |
 | `NOTIFICATION_TEMPLATE` | Message template |
 
-| Change history entity type | Label                  |
-| -------------------------- | ---------------------- |
-| `MEMBER`                   | Member                 |
-| `MEMBER_ADDRESS`           | Member address         |
-| `MEMBER_IDENTIFIER`        | Member identity number |
-| `MEMBER_RELATED_PARTY`     | Next of kin or nominee |
-| `NOTIFICATION_TEMPLATE`    | Message template       |
+| Change history entity type | Label                             |
+| -------------------------- | --------------------------------- |
+| `MEMBER`                   | Member                            |
+| `MEMBER_ADDRESS`           | Member address                    |
+| `MEMBER_IDENTIFIER`        | Member identity number or contact |
+| `MEMBER_RELATED_PARTY`     | Next of kin or nominee            |
+| `NOTIFICATION_TEMPLATE`    | Message template                  |
 
 - [ ] **Step 2:** run both test files. Expected: FAIL.
 - [ ] **Step 3:** add the rows. If a captured platform row shows a different `resource_type` for any action, the platform's wins; check `MemberAuditCommands.kt` and `NotificationTemplateRecorder.kt`.

@@ -8,6 +8,11 @@ describe('permission view pairs (ADR 0030, V22)', () => {
     expect(requiredViews('user.assign_self')).toEqual(['user.view']);
   });
 
+  it('pairs the member verification and message template mutations with their views', () => {
+    expect(requiredViews('member_identity.verify')).toEqual(['member.view']);
+    expect(requiredViews('notification_template.manage')).toEqual(['notification_template.view']);
+  });
+
   it('needs nothing for a view or an unknown code', () => {
     expect(requiredViews('user.view')).toEqual([]);
     expect(requiredViews('auth.select_branch')).toEqual([]);

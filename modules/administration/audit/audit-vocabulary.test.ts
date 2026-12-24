@@ -40,6 +40,51 @@ describe('audit vocabulary', () => {
     );
   });
 
+  it('names what happens to a member of the society, apart from a staff membership (#532)', () => {
+    expect(entityTypeLabel('MEMBER')).toBe('Member');
+    expect(entityTypeLabel('MEMBERSHIP')).toBe('Membership');
+    expect(actionsForEntityType('MEMBER')).toEqual([
+      expect.objectContaining({ value: 'member.capture', label: 'Captured member' }),
+      expect.objectContaining({ value: 'member.amend', label: 'Amended member' }),
+      expect.objectContaining({
+        value: 'member.identifiers_replace',
+        label: 'Changed identity numbers and contacts',
+      }),
+      expect.objectContaining({
+        value: 'member.identifier_verify',
+        label: 'Checked identity number',
+      }),
+      expect.objectContaining({
+        value: 'member.identifier_search',
+        label: 'Searched members by identity number or contact',
+      }),
+      expect.objectContaining({
+        value: 'member.related_parties_replace',
+        label: 'Changed next of kin and nominees',
+      }),
+    ]);
+  });
+
+  it('names a message template change (#536)', () => {
+    expect(entityTypeLabel('NOTIFICATION_TEMPLATE')).toBe('Message template');
+    expect(actionsForEntityType('NOTIFICATION_TEMPLATE')).toEqual([
+      expect.objectContaining({
+        value: 'notification_template.manage',
+        label: 'Changed message template',
+      }),
+    ]);
+  });
+
+  it('names a by-law proposal and its decisions (#534)', () => {
+    expect(entityTypeLabel('BYLAW_POLICY_VERSION')).toBe('By-laws');
+    expect(actionsForEntityType('BYLAW_POLICY_VERSION').map((action) => action.label)).toEqual([
+      'Proposed by-laws',
+      'Approved by-laws',
+      'Rejected by-laws',
+      'Withdrew by-laws',
+    ]);
+  });
+
   it('names a branch edit (BG-13)', () => {
     expect(actionLabel('branch.update')).toBe('Edited branch');
     expect(actionsForEntityType('BRANCH').map((action) => action.value)).toContain('branch.update');

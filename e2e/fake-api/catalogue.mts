@@ -148,6 +148,9 @@ bylaw.propose MUTATION TENANT   HIGH     member     bylaw.view                Pr
 bylaw.approve MUTATION TENANT   HIGH     member     bylaw.view                Approve by-laws
 background_job.view VIEW     PLATFORM LOW      lifecycle  -                         View failed jobs
 background_job.rerun MUTATION PLATFORM HIGH     lifecycle  background_job.view       Run failed jobs again
+notification_template.view VIEW TENANT LOW      member     -                         View message templates
+notification_template.manage MUTATION TENANT HIGH member   notification_template.view Manage message templates
+member_identity.verify MUTATION TENANT MEDIUM   member     member.view               Verify member identity
 `;
 
 export interface CatalogueEntry {
