@@ -16,7 +16,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 1   | [Platform catch-up](2026-12-24-members-01-catch-up.md): newer permissions, audit and change-history names               | now                       |
 | 2   | [Members workspace and Register](2026-12-24-members-02-workspace-register.md)                                           | now                       |
 | 3   | [A member's record](2026-12-24-members-03-record.md), read only: personal details, addresses, identity, related parties | now                       |
-| 4   | Find a member                                                                                                           | now                       |
+| 4   | [Find a member](2026-12-24-members-04-find.md)                                                                          | now                       |
 | 5   | Start an application; Drafts; edit personal details and addresses                                                       | now                       |
 | 6   | Edit identity and contacts                                                                                              | now                       |
 | 7   | Edit next of kin, nominees and beneficiaries                                                                            | now                       |
@@ -49,8 +49,8 @@ has merged by then, and is its own chunk otherwise.
 - `pnpm check` and `pnpm test:e2e` pass on every branch, on its own base. A UI chunk shows screenshots.
 - Review runs from the bottom up. A review fix amends that chunk's commit and rebases the ones above it.
 - A merged chunk leaves the bottom of the stack: the next one is rebased onto `main` and retargeted.
-- Work continues on the next ready chunk while lower ones are in review, at most three ahead of the lowest
-  unreviewed one, so that a changed mind never costs a tall rebase.
+- Work continues on the next ready chunk while lower ones are in review. The first stretch runs through chunk 8,
+  then stops so that the platform can be checked again (owner, 2026-12-24).
 
 ## How the platform's changes come in
 

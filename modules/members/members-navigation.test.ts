@@ -8,14 +8,17 @@ import { membersNavigationItems } from './members-navigation';
 const ID = '1e000000-0000-4000-8000-000000000001';
 
 describe('membersNavigationItems', () => {
-  it('opens on the Register, for a holder of member.view at any branch', () => {
+  it('opens on the Register, then the search, for a holder of member.view at any branch', () => {
     const none = { permissions: [], tenantPermissions: [] };
     expect(visibleNavigationItems(membersNavigationItems, none)).toEqual([]);
     expect(
       visibleNavigationItems(membersNavigationItems, none, ['member.view']).map(
         ({ href, label }) => [href, label],
       ),
-    ).toEqual([['/members', 'Register']]);
+    ).toEqual([
+      ['/members', 'Register'],
+      ['/members/find', 'Find a member'],
+    ]);
   });
 });
 

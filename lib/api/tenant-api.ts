@@ -35,6 +35,19 @@ export async function apiGetFresh<S extends z.ZodType>(
   return schema.parse(await backendApi.getFresh<unknown>(path, requestHeaders, contextToken));
 }
 
+/**
+ * A context-scoped search whose criteria travel in the body, so personal data is never in a URL.
+ * It is a read: validated like `apiGet`, and sent without an idempotency key.
+ */
+export async function apiSearch<S extends z.ZodType>(
+  path: string,
+  body: Record<string, unknown>,
+  schema: S,
+): Promise<z.output<S>> {
+  const { requestHeaders, contextToken } = await contextRequest();
+  return schema.parse(await backendApi.postRead<unknown>(path, body, requestHeaders, contextToken));
+}
+
 /** GET a context-scoped file the platform streams, unparsed. Failures are `BackendApiError`s. */
 export async function apiGetStream(path: string): Promise<Response> {
   const { requestHeaders, contextToken } = await contextRequest();

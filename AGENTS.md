@@ -287,9 +287,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
   sets, which the platform answers whole; no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-24-members-03-record.md`).
+  The member search (`/members/find`, `modules/members/find`) is a twenty-seventh, named exception, to the URL rule
+  alone: it is server-paginated, but its criterion and page are component state, because a name or an identity number
+  may never be in a URL (platform ADR 0062 P11). No field in it has a `name`, so a submit before hydration puts
+  nothing in the address either (plan `docs/superpowers/plans/2026-12-24-members-04-find.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
+  A search whose criteria are personal data goes through `apiSearch(path, body, schema)`: a `POST` without an
+  idempotency key, for a route the platform marks `@BodyCarriedRead` and no other.
   A page settles the result with `lib/api/load.ts`'s `load()`, which redirects on a 401 (to
   `/login`) and on a stale or missing context (to `/select-context`) and otherwise never throws;
   render its `ErrorState` on the failure branch instead of swallowing it. `lib/api/problem.ts`'s

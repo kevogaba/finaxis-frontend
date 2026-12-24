@@ -19,7 +19,21 @@ interface MemberPage {
 async function reader(request: APIRequestContext, scenario: ScenarioName) {
   const headers = await contextFor(request, scenario, null);
   const get = (query = '') => request.get(api(`${PATH}${query}`), { headers });
-  return { get, list: async (query = '') => (await (await get(query)).json()) as MemberPage };
+  const search = (data: Record<string, unknown>) =>
+    request.post(api(`${PATH}/search`), { headers, data });
+  const audited = async () => {
+    const response = await request.get(
+      api('/tenant/audit-events?action=member.identifier_search&size=10'),
+      { headers },
+    );
+    return ((await response.json()) as { items: unknown[] }).items;
+  };
+  return {
+    get,
+    search,
+    audited,
+    list: async (query = '') => (await (await get(query)).json()) as MemberPage,
+  };
 }
 
 const codeOf = async (response: { json: () => Promise<unknown> }) =>
@@ -222,5 +236,107 @@ test.describe('fake API members (platform #532, V76)', () => {
     const response = await get();
     expect(response.status()).toBe(403);
     expect(await codeOf(response)).toBe('forbidden');
+  });
+
+  test('finds a member by each criterion, whatever their status', async ({ request }) => {
+    const { search } = await reader(request, 'members');
+    const names = async (body: Record<string, unknown>) => {
+      const response = await search(body);
+      expect(response.status()).toBe(200);
+      return ((await response.json()) as MemberPage).items.map((item) => item.display_name);
+    };
+    expect(await names({ name: ' DRAFTEE ' })).toEqual(['Amina Draftee', 'Bakari Draftee']);
+    expect(await names({ member_number: ' GF-000026 ' })).toEqual(['Wanjiru Example']);
+    expect(await names({ member_number: 'GF-00002' })).toEqual([]);
+    const identifier = (identifier_type: string, value: string) =>
+      names({ identifier: { identifier_type, value } });
+    expect(await identifier('NATIONAL_ID', '1123-45 67')).toEqual(['Achieng Sample']);
+    expect(await identifier('PASSPORT', 'bk012345')).toEqual(['Achieng Sample']);
+    expect(await identifier('PHONE', '0700 000 101')).toEqual(['Achieng Sample']);
+    expect(await identifier('EMAIL', 'Achieng@Example.com')).toEqual(['Achieng Sample']);
+    expect(await identifier('TAX_ID', '11234567')).toEqual([]);
+  });
+
+  test('pages a search, 25 at a time unless told otherwise', async ({ request }) => {
+    const { search } = await reader(request, 'members');
+    const body = (await (await search({ name: 'sample', page: 1, size: 20 })).json()) as {
+      items: Row[];
+      page: Record<string, unknown>;
+    };
+    expect(body.items).toHaveLength(4);
+    expect(body.page).toMatchObject({ number: 1, size: 20, total_items: 24, has_next: false });
+  });
+
+  test('refuses a search it cannot run', async ({ request }) => {
+    const { search } = await reader(request, 'members');
+    const refusal = async (body: Record<string, unknown>) => {
+      const response = await search(body);
+      return `${response.status()} ${await codeOf(response)}`;
+    };
+    expect(await refusal({})).toBe('400 invalid_parameter');
+    expect(await refusal({ name: 'Sample', member_number: 'GF-000001' })).toBe(
+      '400 invalid_parameter',
+    );
+    expect(await refusal({ name: ' ab ' })).toBe('400 invalid_parameter');
+    expect(await refusal({ name: '   ' })).toBe('400 invalid_parameter');
+    expect(await refusal({ member_number: '  ' })).toBe('400 validation_failed');
+    expect(await refusal({ identifier: { value: '11234567' } })).toBe('400 validation_failed');
+    expect(await refusal({ identifier: { identifier_type: 'NATIONAL_ID', value: '1' } })).toBe(
+      '422 member.identifier_invalid',
+    );
+    const denied = await reader(request, 'members-denied');
+    expect((await denied.search({ name: 'Sample' })).status()).toBe(403);
+  });
+
+  test('finds only the members of branches the reader may see', async ({ request }) => {
+    const { search } = await reader(request, 'members-branch-scoped');
+    const body = (await (await search({ name: 'example' })).json()) as MemberPage;
+    // Mosi Example and the trader are at Westlands.
+    expect(body.items.map((item) => item.display_name)).toEqual([
+      'Nuru Example',
+      'Omari Example',
+      'Wanjiru Example',
+    ]);
+  });
+
+  test('records a search by identifier, without its value, and no other', async ({ request }) => {
+    const { search, audited } = await reader(request, 'members');
+    await search({ name: 'sample' });
+    await search({ member_number: 'GF-000001' });
+    expect(await audited()).toEqual([]);
+    await search({ identifier: { identifier_type: 'NATIONAL_ID', value: '11234567' } });
+    const rows = await audited();
+    expect(rows).toHaveLength(1);
+    expect(JSON.stringify(rows)).not.toContain('11234567');
+  });
+
+  test('reads a phone number as the platform does', async ({ request }) => {
+    const { search } = await reader(request, 'members');
+    const by = (value: string) => search({ identifier: { identifier_type: 'PHONE', value } });
+    for (const written of ['0700 000 101', '254700000101', '+254 700 000 101']) {
+      expect(((await (await by(written)).json()) as MemberPage).page.total_items).toBe(1);
+    }
+    // Another country's number needs its +.
+    expect((await by('256772123456')).status()).toBe(422);
+  });
+
+  test('cannot search identifiers without the institution’s key', async ({ request }) => {
+    const { search } = await reader(request, 'members-keys-unavailable');
+    const response = await search({
+      identifier: { identifier_type: 'NATIONAL_ID', value: '11234567' },
+    });
+    expect(response.status()).toBe(409);
+    expect(await codeOf(response)).toBe('data_keys.unavailable');
+    expect((await search({ name: 'sample' })).status()).toBe(200);
+  });
+
+  test('stops one person after thirty searches a minute', async ({ request }) => {
+    const { search } = await reader(request, 'members');
+    for (let sent = 0; sent < 30; sent += 1) {
+      expect((await search({ name: 'sample', size: 1 })).status()).toBe(200);
+    }
+    const response = await search({ name: 'sample' });
+    expect(response.status()).toBe(429);
+    expect(await codeOf(response)).toBe('rate_limit_exceeded');
   });
 });

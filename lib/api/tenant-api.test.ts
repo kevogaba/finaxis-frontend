@@ -4,6 +4,7 @@ import { z } from 'zod';
 const get = vi.fn();
 const getFresh = vi.fn();
 const post = vi.fn();
+const postRead = vi.fn();
 const put = vi.fn();
 const patch = vi.fn();
 const del = vi.fn();
@@ -15,6 +16,7 @@ vi.mock('@/auth/backend-api', async (importOriginal) => {
       get: (...args: unknown[]) => get(...args) as unknown,
       getFresh: (...args: unknown[]) => getFresh(...args) as unknown,
       post: (...args: unknown[]) => post(...args) as unknown,
+      postRead: (...args: unknown[]) => postRead(...args) as unknown,
       put: (...args: unknown[]) => put(...args) as unknown,
       patch: (...args: unknown[]) => patch(...args) as unknown,
       delete: (...args: unknown[]) => del(...args) as unknown,
@@ -31,7 +33,8 @@ vi.mock('next/headers', () => ({
   headers: vi.fn(() => Promise.resolve(new Headers({ 'x-test': '1' }))),
 }));
 
-const { apiGet, apiGetFresh, apiPost, apiPut, apiPatch, apiDelete } = await import('./tenant-api');
+const { apiGet, apiGetFresh, apiSearch, apiPost, apiPut, apiPatch, apiDelete } =
+  await import('./tenant-api');
 
 const SCHEMA = z.object({ timezone: z.string() });
 
@@ -39,6 +42,7 @@ beforeEach(() => {
   get.mockReset();
   getFresh.mockReset();
   post.mockReset();
+  postRead.mockReset();
   put.mockReset();
   patch.mockReset();
   del.mockReset();
@@ -84,6 +88,34 @@ describe('apiGetFresh', () => {
     });
     expect(getFresh).toHaveBeenCalledWith('/api/v1/tenant', expect.any(Headers), 'ctx-token');
     expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe('apiSearch', () => {
+  it('sends the criteria in the body, as a read, and parses the answer', async () => {
+    readContextToken.mockResolvedValueOnce('ctx-token');
+    postRead.mockResolvedValueOnce({ timezone: 'Africa/Nairobi', extra: true });
+
+    await expect(apiSearch('/api/v1/members/search', { name: 'a' }, SCHEMA)).resolves.toEqual({
+      timezone: 'Africa/Nairobi',
+    });
+    expect(postRead).toHaveBeenCalledWith(
+      '/api/v1/members/search',
+      { name: 'a' },
+      expect.any(Headers),
+      'ctx-token',
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('treats a missing context token as a stale context', async () => {
+    readContextToken.mockResolvedValueOnce(null);
+
+    await expect(apiSearch('/api/v1/members/search', {}, SCHEMA)).rejects.toMatchObject({
+      status: 403,
+      code: 'invalid_active_tenant_context',
+    });
+    expect(postRead).not.toHaveBeenCalled();
   });
 });
 

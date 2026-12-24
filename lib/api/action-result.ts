@@ -8,7 +8,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { redirectIfSessionLost } from './load';
 import { describeProblem } from './problem';
 
-const CONTEXT_CHANGED_MESSAGE =
+export const CONTEXT_CHANGED_MESSAGE =
   'You switched organisation in another tab. Reload this page and try again.';
 
 export type ActionResult =
