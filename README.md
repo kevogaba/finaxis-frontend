@@ -220,6 +220,8 @@ app/
 │   │                            # journal's rate must stay in: list, propose, record with retire)
 │   │                            # accounts/templates/: chart templates (on offer, preview, request, and
 │   │                            # a request's record with approve, reject and withdraw)
+│   │                            # appropriations/: surplus appropriation (list, record with submit,
+│   │                            # cancel, approve, reject and reverse)
 │   │                            # mapping-sets/: account mapping sets (list, record, create or copy,
 │   │                            # edit a draft)
 │   │                            # posting-rules/: posting rules (list, record with its versions, create a
@@ -318,7 +320,8 @@ modules/
 │                                # revaluation (fx-revaluations/), the balance-watch thresholds
 │                                # (balance-watch/), account classification to reporting lines
 │                                # (classification/), chart templates and their adoption
-│                                # (chart-templates/), account mapping sets (mapping-sets/: the 18
+│                                # (chart-templates/), surplus appropriation
+│                                # (appropriations/), account mapping sets (mapping-sets/: the 18
 │                                # account roles, contract, rules, actions) and posting rules
 │                                # (posting-rules/: version windows, leg shape, forms, actions, and the
 │                                # preview's and dry run's simulation)

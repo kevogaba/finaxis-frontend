@@ -35,6 +35,13 @@ describe('accountingCapabilities', () => {
     ).toEqual(['Prepare opening balances', 'Approve opening balances']);
   });
 
+  it('names preparing and approving surplus appropriations', () => {
+    const codes = ['appropriation.prepare', 'appropriation.approve'];
+    expect(
+      summary({ permissions: codes, tenantPermissions: codes }).map(([label]) => label),
+    ).toEqual(['Prepare surplus appropriations', 'Approve surplus appropriations']);
+  });
+
   it('names requesting and approving a chart template', () => {
     const codes = ['chart_template.adopt', 'chart_template.approve'];
     expect(

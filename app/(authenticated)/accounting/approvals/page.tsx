@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import type { BackendProfile } from '@/auth/context.types';
@@ -19,6 +20,7 @@ import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
+import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { toSearchParams } from '@/lib/api/query-string';
@@ -43,6 +45,8 @@ import {
   listManualJournals,
   resolveBranchNames,
 } from '@/modules/accounting/journals/journal-service';
+import { listAppropriations } from '@/modules/accounting/appropriations/appropriation-service';
+import { AppropriationsTable } from '@/modules/accounting/appropriations/components/appropriations-table';
 import { OpeningBatchesTable } from '@/modules/accounting/opening-balances/components/opening-batches-table';
 import { listOpeningBatches } from '@/modules/accounting/opening-balances/opening-service';
 
@@ -50,6 +54,7 @@ export const metadata: Metadata = { title: 'Approvals' };
 
 const NOTE_INVALID_CURSOR = 'That page link is no longer valid, so the first page is shown.';
 const OPENING_TITLE = 'Opening balances waiting for approval';
+const APPROPRIATIONS_TITLE = 'Surplus appropriations waiting for approval';
 const JOURNALS_TITLE = 'Manual journals waiting for approval';
 
 interface ApprovalsPageProps {
@@ -57,9 +62,9 @@ interface ApprovalsPageProps {
 }
 
 /**
- * The accounting approvals area (`/accounting/approvals`): the chart template, opening balances and
- * manual journals waiting for a decision, the journals one cursor page at a time, the newest pending exchange rates
- * and tolerances, and a pointer to where chart accounts and period closes are decided. The layout has
+ * The accounting approvals area (`/accounting/approvals`): the chart template, opening balances,
+ * surplus appropriations and manual journals waiting for a decision, the journals one cursor page at a
+ * time, the newest pending appropriations, exchange rates and tolerances, and a pointer to where chart accounts and period closes are decided. The layout has
  * already gated the workspace.
  */
 export default async function AccountingApprovalsPage({ searchParams }: ApprovalsPageProps) {
@@ -98,6 +103,7 @@ export default async function AccountingApprovalsPage({ searchParams }: Approval
           ? await pendingAdoptionSection({ callerId: profile.user_id, timeZone })
           : null}
         {access.openingBalances ? await openingBalancesSection() : null}
+        {access.appropriations ? await appropriationsSection() : null}
         {access.journals ? await journalsSection({ requested, timeZone, profile }) : null}
         {access.rates ? await pendingRatesSection({ callerId: profile.user_id, timeZone }) : null}
         {access.tolerances
@@ -129,6 +135,39 @@ async function openingBalancesSection() {
   }
   const people = await resolveUserNames(batches.map((batch) => batch.createdBy));
   return framed(<OpeningBatchesTable batches={batches} people={people} caption={OPENING_TITLE} />);
+}
+
+/** The newest appropriations waiting for approval; the list page holds the rest. */
+async function appropriationsSection() {
+  const status = 'PENDING_APPROVAL';
+  const result = await load(listAppropriations({ page: 0, size: 10, status }));
+  const framed = (content: ReactNode) => (
+    <SectionCard title={APPROPRIATIONS_TITLE}>{content}</SectionCard>
+  );
+  if (!result.ok) return framed(<ErrorState problem={result.problem} />);
+  const { items, page } = result.value;
+  if (items.length === 0) {
+    return framed(
+      <Box sx={{ px: 4, py: 4, textAlign: 'center' }}>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          No surplus appropriations are waiting.
+        </Typography>
+      </Box>,
+    );
+  }
+  const people = await resolveUserNames(items.map((item) => item.createdBy));
+  return framed(
+    <>
+      <AppropriationsTable appropriations={items} people={people} caption={APPROPRIATIONS_TITLE} />
+      {page.totalItems > items.length && (
+        <Typography variant="body2" sx={{ p: 4 }}>
+          <Link component={NextLink} href={`/accounting/appropriations?status=${status}`}>
+            {`See all ${String(page.totalItems)} waiting`}
+          </Link>
+        </Typography>
+      )}
+    </>,
+  );
 }
 
 interface JournalsSectionInput {

@@ -122,6 +122,21 @@ export const OPENING_BATCH_STATUSES: ReferenceTable = [
   { value: 'REVERSED', label: 'Reversed' },
 ];
 
+/** `AppropriationStatus`, `domain/SurplusAppropriationModel.kt`: the opening batch's five. */
+export const APPROPRIATION_STATUSES: ReferenceTable = OPENING_BATCH_STATUSES;
+
+/** `SurplusSource`: where the year's surplus was read from. */
+export const SURPLUS_SOURCES: ReferenceTable = [
+  { value: 'LEDGER', label: 'From the ledger' },
+  { value: 'DECLARED', label: 'Declared' },
+];
+
+/** `AppropriationLineKind`. */
+export const APPROPRIATION_LINE_KINDS: ReferenceTable = [
+  { value: 'STATUTORY_RESERVE', label: 'Statutory reserve' },
+  { value: 'RESERVE_TRANSFER', label: 'Other reserve' },
+];
+
 /** `StatementSection`, `application/reporting/FinancialStatementModels.kt` (contract F.3). */
 export const STATEMENT_SECTIONS: ReferenceTable = [
   { value: 'ASSETS', label: 'Assets' },

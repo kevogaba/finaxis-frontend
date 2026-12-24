@@ -342,3 +342,11 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   `statement_accounts_unclassified` and `classification_not_applicable` name the accounts only in their prose, which the
   frontend doesn't show; the first links to the unclassified list, the second has no list to link to. Ask: the account
   ids and amounts behind a line, and the account ids on both refusals.
+- **AG-62: a surplus appropriation doesn't name its journal, and its minimum isn't known until it posts.** Only the
+  approve and reverse answers carry `journal`; read again it is null, so the record looks for the posting request among
+  the posting date's journals and may not find it. The minimum reserve transfer (`minimum_percent`) is null until the
+  appropriation posts, and no tenant route gives the pack's value or the balance of retained earnings the check uses, so
+  a maker learns of a shortfall only from the refusal. Submit and approve take no `row_version` (as AG-54), and nobody
+  can cancel a draft whose maker has left, as `accounting_draft.cancel` can for a manual journal. Ask: the journal ids
+  on the record, the minimum and the available balance on a draft, an optional `row_version`, and the stranded-draft
+  cancellation.

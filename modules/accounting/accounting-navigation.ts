@@ -7,6 +7,7 @@ import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import ListAltOutlined from '@mui/icons-material/ListAltOutlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import AssessmentOutlined from '@mui/icons-material/AssessmentOutlined';
+import PieChartOutlined from '@mui/icons-material/PieChartOutlined';
 import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import SwapVertOutlined from '@mui/icons-material/SwapVertOutlined';
@@ -39,6 +40,13 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Opening balances',
     icon: FlagOutlined,
     requiresAny: ['opening_balance.view'],
+    tenantWide: true,
+  },
+  {
+    href: '/accounting/appropriations',
+    label: 'Appropriations',
+    icon: PieChartOutlined,
+    requiresAny: ['appropriation.view'],
     tenantWide: true,
   },
   {
@@ -100,6 +108,7 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
       'chart_template.approve',
       'fiscal_period.close',
       'opening_balance.approve',
+      'appropriation.approve',
       'exchange_rate.approve',
       'exchange_rate_tolerance.approve',
     ],

@@ -4,6 +4,7 @@ import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
 import { MAKER, openingBatch } from '@/modules/accounting/opening-balances/opening-fixtures';
+import { appropriation } from '@/modules/accounting/appropriations/appropriation-fixtures';
 import type { ManualJournalSummary } from '@/modules/accounting/journals/journal-contract';
 
 const getCurrentContextProfile = vi.fn();
@@ -22,6 +23,11 @@ vi.mock('@/modules/accounting/journals/journal-service', () => ({
 const listOpeningBatches = vi.fn();
 vi.mock('@/modules/accounting/opening-balances/opening-service', () => ({
   listOpeningBatches: (query: unknown) => listOpeningBatches(query) as unknown,
+}));
+
+const listAppropriations = vi.fn();
+vi.mock('@/modules/accounting/appropriations/appropriation-service', () => ({
+  listAppropriations: (query: unknown) => listAppropriations(query) as unknown,
 }));
 
 const listAdoptions = vi.fn();
@@ -179,6 +185,44 @@ describe('Accounting approvals page', () => {
       expect(
         screen.getByRole('region', { name: 'Opening balances waiting for approval' }),
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('surplus appropriations', () => {
+    const APPROVE = ['appropriation.approve', 'appropriation.view', 'journal.view'];
+    const TITLE = 'Surplus appropriations waiting for approval';
+
+    it('lists the newest waiting, and links to the rest', async () => {
+      resolved(APPROVE);
+      listAppropriations.mockResolvedValue({
+        items: [appropriation({ status: 'PENDING_APPROVAL', lines: null })],
+        page: { number: 0, size: 10, totalItems: 12, totalPages: 2 },
+      });
+      await show();
+      expect(listAppropriations).toHaveBeenCalledWith({
+        page: 0,
+        size: 10,
+        status: 'PENDING_APPROVAL',
+      });
+      expect(within(screen.getByRole('table', { name: TITLE })).getByRole('link')).toHaveAttribute(
+        'href',
+        expect.stringMatching(/^\/accounting\/appropriations\//),
+      );
+      expect(screen.getByRole('link', { name: 'See all 12 waiting' })).toHaveAttribute(
+        'href',
+        '/accounting/appropriations?status=PENDING_APPROVAL',
+      );
+    });
+
+    it('says when none is waiting', async () => {
+      resolved(APPROVE);
+      listAppropriations.mockResolvedValue({
+        items: [],
+        page: { number: 0, size: 10, totalItems: 0, totalPages: 0 },
+      });
+      await show();
+      expect(screen.getByText('No surplus appropriations are waiting.')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /See all/ })).not.toBeInTheDocument();
     });
   });
 

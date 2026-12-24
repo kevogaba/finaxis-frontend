@@ -102,6 +102,20 @@ describe('JournalLineageCard', () => {
     expect(screen.queryAllByRole('link', { name: 'Opening balances' })).toHaveLength(links);
   });
 
+  it.each([
+    ['/accounting/appropriations/a1', 1],
+    [null, 0],
+  ])('names a surplus appropriation as its source, linked to %s', (appropriationHref, links) => {
+    renderWithProviders(
+      <JournalLineageCard
+        lineage={lineage({ sourceEntityType: 'SURPLUS_APPROPRIATION' })}
+        links={{ manualJournal: null, appropriationHref, numbers: new Map() }}
+      />,
+    );
+    expect(screen.getByText('Surplus appropriation')).toBeInTheDocument();
+    expect(screen.queryAllByRole('link', { name: 'Surplus appropriation' })).toHaveLength(links);
+  });
+
   it('names a reversal source as Reversal of journal 1003', () => {
     renderWithProviders(
       <JournalLineageCard
