@@ -12,8 +12,10 @@ import {
   draftEditBlock,
   draftSections,
   languageOptions,
+  memberTypeOptions,
   nextDraftSection,
   recordBack,
+  showsRelatedParties,
   sectionAction,
 } from './application-rules';
 
@@ -151,6 +153,7 @@ describe('the sections of a draft', () => {
   const member = (dateOfBirth: string | null, addresses: number) =>
     ({
       id: 'm-1',
+      memberType: 'INDIVIDUAL',
       person: { dateOfBirth },
       addresses: Array.from({ length: addresses }),
     }) as unknown as MemberRecord;
@@ -171,6 +174,25 @@ describe('the sections of a draft', () => {
         .filter(({ optional }) => !optional)
         .every(({ state }) => state === 'added'),
     ).toBe(true);
+  });
+
+  it('asks a joint, group or corporate member only for what it can have', () => {
+    const of = (memberType: string) =>
+      draftSections({ ...member(null, 0), memberType, person: null }, [], [], []);
+    expect(of('JOINT').map(({ id }) => id)).toEqual([
+      'name',
+      'addresses',
+      'identity',
+      'next-of-kin',
+      'nominees',
+      'beneficiaries',
+    ]);
+    // Only an email address, so nothing waits for it.
+    expect(nextDraftSection(of('JOINT'))).toBeNull();
+    for (const type of ['GROUP', 'CORPORATE']) {
+      expect(of(type).map(({ id }) => id)).toEqual(['name', 'addresses', 'identity']);
+      expect(nextDraftSection(of(type))?.id).toBe('identity');
+    }
   });
 
   it('claims nothing about what it could not read', () => {
@@ -228,6 +250,45 @@ describe('the sections of a draft', () => {
     expect(
       nextDraftSection(draftSections(member('01-02-1990', 0), [identifier], [kin], [])),
     ).toBeNull();
+  });
+});
+
+describe('memberTypeOptions', () => {
+  const values = (...args: Parameters<typeof memberTypeOptions>) =>
+    memberTypeOptions(...args).map(({ value }) => value);
+  const all = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'];
+
+  it('offers what the by-laws in force admit', () => {
+    const bylaws = {
+      allowedMemberTypes: ['GROUP', 'INDIVIDUAL'] as const,
+      effectiveFrom: '2026-07-04',
+    };
+    expect(memberTypeOptions(bylaws, '2026-07-04')).toEqual([
+      { value: 'INDIVIDUAL', label: 'Individual' },
+      { value: 'GROUP', label: 'Group' },
+    ]);
+    // Not started yet: the version before it holds, which this one doesn't tell.
+    expect(values(bylaws, '2026-07-03')).toEqual(all);
+    // No business date to tell by: another day could name rules that are not in force.
+    expect(values(bylaws, null)).toEqual(all);
+  });
+
+  it('offers a person alone without by-laws, and every type to someone who can’t see them', () => {
+    expect(values(null, '2026-07-04')).toEqual(['INDIVIDUAL']);
+    expect(values(undefined, '')).toEqual(all);
+  });
+});
+
+describe('showsRelatedParties', () => {
+  const read = (count: number) => ({
+    ok: true as const,
+    value: { parties: Array.from({ length: count }, () => ({})) },
+  });
+  it('keeps the tab where somebody is recorded, or where that could not be read', () => {
+    expect(showsRelatedParties(null)).toBe(true);
+    expect(showsRelatedParties(read(1))).toBe(true);
+    expect(showsRelatedParties(read(0))).toBe(false);
+    expect(showsRelatedParties({ ok: false })).toBe(true);
   });
 });
 

@@ -17,11 +17,12 @@ import {
 import {
   addressesFormSchema,
   addressesWire,
+  entityFormSchema,
   personalFormSchema,
   personWire,
   startFormSchema,
   storedAddressesWire,
-  storedPersonWire,
+  storedNamesWire,
 } from './application-schemas';
 import {
   draftInput,
@@ -44,27 +45,31 @@ import {
 
 const startedSchema = z.object({ id: uuidSchema });
 
-/** Starts an application (`POST /members`): the caller becomes its author. Only an individual, until
- * the platform takes the other types. */
+/** Starts an application (`POST /members`): the caller becomes its author. */
 export async function startApplication(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
   return explainStart(
     await runServerAction(startInput(startFormSchema), formData, async (input) => {
-      const { firstName, middleName, lastName, homeBranchId, preferredLanguage } = input.values;
+      const { memberType, firstName, middleName, lastName, name, homeBranchId, preferredLanguage } =
+        input.values;
       const started = startedSchema.parse(
         await apiPost(
           '/api/v1/members',
           {
-            member_type: 'INDIVIDUAL',
+            member_type: memberType,
             home_branch_id: homeBranchId,
             ...(preferredLanguage ? { preferred_language: preferredLanguage } : {}),
-            person: {
-              first_name: firstName,
-              ...(middleName ? { middle_name: middleName } : {}),
-              last_name: lastName,
-            },
+            ...(memberType === 'INDIVIDUAL'
+              ? {
+                  person: {
+                    first_name: firstName,
+                    ...(middleName ? { middle_name: middleName } : {}),
+                    last_name: lastName,
+                  },
+                }
+              : { name }),
           },
           input.idempotencyKey,
         ),
@@ -116,6 +121,24 @@ export async function saveNameAndMembership(
   return explainDraft(await savePerson(formData));
 }
 
+/** The same for a joint, group or corporate member, who has one name. */
+export async function saveEntityName(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return explainDraft(
+    await runServerAction(draftInput(entityFormSchema), formData, async (input) => {
+      const { name, homeBranchId, preferredLanguage } = input.values;
+      return await amend(input, {
+        home_branch_id: homeBranchId,
+        ...(preferredLanguage ? { preferred_language: preferredLanguage } : {}),
+        name,
+        addresses: storedAddressesWire(await getMember(input.memberId)),
+      });
+    }),
+  );
+}
+
 export async function savePersonalDetails(
   _previous: ActionResult | null,
   formData: FormData,
@@ -135,7 +158,7 @@ export async function saveAddresses(
         {
           home_branch_id: member.homeBranchId,
           preferred_language: member.preferredLanguage,
-          person: storedPersonWire(member),
+          ...storedNamesWire(member),
           addresses: addressesWire(input.values, member),
         },
         '',

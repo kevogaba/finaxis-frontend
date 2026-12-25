@@ -435,7 +435,9 @@ const isoOfWire = (wire: string) => wire.split('-').reverse().join('-');
 interface DraftBody {
   homeBranchId: string;
   preferredLanguage: string | undefined;
-  person: FakeMemberPerson;
+  person: FakeMemberPerson | undefined;
+  /** What a joint, group or corporate member is called. */
+  name: string | undefined;
   addresses: FakeMemberAddress[];
 }
 
@@ -443,8 +445,9 @@ interface DraftBody {
 function draftBody(body: Record<string, unknown>): DraftBody {
   const homeBranchId = body.home_branch_id;
   if (typeof homeBranchId !== 'string' || !UUID_PATTERN.test(homeBranchId)) throw invalidBody();
-  const person = objectBody(body.person, PERSON_KEYS);
-  const dateOfBirth = wireDate(person.date_of_birth);
+  const stated = body.person ?? undefined;
+  const person = stated === undefined ? undefined : objectBody(stated, PERSON_KEYS);
+  const dateOfBirth = wireDate(person?.date_of_birth);
   if (dateOfBirth && isoOfWire(dateOfBirth) > new Date().toISOString().slice(0, 10)) {
     throw invalidBody();
   }
@@ -454,7 +457,8 @@ function draftBody(body: Record<string, unknown>): DraftBody {
   return {
     homeBranchId,
     preferredLanguage: matching(body.preferred_language, (text) => /^[a-z]{2}$/.test(text)),
-    person: {
+    name: boundedText(body.name, 200) ?? undefined,
+    person: person && {
       firstName: required(person.first_name, 100),
       middleName: boundedText(person.middle_name, 100) ?? undefined,
       lastName: required(person.last_name, 100),
@@ -501,13 +505,19 @@ function requireActiveBranch(context: RouteContext, access: AccessContext, branc
 function detailsOf(
   state: RunState,
   { organisation }: AccessContext,
+  type: FakeMember['memberType'],
   draft: DraftBody,
 ): Partial<FakeMember> & { displayName: string } {
   if (new Set(draft.addresses.map(({ type }) => type)).size !== draft.addresses.length) {
     throw problem(422, 'member.duplicate_address_type', 'At most one address of each type.');
   }
-  const { firstName, middleName, lastName } = draft.person;
-  const displayName = [firstName, middleName, lastName].filter(Boolean).join(' ');
+  const { person, name } = draft;
+  if (type === 'INDIVIDUAL' ? !person || name !== undefined : person || name === undefined) {
+    throw problem(422, 'member.details_not_for_type', 'The details are not for this type.');
+  }
+  const displayName =
+    name?.trim() ??
+    [person?.firstName, person?.middleName, person?.lastName].filter(Boolean).join(' ');
   if (Array.from(displayName).length > 200) {
     throw problem(422, 'member.display_name_too_long', 'The names together are too long.');
   }
@@ -552,6 +562,34 @@ function recordMemberEvent(
   });
 }
 
+/** `MemberDraftRules.requireAdmittedType`: the by-laws in force on the business date say who may
+ * apply. An institution without either still takes an individual. */
+function requireAdmittedType(
+  state: RunState,
+  { organisation }: AccessContext,
+  type: FakeMember['memberType'],
+): void {
+  const today = businessDateOf(state, organisation.id);
+  if (today === null) {
+    if (type === 'INDIVIDUAL') return;
+    throw problem(409, 'member.business_date_missing', 'No business date.');
+  }
+  const inForce = (state.bylaws ?? []).find(
+    (version) =>
+      version.organisationId === organisation.id &&
+      (version.status === 'APPROVED' || version.status === 'SUPERSEDED') &&
+      version.effectiveFrom <= today &&
+      (version.effectiveTo === null || version.effectiveTo >= today),
+  );
+  if (!inForce) {
+    if (type === 'INDIVIDUAL') return;
+    throw problem(409, 'member.bylaw_version_missing', 'No by-laws in force.');
+  }
+  if (!inForce.parameters.allowed_member_types.includes(type)) {
+    throw problem(422, 'member.member_type_not_allowed', 'The by-laws do not admit it.');
+  }
+}
+
 /** `POST /members`: a DRAFT, by the person who becomes its author. */
 async function capture(context: RouteContext): Promise<void> {
   const access = requireContext(context);
@@ -562,9 +600,12 @@ async function capture(context: RouteContext): Promise<void> {
     'home_branch_id',
     'preferred_language',
     'person',
+    'name',
     'addresses',
   ]);
-  const type = oneOf(body.member_type, ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE']);
+  const type = (['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'] as const).find(
+    (known) => known === body.member_type,
+  );
   if (type === undefined) throw invalidBody();
   const draft = draftBody(body);
   requireTenantContext(access);
@@ -573,23 +614,21 @@ async function capture(context: RouteContext): Promise<void> {
     raw,
     () => {
       requireBranchPermission(access, CAPTURE, draft.homeBranchId);
-      if (type !== 'INDIVIDUAL') {
-        throw problem(422, 'member.member_type_not_allowed', 'The by-laws do not admit it.');
-      }
+      requireAdmittedType(context.state, access, type);
       requireActiveBranch(context, access, draft.homeBranchId);
       const now = new Date().toISOString();
       const member: FakeMember = {
         id: randomUUID(),
         organisationId: access.organisation.id,
         memberNumber: null,
-        memberType: 'INDIVIDUAL',
+        memberType: type,
         status: 'DRAFT',
         homeBranchId: draft.homeBranchId,
         createdBy: access.membership.userId,
         rowVersion: 0,
         createdAt: now,
         updatedAt: now,
-        ...detailsOf(context.state, access, draft),
+        ...detailsOf(context.state, access, type, draft),
       };
       (context.state.members ??= []).push(member);
       recordMemberEvent(context, access, member, 'member.capture');
@@ -642,6 +681,7 @@ async function amend(context: RouteContext): Promise<void> {
     'home_branch_id',
     'preferred_language',
     'person',
+    'name',
     'addresses',
   ]);
   const rowVersion = versionOf(body);
@@ -653,7 +693,7 @@ async function amend(context: RouteContext): Promise<void> {
       requireBranchPermission(access, CAPTURE, draft.homeBranchId);
       requireActiveBranch(context, access, draft.homeBranchId);
     }
-    Object.assign(member, detailsOf(context.state, access, draft), {
+    Object.assign(member, detailsOf(context.state, access, member.memberType, draft), {
       rowVersion: member.rowVersion + 1,
       updatedAt: new Date().toISOString(),
     });
@@ -663,6 +703,13 @@ async function amend(context: RouteContext): Promise<void> {
 }
 
 const IDENTIFIER_KEYS = ['identifier_type', 'value', 'expires_on'] as const;
+
+/** `IdentifierType.allowedFor`. */
+function mayHold(member: FakeMember['memberType'], type: FakeMemberIdentifier['type']): boolean {
+  if (member === 'INDIVIDUAL') return type !== 'REGISTRATION_NUMBER';
+  if (member === 'JOINT') return type === 'EMAIL';
+  return type !== 'NATIONAL_ID' && type !== 'PASSPORT';
+}
 
 /**
  * `PUT /members/{id}/identifiers`: the whole set a draft is to hold. An unchanged identifier keeps
@@ -693,8 +740,8 @@ async function replaceIdentifiers(context: RouteContext): Promise<void> {
     if (new Set(stated.map(({ type }) => type)).size !== stated.length) {
       throw problem(422, 'member.identifier_type_repeated', 'At most one of each type.');
     }
-    if (stated.some(({ type }) => type === 'REGISTRATION_NUMBER')) {
-      throw problem(422, 'member.identifier_type_not_allowed', 'Not held by an individual.');
+    if (stated.some(({ type }) => !mayHold(member.memberType, type))) {
+      throw problem(422, 'member.identifier_type_not_allowed', 'Not held by this type.');
     }
     if (
       stated.some(

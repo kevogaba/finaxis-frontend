@@ -9,14 +9,16 @@ import {
   personalFormSchema,
   startFormSchema,
   storedAddressesWire,
-  storedPersonWire,
+  storedNamesWire,
 } from './application-schemas';
 
 const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
 const start = {
+  memberType: 'INDIVIDUAL',
   firstName: 'Neema',
   middleName: '',
   lastName: 'Example',
+  name: '',
   homeBranchId: HEAD_OFFICE,
   preferredLanguage: '',
 };
@@ -58,6 +60,22 @@ describe('startFormSchema', () => {
     expect(
       startFormSchema.safeParse({ ...start, firstName: long, lastName: 'b'.repeat(99) }).success,
     ).toBe(true);
+  });
+});
+
+describe('startFormSchema for a member who is not one person', () => {
+  const group = { ...start, memberType: 'GROUP', firstName: '', lastName: '', name: 'Umoja Group' };
+
+  it('needs the one name, and none of a person’s', () => {
+    expect(startFormSchema.safeParse(group).success).toBe(true);
+    expect(issues(startFormSchema.safeParse({ ...group, name: ' ' }))).toEqual({
+      name: 'Enter the name.',
+    });
+  });
+
+  it('asks nothing of a name typed before the type was changed', () => {
+    expect(startFormSchema.safeParse({ ...group, firstName: 'Neema' }).success).toBe(true);
+    expect(startFormSchema.safeParse({ ...start, name: 'Umoja Group' }).success).toBe(true);
   });
 });
 
@@ -133,15 +151,23 @@ const member = {
 
 describe('what a save sends back', () => {
   it('returns the stored person as it was read, a value this form does not know included', () => {
-    expect(storedPersonWire(member)).toEqual({
-      first_name: 'Amina',
-      last_name: 'Draftee',
-      date_of_birth: '01-02-1990',
-      place_of_birth: 'Kisumu',
-      gender: 'A_NEW_VALUE',
-      nationality: 'KE',
+    expect(storedNamesWire(member)).toEqual({
+      person: {
+        first_name: 'Amina',
+        last_name: 'Draftee',
+        date_of_birth: '01-02-1990',
+        place_of_birth: 'Kisumu',
+        gender: 'A_NEW_VALUE',
+        nationality: 'KE',
+      },
     });
-    expect(personWire(personalDefaults(member))).toEqual(storedPersonWire(member));
+    expect({ person: personWire(personalDefaults(member)) }).toEqual(storedNamesWire(member));
+  });
+
+  it('returns the one name of a member who is not a person', () => {
+    expect(storedNamesWire({ person: null, displayName: 'Umoja Group' })).toEqual({
+      name: 'Umoja Group',
+    });
   });
 
   it('returns the stored addresses as they were read', () => {

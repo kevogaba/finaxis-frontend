@@ -6,7 +6,7 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
 import { captureAccess } from '@/modules/members/applications/application-rules';
-import { applicationChoices } from '@/modules/members/applications/application-choices';
+import { applicationChoices, startTypes } from '@/modules/members/applications/application-choices';
 import { StartApplicationForm } from '@/modules/members/applications/components/start-application-form';
 
 export const metadata: Metadata = { title: 'Start application' };
@@ -20,7 +20,7 @@ export default async function StartApplicationPage() {
     <PageHeader
       eyebrow="Members · Applications"
       title="Start application"
-      description="For one person. You fill in the rest on their record, over as many visits as you need."
+      description="Who it is for. You fill in the rest on their record, over as many visits as you need."
     />
   );
   const access = captureAccess(permissionHolder(selected.profile));
@@ -42,9 +42,10 @@ export default async function StartApplicationPage() {
     );
   }
 
-  const { branches, branchesNote, languages, defaultLanguage } = await applicationChoices(
-    selected.profile,
-  );
+  const [memberTypes, { branches, branchesNote, languages, defaultLanguage }] = await Promise.all([
+    startTypes(selected.profile),
+    applicationChoices(selected.profile),
+  ]);
   return (
     <>
       {header}
@@ -58,6 +59,7 @@ export default async function StartApplicationPage() {
       ) : (
         <SectionCard title="Applicant">
           <StartApplicationForm
+            memberTypes={memberTypes}
             branches={branches}
             branchesNote={branchesNote}
             languages={languages}

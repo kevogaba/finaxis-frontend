@@ -1159,6 +1159,17 @@ function employersSeed(): FakeEmployer[] {
   ];
 }
 
+/** Greenfield's by-laws admit all four types, but for `members-individuals-only`. */
+const membersBylaws = (types = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE']) => {
+  const version = bylaw({
+    id: BYLAW_IDS.approved,
+    versionNumber: 1,
+    status: 'APPROVED',
+    effectiveFrom: '2026-01-01',
+  });
+  return [{ ...version, parameters: { ...version.parameters, allowed_member_types: types } }];
+};
+
 function membersScenario(): RunState {
   const state = greenfieldTenant();
   return {
@@ -1170,6 +1181,7 @@ function membersScenario(): RunState {
     ],
     members: membersSeed(),
     employers: employersSeed(),
+    bylaws: membersBylaws(),
     // The pack's languages: English and Swahili.
     chartTemplates: { languages: ['en', 'sw'], adoptions: [] },
   };
@@ -5286,6 +5298,10 @@ const BUILDERS = {
       ...['employer.view', 'employer.manage', 'employer.approve'],
     ),
   // `members` without the employers: Jane still captures applications.
+  'members-individuals-only': () => ({
+    ...membersScenario(),
+    bylaws: membersBylaws(['INDIVIDUAL']),
+  }),
   'members-no-employers': () =>
     withoutPermission(membersScenario(), 'employer.view', 'employer.manage', 'employer.approve'),
   // The employers alone, to read: at every branch, and with the members at Head Office only.

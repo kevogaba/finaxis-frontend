@@ -17,3 +17,9 @@ export function countLabel(total: number, noun: MemberNoun, scoped: boolean): st
   const count = `${total} ${total === 1 ? noun.one : noun.many}`;
   return scoped ? `${count} you can view` : count;
 }
+
+/** One person: the only type with personal details and an employer. */
+export const isIndividual = (type: string): boolean => type === 'INDIVIDUAL';
+
+/** A group or a company is not a person, so nobody is its next of kin. */
+export const hasNextOfKin = (type: string): boolean => type !== 'GROUP' && type !== 'CORPORATE';

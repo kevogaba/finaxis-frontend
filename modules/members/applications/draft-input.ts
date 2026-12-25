@@ -114,6 +114,11 @@ export const explainAll = (result: ActionResult, explained: readonly Explained[]
 export const explainDraft = (result: ActionResult): ActionResult => explainAll(result, EXPLAINED);
 
 const START_EXPLAINED: readonly Explained[] = [
+  // The by-laws are read on it too, for everyone but an individual.
+  [
+    'member.business_date_missing',
+    'The institution has no business date yet, so only an individual who is written to in English can apply. Ask your administrator to open the business date.',
+  ],
   [
     'idempotency_key_reused',
     'Your first try was saved, without what you changed since. Look for it under Applications before you start another.',
@@ -121,11 +126,17 @@ const START_EXPLAINED: readonly Explained[] = [
   // The by-laws in force can leave out any type, individuals too.
   [
     'member.member_type_not_allowed',
-    "The institution's by-laws don't admit individual members, so the application can't be started.",
+    "The institution's by-laws don't admit this type of member. Nothing was started.",
+    { memberType: "The by-laws don't admit this type." },
   ],
   [
     'member.bylaw_parameter_missing',
     "The by-laws in force don't say who can be a member, so the application can't be started. Ask your administrator.",
+  ],
+  [
+    'member.bylaw_version_missing',
+    'No by-laws are in force yet, so only an individual can apply. Ask your administrator to record the by-laws.',
+    { memberType: 'Only an individual can apply now.' },
   ],
 ];
 

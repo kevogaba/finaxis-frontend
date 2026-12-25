@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import Paper from '@mui/material/Paper';
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
@@ -21,10 +22,15 @@ import {
   nextDraftSection,
   recordBack,
   sectionAction,
+  showsRelatedParties,
 } from '@/modules/members/applications/application-rules';
 import { readDraftEditBlock, readDraftSections } from '@/modules/members/applications/draft-access';
-import { getMember } from '@/modules/members/record/member-record-service';
-import { memberTypeLabel } from '@/modules/members/register/member-rules';
+import { getMember, getMemberRelatedParties } from '@/modules/members/record/member-record-service';
+import {
+  hasNextOfKin,
+  isIndividual,
+  memberTypeLabel,
+} from '@/modules/members/register/member-rules';
 
 /** Never the member's name: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Member record' };
@@ -68,11 +74,19 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   );
   const next = block === null ? nextDraftSection(await readDraftSections(record)) : null;
   const base = `/members/${memberId}`;
+  const individual = isIndividual(record.memberType);
+  const kin = hasNextOfKin(record.memberType)
+    ? null
+    : await load(getMemberRelatedParties(memberId));
   return (
     <>
       <RecordHero
         back={recordBack(record.status)}
-        avatar={{ kind: 'person', name: record.displayName }}
+        avatar={
+          individual
+            ? { kind: 'person', name: record.displayName }
+            : { kind: 'icon', icon: <GroupsOutlinedIcon /> }
+        }
         eyebrow="Members · Member record"
         title={record.displayName}
         subtitle={[
@@ -100,10 +114,10 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           { href: `${base}/addresses`, label: 'Addresses' },
           { href: `${base}/identity`, label: 'Identity and contacts' },
           // Only a person has an employer.
-          ...(record.memberType === 'INDIVIDUAL'
-            ? [{ href: `${base}/employment`, label: 'Employment' }]
+          ...(individual ? [{ href: `${base}/employment`, label: 'Employment' }] : []),
+          ...(showsRelatedParties(kin)
+            ? [{ href: `${base}/related-parties`, label: 'Next of kin and nominees' }]
             : []),
-          { href: `${base}/related-parties`, label: 'Next of kin and nominees' },
         ]}
       />
       <TabContent>{children}</TabContent>

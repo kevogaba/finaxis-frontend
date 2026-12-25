@@ -38,6 +38,10 @@ const expiry = z.string().superRefine((value, context) => {
 
 export const identityFormSchema = z
   .object({
+    registrationNumber: checked(
+      isRegistrationNumber,
+      'Use 4 to 30 letters, digits, /, - or a dot.',
+    ),
     nationalId: documentNumber,
     nationalIdExpiresOn: expiry,
     passport: documentNumber,
@@ -62,7 +66,27 @@ export const identityFormSchema = z
   });
 export type IdentityFormValues = z.infer<typeof identityFormSchema>;
 
+/** What a member of each type may hold (`IdentifierType.allowedFor`): a joint member's numbers and
+ * phones are the holders' own. */
+const FIELDS_BY_TYPE: Record<string, readonly (keyof IdentityFormValues)[]> = {
+  JOINT: ['email'],
+  GROUP: ['registrationNumber', 'taxId', 'phone', 'email'],
+  CORPORATE: ['registrationNumber', 'taxId', 'phone', 'email'],
+};
+const PERSON_FIELDS: readonly (keyof IdentityFormValues)[] = [
+  'nationalId',
+  'nationalIdExpiresOn',
+  'passport',
+  'passportExpiresOn',
+  'taxId',
+  'phone',
+  'email',
+];
+export const identityFieldsFor = (memberType: string): readonly (keyof IdentityFormValues)[] =>
+  FIELDS_BY_TYPE[memberType] ?? PERSON_FIELDS;
+
 const FIELDS = [
+  { type: 'REGISTRATION_NUMBER', field: 'registrationNumber' },
   { type: 'NATIONAL_ID', field: 'nationalId', expiry: 'nationalIdExpiresOn' },
   { type: 'PASSPORT', field: 'passport', expiry: 'passportExpiresOn' },
   { type: 'TAX_ID', field: 'taxId' },
@@ -73,6 +97,7 @@ const FIELDS = [
 export function identityDefaults(identifiers: readonly MemberIdentifier[]): IdentityFormValues {
   const held = (type: string) => identifiers.find((identifier) => identifier.type === type);
   return {
+    registrationNumber: held('REGISTRATION_NUMBER')?.value ?? '',
     nationalId: held('NATIONAL_ID')?.value ?? '',
     nationalIdExpiresOn: isoOf(held('NATIONAL_ID')?.expiresOn ?? null),
     passport: held('PASSPORT')?.value ?? '',

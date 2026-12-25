@@ -4,8 +4,11 @@ import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import type { SelectOption } from '@/lib/countries';
 import { load } from '@/lib/api/load';
 import { getBranchIndexResult } from '@/lib/api/lookups';
+import { latestBylawVersion } from '@/modules/administration/bylaws/bylaw-service';
+import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 import { getRegulatoryProfile } from '@/modules/administration/regulatory-profile/profile-service';
-import { captureBranchOptions, languageOptions } from './application-rules';
+import { captureBranchOptions, languageOptions, memberTypeOptions } from './application-rules';
+import { isoOf } from './application-schemas';
 
 export interface ApplicationChoices {
   branches: SelectOption[];
@@ -40,4 +43,23 @@ export async function applicationChoices(
     defaultLanguage: known?.defaultLanguage ?? '',
     marketCode: known?.marketCode ?? '',
   };
+}
+
+/** The types of member an application can be started for, by the by-laws in force. */
+export async function startTypes(profile: BackendProfile): Promise<SelectOption[]> {
+  if (!canTenantWide(permissionHolder(profile), 'bylaw.view')) {
+    return memberTypeOptions(undefined, '');
+  }
+  const [approved, businessDate] = await Promise.all([
+    load(latestBylawVersion('APPROVED')),
+    load(getBusinessDate()), // refused without `business_date.view`
+  ]);
+  if (!approved.ok) return memberTypeOptions(undefined, '');
+  return memberTypeOptions(
+    approved.value && {
+      allowedMemberTypes: approved.value.parameters.allowedMemberTypes,
+      effectiveFrom: isoOf(approved.value.effectiveFrom),
+    },
+    businessDate.ok ? isoOf(businessDate.value.date) : null,
+  );
 }

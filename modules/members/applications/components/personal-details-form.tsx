@@ -1,13 +1,19 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, type Control, type Path } from 'react-hook-form';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import { withCurrent, type SelectOption } from '@/lib/countries';
 import type { FormAction } from '@/lib/api/action-result';
-import { saveNameAndMembership, savePersonalDetails } from '../application-actions';
-import { personalFormSchema, type PersonalFormValues } from '../application-schemas';
+import { saveEntityName, saveNameAndMembership, savePersonalDetails } from '../application-actions';
+import { entityNameHelp } from '../application-rules';
+import {
+  entityFormSchema,
+  personalFormSchema,
+  type EntityFormValues,
+  type PersonalFormValues,
+} from '../application-schemas';
 import { DraftForm, DraftPicker, DraftSelect, DraftTextField } from './draft-form-parts';
 import { useDraftForm, type DraftRef } from './use-draft-form';
 
@@ -68,16 +74,98 @@ function usePersonForm(
   };
 }
 
+interface MembershipChoices {
+  branches: readonly SelectOption[];
+  branchesNote?: string;
+  languages: readonly SelectOption[];
+}
+
+/** The branch and the language, which a member of any type has. */
+function MembershipFields<V extends EntityFormValues | PersonalFormValues>({
+  control,
+  branches,
+  branchesNote,
+  languages,
+}: MembershipChoices & { control: Control<V> }) {
+  return (
+    <>
+      <DraftPicker
+        control={control}
+        name={'homeBranchId' as Path<V>}
+        label={NAME_LABELS.homeBranchId}
+        required
+        options={branches}
+        help={branchesNote}
+      />
+      <DraftSelect
+        control={control}
+        name={'preferredLanguage' as Path<V>}
+        label={NAME_LABELS.preferredLanguage}
+        required
+        options={languages}
+        help="The language the society writes to them in."
+      />
+    </>
+  );
+}
+
+const ENTITY_LABELS = {
+  name: 'Name',
+  homeBranchId: NAME_LABELS.homeBranchId,
+  preferredLanguage: NAME_LABELS.preferredLanguage,
+} as const satisfies Record<keyof EntityFormValues, string>;
+
+/** The name and membership of a joint, group or corporate member, who has one name. */
+export function EntityNameForm({
+  draft,
+  defaults,
+  memberType,
+  contextOrganisationId,
+  ...choices
+}: MembershipChoices & {
+  draft: DraftRef;
+  defaults: EntityFormValues;
+  memberType: string;
+  contextOrganisationId?: string;
+}) {
+  const form = useForm<EntityFormValues>({
+    resolver: zodResolver(entityFormSchema),
+    defaultValues: defaults,
+  });
+  const { control } = form;
+  useUnsavedForm(control);
+  const state = useDraftForm(form, {
+    action: saveEntityName,
+    labels: ENTITY_LABELS,
+    draft,
+    contextOrganisationId,
+  });
+  return (
+    <DraftForm
+      state={state}
+      submitLabel="Save changes"
+      cancelHref={`/members/${draft.memberId}`}
+      reloadHref={`/members/${draft.memberId}/edit/name`}
+    >
+      <DraftTextField
+        control={control}
+        name="name"
+        label={ENTITY_LABELS.name}
+        required
+        maxLength={200}
+        help={entityNameHelp(memberType)}
+      />
+      <MembershipFields control={control} {...choices} />
+    </DraftForm>
+  );
+}
+
 export function NameAndMembershipForm({
   branches,
   branchesNote,
   languages,
   ...person
-}: PersonFormProps & {
-  branches: readonly SelectOption[];
-  branchesNote?: string;
-  languages: readonly SelectOption[];
-}) {
+}: PersonFormProps & MembershipChoices) {
   const { control, frame } = usePersonForm(person, saveNameAndMembership, NAME_LABELS);
   return (
     <DraftForm {...frame} reloadHref={`/members/${person.draft.memberId}/edit/name`}>
@@ -101,22 +189,7 @@ export function NameAndMembershipForm({
         required
         maxLength={100}
       />
-      <DraftPicker
-        control={control}
-        name="homeBranchId"
-        label={NAME_LABELS.homeBranchId}
-        required
-        options={branches}
-        help={branchesNote}
-      />
-      <DraftSelect
-        control={control}
-        name="preferredLanguage"
-        label={NAME_LABELS.preferredLanguage}
-        required
-        options={languages}
-        help="The language the society writes to them in."
-      />
+      <MembershipFields {...{ control, branches, branchesNote, languages }} />
     </DraftForm>
   );
 }
