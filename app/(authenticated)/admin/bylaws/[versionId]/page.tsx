@@ -24,6 +24,7 @@ import {
 } from '@/modules/administration/bylaws/bylaw-rules';
 import { getBylawVersion } from '@/modules/administration/bylaws/bylaw-service';
 import { BylawDecisionActions } from '@/modules/administration/bylaws/components/bylaw-decision-actions';
+import { BylawLegalNotice } from '@/modules/administration/bylaws/components/bylaw-legal-notice';
 
 export const metadata: Metadata = { title: 'By-law version' };
 
@@ -111,6 +112,7 @@ export default async function BylawVersionPage({ params }: BylawVersionPageProps
     status: version.status,
     proposedBy: version.proposedBy,
     callerId: selected.kind === 'resolved' ? selected.profile.user_id : '',
+    beyondLaw: version.legalLimitBreaches.length > 0,
     holder,
   });
 
@@ -138,6 +140,7 @@ export default async function BylawVersionPage({ params }: BylawVersionPageProps
         note={note ?? undefined}
       />
       <PageStack>
+        <BylawLegalNotice version={version} />
         <SectionCard title="By-laws" description="The values this version sets.">
           <DescriptionList items={values} />
         </SectionCard>

@@ -142,6 +142,53 @@ test.describe('by-laws', () => {
     await expect(statusChip(page, 'Withdrawn')).toBeVisible();
   });
 
+  test('says which by-laws go beyond the law, and offers no approval of them', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws-beyond-law');
+    await enterAdmin(page, PATH, { heading: 'By-laws' });
+    const rows = main(page).getByRole('row');
+    await expect(rows.nth(3)).toContainText('Version 2');
+    await expect(rows.nth(3)).toContainText('Beyond the law');
+    await expect(rows.nth(2)).not.toContainText('Beyond the law');
+
+    await main(page).getByRole('link', { name: 'Version 2' }).click();
+    const notice = main(page).getByRole('note');
+    await expect(notice).toContainText('Exit notice: 60 days. The law allows at most 45 days.');
+    await expect(notice).toContainText(
+      'Dormant after: 12 months. The law allows at least 18 months.',
+    );
+    await expect(notice).toContainText('The legal limit applies instead');
+    await expectNoSeriousOrCriticalViolations(page);
+
+    await page.goto(`${PATH}/${BYLAW_IDS.pending}`);
+    await expect(main(page).getByRole('note')).toContainText("It can't be approved.");
+    await expect(main(page).getByRole('button', { name: 'Reject', exact: true })).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  });
+
+  test('explains a proposal the law does not allow, and takes one it does', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'bylaws-law');
+    await enterAdmin(page, `${PATH}/new`, { heading: 'New by-laws' });
+    await expect(main(page).getByRole('note')).toContainText('The law allows at most 45 days.');
+    await main(page)
+      .getByLabel(/In force from/)
+      .fill('2027-01-01');
+    await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
+    await expect(mainText(page, /than the law allows on the start date/)).toBeVisible();
+
+    await main(page)
+      .getByLabel(/Exit notice/)
+      .fill('45');
+    await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Version 4' })).toBeVisible();
+    await expect(main(page).getByRole('note')).toHaveCount(0);
+  });
+
   test.describe('accessibility', () => {
     for (const a11yCase of A11Y_CASES) {
       test(`has no serious violation (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({

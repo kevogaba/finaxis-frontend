@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
 import {
+  describeBreach,
   formatFee,
   memberTypeNames,
   openBylawDecisions,
@@ -20,7 +21,14 @@ const proposer = holder(['bylaw.view', 'bylaw.propose']);
 const NOTE = 'You proposed these by-laws, so someone else must decide them.';
 
 function pending(overrides: Partial<BylawDecisionInput> = {}): BylawDecisionInput {
-  return { status: 'PENDING', proposedBy: OTHER, callerId: CALLER, holder: approver, ...overrides };
+  return {
+    status: 'PENDING',
+    proposedBy: OTHER,
+    callerId: CALLER,
+    beyondLaw: false,
+    holder: approver,
+    ...overrides,
+  };
 }
 
 describe('by-law decisions', () => {
@@ -29,6 +37,10 @@ describe('by-law decisions', () => {
       decisions: ['approve', 'reject'],
       note: null,
     });
+  });
+
+  it('leaves out the approval of a version that goes beyond the law', () => {
+    expect(openBylawDecisions(pending({ beyondLaw: true })).decisions).toEqual(['reject']);
   });
 
   it('opens nothing once a version is no longer pending', () => {
@@ -72,6 +84,25 @@ describe('by-law values', () => {
     expect(plural(1, 'day')).toBe('1 day');
     expect(plural(0, 'day')).toBe('0 days');
     expect(plural(12, 'month')).toBe('12 months');
+  });
+
+  it('says how a value goes beyond the law', () => {
+    expect(
+      describeBreach({
+        parameter: 'dormancy_months',
+        stated: 6,
+        legalLimit: 12,
+        limitKind: 'MINIMUM',
+      }),
+    ).toBe('Dormant after: 6 months. The law allows at least 12 months.');
+    expect(
+      describeBreach({
+        parameter: 'share_buildup_months',
+        stated: 12,
+        legalLimit: 6,
+        limitKind: 'MAXIMUM',
+      }),
+    ).toBe('Share buildup months: 12. The law allows at most 6.');
   });
 
   it('names the member types', () => {

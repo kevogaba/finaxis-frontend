@@ -10,11 +10,13 @@ import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import NextLink from '@/components/navigation/next-link';
+import { PageStack } from '@/components/data-display/page-stack';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { formatBusinessDate } from '@/lib/format';
 import { readFunctionalCurrency } from '@/modules/accounting/journals/account-options';
 import { latestBylawVersion } from '@/modules/administration/bylaws/bylaw-service';
+import { BylawLegalNotice } from '@/modules/administration/bylaws/components/bylaw-legal-notice';
 import { BylawProposeForm } from '@/modules/administration/bylaws/components/bylaw-propose-form';
 
 export const metadata: Metadata = { title: 'New by-laws' };
@@ -23,14 +25,17 @@ export default async function NewBylawsPage() {
   const selected = await getCurrentContextProfile();
   const resolved = selected.kind === 'resolved' ? selected : null;
   const holder = permissionHolder(resolved?.profile);
-  const inPaper = (content: ReactNode) => (
+  const inPaper = (content: ReactNode, notice?: ReactNode) => (
     <>
       <PageHeader
         eyebrow="Administration"
         title="New by-laws"
         description="State every value, as your institution adopted them. A second person approves them before they take effect."
       />
-      <Paper>{content}</Paper>
+      <PageStack>
+        {notice}
+        <Paper>{content}</Paper>
+      </PageStack>
     </>
   );
 
@@ -75,5 +80,6 @@ export default async function NewBylawsPage() {
       }
       contextOrganisationId={resolved?.context.organization.id}
     />,
+    approved.value && <BylawLegalNotice version={approved.value} />,
   );
 }

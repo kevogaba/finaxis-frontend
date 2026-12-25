@@ -16,7 +16,7 @@ import { businessDateOf } from './fiscal-calendar.mts';
 /**
  * The tenant's by-laws (platform #534, V77, `BylawPolicyController`). Mirrors the platform's
  * answers, status codes and check order: the body's shape, the permission, then the service's checks
- * (the date's year, each value, the start's window, the approved version it follows, and last the
+ * (the date's year, each value, the start's window, the approved version it follows, the law, and last the
  * one-pending rule, which the platform's unique index answers at the insert).
  */
 
@@ -48,6 +48,59 @@ const yearAfter = (iso: string) =>
     date.setUTCFullYear(date.getUTCFullYear() + 1);
   });
 
+interface Breach {
+  parameter: 'exit_notice_days' | 'dormancy_months';
+  stated: number;
+  legal_limit: number;
+  limit_kind: 'MAXIMUM' | 'MINIMUM';
+}
+
+/** `BylawLegalLimits`: a by-law may be stricter than the market's limit, never looser. */
+function breachesOf(state: RunState, parameters: Parameters): Breach[] {
+  const { max_exit_notice_days: longest, min_dormancy_months: shortest } = state.bylawLimits ?? {};
+  const { exit_notice_days: notice, dormancy_months: dormancy } = parameters;
+  const breaches: Breach[] = [];
+  if (longest !== undefined && notice > longest) {
+    breaches.push({
+      parameter: 'exit_notice_days',
+      stated: notice,
+      legal_limit: longest,
+      limit_kind: 'MAXIMUM',
+    });
+  }
+  if (shortest !== undefined && dormancy < shortest) {
+    breaches.push({
+      parameter: 'dormancy_months',
+      stated: dormancy,
+      legal_limit: shortest,
+      limit_kind: 'MINIMUM',
+    });
+  }
+  return breaches;
+}
+
+function requireWithinLaw(state: RunState, parameters: Parameters): void {
+  const [breach] = breachesOf(state, parameters);
+  if (!breach) return;
+  const bound = breach.limit_kind === 'MAXIMUM' ? 'more' : 'less';
+  throw refuse(
+    'beyond_legal_limit',
+    `${breach.parameter} may not be ${bound} than ${breach.legal_limit}, the legal limit.`,
+  );
+}
+
+/** A version as read: judged while it applies or may still. */
+function read(access: AccessContext, version: FakeBylawVersion) {
+  const today = businessDateOf(access.state, access.organisation.id);
+  const ended = version.effectiveTo !== null && today !== null && version.effectiveTo < today;
+  const judged = ['PENDING', 'APPROVED', 'SUPERSEDED'].includes(version.status) && !ended;
+  return {
+    ...wire(version),
+    legal_limit_breaches: judged ? breachesOf(access.state, version.parameters) : [],
+  };
+}
+
+/** A mutation's answer, which lists no breach. */
 function wire(version: FakeBylawVersion) {
   return {
     id: version.id,
@@ -56,6 +109,7 @@ function wire(version: FakeBylawVersion) {
     effective_from: wireDate(version.effectiveFrom),
     effective_to: version.effectiveTo === null ? null : wireDate(version.effectiveTo),
     parameters: version.parameters,
+    legal_limit_breaches: [] as Breach[],
     proposed_by: version.proposedBy,
     proposed_at: version.proposedAt,
     decided_by: version.decidedBy,
@@ -90,7 +144,14 @@ function list(context: RouteContext): void {
   const rows = versionsOf(access.state, access.organisation.id)
     .filter((version) => status === '' || version.status === status)
     .sort((a, b) => b.versionNumber - a.versionNumber);
-  sendJson(context.res, 200, pageOf(rows.map(wire), context.query));
+  sendJson(
+    context.res,
+    200,
+    pageOf(
+      rows.map((version) => read(access, version)),
+      context.query,
+    ),
+  );
 }
 
 const refuse = (code: string, detail: string) => problem(422, `member.bylaw_${code}`, detail);
@@ -206,6 +267,7 @@ async function propose(context: RouteContext): Promise<void> {
     if (from < '0001-01-01') throw refuse('date_invalid', 'The year is from 1 to 9999.');
     const parameters = canonical(inputs, access.organisation.baseCurrencyCode);
     requireStart(access, from);
+    requireWithinLaw(access.state, parameters);
     const versions = versionsOf(access.state, access.organisation.id);
     if (versions.some((version) => version.status === 'PENDING')) {
       throw problem(409, 'member.bylaw_pending_exists', 'Another by-law proposal is pending.');
@@ -267,6 +329,7 @@ function decision(verb: Verb) {
         throw problem(403, 'member.bylaw_self_decision', 'The proposer may not decide these.');
       }
       if (verb === 'approve') {
+        requireWithinLaw(access.state, version.parameters);
         const predecessor = requireStart(access, version.effectiveFrom);
         if (predecessor) {
           predecessor.status = 'SUPERSEDED';
@@ -294,7 +357,7 @@ export const bylawRoutes: Route[] = [
   route('GET', `${PATH}/:bylaw_version_id`, (context) => {
     const access = requireContext(context);
     requireView(access);
-    sendJson(context.res, 200, wire(find(access, context.params.bylaw_version_id)));
+    sendJson(context.res, 200, read(access, find(access, context.params.bylaw_version_id)));
   }),
   route('POST', `${PATH}/:bylaw_version_id/approve`, decision('approve')),
   route('POST', `${PATH}/:bylaw_version_id/reject`, decision('reject')),
