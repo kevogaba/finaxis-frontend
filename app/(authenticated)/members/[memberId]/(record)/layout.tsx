@@ -99,6 +99,10 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           { href: base, label: 'Overview' },
           { href: `${base}/addresses`, label: 'Addresses' },
           { href: `${base}/identity`, label: 'Identity and contacts' },
+          // Only a person has an employer.
+          ...(record.memberType === 'INDIVIDUAL'
+            ? [{ href: `${base}/employment`, label: 'Employment' }]
+            : []),
           { href: `${base}/related-parties`, label: 'Next of kin and nominees' },
         ]}
       />

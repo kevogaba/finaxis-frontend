@@ -10,6 +10,7 @@ import { explain } from '@/lib/api/explain-action-result';
 import { PHONE_INVALID } from '@/lib/phone';
 import {
   getMember,
+  getMemberEmployments,
   getMemberIdentifiers,
   getMemberRelatedParties,
 } from '../record/member-record-service';
@@ -24,12 +25,16 @@ import {
 } from './application-schemas';
 import {
   draftInput,
+  explainAll,
   explainDraft,
   explainStart,
   explainWithoutMembership,
+  removeEmploymentInput,
   removePartyInput,
   startInput,
+  type Explained,
 } from './draft-input';
+import { employmentFormSchema, employmentsWire, storedEmploymentsWire } from './employment-schema';
 import { identityFormSchema, identityWire } from './identity-schema';
 import {
   relatedPartiesDefaults,
@@ -77,9 +82,9 @@ export async function startApplication(
 async function amend(
   input: { idempotencyKey: string; memberId: string; rowVersion: number },
   body: Record<string, unknown>,
-  section: '' | '/identifiers' | '/related-parties' = '',
+  section: '' | '/identifiers' | '/related-parties' | '/employments' = '',
   /** The record's tab that shows what was saved; the Overview without one. */
-  tab: '' | '/addresses' | '/related-parties' = '',
+  tab: '' | '/addresses' | '/related-parties' | '/employment' = '',
 ): Promise<never> {
   await apiPut(
     `/api/v1/members/${input.memberId}${section}`,
@@ -234,5 +239,68 @@ export async function removeRelatedParty(
     explainRelatedParties(result),
     'member.stale',
     'This application changed after you opened this page. Nobody was removed. Close this and reload the page.',
+  );
+}
+
+const PAYROLL_TAKEN = 'Another member or application has this payroll number with the employer.';
+
+/** No refusal says which employment it is about, but a page changes only its own. */
+const EMPLOYMENT_EXPLAINED: readonly Explained[] = [
+  [
+    'member.employment_periods_overlap',
+    "Two employments with one employer can't share a day. Nothing was saved.",
+    { fromDate: 'Another employment with this employer includes some of these days.' },
+  ],
+  [
+    'member.payroll_number_duplicate',
+    `${PAYROLL_TAKEN} Nothing was saved.`,
+    { payrollNumber: PAYROLL_TAKEN },
+  ],
+  [
+    'member.employment_not_allowed',
+    "Only an individual member has employments, so this can't be saved.",
+  ],
+];
+
+/** `PUT /members/{id}/employments` replaces them all: the page sends the others as it read them, so
+ * a retry repeats its first request exactly. */
+export async function saveEmployment(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(
+    draftInput(employmentFormSchema),
+    formData,
+    async (input) =>
+      await amend(
+        input,
+        { employments: employmentsWire(input.values) },
+        '/employments',
+        '/employment',
+      ),
+  );
+  return explainAll(explainDraft(result), EMPLOYMENT_EXPLAINED);
+}
+
+/** Takes one employment out. Read again, as `removeRelatedParty` does. */
+export async function removeEmployment(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(removeEmploymentInput, formData, async (input) => {
+    const { employments } = await getMemberEmployments(input.memberId);
+    await apiPut(
+      `/api/v1/members/${input.memberId}/employments`,
+      {
+        row_version: input.rowVersion,
+        employments: storedEmploymentsWire(employments, input.employmentId),
+      },
+      input.idempotencyKey,
+    );
+  });
+  return explain(
+    explainDraft(result),
+    'member.stale',
+    'This application changed after you opened this page. Nothing was removed. Close this and reload the page.',
   );
 }

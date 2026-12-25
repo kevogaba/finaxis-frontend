@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import {
+  memberEmploymentsSchema,
   memberIdentifiersSchema,
   memberRecordSchema,
   memberRelatedPartiesSchema,
@@ -26,4 +27,10 @@ export const getMemberIdentifiers = cache(async (memberId: string) => {
  * for the request, as the identifiers are. */
 export const getMemberRelatedParties = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/related-parties`, memberRelatedPartiesSchema);
+});
+
+/** Where the member works and has worked, by first day: at most twenty. Cached for the request, as
+ * the identifiers are. */
+export const getMemberEmployments = cache(async (memberId: string) => {
+  return await apiGet(`${path(memberId)}/employments`, memberEmploymentsSchema);
 });

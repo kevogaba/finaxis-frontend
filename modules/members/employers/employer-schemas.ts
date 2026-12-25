@@ -14,7 +14,8 @@ const name = z
   .min(1, "Enter the employer's name.")
   .max(NAME_MAX, `Keep the name to ${NAME_MAX} characters.`);
 
-const checkOffCode = z
+/** A code that can be left out: a check-off code, and a member's payroll number. */
+export const optionalCode = z
   .string()
   .transform(asCode)
   .pipe(
@@ -25,7 +26,7 @@ const checkOffCode = z
   );
 
 /** A change of an employer: its code is not among the fields, because it never changes. */
-export const changeFormSchema = z.object({ name, checkOffCode });
+export const changeFormSchema = z.object({ name, checkOffCode: optionalCode });
 export type ChangeFormValues = z.input<typeof changeFormSchema>;
 
 export const registerFormSchema = z.object({
@@ -40,7 +41,7 @@ export const registerFormSchema = z.object({
         .regex(CODE, CODE_PROBLEM),
     ),
   name,
-  checkOffCode,
+  checkOffCode: optionalCode,
 });
 export type RegisterFormValues = z.input<typeof registerFormSchema>;
 

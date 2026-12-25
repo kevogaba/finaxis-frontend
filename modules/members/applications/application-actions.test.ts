@@ -5,6 +5,7 @@ const {
   apiPost,
   apiPut,
   getMember,
+  getMemberEmployments,
   getMemberIdentifiers,
   getMemberRelatedParties,
   redirect,
@@ -13,6 +14,7 @@ const {
   apiPost: vi.fn(),
   apiPut: vi.fn(),
   getMember: vi.fn(),
+  getMemberEmployments: vi.fn(),
   getMemberIdentifiers: vi.fn(),
   getMemberRelatedParties: vi.fn(),
   redirect: vi.fn((to: string) => {
@@ -35,14 +37,17 @@ vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }))
 vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPut }));
 vi.mock('../record/member-record-service', () => ({
   getMember,
+  getMemberEmployments,
   getMemberIdentifiers,
   getMemberRelatedParties,
 }));
 
 const { BackendApiError } = await import('@/auth/backend-api');
 const {
+  removeEmployment,
   removeRelatedParty,
   saveAddresses,
+  saveEmployment,
   saveIdentity,
   saveNameAndMembership,
   savePersonalDetails,
@@ -475,6 +480,77 @@ describe('member application actions', () => {
       expect(await saveRelatedParties(null, form(values, { ...draft, own: '0' }))).toMatchObject({
         fieldErrors: { 'parties.0.dateOfBirth': 'Check the year.' },
       });
+    });
+  });
+
+  describe('employments', () => {
+    const EMPLOYER = '2a000000-0000-4000-8000-000000000001';
+    const other = { employer_id: EMPLOYER, from_date: '01-01-2015', to_date: '31-12-2019' };
+    const values = {
+      employerId: EMPLOYER,
+      payrollNumber: ' tf/00 417 ',
+      fromDate: '2020-01-01',
+      toDate: '',
+      others: [other],
+    };
+
+    it('sends the one on the page after the others as they were read', async () => {
+      await expect(saveEmployment(null, form(values, draft))).rejects.toThrow(
+        `NEXT_REDIRECT:/members/${MEMBER}/employment`,
+      );
+      expect(apiPut).toHaveBeenCalledWith(
+        `/api/v1/members/${MEMBER}/employments`,
+        {
+          row_version: 4,
+          employments: [
+            other,
+            { employer_id: EMPLOYER, payroll_number: 'TF/00417', from_date: '01-01-2020' },
+          ],
+        },
+        KEY,
+      );
+    });
+
+    it('takes a refusal that names nothing to the field it is about', async () => {
+      apiPut.mockRejectedValue(refusedWith(409, 'member.payroll_number_duplicate'));
+      expect(await saveEmployment(null, form(values, draft))).toMatchObject({
+        formError: expect.stringContaining('Another member or application') as string,
+        fieldErrors: { payrollNumber: expect.any(String) as string },
+      });
+      apiPut.mockRejectedValue(refusedWith(422, 'member.employment_periods_overlap'));
+      expect(await saveEmployment(null, form(values, draft))).toMatchObject({
+        fieldErrors: { fromDate: expect.any(String) as string },
+      });
+    });
+
+    it('takes one out and returns the rest as stored', async () => {
+      const stored = (id: string, payrollNumber: string | null) => ({
+        id,
+        employerId: EMPLOYER,
+        employerCode: 'TEA-01',
+        employerName: 'Sample Tea Factory',
+        payrollNumber,
+        fromDate: '01-01-2015',
+        toDate: null,
+      });
+      const [gone, kept] = [
+        '1e500000-0000-4000-8000-000000000001',
+        '1e500000-0000-4000-8000-000000000002',
+      ] as const;
+      getMemberEmployments.mockResolvedValue({
+        employments: [stored(gone, 'A1'), stored(kept, 'B2')],
+      });
+      expect(await removeEmployment(null, form({}, { ...draft, employmentId: gone }))).toEqual({
+        ok: true,
+      });
+      expect(apiPut).toHaveBeenLastCalledWith(
+        `/api/v1/members/${MEMBER}/employments`,
+        {
+          row_version: 4,
+          employments: [{ employer_id: EMPLOYER, payroll_number: 'B2', from_date: '01-01-2015' }],
+        },
+        KEY,
+      );
     });
   });
 });
