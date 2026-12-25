@@ -212,3 +212,31 @@ Refused first as the draft's `PUT` is (`member.not_author`, `member.not_draft`, 
 | 403 `forbidden`             | `member.view` is held nowhere; or, for a branch-scoped reader, the member is another branch's or unknown |
 | 404 `resource_not_found`    | A tenant-wide reader names an unknown member                                                             |
 | 409 `data_keys.unavailable` | A protected value cannot be opened                                                                       |
+
+## Message templates: `/api/v1/tenant/notification-templates`
+
+`GET` lists the texts of the messages to applicants and members, the institution's own first, then the platform's 46,
+each half by event, channel and language. Needs `notification_template.view` tenant-wide. Filters `event_code`,
+`channel` (`SMS`, `EMAIL`) and `language`, with `page` and `size` (25). There is no read of one: all three filters
+together return at most the institution's text and the platform's.
+
+- `id`, `event_code`, `channel`, `language`, `subject` (null for an SMS), `body`, `active`, `scope` (`PLATFORM`,
+  `TENANT`), `updated_at`, `row_version`.
+
+`PUT /{event_code}/{channel}/{language}` creates or replaces the institution's text and answers it. Needs
+`notification_template.manage` tenant-wide, takes an `Idempotency-Key`, and **checks no version** (MG-9).
+
+- `subject` (200, an email's only and required there), `body` (4,000; an SMS 480) and `active`. An inactive text is kept
+  and the platform's is sent. The same content again changes nothing.
+- A text holds `{placeholder}` names of its event only. No route lists them: `modules/administration/message-templates/message-catalogue.ts`
+  copies the platform's `NotificationEvent`.
+- The language sent is the member's own, then the pack's default, then English.
+
+| Refusal                                          | When                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| 404 `resource_not_found`                         | An unknown event, or a channel it is not sent on                               |
+| 409 `notification.business_date_missing`         | No business date to read the pack on                                           |
+| 422 `notification.template_language_unsupported` | The pack does not have the language; a stored text can still be switched off   |
+| 422 `notification.template_subject_invalid`      | An email without a one-line subject, or an SMS with one                        |
+| 422 `notification.template_body_invalid`         | Too long, or a control character other than a line feed                        |
+| 422 `notification.template_placeholder_invalid`  | An unknown placeholder, a stray brace, or a confirmation code without `{code}` |

@@ -82,6 +82,13 @@ describe('administrationNavigationItems', () => {
     expect(labels(['bylaw.view'], [])).toEqual(['Overview']);
   });
 
+  it('lists Message templates right after By-laws, for a tenant-wide holder only', () => {
+    const all = administrationNavigationItems.map((item) => item.label);
+    expect(all[all.indexOf('By-laws') + 1]).toBe('Message templates');
+    expect(labels(['notification_template.view'])).toEqual(['Overview', 'Message templates']);
+    expect(labels(['notification_template.view'], [])).toEqual(['Overview']);
+  });
+
   it('shows the Approval queue to a holder of either decision, and only then', () => {
     expect(labels(['user.approve'])).toEqual(['Overview', 'Approval queue']);
     expect(labels(['branch.approve', 'branch.view'])).toEqual([

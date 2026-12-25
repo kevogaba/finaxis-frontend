@@ -563,6 +563,21 @@ export interface FakeAuthorityLimit {
   rowVersion: number;
 }
 
+/** A message's text (platform V80, #536). The platform's own are the route's, not the run's. */
+export interface FakeMessageTemplate {
+  id: string;
+  /** `null` for the platform's. */
+  organisationId: string | null;
+  eventCode: string;
+  channel: 'SMS' | 'EMAIL';
+  language: string;
+  subject: string | null;
+  body: string;
+  active: boolean;
+  updatedAt: string;
+  rowVersion: number;
+}
+
 /** A by-law version (platform V77, #534). Dates are ISO here and `dd-MM-yyyy` on the wire. */
 export interface FakeBylawVersion {
   id: string;
@@ -856,6 +871,8 @@ export interface RunState {
   authorityLimits?: FakeAuthorityLimit[];
   /** The tenant's by-law versions (#534, V77). */
   bylaws?: FakeBylawVersion[];
+  /** The institutions' own message texts (#536, V80). */
+  messageTemplates?: FakeMessageTemplate[];
   /** The society's members (#532, V76). */
   members?: FakeMember[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */

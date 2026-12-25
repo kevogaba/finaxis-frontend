@@ -20,7 +20,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 5   | [Start an application](2026-12-24-members-05-start.md); Drafts; edit personal details and addresses                     | now                       |
 | 6   | [Edit identity and contacts](2026-12-24-members-06-identity.md)                                                         | now                       |
 | 7   | [Edit next of kin, nominees and beneficiaries](2026-12-24-members-07-related-parties.md)                                | now                       |
-| 8   | Message templates (Administration)                                                                                      | now                       |
+| 8   | [Message templates](2026-12-24-members-08-message-templates.md) (Administration)                                        | now                       |
 | 9   | Employers: register, change, close, reopen, decide                                                                      | platform 775 merges       |
 | 10  | A member's employment                                                                                                   | platform 775 merges       |
 | 11  | Joint, group and corporate members                                                                                      | platform 776 merges       |
