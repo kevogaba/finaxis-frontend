@@ -139,6 +139,19 @@ const CATALOGUE = new Map<string, Definition>([
     },
   ],
   [
+    'member_exited_retention_years',
+    {
+      valueType: 'INT',
+      platformAdminOnly: false,
+      defaultValue: null,
+      label: 'Former member data retention (years)',
+      description:
+        'How many years after a member leaves their personal data is kept before an approved erasure may remove it, at least seven. Unset, a former member cannot be erased.',
+      group: 'Members',
+      bounds: [7, 100],
+    },
+  ],
+  [
     'member_number_prefix',
     {
       valueType: 'STRING',

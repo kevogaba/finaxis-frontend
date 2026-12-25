@@ -71,6 +71,7 @@ const EXPLAINED: readonly Explained[] = [
   ['member.stale', 'This application changed after you opened this page. Nothing was saved.'],
   ['member.not_author', 'Only the person who started this application can change it.'],
   ['member.not_draft', "This application is no longer a draft, so it can't be changed here."],
+  ['member.erased', "This person's details were erased, so the application can't be changed."],
   [
     'member.home_branch_not_active',
     'The application needs an active home branch.',
@@ -106,13 +107,25 @@ const explainAll = (result: ActionResult, explained: readonly Explained[]): Acti
 /** The register's refusals of a draft in plain words, never the platform's own text. */
 export const explainDraft = (result: ActionResult): ActionResult => explainAll(result, EXPLAINED);
 
-/** The same for the page that starts one, which has no application to open again. */
-export const explainStart = (result: ActionResult): ActionResult =>
-  explain(
-    explainDraft(result),
+const START_EXPLAINED: readonly Explained[] = [
+  [
     'idempotency_key_reused',
     'Your first try was saved, without what you changed since. Look for it under Applications before you start another.',
-  );
+  ],
+  // The by-laws in force can leave out any type, individuals too.
+  [
+    'member.member_type_not_allowed',
+    "The institution's by-laws don't admit individual members, so the application can't be started.",
+  ],
+  [
+    'member.bylaw_parameter_missing',
+    "The by-laws in force don't say who can be a member, so the application can't be started. Ask your administrator.",
+  ],
+];
+
+/** The same for the page that starts one, which has no application to open again. */
+export const explainStart = (result: ActionResult): ActionResult =>
+  explainAll(explainDraft(result), START_EXPLAINED);
 
 const ELSEWHERE = 'Change it under Name and membership, then save this again.';
 const LANGUAGE_ELSEWHERE = `The application's preferred language can't be used now. ${ELSEWHERE}`;

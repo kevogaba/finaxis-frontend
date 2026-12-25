@@ -21,15 +21,17 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 6   | [Edit identity and contacts](2026-12-24-members-06-identity.md)                                                         | now                       |
 | 7   | [Edit next of kin, nominees and beneficiaries](2026-12-24-members-07-related-parties.md)                                | now                       |
 | 8   | [Message templates](2026-12-24-members-08-message-templates.md) (Administration)                                        | now                       |
-| 9   | Employers: register, change, close, reopen, decide                                                                      | platform 775 merges       |
-| 10  | A member's employment                                                                                                   | platform 775 merges       |
-| 11  | Joint, group and corporate members                                                                                      | platform 776 merges       |
-| 12  | Signatories and the signing rule                                                                                        | platform 776 merges       |
-| 13  | Documents; submit an application                                                                                        | platform issue 543 merges |
+| 8b  | [Second catch-up](2026-12-24-members-08b-catch-up.md): the platform's changes of the same day, and the gaps rechecked   | now                       |
+| 9   | Employers: register, change, close, reopen, decide                                                                      | now                       |
+| 10  | A member's employment                                                                                                   | now                       |
+| 11  | Joint, group and corporate members                                                                                      | now                       |
+| 12  | Signatories and the signing rule                                                                                        | now                       |
+| 13a | Documents of an application                                                                                             | now                       |
+| 13b | Submit an application                                                                                                   | platform issue 543 merges |
 | 14  | Verify identity                                                                                                         | platform issue 543 merges |
 | 15  | Return, reject, approve and admit; the remaining Applications tabs                                                      | platform issue 543 merges |
 | 16  | Entrance fee                                                                                                            | platform issue 544 merges |
-| 17  | Consent and data-subject requests                                                                                       | platform issue 542 merges |
+| 17  | Consent and data-subject requests                                                                                       | now                       |
 | 18  | Changes to an admitted member, with a second person                                                                     | platform issue 545 merges |
 | 19  | KYC reviews and standing                                                                                                | platform issue 546 merges |
 | 20  | Dormancy, suspension and exit                                                                                           | platform issue 547 merges |
@@ -37,7 +39,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 22  | Member import                                                                                                           | platform issue 549 merges |
 
 Chunk 14's route is on the platform's `main` already, but a member can only be verified once submitted,
-so it waits for 13. From 9 on the order follows the platform's merges: a chunk whose change lands first goes
+so it waits for 13b. The same is true of the read-only standing of chunk 19. From 9 on the order follows the platform's merges: a chunk whose change lands first goes
 on top of the stack next. Verification through NIDA or IPRS (platform issue 774) joins chunk 14 if it
 has merged by then, and is its own chunk otherwise.
 
@@ -51,6 +53,8 @@ has merged by then, and is its own chunk otherwise.
 - A merged chunk leaves the bottom of the stack: the next one is rebased onto `main` and retargeted.
 - Work continues on the next ready chunk while lower ones are in review. The first stretch runs through chunk 8,
   then stops so that the platform can be checked again (owner, 2026-12-24).
+- Checked again at `8161a2e` the same day. The second stretch is 8b, 9, 10, 11, 12, 13a and 17, and then stops for platform issue 543
+  (owner: build what is not blocked).
 
 ## How the platform's changes come in
 

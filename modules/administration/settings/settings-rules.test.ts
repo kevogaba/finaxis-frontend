@@ -86,7 +86,7 @@ describe('settings rules', () => {
     ]);
   });
 
-  it('changes the time zone, the five switches and the member-number format, and nothing else', () => {
+  it('changes the time zone, the five switches, the member-number format and the retention, and nothing else', () => {
     expect(EDITABLE_KEYS).toEqual([
       'default_timezone',
       'require_maker_checker_for_user_invites',
@@ -96,6 +96,7 @@ describe('settings rules', () => {
       'member_number_prefix',
       'member_number_padding',
       'member_number_includes_branch_code',
+      'member_exited_retention_years',
     ]);
   });
 
@@ -193,6 +194,7 @@ describe('settings rules', () => {
     [setting('member_number_prefix'), 'Not set'],
     [setting('member_number_padding', { value: '6', valueType: 'INT' }), '6 digits'],
     [setting('member_number_padding', { value: '1', valueType: 'INT' }), '1 digit'],
+    [setting('member_exited_retention_years', { value: '10', valueType: 'INT' }), '10 years'],
   ])('labels %j', (value, label) => {
     expect(settingValueLabel(value)).toBe(label);
   });
@@ -282,6 +284,12 @@ describe('settings rules', () => {
     ['member_number_padding', '13', false],
     ['member_number_padding', '6.5', false],
     ['member_number_padding', 'six', false],
+    ['member_exited_retention_years', '7', true],
+    ['member_exited_retention_years', '10', true],
+    ['member_exited_retention_years', '100', true],
+    ['member_exited_retention_years', '6', false],
+    ['member_exited_retention_years', '101', false],
+    ['member_exited_retention_years', '07', false],
     ['default_timezone', 'anything', true],
   ])('checks %s = %j before sending it (allowed: %s)', (key, value, allowed) => {
     expect(settingValueProblem(key, value) === null).toBe(allowed);
@@ -293,6 +301,9 @@ describe('settings rules', () => {
     );
     expect(settingValueProblem('member_number_padding', '13')).toBe(
       'Enter a whole number from 1 to 12.',
+    );
+    expect(settingValueProblem('member_exited_retention_years', '6')).toBe(
+      'Enter a whole number from 7 to 100.',
     );
   });
 

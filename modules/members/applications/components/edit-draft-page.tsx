@@ -12,7 +12,7 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
 import type { MemberIdentifiers, MemberRecord } from '../../record/member-record-contract';
 import { getMember, getMemberIdentifiers } from '../../record/member-record-service';
-import { draftEditBlock, NOT_AUTHOR, type DraftEditBlock } from '../application-rules';
+import { draftEditBlock, ERASED, NOT_AUTHOR, type DraftEditBlock } from '../application-rules';
 
 const BLOCKED: Record<
   Exclude<DraftEditBlock, 'unknown'>,
@@ -22,6 +22,7 @@ const BLOCKED: Record<
     title: "This application can't be changed",
     description: 'Only a draft can be changed.',
   },
+  erased: { title: "This application can't be changed", description: ERASED },
   'no-access': { description: "Your role doesn't let you change this application." },
   'select-branch': {
     title: 'Choose your branch first',

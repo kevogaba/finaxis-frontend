@@ -43,6 +43,7 @@ test.describe('fake API tenant settings', () => {
       'business_date_auto_advance_enabled',
       'default_timezone',
       'legacy.operational_profile',
+      'member_exited_retention_years',
       'member_number_includes_branch_code',
       'member_number_padding',
       'member_number_prefix',
@@ -205,6 +206,7 @@ test.describe('fake API tenant settings', () => {
       });
     const items = await list(request, headers);
     expect(items.filter((item) => item.group === 'Members').map((item) => item.value)).toEqual([
+      null,
       'false',
       '6',
       null,
@@ -215,6 +217,8 @@ test.describe('fake API tenant settings', () => {
       ['member_number_prefix', 'ABCDEFG'],
       ['member_number_padding', '0'],
       ['member_number_padding', '13'],
+      ['member_exited_retention_years', '6'],
+      ['member_exited_retention_years', '101'],
     ] as const) {
       expect((await put(key, value)).status(), `${key}=${value}`).toBe(422);
     }

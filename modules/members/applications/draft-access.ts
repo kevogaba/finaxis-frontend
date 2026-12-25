@@ -16,7 +16,7 @@ export async function readDraftEditBlock(
   holder: PermissionHolder,
 ): Promise<DraftEditBlock | null> {
   const block = draftEditBlock(member, { masked: false }, holder);
-  if (block === 'not-draft' || block === 'no-access') return block;
+  if (block === 'not-draft' || block === 'erased' || block === 'no-access') return block;
   const identifiers = await load(getMemberIdentifiers(member.id));
   return draftEditBlock(member, identifiers.ok ? identifiers.value : null, holder);
 }

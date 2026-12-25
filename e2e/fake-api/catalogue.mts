@@ -151,6 +151,14 @@ background_job.rerun MUTATION PLATFORM HIGH     lifecycle  background_job.view  
 notification_template.view VIEW TENANT LOW      member     -                         View message templates
 notification_template.manage MUTATION TENANT HIGH member   notification_template.view Manage message templates
 member_identity.verify MUTATION TENANT MEDIUM   member     member.view               Verify member identity
+employer.view VIEW     TENANT   LOW      member     -                         View employers
+employer.manage MUTATION TENANT MEDIUM   member     employer.view             Manage employers
+employer.approve MUTATION TENANT HIGH    member     employer.view             Approve employers
+member_consent.record MUTATION TENANT MEDIUM member member.view               Record member consent
+data_subject_request.view VIEW TENANT LOW member    -                         View data-subject requests
+data_subject_request.manage MUTATION TENANT HIGH member data_subject_request.view Manage data-subject requests
+data_subject_request.approve MUTATION TENANT HIGH member data_subject_request.view Approve an erasure
+member_document.view VIEW TENANT MEDIUM  member     -                         View member documents
 `;
 
 export interface CatalogueEntry {

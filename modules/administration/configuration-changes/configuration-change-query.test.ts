@@ -50,6 +50,10 @@ describe('configuration change query', () => {
       'MEMBER_ADDRESS',
       'MEMBER_IDENTIFIER',
       'MEMBER_RELATED_PARTY',
+      'MEMBER_EMPLOYMENT',
+      'MEMBER_SIGNATORY',
+      'MEMBER_DOCUMENT',
+      'EMPLOYER',
       'NOTIFICATION_TEMPLATE',
     ]);
   });
@@ -62,6 +66,10 @@ describe('configuration change query', () => {
     expect(labels.get('MEMBER_ADDRESS')).toBe('Member address');
     expect(labels.get('MEMBER_IDENTIFIER')).toBe('Member identity number or contact');
     expect(labels.get('MEMBER_RELATED_PARTY')).toBe('Next of kin or nominee');
+    expect(labels.get('MEMBER_EMPLOYMENT')).toBe('Member employment');
+    expect(labels.get('MEMBER_SIGNATORY')).toBe('Member signatory');
+    expect(labels.get('MEMBER_DOCUMENT')).toBe('Member document');
+    expect(labels.get('EMPLOYER')).toBe('Employer');
     expect(labels.get('NOTIFICATION_TEMPLATE')).toBe('Message template');
   });
 
