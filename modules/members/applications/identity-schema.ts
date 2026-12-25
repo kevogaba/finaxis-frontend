@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isoToBusinessDate } from '@/lib/business-date';
+import { isPhoneNumber, PHONE_INVALID } from '@/lib/phone';
 import type { MemberIdentifier } from '../record/member-record-contract';
 import { dateProblem, isoOf } from './application-schemas';
 
@@ -42,11 +43,7 @@ export const identityFormSchema = z
     passport: documentNumber,
     passportExpiresOn: expiry,
     taxId: documentNumber,
-    // The platform also checks its length for the country, which only it knows.
-    phone: checked(
-      (value) => /^\+?[0-9 ().-]{3,30}$/.test(value.normalize('NFKC').trim()),
-      'Use digits, with + and the country code if it is from another country.',
-    ),
+    phone: checked(isPhoneNumber, PHONE_INVALID),
     email: checked(
       (value) => /^[^@\s\p{Cc}\p{Cf}]+@[^@\s\p{Cc}\p{Cf}]+$/u.test(value),
       'Enter an email address, like name@example.org.',

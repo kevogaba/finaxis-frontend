@@ -36,6 +36,12 @@ const DISABLED_ACTION = {
     "Don't show an action nobody can take: leave it out, and say why in RecordHero's note if the reader can act on it (docs/ui-patterns.md, No disabled actions).",
 };
 
+// PhoneField is the only phone input: it holds E.164 and checks the number.
+const PHONE_INPUT = {
+  selector: "JSXAttribute[name.name='type'][value.value='tel']",
+  message: 'A phone number is entered through PhoneField (docs/ui-patterns.md, Forms).',
+};
+
 const PAGE_MARGIN = {
   selector: "JSXAttribute[name.name='sx'] Property[key.name=/^(mb|mt|my)$/]",
   message:
@@ -92,7 +98,15 @@ const eslintConfig = defineConfig([
   {
     files: UI_PATTERN_FILES,
     ignores: ['**/*.test.tsx'],
-    rules: { 'no-restricted-syntax': ['error', DOTTED_COLOR, ...HEADER_ACTIONS, DISABLED_ACTION] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        DOTTED_COLOR,
+        ...HEADER_ACTIONS,
+        DISABLED_ACTION,
+        PHONE_INPUT,
+      ],
+    },
   },
   {
     files: UI_PATTERN_FILES.filter((glob) => glob.startsWith('app/')).flatMap((glob) => [
@@ -105,6 +119,7 @@ const eslintConfig = defineConfig([
         DOTTED_COLOR,
         ...HEADER_ACTIONS,
         DISABLED_ACTION,
+        PHONE_INPUT,
         PAGE_MARGIN,
       ],
     },

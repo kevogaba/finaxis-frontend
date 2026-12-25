@@ -525,7 +525,7 @@ describe('TenantDraftWizard', () => {
 
       await next(user, 'First administrator');
       expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('amina@umoja.example');
-      expect(screen.getByRole('textbox', { name: 'Phone' })).toHaveValue('+254712000140');
+      expect(screen.getByRole('textbox', { name: 'Phone' })).toHaveValue('712 000140');
       expect(screen.getByRole('checkbox', { name: 'Send application invite' })).toBeChecked();
       await next(user, 'Review');
       expect(screen.queryByRole('region', { name: 'Initial settings' })).toBeNull();

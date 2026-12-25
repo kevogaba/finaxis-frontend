@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { isoTodayIn } from '@/lib/accounting/wire-date';
 import { load } from '@/lib/api/load';
-import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { getOrganisationCountry, getOrganisationTimeZone } from '@/lib/api/lookups';
 import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
 import { getMemberRelatedParties } from '../../record/member-record-service';
@@ -60,10 +60,11 @@ export function EditRelatedPartyPage({
       }
     >
       {async ({ contextOrganisationId }) => {
-        const [set, businessDate, timeZone] = await Promise.all([
+        const [set, businessDate, timeZone, country] = await Promise.all([
           load(getMemberRelatedParties(memberId)),
           load(getBusinessDate()), // refused without `business_date.view`: today stands in
           getOrganisationTimeZone(),
+          getOrganisationCountry(),
         ]);
         if (!set.ok) return <MemberReadProblem problem={set.problem} />;
         const noRoom = partyId ? null : noRoomFor(kind, set.value.parties);
@@ -90,6 +91,7 @@ export function EditRelatedPartyPage({
             index={index}
             part={partyId ? (share ? 'share' : 'person') : undefined}
             today={businessDate.ok ? isoOf(businessDate.value.date) : isoTodayIn(timeZone)}
+            country={country}
             contextOrganisationId={contextOrganisationId}
           />
         );

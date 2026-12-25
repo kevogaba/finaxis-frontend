@@ -11,6 +11,7 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
+import { getOrganisationCountry } from '@/lib/api/lookups';
 import type { ProblemView } from '@/lib/api/problem';
 import { scopedBranchView } from '@/modules/administration/branches/branch-rules';
 import { listBranches } from '@/modules/administration/branches/branch-service';
@@ -72,7 +73,8 @@ export default async function InviteUserPage() {
 
   // ponytail: one page of 100 ACTIVE roles and branches each, by name; past it the wizard says so
   // (AGENTS.md's eighth paging exception; Ruling 10).
-  const [roles, branches] = await Promise.all([
+  const [country, roles, branches] = await Promise.all([
+    getOrganisationCountry(),
     load(
       listRoles({
         status: 'ACTIVE',
@@ -135,6 +137,7 @@ export default async function InviteUserPage() {
         branchesScoped={scopedBranchView(holder)}
         institutionWideRoles={institutionWideRoles}
         roleBranchIds={roleBranchIds}
+        country={country}
         contextOrganisationId={resolved?.context.organization.id}
       />
     </>

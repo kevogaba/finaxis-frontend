@@ -10,6 +10,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useController, type Control, type FieldValues, type Path } from 'react-hook-form';
 import NextLink from '@/components/navigation/next-link';
+import { PhoneField } from '@/components/data-display/phone-field';
 import type { SelectOption } from '@/lib/countries';
 import type { DraftFormState } from './use-draft-form';
 
@@ -60,6 +61,27 @@ export function DraftTextField<V extends FieldValues>({
         htmlInput: { maxLength },
         ...(type === 'date' ? { inputLabel: { shrink: true } } : {}),
       }}
+    />
+  );
+}
+
+/** A phone number, held as E.164. `country` is the one a local number is read in. */
+export function DraftPhoneField<V extends FieldValues>({
+  country,
+  ...props
+}: FieldProps<V> & { country: string }) {
+  const { field, error, helperText } = useDraftField(props);
+  return (
+    <PhoneField
+      label={props.label}
+      required={props.required}
+      country={country}
+      value={field.value}
+      onChange={field.onChange}
+      onBlur={field.onBlur}
+      inputRef={field.ref}
+      error={error}
+      helperText={helperText}
     />
   );
 }

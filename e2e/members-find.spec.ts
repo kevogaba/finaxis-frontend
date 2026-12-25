@@ -72,7 +72,7 @@ test.describe('find a member', () => {
     await field(page, /Phone/).fill('12');
     await search(page).click();
     await expect(field(page, /Phone/)).toHaveAccessibleDescription(
-      "This can't be a phone number. Check it and search again.",
+      'Enter a valid phone number. Check the country code and the number of digits.',
     );
     await expect(field(page, /Phone/)).toBeFocused();
     await expect(field(page, /Phone/)).toHaveValue('12');

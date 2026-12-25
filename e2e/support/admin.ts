@@ -89,16 +89,20 @@ export async function headerMenuItem(page: Page, subject: string, item: string):
 export async function expectNoSeriousOrCriticalViolations(page: Page): Promise<void> {
   // A client navigation streams the title in after the content, so wait for it before scanning.
   await expect(page).toHaveTitle(/.+/);
-  // MUI fades a dialog in and out on its container, a toast on its alert and a menu on its paper, and
-  // axe blends that opacity into colour contrast. A closed menu that stays mounted is hidden.
+  // MUI fades a dialog in and out on its container, a toast on its alert, a menu on its paper and a
+  // tooltip on its bubble, and axe blends that opacity into colour contrast. One that has only begun
+  // to close is still opaque, so its running fade is waited for too. A closed menu that stays mounted
+  // is hidden.
   await expect
     .poll(() =>
       page
-        .locator('.MuiDialog-container, .MuiSnackbar-root .MuiAlert-root, .MuiPopover-paper')
+        .locator(
+          '.MuiDialog-container, .MuiSnackbar-root .MuiAlert-root, .MuiPopover-paper, .MuiTooltip-tooltip',
+        )
         .evaluateAll((all) =>
           all.every((one) => {
             const { opacity, visibility } = getComputedStyle(one);
-            return opacity === '1' || visibility === 'hidden';
+            return visibility === 'hidden' || (opacity === '1' && one.getAnimations().length === 0);
           }),
         ),
     )

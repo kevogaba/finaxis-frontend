@@ -17,6 +17,7 @@ import {
   ROLE_BRANCH_UNASSIGNED,
 } from './invite-rules';
 import { MEMBERSHIP_TYPES } from './user-contract';
+import { isPhoneNumber, PHONE_INVALID } from '@/lib/phone';
 
 /**
  * The Invite user wizard's values, their rules and the InviteUser body (spec §10.5, contract §D).
@@ -25,7 +26,6 @@ import { MEMBERSHIP_TYPES } from './user-contract';
  */
 
 const USERNAME = /^[a-zA-Z0-9._-]{3,50}$/;
-const OPTIONAL_PHONE = /^(\+[1-9]\d{1,14})?$/;
 const isMembershipType = (value: string) => (MEMBERSHIP_TYPES as readonly string[]).includes(value);
 const isAssignmentType = (value: string) =>
   (BRANCH_ASSIGNMENT_TYPES as readonly string[]).includes(value);
@@ -48,7 +48,7 @@ const IDENTITY_SHAPE = {
   phone: z
     .string()
     .trim()
-    .regex(OPTIONAL_PHONE, 'Use the international format, e.g. +254712000140.'),
+    .refine((value) => value === '' || isPhoneNumber(value), PHONE_INVALID),
   membershipType: z.string().refine(isMembershipType, 'Choose a membership type.'),
 };
 

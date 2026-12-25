@@ -205,7 +205,7 @@ test.describe('member applications', () => {
     await press('Save changes');
     await expect(mainText(page, 'Shares come to 100.00%.')).toBeVisible();
     await expect(rowsOf(page, 'Nominees').filter({ hasText: 'Baraka Sample' })).toContainText(
-      'Otieno Sample, 0700 000 102',
+      'Otieno Sample, +254700000102',
     );
     // Nothing is left to give another nominee, said before anybody types a page of details.
     await expect(mainText(page, /shares already come to 100/)).toBeVisible();
@@ -265,7 +265,7 @@ test.describe('member applications', () => {
     await expect(rowsOf(page, 'Next of kin').filter({ hasText: 'Husband' })).toHaveCount(1);
   });
 
-  test('takes a phone number of another length to its field, and saves nothing', async ({
+  test('refuses a phone number of another length at its field, and saves nothing', async ({
     context,
     page,
   }, testInfo) => {
@@ -275,9 +275,9 @@ test.describe('member applications', () => {
     await field(page, /^National ID$/).fill('');
     await field(page, /^Phone/).fill('256 772 123 456');
     await main(page).getByRole('button', { name: 'Save changes' }).click();
-    await expect(
-      mainText(page, "The phone number wasn't accepted. Nothing was saved."),
-    ).toBeVisible();
+    await expect(field(page, /^Phone/)).toHaveAccessibleDescription(
+      'Enter a valid phone number. Check the country code and the number of digits.',
+    );
     await expect(field(page, /^Phone/)).toBeFocused();
     await expect(field(page, /^Phone/)).toHaveValue('256 772 123 456');
     await page.goto(`${OWN}/edit/identity`);

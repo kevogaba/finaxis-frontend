@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { getOrganisationCountry } from '@/lib/api/lookups';
 import { PageHeader } from '@/components/shell/page-header';
 import { FindMember } from '@/modules/members/find/components/find-member';
 import { membersWorkspace } from '@/modules/members/members-module';
@@ -24,6 +25,7 @@ export default async function FindMemberPage() {
       <FindMember
         contextOrganisationId={selected.context.organization.id}
         scoped={!canTenantWide(permissionHolder(selected.profile), MEMBER_VIEW)}
+        country={await getOrganisationCountry()}
       />
     </>
   );

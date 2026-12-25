@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getOrganisationCountry } from '@/lib/api/lookups';
 import { EditDraftPage } from '@/modules/members/applications/components/edit-draft-page';
 import { IdentityForm } from '@/modules/members/applications/components/identity-form';
 import { identityDefaults } from '@/modules/members/applications/identity-schema';
@@ -18,11 +19,12 @@ export default async function EditIdentityPage({
       description="A field left blank is not recorded."
       section="Identity and contacts"
     >
-      {({ identifiers, contextOrganisationId }) => (
+      {async ({ identifiers, contextOrganisationId }) => (
         <IdentityForm
           key={identifiers.rowVersion}
           draft={{ memberId, rowVersion: identifiers.rowVersion }}
           defaults={identityDefaults(identifiers.identifiers)}
+          country={await getOrganisationCountry()}
           contextOrganisationId={contextOrganisationId}
         />
       )}

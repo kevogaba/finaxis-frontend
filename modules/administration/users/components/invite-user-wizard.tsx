@@ -171,6 +171,8 @@ interface InviteUserWizardProps {
   /** See `InviteAccessFields`. */
   institutionWideRoles?: boolean;
   roleBranchIds?: readonly string[];
+  /** The institution's country, which a local phone number is read in. */
+  country?: string;
   /** I2: the organisation the page rendered for, appended to the submit. */
   contextOrganisationId?: string;
 }
@@ -190,6 +192,7 @@ export function InviteUserWizard({
   branchesScoped = false,
   institutionWideRoles = true,
   roleBranchIds,
+  country,
   contextOrganisationId,
 }: InviteUserWizardProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -425,6 +428,7 @@ export function InviteUserWizard({
           register={register}
           trigger={trigger}
           errors={errors}
+          country={country}
         />
       )}
       {active === ACCESS && (

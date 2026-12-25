@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectNoSeriousOrCriticalViolations } from './support/admin';
 import { clickInMuiPopover, clickMuiOption } from './support/auth';
 
-// The click helpers' own checks (e2e/support/auth.ts), on a static page: no sign-in and no fake
+// The click helpers' own checks (e2e/support/auth.ts), and the accessibility scan's
+// (e2e/support/admin.ts), on a static page: no sign-in and no fake
 // API, the one spec without them (AGENTS.md). A real MUI menu can't be made to lose a click on
 // demand, so each case builds the condition a helper guards against: a popup that is still
 // animating, or a click that leaves its menu open.
@@ -89,5 +91,42 @@ test.describe('e2e click helpers', () => {
     await showPopup(page, { role: 'dialog', animation: { duration: 1000, iterations: 1 } });
     await clickInMuiPopover(page.getByRole('button', { name: 'Teller' }));
     expect(await clickedWhileAnimating(page)).toBe('false');
+  });
+});
+
+test.describe('e2e accessibility scan', () => {
+  const page = (body: string) =>
+    `<html lang="en"><title>Page</title><main><h1>Page</h1>${body}</main></html>`;
+
+  test('waits for a menu that has only begun to close and is still opaque', async ({
+    page: tab,
+  }) => {
+    await tab.setContent(page('<p class="MuiPopover-paper">Menu</p>'));
+    await tab.locator('.MuiPopover-paper').evaluate((paper: HTMLElement) => {
+      // The delay holds the instant after the click, when the fade runs but the opacity is still 1.
+      paper.style.transition = 'opacity 100ms linear 1500ms';
+      paper.addEventListener('transitionend', () => {
+        paper.remove();
+      });
+      paper.getBoundingClientRect();
+      paper.style.opacity = '0';
+    });
+    await expectNoSeriousOrCriticalViolations(tab);
+    // Not a retrying assertion: the menu must be gone by the time the scan has run.
+    expect(await tab.locator('.MuiPopover-paper').count()).toBe(0);
+  });
+
+  test('waits for a tooltip that is still fading in', async ({ page: tab }) => {
+    await tab.setContent(
+      page(
+        '<p class="MuiTooltip-tooltip" style="background:#1b2a3d;color:#fff;opacity:.3">Why</p>',
+      ),
+    );
+    await tab.locator('.MuiTooltip-tooltip').evaluate((tooltip: HTMLElement) => {
+      tooltip.style.transition = 'opacity 1500ms linear';
+      tooltip.getBoundingClientRect();
+      tooltip.style.opacity = '1';
+    });
+    await expectNoSeriousOrCriticalViolations(tab);
   });
 });

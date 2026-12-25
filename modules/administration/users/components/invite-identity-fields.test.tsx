@@ -57,7 +57,7 @@ describe('InviteIdentityFields', () => {
     expect(phone).toHaveAttribute('type', 'tel');
     expect(phone).not.toBeRequired(); // Q14: optional
     expect(phone).toHaveAccessibleDescription(
-      "Optional. International format, e.g. +254712000140. It can't be viewed after the invitation is sent.",
+      "Optional. It can't be viewed after the invitation is sent.",
     );
     expect(screen.getByRole('combobox', { name: 'Membership type' })).toHaveAccessibleDescription(
       "Staff and admin members need a branch; auditors don't.",

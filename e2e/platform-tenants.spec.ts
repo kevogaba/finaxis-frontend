@@ -540,7 +540,7 @@ test.describe('platform tenants', () => {
     await main.getByRole('textbox', { name: 'Registration number' }).fill('CS/2019/0042');
     await next(page, 'First administrator');
     await expect(main.getByRole('textbox', { name: 'Email' })).toHaveValue('wanjiku@umoja.example');
-    await expect(main.getByRole('textbox', { name: 'Phone' })).toHaveValue('+254712000201');
+    await expect(main.getByRole('textbox', { name: 'Phone' })).toHaveValue('712 000201');
     await expect(main.getByRole('checkbox', { name: 'Send application invite' })).toBeChecked();
     await next(page, 'Review');
     await page.getByRole('button', { name: 'Save draft' }).click();

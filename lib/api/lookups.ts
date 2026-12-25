@@ -37,7 +37,9 @@ export interface BranchIndexEntry {
   status: string | null;
 }
 
-const tenantTimeZoneSchema = z.object({ timezone: z.string() });
+const tenantFactsSchema = z.object({ timezone: z.string(), country_code: z.string().optional() });
+/** The selected organisation's own facts, one read per request. */
+const getTenantFacts = cache(() => apiGet('/api/v1/tenant', tenantFactsSchema));
 
 /** One `GET /tenant/users/{id}` per id per request; unreadable users resolve to null. */
 export const getTenantUser = cache(
@@ -171,12 +173,22 @@ export const getRoleIndex = cache(
 
 export const getOrganisationTimeZone = cache(async (): Promise<string> => {
   try {
-    const { timezone } = await apiGet('/api/v1/tenant', tenantTimeZoneSchema);
+    const { timezone } = await getTenantFacts();
     // The backend validates timezones as Java ZoneIds, some of which (e.g. `UTC+3`) Intl rejects
     // with a RangeError; formatInstant would then crash the page, so fall back to UTC here too.
     new Intl.DateTimeFormat('en-GB', { timeZone: timezone });
     return timezone;
   } catch {
     return 'UTC';
+  }
+});
+
+/** The country a phone number without a `+` is read in, as the platform reads it; `''` for a reader
+ * without `tenant.view`, who chooses the country beside the number. */
+export const getOrganisationCountry = cache(async (): Promise<string> => {
+  try {
+    return (await getTenantFacts()).country_code ?? '';
+  } catch {
+    return '';
   }
 });

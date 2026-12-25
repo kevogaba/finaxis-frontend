@@ -7,6 +7,7 @@ import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { explain } from '@/lib/api/explain-action-result';
+import { PHONE_INVALID } from '@/lib/phone';
 import {
   getMember,
   getMemberIdentifiers,
@@ -155,19 +156,14 @@ export async function saveIdentity(
     );
   });
   // The refusal doesn't say which value. The form checks the others as the platform does, so what is
-  // left is a phone number of the wrong length for its country.
+  // left is a phone number whose country's rules changed since this app last learnt them.
   return explain(
     explainDraft(result),
     'member.identifier_invalid',
     sent.phone
       ? "The phone number wasn't accepted. Nothing was saved."
       : "One of these wasn't accepted. Nothing was saved. Check them and try again.",
-    sent.phone
-      ? {
-          phone:
-            'Check the number. Start with + and the country code if it is from another country.',
-        }
-      : {},
+    sent.phone ? { phone: PHONE_INVALID } : {},
   );
 }
 
@@ -189,15 +185,19 @@ const ownSchema = z
   .regex(/^\d{1,2}$/)
   .transform(Number);
 
+const partSchema = z.enum(['person', 'share']);
+
 /** `PUT /members/{id}/related-parties` replaces everybody. The form checks the one person it
- * shows, and so does this: the others are as stored, and the platform's to judge. */
+ * shows, or the one part of them, and so does this: the rest is as stored, and the platform's to
+ * judge. */
 export async function saveRelatedParties(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
   const own = ownSchema.safeParse(formData.get('own'));
+  const part = partSchema.safeParse(formData.get('part'));
   const result = await runServerAction(
-    draftInput(relatedPartiesFormSchema(null, own.data)),
+    draftInput(relatedPartiesFormSchema(null, own.data, undefined, part.data)),
     formData,
     async (input) => {
       const { parties } = await getMemberRelatedParties(input.memberId);

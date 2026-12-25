@@ -22,6 +22,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 7   | [Edit next of kin, nominees and beneficiaries](2026-12-24-members-07-related-parties.md)                                | now                       |
 | 8   | [Message templates](2026-12-24-members-08-message-templates.md) (Administration)                                        | now                       |
 | 8b  | [Second catch-up](2026-12-24-members-08b-catch-up.md): the platform's changes of the same day, and the gaps rechecked   | now                       |
+| 8c  | [Phone numbers as E.164](2026-12-24-members-08c-phone-numbers.md), in every form of the app                             | now                       |
 | 9   | Employers: register, change, close, reopen, decide                                                                      | now                       |
 | 10  | A member's employment                                                                                                   | now                       |
 | 11  | Joint, group and corporate members                                                                                      | now                       |
@@ -53,7 +54,7 @@ has merged by then, and is its own chunk otherwise.
 - A merged chunk leaves the bottom of the stack: the next one is rebased onto `main` and retargeted.
 - Work continues on the next ready chunk while lower ones are in review. The first stretch runs through chunk 8,
   then stops so that the platform can be checked again (owner, 2026-12-24).
-- Checked again at `8161a2e` the same day. The second stretch is 8b, 9, 10, 11, 12, 13a and 17, and then stops for platform issue 543
+- Checked again at `8161a2e` the same day. The second stretch is 8b, 8c, 9, 10, 11, 12, 13a and 17, and then stops for platform issue 543
   (owner: build what is not blocked).
 
 ## How the platform's changes come in

@@ -21,7 +21,7 @@ const kin = (over: Partial<PartyFormValues> = {}): PartyFormValues => ({
   ...over,
 });
 const nominee = (over: Partial<PartyFormValues> = {}): PartyFormValues => ({
-  ...kin({ contact: '0700 000 102', share: '100', dateOfBirth: '1985-05-02' }),
+  ...kin({ contact: '+254700000102', share: '100', dateOfBirth: '1985-05-02' }),
   kind: 'NOMINEE',
   ...over,
 });
@@ -60,6 +60,24 @@ describe('isMinorOn', () => {
 });
 
 describe('relatedPartiesFormSchema', () => {
+  it('checks a contact that looks like a phone number, and writes it as E.164', () => {
+    const parse = (contact: string, own?: number) =>
+      relatedPartiesFormSchema(TODAY, own, 'KE').safeParse({
+        parties: [kin({ contact, guardianName: 'Asha Sample', guardianContact: contact })],
+      });
+    expect(parse('0700 000 102').data?.parties[0]).toMatchObject({
+      contact: '+254700000102',
+      guardianContact: '+254700000102',
+    });
+    expect(parse('P.O. Box 40200-00100').data?.parties[0]?.contact).toBe('P.O. Box 40200-00100');
+    expect(parse('0700 000 10').error?.issues.map(({ path }) => path.join('.'))).toEqual([
+      'parties.0.contact',
+      'parties.0.guardianContact',
+    ]);
+    // Somebody the form doesn't show is sent as stored.
+    expect(parse('0700 000 10', 1).data?.parties[0]?.contact).toBe('0700 000 10');
+  });
+
   it('takes nobody at all, and a next of kin by name and relationship alone', () => {
     expect(problems([])).toEqual({});
     expect(problems([kin()])).toEqual({});
@@ -98,6 +116,37 @@ describe('relatedPartiesFormSchema', () => {
     expect(own(1, nominee({ contact: '', share: '60' }), nominee({ share: '40' }))).toEqual([]);
     // The one on the page is the one that can be mended, wherever they are in the list.
     expect(own(0, nominee({ share: '60' }), nominee({ share: '60' }))).toEqual(['parties.0.share']);
+  });
+
+  it('checks and rewrites only the part of a nominee their page shows', () => {
+    const parse = (part: 'person' | 'share', over: Partial<PartyFormValues>) => {
+      const old = {
+        contact: '0700 000 10',
+        guardianName: 'Asha Sample',
+        guardianContact: '0711 000 10',
+      };
+      return relatedPartiesFormSchema(TODAY, 0, 'KE', part).safeParse({
+        parties: [nominee({ ...old, ...over })],
+      });
+    };
+    const wrong = (...args: Parameters<typeof parse>) =>
+      parse(...args).error?.issues.map(({ path }) => path.join('.'));
+    expect(wrong('person', {})).toEqual(['parties.0.guardianContact']);
+    expect(wrong('share', {})).toEqual(['parties.0.contact']);
+    expect(parse('person', { guardianContact: '0711 000 103' }).data?.parties[0]).toMatchObject({
+      contact: '0700 000 10',
+      guardianContact: '+254711000103',
+    });
+    expect(parse('share', { contact: '0700 000 102' }).data?.parties[0]).toMatchObject({
+      contact: '+254700000102',
+      guardianContact: '0711 000 10',
+    });
+    // Only a nominee is edited in parts: anybody else is one form.
+    expect(
+      relatedPartiesFormSchema(TODAY, 0, 'KE', 'person').safeParse({
+        parties: [kin({ contact: '0700 000 10' })],
+      }).success,
+    ).toBe(false);
   });
 
   it('asks for a guardian when a nominee is under eighteen, and for both halves of one', () => {

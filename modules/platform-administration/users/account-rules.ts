@@ -68,8 +68,7 @@ export function canEditProfile(status: UserStatus, holder: PermissionHolder): bo
 
 export const PROFILE_DESCRIPTION =
   "Change this person's display name or phone. They apply in every institution the account belongs to.";
-export const PHONE_HELPER =
-  'International format, for example +254712345678. A phone can be changed but not removed.';
+export const PHONE_HELPER = 'A phone can be changed but not removed.';
 /** The profile's 422 (`invalid_operation`): a terminal account, or no field to change. */
 export const PROFILE_EDIT_REFUSED =
   "This account can't be edited in its current state, or nothing changed.";
@@ -78,8 +77,6 @@ export const PROFILE_UNCHANGED_CODE = 'profile_unchanged';
 export const DISPLAY_NAME_MIN = 2;
 export const DISPLAY_NAME_MAX = 100;
 export const DISPLAY_NAME_RANGE = `Use ${DISPLAY_NAME_MIN} to ${DISPLAY_NAME_MAX} characters.`;
-export const PHONE_E164 = /^\+[1-9]\d{1,14}$/;
-export const PHONE_FORMAT = 'Use international format, for example +254712345678.';
 
 export function accountChipLabel(status: UserStatus): string {
   return `Account ${userStatusLabel(status).toLowerCase()}`;

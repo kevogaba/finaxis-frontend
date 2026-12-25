@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PHONE_INVALID, toE164 } from '@/lib/phone';
 
 /** What a member can be searched by. The platform takes exactly one at a time. */
 export const SEARCH_BY = ['name', 'number', 'identifier'] as const;
@@ -28,7 +29,7 @@ export const searchFormSchema = z
     identifierType: z.enum(IDENTIFIER_TYPES),
     value: z.string(),
   })
-  .superRefine(({ by, value }, context) => {
+  .superRefine(({ by, identifierType, value }, context) => {
     const rule = RULES[by];
     // Counted as the platform counts them: characters, not UTF-16 units.
     const length = Array.from(value.trim()).length;
@@ -37,7 +38,10 @@ export const searchFormSchema = z
         ? rule.missing
         : value.trim().length > rule.max
           ? `Use at most ${rule.max} characters.`
-          : null;
+          : // Any number the platform would have stored, even one its country no longer issues.
+            by === 'identifier' && identifierType === 'PHONE' && toE164(value) === null
+            ? PHONE_INVALID
+            : null;
     if (message) context.addIssue({ code: 'custom', path: ['value'], message });
   });
 

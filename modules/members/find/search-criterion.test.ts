@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PHONE_INVALID } from '@/lib/phone';
 import { searchBody, searchFormSchema, type SearchFormValues } from './search-criterion';
 
 const values = (over: Partial<SearchFormValues>): SearchFormValues => ({
@@ -42,6 +43,20 @@ describe('searchFormSchema', () => {
   });
 });
 
+describe('a search by phone number', () => {
+  const issues = (value: string) =>
+    searchFormSchema
+      .safeParse(values({ by: 'identifier', identifierType: 'PHONE', value }))
+      .error?.issues.map(({ message }) => message) ?? [];
+
+  it('takes any number the platform could hold, and nothing else', () => {
+    expect(issues('+254700000101')).toEqual([]);
+    // Of a Kenyan length, which is all the platform checks, though no Kenyan number starts with 3.
+    expect(issues('+254312000140')).toEqual([]);
+    expect(issues('+254 12')).toEqual([PHONE_INVALID]);
+  });
+});
+
 describe('searchBody', () => {
   it('names exactly one criterion', () => {
     expect(searchBody(values({ value: ' Sample ' }))).toEqual({ name: 'Sample' });
@@ -49,7 +64,7 @@ describe('searchBody', () => {
       member_number: 'GF-000001',
     });
     expect(
-      searchBody(values({ by: 'identifier', identifierType: 'PHONE', value: '0700 000 101' })),
-    ).toEqual({ identifier: { identifier_type: 'PHONE', value: '0700 000 101' } });
+      searchBody(values({ by: 'identifier', identifierType: 'PHONE', value: '+254700000101' })),
+    ).toEqual({ identifier: { identifier_type: 'PHONE', value: '+254700000101' } });
   });
 });
