@@ -1,14 +1,64 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, type Control } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { EmployerChoices } from '../../employers/employer-service';
 import type { FormAction } from '@/lib/api/action-result';
 import { saveEmployment } from '../application-actions';
 import { employmentFormSchema, type EmploymentFormValues } from '../employment-schema';
+import { explainEmployer } from '../sets-explained';
 import { DraftForm, DraftPicker, DraftTextField } from './draft-form-parts';
 import { useDraftForm, type DraftRef } from './use-draft-form';
+
+export const employmentLabels = (choosing: boolean) => ({
+  ...(choosing && { employerId: 'Employer' }),
+  payrollNumber: 'Payroll number',
+  fromDate: 'First day',
+  toDate: 'Last day',
+});
+
+interface EmploymentFieldsProps {
+  control: Control<EmploymentFormValues>;
+  choices?: EmployerChoices;
+  payrollHelp?: string;
+}
+
+export function EmploymentFields({ control, choices, payrollHelp }: EmploymentFieldsProps) {
+  return (
+    <>
+      {choices && (
+        <DraftPicker
+          control={control}
+          name="employerId"
+          label="Employer"
+          required
+          options={choices.options}
+          help={
+            choices.capped
+              ? `Only the first ${String(choices.options.length)} active employers are listed.`
+              : undefined
+          }
+        />
+      )}
+      <DraftTextField
+        control={control}
+        name="payrollNumber"
+        label="Payroll number"
+        maxLength={60}
+        help={payrollHelp ?? "Optional. The employer's own number for this person."}
+      />
+      <DraftTextField control={control} name="fromDate" label="First day" type="date" required />
+      <DraftTextField
+        control={control}
+        name="toDate"
+        label="Last day"
+        type="date"
+        help="Leave it empty while they still work there."
+      />
+    </>
+  );
+}
 
 interface EmploymentFormProps {
   draft: DraftRef;
@@ -31,27 +81,9 @@ export function EmploymentForm({
   });
   const { control } = form;
   useUnsavedForm(control);
-  const action: FormAction = async (previous, formData) => {
-    const result = await saveEmployment(previous, formData);
-    if (result.ok || result.code !== 'member.employment_employer_unavailable') return result;
-    return choices
-      ? {
-          ...result,
-          formError: "This employer isn't active any more. Nothing was saved.",
-          fieldErrors: { employerId: 'Choose another employer.' },
-        }
-      : {
-          ...result,
-          formError:
-            "This employer isn't active any more, so the first day can't change and the last day can only move earlier. Nothing was saved.",
-        };
-  };
-  const labels = {
-    ...(choices && { employerId: 'Employer' }),
-    payrollNumber: 'Payroll number',
-    fromDate: 'First day',
-    toDate: 'Last day',
-  };
+  const action: FormAction = async (previous, formData) =>
+    explainEmployer(await saveEmployment(previous, formData), choices !== undefined);
+  const labels = employmentLabels(choices !== undefined);
   const state = useDraftForm(form, { action, labels, draft, contextOrganisationId });
   const tab = `/members/${draft.memberId}/employment`;
   return (
@@ -63,35 +95,7 @@ export function EmploymentForm({
       reloadHref={tab}
       reloadLabel="See what is recorded"
     >
-      {choices && (
-        <DraftPicker
-          control={control}
-          name="employerId"
-          label="Employer"
-          required
-          options={choices.options}
-          help={
-            choices.capped
-              ? `Only the first ${String(choices.options.length)} active employers are listed.`
-              : undefined
-          }
-        />
-      )}
-      <DraftTextField
-        control={control}
-        name="payrollNumber"
-        label="Payroll number"
-        maxLength={60}
-        help="Optional. The employer's own number for this person."
-      />
-      <DraftTextField control={control} name="fromDate" label="First day" type="date" required />
-      <DraftTextField
-        control={control}
-        name="toDate"
-        label="Last day"
-        type="date"
-        help="Leave it empty while they still work there."
-      />
+      <EmploymentFields control={control} choices={choices} />
     </DraftForm>
   );
 }

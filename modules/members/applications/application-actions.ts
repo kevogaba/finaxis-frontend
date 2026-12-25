@@ -6,11 +6,8 @@ import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPatch, apiPost, apiPostFile, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
-import { BackendApiError } from '@/auth/backend-api';
 import { explain } from '@/lib/api/explain-action-result';
-import { PHONE_INVALID } from '@/lib/phone';
-import { changeHref } from '../changes/change-query';
-import { statedSections } from '../changes/propose';
+import { proposeChange } from '../changes/propose-change';
 import {
   getMember,
   getMemberEmployments,
@@ -67,6 +64,12 @@ import {
   uploadPath,
 } from './documents-schema';
 import { DOCUMENTS_EXPLAINED } from './documents-explained';
+import {
+  explainEmployment,
+  explainIdentifier,
+  explainParty,
+  explainRelatedParties,
+} from './sets-explained';
 
 const startedSchema = z.object({ id: uuidSchema });
 
@@ -104,28 +107,6 @@ export async function startApplication(
   );
 }
 
-/** The same save for a member already admitted: a change, which a second person approves. It always
- * has room for files, because only its proposer can add them and only until it is decided. */
-async function propose(
-  input: { idempotencyKey: string; memberId: string; rowVersion: number },
-  body: Readonly<Record<string, unknown>>,
-): Promise<never> {
-  const sections = statedSections(await getMember(input.memberId), body);
-  // The platform would refuse it, and record the try as a guess at a hidden value.
-  if (Object.keys(sections).length === 0) {
-    throw new BackendApiError(422, { code: 'member.change_empty', requestId: null });
-  }
-  const { id } = startedSchema.parse(
-    await apiPost(
-      `/api/v1/members/${input.memberId}/changes`,
-      { row_version: input.rowVersion, ...sections, documents: true },
-      input.idempotencyKey,
-    ),
-  );
-  refresh();
-  redirect(changeHref(input.memberId, id));
-}
-
 /**
  * `PUT /members/{id}` replaces the person and the addresses together, so each form reads the member
  * again and returns the half it does not hold. The version sent is the one the page was opened on:
@@ -138,7 +119,7 @@ async function amend(
   /** The record's tab that shows what was saved; the Overview without one. */
   tab: '' | '/addresses' | '/related-parties' | '/employment' | '/signatories' = '',
 ): Promise<never> {
-  if (input.proposes) return await propose(input, body);
+  if (input.proposes) return await proposeChange(input, body);
   await apiPut(
     `/api/v1/members/${input.memberId}${section}`,
     { row_version: input.rowVersion, ...body },
@@ -222,16 +203,6 @@ export async function saveAddresses(
   );
 }
 
-const NOT_ACCEPTED = 'Check this number and enter it again.';
-const IDENTIFIER_IN_A_SENTENCE: Partial<Record<string, string>> = {
-  REGISTRATION_NUMBER: 'registration number',
-  NATIONAL_ID: 'national ID',
-  PASSPORT: 'passport number',
-  TAX_ID: 'tax number',
-  PHONE: 'phone number',
-  EMAIL: 'email address',
-};
-
 /** `PUT /members/{id}/identifiers` replaces the whole set, and a refusal names the entry. */
 export async function saveIdentity(
   _previous: ActionResult | null,
@@ -247,77 +218,7 @@ export async function saveIdentity(
     }),
   );
   const type = types[refusedEntry(result, 'identifiers') ?? -1];
-  if (type === undefined) {
-    return explain(
-      result,
-      'member.identifier_invalid',
-      "One of these wasn't accepted. Nothing was saved. Check them and try again.",
-    );
-  }
-  const field = identityFieldOf(type);
-  return explain(
-    result,
-    'member.identifier_invalid',
-    `The ${IDENTIFIER_IN_A_SENTENCE[type] ?? 'number'} wasn't accepted. Nothing was saved.`,
-    field ? { [field]: field === 'phone' ? PHONE_INVALID : NOT_ACCEPTED } : {},
-  );
-}
-
-/** Only the platform knows the business date a nominee's age is measured at when a save arrives. */
-const explainRelatedParties = (result: ActionResult): ActionResult =>
-  explain(
-    explain(
-      explainDraft(result),
-      'member.guardian_required',
-      "A nominee is under 18, so a guardian is needed. Nothing was saved. Add the guardian's name and contact.",
-    ),
-    'member.business_date_missing',
-    "The institution has no business date yet, so a nominee's age can't be checked. Nothing was saved. Ask your administrator to open the business date.",
-  );
-
-const PARTY_REFUSED: Partial<Record<string, readonly [field: string, message: string]>> = {
-  'member.guardian_required': ['guardianName', "Enter the guardian's name."],
-  'member.identification_invalid': [
-    'identificationNumber',
-    'Check this number and enter it again.',
-  ],
-  'member.allocation_invalid': [
-    'share',
-    'Use a share from 0.01 to 100, with at most two decimals.',
-  ],
-};
-
-/** A refusal about one person: at their field when the page shows them, by their name when it is
- * somebody recorded earlier, whom the page can't correct. `undo` is what to do after that. */
-function explainParty(
-  result: ActionResult,
-  names: readonly string[],
-  own: number | undefined,
-  undo: string,
-): ActionResult {
-  const place = refusedEntry(result, 'related_parties');
-  const name = names[place ?? -1];
-  if (result.ok || place === null || name === undefined) return result;
-  const minor = result.code === 'member.guardian_required';
-  if (place !== own) {
-    return {
-      ...result,
-      formError: minor
-        ? `${name} is under 18 now, so they need a guardian first. Nothing was saved. Go back to the list, add their guardian, then ${undo} again.`
-        : `${name}'s details have to be corrected first. Nothing was saved. Go back to the list, open them, then ${undo} again.`,
-    };
-  }
-  const refused = PARTY_REFUSED[result.code ?? ''];
-  return {
-    ...result,
-    ...(minor && {
-      formError:
-        "This nominee is under 18, so a guardian is needed. Nothing was saved. Add the guardian's name and contact.",
-    }),
-    fieldErrors: refused
-      ? { ...result.fieldErrors, [`parties.${String(place)}.${refused[0]}`]: refused[1] }
-      : result.fieldErrors,
-  };
+  return explainIdentifier(result, type, type && identityFieldOf(type));
 }
 
 /** The place of the person a form shows among everybody it sends. */
@@ -382,26 +283,6 @@ export async function removeRelatedParty(
   );
 }
 
-const PAYROLL_TAKEN = 'Another member or application has this payroll number with the employer.';
-
-/** A refusal names the employment, and it is always the page's own: the others are as stored. */
-const EMPLOYMENT_EXPLAINED: readonly Explained[] = [
-  [
-    'member.employment_periods_overlap',
-    "Two employments with one employer can't share a day. Nothing was saved.",
-    { fromDate: 'Another employment with this employer includes some of these days.' },
-  ],
-  [
-    'member.payroll_number_duplicate',
-    `${PAYROLL_TAKEN} Nothing was saved.`,
-    { payrollNumber: PAYROLL_TAKEN },
-  ],
-  [
-    'member.employment_not_allowed',
-    "Only an individual member has employments, so this can't be saved.",
-  ],
-];
-
 /** `PUT /members/{id}/employments` replaces them all: the page sends the others as it read them, so
  * a retry repeats its first request exactly. */
 export async function saveEmployment(
@@ -419,7 +300,7 @@ export async function saveEmployment(
         '/employment',
       ),
   );
-  return explainAll(explainDraft(result), EMPLOYMENT_EXPLAINED);
+  return explainEmployment(result);
 }
 
 /** Takes one employment out. Read again, as `removeRelatedParty` does. */
@@ -530,7 +411,7 @@ export async function removeSignatory(
     const { mandateRule, signatories } = await getMemberSignatories(input.memberId);
     others = storedSignatoriesWire(signatories, input.signatoryId);
     const body = { mandate_rule: mandateRule, signatories: others };
-    if (input.proposes) return await propose(input, body);
+    if (input.proposes) return await proposeChange(input, body);
     await apiPut(
       `/api/v1/members/${input.memberId}/signatories`,
       { row_version: input.rowVersion, ...body },

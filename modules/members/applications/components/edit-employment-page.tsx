@@ -7,6 +7,8 @@ import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import { load } from '@/lib/api/load';
+import { EmploymentChangeForm } from '../../changes/components/employment-change-form';
+import { keptEmployments } from '../../changes/kept';
 import { activeEmployerOptions } from '../../employers/employer-service';
 import { EMPLOYER_VIEW } from '../../members-permissions';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
@@ -22,25 +24,52 @@ interface EditEmploymentPageProps {
   memberId: string;
   /** The employment to edit; a new one without it. */
   employmentId?: string;
+  /** Takes it off a member's record. */
+  remove?: boolean;
 }
 
 /** One employment on a page of its own. */
-export function EditEmploymentPage({ memberId, employmentId }: EditEmploymentPageProps) {
+export function EditEmploymentPage({
+  memberId,
+  employmentId,
+  remove = false,
+}: EditEmploymentPageProps) {
   return (
-    <EditDraftPage memberId={memberId} title={employmentId ? 'Edit employment' : 'Add employment'}>
-      {async ({ member, profile, contextOrganisationId }) => {
+    <EditDraftPage
+      memberId={memberId}
+      title={remove ? 'Remove employment' : employmentId ? 'Edit employment' : 'Add employment'}
+      proposable
+    >
+      {async ({ member, profile, contextOrganisationId, proposes }) => {
         const tab = `/members/${memberId}/employment`;
+        if (remove && !proposes) redirect(tab); // a draft's is asked on the tab
         const alone = (content: ReactNode) => <Paper>{content}</Paper>;
         if (member.memberType !== 'INDIVIDUAL') redirect(`/members/${memberId}`);
         const set = await load(getMemberEmployments(memberId));
         if (!set.ok) return alone(<MemberReadProblem problem={set.problem} />);
         const { employments, rowVersion } = set.value;
         const form = { draft: { memberId, rowVersion }, contextOrganisationId };
+        const change = {
+          ...form,
+          entryId: employmentId,
+          kept: keptEmployments(employments, employmentId),
+        };
 
         if (employmentId) {
           const employment = employments.find(({ id }) => id === employmentId);
           // Every change gives an employment a new id: an address from before it leads to the tab.
           if (!employment) redirect(tab);
+          if (proposes) {
+            return (
+              <EmploymentChangeForm
+                key={rowVersion}
+                {...change}
+                defaults={employmentDefaults([], employment)}
+                mask={employment.payrollNumber}
+                removes={remove}
+              />
+            );
+          }
           return (
             <SectionCard
               title={employment.employerName}
@@ -72,6 +101,16 @@ export function EditEmploymentPage({ memberId, employmentId }: EditEmploymentPag
               title="No active employers"
               description="An employer has to be registered and approved before a member can be linked to it."
             />,
+          );
+        }
+        if (proposes) {
+          return (
+            <EmploymentChangeForm
+              key={rowVersion}
+              {...change}
+              defaults={employmentDefaults([])}
+              choices={choices.value}
+            />
           );
         }
         return (

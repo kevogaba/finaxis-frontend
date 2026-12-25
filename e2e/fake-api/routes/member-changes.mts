@@ -27,6 +27,9 @@ import {
   maskTail,
   mayOpen,
   mutableMember,
+  plannedEmployments,
+  plannedIdentifiers,
+  plannedParties,
   readUpload,
   recordMemberEvent,
   required,
@@ -35,9 +38,12 @@ import {
   requireView,
   sendFile,
   statedAddresses,
+  statedEmployments,
+  statedIdentifiers,
   statedLanguage,
   statedMandate,
   statedName,
+  statedParties,
   statedPerson,
   statementOf,
   touch,
@@ -547,6 +553,9 @@ const PROPOSAL_KEYS = [
   'identity',
   'addresses',
   'preferred_language',
+  'identifiers',
+  'related_parties',
+  'employments',
   'signatories',
 ];
 
@@ -572,6 +581,15 @@ function statedSide(body: Record<string, unknown>): FakeChangeSide {
   };
 }
 
+/** Whether both sides of a section say the same, whatever the order of a set. */
+function same(before: unknown, after: unknown): boolean {
+  if (!Array.isArray(before) || !Array.isArray(after)) {
+    return statementOf([before]) === statementOf([after]);
+  }
+  const of = (side: object[]) => JSON.stringify(side.map(statementOf).sort());
+  return of(before as object[]) === of(after as object[]);
+}
+
 /** `POST /members/{id}/changes`, in `MemberChangeService.propose`'s order of checks. */
 async function propose(context: RouteContext): Promise<void> {
   const access = requireContext(context);
@@ -581,6 +599,11 @@ async function propose(context: RouteContext): Promise<void> {
   const body = objectBody(raw, ['row_version', 'documents', ...PROPOSAL_KEYS]);
   const rowVersion = versionOf(body);
   const after = statedSide(body);
+  const sets = {
+    identifiers: body.identifiers === undefined ? null : statedIdentifiers(body.identifiers),
+    parties: body.related_parties === undefined ? null : statedParties(body.related_parties),
+    employments: body.employments === undefined ? null : statedEmployments(body.employments),
+  };
   requireTenantContext(access);
   sendIdempotent(
     context,
@@ -611,11 +634,23 @@ async function propose(context: RouteContext): Promise<void> {
         const set = 'signatories.signatories';
         requireSignatories(context, access, member, after.mandate.signatories, set);
       }
+      const bare = <T extends { id: string }>({ id: _id, ...rest }: T) => rest;
+      Object.assign(after, {
+        ...(sets.identifiers && {
+          identifiers: plannedIdentifiers(context, access, member, sets.identifiers),
+        }),
+        ...(sets.parties && {
+          relatedParties: plannedParties(context, access, member, sets.parties).map(bare),
+        }),
+        ...(sets.employments && {
+          employments: plannedEmployments(context, access, member, sets.employments),
+        }),
+      });
       const before = sideOf(member, after);
       const stated = SECTIONS.filter(([, of]) => of(after) !== undefined);
       if (
         (stated.length === 0 && body.documents !== true) ||
-        stated.some(([, of]) => statementOf([of(before)]) === statementOf([of(after)]))
+        stated.some(([, of]) => same(of(before), of(after)))
       ) {
         throw refuse(422, 'member.change_empty');
       }

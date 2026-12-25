@@ -30,6 +30,8 @@ const canonical = (value: unknown): string =>
       : entry,
   );
 
+const SETS = ['identifiers', 'employments', 'related_parties'];
+
 /**
  * What a form saves, as the sections a change states: of a member's main details only those that
  * differ, because the platform refuses a change with one that doesn't. A set is stated whole, and
@@ -43,6 +45,7 @@ export function statedSections(
   body: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   if ('signatories' in body) return { signatories: body };
+  if (SETS.some((set) => set in body)) return { ...body };
   const held: Record<string, unknown> = {
     home_branch_id: member.homeBranchId,
     preferred_language: member.preferredLanguage,

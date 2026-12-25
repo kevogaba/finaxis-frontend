@@ -25,3 +25,17 @@ export const changeQueuePath = (query: ChangeQuery) =>
 
 export const changeHref = (memberId: string, changeId: string) =>
   `/members/${memberId}/changes/${changeId}`;
+
+const IDENTIFIER_TYPES = [
+  'REGISTRATION_NUMBER',
+  'NATIONAL_ID',
+  'PASSPORT',
+  'TAX_ID',
+  'PHONE',
+  'EMAIL',
+];
+
+/** A type of number or contact in an address, e.g. `national-id`. */
+export const identifierPath = (type: string) => type.toLowerCase().replaceAll('_', '-');
+export const identifierAt = (path: string): string | undefined =>
+  IDENTIFIER_TYPES.find((type) => identifierPath(type) === path);

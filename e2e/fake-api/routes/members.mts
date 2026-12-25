@@ -871,16 +871,9 @@ function mayHold(member: FakeMember['memberType'], type: FakeMemberIdentifier['t
  * `PUT /members/{id}/identifiers`: the whole set a draft is to hold. An unchanged identifier keeps
  * its row. Another member's equal number is not looked for: that happens at submission.
  */
-async function replaceIdentifiers(context: RouteContext): Promise<void> {
-  const access = requireContext(context);
-  requireAuthority(access, [CAPTURE]);
-  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
-  const raw = await readBody(context.req);
-  const body = objectBody(raw, ['row_version', 'identifiers']);
-  const rowVersion = versionOf(body);
-  const listed = body.identifiers;
+export function statedIdentifiers(listed: unknown) {
   if (!Array.isArray(listed) || listed.length > 6) throw invalidBody();
-  const stated = listed.map((item: unknown) => {
+  return listed.map((item: unknown) => {
     const identifier = objectBody(item, IDENTIFIER_KEYS);
     const type = IDENTIFIER_TYPES.find((known) => known === identifier.identifier_type);
     if (type === undefined) throw invalidBody();
@@ -890,35 +883,56 @@ async function replaceIdentifiers(context: RouteContext): Promise<void> {
       expiresOn: wireDate(identifier.expires_on),
     };
   });
+}
+
+/** What the set becomes, once every entry is one the platform takes. */
+export function plannedIdentifiers(
+  context: RouteContext,
+  access: AccessContext,
+  member: FakeMember,
+  stated: ReturnType<typeof statedIdentifiers>,
+) {
+  const refuseFirst = (
+    code: string,
+    breaks: (each: (typeof stated)[number], at: number) => boolean,
+  ) => {
+    const at = stated.findIndex(breaks);
+    if (at !== -1) throw entryRefusal(`member.${code}`, 'identifiers', at);
+  };
+  refuseFirst('identifier_type_repeated', ({ type }, at) =>
+    stated.slice(0, at).some((earlier) => earlier.type === type),
+  );
+  refuseFirst('identifier_type_not_allowed', ({ type }) => !mayHold(member.memberType, type));
+  refuseFirst(
+    'identifier_expiry_not_allowed',
+    ({ type, expiresOn }) =>
+      expiresOn !== undefined && type !== 'NATIONAL_ID' && type !== 'PASSPORT',
+  );
+  const wanted = stated.map(({ type, value, expiresOn }, at) => {
+    const canonical = canonicalIdentifier(type, value);
+    if (canonical === null) {
+      throw entryRefusal('member.identifier_invalid', 'identifiers', at);
+    }
+    return { type, value: canonical, expiresOn };
+  });
+  if (context.state.memberKeysUnavailable) {
+    throw problem(409, 'data_keys.unavailable', 'No usable data key.');
+  }
+  return wanted;
+}
+
+async function replaceIdentifiers(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'identifiers']);
+  const rowVersion = versionOf(body);
+  const stated = statedIdentifiers(body.identifiers);
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    const refuseFirst = (
-      code: string,
-      breaks: (each: (typeof stated)[number], at: number) => boolean,
-    ) => {
-      const at = stated.findIndex(breaks);
-      if (at !== -1) throw entryRefusal(`member.${code}`, 'identifiers', at);
-    };
-    refuseFirst('identifier_type_repeated', ({ type }, at) =>
-      stated.slice(0, at).some((earlier) => earlier.type === type),
-    );
-    refuseFirst('identifier_type_not_allowed', ({ type }) => !mayHold(member.memberType, type));
-    refuseFirst(
-      'identifier_expiry_not_allowed',
-      ({ type, expiresOn }) =>
-        expiresOn !== undefined && type !== 'NATIONAL_ID' && type !== 'PASSPORT',
-    );
-    const wanted = stated.map(({ type, value, expiresOn }, at) => {
-      const canonical = canonicalIdentifier(type, value);
-      if (canonical === null) {
-        throw entryRefusal('member.identifier_invalid', 'identifiers', at);
-      }
-      return { type, value: canonical, expiresOn };
-    });
-    if (context.state.memberKeysUnavailable) {
-      throw problem(409, 'data_keys.unavailable', 'No usable data key.');
-    }
+    const wanted = plannedIdentifiers(context, access, member, stated);
     member.identifiers = wanted.map(
       (next) =>
         member.identifiers?.find(
@@ -1001,16 +1015,9 @@ export const statementOf = (entry: object) =>
   );
 
 /** `PUT /members/{id}/related-parties`: everybody a draft is to have. */
-async function replaceRelatedParties(context: RouteContext): Promise<void> {
-  const access = requireContext(context);
-  requireAuthority(access, [CAPTURE]);
-  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
-  const raw = await readBody(context.req);
-  const body = objectBody(raw, ['row_version', 'related_parties']);
-  const rowVersion = versionOf(body);
-  const listed = body.related_parties;
+export function statedParties(listed: unknown) {
   if (!Array.isArray(listed) || listed.length > 20) throw invalidBody();
-  const stated = listed.map((item: unknown) => {
+  return listed.map((item: unknown) => {
     const party = objectBody(item, PARTY_KEYS);
     const kind = (['NEXT_OF_KIN', 'NOMINEE', 'BENEFICIARY'] as const).find(
       (known) => known === party.relation_kind,
@@ -1043,54 +1050,73 @@ async function replaceRelatedParties(context: RouteContext): Promise<void> {
       } satisfies FakeRelatedParty,
     };
   });
+}
+
+/** What the set becomes, once every entry is one the platform takes. */
+export function plannedParties(
+  context: RouteContext,
+  access: AccessContext,
+  member: FakeMember,
+  stated: ReturnType<typeof statedParties>,
+) {
+  const parties = stated.map(({ party, share }, at) => {
+    const { identificationType: type, identificationNumber: number } = party;
+    if (!type || !number) return { party, share };
+    const canonical = canonicalIdentifier(
+      type === 'BIRTH_CERTIFICATE' ? 'REGISTRATION_NUMBER' : type,
+      number,
+    );
+    if (canonical === null) {
+      throw entryRefusal('member.identification_invalid', 'related_parties', at);
+    }
+    return { party: { ...party, identificationNumber: canonical }, share };
+  });
+  const businessDate = () => {
+    const current = context.state.businessDates.find(
+      (candidate) => candidate.organisationId === access.organisation.id,
+    );
+    if (!current) throw problem(409, 'member.business_date_missing', 'No business date.');
+    return current.date;
+  };
+  for (const [at, { party, share }] of parties.entries()) {
+    const code = partyRefusal(party, share, businessDate);
+    if (code) throw entryRefusal(code, 'related_parties', at);
+  }
+  const hundredths = parties.reduce(
+    (total, { share }) => total + Math.round(Number(share ?? 0) * 100),
+    0,
+  );
+  if (hundredths > 10_000) {
+    throw problem(422, 'member.allocation_exceeded', 'The shares total more than 100.00.');
+  }
+  if (context.state.memberKeysUnavailable) {
+    throw problem(409, 'data_keys.unavailable', 'No usable data key.');
+  }
+  return parties.map(({ party, share }) => ({
+    ...party,
+    ...(share === undefined ? {} : { allocationPercent: Number(share).toFixed(2) }),
+  }));
+}
+
+async function replaceRelatedParties(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'related_parties']);
+  const rowVersion = versionOf(body);
+  const stated = statedParties(body.related_parties);
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    const parties = stated.map(({ party, share }, at) => {
-      const { identificationType: type, identificationNumber: number } = party;
-      if (!type || !number) return { party, share };
-      const canonical = canonicalIdentifier(
-        type === 'BIRTH_CERTIFICATE' ? 'REGISTRATION_NUMBER' : type,
-        number,
-      );
-      if (canonical === null) {
-        throw entryRefusal('member.identification_invalid', 'related_parties', at);
-      }
-      return { party: { ...party, identificationNumber: canonical }, share };
-    });
-    const businessDate = () => {
-      const current = context.state.businessDates.find(
-        (candidate) => candidate.organisationId === access.organisation.id,
-      );
-      if (!current) throw problem(409, 'member.business_date_missing', 'No business date.');
-      return current.date;
-    };
-    for (const [at, { party, share }] of parties.entries()) {
-      const code = partyRefusal(party, share, businessDate);
-      if (code) throw entryRefusal(code, 'related_parties', at);
-    }
-    const hundredths = parties.reduce(
-      (total, { share }) => total + Math.round(Number(share ?? 0) * 100),
-      0,
-    );
-    if (hundredths > 10_000) {
-      throw problem(422, 'member.allocation_exceeded', 'The shares total more than 100.00.');
-    }
-    if (context.state.memberKeysUnavailable) {
-      throw problem(409, 'data_keys.unavailable', 'No usable data key.');
-    }
+    const wanted = plannedParties(context, access, member, stated);
     // Somebody stated as they are recorded keeps their row; a change is a new person, read last.
     const ended = [...(member.relatedParties ?? [])];
-    const added = parties
-      .map(({ party, share }) => ({
-        ...party,
-        ...(share === undefined ? {} : { allocationPercent: Number(share).toFixed(2) }),
-      }))
-      .filter((party) => {
-        const index = ended.findIndex((stored) => statementOf(stored) === statementOf(party));
-        if (index !== -1) ended.splice(index, 1);
-        return index === -1;
-      });
+    const added = wanted.filter((party) => {
+      const index = ended.findIndex((stored) => statementOf(stored) === statementOf(party));
+      if (index !== -1) ended.splice(index, 1);
+      return index === -1;
+    });
     member.relatedParties = [
       ...(member.relatedParties ?? []).filter((stored) => !ended.includes(stored)),
       ...added,
@@ -1113,16 +1139,9 @@ const shareADay = (
 ) => isoOfWire(a.fromDate) <= lastDay(b) && isoOfWire(b.fromDate) <= lastDay(a);
 
 /** `PUT /members/{id}/employments`: every employment a draft is to have (`MemberEmploymentRules`). */
-async function replaceEmployments(context: RouteContext): Promise<void> {
-  const access = requireContext(context);
-  requireAuthority(access, [CAPTURE]);
-  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
-  const raw = await readBody(context.req);
-  const body = objectBody(raw, ['row_version', 'employments']);
-  const rowVersion = versionOf(body);
-  const listed = body.employments;
+export function statedEmployments(listed: unknown) {
   if (!Array.isArray(listed) || listed.length > 20) throw invalidBody();
-  const stated = listed.map((item: unknown) => {
+  return listed.map((item: unknown) => {
     const employment = objectBody(item, EMPLOYMENT_KEYS);
     const employerId = matching(employment.employer_id, (text) => UUID_PATTERN.test(text));
     const fromDate = wireDate(employment.from_date);
@@ -1134,76 +1153,98 @@ async function replaceEmployments(context: RouteContext): Promise<void> {
       toDate: wireDate(employment.to_date),
     };
   });
+}
+
+/** What the set becomes, once every entry is one the platform takes. */
+export function plannedEmployments(
+  context: RouteContext,
+  access: AccessContext,
+  member: FakeMember,
+  stated: ReturnType<typeof statedEmployments>,
+) {
+  if (member.memberType !== 'INDIVIDUAL' && stated.length > 0) {
+    throw problem(422, 'member.employment_not_allowed', 'Only an individual has employments.');
+  }
+  const refuseAt = (code: string, at: number, status = 422) => {
+    if (at !== -1) throw entryRefusal(`member.${code}`, 'employments', at, status);
+  };
+  refuseAt(
+    'employment_period_invalid',
+    stated.findIndex((each) => lastDay(each) < isoOfWire(each.fromDate)),
+  );
+  // The later of the two periods is the one named.
+  refuseAt(
+    'employment_periods_overlap',
+    stated.findIndex((each, index) =>
+      stated.some(
+        (other, at) =>
+          at !== index &&
+          other.employerId === each.employerId &&
+          shareADay(each, other) &&
+          isoOfWire(other.fromDate) <= isoOfWire(each.fromDate) &&
+          (other.fromDate !== each.fromDate || at < index),
+      ),
+    ),
+  );
+  const wanted = stated.map((each) => ({
+    ...each,
+    payrollNumber: each.payrollNumber?.replace(/\s+/g, '').toUpperCase(),
+  }));
+  refuseAt(
+    'payroll_number_invalid',
+    wanted.findIndex(({ payrollNumber: n }) => n !== undefined && !PAYROLL_NUMBER.test(n)),
+  );
+  if (context.state.memberKeysUnavailable) {
+    throw problem(409, 'data_keys.unavailable', 'No usable data key.');
+  }
+  const held = member.employments ?? [];
+  for (const [at, each] of wanted.entries()) {
+    const employer = context.state.employers?.find(
+      ({ id, organisationId }) =>
+        id === each.employerId && organisationId === access.organisation.id,
+    );
+    if (employer?.status === 'ACTIVE') continue;
+    // One recorded before its employer closed may be kept, corrected or ended sooner.
+    const kept =
+      employer?.status === 'INACTIVE' &&
+      held.some(
+        (stored) =>
+          stored.employerId === each.employerId &&
+          stored.fromDate === each.fromDate &&
+          lastDay(each) <= lastDay(stored),
+      );
+    if (!kept) refuseAt('employment_employer_unavailable', at);
+  }
+  const elsewhere = (context.state.members ?? [])
+    .filter((other) => other.id !== member.id && other.organisationId === member.organisationId)
+    .flatMap((other) => other.employments ?? []);
+  const taken = wanted.findIndex(
+    (each) =>
+      each.payrollNumber !== undefined &&
+      elsewhere.some(
+        (other) =>
+          other.employerId === each.employerId &&
+          other.payrollNumber === each.payrollNumber &&
+          shareADay(each, other),
+      ),
+  );
+  refuseAt('payroll_number_duplicate', taken, 409);
+  return wanted;
+}
+
+async function replaceEmployments(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'employments']);
+  const rowVersion = versionOf(body);
+  const stated = statedEmployments(body.employments);
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    if (member.memberType !== 'INDIVIDUAL' && stated.length > 0) {
-      throw problem(422, 'member.employment_not_allowed', 'Only an individual has employments.');
-    }
-    const refuseAt = (code: string, at: number, status = 422) => {
-      if (at !== -1) throw entryRefusal(`member.${code}`, 'employments', at, status);
-    };
-    refuseAt(
-      'employment_period_invalid',
-      stated.findIndex((each) => lastDay(each) < isoOfWire(each.fromDate)),
-    );
-    // The later of the two periods is the one named.
-    refuseAt(
-      'employment_periods_overlap',
-      stated.findIndex((each, index) =>
-        stated.some(
-          (other, at) =>
-            at !== index &&
-            other.employerId === each.employerId &&
-            shareADay(each, other) &&
-            isoOfWire(other.fromDate) <= isoOfWire(each.fromDate) &&
-            (other.fromDate !== each.fromDate || at < index),
-        ),
-      ),
-    );
-    const wanted = stated.map((each) => ({
-      ...each,
-      payrollNumber: each.payrollNumber?.replace(/\s+/g, '').toUpperCase(),
-    }));
-    refuseAt(
-      'payroll_number_invalid',
-      wanted.findIndex(({ payrollNumber: n }) => n !== undefined && !PAYROLL_NUMBER.test(n)),
-    );
-    if (context.state.memberKeysUnavailable) {
-      throw problem(409, 'data_keys.unavailable', 'No usable data key.');
-    }
+    const wanted = plannedEmployments(context, access, member, stated);
     const held = member.employments ?? [];
-    for (const [at, each] of wanted.entries()) {
-      const employer = context.state.employers?.find(
-        ({ id, organisationId }) =>
-          id === each.employerId && organisationId === access.organisation.id,
-      );
-      if (employer?.status === 'ACTIVE') continue;
-      // One recorded before its employer closed may be kept, corrected or ended sooner.
-      const kept =
-        employer?.status === 'INACTIVE' &&
-        held.some(
-          (stored) =>
-            stored.employerId === each.employerId &&
-            stored.fromDate === each.fromDate &&
-            lastDay(each) <= lastDay(stored),
-        );
-      if (!kept) refuseAt('employment_employer_unavailable', at);
-    }
-    const elsewhere = (context.state.members ?? [])
-      .filter((other) => other.id !== member.id && other.organisationId === member.organisationId)
-      .flatMap((other) => other.employments ?? []);
-    const taken = wanted.findIndex(
-      (each) =>
-        each.payrollNumber !== undefined &&
-        elsewhere.some(
-          (other) =>
-            other.employerId === each.employerId &&
-            other.payrollNumber === each.payrollNumber &&
-            shareADay(each, other),
-        ),
-    );
-    refuseAt('payroll_number_duplicate', taken, 409);
     member.employments = wanted.map(
       (each) =>
         held.find(

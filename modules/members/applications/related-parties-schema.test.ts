@@ -78,6 +78,16 @@ describe('relatedPartiesFormSchema', () => {
     expect(parse('0700 000 10', 1).data?.parties[0]?.contact).toBe('0700 000 10');
   });
 
+  it('never takes a contact as the platform hides it', () => {
+    const hidden = '*********0102';
+    expect(
+      problems([kin({ contact: hidden, guardianName: 'Asha', guardianContact: hidden })]),
+    ).toEqual({
+      'parties.0.contact': 'Part of this is hidden. Type all of it.',
+      'parties.0.guardianContact': 'Part of this is hidden. Type all of it.',
+    });
+  });
+
   it('takes nobody at all, and a next of kin by name and relationship alone', () => {
     expect(problems([])).toEqual({});
     expect(problems([kin()])).toEqual({});
@@ -254,7 +264,7 @@ describe('noRoomFor', () => {
     expect(noRoomFor('NOMINEE', [half, half])).toMatch(/^The nominees' shares already come to 100/);
     expect(noRoomFor('BENEFICIARY', [half, half])).toBeNull();
     const twenty = Array.from({ length: 20 }, () => stored({ kind: 'GODPARENT' }));
-    expect(noRoomFor('BENEFICIARY', twenty)).toMatch(/^An application holds at most 20 people/);
+    expect(noRoomFor('BENEFICIARY', twenty)).toMatch(/^At most 20 people can be recorded/);
   });
 });
 

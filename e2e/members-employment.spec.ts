@@ -94,8 +94,9 @@ test.describe('a member’s employment', () => {
     await expect(mainText(page, 'Only part of each payroll number is shown.')).toBeVisible();
     await expect(rowsOf(page, 'Employment')).toHaveCount(3);
     await expect(rowsOf(page, 'Employment').nth(2)).toContainText('****0417');
-    await expect(main(page).getByRole('link', { name: 'Add employment' })).toHaveCount(0);
-    await main(page).getByRole('link', { name: 'Example Hospital' }).click();
+    // Its officer proposes a new one, for a second person to approve.
+    await expect(main(page).getByRole('link', { name: 'Add employment' })).toBeVisible();
+    await main(page).getByRole('link', { name: 'Example Hospital', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/members/employers/${EMPLOYER_IDS.inactive}$`));
   });
 

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, useWatch, type Control } from 'react-hook-form';
+import { useForm, useWatch, type Control, type UseFormReturn } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { FormAction } from '@/lib/api/action-result';
 import { withCurrent } from '@/lib/countries';
@@ -18,11 +18,11 @@ import {
   type PartyFormValues,
   type RelatedPartiesFormValues,
 } from '../related-parties-schema';
-import { DraftForm, DraftSelect, DraftTextField } from './draft-form-parts';
+import { DraftForm, DraftSelect, DraftTextField, onRecord } from './draft-form-parts';
 import { DraftWizard } from './draft-wizard';
 import { useDraftForm, type DraftRef } from './use-draft-form';
 
-const FIELD_LABELS: Record<Exclude<keyof PartyFormValues, 'kind'>, string> = {
+export const FIELD_LABELS: Record<Exclude<keyof PartyFormValues, 'kind'>, string> = {
   fullName: 'Full name',
   relationship: 'Relationship',
   share: 'Share (%)',
@@ -33,11 +33,11 @@ const FIELD_LABELS: Record<Exclude<keyof PartyFormValues, 'kind'>, string> = {
   guardianName: "Guardian's name",
   guardianContact: "Guardian's contact",
 };
-type FieldPart = keyof typeof FIELD_LABELS;
-type PartyField = `parties.${number}.${FieldPart}`;
+export type FieldPart = keyof typeof FIELD_LABELS;
+export type PartyField = `parties.${number}.${FieldPart}`;
 
 const { person: PERSON_PART, share: SHARE_PART } = NOMINEE_PARTS;
-const EVERYTHING_BUT_A_SHARE: readonly FieldPart[] = [
+export const EVERYTHING_BUT_A_SHARE: readonly FieldPart[] = [
   'fullName',
   'relationship',
   'contact',
@@ -56,9 +56,18 @@ interface PartyFieldsProps {
   today: string;
   /** The platform found this nominee to be under eighteen where the page did not. */
   askGuardian: boolean;
+  /** What is hidden of this person, as the record shows it. */
+  masks?: Partial<Record<FieldPart, string>>;
 }
 
-function PartyFields({ control, index, parts, today, askGuardian }: PartyFieldsProps) {
+export function PartyFields({
+  control,
+  index,
+  parts,
+  today,
+  askGuardian,
+  masks = {},
+}: PartyFieldsProps) {
   const parties = useWatch({ control, name: 'parties' });
   const party = parties[index];
   const [storedDocument] = useState(party?.identificationType);
@@ -86,7 +95,7 @@ function PartyFields({ control, index, parts, today, askGuardian }: PartyFieldsP
         {...field('relationship')}
         required
         maxLength={60}
-        help="How they are related to the applicant, such as spouse or daughter."
+        help="How they are related to the member, such as spouse or daughter."
       />
     ),
     share: () => (
@@ -106,7 +115,10 @@ function PartyFields({ control, index, parts, today, askGuardian }: PartyFieldsP
         {...field('contact')}
         required={nominee}
         maxLength={200}
-        help={`${nominee ? '' : 'Optional. '}A phone number, an email address or a postal address.`}
+        help={
+          onRecord(masks.contact, !nominee) ??
+          `${nominee ? '' : 'Optional. '}A phone number, an email address or a postal address.`
+        }
       />
     ),
     dateOfBirth: () => <DraftTextField {...field('dateOfBirth')} required={nominee} type="date" />,
@@ -118,7 +130,12 @@ function PartyFields({ control, index, parts, today, askGuardian }: PartyFieldsP
     ),
     identificationNumber: () =>
       party?.identificationType ? (
-        <DraftTextField {...field('identificationNumber')} required maxLength={40} />
+        <DraftTextField
+          {...field('identificationNumber')}
+          required
+          maxLength={40}
+          help={onRecord(masks.identificationNumber, false)}
+        />
       ) : null,
     guardianName: () =>
       guarded ? (
@@ -135,12 +152,35 @@ function PartyFields({ control, index, parts, today, askGuardian }: PartyFieldsP
           {...field('guardianContact')}
           required={minor}
           maxLength={200}
-          help={nominee ? 'Needed for a nominee under 18.' : undefined}
+          help={
+            onRecord(masks.guardianContact, false) ??
+            (nominee ? 'Needed for a nominee under 18.' : undefined)
+          }
         />
       ) : null,
   } satisfies Record<FieldPart, () => ReactNode>;
 
   return parts.map((part) => <Fragment key={part}>{shown[part]()}</Fragment>);
+}
+
+/** A birth date, a document and a share decide other fields' errors, so each change checks again the
+ * ones already shown, and no field that has none. */
+export function useRecheck(
+  { control, getFieldState, trigger }: UseFormReturn<RelatedPartiesFormValues>,
+  fields: readonly PartyField[],
+) {
+  const latest = useRef(fields);
+  useEffect(() => {
+    latest.current = fields;
+  });
+  const values = useWatch({ control, name: 'parties' });
+  useEffect(() => {
+    const wrong = latest.current.filter((name) => {
+      const { error } = getFieldState(name);
+      return error && error.type !== 'server';
+    });
+    if (wrong.length > 0) void trigger(wrong);
+  }, [values, getFieldState, trigger]);
 }
 
 interface RelatedPartyFormProps {
@@ -185,7 +225,7 @@ export function RelatedPartyForm({
     resolver: zodResolver(relatedPartiesFormSchema(today, index, country, part)),
     defaultValues: defaults,
   });
-  const { control, getFieldState, trigger } = form;
+  const { control } = form;
   useUnsavedForm(control);
   const action: FormAction = async (previous, formData) => {
     formData.set('own', String(index));
@@ -200,20 +240,7 @@ export function RelatedPartyForm({
   });
 
   const fields = parts.map(nameOf);
-  const latest = useRef(fields);
-  useEffect(() => {
-    latest.current = fields;
-  });
-  const values = useWatch({ control, name: 'parties' });
-  // A birth date and a document decide other fields' errors, so each change checks again the ones
-  // already shown, and no field that has none.
-  useEffect(() => {
-    const wrong = latest.current.filter((name) => {
-      const { error } = getFieldState(name);
-      return error && error.type !== 'server';
-    });
-    if (wrong.length > 0) void trigger(wrong);
-  }, [values, getFieldState, trigger]);
+  useRecheck(form, fields);
 
   const content = (shown: readonly FieldPart[]) => (
     <PartyFields

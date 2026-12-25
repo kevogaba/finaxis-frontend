@@ -163,7 +163,8 @@ related parties' numbers are masked for everybody, so changing one entry means t
 a real change, and an entry left out is a removal.
 
 **Frontend handling.** The change's page shows what it does entry by entry, so a slip or a removal is seen before it is approved. The forms
-that propose one ask for the hidden values again. **Ask.** Let an entry name the row it keeps by id, without its value.
+that propose one ask for each hidden value again, and refuse one whose length or end differs from its mask, so a slip in the hidden part
+alone still gets through. **Ask.** Let an entry name the row it keeps by id, without its value.
 
 ## MG-22. A member's people are ids alone (P2, Open)
 

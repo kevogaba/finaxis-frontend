@@ -14,6 +14,12 @@ import { PhoneField } from '@/components/data-display/phone-field';
 import type { SelectOption } from '@/lib/countries';
 import type { DraftFormState } from './use-draft-form';
 
+/** What a field says when its value on record is hidden. */
+export const onRecord = (mask: string | null | undefined, optional: boolean) =>
+  mask
+    ? `On record: ${mask}. Type it again to keep it${optional ? '; left blank, it is taken off' : ''}.`
+    : undefined;
+
 interface FieldProps<V extends FieldValues> {
   control: Control<V>;
   name: Path<V>;

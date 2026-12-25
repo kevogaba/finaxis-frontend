@@ -10,10 +10,10 @@ vi.mock('../application-actions', () => ({ removeRelatedParty }));
 
 const { RelatedPartyActions } = await import('./related-party-actions');
 
-const show = (nominee: boolean) =>
+const show = (nominee: boolean, proposes = false) =>
   renderWithProviders(
     <RelatedPartyActions
-      draft={{ memberId: 'm-1', rowVersion: 4 }}
+      draft={{ memberId: 'm-1', rowVersion: 4, proposes }}
       partyId="p-1"
       name="Baraka Sample"
       href="/members/m-1/edit/related-parties/nominee/p-1"
@@ -44,5 +44,14 @@ describe('RelatedPartyActions', () => {
     const sent = Object.fromEntries(removeRelatedParty.mock.calls[0]?.[1] ?? []);
     expect(sent).toMatchObject({ memberId: 'm-1', rowVersion: '4', partyId: 'p-1' });
     expect(JSON.stringify(sent)).not.toContain('Baraka');
+  });
+
+  it('takes somebody off a member’s record on a page, where the others are stated again', () => {
+    show(true, true);
+    expect(screen.getByRole('link', { name: 'Remove Baraka Sample' })).toHaveAttribute(
+      'href',
+      '/members/m-1/edit/related-parties/nominee/p-1/remove',
+    );
+    expect(screen.queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument();
   });
 });

@@ -46,6 +46,7 @@ export function RelatedPartyActions({
         )
       }
       remove={removeRelatedParty}
+      removeHref={draft.proposes ? `${href}/remove` : undefined}
       description={
         nominee
           ? 'They are taken off this application, and their share with them.'

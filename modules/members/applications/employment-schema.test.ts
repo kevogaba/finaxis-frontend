@@ -74,6 +74,6 @@ describe('the employment form', () => {
   it('has room for twenty', () => {
     const some = (count: number) => Array.from({ length: count }, (_, at) => stored(String(at)));
     expect(noRoomForEmployment(some(19))).toBeNull();
-    expect(noRoomForEmployment(some(20))).toContain('at most 20');
+    expect(noRoomForEmployment(some(20))).toContain('At most 20');
   });
 });
