@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isNavigationItemCurrent,
   visibleNavigationItems,
-} from '@/components/shell/workspace-navigation';
+} from '@/components/shell/navigation-items';
 import { membersNavigationItems } from './members-navigation';
 
 const ID = '1e000000-0000-4000-8000-000000000001';

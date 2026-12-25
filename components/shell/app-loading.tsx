@@ -8,6 +8,9 @@ import { PageSkeleton } from '@/components/data-display/page-skeletons';
 import { shapeFor } from '@/components/data-display/route-skeleton';
 import { RAIL_EXPANDED_WIDTH } from './workspace-drawer';
 
+/** Home, and the page that decides whether to show it, have no rail. */
+const WITHOUT_RAIL: readonly (string | undefined)[] = ['home', 'start'];
+
 /** The signed-in workspaces, whose pages load inside the shell. */
 const WORKSPACES: readonly (string | undefined)[] = [
   'admin',
@@ -15,6 +18,7 @@ const WORKSPACES: readonly (string | undefined)[] = [
   'members',
   'platform-admin',
   'profile',
+  ...WITHOUT_RAIL,
 ];
 
 /**
@@ -52,14 +56,16 @@ export function AppLoading() {
           : shapeFor(pathname, `/${workspace}/${section}`, 'list');
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
-      <Box
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          width: RAIL_EXPANDED_WIDTH,
-          flexShrink: 0,
-          bgcolor: 'brand.navy',
-        }}
-      />
+      {!WITHOUT_RAIL.includes(workspace) && (
+        <Box
+          sx={{
+            display: { xs: 'none', md: 'block' },
+            width: RAIL_EXPANDED_WIDTH,
+            flexShrink: 0,
+            bgcolor: 'brand.navy',
+          }}
+        />
+      )}
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         <Box
           sx={{ height: 69, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}

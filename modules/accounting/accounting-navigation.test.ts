@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visibleNavigationItems } from '@/components/shell/workspace-navigation';
+import { visibleNavigationItems } from '@/components/shell/navigation-items';
 import { permissionScopes } from '@/test/permission-scopes';
 import { permissionHolder } from '@/auth/permissions';
 import { accountingNavigationItems } from './accounting-navigation';

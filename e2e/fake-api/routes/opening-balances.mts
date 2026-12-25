@@ -195,7 +195,8 @@ function seedBatches(state: RunState): FakeOpeningBatch[] {
   }
 }
 
-function batchesOf(state: RunState): FakeOpeningBatch[] {
+/** The run's opening balance batches. */
+export function batchesOf(state: RunState): FakeOpeningBatch[] {
   ensureManualJournalsSeeded(state);
   state.openingBatches ??= seedBatches(state);
   return state.openingBatches;

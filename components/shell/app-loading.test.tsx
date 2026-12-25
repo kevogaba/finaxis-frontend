@@ -8,6 +8,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => usePathname() as string }
 
 describe('AppLoading', () => {
   it.each([
+    ['/home', 'overview'],
+    ['/start', 'overview'],
     ['/platform-admin', 'overview'],
     ['/admin/users', 'list'],
     ['/accounting/journals/17', 'record'],

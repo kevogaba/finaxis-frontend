@@ -45,6 +45,8 @@ editor's add-row or remove-row button at its limit.
 - A page or a layout sets no vertical margin (`mb`, `mt`, `my`).
 - Every card is a `SectionCard` with a title: a record's facts are "Details", and a record's table is
   named after its rows. A list page's one table needs no title, since the page's title names it.
+- Home's module cards (`modules/home/components`) are the exception: each is a link to its module, so
+  they are not `SectionCard`s. Copy them nowhere else.
 - A `DescriptionList` goes straight into its `SectionCard`, with no padding around it.
 
 ## Tabs

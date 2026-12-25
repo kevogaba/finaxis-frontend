@@ -2,6 +2,7 @@ import type { AssignedBranch, FinaxisUser, OrganizationSummary } from '@/auth/au
 import { can, type PermissionHolder } from '@/auth/permissions';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import type { ApplicationContextModule } from '@/config/application-context';
+import { HOME_PATH } from '@/modules/home/landing';
 
 export interface ProfileBranch extends AssignedBranch {
   code: string;
@@ -69,8 +70,9 @@ export function canViewActivity(
   return moduleId !== 'platform-administration' && can(user, 'audit.view');
 }
 
-export function workspaceHome(
-  moduleId: ApplicationContextModule['id'],
-): '/admin' | '/platform-admin' {
-  return moduleId === 'platform-administration' ? '/platform-admin' : '/admin';
+/** Where the profile leads back to: Home inside a society, else the platform's own workspace. */
+export function profileBack(module: ApplicationContextModule): { href: string; label: string } {
+  return module.id === 'platform-administration'
+    ? { href: '/platform-admin', label: `Back to ${module.name}` }
+    : { href: HOME_PATH, label: 'Back to Home' };
 }

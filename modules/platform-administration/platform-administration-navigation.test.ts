@@ -3,7 +3,7 @@ import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import {
   isNavigationItemActive,
   visibleNavigationItems,
-} from '@/components/shell/workspace-navigation';
+} from '@/components/shell/navigation-items';
 import { platformAdministrationNavigationItems } from './platform-administration-navigation';
 
 describe('platformAdministrationNavigationItems', () => {

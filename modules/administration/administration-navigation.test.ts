@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { visibleNavigationItems } from '@/components/shell/workspace-navigation';
+import { visibleNavigationItems } from '@/components/shell/navigation-items';
 import { administrationNavigationItems } from './administration-navigation';
 
 // Every code tenant-wide unless a case says otherwise.

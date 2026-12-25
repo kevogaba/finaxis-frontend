@@ -4,12 +4,15 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import Box from '@mui/material/Box';
+import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import type { FinaxisUser } from '@/auth/auth.types';
 import { canTenantWide } from '@/auth/permissions';
 import type { ApplicationContext } from '@/config/application-context';
 import { accountingNavigationItems } from '@/modules/accounting/accounting-navigation';
 import { administrationNavigationItems } from '@/modules/administration/administration-navigation';
+import { HOME_PATH } from '@/modules/home/landing';
+import type { TenantModuleId } from '@/modules/home/tenant-modules';
 import { membersNavigationItems } from '@/modules/members/members-navigation';
 import { platformAdministrationNavigationItems } from '@/modules/platform-administration/platform-administration-navigation';
 import { UnsavedChangesProvider } from '@/components/navigation/unsaved-changes';
@@ -20,14 +23,18 @@ import { writeNavCollapsed } from './navigation-preferences';
 import { ApplicationContextProvider } from './organization-context';
 import { resolveWorkspace, type WorkspaceId } from './workspace';
 import { WorkspaceDrawer } from './workspace-drawer';
-import { visibleNavigationItems, type WorkspaceNavigationItem } from './workspace-navigation';
+import { visibleNavigationItems, type WorkspaceNavigationItem } from './navigation-items';
 
 const NAVIGATION: Record<WorkspaceId, readonly WorkspaceNavigationItem[]> = {
   administration: administrationNavigationItems,
   'platform-administration': platformAdministrationNavigationItems,
   accounting: accountingNavigationItems,
   members: membersNavigationItems,
+  home: [],
 };
+
+/** First in every module's menu. The platform workspace has none: Home belongs to a society. */
+const HOME_ITEM: WorkspaceNavigationItem = { href: HOME_PATH, label: 'Home', icon: HomeOutlined };
 
 interface AppShellProps {
   user: FinaxisUser;
@@ -45,11 +52,8 @@ interface AppShellProps {
    * held anywhere, a BRANCH grant at any branch included, worked out on the server: `user` leaves
    * out where branch grants are held. An item with `anyBranch` shows when one of its codes is here. */
   heldAtAnyBranch?: readonly string[];
-  /** The user reads some accounting page (the switcher's Accounting tile), worked out on the server
-   * in a tenant context only. */
-  viewsAccounting?: boolean;
-  /** The same for the switcher's Members tile. */
-  viewsMembers?: boolean;
+  /** The modules the user can open a page of (the switcher's tiles), worked out on the server. */
+  openModules: readonly TenantModuleId[];
 }
 
 /**
@@ -66,8 +70,7 @@ export function AppShell({
   notifications,
   search,
   heldAtAnyBranch = [],
-  viewsAccounting = false,
-  viewsMembers = false,
+  openModules,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(initialNavCollapsed);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -83,42 +86,50 @@ export function AppShell({
     setMobileOpen(false);
   }
   const workspace = resolveWorkspace(usePathname(), context.module);
-  const items = visibleNavigationItems(NAVIGATION[workspace.id], user, heldAtAnyBranch);
+  const isHome = workspace.id === 'home';
+  const isPlatform = workspace.id === 'platform-administration';
+  const items = [
+    ...(isPlatform ? [] : [HOME_ITEM]),
+    ...visibleNavigationItems(NAVIGATION[workspace.id], user, heldAtAnyBranch),
+  ];
 
   return (
     <ApplicationContextProvider value={context}>
       <UnsavedChangesProvider>
         <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
-          <WorkspaceDrawer
-            items={items}
-            navigationAriaLabel={workspace.name}
-            collapsed={collapsed}
-            onToggleCollapsed={() => {
-              const next = !collapsed;
-              setCollapsed(next);
-              writeNavCollapsed(next);
-            }}
-            mobileOpen={mobileOpen && !isDesktop}
-            onMobileClose={() => {
-              setMobileOpen(false);
-            }}
-            footerTitle={context.organization.name}
-            footerSubtitle={context.branch?.name ?? 'All branches'}
-          />
+          {!isHome && (
+            <WorkspaceDrawer
+              items={items}
+              homeHref={isPlatform ? '/platform-admin' : HOME_PATH}
+              navigationAriaLabel={workspace.name}
+              collapsed={collapsed}
+              onToggleCollapsed={() => {
+                const next = !collapsed;
+                setCollapsed(next);
+                writeNavCollapsed(next);
+              }}
+              mobileOpen={mobileOpen && !isDesktop}
+              onMobileClose={() => {
+                setMobileOpen(false);
+              }}
+              footerTitle={context.organization.name}
+              footerSubtitle={context.branch?.name ?? 'All branches'}
+            />
+          )}
           <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
             <GlobalHeader
               user={user}
               platformOrganisationId={platformOrganisationId}
               workspace={workspace}
-              viewsAccounting={viewsAccounting}
-              viewsMembers={viewsMembers}
+              openModules={openModules}
               onOpenNavigation={() => {
                 setMobileOpen(true);
               }}
               onOpenContextSwitcher={() => {
                 setContextOpen(true);
               }}
-              businessDate={businessDate}
+              // Home's greeting already says the business day.
+              businessDate={isHome ? undefined : businessDate}
               notifications={notifications?.[workspace.id]}
               search={search?.[workspace.id]}
             />

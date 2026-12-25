@@ -57,6 +57,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -82,6 +83,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -100,6 +102,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -131,6 +134,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -171,6 +175,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -211,6 +216,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -247,6 +253,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -262,6 +269,32 @@ describe('AppSwitcher', () => {
     expect(screen.queryByText(/Switched to/)).not.toBeInTheDocument();
   });
 
+  it('sends the user to login when the session has expired before the organisation POST (401)', async () => {
+    const user = userEvent.setup();
+    const onOpenContextSwitcher = vi.fn();
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(organisations(['umoja', 'platform']))
+      .mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    renderWithProviders(
+      <AppSwitcher
+        currentModuleId="administration"
+        platformOrganisationId="platform"
+        onOpenContextSwitcher={onOpenContextSwitcher}
+        trigger="icon"
+        openModules={['administration']}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    await user.click(await screen.findByRole('button', { name: /Platform administration/ }));
+
+    await vi.waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith('/login?reason=session_expired');
+    });
+    expect(router.push).not.toHaveBeenCalled();
+    expect(onOpenContextSwitcher).not.toHaveBeenCalled();
+  });
+
   it('opens the context switcher with no toast, push or refresh when the organisation POST fails', async () => {
     const user = userEvent.setup();
     const onOpenContextSwitcher = vi.fn();
@@ -274,6 +307,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -310,6 +344,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -342,6 +377,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -380,6 +416,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -405,6 +442,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -423,6 +461,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 
@@ -438,7 +477,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
-        viewsAccounting
+        openModules={['administration', 'accounting']}
       />,
     );
 
@@ -456,7 +495,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
-        viewsAccounting
+        openModules={['administration', 'accounting']}
       />,
     );
 
@@ -476,7 +515,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
-        viewsAccounting
+        openModules={['administration', 'accounting']}
       />,
     );
 
@@ -498,7 +537,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
         trigger="icon"
-        viewsAccounting
+        openModules={['administration', 'accounting']}
       />,
     );
 
@@ -514,6 +553,7 @@ describe('AppSwitcher', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(organisations(['umoja']));
     renderWithProviders(
       <AppSwitcher
+        openModules={['administration']}
         currentModuleId="administration"
         platformOrganisationId="platform"
         onOpenContextSwitcher={onOpenContextSwitcher}
@@ -524,9 +564,24 @@ describe('AppSwitcher', () => {
     return onOpenContextSwitcher;
   }
 
+  it('offers no Administration tile to a user who can open none of its pages', async () => {
+    const user = userEvent.setup();
+    showTiles({ currentModuleId: 'home', openModules: ['members'] });
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    expect(await screen.findByRole('button', { name: /^Members/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Administration/ })).not.toBeInTheDocument();
+  });
+
+  it('says so when there is nothing to switch to', async () => {
+    const user = userEvent.setup();
+    showTiles({ currentModuleId: 'home', openModules: [] });
+    await user.click(screen.getByRole('button', { name: 'Switch application' }));
+    expect(await screen.findByText('You have no permissions here yet.')).toBeVisible();
+  });
+
   it('offers no Members tile to a user who can view no member', async () => {
     const user = userEvent.setup();
-    showTiles({ viewsAccounting: true });
+    showTiles({ openModules: ['accounting', 'administration'] });
     await user.click(screen.getByRole('button', { name: 'Switch application' }));
     await screen.findByRole('button', { name: /Administration/ });
     expect(screen.queryByRole('button', { name: /^Members/ })).not.toBeInTheDocument();
@@ -543,8 +598,7 @@ describe('AppSwitcher', () => {
       const user = userEvent.setup();
       const onOpenContextSwitcher = showTiles({
         currentModuleId,
-        viewsAccounting: true,
-        viewsMembers: true,
+        openModules: ['members', 'accounting', 'administration'],
       });
       await user.click(screen.getByRole('button', { name: 'Switch application' }));
       await user.click(await screen.findByRole('button', { name: tile }));
@@ -573,6 +627,7 @@ describe('AppSwitcher', () => {
         platformOrganisationId="platform"
         onOpenContextSwitcher={vi.fn()}
         trigger="icon"
+        openModules={['administration']}
       />,
     );
 

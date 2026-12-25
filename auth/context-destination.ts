@@ -5,6 +5,8 @@
 export const DEFAULT_CONTEXT_DESTINATION = '/profile';
 
 const ALLOWED_PREFIXES = [
+  '/home',
+  '/start',
   '/admin',
   '/accounting',
   '/members',

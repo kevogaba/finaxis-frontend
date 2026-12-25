@@ -45,6 +45,7 @@ function renderHeader(onOpenNavigation = vi.fn(), onOpenContextSwitcher = vi.fn(
         workspace={ADMINISTRATION_WORKSPACE}
         onOpenNavigation={onOpenNavigation}
         onOpenContextSwitcher={onOpenContextSwitcher}
+        openModules={['administration']}
       />
     </ApplicationContextProvider>
   );
@@ -113,6 +114,7 @@ describe('GlobalHeader', () => {
           workspace={ADMINISTRATION_WORKSPACE}
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
+          openModules={['administration']}
         />
       </ApplicationContextProvider>,
     );
@@ -133,6 +135,7 @@ describe('GlobalHeader', () => {
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
           businessDate={<span>Business date slot</span>}
+          openModules={['administration']}
         />
       </ApplicationContextProvider>,
     );
@@ -149,6 +152,7 @@ describe('GlobalHeader', () => {
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
           notifications={<span>Notifications slot</span>}
+          openModules={['administration']}
         />
       </ApplicationContextProvider>,
     );
@@ -164,6 +168,7 @@ describe('GlobalHeader', () => {
           workspace={ACCOUNTING_WORKSPACE}
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
+          openModules={['administration']}
         />
       </ApplicationContextProvider>,
     );
@@ -200,7 +205,7 @@ describe('GlobalHeader', () => {
           workspace={ADMINISTRATION_WORKSPACE}
           onOpenNavigation={vi.fn()}
           onOpenContextSwitcher={vi.fn()}
-          viewsAccounting
+          openModules={['administration', 'accounting']}
         />
       </ApplicationContextProvider>,
     );

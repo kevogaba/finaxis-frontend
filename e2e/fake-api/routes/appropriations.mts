@@ -128,7 +128,8 @@ function seedItems(state: RunState): FakeAppropriation[] {
   }
 }
 
-function itemsOf(state: RunState): FakeAppropriation[] {
+/** The run's surplus appropriations. */
+export function itemsOf(state: RunState): FakeAppropriation[] {
   ensureManualJournalsSeeded(state);
   state.appropriations ??= seedItems(state);
   return state.appropriations;

@@ -83,7 +83,7 @@ describe('ContextSwitcherDialog', () => {
     await user.click(screen.getByRole('option', { name: /Imara SACCO/ }));
 
     await vi.waitFor(() => {
-      expect(router.push).toHaveBeenCalledWith('/admin');
+      expect(router.push).toHaveBeenCalledWith('/start');
     });
     expect(onClose).toHaveBeenCalled();
     // A push to a route the user may already be on (e.g. staying in tenant administration while
@@ -118,7 +118,7 @@ describe('ContextSwitcherDialog', () => {
 
     expect(await screen.findByText('Switched to Imara SACCO · All branches')).toBeInTheDocument();
     expect(onClose).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/admin');
+    expect(router.push).toHaveBeenCalledWith('/start');
     expect(fetchMock).toHaveBeenNthCalledWith(
       4,
       '/api/context/branch',
@@ -140,7 +140,7 @@ describe('ContextSwitcherDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(onClose).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/admin');
+    expect(router.push).toHaveBeenCalledWith('/start');
     expect(router.refresh).toHaveBeenCalled();
     // The organisation's one branch is still selected: no "All branches" in the toast.
     expect(await screen.findByText(/^Switched to Imara SACCO$/)).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe('ContextSwitcherDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(onClose).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/admin');
+    expect(router.push).toHaveBeenCalledWith('/start');
     expect(router.refresh).toHaveBeenCalled();
     expect(await screen.findByText(/Imara SACCO · All branches/)).toBeInTheDocument();
   });
@@ -201,7 +201,7 @@ describe('ContextSwitcherDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(onClose).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/admin');
+    expect(router.push).toHaveBeenCalledWith('/start');
     expect(router.refresh).toHaveBeenCalled();
     expect(await screen.findByText(/Imara SACCO · All branches/)).toBeInTheDocument();
   });
@@ -279,7 +279,7 @@ describe('ContextSwitcherDialog', () => {
     await vi.waitFor(() => {
       expect(router.refresh).toHaveBeenCalled();
     });
-    expect(router.push).toHaveBeenCalledWith('/admin');
+    expect(router.push).toHaveBeenCalledWith('/start');
     expect(await screen.findByText(/Imara SACCO · All branches/)).toBeInTheDocument();
   });
 
@@ -619,7 +619,7 @@ describe('ContextSwitcherDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     expect(onClose).toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/admin');
+    expect(router.push).toHaveBeenCalledWith('/start');
     expect(router.refresh).toHaveBeenCalled();
     expect(await screen.findByText(/Imara SACCO · All branches/)).toBeInTheDocument();
   });

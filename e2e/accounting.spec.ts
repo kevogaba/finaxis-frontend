@@ -85,7 +85,7 @@ test.describe('accounting workspace', () => {
       .first()
       .click();
     await expect(
-      page.getByRole('dialog').getByRole('button', { name: /Administration/ }),
+      page.getByRole('dialog').getByText('You have no permissions here yet.'),
     ).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('button', { name: /Accounting/ })).toHaveCount(
       0,

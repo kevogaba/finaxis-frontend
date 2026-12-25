@@ -69,7 +69,7 @@ describe('PlatformAdministrationLayout', () => {
       PlatformAdministrationLayout({ children: <div>Should not render</div> }),
     ).rejects.toThrow('NEXT_REDIRECT');
 
-    expect(redirect).toHaveBeenCalledWith('/admin');
+    expect(redirect).toHaveBeenCalledWith('/start');
     expect(screen.queryByText('Should not render')).not.toBeInTheDocument();
   });
 

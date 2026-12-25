@@ -3,7 +3,7 @@ import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs, type RecordTab } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { TabContent } from '@/components/data-display/tab-content';
-import { canViewActivity, workspaceHome } from '@/modules/profile/profile-rules';
+import { canViewActivity, profileBack } from '@/modules/profile/profile-rules';
 import { requireProfile } from '@/modules/profile/profile-service';
 
 /**
@@ -25,7 +25,7 @@ export default async function ProfileLayout({ children }: { children: ReactNode 
   return (
     <>
       <RecordHero
-        back={{ href: workspaceHome(context.module.id), label: `Back to ${context.module.name}` }}
+        back={profileBack(context.module)}
         avatar={{ kind: 'person', name: user.name }}
         eyebrow={`${context.module.name} · Account profile`}
         title="My profile"

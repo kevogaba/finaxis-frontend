@@ -4961,6 +4961,36 @@ function classifiedStatements({ classified }: { classified: boolean }): RunState
 
 // `satisfies` (not a `: Record<...>` annotation) keeps the literal key set so `ScenarioName` below
 // is the real union, not `string` — the annotation would still check each builder the same way.
+/**
+ * Someone with every module, and the platform as well: the tenant administrator of `members`, who
+ * also approves accounting and belongs to the platform organisation.
+ */
+function homeScenario(): RunState {
+  const tenant = membersScenario();
+  const platform = platformOperator();
+  const approver = accountingUuid('d9500000', 1);
+  return {
+    ...tenant,
+    organisations: [...tenant.organisations, ...platform.organisations],
+    memberships: [...tenant.memberships, ...platform.memberships],
+    branches: [...tenant.branches, ...platform.branches],
+    branchAssignments: [...tenant.branchAssignments, ...platform.branchAssignments],
+    roles: [
+      ...tenant.roles,
+      role(approver, IDS.greenfield, 'ACCOUNTING_APPROVER', 'Accounting approver', [
+        ...ACCOUNTING_SETS.approver,
+        ...ACCOUNTING_SETS.controller,
+      ]),
+      ...platform.roles,
+    ],
+    roleAssignments: [
+      ...tenant.roleAssignments,
+      tenantRoleAssignment(accountingUuid('d9500000', 2), IDS.greenfield, IDS.jane, approver),
+      ...platform.roleAssignments,
+    ],
+  };
+}
+
 const BUILDERS = {
   default: greenfieldTenant,
   'empty-organisations': () => ({ ...greenfieldTenant(), memberships: [] }),
@@ -5584,6 +5614,7 @@ const BUILDERS = {
   // Accounting slice 1. The default actor (Jane) holds no accounting code; the `accounting-as-*`
   // scenarios act as each member, so their `/auth/me` shows that member's own set.
   accounting: accountingTenant,
+  home: homeScenario,
   'accounting-as-accountant': accountingActingAs('accountant'),
   'accounting-as-approver': accountingActingAs('approver'),
   'accounting-as-controller': accountingActingAs('controller'),

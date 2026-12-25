@@ -54,6 +54,6 @@ test.describe('Platform administration workspace', () => {
     await selectMuiOption(page, 'Branch', /Head Office/);
     expect((await branchResponse).status()).toBe(200);
 
-    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page).toHaveURL(/\/home$/);
   });
 });

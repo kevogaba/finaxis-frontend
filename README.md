@@ -174,8 +174,10 @@ palette paths, e.g. `sx={{ color: 'brand.onNavy' }}`. `theme/tokens.test.ts` (wi
 app/
 ├── (public)/login/page.tsx  # Split-screen login page (Better Auth Keycloak sign-in)
 ├── (authenticated)/          # Server-guarded routes: layout.tsx validates session + context
-│   ├── layout.tsx             # Authoritative auth guard for /admin, /accounting, /members, /profile,
-│   │                            # /platform-admin
+│   ├── layout.tsx             # Authoritative auth guard for /home, /start, /admin, /accounting,
+│   │                            # /members, /profile, /platform-admin
+│   ├── home/page.tsx          # Home: the greeting and the modules the person can open
+│   ├── start/page.tsx         # Where sign-in and an organisation switch land: it only redirects
 │   ├── admin/                 # Overview, Approval queue, Users & access, Branches, Roles &
 │   │                            # permissions, Settings, Business date, and Audit trail pages
 │   │   ├── layout.tsx           # Redirects a platform context to /platform-admin
@@ -449,11 +451,22 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
 - The app bar's context button (`components/shell/context-switcher-dialog.tsx`) re-runs the same
   organisation/branch selection in a dialog, so a signed-in user can switch organisation or branch,
   or drop to All branches, at any time. A same-organisation branch switch refreshes in place; an
-  organisation change also navigates to that organisation's workspace (`/admin` or
-  `/platform-admin`). Picking an organisation, the current one included, always re-POSTs
+  organisation change also navigates to `/start` or, for the platform, `/platform-admin`. Picking an organisation, the current one included, always re-POSTs
   select-organisation, because the context cookie is shared across tabs and may no longer match
   what this tab shows; that POST resets the branch, so closing the dialog at the branch step lands
   at All branches, or at the one branch it pinned. Choosing All branches always clears the branch.
+- Home (`/home`, `modules/home/`) greets the person, says which branch and institution they work in,
+  and shows a card for each module they can open, with the work waiting for them. It never names
+  their roles. A card opens its module, and its arrow shows quick links. Modules they can't open are
+  left out. Someone in the platform organisation also gets a Platform administration card, and
+  someone with no permissions is told what to ask for.
+  - `modules/home/tenant-modules.ts` is the one list of modules, for Home and the app switcher. A new
+    module is added there, in the shell's `NAVIGATION` (`components/shell/app-shell.tsx`) and in
+    `resolveWorkspace` (`components/shell/workspace.ts`).
+  - The switcher offers a module when any page of it opens. Home gives Administration a card only for
+    a page beyond Branches, Business date and Business calendar, unless it is the only module.
+  - `/start` decides where sign-in lands: the platform workspace in a platform context, the module
+    itself for someone with one module and no platform access, and Home for everyone else.
 - Accounting is a route-level workspace inside the tenant context, not a third context module: the
   shell picks its navigation from the pathname (`components/shell/workspace.ts`), and the switcher's
   Accounting tile (shown with any accounting view permission) just navigates to `/accounting`. Members

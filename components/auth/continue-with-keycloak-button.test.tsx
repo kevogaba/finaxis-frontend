@@ -33,7 +33,7 @@ describe('ContinueWithKeycloakButton', () => {
 
     expect(signInSocial).toHaveBeenCalledWith({
       provider: 'keycloak',
-      callbackURL: '/admin',
+      callbackURL: '/start',
       errorCallbackURL: '/login?error=authentication_failed',
     });
   });

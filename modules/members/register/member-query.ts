@@ -14,7 +14,11 @@ export interface RegisterQuery {
 }
 
 /** The register's query, or the same for the applications, which are the drafts. */
-export type MemberListQuery = Omit<RegisterQuery, 'status'> & { status: RegisterStatus | 'DRAFT' };
+export type MemberListQuery = Omit<RegisterQuery, 'status'> & {
+  status: RegisterStatus | 'DRAFT';
+  /** Only the members the caller captured. */
+  capturedByMe?: boolean;
+};
 
 /** URL to validated query: a status that is not the register's reads as Active, never as drafts. */
 export function parseRegisterQuery(params: URLSearchParams): RegisterQuery {
@@ -31,6 +35,7 @@ export function registerApiPath(query: MemberListQuery): string {
   return `/api/v1/members${toQueryString({
     branch_id: query.branchId,
     status: query.status,
+    captured_by_me: query.capturedByMe ? 'true' : undefined,
     page: query.page,
     size: query.size,
   })}`;

@@ -251,7 +251,7 @@ function seed(): { rules: FakePostingRule[]; versions: FakeRuleVersion[] } {
 }
 
 /** The run's rules and versions, seeded on first use. */
-function rulesOf(state: RunState) {
+export function rulesOf(state: RunState) {
   state.postingRules ??= seed();
   return state.postingRules;
 }
