@@ -110,6 +110,8 @@ export const memberIdentifiersSchema = z
     identifiers: set.identifiers,
   }));
 
+export type MemberIdentifiers = z.output<typeof memberIdentifiersSchema>;
+
 const relatedPartySchema = z
   .object({
     id: uuidSchema,

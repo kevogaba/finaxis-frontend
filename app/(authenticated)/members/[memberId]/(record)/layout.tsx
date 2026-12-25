@@ -18,11 +18,10 @@ import { shortId } from '@/lib/format';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import {
   DRAFT_NOTE,
-  draftSections,
   nextDraftSection,
   recordBack,
 } from '@/modules/members/applications/application-rules';
-import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
+import { readDraftEditBlock, readDraftSections } from '@/modules/members/applications/draft-access';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { memberTypeLabel } from '@/modules/members/register/member-rules';
 
@@ -66,7 +65,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
     record,
     permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined),
   );
-  const next = block === null ? nextDraftSection(draftSections(record)) : null;
+  const next = block === null ? nextDraftSection(await readDraftSections(record)) : null;
   const base = `/members/${memberId}`;
   return (
     <>

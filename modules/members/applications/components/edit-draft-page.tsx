@@ -10,11 +10,14 @@ import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
-import type { MemberRecord } from '../../record/member-record-contract';
+import type { MemberIdentifiers, MemberRecord } from '../../record/member-record-contract';
 import { getMember, getMemberIdentifiers } from '../../record/member-record-service';
-import { DRAFT_NOTE, draftEditBlock, NOT_AUTHOR, type DraftEditBlock } from '../application-rules';
+import { draftEditBlock, NOT_AUTHOR, type DraftEditBlock } from '../application-rules';
 
-const BLOCKED: Record<DraftEditBlock, { title?: string; description: string }> = {
+const BLOCKED: Record<
+  Exclude<DraftEditBlock, 'unknown'>,
+  { title?: string; description: string }
+> = {
   'not-draft': {
     title: "This application can't be changed",
     description: 'Only a draft can be changed.',
@@ -25,7 +28,6 @@ const BLOCKED: Record<DraftEditBlock, { title?: string; description: string }> =
     description:
       "You change applications at your own branch. Choose it beside the institution's name at the top, then open this page again.",
   },
-  unknown: { title: "We couldn't open this application", description: DRAFT_NOTE.unknown ?? '' },
   'not-author': { title: "This application isn't yours to change", description: NOT_AUTHOR },
 };
 
@@ -38,6 +40,7 @@ interface EditDraftPageProps {
   section?: string;
   children: (draft: {
     member: MemberRecord;
+    identifiers: MemberIdentifiers;
     profile: BackendProfile;
     contextOrganisationId: string;
   }) => ReactNode | Promise<ReactNode>;
@@ -90,15 +93,15 @@ export async function EditDraftPage({
     identifiers.ok ? identifiers.value : null,
     permissionHolder(selected.profile),
   );
-  if (block !== null) {
+  if (block !== null || !identifiers.ok) {
     return (
       <>
         {header}
         <Paper>
-          {block === 'unknown' && !identifiers.ok ? (
-            <MemberReadProblem problem={identifiers.problem} />
-          ) : (
+          {block !== null && block !== 'unknown' ? (
             <ForbiddenState {...BLOCKED[block]} />
+          ) : (
+            !identifiers.ok && <MemberReadProblem problem={identifiers.problem} />
           )}
         </Paper>
       </>
@@ -107,6 +110,7 @@ export async function EditDraftPage({
 
   const form = await children({
     member: member.value,
+    identifiers: identifiers.value,
     profile: selected.profile,
     contextOrganisationId: selected.context.organization.id,
   });

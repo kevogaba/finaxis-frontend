@@ -5,6 +5,12 @@ import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
 import type { DraftSection } from '../application-rules';
 
+const STATES: Record<DraftSection['state'], string> = {
+  added: 'Added',
+  'not-started': 'Not started',
+  unknown: "Couldn't be checked",
+};
+
 /** What an application is made of and how far each part is. Its author goes into a part from here. */
 export function DraftSections({
   sections,
@@ -16,7 +22,7 @@ export function DraftSections({
   return (
     <SectionCard title="What is needed">
       <Box component="ul" role="list" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-        {sections.map(({ id, label, added, href }) => (
+        {sections.map(({ id, label, state, href }) => (
           <Box
             key={id}
             component="li"
@@ -33,8 +39,11 @@ export function DraftSections({
           >
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ fontWeight: 700 }}>{label}</Typography>
-              <Typography variant="body2" sx={{ color: added ? 'success.main' : 'text.secondary' }}>
-                {added ? 'Added' : 'Not started'}
+              <Typography
+                variant="body2"
+                sx={{ color: state === 'added' ? 'success.main' : 'text.secondary' }}
+              >
+                {STATES[state]}
               </Typography>
             </Box>
             {editable && (
@@ -42,10 +51,10 @@ export function DraftSections({
                 component={NextLink}
                 href={href}
                 variant="outlined"
-                aria-label={`${added ? 'Edit' : 'Add'} ${label.toLowerCase()}`}
+                aria-label={`${state === 'not-started' ? 'Add' : 'Edit'} ${label.toLowerCase()}`}
                 sx={{ flexShrink: 0, minHeight: 44 }}
               >
-                {added ? 'Edit' : 'Add'}
+                {state === 'not-started' ? 'Add' : 'Edit'}
               </Button>
             )}
           </Box>

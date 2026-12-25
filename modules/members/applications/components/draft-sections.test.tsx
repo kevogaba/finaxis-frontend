@@ -7,17 +7,28 @@ const sections = [
   {
     id: 'personal' as const,
     label: 'Personal details',
-    added: true,
+    state: 'added' as const,
     href: '/members/m/edit/personal',
   },
-  { id: 'addresses' as const, label: 'Addresses', added: false, href: '/members/m/edit/addresses' },
+  {
+    id: 'addresses' as const,
+    label: 'Addresses',
+    state: 'not-started' as const,
+    href: '/members/m/edit/addresses',
+  },
+  {
+    id: 'identity' as const,
+    label: 'Identity and contacts',
+    state: 'unknown' as const,
+    href: '/members/m/edit/identity',
+  },
 ];
 
 describe('DraftSections', () => {
   it('says how far each section is, and lets its author into it', () => {
     renderWithProviders(<DraftSections sections={sections} editable />);
-    const [personal, addresses] = screen.getAllByRole('listitem');
-    if (!personal || !addresses) throw new Error('Expected two sections');
+    const [personal, addresses, identity] = screen.getAllByRole('listitem');
+    if (!personal || !addresses || !identity) throw new Error('Expected three sections');
     expect(within(personal).getByText('Added')).toBeInTheDocument();
     expect(within(personal).getByRole('link', { name: 'Edit personal details' })).toHaveAttribute(
       'href',
@@ -25,6 +36,10 @@ describe('DraftSections', () => {
     );
     expect(within(addresses).getByText('Not started')).toBeInTheDocument();
     expect(within(addresses).getByRole('link', { name: 'Add addresses' })).toBeInTheDocument();
+    expect(within(identity).getByText("Couldn't be checked")).toBeInTheDocument();
+    expect(
+      within(identity).getByRole('link', { name: 'Edit identity and contacts' }),
+    ).toBeInTheDocument();
   });
 
   it('shows everyone else the progress alone', () => {

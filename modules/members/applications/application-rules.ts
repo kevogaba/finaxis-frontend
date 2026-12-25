@@ -9,7 +9,7 @@ import { withCurrent, type SelectOption } from '@/lib/countries';
 import type { BranchIndexEntry } from '@/lib/api/lookups';
 import { shortId } from '@/lib/format';
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
-import type { MemberRecord } from '../record/member-record-contract';
+import type { MemberIdentifier, MemberRecord } from '../record/member-record-contract';
 import { registerHref } from '../record/member-record-rules';
 import { REGISTER_STATUSES } from '../register/member-contract';
 import { MEMBER_CAPTURE } from '../members-permissions';
@@ -101,9 +101,10 @@ export const DRAFT_NOTE: Partial<Record<DraftEditBlock, string>> = {
 };
 
 export interface DraftSection {
-  id: 'name' | 'personal' | 'addresses';
+  id: 'name' | 'personal' | 'addresses' | 'identity';
   label: string;
-  added: boolean;
+  /** `unknown`: its read failed, so the page can't say. */
+  state: 'added' | 'not-started' | 'unknown';
   href: string;
 }
 
@@ -113,23 +114,31 @@ export interface DraftSection {
  */
 export function draftSections(
   member: Pick<MemberRecord, 'id' | 'person' | 'addresses'>,
+  identifiers: readonly MemberIdentifier[] | null,
 ): DraftSection[] {
+  const added = (is: boolean) => (is ? 'added' : 'not-started');
   const record = `/members/${member.id}`;
   const edit = (section: string) => `${record}/edit/${section}`;
   return [
-    { id: 'name', label: 'Name and membership', added: true, href: edit('name') },
+    { id: 'name', label: 'Name and membership', state: 'added', href: edit('name') },
     {
       id: 'personal',
       label: 'Personal details',
-      added: Boolean(member.person?.dateOfBirth),
+      state: added(Boolean(member.person?.dateOfBirth)),
       href: edit('personal'),
     },
     {
       id: 'addresses',
       label: 'Addresses',
-      added: member.addresses.length > 0,
+      state: added(member.addresses.length > 0),
       // Both at once the first time, then one at a time from their own tab.
       href: member.addresses.length > 0 ? `${record}/addresses` : edit('addresses'),
+    },
+    {
+      id: 'identity',
+      label: 'Identity and contacts',
+      state: identifiers === null ? 'unknown' : added(identifiers.length > 0),
+      href: edit('identity'),
     },
   ];
 }
@@ -137,7 +146,7 @@ export function draftSections(
 /** The section the author's main button opens. Addresses never hold an application up, since we
  * don't know that they are needed. */
 export function nextDraftSection(sections: readonly DraftSection[]): DraftSection | null {
-  return sections.find(({ id, added }) => !added && id !== 'addresses') ?? null;
+  return sections.find(({ id, state }) => state === 'not-started' && id !== 'addresses') ?? null;
 }
 
 /** The list a record goes back to: the register for an admitted member, else the applications. */
