@@ -3,7 +3,6 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { PageStack } from '@/components/data-display/page-stack';
@@ -11,7 +10,7 @@ import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { SignatoryActions } from '@/modules/members/applications/components/signatory-actions';
-import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
+import { editBlockFor } from '@/modules/members/applications/draft-access';
 import { noRoomForSignatory } from '@/modules/members/applications/signatories-schema';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import { SignatoriesTable } from '@/modules/members/record/components/signatories-table';
@@ -45,8 +44,7 @@ export default async function MemberSignatoriesPage({
   }
   const set = read.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
-  const editable =
-    (await readDraftEditBlock(member.value, permissionHolder(resolved?.profile))) === null;
+  const editable = editBlockFor(member.value, resolved?.profile) === null;
   const noRoom = editable ? noRoomForSignatory(set.signatories) : null;
   const shortfall = set.signatories.length > 0 ? mandateShortfall(set) : null;
   const base = `/members/${memberId}/edit/signatories`;

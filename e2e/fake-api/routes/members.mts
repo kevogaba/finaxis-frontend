@@ -51,6 +51,8 @@ const STATUSES: readonly FakeMember['status'][] = [
   'WITHDRAWN',
 ];
 
+const TYPES: readonly FakeMember['memberType'][] = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'];
+
 function requireView(access: AccessContext): BranchVisibility {
   requireTenantContext(access);
   const visibility = branchVisibility(access, VIEW);
@@ -60,15 +62,22 @@ function requireView(access: AccessContext): BranchVisibility {
   return visibility;
 }
 
+const STARTED = '2026-01-05T09:00:00Z';
+
 /** `MemberSummaryResponse`: no identifier and no date of birth, ever. */
-function wireSummary(member: FakeMember) {
+function wireSummary({ branches }: RunState, member: FakeMember) {
+  const branch = branches.find(({ id }) => id === member.homeBranchId);
   return {
     id: member.id,
     member_number: member.memberNumber,
     member_type: member.memberType,
     status: member.status,
     home_branch_id: member.homeBranchId,
+    home_branch_code: branch?.code,
+    home_branch_name: branch?.name,
     display_name: member.displayName,
+    submitted_at: member.submittedAt ?? null,
+    created_at: member.createdAt ?? STARTED,
     row_version: member.rowVersion,
   };
 }
@@ -86,10 +95,16 @@ function list(context: RouteContext): void {
   const query = context.query;
   const status = query.get('status');
   const branchId = query.get('branch_id');
+  const type = query.get('member_type');
+  const mine = query.get('captured_by_me') ?? 'false';
   if (branchId !== null && !UUID_PATTERN.test(branchId)) throw invalidParameter('branch_id');
   if (status !== null && !STATUSES.some((known) => known === status)) {
     throw invalidParameter('status');
   }
+  if (type !== null && !TYPES.some((known) => known === type)) {
+    throw invalidParameter('member_type');
+  }
+  if (mine !== 'true' && mine !== 'false') throw invalidParameter('captured_by_me');
   const visibility = requireView(access);
   // A branch the caller may not see is refused, an unknown one included, never an empty page.
   if (branchId !== null && !canSee(visibility, branchId)) {
@@ -102,11 +117,15 @@ function list(context: RouteContext): void {
         canSee(visibility, member.homeBranchId) &&
         (branchId === null || member.homeBranchId === branchId) &&
         (status === null || member.status === status) &&
-        (query.get('captured_by_me') !== 'true' || member.createdBy === access.claims.userId),
+        (type === null || member.memberType === type) &&
+        (mine === 'false' || member.createdBy === access.membership.userId),
     )
     .sort(byName);
   const page = pageOf(rows, query);
-  sendJson(context.res, 200, { ...page, items: page.items.map(wireSummary) });
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((member) => wireSummary(context.state, member)),
+  });
 }
 
 const IDENTIFIER_TYPES: readonly FakeMemberIdentifier['type'][] = [
@@ -170,6 +189,7 @@ async function search(context: RouteContext): Promise<void> {
     'member_number',
     'name',
     'identifier',
+    'member_type',
     'page',
     'size',
   ]);
@@ -184,6 +204,8 @@ async function search(context: RouteContext): Promise<void> {
   const type = IDENTIFIER_TYPES.find((known) => known === sought?.identifier_type);
   const value = boundedText(sought?.value, 254);
   if (sought && (type === undefined || value === null)) throw invalidBody();
+  // Narrows the matches; not a criterion of its own.
+  const memberType = oneOf(body.member_type, TYPES);
 
   const visibility = requireView(access);
   if ([number, name, sought].filter((criterion) => criterion !== null).length !== 1) {
@@ -204,6 +226,7 @@ async function search(context: RouteContext): Promise<void> {
       (member) =>
         member.organisationId === access.organisation.id &&
         canSee(visibility, member.homeBranchId) &&
+        (memberType === undefined || member.memberType === memberType) &&
         (number === null || member.memberNumber === number) &&
         (name === null || member.displayName.toLowerCase().includes(name)) &&
         (canonical === null ||
@@ -227,7 +250,10 @@ async function search(context: RouteContext): Promise<void> {
       metadata: { identifierType: type, hitCount: String(rows.length) },
     });
   }
-  sendJson(context.res, 200, { ...page, items: page.items.map(wireSummary) });
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((member) => wireSummary(context.state, member)),
+  });
 }
 
 /** The member a record read names, after the platform's checks (`unseenMember`): only a tenant-wide
@@ -278,14 +304,9 @@ function detail(context: RouteContext): void {
     member.memberType === 'INDIVIDUAL'
       ? (member.person ?? { firstName, lastName: rest.join(' ') })
       : null;
-  const createdAt = member.createdAt ?? '2026-01-05T09:00:00Z';
+  const summary = wireSummary(context.state, member);
   sendJson(context.res, 200, {
-    id: member.id,
-    member_number: member.memberNumber,
-    member_type: member.memberType,
-    status: member.status,
-    home_branch_id: member.homeBranchId,
-    display_name: member.displayName,
+    ...summary,
     preferred_language: member.preferredLanguage ?? 'en',
     person: person && {
       first_name: person.firstName,
@@ -307,9 +328,14 @@ function detail(context: RouteContext): void {
       postal_code: address.postalCode ?? null,
       country_code: address.countryCode,
     })),
-    created_at: createdAt,
-    updated_at: member.updatedAt ?? createdAt,
-    row_version: member.rowVersion,
+    updated_at: member.updatedAt ?? summary.created_at,
+    created_by: member.createdBy,
+    submitted_by: null,
+    decided_by: null,
+    status_reason: null,
+    pending_change_id: null,
+    // Set exactly for a member who was admitted.
+    admitted_on: member.memberNumber === null ? null : (member.admittedOn ?? '14-01-2026'),
   });
 }
 
@@ -671,9 +697,7 @@ async function capture(context: RouteContext): Promise<void> {
     'name',
     'addresses',
   ]);
-  const type = (['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'] as const).find(
-    (known) => known === body.member_type,
-  );
+  const type = TYPES.find((known) => known === body.member_type);
   if (type === undefined) throw invalidBody();
   const draft = draftBody(body);
   requireTenantContext(access);

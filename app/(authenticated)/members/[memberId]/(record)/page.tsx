@@ -1,19 +1,18 @@
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { humanizeEnum, StatusChip } from '@/components/data-display/status-chip';
 import { load } from '@/lib/api/load';
-import { getBranchIndex, getOrganisationTimeZone } from '@/lib/api/lookups';
-import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
+import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { formatBusinessDate, formatInstant } from '@/lib/format';
 import {
   languageName,
   marketName,
 } from '@/modules/administration/regulatory-profile/profile-rules';
 import { DraftSections } from '@/modules/members/applications/components/draft-sections';
-import { readDraftEditBlock, readDraftSections } from '@/modules/members/applications/draft-access';
+import { editBlockFor, readDraftSections } from '@/modules/members/applications/draft-access';
 import type { MemberPerson } from '@/modules/members/record/member-record-contract';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { memberTypeLabel } from '@/modules/members/register/member-rules';
@@ -43,16 +42,15 @@ function personItems(person: MemberPerson): DescriptionItem[] {
 
 export default async function MemberOverviewPage({ params }: MemberOverviewPageProps) {
   const { memberId } = await params;
-  const [member, branches, timeZone, selected] = await Promise.all([
+  const [member, timeZone, selected] = await Promise.all([
     load(getMember(memberId)), // cached: the layout's read
-    getBranchIndex(),
     getOrganisationTimeZone(),
     getCurrentContextProfile(),
   ]);
   if (!member.ok) return null; // the layout renders the failure
 
   const record = member.value;
-  const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
+  const profile = selected.kind === 'resolved' ? selected.profile : undefined;
   const at = (iso: string) => {
     const when = formatInstant(iso, timeZone);
     return `${when.date} · ${when.time}`;
@@ -62,7 +60,7 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
       {record.status === 'DRAFT' && (
         <DraftSections
           sections={await readDraftSections(record)}
-          editable={(await readDraftEditBlock(record, holder)) === null}
+          editable={editBlockFor(record, profile) === null}
         />
       )}
       <SectionCard title="Membership">
@@ -71,11 +69,11 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
             { label: 'Member number', value: record.memberNumber ?? 'Not issued' },
             { label: 'Status', value: <StatusChip value={record.status} /> },
             { label: 'Type', value: memberTypeLabel(record.memberType) },
-            {
-              label: 'Home branch',
-              value: branches.get(record.homeBranchId)?.name ?? shortId(record.homeBranchId),
-            },
+            { label: 'Home branch', value: record.homeBranchName },
             { label: 'Preferred language', value: languageName(record.preferredLanguage) },
+            ...(record.admittedOn
+              ? [{ label: 'Admitted', value: formatBusinessDate(record.admittedOn, 'short') }]
+              : []),
             { label: `Created (${timeZone})`, value: at(record.createdAt) },
             { label: `Updated (${timeZone})`, value: at(record.updatedAt) },
             { label: 'Member ID', value: <CopyIdButton value={record.id} label="Member ID" /> },

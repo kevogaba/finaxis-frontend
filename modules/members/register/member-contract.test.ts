@@ -7,6 +7,10 @@ const WIRE = {
   member_type: 'INDIVIDUAL',
   status: 'ACTIVE',
   home_branch_id: '20000000-0000-4000-8000-000000000001',
+  home_branch_code: 'HO',
+  home_branch_name: 'Head Office',
+  submitted_at: null,
+  created_at: '2026-01-12T08:30:00Z',
   display_name: 'Achieng Sample',
   row_version: 3,
 };
@@ -19,6 +23,8 @@ describe('memberSummarySchema', () => {
       memberType: 'INDIVIDUAL',
       status: 'ACTIVE',
       homeBranchId: WIRE.home_branch_id,
+      homeBranchName: 'Head Office',
+      createdAt: '2026-01-12T08:30:00Z',
       displayName: 'Achieng Sample',
       rowVersion: 3,
     });

@@ -9,18 +9,21 @@ A member is a member of the society. A staff user's access to a tenant is a **me
 
 ## `GET /api/v1/members`
 
-One page of members, by name (case ignored) and then id. Needs `member.view`, **target-aware**: a tenant-wide
+One page of members, by name (case ignored) and then id; a list of `SUBMITTED`, `UNDER_REVIEW` or `APPROVED` is oldest
+submission first. Needs `member.view`, **target-aware**: a tenant-wide
 grant reads every branch, and a branch grant reads its own ACTIVE branches, whichever branch is selected.
 
-| Query       | Meaning                                                                       |
-| ----------- | ----------------------------------------------------------------------------- |
-| `branch_id` | One home branch. A UUID.                                                      |
-| `status`    | One status. **Left out, drafts and refused applications are listed as well.** |
-| `page`      | From 0.                                                                       |
-| `size`      | 1 to 100, 25 by default.                                                      |
+| Query            | Meaning                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| `branch_id`      | One home branch. A UUID.                                                            |
+| `status`         | One status. **Left out, drafts and refused applications are listed as well.**       |
+| `member_type`    | One type, as below.                                                                 |
+| `captured_by_me` | `true` keeps the members the caller started; `false`, the default, filters nothing. |
+| `page`           | From 0.                                                                             |
+| `size`           | 1 to 100, 25 by default.                                                            |
 
 There is no name filter: a name is personal data, so it travels in the body of `POST /members/search`. There
-is no type filter and no sorting (MG-5).
+is no sorting.
 
 Statuses: `DRAFT`, `SUBMITTED`, `UNDER_REVIEW`, `APPROVED`, `ACTIVE`, `DORMANT`, `SUSPENDED`, `EXITING`,
 `EXITED`, `REJECTED`, `WITHDRAWN`. The Register offers `ACTIVE`, `DORMANT`, `SUSPENDED`, `EXITING` and `EXITED`,
@@ -28,21 +31,24 @@ always one at a time.
 
 An item:
 
-| Field            | Type           | Note                                              |
-| ---------------- | -------------- | ------------------------------------------------- |
-| `id`             | UUID           |                                                   |
-| `member_number`  | string or null | Issued at admission                               |
-| `member_type`    | string         | `INDIVIDUAL`, `JOINT`, `GROUP`, `CORPORATE`       |
-| `status`         | string         |                                                   |
-| `home_branch_id` | UUID           | The name is looked up in the branch index (MG-10) |
-| `display_name`   | string         |                                                   |
-| `row_version`    | integer        |                                                   |
+| Field                                  | Type            | Note                                            |
+| -------------------------------------- | --------------- | ----------------------------------------------- |
+| `id`                                   | UUID            |                                                 |
+| `member_number`                        | string or null  | Issued at admission                             |
+| `member_type`                          | string          | `INDIVIDUAL`, `JOINT`, `GROUP`, `CORPORATE`     |
+| `status`                               | string          |                                                 |
+| `home_branch_id`                       | UUID            |                                                 |
+| `home_branch_code`, `home_branch_name` | string          | Today's, for a reader without `branch.view` too |
+| `submitted_at`                         | instant or null | The latest submission                           |
+| `created_at`                           | instant         | When the application was started                |
+| `display_name`                         | string          |                                                 |
+| `row_version`                          | integer         |                                                 |
 
-| Refusal                 | When                                                                         |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| 400 `invalid_parameter` | A `branch_id` that is not a UUID, an unknown `status`, a bad page or size    |
-| 403 `forbidden`         | `member.view` is held nowhere                                                |
-| 403 `forbidden`         | A branch-scoped reader names a branch it may not view, unknown ones included |
+| Refusal                 | When                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| 400 `invalid_parameter` | A `branch_id` that is not a UUID, an unknown `status` or `member_type`, a bad page or size |
+| 403 `forbidden`         | `member.view` is held nowhere                                                              |
+| 403 `forbidden`         | A branch-scoped reader names a branch it may not view, unknown ones included               |
 
 A tenant-wide reader who names an unknown branch gets an empty page.
 
@@ -56,6 +62,7 @@ keeps no record of it. Needs `member.view`, target-aware as the list is. The bod
 | `member_number` | The whole number, at most 100 characters                                              |
 | `name`          | Any part of a name, case ignored: 3 to 200 characters after trimming                  |
 | `identifier`    | `identifier_type` and the whole `value` (at most 254), written in any form it accepts |
+| `member_type`   | Optional. Narrows the matches; not a criterion of its own                             |
 | `page`, `size`  | 0 and 25 when left out; `size` at most 100                                            |
 
 It answers a page of the list's items, in the list's order, of **every** status, drafts included. An identity number
@@ -84,6 +91,10 @@ person), `addresses` (by type, at most one of each), `created_at` and `updated_a
   `SEPARATED`, `UNDISCLOSED`), `nationality` (a country code). Only the first and last names are always there.
 - An address: `address_type` (`PHYSICAL`, `POSTAL`), `line1`, `line2`, `locality`, `region`, `postal_code`,
   `country_code`.
+
+Since `a3dd670` it also answers, each `null` until it applies: `created_by` (the author, who alone may change a draft), `submitted_by`,
+`submitted_at`, `decided_by` (who last returned, rejected or approved it since the submission), `status_reason` (of a returned draft, a
+rejected or a withdrawn application), `pending_change_id` and `admitted_on` (`dd-MM-yyyy`). People are ids alone (MG-22).
 
 ## `POST /api/v1/members`
 
@@ -139,7 +150,7 @@ Checked first, before the refusals above:
 | 409 `member.not_draft`   | It is no longer a draft                                                        |
 | 409 `member.stale`       | It changed since it was read                                                   |
 
-The read does not say who the author is (MG-2). `masked: false` on the draft's identifiers does.
+The read names the author in `created_by`.
 
 ## `GET /api/v1/members/{member_id}/identifiers`
 

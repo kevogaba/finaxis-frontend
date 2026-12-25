@@ -1,10 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApiError } from '@/auth/backend-api';
 
-const { apiSearch, getCurrentContextProfile, getBranchIndex, redirect } = vi.hoisted(() => ({
+const { apiSearch, getCurrentContextProfile, redirect } = vi.hoisted(() => ({
   apiSearch: vi.fn(),
   getCurrentContextProfile: vi.fn(),
-  getBranchIndex: vi.fn(),
   redirect: vi.fn((path: string): never => {
     throw Object.assign(new Error('NEXT_REDIRECT'), {
       digest: `NEXT_REDIRECT;replace;${path};307;`,
@@ -13,7 +12,6 @@ const { apiSearch, getCurrentContextProfile, getBranchIndex, redirect } = vi.hoi
 }));
 vi.mock('@/lib/api/tenant-api', () => ({ apiSearch }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile }));
-vi.mock('@/lib/api/lookups', () => ({ getBranchIndex }));
 vi.mock('next/headers', () => ({ headers: vi.fn(() => Promise.resolve(new Headers())) }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -31,6 +29,7 @@ const MEMBER = {
   memberType: 'INDIVIDUAL',
   status: 'ACTIVE',
   homeBranchId: BRANCH,
+  homeBranchName: 'Westlands',
   displayName: 'Achieng Sample',
   rowVersion: 3,
 };
@@ -47,16 +46,15 @@ beforeEach(() => {
     kind: 'resolved',
     context: { organization: { id: ORG } },
   });
-  getBranchIndex.mockResolvedValue(new Map([[BRANCH, { name: 'Westlands' }]]));
 });
 
 describe('searchMembers', () => {
-  it('sends one criterion and names each member’s branch', async () => {
+  it('sends one criterion, and answers the members as the platform names them', async () => {
     apiSearch.mockResolvedValueOnce(answer([MEMBER]));
 
     await expect(searchMembers(ORG, VALUES, 0)).resolves.toMatchObject({
       kind: 'found',
-      rows: [{ member: { displayName: 'Achieng Sample' }, branch: 'Westlands' }],
+      members: [{ displayName: 'Achieng Sample', homeBranchName: 'Westlands' }],
       page: { totalItems: 1 },
     });
     expect(apiSearch).toHaveBeenCalledWith(
@@ -66,12 +64,14 @@ describe('searchMembers', () => {
     );
   });
 
-  it('falls back to a short id for a branch it cannot name', async () => {
-    getBranchIndex.mockResolvedValue(new Map());
+  it('asks for people alone where only a person will do', async () => {
     apiSearch.mockResolvedValueOnce(answer([MEMBER]));
-    await expect(searchMembers(ORG, VALUES, 0)).resolves.toMatchObject({
-      rows: [{ branch: expect.stringMatching(/^Branch /) as string }],
-    });
+    await searchMembers(ORG, VALUES, 0, 'people');
+    expect(apiSearch).toHaveBeenCalledWith(
+      '/api/v1/members/search',
+      { name: 'sample', member_type: 'INDIVIDUAL', page: 0, size: 20 },
+      expect.anything(),
+    );
   });
 
   it('reads the last page when the asked one has emptied', async () => {

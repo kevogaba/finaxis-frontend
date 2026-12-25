@@ -86,7 +86,7 @@ describe('settings rules', () => {
     ]);
   });
 
-  it('changes the time zone, the five switches, the member-number format and the retention, and nothing else', () => {
+  it('changes the time zone, the six switches, the member-number format and the retention, and nothing else', () => {
     expect(EDITABLE_KEYS).toEqual([
       'default_timezone',
       'require_maker_checker_for_user_invites',
@@ -97,6 +97,7 @@ describe('settings rules', () => {
       'member_number_padding',
       'member_number_includes_branch_code',
       'member_exited_retention_years',
+      'member_contact_change_notice_enabled',
     ]);
   });
 
@@ -322,6 +323,18 @@ describe('settings rules', () => {
     });
     expect(switchChecked({ key: 'member_number_includes_branch_code', value: null })).toBe(false);
     expect(resetTurnsOff('member_number_includes_branch_code')).toBe(false);
+  });
+
+  it('has the notice of a changed phone number on unless it was stored off', () => {
+    expect(switchChecked({ key: 'member_contact_change_notice_enabled', value: null })).toBe(true);
+    expect(switchChecked({ key: 'member_contact_change_notice_enabled', value: 'false' })).toBe(
+      false,
+    );
+    expect(switchChange('member_contact_change_notice_enabled', false)).toMatchObject({
+      title: 'Turn off the notice of a changed phone number?',
+      reason: 'optional',
+      done: 'The notice of a changed phone number turned off',
+    });
   });
 
   // Reset restores the catalogue default, so a default-off maker-checker switch ends off.

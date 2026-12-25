@@ -27,6 +27,7 @@ export const EDITABLE_KEYS = [
   'member_number_padding',
   'member_number_includes_branch_code',
   'member_exited_retention_years',
+  'member_contact_change_notice_enabled',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
 
@@ -65,11 +66,12 @@ export const MAKER_CHECKER_KEYS: readonly string[] = [
   PERIOD_CLOSE_KEY,
 ];
 
-/** The two switches that are on unless the stored value is the literal `false` (MakerCheckerPolicy);
- * every other switch is on only for a stored `true`. */
+/** The switches that are on unless the stored value is the literal `false` (MakerCheckerPolicy, and
+ * the notice of a changed phone number); every other switch is on only for a stored `true`. */
 const ON_UNLESS_FALSE: readonly string[] = [
   'require_maker_checker_for_user_invites',
   'require_maker_checker_for_branch_creation',
+  'member_contact_change_notice_enabled',
 ];
 
 /** Each switch's catalogue default (TenantSettingCatalog): what Reset to default restores. */
@@ -79,6 +81,7 @@ const SWITCH_DEFAULTS: Record<string, boolean> = {
   [PERIOD_CLOSE_KEY]: false,
   business_date_auto_advance_enabled: false,
   member_number_includes_branch_code: false,
+  member_contact_change_notice_enabled: true,
 };
 
 /** Whether Reset to default leaves a maker-checker control off, which is turning it off: the same
@@ -240,6 +243,11 @@ const SWITCHES: Record<string, { name: string; on: string; off: string }> = {
     name: 'the branch code in member numbers',
     on: "Each new member number will carry the code of the member's home branch. Existing numbers don't change.",
     off: "New member numbers won't carry the branch code. Existing numbers don't change.",
+  },
+  member_contact_change_notice_enabled: {
+    name: 'the notice of a changed phone number',
+    on: 'A member whose phone number is changed will be told by SMS at the number they held before.',
+    off: "A member won't be told when their phone number is changed, so a change they didn't ask for can go unnoticed.",
   },
 };
 

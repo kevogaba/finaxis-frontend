@@ -1,8 +1,7 @@
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
 import { PageStack } from '@/components/data-display/page-stack';
 import { load } from '@/lib/api/load';
-import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
+import { editBlockFor } from '@/modules/members/applications/draft-access';
 import { AddressCards } from '@/modules/members/record/components/address-cards';
 import { getMember } from '@/modules/members/record/member-record-service';
 
@@ -17,9 +16,9 @@ export default async function MemberAddressesPage({
     getCurrentContextProfile(),
   ]);
   if (!member.ok) return null; // the layout renders the failure
-  const block = await readDraftEditBlock(
+  const block = editBlockFor(
     member.value,
-    permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined),
+    selected.kind === 'resolved' ? selected.profile : undefined,
   );
   return (
     <PageStack>

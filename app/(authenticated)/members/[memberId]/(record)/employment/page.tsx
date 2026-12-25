@@ -11,7 +11,7 @@ import { load } from '@/lib/api/load';
 import { formatBusinessDate } from '@/lib/format';
 import { NEEDS_EMPLOYERS } from '@/modules/members/applications/components/edit-employment-page';
 import { EmploymentActions } from '@/modules/members/applications/components/employment-actions';
-import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
+import { editBlockFor } from '@/modules/members/applications/draft-access';
 import { noRoomForEmployment } from '@/modules/members/applications/employment-schema';
 import { EMPLOYER_VIEW } from '@/modules/members/members-permissions';
 import { EmploymentsTable } from '@/modules/members/record/components/employments-table';
@@ -43,7 +43,7 @@ export default async function MemberEmploymentPage({ params }: MemberEmploymentP
   const seesEmployers = canAnywhere(holder, EMPLOYER_VIEW);
   const editable =
     member.value.memberType === 'INDIVIDUAL' &&
-    (await readDraftEditBlock(member.value, holder)) === null;
+    editBlockFor(member.value, resolved?.profile) === null;
   const blocked = editable
     ? (noRoomForEmployment(employments) ?? (seesEmployers ? null : NEEDS_EMPLOYERS))
     : null;

@@ -159,6 +159,8 @@ data_subject_request.view VIEW TENANT LOW member    -                         Vi
 data_subject_request.manage MUTATION TENANT HIGH member data_subject_request.view Manage data-subject requests
 data_subject_request.approve MUTATION TENANT HIGH member data_subject_request.view Approve an erasure
 member_document.view VIEW TENANT MEDIUM  member     -                         View member documents
+member_change.approve MUTATION TENANT HIGH member   member.view               Decide member changes
+notification_default_template.manage MUTATION PLATFORM HIGH member notification_template.view Change default message templates
 `;
 
 export interface CatalogueEntry {

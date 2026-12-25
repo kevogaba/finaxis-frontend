@@ -141,6 +141,35 @@ export const AUDIT_ACTIONS = [
   // ADR 0062: a member of the society, never a staff membership.
   { value: 'member.capture', label: 'Captured member', entityType: 'MEMBER' },
   { value: 'member.amend', label: 'Amended member', entityType: 'MEMBER' },
+  { value: 'member.submit', label: 'Submitted application', entityType: 'MEMBER' },
+  {
+    value: 'member.complete_verification',
+    label: 'Completed identity checks',
+    entityType: 'MEMBER',
+  },
+  { value: 'member.return', label: 'Returned application', entityType: 'MEMBER' },
+  { value: 'member.reject', label: 'Rejected application', entityType: 'MEMBER' },
+  { value: 'member.approve', label: 'Approved application', entityType: 'MEMBER' },
+  { value: 'member.admit', label: 'Admitted member', entityType: 'MEMBER' },
+  { value: 'member.withdraw', label: 'Withdrew application', entityType: 'MEMBER' },
+  { value: 'member.change_propose', label: 'Proposed member change', entityType: 'MEMBER' },
+  { value: 'member.change_withdraw', label: 'Withdrew member change', entityType: 'MEMBER' },
+  { value: 'member.change_reject', label: 'Rejected member change', entityType: 'MEMBER' },
+  { value: 'member.change_approve', label: 'Approved member change', entityType: 'MEMBER' },
+  {
+    value: 'member.change_document_upload',
+    label: 'Added document to member change',
+    entityType: 'MEMBER',
+  },
+  {
+    value: 'member.change_document_remove',
+    label: 'Removed document from member change',
+    entityType: 'MEMBER',
+  },
+  { value: 'member.kyc_review_submit', label: 'Submitted KYC review', entityType: 'MEMBER' },
+  { value: 'member.kyc_review_withdraw', label: 'Withdrew KYC review', entityType: 'MEMBER' },
+  { value: 'member.kyc_review_approve', label: 'Approved KYC review', entityType: 'MEMBER' },
+  { value: 'member.kyc_review_return', label: 'Returned KYC review', entityType: 'MEMBER' },
   {
     value: 'member.identifiers_replace',
     label: 'Changed identity numbers and contacts',
@@ -184,6 +213,11 @@ export const AUDIT_ACTIONS = [
   {
     value: 'notification_template.manage',
     label: 'Changed message template',
+    entityType: 'NOTIFICATION_TEMPLATE',
+  },
+  {
+    value: 'notification_default_template.manage',
+    label: 'Changed default message template',
     entityType: 'NOTIFICATION_TEMPLATE',
   },
   { value: 'api.access_denied', label: 'Access denied', entityType: 'API_ROUTE' },

@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-import { getBranchIndex } from '@/lib/api/lookups';
-import { shortId } from '@/lib/format';
 import { applicationChoices } from '@/modules/members/applications/application-choices';
 import {
   entityDefaults,
@@ -29,15 +27,11 @@ export default async function EditNameAndMembershipPage({
       section="Name and membership"
     >
       {async ({ member, profile, contextOrganisationId }) => {
-        const [{ branches, branchesNote, languages }, index] = await Promise.all([
-          applicationChoices(profile, { language: member.preferredLanguage }),
-          getBranchIndex(),
-        ]);
+        const { branches, branchesNote, languages } = await applicationChoices(profile, {
+          language: member.preferredLanguage,
+        });
         // The stored branch stays a choice even when it is closed or out of this person's list.
-        const stored = {
-          value: member.homeBranchId,
-          label: index.get(member.homeBranchId)?.name ?? `Branch ${shortId(member.homeBranchId)}`,
-        };
+        const stored = { value: member.homeBranchId, label: member.homeBranchName };
         const form = {
           draft: { memberId, rowVersion: member.rowVersion },
           branches: branches.some(({ value }) => value === stored.value)

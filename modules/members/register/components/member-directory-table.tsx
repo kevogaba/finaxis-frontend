@@ -10,24 +10,21 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { TruncatedText } from '@/components/data-display/truncated-text';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
 import NextLink from '@/components/navigation/next-link';
+import { formatInstant } from '@/lib/format';
 import type { MemberSummary } from '../member-contract';
 import { memberTypeLabel } from '../member-rules';
 
-export interface MemberRow {
-  member: MemberSummary;
-  /** The home branch's name, or its short id: the platform sends only the id (MG-10). */
-  branch: string;
-}
-
-/** The register, by name, which is the platform's one order: no column sorts (MG-5). A list of
- * applications leaves out the number and the status: none has a number, and all have one status. */
+/** One page of members. A list of applications leaves out the number and the status, since none has a
+ * number and all have one status, and says when each was started. */
 export function MemberDirectoryTable({
-  rows,
-  applications = false,
+  members,
+  startedIn,
 }: {
-  rows: readonly MemberRow[];
-  applications?: boolean;
+  members: readonly MemberSummary[];
+  /** For a list of applications: the institution's time zone, which their dates are in. */
+  startedIn?: string;
 }) {
+  const applications = startedIn !== undefined;
   return (
     // Keyboard-scrollable at 375 px, where the 760 px table overflows, as the other directories.
     <TableContainer
@@ -39,7 +36,7 @@ export function MemberDirectoryTable({
       <Table
         stickyHeader
         aria-label={applications ? 'Applications' : 'Members'}
-        sx={{ minWidth: applications ? 560 : 760 }}
+        sx={{ minWidth: applications ? 640 : 760 }}
       >
         <TableHead>
           <TableRow>
@@ -47,11 +44,11 @@ export function MemberDirectoryTable({
             {!applications && <TableCell>Member number</TableCell>}
             <TableCell>Type</TableCell>
             <TableCell>Branch</TableCell>
-            {!applications && <TableCell>Status</TableCell>}
+            <TableCell>{applications ? 'Started' : 'Status'}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
-          {rows.map(({ member, branch }) => (
+          {members.map((member) => (
             <TableRow key={member.id}>
               <TableCell>
                 <Link
@@ -81,13 +78,15 @@ export function MemberDirectoryTable({
               )}
               <TableCell>{memberTypeLabel(member.memberType)}</TableCell>
               <TableCell>
-                <TruncatedText value={branch} maxWidth={200} />
+                <TruncatedText value={member.homeBranchName} maxWidth={200} />
               </TableCell>
-              {!applications && (
-                <TableCell>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                {startedIn === undefined ? (
                   <StatusChip value={member.status} />
-                </TableCell>
-              )}
+                ) : (
+                  formatInstant(member.createdAt, startedIn).date
+                )}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>

@@ -4,23 +4,17 @@ import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
 
-const {
-  getMember,
-  getMemberIdentifiers,
-  getMemberRelatedParties,
-  getBranchIndex,
-  getProfile,
-  redirect,
-} = vi.hoisted(() => ({
-  getMember: vi.fn(),
-  getMemberIdentifiers: vi.fn(),
-  getMemberRelatedParties: vi.fn(),
-  getProfile: vi.fn(),
-  getBranchIndex: vi.fn(),
-  redirect: vi.fn(),
-}));
+const { getMember, getMemberIdentifiers, getMemberRelatedParties, getProfile, redirect } =
+  vi.hoisted(() => ({
+    getMember: vi.fn(),
+    getMemberIdentifiers: vi.fn(),
+    getMemberRelatedParties: vi.fn(),
+    getProfile: vi.fn(),
+    redirect: vi.fn(),
+  }));
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
+const ME = '0a000000-0000-4000-8000-000000000001';
 const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
 
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
@@ -44,7 +38,6 @@ vi.mock('@/modules/members/record/member-record-service', () => ({
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
 }));
-vi.mock('@/lib/api/lookups', () => ({ getBranchIndex: () => getBranchIndex() as unknown }));
 
 const { default: MemberRecordLayout, metadata } = await import('./layout');
 
@@ -54,6 +47,8 @@ const record = {
   memberType: 'INDIVIDUAL',
   status: 'DORMANT',
   homeBranchId: HEAD_OFFICE,
+  homeBranchName: 'Head Office',
+  createdBy: ME,
   displayName: 'Achieng Sample',
   preferredLanguage: 'en',
   person: null,
@@ -77,7 +72,7 @@ const refusal = (status: number, code: string) =>
 
 const holding = (...codes: string[]) => ({
   kind: 'resolved',
-  profile: { permissions: codes, permission_scopes: permissionScopes(codes) },
+  profile: { user_id: ME, permissions: codes, permission_scopes: permissionScopes(codes) },
 });
 const CAPTURE = ['member.view', 'member.capture'];
 
@@ -88,7 +83,6 @@ describe('MemberRecordLayout', () => {
     getMemberIdentifiers.mockResolvedValue({ masked: true, identifiers: [] });
     getMember.mockResolvedValue(record);
     getMemberRelatedParties.mockResolvedValue({ masked: false, parties: [] });
-    getBranchIndex.mockResolvedValue(new Map([[HEAD_OFFICE, { name: 'Head Office' }]]));
   });
 
   it('names the member once, with their number, type, branch and status', async () => {
@@ -133,11 +127,10 @@ describe('MemberRecordLayout', () => {
     expect(screen.getByRole('tab', { name: 'Addresses' })).toBeInTheDocument();
   });
 
-  it('leaves out a number not issued yet, and falls back to the branch’s short id', async () => {
+  it('leaves out a number not issued yet', async () => {
     getMember.mockResolvedValue({ ...record, memberNumber: null, status: 'DRAFT' });
-    getBranchIndex.mockResolvedValue(new Map());
     await show();
-    expect(screen.getByText(/^Individual · Branch /)).toBeInTheDocument();
+    expect(screen.getByText('Individual · Head Office')).toBeInTheDocument();
   });
 
   describe('of a draft', () => {
@@ -150,7 +143,6 @@ describe('MemberRecordLayout', () => {
     });
 
     it('goes back to the applications, and leads its author to what is missing', async () => {
-      getMemberIdentifiers.mockResolvedValue({ masked: false, identifiers: [] });
       await show();
       expect(screen.getByRole('link', { name: 'Back to applications' })).toHaveAttribute(
         'href',
@@ -160,6 +152,7 @@ describe('MemberRecordLayout', () => {
     });
 
     it('tells another person who captures that it is not theirs', async () => {
+      getMember.mockResolvedValue({ ...record, status: 'DRAFT', person, createdBy: 'other' });
       await show();
       expect(
         screen.getByText('Only the person who started this application can change it.'),
@@ -171,27 +164,16 @@ describe('MemberRecordLayout', () => {
       getProfile.mockResolvedValue({
         kind: 'resolved',
         profile: {
+          user_id: ME,
           permissions: ['member.view'],
           permission_scopes: permissionScopes(CAPTURE, ['member.capture'], [HEAD_OFFICE]),
         },
       });
-      getMemberIdentifiers.mockResolvedValue({ masked: false, identifiers: [] });
       await show();
       expect(
         screen.getByText('To change this application, choose its branch at the top of the page.'),
       ).toBeInTheDocument();
       expect(next()).not.toBeInTheDocument();
-    });
-
-    it('says it could not check when the read that names its author fails', async () => {
-      getMemberIdentifiers.mockRejectedValue(refusal(503, 'unavailable'));
-      await show();
-      expect(
-        screen.getByText(
-          "We couldn't check whether you can change this application. Reload the page to try again.",
-        ),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/Only the person who started/)).not.toBeInTheDocument();
     });
 
     it('says nothing to a reader without the code, and does not read the identifiers', async () => {

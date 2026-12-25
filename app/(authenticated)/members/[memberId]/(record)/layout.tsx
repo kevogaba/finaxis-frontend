@@ -13,9 +13,7 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
-import { getBranchIndex } from '@/lib/api/lookups';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { shortId } from '@/lib/format';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import {
   DRAFT_NOTE,
@@ -25,7 +23,7 @@ import {
   sectionAction,
   showsRelatedParties,
 } from '@/modules/members/applications/application-rules';
-import { readDraftEditBlock, readDraftSections } from '@/modules/members/applications/draft-access';
+import { editBlockFor, readDraftSections } from '@/modules/members/applications/draft-access';
 import { recordsDataRequests } from '@/modules/members/data-requests/request-rules';
 import { getMember, getMemberRelatedParties } from '@/modules/members/record/member-record-service';
 import {
@@ -46,9 +44,8 @@ interface MemberRecordLayoutProps {
 export default async function MemberRecordLayout({ children, params }: MemberRecordLayoutProps) {
   const { memberId } = await params;
   if (!UUID_PATTERN.test(memberId)) notFound();
-  const [member, branches, selected] = await Promise.all([
+  const [member, selected] = await Promise.all([
     load(getMember(memberId)),
-    getBranchIndex(),
     getCurrentContextProfile(),
   ]);
 
@@ -70,11 +67,11 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   }
 
   const record = member.value;
-  const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
-  const block = await readDraftEditBlock(record, holder);
+  const profile = selected.kind === 'resolved' ? selected.profile : undefined;
+  const block = editBlockFor(record, profile);
   const next = block === null ? nextDraftSection(await readDraftSections(record)) : null;
   const base = `/members/${memberId}`;
-  const records = recordsDataRequests(holder) && !isErased(record);
+  const records = recordsDataRequests(permissionHolder(profile)) && !isErased(record);
   const individual = isIndividual(record.memberType);
   const kin = hasNextOfKin(record.memberType)
     ? null
@@ -90,11 +87,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
         }
         eyebrow="Members · Member record"
         title={record.displayName}
-        subtitle={[
-          record.memberNumber,
-          memberTypeLabel(record.memberType),
-          branches.get(record.homeBranchId)?.name ?? `Branch ${shortId(record.homeBranchId)}`,
-        ]
+        subtitle={[record.memberNumber, memberTypeLabel(record.memberType), record.homeBranchName]
           .filter(Boolean)
           .join(' · ')}
         status={<StatusChip value={record.status} />}

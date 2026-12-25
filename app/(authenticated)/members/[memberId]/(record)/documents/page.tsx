@@ -9,7 +9,7 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { formatInstant } from '@/lib/format';
 import { DocumentActions } from '@/modules/members/applications/components/document-actions';
-import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
+import { editBlockFor } from '@/modules/members/applications/draft-access';
 import { FileDownload } from '@/modules/members/record/components/file-download';
 import { DocumentsTable } from '@/modules/members/record/components/documents-table';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
@@ -55,7 +55,7 @@ export default async function MemberDocumentsPage({
   const { documents, rowVersion } = read.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
   const holder = permissionHolder(resolved?.profile);
-  const editable = (await readDraftEditBlock(member.value, holder)) === null;
+  const editable = editBlockFor(member.value, resolved?.profile) === null;
   const opensAll = holdsDocumentView(holder, member.value.homeBranchId);
   const addedOn = ({ uploadedAt }: MemberDocument) => formatInstant(uploadedAt, timeZone).date;
   const rowActions = (document: MemberDocument) => {

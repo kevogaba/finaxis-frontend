@@ -102,8 +102,7 @@ export function languageOptions(
   }));
 }
 
-export type DraftEditBlock =
-  'erased' | 'not-draft' | 'no-access' | 'unknown' | 'not-author' | 'select-branch';
+export type DraftEditBlock = 'erased' | 'not-draft' | 'no-access' | 'not-author' | 'select-branch';
 
 /** What the platform leaves of a name it erased (`DataProtection.ERASED_TEXT`). The record has no
  * flag of its own (MG-13), and an erased draft stays a draft. */
@@ -111,21 +110,16 @@ const ERASED_NAME = '[erased]';
 export const isErased = ({ displayName }: Pick<MemberRecord, 'displayName'>) =>
   displayName === ERASED_NAME;
 
-/**
- * Why this person can't change the application, or `null` when they can. The platform names no
- * author (MG-2), but reads a draft's identifiers whole to its author and to nobody else, so
- * `masked` says it, and identifiers that could not be read leave it unknown.
- */
+/** Why this person can't change the application, or `null` when they can: only its author may. */
 export function draftEditBlock(
-  member: Pick<MemberRecord, 'status' | 'homeBranchId' | 'displayName'>,
-  identifiers: { masked: boolean } | null,
+  member: Pick<MemberRecord, 'status' | 'homeBranchId' | 'displayName' | 'createdBy'>,
+  userId: string | undefined,
   holder: PermissionHolder,
 ): DraftEditBlock | null {
   if (member.status !== 'DRAFT') return 'not-draft';
   if (isErased(member)) return 'erased';
   if (!canAllAtBranch(holder, withViews([MEMBER_CAPTURE]), member.homeBranchId)) return 'no-access';
-  if (identifiers === null) return 'unknown';
-  if (identifiers.masked) return 'not-author';
+  if (userId === undefined || member.createdBy !== userId) return 'not-author';
   return can(holder, MEMBER_CAPTURE) ? null : 'select-branch';
 }
 
@@ -138,8 +132,6 @@ export const DRAFT_NOTE: Partial<Record<DraftEditBlock, string>> = {
   erased: ERASED,
   'not-author': NOT_AUTHOR,
   'select-branch': 'To change this application, choose its branch at the top of the page.',
-  unknown:
-    "We couldn't check whether you can change this application. Reload the page to try again.",
 };
 
 export interface DraftSection {

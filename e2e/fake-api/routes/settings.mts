@@ -139,6 +139,31 @@ const CATALOGUE = new Map<string, Definition>([
     },
   ],
   [
+    'member_contact_change_notice_enabled',
+    {
+      valueType: 'BOOLEAN',
+      platformAdminOnly: false,
+      defaultValue: 'true',
+      label: 'Tell the old phone number about a change',
+      description:
+        'When on, a member whose phone number is changed is told by SMS at the number they held before.',
+      group: 'Members',
+    },
+  ],
+  [
+    'member_fee_mapping_set_id',
+    {
+      valueType: 'STRING',
+      platformAdminOnly: false,
+      defaultValue: null,
+      label: 'Entrance fee mapping set',
+      description:
+        'The id of the approved account mapping set the MEMBER_ENTRANCE_FEE posting rule resolves its account roles with. Unset, only a rule with fixed accounts can post the fee.',
+      group: 'Members',
+      pattern: /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/,
+    },
+  ],
+  [
     'member_exited_retention_years',
     {
       valueType: 'INT',
