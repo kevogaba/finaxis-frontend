@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { authenticate, selectMuiOption } from './support/auth';
+import { addCookie, authenticate, CONTEXT_COOKIE_NAME, selectMuiOption } from './support/auth';
 
 /** The URL updates before the RSC payload (and its `h1`) has rendered, so the heading is awaited
  * after the URL, like audit.spec's `enter()`. */
@@ -209,6 +209,25 @@ test.describe('business date', () => {
 
     await expect(hero(page).getByText('Tuesday, 8 September 2026')).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: /8 Sep 2026/ })).toBeVisible();
+  });
+
+  test('goes to context selection when the context expires before a dialog is sent', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo);
+    await enter(page);
+    const close = 'Start close of business';
+    await hero(page).getByRole('button', { name: close, exact: true }).click();
+    await addCookie(context, testInfo, CONTEXT_COOKIE_NAME, 'stale-context-token');
+    await page.getByRole('dialog').getByRole('button', { name: close, exact: true }).click();
+
+    await expect(page).toHaveURL(/\/select-context\?next=%2Fadmin%2Fbusiness-date$/);
+    await expect(page.getByRole('heading', { name: 'Select your context' })).toBeVisible();
+    await selectMuiOption(page, 'Organisation', /Greenfield/);
+    await selectMuiOption(page, 'Branch', /Head Office/);
+    await expect(page).toHaveURL(/\/admin\/business-date$/);
+    await expect(hero(page).getByText('Open', { exact: true })).toBeVisible();
   });
 
   test('retries a busy lock with the same request and records one change', async ({
