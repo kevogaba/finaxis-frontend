@@ -292,8 +292,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   posting date's first page of 100 journals, at most 20 appropriations compared) are a twenty-fifth, named exception:
   a bounded preview and a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
   `docs/superpowers/plans/2026-12-24-platform-drift-04a-appropriations.md`).
-  A member's identifiers (at most one of each type) and next of kin, nominees and beneficiaries (at most 20 in one
-  save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
+  A member's identifiers (at most one of each type), employments (at most 20) and next of kin, nominees and
+  beneficiaries (at most 20 in one save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
   sets, which the platform answers whole; no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-24-members-03-record.md`).
   The member search (`/members/find`, `modules/members/find`) is a twenty-seventh, named exception, to the URL rule
@@ -304,6 +304,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   500 branches by name and saying so when there are more, with the profile's branches, kept to the ACTIVE ones where
   the holder has `member.capture`) is a twenty-eighth, named exception: a picker's option set, no licence for an
   unbounded list. The applications list is paginated (plan `docs/superpowers/plans/2026-12-24-members-05-start.md`).
+  The Add employment form's Employer picker (`activeEmployerOptions` in `modules/members/employers/employer-service.ts`:
+  the ACTIVE employers, at most 500, saying so when there are more, read only where the holder has `employer.view`) is
+  a twenty-ninth, named exception: a picker's option set, no licence for an unbounded list. The employers list is
+  paginated (plan `docs/superpowers/plans/2026-12-24-members-10-employment.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

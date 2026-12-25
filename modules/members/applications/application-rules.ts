@@ -10,6 +10,7 @@ import type { BranchIndexEntry } from '@/lib/api/lookups';
 import { shortId } from '@/lib/format';
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
 import type {
+  Employment,
   MemberIdentifier,
   MemberRecord,
   RelatedParty,
@@ -115,7 +116,15 @@ export const DRAFT_NOTE: Partial<Record<DraftEditBlock, string>> = {
 };
 
 export interface DraftSection {
-  id: 'name' | 'personal' | 'addresses' | 'identity' | 'next-of-kin' | 'nominees' | 'beneficiaries';
+  id:
+    | 'name'
+    | 'personal'
+    | 'addresses'
+    | 'identity'
+    | 'employment'
+    | 'next-of-kin'
+    | 'nominees'
+    | 'beneficiaries';
   label: string;
   /** `unknown`: its read failed, so the page can't say. */
   state: 'added' | 'to-finish' | 'not-started' | 'unknown';
@@ -132,6 +141,7 @@ export function draftSections(
   member: Pick<MemberRecord, 'id' | 'person' | 'addresses'>,
   identifiers: readonly MemberIdentifier[] | null,
   parties: readonly RelatedParty[] | null,
+  employments: readonly Employment[] | null,
 ): DraftSection[] {
   const added = (is: boolean) => (is ? 'added' : 'not-started');
   const record = `/members/${member.id}`;
@@ -169,6 +179,14 @@ export function draftSections(
       label: 'Identity and contacts',
       state: identifiers === null ? 'unknown' : added(identifiers.length > 0),
       href: edit('identity'),
+    },
+    {
+      id: 'employment',
+      label: 'Employment',
+      state: employments === null ? 'unknown' : added(employments.length > 0),
+      optional: true,
+      // The first is added from here; the tab then holds them and the way to each.
+      href: employments?.length === 0 ? edit('employment/new') : `${record}/employment`,
     },
     ofKind('next-of-kin', 'NEXT_OF_KIN'),
     { ...ofKind('nominees', 'NOMINEE'), optional: true },

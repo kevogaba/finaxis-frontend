@@ -2,7 +2,11 @@ import 'server-only';
 import type { PermissionHolder } from '@/auth/permissions';
 import { load } from '@/lib/api/load';
 import type { MemberRecord } from '../record/member-record-contract';
-import { getMemberIdentifiers, getMemberRelatedParties } from '../record/member-record-service';
+import {
+  getMemberEmployments,
+  getMemberIdentifiers,
+  getMemberRelatedParties,
+} from '../record/member-record-service';
 import {
   draftEditBlock,
   draftSections,
@@ -23,13 +27,15 @@ export async function readDraftEditBlock(
 
 /** `draftSections` with the reads it needs, which the record's tabs share. */
 export async function readDraftSections(member: MemberRecord): Promise<DraftSection[]> {
-  const [identifiers, related] = await Promise.all([
+  const [identifiers, related, employment] = await Promise.all([
     load(getMemberIdentifiers(member.id)),
     load(getMemberRelatedParties(member.id)),
+    load(getMemberEmployments(member.id)),
   ]);
   return draftSections(
     member,
     identifiers.ok ? identifiers.value.identifiers : null,
     related.ok ? related.value.parties : null,
+    employment.ok ? employment.value.employments : null,
   );
 }

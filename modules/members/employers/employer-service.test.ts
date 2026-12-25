@@ -5,7 +5,7 @@ vi.mock('@/lib/api/tenant-api', () => ({
   apiGet: (...args: unknown[]) => apiGet(...args) as unknown,
 }));
 
-const { getEmployer, listEmployers } = await import('./employer-service');
+const { activeEmployerOptions, getEmployer, listEmployers } = await import('./employer-service');
 const { employerPageSchema, employerSchema } = await import('./employer-contract');
 
 const ID = '2a000000-0000-4000-8000-000000000001';
@@ -26,5 +26,27 @@ describe('employer service', () => {
     apiGet.mockClear();
     await expect(getEmployer('../members')).rejects.toThrow();
     expect(apiGet).not.toHaveBeenCalled();
+  });
+
+  it('offers the active employers by name, and says when it stopped short', async () => {
+    const page = (names: string[], hasNext: boolean) => ({
+      items: names.map((name) => ({ id: `id-${name}`, name, code: name.slice(0, 1) })),
+      page: { hasNext },
+    });
+    apiGet.mockReset().mockResolvedValueOnce(page(['Tea', 'Schools'], false));
+    await expect(activeEmployerOptions()).resolves.toEqual({
+      options: [
+        { value: 'id-Schools', label: 'Schools (S)' },
+        { value: 'id-Tea', label: 'Tea (T)' },
+      ],
+      capped: false,
+    });
+    expect(apiGet).toHaveBeenCalledWith(
+      '/api/v1/tenant/employers?status=ACTIVE&page=0&size=100',
+      employerPageSchema,
+    );
+    apiGet.mockReset().mockResolvedValue(page(['Tea'], true));
+    await expect(activeEmployerOptions()).resolves.toMatchObject({ capped: true });
+    expect(apiGet).toHaveBeenCalledTimes(5);
   });
 });

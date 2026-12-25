@@ -835,6 +835,19 @@ function messageTemplatesScenario(): RunState {
 }
 
 // #532: the society's members (V76), in the 1e block. Every person is invented.
+export const EMPLOYER_IDS = {
+  /** Active, with nothing waiting. */
+  tea: '2a000000-0000-4000-8000-000000000001',
+  /** Active; the second person proposed a new name and check-off code. */
+  schools: '2a000000-0000-4000-8000-000000000002',
+  /** Active; Jane proposed to deactivate it. */
+  transport: '2a000000-0000-4000-8000-000000000003',
+  inactive: '2a000000-0000-4000-8000-000000000004',
+  /** The second person's registration, waiting. */
+  dairy: '2a000000-0000-4000-8000-000000000005',
+  rejected: '2a000000-0000-4000-8000-000000000006',
+} as const;
+
 export const MEMBER_IDS = {
   /** Active, with every detail recorded. */
   recorded: '1e000000-0000-4000-8000-000000000001',
@@ -956,6 +969,21 @@ const RECORDED_DETAILS: Partial<FakeMember> = {
       verificationStatus: 'FAILED',
     },
   ],
+  employments: [
+    {
+      id: '1e500000-0000-4000-8000-000000000001',
+      employerId: EMPLOYER_IDS.inactive,
+      payrollNumber: 'H-220',
+      fromDate: '01-03-2015',
+      toDate: '31-12-2019',
+    },
+    {
+      id: '1e500000-0000-4000-8000-000000000002',
+      employerId: EMPLOYER_IDS.tea,
+      payrollNumber: 'TF/00417',
+      fromDate: '01-01-2020',
+    },
+  ],
   relatedParties: [
     {
       id: '1e300000-0000-4000-8000-000000000001',
@@ -1061,19 +1089,6 @@ function membersSeed(): FakeMember[] {
     }),
   ];
 }
-
-export const EMPLOYER_IDS = {
-  /** Active, with nothing waiting. */
-  tea: '2a000000-0000-4000-8000-000000000001',
-  /** Active; the second person proposed a new name and check-off code. */
-  schools: '2a000000-0000-4000-8000-000000000002',
-  /** Active; Jane proposed to deactivate it. */
-  transport: '2a000000-0000-4000-8000-000000000003',
-  inactive: '2a000000-0000-4000-8000-000000000004',
-  /** The second person's registration, waiting. */
-  dairy: '2a000000-0000-4000-8000-000000000005',
-  rejected: '2a000000-0000-4000-8000-000000000006',
-} as const;
 
 function employersSeed(): FakeEmployer[] {
   const employer = (
@@ -5270,6 +5285,9 @@ const BUILDERS = {
       ...['member.view', 'member.capture', 'member.approve'],
       ...['employer.view', 'employer.manage', 'employer.approve'],
     ),
+  // `members` without the employers: Jane still captures applications.
+  'members-no-employers': () =>
+    withoutPermission(membersScenario(), 'employer.view', 'employer.manage', 'employer.approve'),
   // The employers alone, to read: at every branch, and with the members at Head Office only.
   'employers-reader': () =>
     withoutPermission(

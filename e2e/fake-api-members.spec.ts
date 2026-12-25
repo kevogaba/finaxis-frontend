@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { IDS, MEMBER_IDS, type ScenarioName } from './fake-api/scenarios.mts';
+import { EMPLOYER_IDS, IDS, MEMBER_IDS, type ScenarioName } from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
 
 const PATH = '/members';
@@ -224,7 +224,7 @@ test.describe('fake API members (platform #532, V76)', () => {
   test('answers 404 tenant-wide, and one 403 to a branch-scoped reader', async ({ request }) => {
     const wide = await reader(request, 'members');
     const scoped = await reader(request, 'members-branch-scoped');
-    for (const tab of ['', '/identifiers', '/related-parties']) {
+    for (const tab of ['', '/identifiers', '/related-parties', '/employments']) {
       const unknown = await wide.get(`/${randomUUID()}${tab}`);
       expect(unknown.status()).toBe(404);
       expect(await codeOf(unknown)).toBe('resource_not_found');
@@ -240,7 +240,7 @@ test.describe('fake API members (platform #532, V76)', () => {
 
   test('refuses the protected reads while the data key cannot be opened', async ({ request }) => {
     const { get } = await reader(request, 'members-keys-unavailable');
-    for (const tab of ['', '/identifiers', '/related-parties']) {
+    for (const tab of ['', '/identifiers', '/related-parties', '/employments']) {
       const response = await get(`/${MEMBER_IDS.recorded}${tab}`);
       expect(response.status()).toBe(409);
       expect(await codeOf(response)).toBe('data_keys.unavailable');
@@ -593,5 +593,76 @@ test.describe('fake API members (platform #532, V76)', () => {
     const after = await recorded();
     expect(after).toMatchObject([{ id: second?.id }, { relationship: 'Husband' }]);
     expect(after[1]?.id).not.toBe(first?.id);
+  });
+
+  test('masks a payroll number for everyone but a draft’s author', async ({ request }) => {
+    const { get } = await reader(request, 'members');
+    expect(await (await get(`/${MEMBER_IDS.recorded}/employments`)).json()).toEqual({
+      member_id: MEMBER_IDS.recorded,
+      row_version: 3,
+      masked: true,
+      employments: [
+        {
+          id: '1e500000-0000-4000-8000-000000000001',
+          employer_id: EMPLOYER_IDS.inactive,
+          employer_code: 'EXH',
+          employer_name: 'Example Hospital',
+          payroll_number: '***20',
+          from_date: '01-03-2015',
+          to_date: '31-12-2019',
+        },
+        {
+          id: '1e500000-0000-4000-8000-000000000002',
+          employer_id: EMPLOYER_IDS.tea,
+          employer_code: 'TEA-01',
+          employer_name: 'Sample Tea Factory',
+          payroll_number: '****0417',
+          from_date: '01-01-2020',
+          to_date: null,
+        },
+      ],
+    });
+  });
+
+  test('replaces a draft’s employments, and refuses what the register does', async ({
+    request,
+  }) => {
+    const { get, send } = await reader(request, 'members');
+    const own = `/${MEMBER_IDS.draft}/employments`;
+    const tea = { employer_id: EMPLOYER_IDS.tea, from_date: '01-02-2024' };
+    const put = (row_version: number, ...employments: object[]) =>
+      send('PUT', own, { row_version, employments });
+    const REFUSED: [object[], string][] = [
+      [[{ ...tea, to_date: '31-01-2024' }], 'member.employment_period_invalid'],
+      [
+        [
+          { ...tea, to_date: '31-03-2024' },
+          { ...tea, from_date: '31-03-2024' },
+        ],
+        'member.employment_periods_overlap',
+      ],
+      [[{ ...tea, payroll_number: '--' }], 'member.payroll_number_invalid'],
+      [[{ ...tea, employer_id: EMPLOYER_IDS.inactive }], 'member.employment_employer_unavailable'],
+      [[{ ...tea, employer_id: EMPLOYER_IDS.dairy }], 'member.employment_employer_unavailable'],
+      [[{ ...tea, payroll_number: 'tf/004 17' }], 'member.payroll_number_duplicate'],
+    ];
+    for (const [employments, code] of REFUSED) {
+      expect(await codeOf(await put(0, ...employments))).toBe(code);
+    }
+    const first = { ...tea, payroll_number: 'tf 9', to_date: '31-03-2024' };
+    expect((await put(0, first)).status()).toBe(200);
+    const read = async () =>
+      (await (await get(own)).json()) as {
+        masked: boolean;
+        employments: { id: string; payroll_number: string }[];
+      };
+    const saved = await read();
+    expect(saved).toMatchObject({ masked: false, employments: [{ payroll_number: 'TF9' }] });
+    // The next one starts the day after, and the first keeps its row.
+    expect((await put(1, first, { ...tea, from_date: '01-04-2024' })).status()).toBe(200);
+    const both = (await read()).employments;
+    expect(both).toHaveLength(2);
+    expect(both[0]?.id).toBe(saved.employments[0]?.id);
+    expect(await codeOf(await put(1))).toBe('member.stale');
   });
 });

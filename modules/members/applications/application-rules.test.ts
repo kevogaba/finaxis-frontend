@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
 import type {
+  Employment,
   MemberIdentifier,
   MemberRecord,
   RelatedParty,
@@ -155,59 +156,77 @@ describe('the sections of a draft', () => {
     }) as unknown as MemberRecord;
 
   it('counts personal details once a date of birth is recorded, and addresses once there is one', () => {
-    expect(draftSections(member(null, 0), [], []).map(({ id, state }) => [id, state])).toEqual([
+    expect(draftSections(member(null, 0), [], [], []).map(({ id, state }) => [id, state])).toEqual([
       ['name', 'added'],
       ['personal', 'not-started'],
       ['addresses', 'not-started'],
       ['identity', 'not-started'],
+      ['employment', 'not-started'],
       ['next-of-kin', 'not-started'],
       ['nominees', 'not-started'],
       ['beneficiaries', 'not-started'],
     ]);
     expect(
-      draftSections(member('01-02-1990', 1), [identifier], [kin])
+      draftSections(member('01-02-1990', 1), [identifier], [kin], [])
         .filter(({ optional }) => !optional)
         .every(({ state }) => state === 'added'),
     ).toBe(true);
   });
 
   it('claims nothing about what it could not read', () => {
-    const sections = draftSections(member('01-02-1990', 0), null, null);
+    const sections = draftSections(member('01-02-1990', 0), null, null, null);
     expect(sections.find(({ id }) => id === 'identity')?.state).toBe('unknown');
     expect(nextDraftSection(sections)).toBeNull();
   });
 
   it('adds the addresses on one page of steps, and edits them on their own tab', () => {
     const addresses = (count: number) =>
-      draftSections(member(null, count), [], []).find(({ id }) => id === 'addresses')?.href;
+      draftSections(member(null, count), [], [], []).find(({ id }) => id === 'addresses')?.href;
     expect(addresses(0)).toBe('/members/m-1/edit/addresses');
     expect(addresses(1)).toBe('/members/m-1/addresses');
   });
 
   it('adds the first of a kind on its own form, and leads to the tab after', () => {
     const href = (parties: RelatedParty[]) =>
-      draftSections(member(null, 0), [], parties).find(({ id }) => id === 'nominees')?.href;
+      draftSections(member(null, 0), [], parties, []).find(({ id }) => id === 'nominees')?.href;
     expect(href([kin])).toBe('/members/m-1/edit/related-parties/nominee/new');
     expect(href([nominee])).toBe('/members/m-1/related-parties');
     // Nobody else can be added, which the tab explains.
     expect(href(Array.from({ length: 20 }, () => kin))).toBe('/members/m-1/related-parties');
   });
 
+  it('adds the first employment on its form, and never makes it the next step', () => {
+    const employment = (employments: Employment[] | null) =>
+      draftSections(member(null, 0), [], [], employments).find(({ id }) => id === 'employment');
+    expect(employment([])).toMatchObject({
+      state: 'not-started',
+      optional: true,
+      href: '/members/m-1/edit/employment/new',
+    });
+    expect(employment([{ id: 'e-1' } as unknown as Employment])).toMatchObject({
+      state: 'added',
+      href: '/members/m-1/employment',
+    });
+    expect(employment(null)).toMatchObject({ state: 'unknown', href: '/members/m-1/employment' });
+  });
+
   it('leads to the first unfinished section, and never to the addresses', () => {
-    expect(nextDraftSection(draftSections(member(null, 0), [], []))?.id).toBe('personal');
-    expect(nextDraftSection(draftSections(member('01-02-1990', 0), [], []))?.id).toBe('identity');
-    expect(nextDraftSection(draftSections(member('01-02-1990', 0), [identifier], []))?.id).toBe(
+    expect(nextDraftSection(draftSections(member(null, 0), [], [], []))?.id).toBe('personal');
+    expect(nextDraftSection(draftSections(member('01-02-1990', 0), [], [], []))?.id).toBe(
+      'identity',
+    );
+    expect(nextDraftSection(draftSections(member('01-02-1990', 0), [identifier], [], []))?.id).toBe(
       'next-of-kin',
     );
     const unfinished = nextDraftSection(
-      draftSections(member('01-02-1990', 0), [identifier], [kin, nominee]),
+      draftSections(member('01-02-1990', 0), [identifier], [kin, nominee], []),
     );
     expect(unfinished && sectionAction(unfinished)).toEqual({
       verb: 'Edit',
       full: 'Edit nominees',
     });
     expect(
-      nextDraftSection(draftSections(member('01-02-1990', 0), [identifier], [kin])),
+      nextDraftSection(draftSections(member('01-02-1990', 0), [identifier], [kin], [])),
     ).toBeNull();
   });
 });

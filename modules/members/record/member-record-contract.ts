@@ -159,3 +159,41 @@ export const memberRelatedPartiesSchema = z
     masked: set.masked,
     parties: set.related_parties,
   }));
+
+const employmentSchema = z
+  .object({
+    id: uuidSchema,
+    employer_id: uuidSchema,
+    employer_code: z.string(),
+    /** The approved name today, not the one when this was recorded. */
+    employer_name: z.string(),
+    payroll_number: z.string().nullable(),
+    from_date: businessDateSchema,
+    /** The last day, included; `null` while it goes on. */
+    to_date: businessDateSchema.nullable(),
+  })
+  .transform((employment) => ({
+    id: employment.id,
+    employerId: employment.employer_id,
+    employerCode: employment.employer_code,
+    employerName: employment.employer_name,
+    payrollNumber: employment.payroll_number,
+    fromDate: employment.from_date,
+    toDate: employment.to_date,
+  }));
+
+export type Employment = z.output<typeof employmentSchema>;
+
+export const memberEmploymentsSchema = z
+  .object({
+    member_id: uuidSchema,
+    row_version: z.number().int(),
+    masked: z.boolean(),
+    employments: z.array(employmentSchema),
+  })
+  .transform((set) => ({
+    memberId: set.member_id,
+    rowVersion: set.row_version,
+    masked: set.masked,
+    employments: set.employments,
+  }));

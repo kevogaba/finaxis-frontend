@@ -15,6 +15,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type {
+  FakeEmployment,
   FakeMember,
   FakeMemberAddress,
   FakeMemberIdentifier,
@@ -349,6 +350,34 @@ function relatedParties(context: RouteContext): void {
       identification_type: party.identificationType ?? null,
       identification_number: shown(party.identificationNumber),
     })),
+  });
+}
+
+function employments(context: RouteContext): void {
+  const { access, member } = visibleMember(context);
+  const whole = seesWhole(access, member);
+  sendJson(context.res, 200, {
+    member_id: member.id,
+    row_version: member.rowVersion,
+    masked: !whole,
+    employments: [...(member.employments ?? [])]
+      .sort(
+        (a, b) =>
+          isoOfWire(a.fromDate).localeCompare(isoOfWire(b.fromDate)) || a.id.localeCompare(b.id),
+      )
+      .map((employment) => {
+        const employer = context.state.employers?.find(({ id }) => id === employment.employerId);
+        const number = employment.payrollNumber;
+        return {
+          id: employment.id,
+          employer_id: employment.employerId,
+          employer_code: employer?.code,
+          employer_name: employer?.name,
+          payroll_number: number === undefined ? null : whole ? number : maskTail(number),
+          from_date: employment.fromDate,
+          to_date: employment.toDate ?? null,
+        };
+      }),
   });
 }
 
@@ -857,6 +886,114 @@ async function replaceRelatedParties(context: RouteContext): Promise<void> {
   });
 }
 
+const EMPLOYMENT_KEYS = ['employer_id', 'payroll_number', 'from_date', 'to_date'] as const;
+const PAYROLL_NUMBER = /^(?=.*[A-Z0-9])[A-Z0-9/.-]{1,40}$/;
+
+const lastDay = (employment: Pick<FakeEmployment, 'toDate'>) =>
+  employment.toDate ? isoOfWire(employment.toDate) : '9999-12-31';
+const shareADay = (
+  a: Pick<FakeEmployment, 'fromDate' | 'toDate'>,
+  b: Pick<FakeEmployment, 'fromDate' | 'toDate'>,
+) => isoOfWire(a.fromDate) <= lastDay(b) && isoOfWire(b.fromDate) <= lastDay(a);
+
+/** `PUT /members/{id}/employments`: every employment a draft is to have (`MemberEmploymentRules`). */
+async function replaceEmployments(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'employments']);
+  const rowVersion = versionOf(body);
+  const listed = body.employments;
+  if (!Array.isArray(listed) || listed.length > 20) throw invalidBody();
+  const stated = listed.map((item: unknown) => {
+    const employment = objectBody(item, EMPLOYMENT_KEYS);
+    const employerId = matching(employment.employer_id, (text) => UUID_PATTERN.test(text));
+    const fromDate = wireDate(employment.from_date);
+    if (employerId === undefined || fromDate === undefined) throw invalidBody();
+    return {
+      employerId,
+      payrollNumber: boundedText(employment.payroll_number, 60) ?? undefined,
+      fromDate,
+      toDate: wireDate(employment.to_date),
+    };
+  });
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = lockDraft(context, access, rowVersion);
+    const refuse = (code: string, status = 422) =>
+      problem(status, code, 'The employments are not accepted.');
+    if (member.memberType !== 'INDIVIDUAL' && stated.length > 0) {
+      throw refuse('member.employment_not_allowed');
+    }
+    if (stated.some((each) => lastDay(each) < isoOfWire(each.fromDate))) {
+      throw refuse('member.employment_period_invalid');
+    }
+    const overlapping = stated.some((each, index) =>
+      stated
+        .slice(index + 1)
+        .some((other) => other.employerId === each.employerId && shareADay(each, other)),
+    );
+    if (overlapping) throw refuse('member.employment_periods_overlap');
+    const wanted = stated.map((each) => ({
+      ...each,
+      payrollNumber: each.payrollNumber?.replace(/\s+/g, '').toUpperCase(),
+    }));
+    if (wanted.some(({ payrollNumber: n }) => n !== undefined && !PAYROLL_NUMBER.test(n))) {
+      throw refuse('member.payroll_number_invalid');
+    }
+    if (context.state.memberKeysUnavailable) {
+      throw problem(409, 'data_keys.unavailable', 'No usable data key.');
+    }
+    const held = member.employments ?? [];
+    for (const each of wanted) {
+      const employer = context.state.employers?.find(
+        ({ id, organisationId }) =>
+          id === each.employerId && organisationId === access.organisation.id,
+      );
+      if (employer?.status === 'ACTIVE') continue;
+      // One recorded before its employer closed may be kept, corrected or ended sooner.
+      const kept =
+        employer?.status === 'INACTIVE' &&
+        held.some(
+          (stored) =>
+            stored.employerId === each.employerId &&
+            stored.fromDate === each.fromDate &&
+            lastDay(each) <= lastDay(stored),
+        );
+      if (!kept) throw refuse('member.employment_employer_unavailable');
+    }
+    const elsewhere = (context.state.members ?? [])
+      .filter((other) => other.id !== member.id && other.organisationId === member.organisationId)
+      .flatMap((other) => other.employments ?? []);
+    const taken = wanted.some(
+      (each) =>
+        each.payrollNumber !== undefined &&
+        elsewhere.some(
+          (other) =>
+            other.employerId === each.employerId &&
+            other.payrollNumber === each.payrollNumber &&
+            shareADay(each, other),
+        ),
+    );
+    if (taken) throw refuse('member.payroll_number_duplicate', 409);
+    member.employments = wanted.map(
+      (each) =>
+        held.find(
+          (stored) =>
+            stored.employerId === each.employerId &&
+            stored.payrollNumber === each.payrollNumber &&
+            stored.fromDate === each.fromDate &&
+            stored.toDate === each.toDate,
+        ) ?? { id: randomUUID(), ...each },
+    );
+    member.rowVersion += 1;
+    member.updatedAt = new Date().toISOString();
+    recordMemberEvent(context, access, member, 'member.employments_replace');
+    return mutationAnswer(member);
+  });
+}
+
 export const memberRoutes: Route[] = [
   route('POST', PATH, capture),
   route('GET', PATH, list),
@@ -867,4 +1004,6 @@ export const memberRoutes: Route[] = [
   route('PUT', `${PATH}/:member_id/identifiers`, replaceIdentifiers),
   route('GET', `${PATH}/:member_id/related-parties`, relatedParties),
   route('PUT', `${PATH}/:member_id/related-parties`, replaceRelatedParties),
+  route('GET', `${PATH}/:member_id/employments`, employments),
+  route('PUT', `${PATH}/:member_id/employments`, replaceEmployments),
 ];

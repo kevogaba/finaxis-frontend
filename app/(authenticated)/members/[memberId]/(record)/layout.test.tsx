@@ -31,6 +31,7 @@ vi.mock('@/modules/members/record/member-record-service', () => ({
   getMember: (...args: unknown[]) => getMember(...args) as unknown,
   getMemberIdentifiers: (...args: unknown[]) => getMemberIdentifiers(...args) as unknown,
   getMemberRelatedParties: () => Promise.resolve({ masked: false, parties: [] }),
+  getMemberEmployments: () => Promise.resolve({ masked: false, employments: [] }),
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
@@ -95,9 +96,17 @@ describe('MemberRecordLayout', () => {
       'Overview',
       'Addresses',
       'Identity and contacts',
+      'Employment',
       'Next of kin and nominees',
     ]);
     expect(screen.getByText('Open tab')).toBeInTheDocument();
+  });
+
+  it('has no employment for a member who is not one person', async () => {
+    getMember.mockResolvedValue({ ...record, memberType: 'CORPORATE' });
+    await show();
+    expect(screen.queryByRole('tab', { name: 'Employment' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Addresses' })).toBeInTheDocument();
   });
 
   it('leaves out a number not issued yet, and falls back to the branch’s short id', async () => {

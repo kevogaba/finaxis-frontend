@@ -48,7 +48,7 @@ test.describe('member applications', () => {
 
     await expect(heading(page, 'Neema Example')).toBeVisible();
     await expect(page).toHaveTitle(/^Member record/);
-    await expect(mainText(page, 'Not started')).toHaveCount(6);
+    await expect(mainText(page, 'Not started')).toHaveCount(7);
 
     await main(page).getByRole('link', { name: 'Add personal details' }).first().click();
     await expect(heading(page, 'Edit personal details')).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('member applications', () => {
     await page.getByRole('tab', { name: 'Overview' }).click();
     // Saving the addresses kept the person.
     await expect(mainText(page, '1 Feb 1990')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(4);
+    await expect(mainText(page, 'Not started')).toHaveCount(5);
 
     // The main button now leads to what is left.
     await main(page).getByRole('link', { name: 'Add identity and contacts' }).first().click();
@@ -107,7 +107,7 @@ test.describe('member applications', () => {
     await field(page, /^Phone/).fill('0700 000 199');
     await main(page).getByRole('button', { name: 'Save changes' }).click();
     await expect(heading(page, 'Neema Asha Example')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(3);
+    await expect(mainText(page, 'Not started')).toHaveCount(4);
     await main(page).getByRole('tab', { name: 'Identity and contacts' }).click();
     await expect(rowsOf(page, 'Identity and contacts')).toHaveCount(3);
     await expect(mainText(page, '98765432')).toBeVisible();
@@ -339,38 +339,46 @@ test.describe('member applications', () => {
     await expect(mainText(page, "Your role doesn't let you start applications.")).toBeVisible();
   });
 
+  // Two halves: one scan of all twelve pages comes too near the limit of a test on a busy machine.
+  const PAGES = {
+    'the draft': [
+      [LIST, 'Applications'],
+      [START, 'Start application'],
+      [OWN, 'Amina Draftee'],
+      [`${OWN}/edit/personal`, 'Edit personal details'],
+      [`${OWN}/edit/name`, 'Edit name and membership'],
+      [`${OWN}/addresses`, 'Amina Draftee'],
+    ],
+    'its sections': [
+      [`${OWN}/edit/addresses`, 'Add addresses'],
+      [`${OWN}/edit/addresses/postal`, 'Edit postal address'],
+      [`${OWN}/edit/identity`, 'Edit identity and contacts'],
+      [`${OWN}/related-parties`, 'Amina Draftee'],
+      [`${OWN}/edit/related-parties/next-of-kin/new`, 'Add next of kin'],
+      [`${OWN}/edit/related-parties/nominee/new`, 'Add nominee'],
+    ],
+  } as const;
   for (const a11yCase of A11Y_CASES) {
-    test(`has no serious accessibility violation (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
-      context,
-      page,
-    }, testInfo) => {
-      await applyA11yCase(page, a11yCase);
-      await authenticate(context, testInfo, 'members');
-      await enterAdmin(page, LIST, { heading: 'Applications' });
-      for (const [path, title] of [
-        [LIST, 'Applications'],
-        [START, 'Start application'],
-        [OWN, 'Amina Draftee'],
-        [`${OWN}/edit/personal`, 'Edit personal details'],
-        [`${OWN}/edit/name`, 'Edit name and membership'],
-        [`${OWN}/addresses`, 'Amina Draftee'],
-        [`${OWN}/edit/addresses`, 'Add addresses'],
-        [`${OWN}/edit/addresses/postal`, 'Edit postal address'],
-        [`${OWN}/edit/identity`, 'Edit identity and contacts'],
-        [`${OWN}/related-parties`, 'Amina Draftee'],
-        [`${OWN}/edit/related-parties/next-of-kin/new`, 'Add next of kin'],
-        [`${OWN}/edit/related-parties/nominee/new`, 'Add nominee'],
-      ] as const) {
-        await page.goto(path);
-        await expect(heading(page, title)).toBeVisible();
-        await expectA11yCaseApplied(page, a11yCase);
-        await expectNoSeriousOrCriticalViolations(page);
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          ),
-        ).toBeLessThanOrEqual(0);
-      }
-    });
+    for (const [part, pages] of Object.entries(PAGES)) {
+      test(`has no serious accessibility violation: ${part} (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
+        context,
+        page,
+      }, testInfo) => {
+        await applyA11yCase(page, a11yCase);
+        await authenticate(context, testInfo, 'members');
+        await enterAdmin(page, LIST, { heading: 'Applications' });
+        for (const [path, title] of pages) {
+          await page.goto(path);
+          await expect(heading(page, title)).toBeVisible();
+          await expectA11yCaseApplied(page, a11yCase);
+          await expectNoSeriousOrCriticalViolations(page);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+            ),
+          ).toBeLessThanOrEqual(0);
+        }
+      });
+    }
   }
 });

@@ -654,6 +654,7 @@ export interface FakeMember {
   identifiers?: FakeMemberIdentifier[];
   /** The current related parties, whole, in the order they were added. */
   relatedParties?: FakeRelatedParty[];
+  employments?: FakeEmployment[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -687,6 +688,14 @@ export interface FakeMemberIdentifier {
   value: string;
   verificationStatus: 'UNVERIFIED' | 'VERIFIED' | 'FAILED';
   expiresOn?: string;
+}
+
+export interface FakeEmployment {
+  id: string;
+  employerId: string;
+  payrollNumber?: string;
+  fromDate: string;
+  toDate?: string;
 }
 
 export interface FakeRelatedParty {

@@ -6,7 +6,7 @@ vi.mock('@/lib/api/tenant-api', () => ({
   apiGet: (...args: unknown[]) => apiGet(...args) as unknown,
 }));
 
-const { getMember, getMemberIdentifiers, getMemberRelatedParties } =
+const { getMember, getMemberEmployments, getMemberIdentifiers, getMemberRelatedParties } =
   await import('./member-record-service');
 
 const ID = '1e000000-0000-4000-8000-000000000001';
@@ -18,6 +18,7 @@ describe('member record reads', () => {
     [getMember, `/api/v1/members/${ID}`],
     [getMemberIdentifiers, `/api/v1/members/${ID}/identifiers`],
     [getMemberRelatedParties, `/api/v1/members/${ID}/related-parties`],
+    [getMemberEmployments, `/api/v1/members/${ID}/employments`],
   ])('reads %o', async (read, path) => {
     await read(ID);
     expect(apiGet).toHaveBeenCalledWith(path, expect.anything());

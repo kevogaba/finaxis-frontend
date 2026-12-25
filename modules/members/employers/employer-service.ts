@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import type { SelectOption } from '@/lib/countries';
 import { employerPageSchema, employerSchema } from './employer-contract';
 import { employerListApiPath, type EmployerQuery } from './employer-query';
 
@@ -15,3 +16,27 @@ export function listEmployers(query: EmployerQuery) {
 export const getEmployer = cache(async (employerId: string) => {
   return await apiGet(`/api/v1/tenant/employers/${uuidSchema.parse(employerId)}`, employerSchema);
 });
+
+const CHOICE_PAGE_SIZE = 100;
+const CHOICE_PAGE_CEILING = 5;
+
+export interface EmployerChoices {
+  options: SelectOption[];
+  /** The read stopped at its ceiling with more employers beyond it. */
+  capped: boolean;
+}
+
+/** The active employers a member can be linked to, by name: at most 500. */
+export async function activeEmployerOptions(): Promise<EmployerChoices> {
+  const options: SelectOption[] = [];
+  let capped = false;
+  for (let page = 0; page < CHOICE_PAGE_CEILING; page += 1) {
+    const result = await listEmployers({ status: 'ACTIVE', page, size: CHOICE_PAGE_SIZE });
+    options.push(
+      ...result.items.map(({ id, name, code }) => ({ value: id, label: `${name} (${code})` })),
+    );
+    if (!result.page.hasNext) break;
+    capped = page === CHOICE_PAGE_CEILING - 1;
+  }
+  return { options: options.sort((a, b) => a.label.localeCompare(b.label)), capped };
+}

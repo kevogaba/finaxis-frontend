@@ -432,3 +432,89 @@ Configuration changes (`config_change.view`), module `member`, one row per colum
 | `entity_type` | `table_affected` | Columns                                                                                                                                                                                             |
 | ------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `EMPLOYER`    | `employer`       | `code`, `name`, `check_off_code`, `status`, `proposed_name`, `proposed_check_off_code`, `proposed_status`, in clear. A proposal and its decision each write rows; `approved_by` only on an approval |
+
+## A member's employments: `/api/v1/members/{member_id}/employments`
+
+From `MemberEmploymentController`, `MemberEmploymentService` and `MemberEmploymentRules`. No new permission: the read is
+the member's (`member.view`), the write the draft's (`member.capture`). Neither needs an `employer.*` code, but
+choosing an employer does: only the employer list answers with ids, and that needs `employer.view`.
+
+### `GET /api/v1/members/{member_id}/employments`
+
+`member_id`, `row_version` (the member's own), `masked` and `employments`, by `from_date` and then id, not paginated (at
+most 20). Needs `member.view`, **target-aware** on the member's home branch. It is served for a member of any status.
+
+| Field            | Type           | Note                                                                                          |
+| ---------------- | -------------- | --------------------------------------------------------------------------------------------- |
+| `id`             | UUID           | An amended employment gets a new one                                                          |
+| `employer_id`    | UUID           |                                                                                               |
+| `employer_code`  | string         |                                                                                               |
+| `employer_name`  | string         | The approved name today, not the one when it was recorded. The employer's status is not given |
+| `payroll_number` | string or null | Whole only for the author of a `DRAFT` (`masked: false`); masked for everyone else            |
+| `from_date`      | date           | `dd-MM-yyyy`                                                                                  |
+| `to_date`        | date or null   | `dd-MM-yyyy`, the last day included. Null while it goes on                                    |
+
+- A past employment is still listed. One that was removed or replaced is not, and no staff read shows it (only an access
+  request's export does).
+- A masked payroll number shows its last four characters, and never more than half of it.
+- `masked` is true for everybody but the author, also when there is no payroll number or no employment.
+
+Its refusals are those of the record reads: 400 `invalid_parameter`, 403 `forbidden`, 404 `resource_not_found` (a
+tenant-wide reader only) and 409 `data_keys.unavailable`.
+
+### `PUT /api/v1/members/{member_id}/employments`
+
+Replaces the whole set a **draft** holds, by its author: what is left out goes, and an unchanged employment keeps its
+row. Needs `member.capture` as the draft's `PUT` does: by the route in the selected context, then by the service, with
+`member.view`, at the member's home branch. Takes an `Idempotency-Key`, and answers `{id, status, row_version}`,
+the member's.
+
+- `row_version`: the member's own, required. Every save moves it, one that changes nothing included, so the other
+  sections' forms need a new read.
+- `employments`: required, at most 20; `[]` removes them all.
+
+| Field            | Required | Rule                                                                                                                                                                              |
+| ---------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `employer_id`    | yes      | An `ACTIVE` employer (below)                                                                                                                                                      |
+| `payroll_number` | no       | 1 to 60 characters as typed; kept in capitals without spaces, 1 to 40 of `A-Z`, `0-9`, `/`, `.` and `-`, with a letter or digit. Leave it out when there is none: `""` is refused |
+| `from_date`      | yes      | `dd-MM-yyyy`, year 1 to 9999. It may be in the future                                                                                                                             |
+| `to_date`        | no       | `dd-MM-yyyy`, not before `from_date`. The last day, included                                                                                                                      |
+
+- **Several employers at once are allowed.** Two periods of one employer may not share a day: after one that ends on the
+  31st, the next starts on the 1st. An employment with no end is the employer's last.
+- **Only an `ACTIVE` employer takes a new employment**, one whose deactivation waits included. `PENDING_APPROVAL`,
+  `REJECTED`, `WITHDRAWN`, `INACTIVE` and unknown employers are refused alike.
+- **An employment already recorded with an employer that is now `INACTIVE`** may be kept, removed, ended or ended sooner,
+  and its payroll number corrected. Its start may not change, its end may not move later or be cleared, and once removed
+  it cannot be put back.
+- **A payroll number is one employment's per employer on each day**, across the institution's members, drafts and
+  withdrawn applications included. It can be used again from the day after an employment's `to_date`, or once that
+  employment is removed.
+
+Refused first as the draft's `PUT` is, in this order: 403 `forbidden`, 404 `resource_not_found`, 403 `member.not_author`,
+409 `member.erased`, 409 `member.not_draft`, 409 `member.stale`. Then, never saying which entry:
+
+| Refusal                                      | When                                                                                                                 |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 422 `member.employment_not_allowed`          | The member is not an individual, and the set is not empty                                                            |
+| 422 `member.employment_period_invalid`       | It ends before it starts, or a year is out of range                                                                  |
+| 422 `member.employment_periods_overlap`      | Two periods of one employer share a day, the same employment stated twice included                                   |
+| 422 `member.payroll_number_invalid`          | A payroll number that cannot be one                                                                                  |
+| 409 `data_keys.unavailable`                  | A payroll number cannot be protected                                                                                 |
+| 422 `member.employment_employer_unavailable` | An employer that does not take it                                                                                    |
+| 409 `member.payroll_number_duplicate`        | Another employment of the employer has the number on one of the days. No member is named, and the attempt is audited |
+
+Before all of them, 400 `validation_failed` names a missing or over-long field, and 400 `invalid_json` is a date in
+another form, an impossible date, a `null` entry or an unknown field.
+
+**An `ACTIVE` member's employments cannot be changed.** Only a `DRAFT`'s can, by the person who captured it; changes to an
+admitted member are platform issue 545.
+
+**The home branch** decides who may read and write them, nothing else: an employer belongs to no branch, so any draft may
+name any `ACTIVE` one. Moving a draft to another branch keeps its employments.
+
+### What it writes to the logs
+
+`member.employments_replace` on the `MEMBER`: saved (`employmentCount`), or `DENIED` to anyone but the author and for a
+payroll number already registered. The change log holds one `MEMBER_EMPLOYMENT` row per column, **all masked**, `ADD` and
+`DELETE` only, under the employment's own id.

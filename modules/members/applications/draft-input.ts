@@ -57,6 +57,11 @@ export const removePartyInput = z.object({
   partyId: uuidSchema,
 });
 
+/** The employments of a draft without one of them. */
+export const removeEmploymentInput = removePartyInput
+  .omit({ partyId: true })
+  .extend({ employmentId: uuidSchema });
+
 /** A refusal's code, the message for it, and what to say at a field. */
 export type Explained = readonly [string, string, Partial<Record<string, string>>?];
 
