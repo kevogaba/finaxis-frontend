@@ -205,7 +205,8 @@ app/
 │   │                            # addresses/, identity/, related-parties/, employment/,
 │   │                            # signatories/, signs-for/, documents/, consents/), its applications/ (the drafts, and
 │   │                            # new/) and a draft's sections, one form page each
-│   │                            # ([memberId]/edit/), consents/new/. layout.tsx redirects a platform context and
+│   │                            # ([memberId]/edit/), consents/new/, data-requests/new/, and the lists
+│   │                            # and records of data-requests/. layout.tsx redirects a platform context and
 │   │                            # shows a forbidden state without member.view
 │   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
 │   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
@@ -323,7 +324,8 @@ modules/
 │                                # and form), record/ (contract, rules, service and the record's
 │                                # tables) and applications/ (who may change a draft, the forms'
 │                                # schemas and Server Actions, and their shared parts), consent/
-│                                # (what a member agrees to); wire
+│                                # (what a member agrees to) and data-requests/ (what they ask
+│                                # about their own data); wire
 │                                # contract in
 │                                # docs/superpowers/specs/2026-12-24-members-api-contract.md
 ├── accounting/                # Accounting module: access check, capabilities summary,
@@ -455,7 +457,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
 - Accounting is a route-level workspace inside the tenant context, not a third context module: the
   shell picks its navigation from the pathname (`components/shell/workspace.ts`), and the switcher's
   Accounting tile (shown with any accounting view permission) just navigates to `/accounting`. Members
-  (`/members`, shown with `member.view` held anywhere) works the same way.
+  (`/members`, shown with `member.view` or `employer.view` held anywhere, or `data_subject_request.view`
+  held tenant-wide) works the same way.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
   (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
   `TablePagination` (`docs/ui-patterns.md`, Pagination).

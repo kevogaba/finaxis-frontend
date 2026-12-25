@@ -6,14 +6,18 @@ import { renderWithProviders } from '@/test/test-utils';
 const { downloadFile } = vi.hoisted(() => ({ downloadFile: vi.fn() }));
 vi.mock('@/lib/download-file', () => ({ downloadFile }));
 
-const { DocumentDownload } = await import('./document-download');
+const { FileDownload } = await import('./file-download');
 
-describe('DocumentDownload', () => {
+const REFUSALS = { resource_not_found: 'It was replaced or removed.', forbidden: 'No access.' };
+
+describe('FileDownload', () => {
   beforeEach(() => downloadFile.mockReset());
 
   it('saves the file, and names a refusal beside the button', async () => {
     const user = userEvent.setup();
-    renderWithProviders(<DocumentDownload path="/x" name="Photo" fileName="photo" />);
+    renderWithProviders(
+      <FileDownload path="/x" name="Photo" fileName="photo" refusals={REFUSALS} />,
+    );
     const button = screen.getByRole('button', { name: 'Download Photo' });
     downloadFile.mockResolvedValueOnce({ ok: false, status: 404, code: 'resource_not_found' });
     await user.click(button);
@@ -26,15 +30,16 @@ describe('DocumentDownload', () => {
   });
 
   it.each([
-    [409, 'document_store.integrity_failed', /damaged/],
     [503, 'document_store.unavailable', /Try again in a few minutes/],
-    [403, 'forbidden', /don't have access/],
+    [403, 'forbidden', /No access/],
     [429, 'rate_limit_exceeded', /Wait a minute/],
     [401, null, /session has ended/],
   ])('says what a %i %s means', async (status, code, message) => {
     const user = userEvent.setup();
     downloadFile.mockResolvedValueOnce({ ok: false, status, code });
-    renderWithProviders(<DocumentDownload path="/x" name="Photo" fileName="photo" />);
+    renderWithProviders(
+      <FileDownload path="/x" name="Photo" fileName="photo" refusals={REFUSALS} />,
+    );
     await user.click(screen.getByRole('button'));
     expect(await screen.findByText(message)).toBeInTheDocument();
   });

@@ -661,8 +661,27 @@ export interface FakeMember {
   documents?: FakeMemberDocument[];
   /** In the order they were recorded. */
   consents?: FakeConsent[];
+  /** The ISO day an application was refused or withdrawn, or a member left. */
+  closedOn?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface FakeDataRequest {
+  id: string;
+  organisationId: string;
+  memberId: string;
+  kind: 'ACCESS' | 'RECTIFICATION' | 'ERASURE' | 'OBJECTION' | 'CONSENT_WITHDRAWAL';
+  status: 'OPEN' | 'COMPLETED' | 'REFUSED';
+  /** ISO dates. */
+  receivedOn: string;
+  dueOn: string | null;
+  outcomeCode: 'FULFILLED' | 'PARTLY_FULFILLED' | 'NO_ACTION_NEEDED' | 'ERASED' | null;
+  refusalReason: string | null;
+  recordedBy: string;
+  completedBy: string | null;
+  completedAt: string | null;
+  rowVersion: number;
 }
 
 export interface FakeConsent {
@@ -939,6 +958,8 @@ export interface RunState {
   messageTemplates?: FakeMessageTemplate[];
   /** The society's members (#532, V76). */
   members?: FakeMember[];
+  /** #542: what members ask about their own data; absent reads as none. */
+  dataRequests?: FakeDataRequest[];
   /** The institution's employers (platform pull request 775, V84). */
   employers?: FakeEmployer[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */

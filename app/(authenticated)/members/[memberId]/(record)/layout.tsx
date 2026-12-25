@@ -19,12 +19,14 @@ import { shortId } from '@/lib/format';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import {
   DRAFT_NOTE,
+  isErased,
   nextDraftSection,
   recordBack,
   sectionAction,
   showsRelatedParties,
 } from '@/modules/members/applications/application-rules';
 import { readDraftEditBlock, readDraftSections } from '@/modules/members/applications/draft-access';
+import { recordsDataRequests } from '@/modules/members/data-requests/request-rules';
 import { getMember, getMemberRelatedParties } from '@/modules/members/record/member-record-service';
 import {
   hasNextOfKin,
@@ -68,12 +70,11 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   }
 
   const record = member.value;
-  const block = await readDraftEditBlock(
-    record,
-    permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined),
-  );
+  const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
+  const block = await readDraftEditBlock(record, holder);
   const next = block === null ? nextDraftSection(await readDraftSections(record)) : null;
   const base = `/members/${memberId}`;
+  const records = recordsDataRequests(holder) && !isErased(record);
   const individual = isIndividual(record.memberType);
   const kin = hasNextOfKin(record.memberType)
     ? null
@@ -98,10 +99,21 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           .join(' · ')}
         status={<StatusChip value={record.status} />}
         actions={
-          next && (
+          (next !== null || records) && (
             <HeaderActions
               subject={record.displayName}
-              primary={{ id: next.id, label: sectionAction(next).full, href: next.href }}
+              primary={next && { id: next.id, label: sectionAction(next).full, href: next.href }}
+              more={
+                records
+                  ? [
+                      {
+                        id: 'data-request',
+                        label: 'Record a data request',
+                        href: `${base}/data-requests/new`,
+                      },
+                    ]
+                  : []
+              }
             />
           )
         }

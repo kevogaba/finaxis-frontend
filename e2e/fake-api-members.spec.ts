@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { EMPLOYER_IDS, IDS, MEMBER_IDS, type ScenarioName } from './fake-api/scenarios.mts';
+import {
+  DATA_REQUEST_IDS,
+  EMPLOYER_IDS,
+  IDS,
+  MEMBER_IDS,
+  type ScenarioName,
+} from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
 
 const PATH = '/members';
@@ -783,6 +789,66 @@ test.describe('fake API members (platform #532, V76)', () => {
 
     const scoped = await reader(request, 'members-branch-scoped');
     expect((await scoped.send('POST', own, no)).status()).toBe(403);
+  });
+
+  test('keeps what members ask about their data, and erases by a second person', async ({
+    request,
+  }) => {
+    const { get, send } = await reader(request, 'members');
+    const at = '../data-subject-requests';
+    const listed = async (query: string) =>
+      (await (await get(`/${at}${query}`)).json()) as { items: Record<string, unknown>[] };
+    expect((await listed('?status=OPEN&overdue=true')).items).toMatchObject([
+      { id: DATA_REQUEST_IDS.overdue, due_on: '20-08-2026', overdue: true },
+    ]);
+
+    // A withdrawal opens a request of its own; a no to what was never agreed opens none.
+    const no = { granted: false, method: 'IN_PERSON', wording_version: '2026-01' };
+    const consents = `/${MEMBER_IDS.recorded}/consents`;
+    await send('POST', consents, { ...no, purpose: 'CREDIT_BUREAU' });
+    await send('POST', consents, { ...no, purpose: 'MARKETING' });
+    const withdrawals = (await listed('?status=OPEN&size=50')).items.filter(
+      ({ kind }) => kind === 'CONSENT_WITHDRAWAL',
+    );
+    expect(withdrawals).toMatchObject([{ due_on: null, overdue: false }]);
+
+    const body = { member_id: MEMBER_IDS.recorded, kind: 'OBJECTION' };
+    expect(await codeOf(await send('POST', `/${at}`, body))).toBe(
+      'data_subject_request.due_date_required',
+    );
+    expect((await send('POST', `/${at}`, { ...body, due_on: '30-09-2026' })).status()).toBe(201);
+
+    const access = `/${at}/${DATA_REQUEST_IDS.access}`;
+    const file = await get(`${access}/export`);
+    expect(file.headers()['content-disposition']).toContain('.json"');
+    expect((await send('POST', `${access}/complete`, { outcome_code: 'FULFILLED' })).status()).toBe(
+      200,
+    );
+    expect(await codeOf(await send('POST', `${access}/refuse`, { reason: 'Late' }))).toBe(
+      'data_subject_request.not_open',
+    );
+
+    const erase = (id: string, confirmation: string) =>
+      send('POST', `/${at}/${id}/approve-erasure`, { confirmation });
+    expect(await codeOf(await erase(DATA_REQUEST_IDS.currentErasure, 'GF-000027'))).toBe(
+      'member.erasure_current_member',
+    );
+    expect(await codeOf(await erase(DATA_REQUEST_IDS.erasure, 'Bakari'))).toBe(
+      'member.erasure_confirmation_mismatch',
+    );
+    expect((await erase(DATA_REQUEST_IDS.erasure, 'bakari draftee')).status()).toBe(200);
+    expect(await (await get(`/${MEMBER_IDS.checkerDraft}`)).json()).toMatchObject({
+      display_name: '[erased]',
+      status: 'DRAFT',
+    });
+
+    const expired = await reader(request, 'members-expired');
+    expect(await (await expired.get(`/${at}/expired-records`)).json()).toMatchObject({
+      items: [
+        { member_id: MEMBER_IDS.exited, member_status: 'EXITED', closed_on: '30-06-2018' },
+        { member_id: MEMBER_IDS.withdrawn, member_status: 'WITHDRAWN' },
+      ],
+    });
   });
 
   test('answers who signs for a member, without the name of one the reader can’t view', async ({

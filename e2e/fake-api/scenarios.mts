@@ -14,6 +14,7 @@ import type {
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
   FakeReportingLine,
+  FakeDataRequest,
   FakeEmployer,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
@@ -857,6 +858,7 @@ export const MEMBER_IDS = {
   suspended: '1e000000-0000-4000-8000-000000000027',
   exiting: '1e000000-0000-4000-8000-000000000028',
   exited: '1e000000-0000-4000-8000-000000000029',
+  withdrawn: '1e000000-0000-4000-8000-000000000032',
   draft: '1e000000-0000-4000-8000-000000000030',
   checkerDraft: '1e000000-0000-4000-8000-000000000031',
   branchReaderRole: '1e100000-0000-4000-8000-000000000001',
@@ -1135,6 +1137,7 @@ function membersSeed(): FakeMember[] {
       displayName: 'Omari Example',
       memberNumber: 'GF-000029',
       status: 'EXITED',
+      closedOn: '2018-06-30',
     }),
     // Drafts: one Jane captured, one the checker did. Neither has a number yet.
     member({
@@ -1158,6 +1161,71 @@ function membersSeed(): FakeMember[] {
       status: 'DRAFT',
       homeBranchId: IDS.westlands,
       rowVersion: 0,
+    }),
+  ];
+}
+
+export const DATA_REQUEST_IDS = {
+  access: '1e800000-0000-4000-8000-000000000001',
+  overdue: '1e800000-0000-4000-8000-000000000002',
+  erasure: '1e800000-0000-4000-8000-000000000003',
+  currentErasure: '1e800000-0000-4000-8000-000000000004',
+  refused: '1e800000-0000-4000-8000-000000000005',
+} as const;
+
+/** The checker recorded both erasures, so Jane is the second person. The business date is
+ * 08-09-2026 or the day before. */
+function dataRequestsSeed(): FakeDataRequest[] {
+  const request = (
+    over: Partial<FakeDataRequest> & Pick<FakeDataRequest, 'id' | 'memberId' | 'kind'>,
+  ): FakeDataRequest => ({
+    organisationId: IDS.greenfield,
+    status: 'OPEN',
+    receivedOn: '2026-09-01',
+    dueOn: '2026-10-01',
+    outcomeCode: null,
+    refusalReason: null,
+    recordedBy: IDS.checker,
+    completedBy: null,
+    completedAt: null,
+    rowVersion: 0,
+    ...over,
+  });
+  return [
+    request({
+      id: DATA_REQUEST_IDS.access,
+      memberId: MEMBER_IDS.recorded,
+      kind: 'ACCESS',
+      recordedBy: IDS.jane,
+    }),
+    request({
+      id: DATA_REQUEST_IDS.overdue,
+      memberId: MEMBER_IDS.dormant,
+      kind: 'RECTIFICATION',
+      receivedOn: '2026-07-20',
+      dueOn: '2026-08-20',
+    }),
+    request({
+      id: DATA_REQUEST_IDS.erasure,
+      memberId: MEMBER_IDS.checkerDraft,
+      kind: 'ERASURE',
+      dueOn: '2026-10-02',
+    }),
+    request({
+      id: DATA_REQUEST_IDS.currentErasure,
+      memberId: MEMBER_IDS.suspended,
+      kind: 'ERASURE',
+      dueOn: '2026-10-03',
+    }),
+    request({
+      id: DATA_REQUEST_IDS.refused,
+      memberId: MEMBER_IDS.dormant,
+      kind: 'OBJECTION',
+      status: 'REFUSED',
+      refusalReason: 'The statements are required by law.',
+      completedBy: IDS.jane,
+      completedAt: '2026-08-14T09:15:00Z',
+      rowVersion: 1,
     }),
   ];
 }
@@ -1253,9 +1321,38 @@ function membersScenario(): RunState {
     ],
     members: membersSeed(),
     employers: employersSeed(),
+    dataRequests: dataRequestsSeed(),
     bylaws: membersBylaws(),
     // The pack's languages: English and Swahili.
     chartTemplates: { languages: ['en', 'sw'], adoptions: [] },
+  };
+}
+
+/** `members` with records past their time: an application withdrawn long ago, and a former member
+ * the institution keeps for seven years. */
+function membersExpiredScenario(): RunState {
+  const state = membersScenario();
+  return {
+    ...state,
+    members: [
+      ...(state.members ?? []),
+      member({
+        id: MEMBER_IDS.withdrawn,
+        displayName: 'Zuri Applicant',
+        status: 'WITHDRAWN',
+        closedOn: '2025-03-01',
+      }),
+    ],
+    tenantSettings: [
+      ...state.tenantSettings,
+      {
+        organisationId: IDS.greenfield,
+        key: 'member_exited_retention_years',
+        value: '7',
+        valueType: 'INTEGER',
+        sensitive: false,
+      },
+    ],
   };
 }
 
@@ -5363,6 +5460,10 @@ const BUILDERS = {
   'members-branch-scoped': () => membersBranchScopedScenario(),
   'members-branch-capturer': () => membersBranchScopedScenario('member.capture'),
   'members-empty': greenfieldTenant,
+  'members-expired': membersExpiredScenario,
+  // A data protection officer who can't view the members the requests are about (MG-14).
+  'members-data-officer': () =>
+    withoutPermission(membersScenario(), 'member.view', 'employer.view'),
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),
   'members-keys-unavailable': () => ({ ...membersScenario(), memberKeysUnavailable: true }),
   'members-denied': () =>
@@ -5370,6 +5471,8 @@ const BUILDERS = {
       membersScenario(),
       ...['member.view', 'member.capture', 'member.approve'],
       ...['employer.view', 'employer.manage', 'employer.approve'],
+      ...['data_subject_request.view', 'data_subject_request.manage'],
+      'data_subject_request.approve',
     ),
   // `members` without the employers: Jane still captures applications.
   'members-individuals-only': () => ({

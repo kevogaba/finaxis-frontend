@@ -78,7 +78,7 @@ const byName = (a: FakeMember, b: FakeMember) =>
   a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase()) ||
   a.id.localeCompare(b.id);
 
-const invalidParameter = (name: string) =>
+export const invalidParameter = (name: string) =>
   problem(400, 'invalid_parameter', `Invalid value for parameter '${name}'.`);
 
 function list(context: RouteContext): void {
@@ -142,7 +142,7 @@ function canonicalIdentifier(type: FakeMemberIdentifier['type'], raw: string): s
   }
 }
 
-const invalidBody = () => problem(400, 'validation_failed', 'Validation failed.');
+export const invalidBody = () => problem(400, 'validation_failed', 'Validation failed.');
 
 /** The `member-search` policy, 30 a minute for one person. Counts this one. */
 function countSearch(state: RunState): void {
@@ -482,7 +482,7 @@ function matching(value: unknown, accepts: (text: string) => boolean): string | 
 const oneOf = (value: unknown, known: readonly string[]) =>
   matching(value, (text) => known.includes(text));
 
-function required(value: unknown, max: number): string {
+export function required(value: unknown, max: number): string {
   const text = boundedText(value, max);
   if (text === null) throw invalidBody();
   return text;
@@ -497,7 +497,7 @@ function isWireDate(text: string): boolean {
 }
 const wireDate = (value: unknown) => matching(value, isWireDate);
 
-const isoOfWire = (wire: string) => wire.split('-').reverse().join('-');
+export const isoOfWire = (wire: string) => wire.split('-').reverse().join('-');
 
 interface DraftBody {
   homeBranchId: string;
@@ -615,7 +615,7 @@ const mutationAnswer = (member: FakeMember) => ({
   row_version: member.rowVersion,
 });
 
-function recordMemberEvent(
+export function recordMemberEvent(
   context: RouteContext,
   access: AccessContext,
   member: FakeMember,
@@ -1370,6 +1370,37 @@ function consents(context: RouteContext): void {
 
 const CONSENT_RECORD = 'member_consent.record';
 
+/** Whether a "no" ends a consent in force: the later of a channel's own entry and one for every
+ * channel decides. */
+function withdraws(entries: readonly FakeConsent[], { purpose, channel }: FakeConsent): boolean {
+  const channels = purpose === 'MARKETING' ? (channel ? [channel] : ['SMS', 'EMAIL']) : [null];
+  return channels.some(
+    (each) =>
+      entries
+        .filter((entry) => entry.purpose === purpose && [null, each].includes(entry.channel))
+        .at(-1)?.granted === true,
+  );
+}
+
+/** A withdrawal opens a request of its own, with no due date: the pack states no period. */
+function openWithdrawal(state: RunState, access: AccessContext, member: FakeMember): void {
+  (state.dataRequests ??= []).push({
+    id: randomUUID(),
+    organisationId: member.organisationId,
+    memberId: member.id,
+    kind: 'CONSENT_WITHDRAWAL',
+    status: 'OPEN',
+    receivedOn: businessDateOf(state, member.organisationId) ?? '2026-09-08',
+    dueOn: null,
+    outcomeCode: null,
+    refusalReason: null,
+    recordedBy: access.membership.userId,
+    completedBy: null,
+    completedAt: null,
+    rowVersion: 0,
+  });
+}
+
 /** `POST /members/{id}/consents`: adds an entry, for a member of any status. */
 async function recordConsent(context: RouteContext): Promise<void> {
   const access = requireContext(context);
@@ -1419,7 +1450,9 @@ async function recordConsent(context: RouteContext): Promise<void> {
         recordedAt: new Date().toISOString(),
         recordedBy: access.membership.userId,
       };
-      member.consents = [...(member.consents ?? []), entry];
+      const before = [...(member.consents ?? [])];
+      member.consents = [...before, entry];
+      if (!granted && withdraws(before, entry)) openWithdrawal(context.state, access, member);
       recordMemberEvent(context, access, member, 'member.consent_record');
       return { id: entry.id };
     },

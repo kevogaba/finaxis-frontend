@@ -8,6 +8,7 @@ import { authorityLimitRoutes } from './routes/authority-limits.mts';
 import { bylawRoutes } from './routes/bylaws.mts';
 import { messageTemplateRoutes } from './routes/message-templates.mts';
 import { businessCalendarRoutes } from './routes/business-calendar.mts';
+import { dataRequestRoutes } from './routes/data-requests.mts';
 import { employerRoutes } from './routes/employers.mts';
 import { memberRoutes } from './routes/members.mts';
 import { marketHolidayRoutes } from './routes/market-holidays.mts';
@@ -44,6 +45,7 @@ const routes: Route[] = [
   ...messageTemplateRoutes,
   ...memberRoutes,
   ...employerRoutes,
+  ...dataRequestRoutes,
   ...businessCalendarRoutes,
   ...marketHolidayRoutes,
   ...failedJobRoutes,

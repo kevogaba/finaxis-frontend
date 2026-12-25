@@ -27,6 +27,14 @@ describe('holdsMembersAccess', () => {
     ).toBe(true);
   });
 
+  it('counts the data requests’ view, held tenant-wide only', () => {
+    const code = 'data_subject_request.view';
+    expect(holdsMembersAccess(holder({ permissions: [code], tenantPermissions: [code] }))).toBe(
+      true,
+    );
+    expect(holdsMembersAccess(holder({ branchPermissions: { [code]: ['branch-1'] } }))).toBe(false);
+  });
+
   it('does not count a staff membership code, or capturing without the view', () => {
     expect(
       holdsMembersAccess(
