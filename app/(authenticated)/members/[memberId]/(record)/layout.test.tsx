@@ -63,6 +63,8 @@ const record = {
   homeBranchName: 'Head Office',
   createdBy: ME,
   submittedBy: null,
+  pendingChangeId: null,
+  admittedOn: '12-01-2026',
   displayName: 'Achieng Sample',
   preferredLanguage: 'en',
   person: null,
@@ -73,7 +75,7 @@ const record = {
 };
 
 async function show(memberId = MEMBER) {
-  renderWithProviders(
+  return renderWithProviders(
     await MemberRecordLayout({
       children: <p>Open tab</p>,
       params: Promise.resolve({ memberId }),
@@ -119,9 +121,23 @@ describe('MemberRecordLayout', () => {
       'Documents',
       'Consent',
       'Signs for',
+      'Changes',
       'History',
     ]);
     expect(screen.getByText('Open tab')).toBeInTheDocument();
+  });
+
+  it('says that a change waits, and has no changes before admission', async () => {
+    const { unmount } = await show();
+    expect(screen.queryByText(/waiting for a second person/)).not.toBeInTheDocument();
+    unmount();
+    getMember.mockResolvedValue({ ...record, pendingChangeId: 'c-1' });
+    const pending = await show();
+    expect(screen.getByText(/waiting for a second person/)).toBeInTheDocument();
+    pending.unmount();
+    getMember.mockResolvedValue({ ...record, status: 'REJECTED', admittedOn: null });
+    await show();
+    expect(screen.queryByRole('tab', { name: 'Changes' })).not.toBeInTheDocument();
   });
 
   it('has a group’s next of kin only where somebody is recorded, and never its employment', async () => {

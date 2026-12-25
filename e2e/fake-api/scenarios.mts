@@ -18,7 +18,9 @@ import type {
   FakeEmployer,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
+  FakeChangeSide,
   FakeMember,
+  FakeMemberChange,
   FakeMemberIdentifier,
   FakeMembership,
   FakeOrganisation,
@@ -28,6 +30,7 @@ import type {
   FakeUser,
   RunState,
 } from './state.mts';
+import { sideOf } from './member-change-side.mts';
 
 export const IDS = {
   platformOrganisation: '00000000-0000-0000-0000-000000000000',
@@ -92,6 +95,7 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'member.view',
   'member.capture',
   'member.approve',
+  'member_change.approve',
   // V80 and V82: the seeded administrators hold these too.
   'notification_template.view',
   'notification_template.manage',
@@ -872,6 +876,18 @@ export const MEMBER_IDS = {
   branchReaderGrant: '1e100000-0000-4000-8000-000000000002',
 } as const;
 
+/** `members-changes`: what waits for a second person, and what was decided. */
+export const CHANGE_IDS = {
+  /** The checker's, for the recorded member: a new name and phone, with the signed form. */
+  toDecide: '1ea00000-0000-4000-8000-000000000003',
+  /** Jane's own. */
+  own: '1ea00000-0000-4000-8000-000000000004',
+  /** The checker's, for a company at Westlands: new signatories without the signed mandate. */
+  incomplete: '1ea00000-0000-4000-8000-000000000005',
+  rejected: '1ea00000-0000-4000-8000-000000000001',
+  approved: '1ea00000-0000-4000-8000-000000000002',
+} as const;
+
 /** The 25 ACTIVE members: the first 15 at Head Office, the rest at Westlands. */
 const ACTIVE_MEMBER_NAMES = [
   'Achieng Sample',
@@ -1342,6 +1358,107 @@ function membersScenario(): RunState {
   };
 }
 
+function membersChangesScenario(): RunState {
+  const state = membersScenario();
+  const at = (number: number) => {
+    const found = state.members?.find(
+      ({ id }) => id === `1e000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
+    );
+    if (!found) throw new Error(`No member ${String(number)}`);
+    return found;
+  };
+  const change = (
+    id: string,
+    of: FakeMember,
+    after: FakeChangeSide,
+    over: Partial<FakeMemberChange> = {},
+  ): FakeMemberChange => ({
+    id,
+    memberId: of.id,
+    status: 'PENDING',
+    proposedBy: IDS.checker,
+    proposedAt: `2026-07-0${id.slice(-1)}T08:15:00Z`,
+    rowVersion: 1,
+    before: sideOf(of, after),
+    after,
+    declaresDocuments: false,
+    documents: [],
+    ...over,
+  });
+  const [recorded, second, company] = [at(1), at(2), at(ACTIVE_MEMBER_NAMES.length)];
+  const kept = (recorded.identifiers ?? []).map(({ type, value, expiresOn }) => ({
+    type,
+    value: type === 'PHONE' ? '+254700000199' : value,
+    ...(expiresOn !== undefined && { expiresOn }),
+  }));
+  return {
+    ...state,
+    memberChanges: [
+      change(
+        CHANGE_IDS.rejected,
+        recorded,
+        { preferredLanguage: 'en' },
+        {
+          status: 'REJECTED',
+          decidedBy: IDS.jane,
+          decidedAt: '2026-07-01T12:00:00Z',
+          decisionReason: 'The member asked to keep Swahili.',
+          rowVersion: 2,
+        },
+      ),
+      change(
+        CHANGE_IDS.approved,
+        recorded,
+        { employments: sideOf(recorded, { employments: [] }).employments?.slice(1) },
+        {
+          status: 'APPROVED',
+          decidedBy: IDS.jane,
+          decidedAt: '2026-07-02T12:00:00Z',
+          rowVersion: 2,
+        },
+      ),
+      change(
+        CHANGE_IDS.toDecide,
+        recorded,
+        {
+          person: { firstName: 'Achieng', ...recorded.person, lastName: 'Otieno' },
+          identifiers: kept,
+        },
+        {
+          declaresDocuments: true,
+          documents: [
+            {
+              id: '1eb00000-0000-4000-8000-000000000001',
+              type: 'SIGNED_FORM',
+              paymentReference: null,
+              expiresOn: null,
+              uploadedAt: '2026-07-03T08:20:00Z',
+              contentType: 'image/png',
+              content: ONE_PIXEL_PNG,
+              replaces: [],
+            },
+          ],
+        },
+      ),
+      change(
+        CHANGE_IDS.own,
+        second,
+        { homeBranchId: IDS.westlands, preferredLanguage: 'sw' },
+        { proposedBy: IDS.jane },
+      ),
+      change(CHANGE_IDS.incomplete, company, {
+        mandate: {
+          mandateRule: 'ALL',
+          signatories: [
+            { memberId: MEMBER_IDS.recorded, role: 'Managing director' },
+            { memberId: second.id, role: 'Director' },
+          ],
+        },
+      }),
+    ],
+  };
+}
+
 function membersReadyScenario(): RunState {
   const state = membersScenario();
   const draft = state.members?.find(({ id }) => id === MEMBER_IDS.draft);
@@ -1510,6 +1627,7 @@ function membersBranchScopedScenario(...codes: string[]): RunState {
     'member.view',
     'member.capture',
     'member.approve',
+    'member_change.approve',
     'member_document.view',
     'member_consent.record',
     ...codes,
@@ -5705,6 +5823,7 @@ const BUILDERS = {
   'members-ready': membersReadyScenario,
   'members-queue': membersQueueScenario,
   'members-queue-journals': () => withAdminPermission(membersQueueScenario(), 'journal.view'),
+  'members-changes': membersChangesScenario,
   'members-queue-no-fee-rule': () => ({
     ...membersQueueScenario(),
     entranceFeeRefusal: 'accounting.posting_rule_not_found',

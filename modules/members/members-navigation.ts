@@ -1,6 +1,7 @@
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import BusinessCenterOutlined from '@mui/icons-material/BusinessCenterOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
+import PublishedWithChangesOutlined from '@mui/icons-material/PublishedWithChangesOutlined';
 import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined';
 import PrivacyTipOutlined from '@mui/icons-material/PrivacyTipOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
@@ -21,6 +22,13 @@ export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
     href: '/members/applications',
     label: 'Applications',
     icon: AssignmentOutlined,
+    requiresAny: [MEMBER_VIEW],
+    anyBranch: true,
+  },
+  {
+    href: '/members/changes',
+    label: 'Changes',
+    icon: PublishedWithChangesOutlined,
     requiresAny: [MEMBER_VIEW],
     anyBranch: true,
   },

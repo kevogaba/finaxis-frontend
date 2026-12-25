@@ -53,7 +53,7 @@ const STATUSES: readonly FakeMember['status'][] = [
 
 const TYPES: readonly FakeMember['memberType'][] = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'];
 
-function requireView(access: AccessContext): BranchVisibility {
+export function requireView(access: AccessContext): BranchVisibility {
   requireTenantContext(access);
   const visibility = branchVisibility(access, VIEW);
   if (visibility !== 'all' && visibility.size === 0) {
@@ -292,12 +292,12 @@ export function visibleMember(context: RouteContext): {
 }
 
 /** The platform's `maskTail`: at most the last four characters, never more than half. */
-function maskTail(value: string): string {
+export function maskTail(value: string): string {
   const shown = Math.min(4, Math.floor(value.length / 2));
   return '*'.repeat(value.length - shown) + value.slice(value.length - shown);
 }
 
-function maskIdentifier(identifier: FakeMemberIdentifier): string {
+export function maskIdentifier(identifier: Pick<FakeMemberIdentifier, 'type' | 'value'>): string {
   if (identifier.type !== 'EMAIL') return maskTail(identifier.value);
   const [name = '', domain = ''] = identifier.value.split('@');
   return `${name.length > 1 ? name.charAt(0) : ''}***@${domain}`;
@@ -306,6 +306,46 @@ function maskIdentifier(identifier: FakeMemberIdentifier): string {
 /** Whole values are the author's, and only while the application is a draft. */
 const seesWhole = (access: AccessContext, member: FakeMember) =>
   member.status === 'DRAFT' && member.createdBy === access.membership.userId;
+
+export const wirePerson = (person: FakeMemberPerson) => ({
+  first_name: person.firstName,
+  middle_name: person.middleName ?? null,
+  last_name: person.lastName,
+  date_of_birth: person.dateOfBirth ?? null,
+  place_of_birth: person.placeOfBirth ?? null,
+  occupation: person.occupation ?? null,
+  gender: person.gender ?? null,
+  marital_status: person.maritalStatus ?? null,
+  nationality: person.nationality ?? null,
+});
+
+export const wireAddress = (address: FakeMemberAddress) => ({
+  address_type: address.type,
+  line1: address.line1,
+  line2: address.line2 ?? null,
+  locality: address.locality ?? null,
+  region: address.region ?? null,
+  postal_code: address.postalCode ?? null,
+  country_code: address.countryCode,
+});
+
+/** A related party but for their id, with what `whole` says about contacts and numbers. */
+export function wireParty(party: Omit<FakeRelatedParty, 'id'>, whole: boolean) {
+  const shown = (value: string | undefined) =>
+    value === undefined ? null : whole ? value : maskTail(value);
+  return {
+    relation_kind: party.kind,
+    full_name: party.fullName,
+    relationship: party.relationship,
+    contact: shown(party.contact),
+    allocation_percent: party.allocationPercent ?? null,
+    date_of_birth: party.dateOfBirth ?? null,
+    guardian_name: party.guardianName ?? null,
+    guardian_contact: shown(party.guardianContact),
+    identification_type: party.identificationType ?? null,
+    identification_number: shown(party.identificationNumber),
+  };
+}
 
 function detail(context: RouteContext): void {
   const { member } = visibleMember(context);
@@ -319,32 +359,17 @@ function detail(context: RouteContext): void {
   sendJson(context.res, 200, {
     ...summary,
     preferred_language: member.preferredLanguage ?? 'en',
-    person: person && {
-      first_name: person.firstName,
-      middle_name: person.middleName ?? null,
-      last_name: person.lastName,
-      date_of_birth: person.dateOfBirth ?? null,
-      place_of_birth: person.placeOfBirth ?? null,
-      occupation: person.occupation ?? null,
-      gender: person.gender ?? null,
-      marital_status: person.maritalStatus ?? null,
-      nationality: person.nationality ?? null,
-    },
-    addresses: (member.addresses ?? []).map((address) => ({
-      address_type: address.type,
-      line1: address.line1,
-      line2: address.line2 ?? null,
-      locality: address.locality ?? null,
-      region: address.region ?? null,
-      postal_code: address.postalCode ?? null,
-      country_code: address.countryCode,
-    })),
+    person: person && wirePerson(person),
+    addresses: (member.addresses ?? []).map(wireAddress),
     updated_at: member.updatedAt ?? summary.created_at,
     created_by: member.createdBy,
     submitted_by: member.submittedBy ?? null,
     decided_by: null,
     status_reason: member.statusReason ?? null,
-    pending_change_id: null,
+    pending_change_id:
+      context.state.memberChanges?.find(
+        ({ memberId, status }) => memberId === member.id && status === 'PENDING',
+      )?.id ?? null,
     // Set exactly for a member who was admitted.
     admitted_on: member.memberNumber === null ? null : (member.admittedOn ?? '14-01-2026'),
   });
@@ -372,24 +397,13 @@ function identifiers(context: RouteContext): void {
 function relatedParties(context: RouteContext): void {
   const { access, member } = visibleMember(context);
   const whole = seesWhole(access, member);
-  const shown = (value: string | undefined) =>
-    value === undefined ? null : whole ? value : maskTail(value);
   sendJson(context.res, 200, {
     member_id: member.id,
     row_version: member.rowVersion,
     masked: !whole,
     related_parties: (member.relatedParties ?? []).map((party) => ({
       id: party.id,
-      relation_kind: party.kind,
-      full_name: party.fullName,
-      relationship: party.relationship,
-      contact: shown(party.contact),
-      allocation_percent: party.allocationPercent ?? null,
-      date_of_birth: party.dateOfBirth ?? null,
-      guardian_name: party.guardianName ?? null,
-      guardian_contact: shown(party.guardianContact),
-      identification_type: party.identificationType ?? null,
-      identification_number: shown(party.identificationNumber),
+      ...wireParty(party, whole),
     })),
   });
 }
@@ -962,10 +976,11 @@ function partyRefusal(
     : null;
 }
 
-const statementOf = ({ id: _id, ...party }: FakeRelatedParty) =>
+/** What an entry of a member's set says, but for its id. */
+export const statementOf = (entry: object) =>
   JSON.stringify(
-    Object.entries(party)
-      .filter(([, value]) => value)
+    Object.entries(entry)
+      .filter(([field, value]) => field !== 'id' && value)
       .sort(),
   );
 
@@ -1242,7 +1257,7 @@ async function replaceSignatories(context: RouteContext): Promise<void> {
 
 const DOCUMENT_VIEW = 'member_document.view';
 /** `DocumentType`: how many of each a member holds at once; the last two only in later steps. */
-const DOCUMENT_LIMITS: Record<string, number> = {
+export const DOCUMENT_LIMITS: Record<string, number> = {
   PHOTO: 1,
   SIGNATURE: 1,
   ID_SCAN: 5,
@@ -1260,7 +1275,7 @@ const FILE_STARTS: Record<string, readonly number[]> = {
 };
 const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 
-const mayOpen = (access: AccessContext, member: FakeMember, type: string) =>
+export const mayOpen = (access: AccessContext, member: FakeMember, type: string) =>
   DOCUMENT_LIMITS[type] === 1 ||
   canSee(branchVisibility(access, DOCUMENT_VIEW), member.homeBranchId);
 
@@ -1293,7 +1308,12 @@ const documentAnswer = (member: FakeMember, documentId: string) => ({
   document_id: documentId,
 });
 
-function touch(context: RouteContext, access: AccessContext, member: FakeMember, action: string) {
+export function touch(
+  context: RouteContext,
+  access: AccessContext,
+  member: FakeMember,
+  action: string,
+) {
   member.rowVersion += 1;
   member.updatedAt = new Date().toISOString();
   recordMemberEvent(context, access, member, action);
@@ -1408,6 +1428,10 @@ function documentContent(context: RouteContext): void {
   if (DOCUMENT_LIMITS[document.type] !== 1) {
     recordMemberEvent(context, access, member, 'member.document_view');
   }
+  sendFile(context, document);
+}
+
+export function sendFile(context: RouteContext, document: FakeMemberDocument): void {
   context.res.writeHead(200, {
     'Content-Type': document.contentType,
     'Content-Disposition': 'attachment',

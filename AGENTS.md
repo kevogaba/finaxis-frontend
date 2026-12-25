@@ -296,7 +296,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   A member's identifiers (at most one of each type), employments (at most 20), signatories (at most 50), documents (at most 22) and next of kin,
   nominees and beneficiaries (at most 20 in one save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
   sets, which the platform answers whole; no licence for an unbounded list (plan
-  `docs/superpowers/plans/2026-12-24-members-03-record.md`).
+  `docs/superpowers/plans/2026-12-24-members-03-record.md`), and so are what one change to a member does to each of them and its files
+  (`modules/members/changes`). The queue of changes and a member's own are paginated.
   The member search (`/members/find`, `modules/members/find`) is a twenty-seventh, named exception, to the URL rule
   alone: it is server-paginated, but its criterion and page are component state, because a name or an identity number
   may never be in a URL (platform ADR 0062 P11). No field in it has a `name`, so a submit before hydration puts

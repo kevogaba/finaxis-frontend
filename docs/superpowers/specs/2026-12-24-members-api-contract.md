@@ -304,6 +304,48 @@ limit reached, names none. The `message` beside it is the platform's text and is
 | 404 `resource_not_found`    | A tenant-wide reader names an unknown member                                                             |
 | 409 `data_keys.unavailable` | A protected value cannot be opened                                                                       |
 
+## Changes to an admitted member: `/api/v1/members/{member_id}/changes`
+
+Checked at platform `ab99835` (issue 545 and pull request 808): `MemberChangeController`, `MemberChangeApprovalService`.
+Only an `ACTIVE`, `DORMANT`, `SUSPENDED` or `EXITING` member can be changed, and one change waits at a time (`pending_change_id` on the member).
+
+| Route                                           | Needs                                                                  |
+| ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `GET /member-changes`                           | `member.view`, target-aware                                            |
+| `GET .../changes`, `GET .../changes/{id}`       | `member.view` at the member's branch                                   |
+| `GET .../changes/{id}/documents/{id}/content`   | As the member's own documents; every open but a photo's is audited     |
+| `POST .../changes`, `.../withdraw`, file writes | `member.capture` at the member's branch, and at the new one for a move |
+| `POST .../approve`, `.../reject`                | `member_change.approve` at the same branches; never who proposed it    |
+
+- **The queue** takes one `status` (`PENDING` when none is named, any other word 400), `page` and `size` (25), the oldest first. A row has the
+  member's number and name. **A member's own list** has every status, the newest first, with `decided_by` and `decided_at`.
+- `sections`: `HOME_BRANCH`, `IDENTITY`, `ADDRESSES`, `LANGUAGE`, `IDENTIFIERS`, `RELATED_PARTIES`, `EMPLOYMENT`, `SIGNATORIES`, `DOCUMENTS`.
+- **One change** adds `decision_reason`, `values` and `documents`. `values` has `{ old, new, changed_fields }` for each section stated, `null` for
+  the others, and is `null` whole once the member is erased. The old side is always masked, the new one too but for its proposer while it
+  waits. A set's entries carry `changed`. `home_branch` has the codes and names of both branches, `null` where the reader can't see one.
+- A **document** lists what it `replaces`: the files it names, and the current photo or signature for a new one.
+- `row_version` is the **change's** on every act. Withdraw and approve take nothing else but `confirmations`; reject takes a `reason` (at most 500).
+- `confirmations`: `{ identifier_type, value }` for each number the change writes but an email, typed again.
+
+Approval refuses in this order. A refusal of what the change still needs comes only here (MG-23).
+
+| Refusal                                                                          | When                                                          |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| 409 `member.change_not_pending`                                                  |                                                               |
+| 409 `member.change_stale`                                                        | The version differs, or the member no longer has the old side |
+| 403 `member.change_checker_is_proposer`                                          |                                                               |
+| 409 `member.business_date_missing`, `member.change_not_allowed`, `member.erased` |                                                               |
+| 422 `member.change_empty`                                                        | Files were declared and none was added                        |
+| 422 `member.confirmation_not_expected`, `_required`, `_mismatch`                 | Without saying which number                                   |
+| 422 `member.document_expired`                                                    | A file of the change; the type in `violations[0].field`       |
+| 422 `member.document_required`                                                   | See below; the type in `violations[0].field`                  |
+| 409 `member.identifier_duplicate`, `member.payroll_number_duplicate`             |                                                               |
+| 422 the refusals of submission, 409 `regulatory.*`                               | What the touched sections then lack                           |
+
+A change needs, among its own files: `ID_SCAN` for a new national ID or passport number, `REGISTRATION_CERTIFICATE` for a registration number,
+`MANDATE` for signatories, and `SIGNED_FORM` for any difference in the phone number, the nominees or the beneficiaries.
+Withdraw is its proposer's (403 `member.change_not_proposer`).
+
 ## Message templates: `/api/v1/tenant/notification-templates`
 
 `GET` lists the texts of the messages to applicants and members, the institution's own first, then the platform's 46,

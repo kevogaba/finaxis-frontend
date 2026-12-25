@@ -1,0 +1,168 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import Alert from '@mui/material/Alert';
+import Paper from '@mui/material/Paper';
+import PublishedWithChangesOutlined from '@mui/icons-material/PublishedWithChangesOutlined';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { permissionHolder } from '@/auth/permissions';
+import { DescriptionList } from '@/components/data-display/description-list';
+import { EmptyState } from '@/components/data-display/empty-state';
+import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { PageStack } from '@/components/data-display/page-stack';
+import { RecordHero } from '@/components/data-display/record-hero';
+import { SectionCard } from '@/components/data-display/section-card';
+import { StatusChip } from '@/components/data-display/status-chip';
+import { PageHeader } from '@/components/shell/page-header';
+import { load } from '@/lib/api/load';
+import { getOrganisationCountry, getOrganisationTimeZone } from '@/lib/api/lookups';
+import { UUID_PATTERN } from '@/lib/api/wire';
+import { formatInstant } from '@/lib/format';
+import { readPeople } from '@/modules/members/changes/change-people';
+import {
+  changeActs,
+  changeNote,
+  changeViews,
+  missingEvidence,
+  missingEvidenceNote,
+  numbersToType,
+  sectionList,
+} from '@/modules/members/changes/change-rules';
+import { getMemberChange } from '@/modules/members/changes/change-service';
+import { ChangeActionsBar } from '@/modules/members/changes/components/change-actions-bar';
+import { ChangeFilesTable } from '@/modules/members/changes/components/change-files-table';
+import { ChangeSection } from '@/modules/members/changes/components/change-section';
+import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
+import { holdsDocumentView } from '@/modules/members/record/documents-rules';
+import { getMember } from '@/modules/members/record/member-record-service';
+
+/** Never the member's name: a title is kept in the browser's history. */
+export const metadata: Metadata = { title: 'Member change' };
+
+const EYEBROW = 'Members · Change';
+
+/** One change to a member: what it does, the files that prove it, and the second person's decision. */
+export default async function MemberChangePage({
+  params,
+}: {
+  params: Promise<{ memberId: string; changeId: string }>;
+}) {
+  const { memberId, changeId } = await params;
+  if (![memberId, changeId].every((id) => UUID_PATTERN.test(id))) notFound();
+  const [member, read, timeZone, country, selected] = await Promise.all([
+    load(getMember(memberId)),
+    load(getMemberChange(memberId, changeId)),
+    getOrganisationTimeZone(),
+    getOrganisationCountry(),
+    getCurrentContextProfile(),
+  ]);
+  if (selected.kind !== 'resolved') return null;
+  if (!member.ok || !read.ok) {
+    const problem = member.ok ? (read.ok ? null : read.problem) : member.problem;
+    if (problem === null) return null;
+    if (problem.code === 'resource_not_found') notFound();
+    return (
+      <>
+        <PageHeader eyebrow={EYEBROW} title="Member change" />
+        <Paper>
+          {problem.code === 'forbidden' ? (
+            <ForbiddenState description="You don't have access to this member." />
+          ) : (
+            <MemberReadProblem problem={problem} />
+          )}
+        </Paper>
+      </>
+    );
+  }
+
+  const change = read.value;
+  const { displayName, memberNumber, homeBranchId } = member.value;
+  const { profile } = selected;
+  const holder = permissionHolder(profile);
+  const lacking =
+    change.status === 'PENDING'
+      ? missingEvidence(
+          change.values,
+          change.documents.map(({ type }) => type),
+        )
+      : [];
+  const possible = changeActs(change, homeBranchId, profile.user_id, holder);
+  // The platform would refuse it, and only then say why (MG-23).
+  const acts = possible.filter((act) => act !== 'approve' || lacking.length === 0);
+  const person = await readPeople([change.proposedBy, change.decidedBy], profile);
+  const at = (iso: string) => {
+    const when = formatInstant(iso, timeZone);
+    return `${when.date} · ${when.time}`;
+  };
+  const views = change.values === null ? [] : changeViews(change.values);
+  const declaresFiles = change.sections.includes('DOCUMENTS');
+  return (
+    <>
+      <RecordHero
+        back={{ href: `/members/${memberId}/changes`, label: 'Back to the member’s changes' }}
+        avatar={{ kind: 'icon', icon: <PublishedWithChangesOutlined /> }}
+        eyebrow={EYEBROW}
+        title={displayName}
+        subtitle={[memberNumber, sectionList(change.sections)].filter(Boolean).join(' · ')}
+        status={<StatusChip value={change.status} />}
+        actions={
+          acts.length > 0 ? (
+            <ChangeActionsBar
+              change={{ id: change.id, memberId, rowVersion: change.rowVersion }}
+              subject={displayName}
+              acts={acts}
+              numbers={numbersToType(change.values)}
+              country={country}
+              contextOrganisationId={selected.context.organization.id}
+            />
+          ) : undefined
+        }
+        note={changeNote(change, homeBranchId, profile.user_id, holder)}
+      />
+      <PageStack>
+        {lacking.length > 0 && (
+          <Alert severity="warning">
+            {missingEvidenceNote(lacking, change.proposedBy === profile.user_id)}
+          </Alert>
+        )}
+        <SectionCard title="Change">
+          <DescriptionList
+            items={[
+              { label: 'Proposed by', value: person(change.proposedBy) },
+              { label: `Proposed (${timeZone})`, value: at(change.proposedAt) },
+              ...(change.decidedBy && change.decidedAt
+                ? [
+                    { label: 'Closed by', value: person(change.decidedBy) },
+                    { label: `Closed (${timeZone})`, value: at(change.decidedAt) },
+                  ]
+                : []),
+              ...(change.decisionReason ? [{ label: 'Reason', value: change.decisionReason }] : []),
+            ]}
+          />
+        </SectionCard>
+        {change.values === null && (
+          <Paper>
+            <EmptyState
+              title="What it changed is gone"
+              description="This person's details were erased, and the change's with them."
+            />
+          </Paper>
+        )}
+        {views.map((view) => (
+          <ChangeSection
+            key={view.id}
+            view={view}
+            now={change.status === 'PENDING' ? 'Now' : 'Before'}
+          />
+        ))}
+        {(declaresFiles || change.documents.length > 0) && (
+          <ChangeFilesTable
+            path={`/api/tenant/members/${memberId}/changes/${change.id}/documents`}
+            files={change.documents}
+            opensAll={holdsDocumentView(holder, homeBranchId)}
+            addedOn={(iso) => formatInstant(iso, timeZone).date}
+          />
+        )}
+      </PageStack>
+    </>
+  );
+}

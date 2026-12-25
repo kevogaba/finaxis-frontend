@@ -19,6 +19,7 @@ const DOCUMENTS: Readonly<Record<string, string>> = {
   ID_SCAN: 'an identity document',
   REGISTRATION_CERTIFICATE: 'a registration certificate',
   MANDATE: 'a signing mandate',
+  SIGNED_FORM: 'a signed form',
 };
 const oneOf = (words: Readonly<Record<string, string>>, items: string | null): string =>
   or.format(

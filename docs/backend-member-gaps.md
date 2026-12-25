@@ -162,7 +162,8 @@ author's own files while the application is a draft.
 related parties' numbers are masked for everybody, so changing one entry means typing every other hidden value again. A slip becomes
 a real change, and an entry left out is a removal.
 
-**Frontend handling.** None yet: the screens of issue 545 decide it. **Ask.** Let an entry name the row it keeps by id, without its value.
+**Frontend handling.** The change's page shows what it does entry by entry, so a slip or a removal is seen before it is approved. The forms
+that propose one ask for the hidden values again. **Ask.** Let an entry name the row it keeps by id, without its value.
 
 ## MG-22. A member's people are ids alone (P2, Open)
 
@@ -175,7 +176,8 @@ ids. Naming one needs `user.view`, which officers do not hold. The accounting ro
 
 **Gap.** A change that lacks a document, a tax number or an identity number is refused only when the second person approves it.
 
-**Frontend handling.** None yet. **Ask.** The unmet requirements on the change, as readiness has them for an application.
+**Frontend handling.** The change's page works out which files are missing from the platform's rules, says so, and leaves Approve out. What the
+regulations ask is still learned from the refusal. **Ask.** The unmet requirements on the change, as readiness has them for an application.
 
 ## Not built yet: what the open issues do not mention
 

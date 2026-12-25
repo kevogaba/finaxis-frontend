@@ -49,8 +49,9 @@ scope may enter; anyone else sees the inline forbidden state.
 | Navigation    | Route                   | Needs (at any scope) |
 | ------------- | ----------------------- | -------------------- |
 | Register      | `/members`              | `member.view`        |
-| Find a member | `/members/find`         | `member.view`        |
 | Applications  | `/members/applications` | `member.view`        |
+| Changes       | `/members/changes`      | `member.view`        |
+| Find a member | `/members/find`         | `member.view`        |
 | Employers     | `/members/employers`    | `employer.view`      |
 
 A person has **one address for life**, `/members/[memberId]`, whatever their status, so a link kept from

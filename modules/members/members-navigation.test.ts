@@ -18,6 +18,7 @@ describe('membersNavigationItems', () => {
     ).toEqual([
       ['/members', 'Register'],
       ['/members/applications', 'Applications'],
+      ['/members/changes', 'Changes'],
       ['/members/find', 'Find a member'],
     ]);
   });

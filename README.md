@@ -326,7 +326,8 @@ modules/
 │                                # and form), record/ (contract, rules, service and the record's
 │                                # tables) and applications/ (who may change a draft, the forms'
 │                                # schemas and Server Actions, and their shared parts), consent/
-│                                # (what a member agrees to) and data-requests/ (what they ask
+│                                # (what a member agrees to), changes/ (what is proposed to change
+│                                # on a record, and the second person) and data-requests/ (what they ask
 │                                # about their own data); wire
 │                                # contract in
 │                                # docs/superpowers/specs/2026-12-24-members-api-contract.md

@@ -55,7 +55,7 @@ export const TENANT_MODULES: readonly TenantModule[] = [
     icon: GroupsOutlined,
     root: '/members',
     navigation: membersNavigationItems,
-    preferred: membersNavigationItems.map(({ href }) => href),
+    preferred: ['/members', '/members/applications', '/members/changes', '/members/find'],
     opens: holdsMembersAccess,
     landing: membersLanding,
   },

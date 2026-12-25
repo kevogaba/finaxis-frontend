@@ -7,7 +7,7 @@ import { memberSummarySchema } from '../register/member-contract';
  * plain string, so a value the platform adds shows in words. Identity numbers and contacts come
  * masked unless the caller is the author of a draft; `masked` says which.
  */
-const personSchema = z
+export const personSchema = z
   .object({
     first_name: z.string(),
     middle_name: z.string().nullable(),
@@ -33,7 +33,7 @@ const personSchema = z
 
 export type MemberPerson = z.output<typeof personSchema>;
 
-const addressSchema = z
+export const addressSchema = z
   .object({
     address_type: z.string(),
     line1: z.string(),
@@ -69,6 +69,8 @@ const detailsSchema = z
     submitted_by: uuidSchema.nullable(),
     /** Why the application was last sent back, rejected or withdrawn; `null` once that is over. */
     status_reason: z.string().nullable(),
+    /** The change that waits for a second person: at most one. */
+    pending_change_id: uuidSchema.nullable(),
     /** The business date of admission; `null` before it. */
     admitted_on: businessDateSchema.nullable(),
   })
@@ -81,6 +83,7 @@ const detailsSchema = z
     createdBy: details.created_by,
     submittedBy: details.submitted_by,
     statusReason: details.status_reason,
+    pendingChangeId: details.pending_change_id,
     admittedOn: details.admitted_on,
   }));
 
