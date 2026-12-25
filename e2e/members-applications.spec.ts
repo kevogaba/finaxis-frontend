@@ -48,7 +48,7 @@ test.describe('member applications', () => {
 
     await expect(heading(page, 'Neema Example')).toBeVisible();
     await expect(page).toHaveTitle(/^Member record/);
-    await expect(mainText(page, 'Not started')).toHaveCount(3);
+    await expect(mainText(page, 'Not started')).toHaveCount(6);
 
     await main(page).getByRole('link', { name: 'Add personal details' }).first().click();
     await expect(heading(page, 'Edit personal details')).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('member applications', () => {
     await page.getByRole('tab', { name: 'Overview' }).click();
     // Saving the addresses kept the person.
     await expect(mainText(page, '1 Feb 1990')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(1);
+    await expect(mainText(page, 'Not started')).toHaveCount(4);
 
     // The main button now leads to what is left.
     await main(page).getByRole('link', { name: 'Add identity and contacts' }).first().click();
@@ -107,7 +107,7 @@ test.describe('member applications', () => {
     await field(page, /^Phone/).fill('0700 000 199');
     await main(page).getByRole('button', { name: 'Save changes' }).click();
     await expect(heading(page, 'Neema Asha Example')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(0);
+    await expect(mainText(page, 'Not started')).toHaveCount(3);
     await main(page).getByRole('tab', { name: 'Identity and contacts' }).click();
     await expect(rowsOf(page, 'Identity and contacts')).toHaveCount(3);
     await expect(mainText(page, '98765432')).toBeVisible();
@@ -143,6 +143,126 @@ test.describe('member applications', () => {
     await main(page).getByRole('button', { name: 'Save changes' }).click();
     await expect(heading(page, 'Amina Draftee')).toBeVisible();
     await expect(mainText(page, 'Teacher')).toBeVisible();
+  });
+
+  test('records a next of kin and nominees one at a time, a child with a guardian', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, `${OWN}/related-parties`, { heading: 'Amina Draftee' });
+    const fill = async (values: Record<string, string>) => {
+      for (const [label, value] of Object.entries(values)) {
+        await main(page)
+          .getByLabel(new RegExp(`^${label}`))
+          .fill(value);
+      }
+    };
+    const press = (name: string) => main(page).getByRole('button', { name, exact: true }).click();
+    await main(page).getByRole('link', { name: 'Add nominee' }).click();
+    await expect(heading(page, 'Add nominee')).toBeVisible();
+    await fill({
+      'Full name': 'Baraka Sample',
+      Relationship: 'Son',
+      'Date of birth': '2015-09-09',
+      "Guardian's name": 'Otieno Sample',
+      "Guardian's contact": '0700 000 102',
+    });
+    await press('Continue');
+    await expect(page.getByRole('heading', { name: 'Share and contact' })).toBeFocused();
+    await fill({ 'Share \\(%\\)': '60', Contact: '0700 000 103' });
+    await press('Add nominee');
+
+    // Saved, and not finished: the shares are short of 100.00.
+    await expect(rowsOf(page, 'Nominees')).toHaveCount(2);
+    await expect(mainText(page, 'Shares come to 60.00%.')).toBeVisible();
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(mainText(page, 'To finish')).toBeVisible();
+
+    await main(page).getByRole('link', { name: 'Add next of kin' }).click();
+    await expect(heading(page, 'Add next of kin')).toBeVisible();
+    await fill({ 'Full name': 'Otieno Sample', Relationship: 'Spouse' });
+    await press('Add next of kin');
+    await expect(rowsOf(page, 'Next of kin')).toHaveCount(2);
+
+    await main(page).getByRole('link', { name: 'Add nominee' }).click();
+    await fill({ 'Full name': 'Otieno Sample', Relationship: 'Spouse' });
+    await fill({ 'Date of birth': '1985-05-02' });
+    await press('Continue');
+    await fill({ 'Share \\(%\\)': '40.01', Contact: '0700 000 102' });
+    await press('Add nominee');
+    await expect(
+      mainText(page, 'The shares come to 100.01%. Together they can be at most 100.00%.'),
+    ).toBeVisible();
+    await fill({ 'Share \\(%\\)': '30' });
+    await press('Add nominee');
+    await expect(rowsOf(page, 'Nominees')).toHaveCount(3);
+
+    // Afterwards each part is a small form of its own.
+    await main(page).getByRole('link', { name: 'Edit share and contact of Otieno Sample' }).click();
+    await expect(heading(page, "Edit nominee's share and contact")).toBeVisible();
+    await fill({ 'Share \\(%\\)': '40' });
+    await press('Save changes');
+    await expect(mainText(page, 'Shares come to 100.00%.')).toBeVisible();
+    await expect(rowsOf(page, 'Nominees').filter({ hasText: 'Baraka Sample' })).toContainText(
+      'Otieno Sample, 0700 000 102',
+    );
+    // Nothing is left to give another nominee, said before anybody types a page of details.
+    await expect(mainText(page, /shares already come to 100/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Add nominee' })).toHaveCount(0);
+    await page.goto(`${OWN}/edit/related-parties/nominee/new`);
+    await expect(mainText(page, 'Nobody can be added now')).toBeVisible();
+    await page.goto(`${OWN}/related-parties`);
+    await main(page).getByRole('link', { name: 'Edit Baraka Sample', exact: true }).click();
+    await expect(heading(page, 'Edit nominee')).toBeVisible();
+    await fill({ Relationship: 'Grandson' });
+    await press('Save changes');
+    await expect(rowsOf(page, 'Nominees').filter({ hasText: 'Grandson' })).toContainText('60.00%');
+
+    await main(page).getByRole('button', { name: 'Remove Baraka Sample' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(rowsOf(page, 'Nominees')).toHaveCount(2);
+    await expect(heading(page, 'Amina Draftee')).toBeFocused();
+    await expect(mainText(page, 'Shares come to 40.00%.')).toBeVisible();
+  });
+
+  test('leads to who is recorded when the person was changed on another page', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, `${OWN}/edit/related-parties/next-of-kin/new`, {
+      heading: 'Add next of kin',
+    });
+    await main(page)
+      .getByLabel(/^Full name/)
+      .fill('Otieno Sample');
+    await main(page)
+      .getByLabel(/^Relationship/)
+      .fill('Spouse');
+    await main(page).getByRole('button', { name: 'Add next of kin' }).click();
+    await main(page).getByRole('link', { name: 'Edit Otieno Sample' }).click();
+    await expect(heading(page, 'Edit next of kin')).toBeVisible();
+    const address = page.url();
+
+    const save = async (tab: Page, relationship: string) => {
+      await main(tab)
+        .getByLabel(/^Relationship/)
+        .fill(relationship);
+      await main(tab).getByRole('button', { name: 'Save changes' }).click();
+    };
+    const other = await context.newPage();
+    await other.goto(address);
+    await save(other, 'Husband');
+    await expect(rowsOf(other, 'Next of kin').filter({ hasText: 'Husband' })).toHaveCount(1);
+
+    await save(page, 'Partner');
+    await expect(mainText(page, /changed after you opened this page/)).toBeVisible();
+    await main(page).getByRole('link', { name: 'See who is recorded' }).click();
+    await expect(rowsOf(page, 'Next of kin').filter({ hasText: 'Husband' })).toHaveCount(1);
+    // The change gave the person a new id: the old address still leads somewhere useful.
+    await page.goto(address);
+    await expect(rowsOf(page, 'Next of kin').filter({ hasText: 'Husband' })).toHaveCount(1);
   });
 
   test('takes a phone number of another length to its field, and saves nothing', async ({
@@ -237,6 +357,9 @@ test.describe('member applications', () => {
         [`${OWN}/edit/addresses`, 'Add addresses'],
         [`${OWN}/edit/addresses/postal`, 'Edit postal address'],
         [`${OWN}/edit/identity`, 'Edit identity and contacts'],
+        [`${OWN}/related-parties`, 'Amina Draftee'],
+        [`${OWN}/edit/related-parties/next-of-kin/new`, 'Add next of kin'],
+        [`${OWN}/edit/related-parties/nominee/new`, 'Add nominee'],
       ] as const) {
         await page.goto(path);
         await expect(heading(page, title)).toBeVisible();

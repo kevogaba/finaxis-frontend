@@ -9,10 +9,15 @@ import { withCurrent, type SelectOption } from '@/lib/countries';
 import type { BranchIndexEntry } from '@/lib/api/lookups';
 import { shortId } from '@/lib/format';
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
-import type { MemberIdentifier, MemberRecord } from '../record/member-record-contract';
+import type {
+  MemberIdentifier,
+  MemberRecord,
+  RelatedParty,
+} from '../record/member-record-contract';
 import { registerHref } from '../record/member-record-rules';
 import { REGISTER_STATUSES } from '../register/member-contract';
 import { MEMBER_CAPTURE } from '../members-permissions';
+import { KIND_WORDS, kindState, noRoomFor, type PartyKind } from './related-parties-schema';
 
 export const APPLICATIONS_PATH = '/members/applications';
 
@@ -101,10 +106,12 @@ export const DRAFT_NOTE: Partial<Record<DraftEditBlock, string>> = {
 };
 
 export interface DraftSection {
-  id: 'name' | 'personal' | 'addresses' | 'identity';
+  id: 'name' | 'personal' | 'addresses' | 'identity' | 'next-of-kin' | 'nominees' | 'beneficiaries';
   label: string;
   /** `unknown`: its read failed, so the page can't say. */
-  state: 'added' | 'not-started' | 'unknown';
+  state: 'added' | 'to-finish' | 'not-started' | 'unknown';
+  /** An application can go without it. */
+  optional?: true;
   href: string;
 }
 
@@ -115,10 +122,24 @@ export interface DraftSection {
 export function draftSections(
   member: Pick<MemberRecord, 'id' | 'person' | 'addresses'>,
   identifiers: readonly MemberIdentifier[] | null,
+  parties: readonly RelatedParty[] | null,
 ): DraftSection[] {
   const added = (is: boolean) => (is ? 'added' : 'not-started');
   const record = `/members/${member.id}`;
   const edit = (section: string) => `${record}/edit/${section}`;
+  /** The first of a kind is added from here; the tab then holds them and the way to each. */
+  const ofKind = (id: DraftSection['id'], kind: PartyKind): DraftSection => {
+    const state = kindState(kind, parties);
+    return {
+      id,
+      label: KIND_WORDS[kind].title,
+      state,
+      href:
+        state === 'not-started' && noRoomFor(kind, parties ?? []) === null
+          ? edit(`related-parties/${KIND_WORDS[kind].path}/new`)
+          : `${record}/related-parties`,
+    };
+  };
   return [
     { id: 'name', label: 'Name and membership', state: 'added', href: edit('name') },
     {
@@ -140,13 +161,27 @@ export function draftSections(
       state: identifiers === null ? 'unknown' : added(identifiers.length > 0),
       href: edit('identity'),
     },
+    ofKind('next-of-kin', 'NEXT_OF_KIN'),
+    { ...ofKind('nominees', 'NOMINEE'), optional: true },
+    { ...ofKind('beneficiaries', 'BENEFICIARY'), optional: true },
   ];
 }
 
 /** The section the author's main button opens. Addresses never hold an application up, since we
- * don't know that they are needed. */
+ * don't know that they are needed, and nominees do only once there is one. */
 export function nextDraftSection(sections: readonly DraftSection[]): DraftSection | null {
-  return sections.find(({ id, state }) => state === 'not-started' && id !== 'addresses') ?? null;
+  return (
+    sections.find(
+      ({ id, state, optional }) =>
+        state === 'to-finish' || (state === 'not-started' && !optional && id !== 'addresses'),
+    ) ?? null
+  );
+}
+
+/** What the way into a section says: `Add addresses`, `Edit nominees`. */
+export function sectionAction({ label, state }: Pick<DraftSection, 'label' | 'state'>) {
+  const verb = state === 'not-started' ? 'Add' : 'Edit';
+  return { verb, full: `${verb} ${label.toLowerCase()}` };
 }
 
 /** The list a record goes back to: the register for an admitted member, else the applications. */

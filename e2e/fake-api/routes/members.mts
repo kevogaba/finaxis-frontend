@@ -19,6 +19,7 @@ import type {
   FakeMemberAddress,
   FakeMemberIdentifier,
   FakeMemberPerson,
+  FakeRelatedParty,
   RunState,
 } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
@@ -699,6 +700,163 @@ async function replaceIdentifiers(context: RouteContext): Promise<void> {
   });
 }
 
+const PARTY_KEYS = [
+  'relation_kind',
+  'full_name',
+  'relationship',
+  'contact',
+  'allocation_percent',
+  'date_of_birth',
+  'guardian_name',
+  'guardian_contact',
+  'identification_type',
+  'identification_number',
+] as const;
+
+/** Whether somebody born on a wire date is under eighteen on another (`LocalDate.plusYears(18)`). */
+function isMinor(born: string, day: string): boolean {
+  const [year = 0, month = 1, date = 1] = isoOfWire(born).split('-').map(Number);
+  const birthday = new Date(Date.UTC(year + 18, month - 1, date));
+  // A leap day has no birthday in most years: the last of February stands in.
+  if (birthday.getUTCMonth() !== month - 1) birthday.setUTCDate(0);
+  return birthday.toISOString().slice(0, 10) > isoOfWire(day);
+}
+
+/** `relatedPartyViolation` for one person, in the platform's order. */
+function partyRefusal(
+  party: FakeRelatedParty,
+  share: string | undefined,
+  businessDate: () => string,
+): string | null {
+  if (party.kind !== 'NOMINEE') {
+    if (share !== undefined) return 'member.allocation_not_allowed';
+  } else {
+    if (share === undefined || !party.contact || !party.dateOfBirth) {
+      return 'member.nominee_incomplete';
+    }
+    const value = Number(share);
+    if (value <= 0 || value > 100 || /\.\d\d\d*[1-9]/.test(share)) {
+      return 'member.allocation_invalid';
+    }
+  }
+  if (!party.guardianName !== !party.guardianContact) return 'member.guardian_incomplete';
+  if (!party.identificationType !== !party.identificationNumber) {
+    return 'member.identification_incomplete';
+  }
+  return party.kind === 'NOMINEE' &&
+    party.dateOfBirth &&
+    !party.guardianName &&
+    isMinor(party.dateOfBirth, businessDate())
+    ? 'member.guardian_required'
+    : null;
+}
+
+const statementOf = ({ id: _id, ...party }: FakeRelatedParty) =>
+  JSON.stringify(
+    Object.entries(party)
+      .filter(([, value]) => value)
+      .sort(),
+  );
+
+/** `PUT /members/{id}/related-parties`: everybody a draft is to have. */
+async function replaceRelatedParties(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'related_parties']);
+  const rowVersion = versionOf(body);
+  const listed = body.related_parties;
+  if (!Array.isArray(listed) || listed.length > 20) throw invalidBody();
+  const stated = listed.map((item: unknown) => {
+    const party = objectBody(item, PARTY_KEYS);
+    const kind = (['NEXT_OF_KIN', 'NOMINEE', 'BENEFICIARY'] as const).find(
+      (known) => known === party.relation_kind,
+    );
+    const dateOfBirth = wireDate(party.date_of_birth);
+    if (
+      kind === undefined ||
+      (dateOfBirth && isoOfWire(dateOfBirth) > new Date().toISOString().slice(0, 10))
+    ) {
+      throw invalidBody();
+    }
+    const share = matching(party.allocation_percent, (text) => /^\d{1,3}(\.\d{1,6})?$/.test(text));
+    const identificationType = (['NATIONAL_ID', 'PASSPORT', 'BIRTH_CERTIFICATE'] as const).find(
+      (known) => known === party.identification_type,
+    );
+    if (party.identification_type && identificationType === undefined) throw invalidBody();
+    return {
+      share,
+      party: {
+        id: randomUUID(),
+        kind,
+        fullName: required(party.full_name, 200).trim(),
+        relationship: required(party.relationship, 60).trim(),
+        contact: boundedText(party.contact, 200)?.trim(),
+        dateOfBirth,
+        guardianName: boundedText(party.guardian_name, 200)?.trim(),
+        guardianContact: boundedText(party.guardian_contact, 200)?.trim(),
+        identificationType,
+        identificationNumber: boundedText(party.identification_number, 40) ?? undefined,
+      } satisfies FakeRelatedParty,
+    };
+  });
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = lockDraft(context, access, rowVersion);
+    const refuse = (code: string) => problem(422, code, 'The related parties are not accepted.');
+    const parties = stated.map(({ party, share }) => {
+      const { identificationType: type, identificationNumber: number } = party;
+      if (!type || !number) return { party, share };
+      const canonical = canonicalIdentifier(
+        type === 'BIRTH_CERTIFICATE' ? 'REGISTRATION_NUMBER' : type,
+        number,
+      );
+      if (canonical === null) throw refuse('member.identification_invalid');
+      return { party: { ...party, identificationNumber: canonical }, share };
+    });
+    const businessDate = () => {
+      const current = context.state.businessDates.find(
+        (candidate) => candidate.organisationId === access.organisation.id,
+      );
+      if (!current) throw problem(409, 'member.business_date_missing', 'No business date.');
+      return current.date;
+    };
+    for (const { party, share } of parties) {
+      const code = partyRefusal(party, share, businessDate);
+      if (code) throw refuse(code);
+    }
+    const hundredths = parties.reduce(
+      (total, { share }) => total + Math.round(Number(share ?? 0) * 100),
+      0,
+    );
+    if (hundredths > 10_000) throw refuse('member.allocation_exceeded');
+    if (context.state.memberKeysUnavailable) {
+      throw problem(409, 'data_keys.unavailable', 'No usable data key.');
+    }
+    // Somebody stated as they are recorded keeps their row; a change is a new person, read last.
+    const ended = [...(member.relatedParties ?? [])];
+    const added = parties
+      .map(({ party, share }) => ({
+        ...party,
+        ...(share === undefined ? {} : { allocationPercent: Number(share).toFixed(2) }),
+      }))
+      .filter((party) => {
+        const index = ended.findIndex((stored) => statementOf(stored) === statementOf(party));
+        if (index !== -1) ended.splice(index, 1);
+        return index === -1;
+      });
+    member.relatedParties = [
+      ...(member.relatedParties ?? []).filter((stored) => !ended.includes(stored)),
+      ...added,
+    ];
+    member.rowVersion += 1;
+    member.updatedAt = new Date().toISOString();
+    recordMemberEvent(context, access, member, 'member.related_parties_replace');
+    return mutationAnswer(member);
+  });
+}
+
 export const memberRoutes: Route[] = [
   route('POST', PATH, capture),
   route('GET', PATH, list),
@@ -708,4 +866,5 @@ export const memberRoutes: Route[] = [
   route('GET', `${PATH}/:member_id/identifiers`, identifiers),
   route('PUT', `${PATH}/:member_id/identifiers`, replaceIdentifiers),
   route('GET', `${PATH}/:member_id/related-parties`, relatedParties),
+  route('PUT', `${PATH}/:member_id/related-parties`, replaceRelatedParties),
 ];

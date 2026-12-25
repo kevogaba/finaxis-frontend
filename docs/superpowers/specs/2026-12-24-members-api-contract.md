@@ -175,6 +175,35 @@ one save: `id`, `relation_kind` (`NEXT_OF_KIN`, `NOMINEE`, `BENEFICIARY`), `full
 `guardian_contact`, `identification_type` (`NATIONAL_ID`, `PASSPORT`, `BIRTH_CERTIFICATE`) and
 `identification_number`. Contacts and identification numbers are masked as identifiers are. Names and dates are not.
 
+## `PUT /api/v1/members/{member_id}/related-parties`
+
+Replaces everybody a draft names: somebody left out is removed. Needs `member.capture` as the draft's `PUT` does,
+takes an `Idempotency-Key`, and answers `{id, status, row_version}`.
+
+- `row_version`, the member's own, and `related_parties`, at most 20, each as it is read without its `id`:
+  `relation_kind`, `full_name` (200) and `relationship` (60) required; `contact`, `guardian_name` and
+  `guardian_contact` 200; `identification_number` 40; `allocation_percent` decimal text; `date_of_birth` not in the
+  future. A blank text is refused: leave it out.
+- Somebody stated exactly as they are recorded keeps their `id`. Anybody changed is a new person: a new `id`, read after
+  the others.
+- A draft may have no next of kin and shares under 100.00. Submission asks for one next of kin and, when there are
+  nominees, shares of exactly 100.00.
+
+Refused first as the draft's `PUT` is (`member.not_author`, `member.not_draft`, `member.stale`), then, naming nobody:
+
+| Refusal                                | When                                                                                      |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 422 `member.identification_invalid`    | A number that can't be one of its document (a birth certificate's may hold `/`, `-`, `.`) |
+| 422 `member.allocation_not_allowed`    | A share for somebody who is not a nominee                                                 |
+| 422 `member.nominee_incomplete`        | A nominee without a share, a contact or a date of birth                                   |
+| 422 `member.allocation_invalid`        | A share outside 0.01 to 100.00, or with more than two decimals                            |
+| 422 `member.guardian_incomplete`       | A guardian's name without a contact, or the reverse                                       |
+| 422 `member.identification_incomplete` | A document without a number, or the reverse                                               |
+| 422 `member.guardian_required`         | A nominee under 18 **on the business date** with no guardian                              |
+| 422 `member.allocation_exceeded`       | Shares over 100.00 together                                                               |
+| 409 `member.business_date_missing`     | A nominee without a guardian, and no business date to measure their age at                |
+| 409 `data_keys.unavailable`            | The protected values cannot be protected                                                  |
+
 ## Refusals of the three record reads
 
 | Refusal                     | When                                                                                                     |

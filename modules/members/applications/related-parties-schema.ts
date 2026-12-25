@@ -1,0 +1,247 @@
+import { z } from 'zod';
+import { compareAmounts, sumAmounts } from '@/lib/accounting/money';
+import { isoToBusinessDate } from '@/lib/business-date';
+import type { RelatedParty } from '../record/member-record-contract';
+import { nomineeShareTotal } from '../record/member-record-rules';
+import { birthDateProblem, isoOf, present, requiredText, text } from './application-schemas';
+import { isDocumentNumber, isRegistrationNumber, NOT_A_NUMBER } from './identity-schema';
+
+export const PARTY_KINDS = ['NEXT_OF_KIN', 'NOMINEE', 'BENEFICIARY'] as const;
+export type PartyKind = (typeof PARTY_KINDS)[number];
+
+/** Each kind's words, and its part of an address: `edit/related-parties/<path>/new`. */
+export const KIND_WORDS: Record<PartyKind, { path: string; title: string; one: string }> = {
+  NEXT_OF_KIN: { path: 'next-of-kin', title: 'Next of kin', one: 'next of kin' },
+  NOMINEE: { path: 'nominee', title: 'Nominees', one: 'nominee' },
+  BENEFICIARY: { path: 'beneficiary', title: 'Beneficiaries', one: 'beneficiary' },
+};
+export const kindAt = (path: string): PartyKind | undefined =>
+  PARTY_KINDS.find((kind) => KIND_WORDS[kind].path === path);
+
+export const isKnownKind = (kind: string): kind is PartyKind =>
+  PARTY_KINDS.some((known) => known === kind);
+
+/** The most people one application holds, of all kinds together (`ReplaceMemberRelatedPartiesRequest`). */
+export const MAX_PARTIES = 20;
+const WHOLE = '100';
+
+const partyFields = z.object({
+  kind: z.enum(PARTY_KINDS),
+  fullName: requiredText(200, 'Enter the full name.'),
+  relationship: requiredText(60, 'Enter how they are related.'),
+  contact: text(200),
+  share: z.string().trim(),
+  dateOfBirth: z.string(),
+  guardianName: text(200),
+  guardianContact: text(200),
+  identificationType: z.string(),
+  identificationNumber: text(40),
+});
+export type PartyFormValues = z.infer<typeof partyFields>;
+export interface RelatedPartiesFormValues {
+  parties: PartyFormValues[];
+}
+
+/** A share of 100.00 as the platform reads one: decimal text, never a float. */
+function isShare(share: string): boolean {
+  return (
+    /^\d{1,3}(\.\d{1,2})?$/.test(share) &&
+    compareAmounts(share, '0') > 0 &&
+    compareAmounts(share, WHOLE) <= 0
+  );
+}
+
+/** Whether somebody born on `born` is under eighteen on `day`, both `yyyy-mm-dd`. A leap day's
+ * birthday is the last of February in other years, as `LocalDate.plusYears` has it. */
+export function isMinorOn(born: string, day: string): boolean {
+  const [year = '', month = '', date = ''] = born.split('-');
+  if (isoToBusinessDate(born) === null) return false;
+  const turning = Number(year) + 18;
+  const leap = (turning % 4 === 0 && turning % 100 !== 0) || turning % 400 === 0;
+  const birthday = month === '02' && date === '29' && !leap ? '28' : date;
+  return `${String(turning).padStart(4, '0')}-${month}-${birthday}` > day;
+}
+
+/** The problems of one person, by field. `today` is `null` where only the platform can tell. */
+function partyProblems(
+  party: PartyFormValues,
+  today: string | null,
+): Partial<Record<keyof PartyFormValues, string>> {
+  const nominee = party.kind === 'NOMINEE';
+  const minor = nominee && today !== null && isMinorOn(party.dateOfBirth, today);
+  const guarded = party.guardianName !== '' || party.guardianContact !== '';
+  const number = party.identificationNumber;
+  const numberProblem = () => {
+    if (party.identificationType === '') return undefined;
+    if (number === '') return 'Enter the number.';
+    if (party.identificationType === 'BIRTH_CERTIFICATE') {
+      return isRegistrationNumber(number)
+        ? undefined
+        : 'Use 4 to 30 letters, digits, /, - or a dot.';
+    }
+    return isDocumentNumber(number) ? undefined : NOT_A_NUMBER;
+  };
+  return {
+    contact: nominee && party.contact === '' ? 'Enter a contact.' : undefined,
+    share:
+      nominee && !isShare(party.share)
+        ? 'Enter a share from 0.01 to 100, with at most two decimals.'
+        : undefined,
+    dateOfBirth:
+      party.dateOfBirth === ''
+        ? nominee
+          ? 'Enter the date of birth.'
+          : undefined
+        : (birthDateProblem(party.dateOfBirth) ?? undefined),
+    guardianName:
+      (minor || guarded) && party.guardianName === ''
+        ? minor
+          ? "Enter the guardian's name. This nominee is under 18."
+          : "Enter the guardian's name."
+        : undefined,
+    guardianContact:
+      (minor || guarded) && party.guardianContact === ''
+        ? "Enter the guardian's contact."
+        : undefined,
+    identificationNumber: numberProblem(),
+  };
+}
+
+/** The nominees' shares that can be read, added up as `60.00`. */
+export function shareTotal(parties: readonly Pick<PartyFormValues, 'kind' | 'share'>[]): string {
+  const shares = parties.flatMap(({ kind, share }) =>
+    kind === 'NOMINEE' && isShare(share.trim()) ? [share.trim()] : [],
+  );
+  return sumAmounts(['0.00', ...shares]);
+}
+
+/**
+ * The form's rules, which are the platform's (`relatedPartyViolation`). `today` is the business date
+ * the page was opened on, which decides who is under eighteen; the Server Action passes `null` and
+ * leaves that to the platform. `own` is the one person a form shows: the others are sent as stored,
+ * so a problem of theirs is never one the reader of that form could mend.
+ */
+export function relatedPartiesFormSchema(today: string | null, own?: number) {
+  return z
+    .object({
+      parties: z
+        .array(partyFields)
+        .max(MAX_PARTIES, `At most ${String(MAX_PARTIES)} people can be recorded.`),
+    })
+    .superRefine(({ parties }, context) => {
+      parties.forEach((party, index) => {
+        if (own !== undefined && index !== own) return;
+        for (const [field, message] of Object.entries(partyProblems(party, today))) {
+          if (message)
+            context.addIssue({ code: 'custom', path: ['parties', index, field], message });
+        }
+      });
+      const total = shareTotal(parties);
+      if (compareAmounts(total, WHOLE) <= 0) return;
+      context.addIssue({
+        code: 'custom',
+        path: ['parties', own ?? parties.findLastIndex(({ kind }) => kind === 'NOMINEE'), 'share'],
+        message: `The shares come to ${total}%. Together they can be at most 100.00%.`,
+      });
+    });
+}
+
+export const blankParty = (kind: PartyKind): PartyFormValues => ({
+  kind,
+  fullName: '',
+  relationship: '',
+  contact: '',
+  share: '',
+  dateOfBirth: '',
+  guardianName: '',
+  guardianContact: '',
+  identificationType: '',
+  identificationNumber: '',
+});
+
+export function relatedPartiesDefaults(parties: readonly RelatedParty[]): RelatedPartiesFormValues {
+  return {
+    parties: parties.flatMap((party) =>
+      isKnownKind(party.kind)
+        ? [
+            {
+              kind: party.kind,
+              fullName: party.fullName,
+              relationship: party.relationship,
+              contact: party.contact ?? '',
+              share: party.allocationPercent ?? '',
+              dateOfBirth: isoOf(party.dateOfBirth),
+              guardianName: party.guardianName ?? '',
+              guardianContact: party.guardianContact ?? '',
+              identificationType: party.identificationType ?? '',
+              identificationNumber: party.identificationNumber ?? '',
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
+/** Everybody the member is to have (`PUT` replaces them all): the form's own, then any stored person
+ * of a kind it has no section for. */
+export function relatedPartiesWire(
+  { parties }: RelatedPartiesFormValues,
+  stored: readonly RelatedParty[],
+): Record<string, string>[] {
+  return [
+    ...parties.map((party) =>
+      present({
+        relation_kind: party.kind,
+        full_name: party.fullName,
+        relationship: party.relationship,
+        contact: party.contact,
+        allocation_percent: party.kind === 'NOMINEE' ? party.share : null,
+        date_of_birth: isoToBusinessDate(party.dateOfBirth),
+        guardian_name: party.guardianName,
+        guardian_contact: party.guardianContact,
+        identification_type: party.identificationType,
+        identification_number: party.identificationType === '' ? null : party.identificationNumber,
+      }),
+    ),
+    ...stored
+      .filter(({ kind }) => !isKnownKind(kind))
+      .map((party) =>
+        present({
+          relation_kind: party.kind,
+          full_name: party.fullName,
+          relationship: party.relationship,
+          contact: party.contact,
+          allocation_percent: party.allocationPercent,
+          date_of_birth: party.dateOfBirth,
+          guardian_name: party.guardianName,
+          guardian_contact: party.guardianContact,
+          identification_type: party.identificationType,
+          identification_number: party.identificationNumber,
+        }),
+      ),
+  ];
+}
+
+/** Why nobody of this kind can be added, or `null` when somebody can. */
+export function noRoomFor(kind: PartyKind, parties: readonly RelatedParty[]): string | null {
+  if (parties.length >= MAX_PARTIES) {
+    return `An application holds at most ${String(MAX_PARTIES)} people in all. Remove somebody to add another.`;
+  }
+  const nominees = parties.filter((party) => party.kind === 'NOMINEE');
+  return kind === 'NOMINEE' && compareAmounts(nomineeShareTotal(nominees), WHOLE) >= 0
+    ? "The nominees' shares already come to 100.00%. Lower a share to add another nominee."
+    : null;
+}
+
+type PartiesState = 'added' | 'to-finish' | 'not-started' | 'unknown';
+
+/** How far one kind is, by the platform's own rule at submission (`submissionViolation`): nominees,
+ * when there are any, share exactly 100.00. */
+export function kindState(kind: PartyKind, parties: readonly RelatedParty[] | null): PartiesState {
+  if (parties === null) return 'unknown';
+  const own = parties.filter((party) => party.kind === kind);
+  if (own.length === 0) return 'not-started';
+  return kind === 'NOMINEE' && compareAmounts(nomineeShareTotal(own), WHOLE) !== 0
+    ? 'to-finish'
+    : 'added';
+}

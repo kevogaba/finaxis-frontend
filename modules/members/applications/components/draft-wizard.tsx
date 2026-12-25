@@ -25,6 +25,7 @@ interface DraftWizardProps<V extends FieldValues> {
   submitLabel: string;
   cancelHref: string;
   reloadHref?: string;
+  reloadLabel?: string;
 }
 
 /**
@@ -40,6 +41,7 @@ export function DraftWizard<V extends FieldValues>({
   submitLabel,
   cancelHref,
   reloadHref,
+  reloadLabel,
 }: DraftWizardProps<V>) {
   const [active, setActive] = useState(0);
   const { blocked, failure, pending, save } = state;
@@ -70,6 +72,7 @@ export function DraftWizard<V extends FieldValues>({
       active={active}
       onSubmit={(event) => {
         event.preventDefault();
+        if (state.refuseHalfTyped(event.currentTarget)) return;
         if (active === steps.length - 1) {
           save();
           return;
@@ -87,7 +90,7 @@ export function DraftWizard<V extends FieldValues>({
       alerts={
         ((failure || blocked) && !pending) || highlighted.length > 0 ? (
           <>
-            <DraftFailure state={state} reloadHref={reloadHref} />
+            <DraftFailure state={state} reloadHref={reloadHref} reloadLabel={reloadLabel} />
             {highlighted.length > 0 && (
               <Alert severity="error">
                 Check the highlighted fields: {highlighted.join(', ')}.

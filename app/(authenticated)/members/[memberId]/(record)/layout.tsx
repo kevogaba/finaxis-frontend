@@ -20,6 +20,7 @@ import {
   DRAFT_NOTE,
   nextDraftSection,
   recordBack,
+  sectionAction,
 } from '@/modules/members/applications/application-rules';
 import { readDraftEditBlock, readDraftSections } from '@/modules/members/applications/draft-access';
 import { getMember } from '@/modules/members/record/member-record-service';
@@ -86,7 +87,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           next && (
             <HeaderActions
               subject={record.displayName}
-              primary={{ id: next.id, label: `Add ${next.label.toLowerCase()}`, href: next.href }}
+              primary={{ id: next.id, label: sectionAction(next).full, href: next.href }}
             />
           )
         }

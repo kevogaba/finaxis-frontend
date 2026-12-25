@@ -143,6 +143,8 @@ interface DraftFormProps {
   cancelHref: string;
   /** This form's own page, offered again when what is stored is no longer what it opened on. */
   reloadHref?: string;
+  /** What that link says, for a form whose own page may be gone. */
+  reloadLabel?: string;
   children: ReactNode;
 }
 
@@ -150,7 +152,8 @@ interface DraftFormProps {
 export function DraftFailure({
   state: { alertRef, blocked, failure, pending },
   reloadHref,
-}: Pick<DraftFormProps, 'state' | 'reloadHref'>) {
+  reloadLabel = 'Reload without saving',
+}: Pick<DraftFormProps, 'state' | 'reloadHref' | 'reloadLabel'>) {
   if (pending) return null;
   if (blocked) {
     return (
@@ -168,7 +171,7 @@ export function DraftFailure({
         <>
           {' '}
           <NextLink href={reloadHref} dropsChanges>
-            Reload without saving
+            {reloadLabel}
           </NextLink>
         </>
       )}
@@ -184,6 +187,7 @@ export function DraftForm({
   submitLabel,
   cancelHref,
   reloadHref,
+  reloadLabel,
   children,
 }: DraftFormProps) {
   const { highlighted, pending, save, submitRef } = state;
@@ -200,7 +204,7 @@ export function DraftForm({
       }}
       sx={{ p: 4.5, maxWidth: 640, display: 'grid', gap: 4 }}
     >
-      <DraftFailure state={state} reloadHref={reloadHref} />
+      <DraftFailure state={state} reloadHref={reloadHref} reloadLabel={reloadLabel} />
       {highlighted.length > 0 && (
         <Alert severity="error">Check the highlighted fields: {highlighted.join(', ')}.</Alert>
       )}

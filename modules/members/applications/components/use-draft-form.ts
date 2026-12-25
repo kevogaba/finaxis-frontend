@@ -77,11 +77,11 @@ export function useDraftForm<V extends FieldValues>(
     return error && error.type !== 'server' ? [labels[name] ?? name] : [];
   });
 
-  const submit = (values: V) => {
-    setBlocked(0);
-    // The browser reports a date typed halfway as none, which would clear the stored one.
+  /** Whether a date on the page is typed halfway, which the browser reports as none: saved, it would
+   * clear the stored one. Its field then says so. */
+  const refuseHalfTyped = (element: HTMLFormElement | null | undefined): boolean => {
     const halfTyped = Array.from(
-      submitRef.current?.form?.querySelectorAll<HTMLInputElement>('input[type="date"]') ?? [],
+      element?.querySelectorAll<HTMLInputElement>('input[type="date"]') ?? [],
     ).filter(({ validity }) => validity.badInput);
     for (const { name } of halfTyped) {
       setError(name as Path<V>, {
@@ -89,10 +89,13 @@ export function useDraftForm<V extends FieldValues>(
         message: 'Enter the whole date, or clear it.',
       });
     }
-    if (halfTyped[0]) {
-      setFocus(halfTyped[0].name as Path<V>);
-      return;
-    }
+    if (halfTyped[0]) setFocus(halfTyped[0].name as Path<V>);
+    return halfTyped.length > 0;
+  };
+
+  const submit = (values: V) => {
+    setBlocked(0);
+    if (refuseHalfTyped(submitRef.current?.form)) return;
     const formData = new FormData();
     formData.set('idempotencyKey', idempotencyKey);
     formData.set('values', JSON.stringify(values));
@@ -113,7 +116,16 @@ export function useDraftForm<V extends FieldValues>(
     })();
   };
 
-  return { alertRef, blocked: blocked > 0, failure, highlighted, pending, save, submitRef };
+  return {
+    alertRef,
+    blocked: blocked > 0,
+    failure,
+    highlighted,
+    pending,
+    refuseHalfTyped,
+    save,
+    submitRef,
+  };
 }
 
 export type DraftFormState = ReturnType<typeof useDraftForm>;

@@ -7,7 +7,11 @@ import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { explain } from '@/lib/api/explain-action-result';
-import { getMember, getMemberIdentifiers } from '../record/member-record-service';
+import {
+  getMember,
+  getMemberIdentifiers,
+  getMemberRelatedParties,
+} from '../record/member-record-service';
 import {
   addressesFormSchema,
   addressesWire,
@@ -22,9 +26,15 @@ import {
   explainDraft,
   explainStart,
   explainWithoutMembership,
+  removePartyInput,
   startInput,
 } from './draft-input';
 import { identityFormSchema, identityWire } from './identity-schema';
+import {
+  relatedPartiesDefaults,
+  relatedPartiesFormSchema,
+  relatedPartiesWire,
+} from './related-parties-schema';
 
 const startedSchema = z.object({ id: uuidSchema });
 
@@ -66,9 +76,9 @@ export async function startApplication(
 async function amend(
   input: { idempotencyKey: string; memberId: string; rowVersion: number },
   body: Record<string, unknown>,
-  section: '' | '/identifiers' = '',
+  section: '' | '/identifiers' | '/related-parties' = '',
   /** The record's tab that shows what was saved; the Overview without one. */
-  tab: '' | '/addresses' = '',
+  tab: '' | '/addresses' | '/related-parties' = '',
 ): Promise<never> {
   await apiPut(
     `/api/v1/members/${input.memberId}${section}`,
@@ -158,5 +168,71 @@ export async function saveIdentity(
             'Check the number. Start with + and the country code if it is from another country.',
         }
       : {},
+  );
+}
+
+/** Only the platform knows the business date a nominee's age is measured at when a save arrives. */
+const explainRelatedParties = (result: ActionResult): ActionResult =>
+  explain(
+    explain(
+      explainDraft(result),
+      'member.guardian_required',
+      "A nominee is under 18, so a guardian is needed. Nothing was saved. Add the guardian's name and contact.",
+    ),
+    'member.business_date_missing',
+    "The institution has no business date yet, so a nominee's age can't be checked. Nothing was saved. Ask your administrator to open the business date.",
+  );
+
+/** The place of the person a form shows among everybody it sends. */
+const ownSchema = z
+  .string()
+  .regex(/^\d{1,2}$/)
+  .transform(Number);
+
+/** `PUT /members/{id}/related-parties` replaces everybody. The form checks the one person it
+ * shows, and so does this: the others are as stored, and the platform's to judge. */
+export async function saveRelatedParties(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const own = ownSchema.safeParse(formData.get('own'));
+  const result = await runServerAction(
+    draftInput(relatedPartiesFormSchema(null, own.data)),
+    formData,
+    async (input) => {
+      const { parties } = await getMemberRelatedParties(input.memberId);
+      return await amend(
+        input,
+        { related_parties: relatedPartiesWire(input.values, parties) },
+        '/related-parties',
+        '/related-parties',
+      );
+    },
+  );
+  return explainRelatedParties(result);
+}
+
+/** Takes one person out of the set, which the platform replaces whole. Read again rather than sent by
+ * the page: a retry finds them gone already and repeats the same request. */
+export async function removeRelatedParty(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(removePartyInput, formData, async (input) => {
+    const { parties } = await getMemberRelatedParties(input.memberId);
+    const kept = parties.filter(({ id }) => id !== input.partyId);
+    await apiPut(
+      `/api/v1/members/${input.memberId}/related-parties`,
+      {
+        row_version: input.rowVersion,
+        related_parties: relatedPartiesWire(relatedPartiesDefaults(kept), kept),
+      },
+      input.idempotencyKey,
+    );
+  });
+  return explain(
+    explainRelatedParties(result),
+    'member.stale',
+    'This application changed after you opened this page. Nobody was removed. Close this and reload the page.',
   );
 }

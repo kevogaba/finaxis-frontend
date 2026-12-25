@@ -8,12 +8,12 @@ import type { MemberAddress, MemberRecord } from '../record/member-record-contra
  * bounds (`MemberApiDtos`). A blank optional value is `''` here and left out of the request, where
  * the platform refuses a blank and clears what is missing.
  */
-const text = (max: number) =>
+export const text = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `Use at most ${String(max)} characters.`);
-const requiredText = (max: number, message: string) => text(max).min(1, message);
+export const requiredText = (max: number, message: string) => text(max).min(1, message);
 
 /** The names joined, as the platform stores and measures them (`display_name`, 200). */
 function namesFit(
@@ -116,7 +116,7 @@ function isWritten(address: Record<(typeof ADDRESS_PARTS)[number], string>): boo
 }
 
 /** The entries that have a value: an optional one that is blank or `null` is left out. */
-function present(entries: Record<string, string | null>): Record<string, string> {
+export function present(entries: Record<string, string | null>): Record<string, string> {
   return Object.fromEntries(
     Object.entries(entries).filter((entry): entry is [string, string] => Boolean(entry[1])),
   );

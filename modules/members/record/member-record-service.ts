@@ -22,7 +22,8 @@ export const getMemberIdentifiers = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/identifiers`, memberIdentifiersSchema);
 });
 
-/** The member's current next of kin, nominees and beneficiaries, in the order they were added. */
-export async function getMemberRelatedParties(memberId: string) {
+/** The member's current next of kin, nominees and beneficiaries, in the order they were added. Cached
+ * for the request, as the identifiers are. */
+export const getMemberRelatedParties = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/related-parties`, memberRelatedPartiesSchema);
-}
+});
