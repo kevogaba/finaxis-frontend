@@ -14,12 +14,12 @@ function problem(status: number, code: string | null, requestId: string | null):
 }
 
 /**
- * Answers a same-origin download with a platform CSV, so the bearer and context tokens stay
+ * Answers a same-origin download with a platform file, so the bearer and context tokens stay
  * server-side. The platform decides who may export and how much; a refusal is passed on as
  * `{ code, requestId }` with its status, never the backend's `detail`. `path` is built after the
  * session check; `null` means the request's own parameters are unusable (400).
  */
-export async function proxyCsv(path: () => string | null): Promise<Response> {
+export async function proxyFile(path: () => string | null): Promise<Response> {
   try {
     await requireAuthenticatedUser(await headers());
     const target = path();

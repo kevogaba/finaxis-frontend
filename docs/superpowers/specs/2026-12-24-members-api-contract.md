@@ -588,3 +588,99 @@ Members of branches the reader may not view are neither listed nor counted. Refu
 page, checked first), 403 `forbidden`, 404 `resource_not_found`.
 
 `member.signatories_replace` on the `MEMBER` is the audit row of a save.
+
+## `GET /api/v1/members/{member_id}/documents`
+
+The current documents, by type and then age. Needs `member.view`, target-aware. Not paged: at most 22. `member_id`,
+`row_version` (the member's) and `documents`:
+
+| Field               | Type           | Note                                                                                           |
+| ------------------- | -------------- | ---------------------------------------------------------------------------------------------- |
+| `id`                | UUID           |                                                                                                |
+| `document_type`     | string         | Below                                                                                          |
+| `payment_reference` | string or null | **Also `null`, with no flag, unless the reader is the author or holds `member_document.view`** |
+| `expires_on`        | date or null   |                                                                                                |
+| `uploaded_at`       | instant        | ISO-8601                                                                                       |
+
+There is no file name, content type, size or uploader. Refusals: 403 `forbidden`, 404 `resource_not_found`.
+
+| `document_type`                                                      | Current at once                      | Opened with                              |
+| -------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| `PHOTO`, `SIGNATURE`                                                 | 1; a new one destroys the one before | `member.view`                            |
+| `ID_SCAN`, `PROOF_OF_PAYMENT`, `REGISTRATION_CERTIFICATE`, `MANDATE` | 5 of each                            | `member.view` and `member_document.view` |
+| `DEATH_RECORD`, `SIGNED_FORM`                                        | Refused at upload for now            |                                          |
+
+No type is limited to a kind of member.
+
+## `POST /api/v1/members/{member_id}/documents/{document_type}`
+
+**The body is the file itself, not a multipart form.** The draft's author only, while it is a `DRAFT`, with
+`member.capture` as on the other draft writes. Takes an `Idempotency-Key`. Answers 201
+`{id, status, row_version, document_id}`, where `id` is the **member's**.
+
+| Part                  | Rule                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------- |
+| Body                  | 1 byte to 5 MiB (5,242,880 bytes)                                                                    |
+| `Content-Type`        | `image/jpeg`, `image/png` or `application/pdf`, and the file's first bytes must be of that type      |
+| `row_version` (query) | Required. **The member's**, so uploads go one after another, each with the version the last answered |
+| `expires_on` (query)  | Optional, `dd-MM-yyyy`. A past date is accepted                                                      |
+
+A `payment_reference` cannot be sent here: set it afterwards with the `PATCH`. A retry with the same key must send the
+same bytes, type and query. There is no malware scan.
+
+| Refusal                                | When, in this order                                        |
+| -------------------------------------- | ---------------------------------------------------------- |
+| 413 `request_body_too_large`           | Over 5 MiB                                                 |
+| 400 `missing_parameter`                | No `row_version`                                           |
+| 400 `invalid_parameter`                | An unknown type in the path, or a bad `expires_on`         |
+| 400 `validation_failed`                | A negative `row_version`                                   |
+| The draft's own checks                 | As on the member's `PUT`                                   |
+| 422 `member.document_type_not_allowed` | `DEATH_RECORD`, `SIGNED_FORM`                              |
+| 422 `member.document_expiry_invalid`   | A year outside 1 to 9999                                   |
+| 409 `member.document_limit_reached`    | A sixth of one type                                        |
+| 422 `document_store.empty`             | No bytes                                                   |
+| 422 `document_store.type_not_allowed`  | Another `Content-Type`                                     |
+| 422 `document_store.content_mismatch`  | The bytes are of another type                              |
+| 409 `data_keys.unavailable`            | The file cannot be protected                               |
+| 503 `document_store.unavailable`       | The store is down or busy; `Retry-After` gives the seconds |
+
+The draft is checked again once the file is stored, so `member.stale` and `member.not_draft` can also come last.
+
+## `PATCH /api/v1/members/{member_id}/documents/{document_id}`
+
+The same people and state as the upload. Body: `row_version` (required, the member's), `expires_on` and
+`payment_reference` (at most 100 characters, `PROOF_OF_PAYMENT` only). **It sets both: one left out is cleared.**
+Answers 200 with the upload's four fields.
+
+After the draft's own checks: 404 `resource_not_found` (no such current document), 422
+`member.document_expiry_invalid`, 422 `member.payment_reference_not_allowed`, 422 `member.payment_reference_invalid`
+(blank, or with a control character).
+
+An author whose list shows `payment_reference` always sees the real value, so sending it back is safe.
+
+## `POST /api/v1/members/{member_id}/documents/{document_id}/remove`
+
+The same people and state. Body `row_version`. The file is destroyed for good. Answers 200 with the same four fields;
+404 `resource_not_found` when it is already gone.
+
+## `GET /api/v1/members/{member_id}/documents/{document_id}/content`
+
+The file, for a member of any status. Needs `member.view`, target-aware, and, for every type but `PHOTO` and
+`SIGNATURE`, `member_document.view` at the home branch. **The author gets no exception: they cannot open the ID scan
+they uploaded without it.** Each opening of such a type writes one audit row, `member.document_view`. 120 a minute.
+
+Headers: `Content-Type` (the stored type), `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` and
+`Content-Disposition: attachment`, **with no file name**.
+
+| Refusal                               | When                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| 403 `forbidden`                       | The member is out of view, or `member_document.view` is missing (the detail names it) |
+| 404 `resource_not_found`              | No such current document: replaced and removed files cannot be opened                 |
+| 409 `document_store.integrity_failed` | The stored file fails its check                                                       |
+| 409 `data_keys.unavailable`           |                                                                                       |
+| 503 `document_store.unavailable`      | With `Retry-After`                                                                    |
+| 429 `rate_limit_exceeded`             |                                                                                       |
+
+A write's `Idempotency-Key` is optional and a UUID; for an upload the same bytes, type and query are the same request.
+The audit rows are `member.document_upload`, `member.document_update`, `member.document_remove` and, for every opening of
+anything but a photo or a signature, `member.document_view`.

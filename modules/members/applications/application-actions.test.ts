@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PHONE_INVALID } from '@/lib/phone';
 
 const {
+  apiPatch,
   apiPost,
+  apiPostFile,
   apiPut,
   getMember,
   getMemberEmployments,
@@ -12,7 +14,9 @@ const {
   redirect,
   refresh,
 } = vi.hoisted(() => ({
+  apiPatch: vi.fn(),
   apiPost: vi.fn(),
+  apiPostFile: vi.fn(),
   apiPut: vi.fn(),
   getMember: vi.fn(),
   getMemberEmployments: vi.fn(),
@@ -36,7 +40,7 @@ vi.mock('@/auth/get-authenticated-user', () => ({
   getAuthenticatedUser: () => Promise.resolve({ id: 'u-1' }),
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
-vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPut }));
+vi.mock('@/lib/api/tenant-api', () => ({ apiPatch, apiPost, apiPostFile, apiPut }));
 vi.mock('../record/member-record-service', () => ({
   getMember,
   getMemberEmployments,
@@ -47,10 +51,13 @@ vi.mock('../record/member-record-service', () => ({
 
 const { BackendApiError } = await import('@/auth/backend-api');
 const {
+  addDocument,
+  removeDocument,
   removeEmployment,
   removeRelatedParty,
   removeSignatory,
   saveAddresses,
+  saveDocumentDetails,
   saveEmployment,
   saveIdentity,
   saveMandateRule,
@@ -656,6 +663,72 @@ describe('member application actions', () => {
       expect(await saveSignatory(null, form(values, draft))).toMatchObject({
         formError: expect.stringMatching(/^One of the signatories can no longer sign/) as string,
       });
+    });
+  });
+
+  describe('the documents', () => {
+    const DOCUMENT = '1e600000-0000-4000-8000-000000000001';
+    const scan = new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' });
+    const upload = (values: object, file: File = scan) => {
+      const data = form(values, draft);
+      data.set('file', file);
+      return data;
+    };
+    const ID_SCAN = { documentType: 'ID_SCAN', expiresOn: '2030-01-31' };
+
+    beforeEach(() => {
+      apiPostFile.mockResolvedValue({ document_id: DOCUMENT });
+    });
+
+    it('sends the file as it is, and asks for a payment’s reference after it', async () => {
+      await expect(addDocument(null, upload(ID_SCAN))).rejects.toThrow(
+        `NEXT_REDIRECT:/members/${MEMBER}/documents`,
+      );
+      expect(apiPostFile).toHaveBeenLastCalledWith(
+        `/api/v1/members/${MEMBER}/documents/ID_SCAN?row_version=4&expires_on=31-01-2030`,
+        expect.any(File),
+        KEY,
+      );
+      await expect(
+        addDocument(null, upload({ documentType: 'PROOF_OF_PAYMENT', expiresOn: '' })),
+      ).rejects.toThrow(`NEXT_REDIRECT:/members/${MEMBER}/edit/documents/${DOCUMENT}`);
+    });
+
+    it('checks the file again, and takes a refusal of it to its field', async () => {
+      const heic = new File(['x'], 'photo.heic', { type: 'image/heic' });
+      expect(await addDocument(null, upload(ID_SCAN, heic))).toMatchObject({
+        fieldErrors: { file: 'Choose a JPEG, PNG or PDF file.' },
+      });
+      expect(await addDocument(null, form(ID_SCAN, draft))).toMatchObject({ ok: false });
+      expect(apiPostFile).not.toHaveBeenCalled();
+
+      apiPostFile.mockRejectedValueOnce(refusedWith(422, 'document_store.content_mismatch'));
+      expect(await addDocument(null, upload(ID_SCAN))).toMatchObject({
+        formError: "This file isn't what its name says it is. Nothing was saved.",
+        fieldErrors: { file: 'Choose a JPEG, PNG or PDF file.' },
+      });
+      apiPostFile.mockRejectedValueOnce(refusedWith(503, 'document_store.unavailable'));
+      expect(await addDocument(null, upload(ID_SCAN))).toMatchObject({
+        formError: expect.stringMatching(/Try again in a few minutes/) as string,
+      });
+    });
+
+    it('sets both details of one, and removes one', async () => {
+      const sent = { ...draft, documentId: DOCUMENT };
+      await expect(
+        saveDocumentDetails(null, form({ expiresOn: '', paymentReference: ' MP 77 ' }, sent)),
+      ).rejects.toThrow(`NEXT_REDIRECT:/members/${MEMBER}/documents`);
+      expect(apiPatch).toHaveBeenLastCalledWith(
+        `/api/v1/members/${MEMBER}/documents/${DOCUMENT}`,
+        { row_version: 4, payment_reference: 'MP 77' },
+        KEY,
+      );
+      expect(await removeDocument(null, form({}, sent))).toEqual({ ok: true });
+      expect(apiPost).toHaveBeenLastCalledWith(
+        `/api/v1/members/${MEMBER}/documents/${DOCUMENT}/remove`,
+        { row_version: 4 },
+        KEY,
+      );
     });
   });
 });

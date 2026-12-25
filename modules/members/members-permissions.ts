@@ -6,6 +6,9 @@ export const MEMBER_VIEW = 'member.view';
 /** Starting an application, and changing a draft its holder started. */
 export const MEMBER_CAPTURE = 'member.capture';
 
+/** Opening a member's documents, other than a photo and a signature. */
+export const MEMBER_DOCUMENT_VIEW = 'member_document.view';
+
 /** The read of the employers list and its records. An employer has no branch. */
 export const EMPLOYER_VIEW = 'employer.view';
 

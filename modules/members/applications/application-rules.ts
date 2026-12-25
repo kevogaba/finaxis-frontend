@@ -16,6 +16,7 @@ import type {
   MemberRecord,
   RelatedParty,
 } from '../record/member-record-contract';
+import type { MemberDocument } from '../record/documents-contract';
 import type { MemberSignatories } from '../record/signatories-contract';
 import { registerHref } from '../record/member-record-rules';
 import { REGISTER_STATUSES } from '../register/member-contract';
@@ -147,6 +148,7 @@ export interface DraftSection {
     | 'identity'
     | 'employment'
     | 'signatories'
+    | 'documents'
     | 'next-of-kin'
     | 'nominees'
     | 'beneficiaries';
@@ -170,6 +172,7 @@ export function draftSections(
   employments: readonly Employment[] | null,
   /** Read only for a member who is not one person. */
   signatories: MemberSignatories | null = null,
+  documents: readonly MemberDocument[] | null = null,
 ): DraftSection[] {
   const added = (is: boolean) => (is ? 'added' : 'not-started');
   const record = `/members/${member.id}`;
@@ -240,6 +243,14 @@ export function draftSections(
     },
     ...(individual ? [employment] : [signing]),
     ...(hasNextOfKin(member.memberType) ? kin : []),
+    {
+      id: 'documents',
+      label: 'Documents',
+      state: documents === null ? 'unknown' : added(documents.length > 0),
+      // Which ones an institution needs is its regulator's to say, and nothing publishes it yet.
+      optional: true,
+      href: documents?.length === 0 ? edit('documents/new') : `${record}/documents`,
+    },
   ];
 }
 

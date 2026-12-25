@@ -26,7 +26,7 @@ async function reader(
   const search = (data: Record<string, unknown>) =>
     request.post(api(`${PATH}/search`), { headers, data });
   const send = (
-    method: 'POST' | 'PUT',
+    method: 'POST' | 'PUT' | 'PATCH',
     path: string,
     data: Record<string, unknown>,
     key: string = randomUUID(),
@@ -43,8 +43,14 @@ async function reader(
     );
     return ((await response.json()) as { items: unknown[] }).items;
   };
+  const upload = (path: string, data: Buffer, contentType: string) =>
+    request.post(api(`${PATH}${path}`), {
+      headers: { ...headers, 'Content-Type': contentType, 'Idempotency-Key': randomUUID() },
+      data,
+    });
   return {
     send,
+    upload,
     get,
     search,
     audited,
@@ -671,6 +677,78 @@ test.describe('fake API members (platform #532, V76)', () => {
           to_date: null,
         },
       ],
+    });
+  });
+
+  test('keeps a draft’s documents, and refuses the files the register does', async ({
+    request,
+  }) => {
+    const { get, send, upload } = await reader(request, 'members');
+    const own = `/${MEMBER_IDS.draft}/documents`;
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]);
+    const put = (type: string, version: number, body = png, contentType = 'image/png') =>
+      upload(`${own}/${type}?row_version=${String(version)}`, body, contentType);
+
+    expect(await codeOf(await put('SIGNED_FORM', 0))).toBe('member.document_type_not_allowed');
+    expect(await codeOf(await put('PASSPORT_PHOTO', 0))).toBe('invalid_parameter');
+    expect(await codeOf(await put('PHOTO', 0, png, 'image/jpeg'))).toBe(
+      'document_store.content_mismatch',
+    );
+    expect(await codeOf(await put('PHOTO', 0, png, 'image/heic'))).toBe(
+      'document_store.type_not_allowed',
+    );
+    const first = await put('PHOTO', 0);
+    expect(first.status()).toBe(201);
+    expect(await first.json()).toMatchObject({ id: MEMBER_IDS.draft, row_version: 1 });
+    expect(await codeOf(await put('PHOTO', 0))).toBe('member.stale');
+    // A second photo takes the place of the first.
+    const { document_id: photo } = (await (await put('PHOTO', 1)).json()) as {
+      document_id: string;
+    };
+    const { document_id: proof } = (await (await put('PROOF_OF_PAYMENT', 2)).json()) as {
+      document_id: string;
+    };
+    expect(await (await get(own)).json()).toMatchObject({
+      row_version: 3,
+      documents: [{ id: photo }, { id: proof, payment_reference: null }],
+    });
+    const file = await get(`${own}/${photo}/content`);
+    expect(await file.body()).toEqual(png);
+    expect(file.headers()).toMatchObject({
+      'content-type': 'image/png',
+      'content-disposition': 'attachment',
+    });
+
+    const reference = { payment_reference: 'RCPT 7' };
+    expect(
+      await codeOf(await send('PATCH', `${own}/${photo}`, { row_version: 3, ...reference })),
+    ).toBe('member.payment_reference_not_allowed');
+    await send('PATCH', `${own}/${proof}`, { row_version: 3, ...reference });
+    await send('POST', `${own}/${photo}/remove`, { row_version: 4 });
+    expect(await (await get(own)).json()).toMatchObject({
+      row_version: 5,
+      documents: [{ id: proof, payment_reference: 'RCPT 7' }],
+    });
+    expect((await get(`${own}/${photo}/content`)).status()).toBe(404);
+  });
+
+  test('opens a photo for any reader, and an identity document only with its own code', async ({
+    request,
+  }) => {
+    const { get } = await reader(request, 'members-branch-scoped');
+    const listed = (await (await get(`/${MEMBER_IDS.recorded}/documents`)).json()) as {
+      documents: { id: string; document_type: string; payment_reference: string | null }[];
+    };
+    const status = async (type: string) => {
+      const id = listed.documents.find(({ document_type }) => document_type === type)?.id ?? '';
+      return (await get(`/${MEMBER_IDS.recorded}/documents/${id}/content`)).status();
+    };
+    expect(await status('PHOTO')).toBe(200);
+    expect(await status('ID_SCAN')).toBe(403);
+    // Withheld, and nothing in the answer says so.
+    expect(listed.documents.at(-1)).toMatchObject({
+      document_type: 'PROOF_OF_PAYMENT',
+      payment_reference: null,
     });
   });
 

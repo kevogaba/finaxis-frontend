@@ -254,6 +254,26 @@ export const backendApi = {
     return request<T>(path, headers, jsonBodyInit('POST', body, idempotencyKey), contextToken);
   },
 
+  /** One file as the whole body (a member's document), never a multipart form. */
+  postFile<T>(
+    path: string,
+    file: File,
+    headers: Headers,
+    contextToken: string,
+    idempotencyKey: string,
+  ): Promise<T> {
+    return request<T>(
+      path,
+      headers,
+      {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey, 'Content-Type': file.type },
+        body: file,
+      },
+      contextToken,
+    );
+  },
+
   put<T>(
     path: string,
     body: Record<string, unknown>,

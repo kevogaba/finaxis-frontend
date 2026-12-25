@@ -292,7 +292,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   posting date's first page of 100 journals, at most 20 appropriations compared) are a twenty-fifth, named exception:
   a bounded preview and a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
   `docs/superpowers/plans/2026-12-24-platform-drift-04a-appropriations.md`).
-  A member's identifiers (at most one of each type), employments (at most 20), signatories (at most 50) and next of kin,
+  A member's identifiers (at most one of each type), employments (at most 20), signatories (at most 50), documents (at most 22) and next of kin,
   nominees and beneficiaries (at most 20 in one save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
   sets, which the platform answers whole; no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-24-members-03-record.md`).
@@ -395,6 +395,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `member.view` is read target-aware (`canAnywhere`), and a branch-scoped reader's `branch_id` outside its
   branches is a 403, not an empty page. The Register always sends one admitted status, because the platform
   lists drafts too when none is named. No name, identity number or date of birth goes into a URL or a log line.
+  An application's document goes through a Server Action (`addDocument`), and `next.config.ts`'s
+  `serverActions.bodySizeLimit` (5.5 MB, for the largest file the platform takes) is the whole app's: check a
+  file's size on the page too. A file is downloaded through a same-origin route on `proxyFile`
+  (`lib/api/file-proxy.ts`), never previewed.
   Contract: `docs/superpowers/specs/2026-12-24-members-api-contract.md`; the platform's gaps:
   `docs/backend-member-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no

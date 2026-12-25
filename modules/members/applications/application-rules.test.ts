@@ -169,6 +169,7 @@ describe('the sections of a draft', () => {
       ['next-of-kin', 'not-started'],
       ['nominees', 'not-started'],
       ['beneficiaries', 'not-started'],
+      ['documents', 'unknown'],
     ]);
     expect(
       draftSections(member('01-02-1990', 1), [identifier], [kin], [])
@@ -201,6 +202,19 @@ describe('the sections of a draft', () => {
     expect(section(null)?.state).toBe('unknown');
   });
 
+  it('leads to a first document, and then to the tab, but never waits for one', () => {
+    const of = (documents: unknown[]) =>
+      draftSections(member('01-02-1990', 0), [identifier], [kin], [], null, documents as never);
+    const section = (documents: unknown[]) => of(documents).find(({ id }) => id === 'documents');
+    expect(section([])).toMatchObject({
+      state: 'not-started',
+      optional: true,
+      href: '/members/m-1/edit/documents/new',
+    });
+    expect(section([{}])).toMatchObject({ state: 'added', href: '/members/m-1/documents' });
+    expect(nextDraftSection(of([]))).toBeNull();
+  });
+
   it('asks a joint, group or corporate member only for what it can have', () => {
     const of = (memberType: string) =>
       draftSections({ ...member(null, 0), memberType, person: null }, [], [], [], signing([]));
@@ -212,6 +226,7 @@ describe('the sections of a draft', () => {
       'next-of-kin',
       'nominees',
       'beneficiaries',
+      'documents',
     ]);
     // Only an email address, so nothing waits for it.
     expect(nextDraftSection(of('JOINT'))?.id).toBe('signatories');
@@ -221,6 +236,7 @@ describe('the sections of a draft', () => {
         'addresses',
         'identity',
         'signatories',
+        'documents',
       ]);
       expect(nextDraftSection(of(type))?.id).toBe('identity');
     }

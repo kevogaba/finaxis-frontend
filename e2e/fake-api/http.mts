@@ -106,16 +106,22 @@ export function sendProblem(
   );
 }
 
-export async function readBody(req: IncomingMessage): Promise<unknown> {
+/** The whole body as it was sent: a file, for the one route that takes one. */
+export async function readRawBody(req: IncomingMessage): Promise<Buffer> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
   }
-  if (chunks.length === 0) {
+  return Buffer.concat(chunks);
+}
+
+export async function readBody(req: IncomingMessage): Promise<unknown> {
+  const raw = await readRawBody(req);
+  if (raw.length === 0) {
     return undefined;
   }
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+    return JSON.parse(raw.toString('utf8')) as unknown;
   } catch {
     // Mirrors ApiExceptionHandler.invalidJson: every HttpMessageNotReadableException (malformed
     // JSON, unrecognized/camelCase property, missing/mistyped field) gets this one generic detail

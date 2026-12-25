@@ -10,7 +10,7 @@ import {
 } from '../access.mts';
 import type { AccessContext, BranchVisibility } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, readRawBody, sendJson } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -18,6 +18,7 @@ import type {
   FakeEmployment,
   FakeMember,
   FakeMemberAddress,
+  FakeMemberDocument,
   FakeMemberIdentifier,
   FakeMemberPerson,
   FakeRelatedParty,
@@ -487,14 +488,13 @@ function required(value: unknown, max: number): string {
 }
 
 /** A wire `dd-MM-yyyy` date that exists. */
-function wireDate(value: unknown): string | undefined {
-  return matching(value, (text) => {
-    const [day, month, year] = text.split('-');
-    const iso = `${year ?? ''}-${month ?? ''}-${day ?? ''}`;
-    const parsed = new Date(`${iso}T00:00:00Z`);
-    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso;
-  });
+function isWireDate(text: string): boolean {
+  const [day, month, year] = text.split('-');
+  const iso = `${year ?? ''}-${month ?? ''}-${day ?? ''}`;
+  const parsed = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso;
 }
+const wireDate = (value: unknown) => matching(value, isWireDate);
 
 const isoOfWire = (wire: string) => wire.split('-').reverse().join('-');
 
@@ -1152,6 +1152,184 @@ async function replaceSignatories(context: RouteContext): Promise<void> {
   });
 }
 
+const DOCUMENT_VIEW = 'member_document.view';
+/** `DocumentType`: how many of each a member holds at once; the last two only in later steps. */
+const DOCUMENT_LIMITS: Record<string, number> = {
+  PHOTO: 1,
+  SIGNATURE: 1,
+  ID_SCAN: 5,
+  PROOF_OF_PAYMENT: 5,
+  REGISTRATION_CERTIFICATE: 5,
+  MANDATE: 5,
+  DEATH_RECORD: 0,
+  SIGNED_FORM: 0,
+};
+/** The first bytes each kind of file starts with. */
+const FILE_STARTS: Record<string, readonly number[]> = {
+  'image/jpeg': [0xff, 0xd8, 0xff],
+  'image/png': [0x89, 0x50, 0x4e, 0x47],
+  'application/pdf': [0x25, 0x50, 0x44, 0x46],
+};
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
+const mayOpen = (access: AccessContext, member: FakeMember, type: string) =>
+  DOCUMENT_LIMITS[type] === 1 ||
+  canSee(branchVisibility(access, DOCUMENT_VIEW), member.homeBranchId);
+
+/** `MemberDocumentQueryService.list`: a reference only for the author or a holder of the code. */
+function documents(context: RouteContext): void {
+  const { access, member } = visibleMember(context);
+  const types = Object.keys(DOCUMENT_LIMITS);
+  const seesReference =
+    member.createdBy === access.membership.userId ||
+    canSee(branchVisibility(access, DOCUMENT_VIEW), member.homeBranchId);
+  const listed = [...(member.documents ?? [])].sort(
+    (a, b) =>
+      types.indexOf(a.type) - types.indexOf(b.type) || a.uploadedAt.localeCompare(b.uploadedAt),
+  );
+  sendJson(context.res, 200, {
+    member_id: member.id,
+    row_version: member.rowVersion,
+    documents: listed.map((document) => ({
+      id: document.id,
+      document_type: document.type,
+      payment_reference: seesReference ? document.paymentReference : null,
+      expires_on: document.expiresOn,
+      uploaded_at: document.uploadedAt,
+    })),
+  });
+}
+
+const documentAnswer = (member: FakeMember, documentId: string) => ({
+  ...mutationAnswer(member),
+  document_id: documentId,
+});
+
+function touch(context: RouteContext, access: AccessContext, member: FakeMember, action: string) {
+  member.rowVersion += 1;
+  member.updatedAt = new Date().toISOString();
+  recordMemberEvent(context, access, member, action);
+}
+
+/** `POST /members/{id}/documents/{type}`: the body is the file, and the version is in the query. */
+async function uploadDocument(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  const file = await readRawBody(context.req);
+  const refuse = (status: number, code: string) => problem(status, code, 'Not accepted.');
+  if (file.length > MAX_DOCUMENT_BYTES) throw refuse(413, 'request_body_too_large');
+  const version = context.query.get('row_version');
+  if (version === null) throw refuse(400, 'missing_parameter');
+  const type = context.params.document_type ?? '';
+  const limit = DOCUMENT_LIMITS[type];
+  if (limit === undefined) throw invalidParameter('document_type');
+  const expiresOn = context.query.get('expires_on');
+  if (expiresOn !== null && !isWireDate(expiresOn)) throw invalidParameter('expires_on');
+  if (!/^\d+$/.test(version)) throw invalidBody();
+  requireTenantContext(access);
+  const contentType = context.req.headers['content-type'] ?? '';
+  const fingerprint = [version, expiresOn, contentType, file.toString('base64')];
+  sendIdempotent(
+    context,
+    fingerprint,
+    () => {
+      const member = lockDraft(context, access, Number(version));
+      if (limit === 0) throw refuse(422, 'member.document_type_not_allowed');
+      const held = member.documents ?? [];
+      if (limit > 1 && held.filter((document) => document.type === type).length >= limit) {
+        throw refuse(409, 'member.document_limit_reached');
+      }
+      if (file.length === 0) throw refuse(422, 'document_store.empty');
+      const start = FILE_STARTS[contentType];
+      if (!start) throw refuse(422, 'document_store.type_not_allowed');
+      if (start.some((byte, index) => file[index] !== byte)) {
+        throw refuse(422, 'document_store.content_mismatch');
+      }
+      const document: FakeMemberDocument = {
+        id: randomUUID(),
+        type,
+        paymentReference: null,
+        expiresOn,
+        uploadedAt: new Date().toISOString(),
+        contentType,
+        content: file.toString('base64'),
+      };
+      member.documents = [...held.filter((each) => limit > 1 || each.type !== type), document];
+      touch(context, access, member, 'member.document_upload');
+      return documentAnswer(member, document.id);
+    },
+    201,
+  );
+}
+
+/** One current document of a draft, locked for its author. */
+function lockDocument(context: RouteContext, access: AccessContext, rowVersion: number) {
+  const member = lockDraft(context, access, rowVersion);
+  const document = member.documents?.find(({ id }) => id === context.params.document_id);
+  if (!document) {
+    throw problem(404, 'resource_not_found', 'The requested resource was not found.');
+  }
+  return { member, document };
+}
+
+/** `PATCH`: both details are set, so one that is left out is cleared. */
+async function updateDocument(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'expires_on', 'payment_reference']);
+  const rowVersion = versionOf(body);
+  const expiresOn = wireDate(body.expires_on) ?? null;
+  const reference = boundedText(body.payment_reference, 100)?.trim() ?? null;
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const { member, document } = lockDocument(context, access, rowVersion);
+    if (reference !== null && document.type !== 'PROOF_OF_PAYMENT') {
+      throw problem(422, 'member.payment_reference_not_allowed', 'Not accepted.');
+    }
+    Object.assign(document, { expiresOn, paymentReference: reference });
+    touch(context, access, member, 'member.document_update');
+    return documentAnswer(member, document.id);
+  });
+}
+
+async function removeDocument(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  const raw = await readBody(context.req);
+  const rowVersion = versionOf(objectBody(raw, ['row_version']));
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const { member, document } = lockDocument(context, access, rowVersion);
+    member.documents = member.documents?.filter(({ id }) => id !== document.id);
+    touch(context, access, member, 'member.document_remove');
+    return documentAnswer(member, document.id);
+  });
+}
+
+/** `GET .../content`: the file, as an attachment without a name. The author is no exception. */
+function documentContent(context: RouteContext): void {
+  const { access, member } = visibleMember(context);
+  const document = member.documents?.find(({ id }) => id === context.params.document_id);
+  if (!document) {
+    throw problem(404, 'resource_not_found', 'The requested resource was not found.');
+  }
+  if (!mayOpen(access, member, document.type)) {
+    throw problem(403, 'forbidden', `Missing permission: ${DOCUMENT_VIEW}.`);
+  }
+  if (DOCUMENT_LIMITS[document.type] !== 1) {
+    recordMemberEvent(context, access, member, 'member.document_view');
+  }
+  context.res.writeHead(200, {
+    'Content-Type': document.contentType,
+    'Content-Disposition': 'attachment',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Request-Id': randomUUID(),
+  });
+  context.res.end(Buffer.from(document.content, 'base64'));
+}
+
 export const memberRoutes: Route[] = [
   route('POST', PATH, capture),
   route('GET', PATH, list),
@@ -1167,4 +1345,9 @@ export const memberRoutes: Route[] = [
   route('GET', `${PATH}/:member_id/signatories`, signatories),
   route('PUT', `${PATH}/:member_id/signatories`, replaceSignatories),
   route('GET', `${PATH}/:member_id/mandates`, mandates),
+  route('GET', `${PATH}/:member_id/documents`, documents),
+  route('POST', `${PATH}/:member_id/documents/:document_type`, uploadDocument),
+  route('PATCH', `${PATH}/:member_id/documents/:document_id`, updateDocument),
+  route('POST', `${PATH}/:member_id/documents/:document_id/remove`, removeDocument),
+  route('GET', `${PATH}/:member_id/documents/:document_id/content`, documentContent),
 ];

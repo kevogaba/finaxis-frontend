@@ -39,7 +39,7 @@ test.describe('joint, group and corporate members', () => {
     await expect(page.getByRole('tab', { name: 'Addresses' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Employment' })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Next of kin and nominees' })).toHaveCount(0);
-    await expect(mainText(page, 'Not started')).toHaveCount(3);
+    await expect(mainText(page, 'Not started')).toHaveCount(4);
 
     await main(page).getByRole('link', { name: 'Edit name and membership' }).click();
     await main(page).getByRole('textbox', { name: /^Name/ }).fill('Umoja Women');
@@ -51,7 +51,7 @@ test.describe('joint, group and corporate members', () => {
     await expect(main(page).getByLabel('National ID')).toHaveCount(0);
     await main(page).getByLabel('Registration number').fill('CS/1234');
     await save(page);
-    await expect(mainText(page, 'Not started')).toHaveCount(2);
+    await expect(mainText(page, 'Not started')).toHaveCount(3);
 
     // The addresses go with the name, which the platform needs on every save.
     await main(page).getByRole('link', { name: 'Add addresses' }).click();

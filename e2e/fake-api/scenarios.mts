@@ -907,9 +907,42 @@ function member(
   };
 }
 
+/** The smallest file a document can be. */
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 /** Everything the record shows, for an invented person. */
 const RECORDED_DETAILS: Partial<FakeMember> = {
   preferredLanguage: 'sw',
+  documents: [
+    {
+      id: '1e600000-0000-4000-8000-000000000001',
+      type: 'PHOTO',
+      paymentReference: null,
+      expiresOn: null,
+      uploadedAt: '2026-01-12T08:41:00Z',
+      contentType: 'image/png',
+      content: ONE_PIXEL_PNG,
+    },
+    {
+      id: '1e600000-0000-4000-8000-000000000002',
+      type: 'ID_SCAN',
+      paymentReference: null,
+      expiresOn: '13-02-2031',
+      uploadedAt: '2026-01-12T08:44:00Z',
+      contentType: 'image/png',
+      content: ONE_PIXEL_PNG,
+    },
+    {
+      id: '1e600000-0000-4000-8000-000000000003',
+      type: 'PROOF_OF_PAYMENT',
+      paymentReference: 'RCPT-0042',
+      expiresOn: null,
+      uploadedAt: '2026-01-12T09:02:00Z',
+      contentType: 'image/png',
+      content: ONE_PIXEL_PNG,
+    },
+  ],
   createdAt: '2026-01-12T08:30:00Z',
   updatedAt: '2026-02-03T11:05:00Z',
   person: {
@@ -1212,6 +1245,7 @@ function membersBranchScopedScenario(...codes: string[]): RunState {
     'member.view',
     'member.capture',
     'member.approve',
+    'member_document.view',
     ...codes,
   );
   return {

@@ -203,7 +203,7 @@ app/
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
 │   │                            # addresses/, identity/, related-parties/, employment/,
-│   │                            # signatories/, signs-for/), its applications/ (the drafts, and
+│   │                            # signatories/, signs-for/, documents/), its applications/ (the drafts, and
 │   │                            # new/) and a draft's sections, one form page each
 │   │                            # ([memberId]/edit/). layout.tsx redirects a platform context and
 │   │                            # shows a forbidden state without member.view

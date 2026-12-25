@@ -658,8 +658,21 @@ export interface FakeMember {
   /** Who signs for a joint, group or corporate member. */
   signatories?: FakeSignatory[];
   mandateRule?: 'ANY_ONE' | 'ANY_TWO' | 'ALL';
+  documents?: FakeMemberDocument[];
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface FakeMemberDocument {
+  id: string;
+  type: string;
+  paymentReference: string | null;
+  /** The wire's `dd-MM-yyyy`. */
+  expiresOn: string | null;
+  uploadedAt: string;
+  contentType: string;
+  /** The file, in base64. */
+  content: string;
 }
 
 export interface FakeSignatory {

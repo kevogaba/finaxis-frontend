@@ -1,4 +1,4 @@
-import { proxyCsv } from '@/lib/api/csv-proxy';
+import { proxyFile } from '@/lib/api/file-proxy';
 import { exportQuery } from '@/modules/administration/audit/audit-export';
 
 /**
@@ -6,7 +6,7 @@ import { exportQuery } from '@/modules/administration/audit/audit-export';
  * 403, checked before it validates anything), the window and the 10,000-row cap.
  */
 export async function GET(request: Request): Promise<Response> {
-  return await proxyCsv(() => {
+  return await proxyFile(() => {
     const query = exportQuery(new URL(request.url).searchParams);
     return `/api/v1/tenant/audit-events/export?${query.toString()}`;
   });
