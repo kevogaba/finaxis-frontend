@@ -67,6 +67,11 @@ export const removeSignatoryInput = removePartyInput
   .omit({ partyId: true })
   .extend({ signatoryId: uuidSchema });
 
+/** One document of a draft, for its removal. */
+export const removeDocumentInput = removePartyInput
+  .omit({ partyId: true })
+  .extend({ documentId: uuidSchema });
+
 /** A refusal's code, the message for it, and what to say at a field. */
 export type Explained = readonly [string, string, Partial<Record<string, string>>?];
 

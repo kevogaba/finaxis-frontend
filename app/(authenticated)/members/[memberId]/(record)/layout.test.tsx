@@ -38,6 +38,7 @@ vi.mock('@/modules/members/record/member-record-service', () => ({
   getMemberIdentifiers: (...args: unknown[]) => getMemberIdentifiers(...args) as unknown,
   getMemberRelatedParties: () => getMemberRelatedParties() as unknown,
   getMemberSignatories: () => Promise.resolve({ signatories: [], satisfied: false }),
+  getMemberDocuments: () => Promise.resolve({ rowVersion: 0, documents: [] }),
   getMemberEmployments: () => Promise.resolve({ masked: false, employments: [] }),
 }));
 vi.mock('@/auth/context-service', () => ({
@@ -106,6 +107,7 @@ describe('MemberRecordLayout', () => {
       'Identity and contacts',
       'Employment',
       'Next of kin and nominees',
+      'Documents',
       'Signs for',
     ]);
     expect(screen.getByText('Open tab')).toBeInTheDocument();

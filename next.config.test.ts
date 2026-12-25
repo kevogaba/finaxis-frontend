@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_DOCUMENT_BYTES } from './modules/members/applications/documents-schema';
 import {
   createContentSecurityPolicy,
   createNextConfig,
@@ -41,6 +42,12 @@ describe('next security headers', () => {
     expect(developmentCsp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
     expect(productionCsp).toContain("script-src 'self' 'unsafe-inline'");
     expect(productionCsp).not.toContain("'unsafe-eval'");
+  });
+
+  it('leaves room for the largest document an action takes', () => {
+    const limit = createNextConfig({ NODE_ENV: 'test' }).experimental?.serverActions?.bodySizeLimit;
+    expect(limit).toBe('5.5mb');
+    expect(5.5 * 1024 * 1024).toBeGreaterThan(MAX_DOCUMENT_BYTES + 100_000);
   });
 
   it('keeps HSTS production-only', () => {

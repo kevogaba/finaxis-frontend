@@ -99,6 +99,9 @@ export function createNextConfig(env: NextConfigEnv): NextConfig {
     compiler: {
       defineServer: { 'process.env.FINAXIS_E2E_BUILD': isE2eBuild ? '1' : '' },
     },
+    // A member's document is at most 5 MiB (modules/members/applications/documents-schema.ts), and a
+    // form's own parts come on top. Every other action stays far below.
+    experimental: { serverActions: { bodySizeLimit: '5.5mb' } },
     headers() {
       return [
         {

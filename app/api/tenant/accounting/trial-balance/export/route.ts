@@ -1,4 +1,4 @@
-import { proxyCsv } from '@/lib/api/csv-proxy';
+import { proxyFile } from '@/lib/api/file-proxy';
 import { trialBalanceExportPath } from '@/modules/accounting/reports/report-service';
 
 /**
@@ -6,5 +6,5 @@ import { trialBalanceExportPath } from '@/modules/accounting/reports/report-serv
  * its view, at the branch or tenant-wide, on the window, the 10,000 accounts and the 5 files a minute.
  */
 export async function GET(request: Request): Promise<Response> {
-  return await proxyCsv(() => trialBalanceExportPath(new URL(request.url).searchParams));
+  return await proxyFile(() => trialBalanceExportPath(new URL(request.url).searchParams));
 }

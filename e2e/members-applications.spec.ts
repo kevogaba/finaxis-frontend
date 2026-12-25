@@ -48,7 +48,7 @@ test.describe('member applications', () => {
 
     await expect(heading(page, 'Neema Example')).toBeVisible();
     await expect(page).toHaveTitle(/^Member record/);
-    await expect(mainText(page, 'Not started')).toHaveCount(7);
+    await expect(mainText(page, 'Not started')).toHaveCount(8);
 
     await main(page).getByRole('link', { name: 'Add personal details' }).first().click();
     await expect(heading(page, 'Edit personal details')).toBeVisible();
@@ -97,7 +97,7 @@ test.describe('member applications', () => {
     await page.getByRole('tab', { name: 'Overview' }).click();
     // Saving the addresses kept the person.
     await expect(mainText(page, '1 Feb 1990')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(5);
+    await expect(mainText(page, 'Not started')).toHaveCount(6);
 
     // The main button now leads to what is left.
     await main(page).getByRole('link', { name: 'Add identity and contacts' }).first().click();
@@ -107,7 +107,7 @@ test.describe('member applications', () => {
     await field(page, /^Phone/).fill('0700 000 199');
     await main(page).getByRole('button', { name: 'Save changes' }).click();
     await expect(heading(page, 'Neema Asha Example')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(4);
+    await expect(mainText(page, 'Not started')).toHaveCount(5);
     await main(page).getByRole('tab', { name: 'Identity and contacts' }).click();
     await expect(rowsOf(page, 'Identity and contacts')).toHaveCount(3);
     await expect(mainText(page, '98765432')).toBeVisible();

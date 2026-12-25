@@ -64,6 +64,16 @@ export async function apiPost(
   return backendApi.post<unknown>(path, body, requestHeaders, contextToken, idempotencyKey);
 }
 
+/** POST one file, as the whole body, with the caller's idempotency key. */
+export async function apiPostFile(
+  path: string,
+  file: File,
+  idempotencyKey: string,
+): Promise<unknown> {
+  const { requestHeaders, contextToken } = await contextRequest();
+  return backendApi.postFile<unknown>(path, file, requestHeaders, contextToken, idempotencyKey);
+}
+
 /** PUT a context-scoped mutation with the caller's idempotency key. */
 export async function apiPut(
   path: string,

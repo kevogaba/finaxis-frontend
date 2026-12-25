@@ -15,7 +15,7 @@ listed here so that it can be raised in the platform repository.
 
 ## What `main` serves today
 
-At `8161a2e`: MG-6, MG-7, MG-11 and MG-12 are **closed**, MG-10 is closed for employers, and MG-13 to MG-19 are new.
+At `8161a2e`: MG-6, MG-7, MG-11 and MG-12 are **closed**, MG-10 is closed for employers, and MG-13 to MG-20 are new.
 
 | Area                                    | Gaps still open                     |
 | --------------------------------------- | ----------------------------------- |
@@ -24,7 +24,8 @@ At `8161a2e`: MG-6, MG-7, MG-11 and MG-12 are **closed**, MG-10 is closed for em
 | Employers and employments               | MG-8, MG-17                         |
 | Joint, group and corporate members      | MG-1, MG-5, MG-8                    |
 | Consent, data-subject requests, erasure | MG-13, MG-14, MG-15, MG-16          |
-| By-laws, identity checks, documents     | None of their own                   |
+| Documents                               | MG-1, MG-20                         |
+| By-laws, identity checks                | None of their own                   |
 | Message templates                       | MG-9                                |
 
 **No route moves a member out of `DRAFT`.** Submission, return, rejection, approval and admission are issue 543. Until then
@@ -179,6 +180,16 @@ as sent. A member's own phone number is checked and stored as E.164; these are n
 
 **Frontend handling.** Text that looks like a phone number must be a valid one and is sent as E.164. **Ask.** Do the same on the platform, or
 split the contact by type.
+
+## MG-20. A document says too little about itself (P2, Open)
+
+**Gap.** Three things about `GET /members/{id}/documents`. A withheld `payment_reference` is `null`, as one never recorded is. The answer
+has no kind of file, size or uploader, so a page can't offer a preview or say what it will download. And the officer who added an
+identity document can't open it to check it without `member_document.view`.
+
+**Frontend handling.** A proof of payment reads "Not shown to you" for a reader without the code. Documents are downloaded, never
+previewed. The author sees no download they may not make. **Ask.** A flag for what is withheld, the content type and size, and the
+author's own files while the application is a draft.
 
 ## Not built yet: what the open issues do not mention
 

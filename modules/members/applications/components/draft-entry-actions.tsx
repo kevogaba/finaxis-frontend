@@ -16,8 +16,8 @@ interface DraftEntryActionsProps {
   entry: { field: string; id: string };
   /** What a reader calls it, in the buttons' names and the question. */
   name: string;
-  /** Where it is edited. */
-  href: string;
+  /** Where it is edited; without it there is nothing to edit. */
+  href?: string;
   /** Another way in, between Edit and Remove. */
   more?: ReactNode;
   remove: FormAction;
@@ -49,15 +49,17 @@ export function DraftEntryActions({
   }, []);
   return (
     <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-      <Button
-        size="small"
-        variant="outlined"
-        component={NextLink}
-        href={href}
-        aria-label={`Edit ${name}`}
-      >
-        Edit
-      </Button>
+      {href && (
+        <Button
+          size="small"
+          variant="outlined"
+          component={NextLink}
+          href={href}
+          aria-label={`Edit ${name}`}
+        >
+          Edit
+        </Button>
+      )}
       {more}
       <Button
         size="small"

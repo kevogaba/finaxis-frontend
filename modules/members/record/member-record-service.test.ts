@@ -8,6 +8,7 @@ vi.mock('@/lib/api/tenant-api', () => ({
 
 const {
   getMember,
+  getMemberDocuments,
   getMemberEmployments,
   getMemberIdentifiers,
   getMemberRelatedParties,
@@ -25,6 +26,7 @@ describe('member record reads', () => {
     [getMemberIdentifiers, `/api/v1/members/${ID}/identifiers`],
     [getMemberRelatedParties, `/api/v1/members/${ID}/related-parties`],
     [getMemberEmployments, `/api/v1/members/${ID}/employments`],
+    [getMemberDocuments, `/api/v1/members/${ID}/documents`],
     [getMemberSignatories, `/api/v1/members/${ID}/signatories`],
   ])('reads %o', async (read, path) => {
     await read(ID);

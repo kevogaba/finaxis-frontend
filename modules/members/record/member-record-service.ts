@@ -9,6 +9,7 @@ import {
   memberRecordSchema,
   memberRelatedPartiesSchema,
 } from './member-record-contract';
+import { memberDocumentsSchema } from './documents-contract';
 import { mandatePageSchema, memberSignatoriesSchema } from './signatories-contract';
 
 const path = (memberId: string) => `/api/v1/members/${uuidSchema.parse(memberId)}`;
@@ -53,3 +54,8 @@ export async function listMandates(
     mandatePageSchema,
   );
 }
+
+/** What a member's file holds: at most twenty-two documents, by type and then age. */
+export const getMemberDocuments = cache(async (memberId: string) => {
+  return await apiGet(`${path(memberId)}/documents`, memberDocumentsSchema);
+});
