@@ -2,7 +2,10 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import Paper from '@mui/material/Paper';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -13,7 +16,13 @@ import { getBranchIndex } from '@/lib/api/lookups';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
-import { registerHref } from '@/modules/members/record/member-record-rules';
+import {
+  DRAFT_NOTE,
+  draftSections,
+  nextDraftSection,
+  recordBack,
+} from '@/modules/members/applications/application-rules';
+import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { memberTypeLabel } from '@/modules/members/register/member-rules';
 
@@ -29,7 +38,11 @@ interface MemberRecordLayoutProps {
 export default async function MemberRecordLayout({ children, params }: MemberRecordLayoutProps) {
   const { memberId } = await params;
   if (!UUID_PATTERN.test(memberId)) notFound();
-  const [member, branches] = await Promise.all([load(getMember(memberId)), getBranchIndex()]);
+  const [member, branches, selected] = await Promise.all([
+    load(getMember(memberId)),
+    getBranchIndex(),
+    getCurrentContextProfile(),
+  ]);
 
   if (!member.ok) {
     if (member.problem.code === 'resource_not_found') notFound();
@@ -49,11 +62,16 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   }
 
   const record = member.value;
+  const block = await readDraftEditBlock(
+    record,
+    permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined),
+  );
+  const next = block === null ? nextDraftSection(draftSections(record)) : null;
   const base = `/members/${memberId}`;
   return (
     <>
       <RecordHero
-        back={{ href: registerHref(record.status), label: 'Back to the register' }}
+        back={recordBack(record.status)}
         avatar={{ kind: 'person', name: record.displayName }}
         eyebrow="Members · Member record"
         title={record.displayName}
@@ -65,6 +83,15 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           .filter(Boolean)
           .join(' · ')}
         status={<StatusChip value={record.status} />}
+        actions={
+          next && (
+            <HeaderActions
+              subject={record.displayName}
+              primary={{ id: next.id, label: `Add ${next.label.toLowerCase()}`, href: next.href }}
+            />
+          )
+        }
+        note={block ? DRAFT_NOTE[block] : undefined}
       />
       <RecordTabs
         label="Member record sections"

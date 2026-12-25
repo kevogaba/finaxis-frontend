@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import type { PermissionHolder } from '@/auth/permissions';
+import type { MemberRecord } from '../record/member-record-contract';
+import {
+  captureAccess,
+  captureBranchOptions,
+  draftEditBlock,
+  draftSections,
+  languageOptions,
+  nextDraftSection,
+  recordBack,
+} from './application-rules';
+
+const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
+const WESTLANDS = '08000000-0000-4000-8000-000000000002';
+const CLOSED = '08000000-0000-4000-8000-000000000003';
+const CODES = ['member.capture', 'member.view'];
+
+const tenantWide: PermissionHolder = { permissions: CODES, tenantPermissions: CODES };
+const atHeadOffice = (selected: boolean): PermissionHolder => ({
+  permissions: selected ? CODES : [],
+  tenantPermissions: [],
+  branchPermissions: { 'member.capture': [HEAD_OFFICE], 'member.view': [HEAD_OFFICE] },
+});
+const viewer: PermissionHolder = {
+  permissions: ['member.view'],
+  tenantPermissions: ['member.view'],
+};
+
+const entry = (name: string, status: string) => ({ name, code: name, parentId: null, status });
+const index = new Map([
+  [WESTLANDS, entry('Westlands', 'ACTIVE')],
+  [HEAD_OFFICE, entry('Head Office', 'ACTIVE')],
+  [CLOSED, entry('Old Town', 'CLOSED')],
+]);
+
+describe('captureAccess', () => {
+  it('is open tenant-wide, and at a branch while that branch is selected', () => {
+    expect(captureAccess(tenantWide)).toBe('open');
+    expect(captureAccess(atHeadOffice(true))).toBe('open');
+  });
+
+  it('asks for a branch when the code is held at one and none is selected (BG-03)', () => {
+    expect(captureAccess(atHeadOffice(false))).toBe('select-branch');
+  });
+
+  it('is open where the code is held tenant-wide and its view at one branch', () => {
+    const viewAtOne: PermissionHolder = {
+      permissions: CODES,
+      tenantPermissions: ['member.capture'],
+      branchPermissions: { 'member.view': [HEAD_OFFICE] },
+    };
+    expect(captureAccess(viewAtOne)).toBe('open');
+    expect(captureBranchOptions(viewAtOne, index, [])).toEqual([
+      { value: HEAD_OFFICE, label: 'Head Office' },
+    ]);
+  });
+
+  it('is closed without the code', () => {
+    expect(captureAccess(viewer)).toBe('none');
+  });
+});
+
+describe('captureBranchOptions', () => {
+  it('offers every active branch tenant-wide, by name', () => {
+    expect(captureBranchOptions(tenantWide, index, [])).toEqual([
+      { value: HEAD_OFFICE, label: 'Head Office' },
+      { value: WESTLANDS, label: 'Westlands' },
+    ]);
+  });
+
+  it('adds the branches the profile names, for a holder who may not list branches', () => {
+    expect(
+      captureBranchOptions(tenantWide, new Map(), [{ id: HEAD_OFFICE, name: 'Head Office' }]),
+    ).toEqual([{ value: HEAD_OFFICE, label: 'Head Office' }]);
+    expect(captureBranchOptions(tenantWide, new Map(), [])).toEqual([]);
+  });
+
+  it('offers a branch-scoped holder only their own', () => {
+    expect(captureBranchOptions(atHeadOffice(true), index, [])).toEqual([
+      { value: HEAD_OFFICE, label: 'Head Office' },
+    ]);
+  });
+});
+
+describe('languageOptions', () => {
+  it("offers what the institution's pack supports", () => {
+    expect(languageOptions({ supportedLanguages: ['en', 'sw'] })).toEqual([
+      { value: 'en', label: 'English' },
+      { value: 'sw', label: 'Swahili' },
+    ]);
+    expect(languageOptions({ supportedLanguages: ['en'] })).toHaveLength(1);
+  });
+
+  it('offers English and Swahili to a reader who cannot see the pack', () => {
+    expect(languageOptions(null).map(({ value }) => value)).toEqual(['en', 'sw']);
+  });
+
+  it('keeps a stored language the pack no longer has', () => {
+    expect(languageOptions({ supportedLanguages: ['en'] }, 'fr')).toContainEqual({
+      value: 'fr',
+      label: 'French',
+    });
+  });
+});
+
+describe('draftEditBlock', () => {
+  const draft = { status: 'DRAFT', homeBranchId: HEAD_OFFICE };
+  const own = { masked: false };
+
+  it('is open to the author of a draft', () => {
+    expect(draftEditBlock(draft, own, tenantWide)).toBeNull();
+    expect(draftEditBlock(draft, own, atHeadOffice(true))).toBeNull();
+  });
+
+  it('says what closes it', () => {
+    expect(draftEditBlock({ ...draft, status: 'ACTIVE' }, own, tenantWide)).toBe('not-draft');
+    expect(draftEditBlock(draft, own, viewer)).toBe('no-access');
+    expect(draftEditBlock({ ...draft, homeBranchId: WESTLANDS }, own, atHeadOffice(true))).toBe(
+      'no-access',
+    );
+    expect(draftEditBlock(draft, own, atHeadOffice(false))).toBe('select-branch');
+    expect(draftEditBlock(draft, { masked: true }, tenantWide)).toBe('not-author');
+    // Choosing the branch would not open somebody else's.
+    expect(draftEditBlock(draft, { masked: true }, atHeadOffice(false))).toBe('not-author');
+  });
+
+  it('does not call a draft somebody else’s when its identifiers could not be read', () => {
+    expect(draftEditBlock(draft, null, tenantWide)).toBe('unknown');
+    expect(draftEditBlock({ ...draft, status: 'ACTIVE' }, null, tenantWide)).toBe('not-draft');
+  });
+});
+
+describe('the sections of a draft', () => {
+  const member = (dateOfBirth: string | null, addresses: number) =>
+    ({
+      id: 'm-1',
+      person: { dateOfBirth },
+      addresses: Array.from({ length: addresses }),
+    }) as unknown as MemberRecord;
+
+  it('counts personal details once a date of birth is recorded, and addresses once there is one', () => {
+    expect(draftSections(member(null, 0)).map(({ id, added }) => [id, added])).toEqual([
+      ['name', true],
+      ['personal', false],
+      ['addresses', false],
+    ]);
+    expect(draftSections(member('01-02-1990', 1)).every(({ added }) => added)).toBe(true);
+  });
+
+  it('adds the addresses on one page of steps, and edits them on their own tab', () => {
+    const addresses = (count: number) =>
+      draftSections(member(null, count)).find(({ id }) => id === 'addresses')?.href;
+    expect(addresses(0)).toBe('/members/m-1/edit/addresses');
+    expect(addresses(1)).toBe('/members/m-1/addresses');
+  });
+
+  it('leads to the first unfinished section, and never to the addresses', () => {
+    expect(nextDraftSection(draftSections(member(null, 0)))?.id).toBe('personal');
+    expect(nextDraftSection(draftSections(member('01-02-1990', 0)))).toBeNull();
+  });
+});
+
+describe('recordBack', () => {
+  it('returns to the list the member is on', () => {
+    expect(recordBack('ACTIVE')).toEqual({ href: '/members', label: 'Back to the register' });
+    expect(recordBack('DORMANT').href).toBe('/members?status=DORMANT');
+    expect(recordBack('DRAFT')).toEqual({
+      href: '/members/applications',
+      label: 'Back to applications',
+    });
+    expect(recordBack('SUBMITTED').href).toBe('/members/applications');
+  });
+});

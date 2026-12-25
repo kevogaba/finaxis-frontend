@@ -1,13 +1,18 @@
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApiError } from '@/auth/backend-api';
+import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
 
-const { getMember, getBranchIndex, redirect } = vi.hoisted(() => ({
-  getMember: vi.fn(),
-  getBranchIndex: vi.fn(),
-  redirect: vi.fn(),
-}));
+const { getMember, getMemberIdentifiers, getBranchIndex, getProfile, redirect } = vi.hoisted(
+  () => ({
+    getMember: vi.fn(),
+    getMemberIdentifiers: vi.fn(),
+    getProfile: vi.fn(),
+    getBranchIndex: vi.fn(),
+    redirect: vi.fn(),
+  }),
+);
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
 const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
@@ -24,6 +29,10 @@ vi.mock('next/navigation', async (importOriginal) => ({
 }));
 vi.mock('@/modules/members/record/member-record-service', () => ({
   getMember: (...args: unknown[]) => getMember(...args) as unknown,
+  getMemberIdentifiers: (...args: unknown[]) => getMemberIdentifiers(...args) as unknown,
+}));
+vi.mock('@/auth/context-service', () => ({
+  getCurrentContextProfile: () => getProfile() as unknown,
 }));
 vi.mock('@/lib/api/lookups', () => ({ getBranchIndex: () => getBranchIndex() as unknown }));
 
@@ -56,9 +65,17 @@ async function show(memberId = MEMBER) {
 const refusal = (status: number, code: string) =>
   new BackendApiError(status, { code, requestId: 'req-1' });
 
+const holding = (...codes: string[]) => ({
+  kind: 'resolved',
+  profile: { permissions: codes, permission_scopes: permissionScopes(codes) },
+});
+const CAPTURE = ['member.view', 'member.capture'];
+
 describe('MemberRecordLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getProfile.mockResolvedValue(holding('member.view'));
+    getMemberIdentifiers.mockResolvedValue({ masked: true, identifiers: [] });
     getMember.mockResolvedValue(record);
     getBranchIndex.mockResolvedValue(new Map([[HEAD_OFFICE, { name: 'Head Office' }]]));
   });
@@ -87,6 +104,69 @@ describe('MemberRecordLayout', () => {
     getBranchIndex.mockResolvedValue(new Map());
     await show();
     expect(screen.getByText(/^Individual · Branch /)).toBeInTheDocument();
+  });
+
+  describe('of a draft', () => {
+    const person = { dateOfBirth: null };
+    const next = () => screen.queryByRole('link', { name: 'Add personal details' });
+
+    beforeEach(() => {
+      getMember.mockResolvedValue({ ...record, memberNumber: null, status: 'DRAFT', person });
+      getProfile.mockResolvedValue(holding(...CAPTURE));
+    });
+
+    it('goes back to the applications, and leads its author to what is missing', async () => {
+      getMemberIdentifiers.mockResolvedValue({ masked: false, identifiers: [] });
+      await show();
+      expect(screen.getByRole('link', { name: 'Back to applications' })).toHaveAttribute(
+        'href',
+        '/members/applications',
+      );
+      expect(next()).toHaveAttribute('href', `/members/${MEMBER}/edit/personal`);
+    });
+
+    it('tells another person who captures that it is not theirs', async () => {
+      await show();
+      expect(
+        screen.getByText('Only the person who started this application can change it.'),
+      ).toBeInTheDocument();
+      expect(next()).not.toBeInTheDocument();
+    });
+
+    it('tells its author at All branches to choose the branch', async () => {
+      getProfile.mockResolvedValue({
+        kind: 'resolved',
+        profile: {
+          permissions: ['member.view'],
+          permission_scopes: permissionScopes(CAPTURE, ['member.capture'], [HEAD_OFFICE]),
+        },
+      });
+      getMemberIdentifiers.mockResolvedValue({ masked: false, identifiers: [] });
+      await show();
+      expect(
+        screen.getByText('To change this application, choose its branch at the top of the page.'),
+      ).toBeInTheDocument();
+      expect(next()).not.toBeInTheDocument();
+    });
+
+    it('says it could not check when the read that names its author fails', async () => {
+      getMemberIdentifiers.mockRejectedValue(refusal(503, 'unavailable'));
+      await show();
+      expect(
+        screen.getByText(
+          "We couldn't check whether you can change this application. Reload the page to try again.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Only the person who started/)).not.toBeInTheDocument();
+    });
+
+    it('says nothing to a reader without the code, and does not read the identifiers', async () => {
+      getProfile.mockResolvedValue(holding('member.view'));
+      await show();
+      expect(screen.queryByText(/Only the person who started/)).not.toBeInTheDocument();
+      expect(next()).not.toBeInTheDocument();
+      expect(getMemberIdentifiers).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the member’s name out of the page title', () => {

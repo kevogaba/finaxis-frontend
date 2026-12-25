@@ -1023,11 +1023,14 @@ function membersScenario(): RunState {
       membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
     ],
     members: membersSeed(),
+    // The pack's languages: English and Swahili.
+    chartTemplates: { languages: ['en', 'sw'], adoptions: [] },
   };
 }
 
-/** Jane holds `member.view` at Head Office only (BG-03), whichever branch she selects. */
-function membersBranchScopedScenario(): RunState {
+/** Jane holds `member.view`, and any `codes` with it, at Head Office only (BG-03), whichever branch
+ * is selected. */
+function membersBranchScopedScenario(...codes: string[]): RunState {
   const state = withoutPermission(
     membersScenario(),
     'member.view',
@@ -1044,7 +1047,7 @@ function membersBranchScopedScenario(): RunState {
           IDS.greenfield,
           'HEAD_OFFICE_MEMBER_READER',
           'Head Office member reader',
-          ['member.view'],
+          ['member.view', ...codes],
         ),
         systemRole: false,
       },
@@ -5115,7 +5118,8 @@ const BUILDERS = {
     withoutPermission(bylawsScenario(), 'bylaw.view', 'bylaw.propose', 'bylaw.approve'),
   // #532: the society's members, read tenant-wide, at one branch only, with none, and not at all.
   members: membersScenario,
-  'members-branch-scoped': membersBranchScopedScenario,
+  'members-branch-scoped': () => membersBranchScopedScenario(),
+  'members-branch-capturer': () => membersBranchScopedScenario('member.capture'),
   'members-empty': greenfieldTenant,
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),
   'members-keys-unavailable': () => ({ ...membersScenario(), memberKeysUnavailable: true }),

@@ -92,6 +92,9 @@ export function WizardForm({
   return (
     <Box
       component="form"
+      // Before the page is ready the browser submits a form itself: never with the answers in the
+      // address, as GET would put them.
+      method="post"
       noValidate
       aria-label={label}
       onSubmit={onSubmit}
@@ -162,7 +165,16 @@ export function WizardForm({
           <Button variant="outlined" onClick={onBack} disabled={active === 0 || pending}>
             Back
           </Button>
-          <Button type="submit" variant="contained" loading={pending}>
+          <Button
+            type="submit"
+            variant="contained"
+            loading={pending}
+            onClick={(event) => {
+              // The next step has its button in the same place: the second click of a double-click
+              // would submit a step nobody has read.
+              if (event.detail > 1) event.preventDefault();
+            }}
+          >
             {last ? submitLabel : 'Continue'}
           </Button>
         </Box>

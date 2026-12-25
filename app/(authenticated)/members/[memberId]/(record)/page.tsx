@@ -1,3 +1,5 @@
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { PageStack } from '@/components/data-display/page-stack';
@@ -10,6 +12,9 @@ import {
   languageName,
   marketName,
 } from '@/modules/administration/regulatory-profile/profile-rules';
+import { draftSections } from '@/modules/members/applications/application-rules';
+import { DraftSections } from '@/modules/members/applications/components/draft-sections';
+import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
 import type { MemberPerson } from '@/modules/members/record/member-record-contract';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { memberTypeLabel } from '@/modules/members/register/member-rules';
@@ -39,20 +44,28 @@ function personItems(person: MemberPerson): DescriptionItem[] {
 
 export default async function MemberOverviewPage({ params }: MemberOverviewPageProps) {
   const { memberId } = await params;
-  const [member, branches, timeZone] = await Promise.all([
+  const [member, branches, timeZone, selected] = await Promise.all([
     load(getMember(memberId)), // cached: the layout's read
     getBranchIndex(),
     getOrganisationTimeZone(),
+    getCurrentContextProfile(),
   ]);
   if (!member.ok) return null; // the layout renders the failure
 
   const record = member.value;
+  const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
   const at = (iso: string) => {
     const when = formatInstant(iso, timeZone);
     return `${when.date} · ${when.time}`;
   };
   return (
     <PageStack>
+      {record.status === 'DRAFT' && (
+        <DraftSections
+          sections={draftSections(record)}
+          editable={(await readDraftEditBlock(record, holder)) === null}
+        />
+      )}
       <SectionCard title="Membership">
         <DescriptionList
           items={[

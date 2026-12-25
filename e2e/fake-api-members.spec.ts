@@ -16,11 +16,26 @@ interface MemberPage {
   page: { total_items: number };
 }
 
-async function reader(request: APIRequestContext, scenario: ScenarioName) {
-  const headers = await contextFor(request, scenario, null);
+async function reader(
+  request: APIRequestContext,
+  scenario: ScenarioName,
+  branchId: string | null = null,
+) {
+  const headers = await contextFor(request, scenario, branchId);
   const get = (query = '') => request.get(api(`${PATH}${query}`), { headers });
   const search = (data: Record<string, unknown>) =>
     request.post(api(`${PATH}/search`), { headers, data });
+  const send = (
+    method: 'POST' | 'PUT',
+    path: string,
+    data: Record<string, unknown>,
+    key: string = randomUUID(),
+  ) =>
+    request.fetch(api(`${PATH}${path}`), {
+      method,
+      headers: { ...headers, 'Idempotency-Key': key },
+      data,
+    });
   const audited = async () => {
     const response = await request.get(
       api('/tenant/audit-events?action=member.identifier_search&size=10'),
@@ -29,6 +44,7 @@ async function reader(request: APIRequestContext, scenario: ScenarioName) {
     return ((await response.json()) as { items: unknown[] }).items;
   };
   return {
+    send,
     get,
     search,
     audited,
@@ -338,5 +354,118 @@ test.describe('fake API members (platform #532, V76)', () => {
     const response = await search({ name: 'sample' });
     expect(response.status()).toBe(429);
     expect(await codeOf(response)).toBe('rate_limit_exceeded');
+  });
+
+  const DRAFT = {
+    member_type: 'INDIVIDUAL',
+    home_branch_id: IDS.headOffice,
+    person: { first_name: 'Neema', last_name: 'Example' },
+  };
+  const amendment = (row_version: number, over: Record<string, unknown> = {}) => ({
+    row_version,
+    home_branch_id: IDS.headOffice,
+    person: DRAFT.person,
+    ...over,
+  });
+
+  test('captures a draft, answers its version only, and replays the same key', async ({
+    request,
+  }) => {
+    const { get, send, list } = await reader(request, 'members');
+    const key = randomUUID();
+    const captured = await send('POST', '', { ...DRAFT, preferred_language: 'sw' }, key);
+    expect(captured.status()).toBe(201);
+    const body = (await captured.json()) as { id: string };
+    expect(body).toEqual({ id: body.id, status: 'DRAFT', row_version: 0 });
+    const again = await send('POST', '', { ...DRAFT, preferred_language: 'sw' }, key);
+    expect(await again.json()).toEqual(body);
+    expect((await list('?status=DRAFT')).page.total_items).toBe(3);
+
+    expect(await (await get(`/${body.id}`)).json()).toMatchObject({
+      member_number: null,
+      status: 'DRAFT',
+      display_name: 'Neema Example',
+      preferred_language: 'sw',
+      person: { first_name: 'Neema', middle_name: null, last_name: 'Example', gender: null },
+      addresses: [],
+    });
+    // Its author reads its identifiers whole, which is how the app knows them (MG-2).
+    expect(await (await get(`/${body.id}/identifiers`)).json()).toMatchObject({ masked: false });
+  });
+
+  test('refuses a draft the register does not accept', async ({ request }) => {
+    const { send } = await reader(request, 'members');
+    const refusal = async (over: Record<string, unknown>) => {
+      const response = await send('POST', '', { ...DRAFT, ...over });
+      return `${response.status()} ${await codeOf(response)}`;
+    };
+    expect(await refusal({ person: { first_name: ' ', last_name: 'Example' } })).toBe(
+      '400 validation_failed',
+    );
+    expect(await refusal({ person: { ...DRAFT.person, occupation: '' } })).toBe(
+      '400 validation_failed',
+    );
+    expect(await refusal({ person: { ...DRAFT.person, date_of_birth: '01-01-2999' } })).toBe(
+      '400 validation_failed',
+    );
+    expect(await refusal({ member_type: 'GROUP' })).toBe('422 member.member_type_not_supported');
+    expect(await refusal({ home_branch_id: randomUUID() })).toBe(
+      '422 member.home_branch_not_active',
+    );
+    const address = { address_type: 'POSTAL', line1: 'P.O. Box 1', country_code: 'KE' };
+    expect(await refusal({ addresses: [address, address] })).toBe(
+      '422 member.duplicate_address_type',
+    );
+    const long = 'a'.repeat(100);
+    expect(
+      await refusal({ person: { first_name: long, middle_name: long, last_name: long } }),
+    ).toBe('422 member.display_name_too_long');
+    expect(await refusal({ preferred_language: 'fr' })).toBe('422 member.language_not_supported');
+  });
+
+  for (const [scenario, code] of [
+    ['regulatory-no-business-date', 'member.business_date_missing'],
+    ['regulatory-unbound', 'regulatory.binding_missing'],
+  ] as const) {
+    test(`reads the pack for any language but English (${scenario})`, async ({ request }) => {
+      const { send } = await reader(request, scenario);
+      const refused = await send('POST', '', { ...DRAFT, preferred_language: 'sw' });
+      expect(refused.status()).toBe(409);
+      expect(await refused.json()).toMatchObject({ code });
+      expect((await send('POST', '', { ...DRAFT, preferred_language: 'en' })).status()).toBe(201);
+    });
+  }
+
+  test('captures only where the caller may, and never without the code', async ({ request }) => {
+    const scoped = await reader(request, 'members-branch-capturer', IDS.headOffice);
+    expect((await scoped.send('POST', '', DRAFT)).status()).toBe(201);
+    expect(
+      (await scoped.send('POST', '', { ...DRAFT, home_branch_id: IDS.westlands })).status(),
+    ).toBe(403);
+    const denied = await reader(request, 'members-branch-scoped');
+    expect((await denied.send('POST', '', DRAFT)).status()).toBe(403);
+  });
+
+  test('replaces a draft whole, for its author, on the version they read', async ({ request }) => {
+    const { get, send } = await reader(request, 'members');
+    const address = { address_type: 'PHYSICAL', line1: '1 Example Lane', country_code: 'KE' };
+    const first = await send('PUT', `/${MEMBER_IDS.draft}`, amendment(0, { addresses: [address] }));
+    expect(await first.json()).toEqual({ id: MEMBER_IDS.draft, status: 'DRAFT', row_version: 1 });
+    expect(await (await get(`/${MEMBER_IDS.draft}`)).json()).toMatchObject({
+      display_name: 'Neema Example',
+      addresses: [{ address_type: 'PHYSICAL', line1: '1 Example Lane', line2: null }],
+    });
+    // What is left out is cleared.
+    await send('PUT', `/${MEMBER_IDS.draft}`, amendment(1));
+    expect(await (await get(`/${MEMBER_IDS.draft}`)).json()).toMatchObject({ addresses: [] });
+
+    const refusal = async (id: string, body: Record<string, unknown>) => {
+      const response = await send('PUT', `/${id}`, body);
+      return `${response.status()} ${await codeOf(response)}`;
+    };
+    expect(await refusal(MEMBER_IDS.draft, amendment(0))).toBe('409 member.stale');
+    expect(await refusal(MEMBER_IDS.checkerDraft, amendment(0))).toBe('403 member.not_author');
+    expect(await refusal(randomUUID(), amendment(0))).toBe('404 resource_not_found');
+    expect(await refusal(MEMBER_IDS.recorded, amendment(3))).toBe('403 member.not_author');
   });
 });

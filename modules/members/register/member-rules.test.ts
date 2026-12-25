@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { memberTypeLabel, registerCountLabel } from './member-rules';
+import { countLabel, DRAFTS, memberTypeLabel, MEMBERS } from './member-rules';
 
 describe('memberTypeLabel', () => {
   it.each([
@@ -14,10 +14,11 @@ describe('memberTypeLabel', () => {
   });
 });
 
-describe('registerCountLabel', () => {
+describe('countLabel', () => {
   it("never shows a branch-scoped count as the society's", () => {
-    expect(registerCountLabel(1, false)).toBe('1 member');
-    expect(registerCountLabel(3, false)).toBe('3 members');
-    expect(registerCountLabel(3, true)).toBe('3 members you can view');
+    expect(countLabel(1, MEMBERS, false)).toBe('1 member');
+    expect(countLabel(3, MEMBERS, false)).toBe('3 members');
+    expect(countLabel(3, MEMBERS, true)).toBe('3 members you can view');
+    expect(countLabel(1, DRAFTS, true)).toBe('1 draft you can view');
   });
 });

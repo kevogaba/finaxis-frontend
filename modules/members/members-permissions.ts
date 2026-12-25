@@ -3,6 +3,9 @@ import { canAnywhere, type PermissionHolder } from '@/auth/permissions';
 /** The read every members page needs. Not `membership.view`, which is a staff user's access. */
 export const MEMBER_VIEW = 'member.view';
 
+/** Starting an application, and changing a draft its holder started. */
+export const MEMBER_CAPTURE = 'member.capture';
+
 /** The reads the platform answers target-aware (BG-03): a BRANCH grant at any branch counts. */
 export const MEMBERS_ANY_BRANCH_CODES: readonly string[] = [MEMBER_VIEW];
 

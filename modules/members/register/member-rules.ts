@@ -6,7 +6,14 @@ export const memberTypeLabel = (type: string): string => humanizeEnum(type);
 /** Says what a branch-scoped reader is shown (BG-03): its count is then not the society's. */
 export const SCOPED_MEMBERS_NOTE = 'Only members of branches you can view are shown.';
 
-export function registerCountLabel(total: number, scoped: boolean): string {
-  const count = `${total} ${total === 1 ? 'member' : 'members'}`;
+export interface MemberNoun {
+  one: string;
+  many: string;
+}
+export const MEMBERS: MemberNoun = { one: 'member', many: 'members' };
+export const DRAFTS: MemberNoun = { one: 'draft', many: 'drafts' };
+
+export function countLabel(total: number, noun: MemberNoun, scoped: boolean): string {
+  const count = `${total} ${total === 1 ? noun.one : noun.many}`;
   return scoped ? `${count} you can view` : count;
 }

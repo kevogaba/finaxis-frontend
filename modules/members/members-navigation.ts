@@ -1,3 +1,4 @@
+import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
@@ -13,6 +14,13 @@ export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
     anyBranch: true,
     // A member's record: `/members/<uuid>` and its tabs.
     ownPages: /^\/members\/[0-9a-f]{8}-[0-9a-f-]{27}(\/|$)/i,
+  },
+  {
+    href: '/members/applications',
+    label: 'Applications',
+    icon: AssignmentOutlined,
+    requiresAny: MEMBERS_ANY_BRANCH_CODES,
+    anyBranch: true,
   },
   {
     href: '/members/find',

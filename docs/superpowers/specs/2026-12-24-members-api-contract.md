@@ -85,6 +85,55 @@ person), `addresses` (by type, at most one of each), `created_at` and `updated_a
 - An address: `address_type` (`PHYSICAL`, `POSTAL`), `line1`, `line2`, `locality`, `region`, `postal_code`,
   `country_code`.
 
+## `POST /api/v1/members`
+
+Starts an application: a `DRAFT` whose author is the caller. Needs `member.capture`, checked **twice** (BG-03): by the
+route in the selected context, and by the service, with `member.view`, at the home branch. Takes an
+`Idempotency-Key`. Answers 201 `{id, status, row_version}` and nothing else.
+
+| Field                | Required | Rule                                                                                                                            |
+| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `member_type`        | yes      | Only `INDIVIDUAL` is accepted so far                                                                                            |
+| `home_branch_id`     | yes      | An ACTIVE branch                                                                                                                |
+| `preferred_language` | no       | Two lower-case letters; `en` when left out. Any other must be one the pack supports                                             |
+| `person`             | yes      | As it is read; `first_name` and `last_name` required, each text at most 100 characters                                          |
+| `addresses`          | no       | At most one of each type; `line1` (200) and `country_code` required, `line2` 200, `locality` and `region` 100, `postal_code` 20 |
+
+An optional text that is blank is refused: leave it out. A date of birth may be today, never later.
+
+Refusals, in the order the platform checks:
+
+| Refusal                                | When                                                                                                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403 `forbidden`                        | The code or its view is missing, in the selected context or at the branch                                                                                |
+| 400 `validation_failed`                | The body breaks a rule above; no field is named                                                                                                          |
+| 422 `member.member_type_not_supported` | Any other type                                                                                                                                           |
+| 422 `member.home_branch_not_active`    | The branch is not ACTIVE, or not the institution's                                                                                                       |
+| 422 `member.duplicate_address_type`    | Two addresses of one type                                                                                                                                |
+| 422 `member.display_name_too_long`     | The names joined pass 200 characters                                                                                                                     |
+| 409 `member.business_date_missing`     | A language other than `en`, and no business date to read the pack at                                                                                     |
+| 409 `regulatory.…`                     | A language other than `en`, and the pack cannot be read: `binding_missing`, `pack_version_missing`, `parameter_missing`, `pack_version_content_mismatch` |
+| 422 `member.language_not_supported`    | The pack does not have the language                                                                                                                      |
+| 409 `data_keys.unavailable`            | A date of birth cannot be protected                                                                                                                      |
+
+## `PUT /api/v1/members/{member_id}`
+
+Replaces a draft: the same body without `member_type`, and with `row_version`, the version it was read at. **What is
+left out is cleared**, so each of the two forms sends back the half it does not show. A change of home branch needs
+the code at both branches. Answers `{id, status, row_version}`.
+
+Checked first, before the refusals above:
+
+| Refusal                  | When                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------ |
+| 403 `forbidden`          | `member.capture` or its view is held nowhere, or the draft is another branch's |
+| 404 `resource_not_found` | A tenant-wide holder names an unknown member                                   |
+| 403 `member.not_author`  | Somebody else started it                                                       |
+| 409 `member.not_draft`   | It is no longer a draft                                                        |
+| 409 `member.stale`       | It changed since it was read                                                   |
+
+The read does not say who the author is (MG-2). `masked: false` on the draft's identifiers does.
+
 ## `GET /api/v1/members/{member_id}/identifiers`
 
 `member_id`, `row_version`, `masked` and `identifiers`, by type: `id`, `identifier_type`, `value`,

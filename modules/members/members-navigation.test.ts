@@ -17,6 +17,7 @@ describe('membersNavigationItems', () => {
       ),
     ).toEqual([
       ['/members', 'Register'],
+      ['/members/applications', 'Applications'],
       ['/members/find', 'Find a member'],
     ]);
   });
@@ -31,6 +32,8 @@ describe('the Register on a member’s record', () => {
     [`/members/${ID}/identity`, true],
     // The workspace's own other pages are not the Register's.
     ['/members/find', false],
+    ['/members/applications', false],
+    ['/members/applications/new', false],
     ['/members/applications/new', false],
   ])('%s is the Register’s: %s', (pathname, current) => {
     expect(register && isNavigationItemCurrent(pathname, register)).toBe(current);

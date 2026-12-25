@@ -19,24 +19,35 @@ export interface MemberRow {
   branch: string;
 }
 
-/** The register, by name, which is the platform's one order: no column sorts (MG-5). */
-export function MemberDirectoryTable({ rows }: { rows: readonly MemberRow[] }) {
+/** The register, by name, which is the platform's one order: no column sorts (MG-5). A list of
+ * applications leaves out the number and the status: none has a number, and all have one status. */
+export function MemberDirectoryTable({
+  rows,
+  applications = false,
+}: {
+  rows: readonly MemberRow[];
+  applications?: boolean;
+}) {
   return (
     // Keyboard-scrollable at 375 px, where the 760 px table overflows, as the other directories.
     <TableContainer
       tabIndex={0}
       role="region"
-      aria-label="Members table"
+      aria-label={applications ? 'Applications table' : 'Members table'}
       sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}
     >
-      <Table stickyHeader aria-label="Members" sx={{ minWidth: 760 }}>
+      <Table
+        stickyHeader
+        aria-label={applications ? 'Applications' : 'Members'}
+        sx={{ minWidth: applications ? 560 : 760 }}
+      >
         <TableHead>
           <TableRow>
             <TableCell>Name</TableCell>
-            <TableCell>Member number</TableCell>
+            {!applications && <TableCell>Member number</TableCell>}
             <TableCell>Type</TableCell>
             <TableCell>Branch</TableCell>
-            <TableCell>Status</TableCell>
+            {!applications && <TableCell>Status</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -55,24 +66,28 @@ export function MemberDirectoryTable({ rows }: { rows: readonly MemberRow[] }) {
                   <LinkPendingIndicator />
                 </Link>
               </TableCell>
-              <TableCell>
-                {member.memberNumber === null ? (
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Not issued
-                  </Typography>
-                ) : (
-                  <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
-                    {member.memberNumber}
-                  </Typography>
-                )}
-              </TableCell>
+              {!applications && (
+                <TableCell>
+                  {member.memberNumber === null ? (
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      Not issued
+                    </Typography>
+                  ) : (
+                    <Typography variant="body2" sx={{ fontFamily: 'monospace' }}>
+                      {member.memberNumber}
+                    </Typography>
+                  )}
+                </TableCell>
+              )}
               <TableCell>{memberTypeLabel(member.memberType)}</TableCell>
               <TableCell>
                 <TruncatedText value={branch} maxWidth={200} />
               </TableCell>
-              <TableCell>
-                <StatusChip value={member.status} />
-              </TableCell>
+              {!applications && (
+                <TableCell>
+                  <StatusChip value={member.status} />
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>
