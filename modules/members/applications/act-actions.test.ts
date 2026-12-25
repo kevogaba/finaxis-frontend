@@ -13,7 +13,7 @@ vi.mock('@/auth/get-authenticated-user', () => ({
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
 
-const { submitApplication, withdrawApplication } = await import('./act-actions');
+const { completeChecks, submitApplication, withdrawApplication } = await import('./act-actions');
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
 const KEY = '0f000000-0000-4000-8000-000000000001';
@@ -115,6 +115,29 @@ describe('submitApplication', () => {
       }),
     );
     const result = await submitApplication(null, sent());
+    expect(result.ok ? '' : result.formError).toMatch(message);
+  });
+});
+
+describe('completeChecks', () => {
+  it('sends the version alone', async () => {
+    apiPost.mockResolvedValue({});
+    await expect(completeChecks(null, sent())).resolves.toMatchObject({ ok: true });
+    expect(apiPost).toHaveBeenCalledWith(
+      `/api/v1/members/${MEMBER}/complete-verification`,
+      { row_version: 4 },
+      KEY,
+    );
+  });
+
+  it.each([
+    [422, 'member.identifier_not_verified', 'TAX_ID', 'The tax number is not verified yet.'],
+    [422, 'member.identifier_not_verified', undefined, 'An identity number is not verified yet.'],
+    [403, 'member.verifier_is_maker', undefined, /somebody else has to check it/],
+    [409, 'member.not_submitted', undefined, /no longer waiting for its identity checks/],
+  ])('explains a refusal (%i %s %s)', async (status, code, field, message) => {
+    apiPost.mockRejectedValue(new BackendApiError(status, { code, requestId: 'req-1', field }));
+    const result = await completeChecks(null, sent());
     expect(result.ok ? '' : result.formError).toMatch(message);
   });
 });

@@ -4,11 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/test-utils';
 
 type Act = (previous: unknown, formData: FormData) => Promise<unknown>;
-const { submitApplication, withdrawApplication } = vi.hoisted(() => ({
+const { completeChecks, submitApplication, withdrawApplication } = vi.hoisted(() => ({
+  completeChecks: vi.fn<Act>(),
   submitApplication: vi.fn<Act>(),
   withdrawApplication: vi.fn<Act>(),
 }));
-vi.mock('../act-actions', () => ({ submitApplication, withdrawApplication }));
+vi.mock('../act-actions', () => ({ completeChecks, submitApplication, withdrawApplication }));
 
 const { MemberActionsBar } = await import('./member-actions-bar');
 
@@ -68,6 +69,24 @@ describe('MemberActionsBar', () => {
     await user.click(dialog.getByRole('button', { name: 'Submit application' }));
     expect(submitApplication.mock.calls[0]?.[1].get('rowVersion')).toBe('4');
     expect(await screen.findByText('Application submitted for checking')).toBeInTheDocument();
+  });
+
+  it('completes the checks, in place of leading to them', async () => {
+    const user = userEvent.setup();
+    completeChecks.mockResolvedValue({ ok: true });
+    renderWithProviders(
+      <MemberActionsBar
+        {...props}
+        acts={['complete-checks']}
+        next={{ id: 'check', label: 'Check identity numbers', href: '/x' }}
+      />,
+    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Complete checks' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Complete checks' }));
+    expect(completeChecks.mock.calls[0]?.[1].get('memberId')).toBe('m-1');
+    expect(await screen.findByText('Checks completed')).toBeInTheDocument();
   });
 
   it('is nothing where there is nothing to do', () => {

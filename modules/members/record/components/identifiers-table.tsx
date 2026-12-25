@@ -1,3 +1,5 @@
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -7,10 +9,21 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { formatBusinessDate } from '@/lib/format';
 import type { MemberIdentifier } from '../member-record-contract';
+import NextLink from '@/components/navigation/next-link';
+import { IdentityCheck } from '../../verification/components/identity-check';
+import { needsCheck, proofOf } from '../../verification/verification-rules';
 import { checkLabel, identifierTypeLabel } from '../member-record-rules';
 
+interface IdentifiersTableProps {
+  identifiers: readonly MemberIdentifier[];
+  /** Where a number's checks are listed: this page's own address. Left out where none can be. */
+  checksUnder?: string;
+  /** Given to a second person on a submitted application, who checks each number. */
+  check?: { memberId: string; rowVersion: number; contextOrganisationId?: string };
+}
+
 /** A member's current identifiers, one of each type at most, each value as the platform sent it. */
-export function IdentifiersTable({ identifiers }: { identifiers: readonly MemberIdentifier[] }) {
+export function IdentifiersTable({ identifiers, checksUnder, check }: IdentifiersTableProps) {
   return (
     <TableContainer tabIndex={0} role="region" aria-label="Identity and contacts table">
       <Table aria-label="Identity and contacts" sx={{ minWidth: 560 }}>
@@ -20,6 +33,7 @@ export function IdentifiersTable({ identifiers }: { identifiers: readonly Member
             <TableCell>Number or contact</TableCell>
             <TableCell>Checked</TableCell>
             <TableCell>Expires</TableCell>
+            {checksUnder && <TableCell align="right">Checks</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -36,6 +50,25 @@ export function IdentifiersTable({ identifiers }: { identifiers: readonly Member
               </TableCell>
               <TableCell>{checkLabel(type, verificationStatus) ?? 'Not applicable'}</TableCell>
               <TableCell>{expiresOn ? formatBusinessDate(expiresOn, 'short') : '—'}</TableCell>
+              {checksUnder && (
+                <TableCell align="right">
+                  {proofOf(type) !== null && (
+                    <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
+                      {check && needsCheck({ type, verificationStatus }) && (
+                        <IdentityCheck {...check} identifier={{ id, type }} />
+                      )}
+                      <Button
+                        size="small"
+                        component={NextLink}
+                        href={`${checksUnder}/${id}`}
+                        aria-label={`Checks of ${identifierTypeLabel(type)}`}
+                      >
+                        See checks
+                      </Button>
+                    </Box>
+                  )}
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

@@ -540,6 +540,72 @@ test.describe('member applications', () => {
     await expect(heading(page, "We couldn't find that page")).toBeVisible();
   });
 
+  test('checks the identity numbers of an application, and completes the checks', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue');
+    const record = `/members/${MEMBER_IDS.submitted}`;
+    await enterAdmin(page, record, { heading: 'Faraja Applicant' });
+    await main(page).getByRole('link', { name: 'Check identity numbers' }).click();
+    await expect(page).toHaveURL(/\/identity$/);
+    const numbers = rowsOf(page, 'Identity and contacts');
+    const dialog = page.getByRole('dialog');
+    const check = async (label: string, number: string) => {
+      await main(page)
+        .getByRole('button', { name: `Check ${label}` })
+        .click();
+      await dialog.getByRole('textbox', { name: 'Number on the document' }).fill(number);
+      await dialog.getByRole('button', { name: 'Record check' }).click();
+    };
+    await check('National ID', '30000041');
+    await expect(
+      dialog.getByText('This is not the number recorded on the application.'),
+    ).toBeVisible();
+    // What was typed stays, to be read again.
+    await expect(dialog.getByRole('textbox')).toHaveValue('30000041');
+    await dialog.getByRole('textbox').fill('30000040');
+    await dialog.getByRole('button', { name: 'Record check' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(numbers.filter({ hasText: 'National ID' })).toContainText('Verified');
+
+    await main(page).getByRole('button', { name: 'Check Tax number' }).click();
+    await dialog.getByRole('radio', { name: /doesn’t match/ }).click();
+    await dialog.getByRole('button', { name: 'Record check' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(numbers.filter({ hasText: 'Tax number' })).toContainText('Not verified');
+    await expect(mainText(page, /send it back to be corrected/)).toBeVisible();
+    await check('Tax number', 'A003000040C');
+    await expect(dialog).toBeHidden();
+
+    await main(page).getByRole('link', { name: 'Checks of Tax number' }).click();
+    const checks = rowsOf(page, 'Checks');
+    await expect(checks).toHaveCount(3);
+    await expect(checks.nth(1)).toContainText('Verified');
+    await expect(checks.nth(1)).toContainText('Tax certificate');
+    await expect(checks.nth(1)).toContainText('You');
+
+    await main(page).getByRole('button', { name: 'Complete checks' }).click();
+    await dialog.getByRole('button', { name: 'Complete checks' }).click();
+    await expect(dialog).toBeHidden();
+    await main(page).getByRole('link', { name: 'Back to applications' }).click();
+    await expect(page).toHaveURL(/\/to-decide$/);
+    await expect(rowsOf(page, 'Applications').filter({ hasText: 'Faraja' })).toHaveCount(1);
+  });
+
+  test('leaves the checks of an application to somebody else than who submitted it', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue');
+    await enterAdmin(page, `/members/${MEMBER_IDS.ownSubmitted}/identity`, {
+      heading: 'Zawadi Applicant',
+    });
+    await expect(rowsOf(page, 'Identity and contacts')).toHaveCount(4);
+    await expect(page.getByRole('button', { name: /^Check / })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Check identity numbers' })).toHaveCount(0);
+  });
+
   test('withdraws an application with a reason, and keeps its history', async ({
     context,
     page,
@@ -594,6 +660,26 @@ test.describe('member applications', () => {
       await expect(
         mainText(page, 'No application is waiting for its identity checks.'),
       ).toBeVisible();
+      await expectA11yCaseApplied(page, a11yCase);
+      await expectNoSeriousOrCriticalViolations(page);
+    });
+
+    test(`checking an identity number has no serious accessibility violations (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
+      context,
+      page,
+    }, testInfo) => {
+      await applyA11yCase(page, a11yCase);
+      await authenticate(context, testInfo, 'members-queue');
+      await enterAdmin(page, `/members/${MEMBER_IDS.submitted}/identity`, {
+        heading: 'Faraja Applicant',
+      });
+      await main(page).getByRole('button', { name: 'Check National ID' }).click();
+      await expect(page.getByRole('dialog').getByRole('textbox')).toBeVisible();
+      await expectA11yCaseApplied(page, a11yCase);
+      await expectNoSeriousOrCriticalViolations(page);
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      await main(page).getByRole('link', { name: 'Checks of National ID' }).click();
+      await expect(mainText(page, 'Not checked yet')).toBeVisible();
       await expectA11yCaseApplied(page, a11yCase);
       await expectNoSeriousOrCriticalViolations(page);
     });

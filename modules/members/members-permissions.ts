@@ -6,6 +6,9 @@ export const MEMBER_VIEW = 'member.view';
 /** Starting an application, and changing a draft its holder started. */
 export const MEMBER_CAPTURE = 'member.capture';
 
+/** Checking the identity numbers of an application somebody else started. */
+export const MEMBER_IDENTITY_VERIFY = 'member_identity.verify';
+
 /** Deciding an application, and withdrawing somebody else's. */
 export const MEMBER_APPROVE = 'member.approve';
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type APIRequestContext } from '@playwright/test';
+import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
 import {
   DATA_REQUEST_IDS,
   EMPLOYER_IDS,
@@ -1154,6 +1154,82 @@ test.describe('fake API acts on an application (platform #543)', () => {
       (await list(`?status=${status}`)).items.map(({ display_name }) => display_name);
     expect(await names('SUBMITTED')).toEqual(['Zawadi Applicant', 'Faraja Applicant']);
     expect(await names('UNDER_REVIEW')).toEqual(['Halima Applicant']);
+  });
+
+  test('checks each identity number against its document, then completes the checks', async ({
+    request,
+  }) => {
+    const { get, send } = await reader(request, 'members-queue');
+    const path = `/${MEMBER_IDS.submitted}`;
+    const { identifiers } = (await (await get(`${path}/identifiers`)).json()) as {
+      identifiers: { id: string; identifier_type: string; value: string }[];
+    };
+    const idOf = (type: string) =>
+      identifiers.find(({ identifier_type }) => identifier_type === type)?.id ?? '';
+    const check = (type: string, body: Record<string, unknown>, member = path) =>
+      send('POST', `${member}/identifiers/${idOf(type)}/verifications`, {
+        row_version: 2,
+        outcome: 'VERIFIED',
+        document_seen: 'NATIONAL_ID_CARD',
+        ...body,
+      });
+    const refusal = async (response: APIResponse) => [response.status(), await codeOf(response)];
+
+    expect(await refusal(await check('NATIONAL_ID', {}))).toEqual([
+      422,
+      'member.document_number_required',
+    ]);
+    expect(await refusal(await check('NATIONAL_ID', { document_number: '11111111' }))).toEqual([
+      422,
+      'member.identifier_mismatch',
+    ]);
+    expect(await refusal(await check('TAX_ID', { document_number: 'A003000040C' }))).toEqual([
+      422,
+      'member.document_not_matching',
+    ]);
+    expect(await refusal(await check('PHONE', { document_number: '1' }))).toEqual([
+      422,
+      'member.identifier_not_verifiable',
+    ]);
+    expect(await refusal(await check('NATIONAL_ID', {}, `/${MEMBER_IDS.ownSubmitted}`))).toEqual([
+      403,
+      'member.verifier_is_maker',
+    ]);
+
+    const complete = (row_version: number) =>
+      send('POST', `${path}/complete-verification`, { row_version });
+    const early = await complete(2);
+    expect(early.status()).toBe(422);
+    expect(await early.json()).toMatchObject({
+      code: 'member.identifier_not_verified',
+      violations: [{ field: 'NATIONAL_ID' }],
+    });
+
+    const national = await check('NATIONAL_ID', { document_number: ' 300 000 40 ' });
+    expect(national.status()).toBe(201);
+    expect(await national.json()).toEqual({
+      id: MEMBER_IDS.submitted,
+      status: 'SUBMITTED',
+      row_version: 3,
+    });
+    const tax = { document_seen: 'TAX_CERTIFICATE' };
+    await check('TAX_ID', { ...tax, row_version: 3, outcome: 'NOT_VERIFIED' });
+    await check('TAX_ID', { ...tax, row_version: 4, document_number: 'a003000040c' });
+    const checks = await get(`${path}/identifiers/${idOf('TAX_ID')}/verifications`);
+    expect(await checks.json()).toMatchObject({
+      page: { total_items: 2 },
+      items: [
+        {
+          outcome: 'VERIFIED',
+          source: 'MANUAL',
+          verified_by: IDS.jane,
+          document_seen: 'TAX_CERTIFICATE',
+        },
+        { outcome: 'NOT_VERIFIED' },
+      ],
+    });
+    expect(await (await complete(5)).json()).toMatchObject({ status: 'UNDER_REVIEW' });
+    expect(await refusal(await complete(6))).toEqual([409, 'member.not_submitted']);
   });
 
   test('withdraws a draft for its author, once, and logs why', async ({ request }) => {

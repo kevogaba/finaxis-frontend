@@ -46,4 +46,23 @@ describe('IdentifiersTable', () => {
     expect(passport).toHaveTextContent('Passport****2345Not checked30 Jun 2031');
     expect(phone).toHaveTextContent('Phone*********0101Not applicable—');
   });
+
+  it('leads to the checks of each number a document proves, and offers one to who may check', () => {
+    renderWithProviders(
+      <IdentifiersTable
+        checksUnder="/members/m-1/identity"
+        check={{ memberId: 'm-1', rowVersion: 1 }}
+        identifiers={[
+          identifier({ id: 'i-1', verificationStatus: 'UNVERIFIED' }),
+          identifier({ id: 'i-2', type: 'TAX_ID' }),
+          identifier({ id: 'i-3', type: 'PHONE', verificationStatus: 'UNVERIFIED' }),
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/members/m-1/identity/i-1',
+      '/members/m-1/identity/i-2',
+    ]);
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Check']);
+  });
 });

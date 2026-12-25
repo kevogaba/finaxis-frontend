@@ -1,13 +1,53 @@
-import { canActAtBranch, type PermissionHolder } from '@/auth/permissions';
+import { can, canActAtBranch, canAllAtBranch, type PermissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
-import { MEMBER_APPROVE, MEMBER_CAPTURE } from '../members-permissions';
+import { MEMBER_APPROVE, MEMBER_CAPTURE, MEMBER_IDENTITY_VERIFY } from '../members-permissions';
 import type { MemberRecord } from '../record/member-record-contract';
 import { isErased } from './application-rules';
 
 /** What somebody can do to a whole application, beside filling it in. */
-export type ApplicationAct = 'submit' | 'withdraw';
+export type ApplicationAct = 'submit' | 'complete-checks' | 'withdraw';
 
-type Application = Pick<MemberRecord, 'status' | 'homeBranchId' | 'displayName' | 'createdBy'>;
+type Application = Pick<
+  MemberRecord,
+  'status' | 'homeBranchId' | 'displayName' | 'createdBy' | 'submittedBy'
+>;
+
+const holdsAtHome = (holder: PermissionHolder, code: string, { homeBranchId }: Application) =>
+  canAllAtBranch(holder, withViews([code]), homeBranchId);
+
+/** Somebody other than who started or submitted it, as the platform asks of each check and decision
+ * (`MemberApplicationLock.requireSecondPerson`). */
+const isSecondPerson = (member: Application, userId: string | undefined) =>
+  userId !== undefined && member.createdBy !== userId && member.submittedBy !== userId;
+
+const awaitsChecksOf = (
+  member: Application,
+  userId: string | undefined,
+  holder: PermissionHolder,
+) =>
+  member.status === 'SUBMITTED' &&
+  !isErased(member) &&
+  isSecondPerson(member, userId) &&
+  holdsAtHome(holder, MEMBER_IDENTITY_VERIFY, member);
+
+/** Whether this person can check a submitted application's identity numbers now. */
+export const canVerify = (
+  member: Application,
+  userId: string | undefined,
+  holder: PermissionHolder,
+) => awaitsChecksOf(member, userId, holder) && can(holder, MEMBER_IDENTITY_VERIFY);
+
+/** What stands between this person and their part of an application, where they can act on it. */
+export function branchNote(
+  member: Application,
+  userId: string | undefined,
+  holder: PermissionHolder,
+): string | undefined {
+  return awaitsChecksOf(member, userId, holder) && !can(holder, MEMBER_IDENTITY_VERIFY)
+    ? 'To check this application, choose its branch at the top of the page.'
+    : undefined;
+}
 
 /**
  * What this person can do to an application now. The platform checks each code at the home branch,

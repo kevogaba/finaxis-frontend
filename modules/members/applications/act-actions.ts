@@ -66,6 +66,40 @@ export async function submitApplication(
   return lacks === null ? explainAll(result, SUBMIT_EXPLAINED) : { ...result, formError: lacks };
 }
 
+const CHECKS_EXPLAINED: readonly Explained[] = [
+  ...EXPLAINED,
+  [
+    'member.verifier_is_maker',
+    'You started or submitted this application, so somebody else has to check it.',
+  ],
+  [
+    'member.not_submitted',
+    'This application is no longer waiting for its identity checks. Close this and reload the page.',
+  ],
+];
+
+/** Says that every identity number was verified: the application then waits for a decision. */
+export async function completeChecks(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(actInput, formData, (input) =>
+    apiPost(
+      `/api/v1/members/${input.memberId}/complete-verification`,
+      { row_version: input.rowVersion },
+      input.idempotencyKey,
+    ),
+  );
+  if (!result.ok && result.code === 'member.identifier_not_verified') {
+    const label = result.field === undefined ? null : identifierInSentence(result.field);
+    return {
+      ...result,
+      formError: `${label === null ? 'An identity number' : `The ${label}`} is not verified yet. Check it under Identity and contacts first.`,
+    };
+  }
+  return explainAll(result, CHECKS_EXPLAINED);
+}
+
 /** Gives up a draft or an approved application. It can't be opened again. */
 export async function withdrawApplication(
   _previous: ActionResult | null,
