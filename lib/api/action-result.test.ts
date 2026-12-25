@@ -114,6 +114,26 @@ describe('runServerAction', () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
+  it.each(['missing-context-token', 'invalid-context'])(
+    'goes to context selection, not to a switched-organisation message, on %s',
+    async (reason) => {
+      getCurrentContextProfile.mockResolvedValueOnce({
+        kind: 'redirect-to-context-selection',
+        reason,
+      });
+      const run = vi.fn();
+
+      await expect(
+        runServerAction(
+          schema,
+          form({ idempotencyKey: KEY, reason: 'ok', contextOrganisationId: 'org-1' }),
+          run,
+        ),
+      ).rejects.toThrow('NEXT_REDIRECT:/select-context?next=%2Fadmin%2Fbusiness-date');
+      expect(run).not.toHaveBeenCalled();
+    },
+  );
+
   it('runs normally when the rendered organisation still matches (I2)', async () => {
     getCurrentContextProfile.mockResolvedValueOnce({
       kind: 'resolved',

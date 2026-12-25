@@ -13,7 +13,7 @@ managed by [Coolify](https://coolify.io), building from the repo's `Dockerfile`.
   (`package.json`) copies both in after every build — the `Dockerfile`'s runner stage then just
   copies the already-self-contained `.next/standalone` in one step.
 - The `Dockerfile` is a three-stage build (`deps` → `builder` → `runner`) on `node:26-alpine`
-  (the `.nvmrc`/`.node-version` major, so a clean build takes the latest 26.x.y; rebuild with `--pull` for a Node patch release), using `corepack enable` so `pnpm@12.3.4` (the version pinned
+  (the `.nvmrc`/`.node-version` major, so a clean build takes the latest 26.x.y; rebuild with `--pull` for a Node patch release), using `corepack enable` so `pnpm@12.30.1` (the version pinned
   in `package.json`'s `packageManager` field) is what actually runs the install/build, not
   whatever `pnpm` the build host happens to have.
 - `config/env.server.ts`'s Zod schema is validated lazily (on first property access, not at

@@ -816,8 +816,8 @@ To be written just in time from the spec. Suggested breakdown (8 tasks):
 
 ### 5.1 Kit and theme (additive fixes only)
 
-- **Cross-tab guard false positive.** `runServerAction`'s guard treats an unresolved profile (no context, or an expired
-  one) as a mismatch, and reports "you switched organisation in another tab". It should tell the two apart.
+- **Cross-tab guard false positive (fixed).** `runServerAction`'s guard took an unresolved profile (no context, or an
+  expired one) for a mismatch, and reported "you switched organisation in another tab". It now goes to context selection.
 - **Server field errors.** Backend `validation_failed` violations aren't mapped to fields, so server-only field errors
   land in the form summary. An additive `BackendApiError.violations`, plus mapping in `runServerAction`, is still
   open.

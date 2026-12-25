@@ -3,6 +3,7 @@ import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import type { z } from 'zod';
+import { contextSelectionRedirectPath } from '@/auth/context-selection-redirect';
 import { getAuthenticatedUser } from '@/auth/get-authenticated-user';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { redirectIfSessionLost } from './load';
@@ -63,10 +64,10 @@ export async function runServerAction<S extends z.ZodType>(
     // a failed /auth/me read maps through the same safe-failure path below instead of rejecting.
     const contextOrganisationId = formData.get('contextOrganisationId');
     if (typeof contextOrganisationId === 'string' && contextOrganisationId) {
-      const profile = await getCurrentContextProfile();
-      const renderedOrganisationId =
-        profile.kind === 'resolved' ? profile.context.organization.id : null;
-      if (renderedOrganisationId !== contextOrganisationId) {
+      const selected = await getCurrentContextProfile();
+      // No usable context is an expired one, not a switched one: choose it again and come back.
+      if (selected.kind !== 'resolved') redirect(contextSelectionRedirectPath(requestHeaders));
+      if (selected.context.organization.id !== contextOrganisationId) {
         return {
           ok: false,
           formError: CONTEXT_CHANGED_MESSAGE,
