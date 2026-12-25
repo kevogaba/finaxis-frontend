@@ -14,15 +14,10 @@ import {
   NAV_COLLAPSED_COOKIE,
   NAV_COLLAPSED_VALUE,
 } from '@/components/shell/navigation-preferences';
-import {
-  ACCOUNTING_ANY_BRANCH_CODES,
-  holdsAccountingAccess,
-} from '@/modules/accounting/accounting-permissions';
+import { ACCOUNTING_ANY_BRANCH_CODES } from '@/modules/accounting/accounting-permissions';
 import { BusinessDateIndicator } from '@/modules/administration/business-date/components/business-date-indicator';
-import {
-  holdsMembersAccess,
-  MEMBERS_ANY_BRANCH_CODES,
-} from '@/modules/members/members-permissions';
+import { homeModules, openableModules, type TenantModuleId } from '@/modules/home/tenant-modules';
+import { MEMBERS_ANY_BRANCH_CODES } from '@/modules/members/members-permissions';
 import { platformAdministrationModule } from '@/modules/platform-administration/platform-administration-module';
 
 export default async function AuthenticatedLayout({ children }: { children: ReactNode }) {
@@ -50,12 +45,18 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
   // held anywhere reach the shell, never where the branch grants are held.
   const heldAtAnyBranch = [
     'branch.view',
+    'business_calendar.view',
     ...ACCOUNTING_ANY_BRANCH_CODES,
     ...MEMBERS_ANY_BRANCH_CODES,
   ].filter((code) => canAnywhere(holder, code));
-  // Accounting and Members are tenant workspaces: the platform context can't call their routes.
-  const viewsAccounting = !isPlatformContext && holdsAccountingAccess(holder);
-  const viewsMembers = !isPlatformContext && holdsMembersAccess(holder);
+  // The platform context can't call the tenant modules' routes, and its permissions say nothing about
+  // a society's, so it offers Administration alone: the way back, through the context switcher.
+  const openModules: TenantModuleId[] = isPlatformContext
+    ? ['administration']
+    : openableModules(holder);
+  const search = <GlobalSearch canOpenMembers={can(user, 'user.view')} />;
+  // The search finds Administration records, so Home has it only beside that module's card.
+  const searchesFromHome = homeModules(holder).some(({ id }) => id === 'administration');
 
   return (
     <AppShell
@@ -64,8 +65,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
       initialNavCollapsed={navCollapsed}
       platformOrganisationId={serverEnv.PLATFORM_ORGANISATION_ID}
       heldAtAnyBranch={heldAtAnyBranch}
-      viewsAccounting={viewsAccounting}
-      viewsMembers={viewsMembers}
+      openModules={openModules}
       businessDate={
         showBusinessDate ? (
           <Suspense fallback={null}>
@@ -73,8 +73,9 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
           </Suspense>
         ) : null
       }
-      search={{ administration: <GlobalSearch canOpenMembers={can(user, 'user.view')} /> }}
+      search={{ administration: search, home: searchesFromHome ? search : null }}
       notifications={{
+        home: <TenantNotifications />,
         administration: <TenantNotifications />,
         accounting: <TenantNotifications />,
         members: <TenantNotifications />,

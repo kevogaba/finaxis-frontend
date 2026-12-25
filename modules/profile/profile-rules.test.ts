@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canViewActivity, groupPermissions, workspaceHome } from './profile-rules';
+import { canViewActivity, groupPermissions, profileBack } from './profile-rules';
 
 describe('profile rules', () => {
   it('groups permission codes by prefix, sorted and de-duplicated, with readable labels', () => {
@@ -35,8 +35,13 @@ describe('profile rules', () => {
     expect(canViewActivity({ permissions: ['audit.view'] }, 'platform-administration')).toBe(false);
   });
 
-  it('sends each workspace back to its own overview', () => {
-    expect(workspaceHome('administration')).toBe('/admin');
-    expect(workspaceHome('platform-administration')).toBe('/platform-admin');
+  it('leads back to Home inside a society, and to the platform workspace outside one', () => {
+    expect(profileBack({ id: 'administration', name: 'Administration' })).toEqual({
+      href: '/home',
+      label: 'Back to Home',
+    });
+    expect(profileBack({ id: 'platform-administration', name: 'Platform Administration' })).toEqual(
+      { href: '/platform-admin', label: 'Back to Platform Administration' },
+    );
   });
 });

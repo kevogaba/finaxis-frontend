@@ -7,6 +7,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { authClient } from '@/auth/auth-client';
+import { START_PATH } from '@/modules/home/landing';
 
 export function ContinueWithKeycloakButton() {
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -22,7 +23,7 @@ export function ContinueWithKeycloakButton() {
     try {
       const { error } = await authClient.signIn.social({
         provider: 'keycloak',
-        callbackURL: '/admin',
+        callbackURL: START_PATH,
         errorCallbackURL: '/login?error=authentication_failed',
       });
 

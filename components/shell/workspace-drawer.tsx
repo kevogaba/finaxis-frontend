@@ -10,7 +10,9 @@ import ChevronRightOutlined from '@mui/icons-material/ChevronRightOutlined';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import { FinaxisLogo } from '@/components/branding/finaxis-logo';
-import { WorkspaceNavigation, type WorkspaceNavigationItem } from './workspace-navigation';
+import NextLink from '@/components/navigation/next-link';
+import type { WorkspaceNavigationItem } from './navigation-items';
+import { WorkspaceNavigation } from './workspace-navigation';
 
 export const RAIL_EXPANDED_WIDTH = 232;
 export const RAIL_COLLAPSED_WIDTH = 76;
@@ -18,6 +20,8 @@ const MOBILE_WIDTH = 250;
 
 interface WorkspaceDrawerProps {
   items: readonly WorkspaceNavigationItem[];
+  /** Where the logo leads. */
+  homeHref: string;
   navigationAriaLabel: string;
   collapsed: boolean;
   onToggleCollapsed: () => void;
@@ -41,9 +45,22 @@ function railPaper(width: number): PaperProps {
   };
 }
 
-function RailBrand({ collapsed }: { collapsed: boolean }) {
+function RailBrand({
+  collapsed,
+  href,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  href: string;
+  onNavigate?: () => void;
+}) {
   return (
-    <Box
+    <ButtonBase
+      component={NextLink}
+      href={href}
+      onClick={onNavigate}
+      // Expanded, its own words name it: a label must contain the text it shows (WCAG 2.5.3).
+      aria-label={collapsed ? 'Finaxis home' : undefined}
       sx={{
         height: 86,
         flexShrink: 0,
@@ -54,6 +71,12 @@ function RailBrand({ collapsed }: { collapsed: boolean }) {
         gap: 2.5,
         borderBottom: 1,
         borderColor: 'brand.onNavyBorder',
+        textAlign: 'left',
+        '&.Mui-focusVisible': {
+          outline: '2px solid',
+          outlineColor: 'brand.onNavy',
+          outlineOffset: -2,
+        },
       }}
     >
       <FinaxisLogo size={collapsed ? 40 : 38} />
@@ -63,7 +86,7 @@ function RailBrand({ collapsed }: { collapsed: boolean }) {
             component="p"
             sx={{ fontSize: '1.375rem', fontWeight: 700, lineHeight: 1, color: 'brand.onNavy' }}
           >
-            Finaxis
+            Finaxis <span className="sr-only">home</span>
           </Typography>
           <Typography
             component="p"
@@ -74,12 +97,14 @@ function RailBrand({ collapsed }: { collapsed: boolean }) {
           </Typography>
         </Box>
       )}
-    </Box>
+    </ButtonBase>
   );
 }
 
 interface RailContentProps {
   items: readonly WorkspaceNavigationItem[];
+  /** Where the logo leads. */
+  homeHref: string;
   navigationAriaLabel: string;
   collapsed: boolean;
   footerTitle: string;
@@ -90,6 +115,7 @@ interface RailContentProps {
 
 function RailContent({
   items,
+  homeHref,
   navigationAriaLabel,
   collapsed,
   footerTitle,
@@ -99,7 +125,7 @@ function RailContent({
 }: RailContentProps) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <RailBrand collapsed={collapsed} />
+      <RailBrand collapsed={collapsed} href={homeHref} onNavigate={onNavigate} />
       <WorkspaceNavigation
         items={items}
         ariaLabel={navigationAriaLabel}
@@ -180,6 +206,7 @@ function RailContent({
 /** Full-height navy rail: permanent (mini variant) from `md`, temporary drawer below. */
 export function WorkspaceDrawer({
   items,
+  homeHref,
   navigationAriaLabel,
   collapsed,
   onToggleCollapsed,
@@ -206,6 +233,7 @@ export function WorkspaceDrawer({
       >
         <RailContent
           items={items}
+          homeHref={homeHref}
           navigationAriaLabel={navigationAriaLabel}
           collapsed={collapsed}
           footerTitle={footerTitle}
@@ -246,6 +274,7 @@ export function WorkspaceDrawer({
         </ButtonBase>
         <RailContent
           items={items}
+          homeHref={homeHref}
           navigationAriaLabel={navigationAriaLabel}
           collapsed={false}
           footerTitle={footerTitle}

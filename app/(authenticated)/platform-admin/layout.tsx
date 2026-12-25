@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { contextSelectionRedirectPath } from '@/auth/context-selection-redirect';
+import { START_PATH } from '@/modules/home/landing';
 import { platformAdministrationModule } from '@/modules/platform-administration/platform-administration-module';
 
 export default async function PlatformAdministrationLayout({ children }: { children: ReactNode }) {
@@ -13,7 +14,7 @@ export default async function PlatformAdministrationLayout({ children }: { child
   }
 
   if (selectedContext.context.module.id !== platformAdministrationModule.id) {
-    redirect('/admin');
+    redirect(START_PATH);
   }
 
   return <>{children}</>;

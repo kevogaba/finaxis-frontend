@@ -3,6 +3,8 @@ import { DEFAULT_CONTEXT_DESTINATION, safeContextDestination } from './context-d
 
 describe('safeContextDestination', () => {
   it.each([
+    '/home',
+    '/start',
     '/admin',
     '/admin/users/0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b/roles',
     '/platform-admin/tenants',

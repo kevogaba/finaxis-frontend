@@ -41,4 +41,10 @@ describe('registerApiPath', () => {
       `/api/v1/members?branch_id=${BRANCH}&status=ACTIVE&page=0&size=10`,
     );
   });
+
+  it("asks for the caller's own drafts by the platform's filter", () => {
+    expect(registerApiPath({ status: 'DRAFT', capturedByMe: true, page: 0, size: 1 })).toBe(
+      '/api/v1/members?status=DRAFT&captured_by_me=true&page=0&size=1',
+    );
+  });
 });

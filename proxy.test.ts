@@ -46,6 +46,12 @@ describe('proxy', () => {
     );
   });
 
+  it.each(['/home', '/start'])('redirects %s without a session cookie', (path) => {
+    expect(proxy(requestFor(path)).headers.get('location')).toBe(
+      'http://localhost:3100/login?reason=session_expired',
+    );
+  });
+
   it('lets login render even when an unvalidated session cookie is present', () => {
     const response = proxy(requestFor('/login', 'finaxis.session_token=stale'));
 
@@ -66,6 +72,8 @@ describe('proxy', () => {
 
   it('does not match login requests', () => {
     expect(config.matcher).toEqual([
+      '/home/:path*',
+      '/start/:path*',
       '/admin/:path*',
       '/accounting/:path*',
       '/members/:path*',

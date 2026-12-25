@@ -390,6 +390,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Reports (`/accounting/reports`) are read
   target-aware on `accounting_report.view` (`canAnywhere`; a branch-scoped reader names one of its
   branches, and a branch report excludes institution-level postings).
+- Home (`/home`) belongs to no module: it has no rail, and `resolveWorkspace` answers `home` for it.
+  `modules/home/tenant-modules.ts` is the one list of modules, for Home and the app switcher: add a new
+  module there. `openableModules` and `homeModules` take the server's holder (`permissionHolder(profile)`),
+  because the client's lacks BRANCH grants. Sign-in and an organisation switch land on `/start`, which only
+  redirects: never send a person to `/admin` as a default.
 - Members (`/members`) is a route-level workspace too, wired as Accounting is. A **member** is a member of the
   society (`member.*`); a **membership** is a staff user's access (`membership.*`): never use one for the other.
   `member.view` is read target-aware (`canAnywhere`), and a branch-scoped reader's `branch_id` outside its

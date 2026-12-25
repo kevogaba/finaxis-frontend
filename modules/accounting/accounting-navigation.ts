@@ -11,7 +11,7 @@ import PieChartOutlined from '@mui/icons-material/PieChartOutlined';
 import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import SwapVertOutlined from '@mui/icons-material/SwapVertOutlined';
-import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
+import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 
 /**
  * Accounting navigation. Overview is open to every holder of an accounting view code (the module

@@ -463,7 +463,8 @@ export function ensureManualJournalsSeeded(state: RunState): void {
   seedIfAbsent(state);
 }
 
-const journalsOf = (state: RunState): FakeManualJournal[] => {
+/** The run's manual journals. */
+export const journalsOf = (state: RunState): FakeManualJournal[] => {
   seedIfAbsent(state);
   return state.manualJournals ?? [];
 };

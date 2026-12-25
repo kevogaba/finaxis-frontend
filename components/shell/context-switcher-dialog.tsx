@@ -18,6 +18,7 @@ import { fetchOrganisations, isSessionExpired } from '@/components/context/conte
 import { ContextSelectionForm } from '@/components/context/context-selection-form';
 import { ORGANISATION_DISCOVERY_ERROR } from '@/components/context/use-context-selection';
 import type { SelectionOutcome } from '@/components/context/use-context-selection';
+import { START_PATH } from '@/modules/home/landing';
 import { useApplicationContext } from './organization-context';
 
 interface ContextSwitcherDialogProps {
@@ -59,7 +60,7 @@ export function ContextSwitcherDialog({
   const openRef = useRef(open);
 
   const homeFor = (organisationId: string) =>
-    organisationId === platformOrganisationId ? '/platform-admin' : '/admin';
+    organisationId === platformOrganisationId ? '/platform-admin' : START_PATH;
 
   // ponytail: only searches the currently-loaded organisations page (page 0 on open), so an
   // organisation chosen from a later page gets an empty name in the toast below. Upgrade by
@@ -122,7 +123,7 @@ export function ContextSwitcherDialog({
     }
     if (outcome.organisationId !== current.organization.id) {
       // A different organisation may still resolve to the same path (e.g. two tenant
-      // organisations both land on `/admin`), which the Next router treats as a same-URL no-op —
+      // organisations both land on `/home`), which the Next router treats as a same-URL no-op —
       // so `refresh()` below is what actually forces the shared layout to re-read the new
       // context cookie, not this `push`.
       router.push(homeFor(outcome.organisationId));

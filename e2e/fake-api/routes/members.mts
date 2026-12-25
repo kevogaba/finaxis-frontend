@@ -101,7 +101,8 @@ function list(context: RouteContext): void {
         member.organisationId === access.organisation.id &&
         canSee(visibility, member.homeBranchId) &&
         (branchId === null || member.homeBranchId === branchId) &&
-        (status === null || member.status === status),
+        (status === null || member.status === status) &&
+        (query.get('captured_by_me') !== 'true' || member.createdBy === access.claims.userId),
     )
     .sort(byName);
   const page = pageOf(rows, query);

@@ -5,14 +5,14 @@ import EventOutlined from '@mui/icons-material/EventOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
-import HomeOutlined from '@mui/icons-material/HomeOutlined';
+import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import SmsOutlined from '@mui/icons-material/SmsOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
-import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
+import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 
 /**
  * Tenant Administration navigation, in spec §8's order: Overview, Approval queue, Users & access,
@@ -23,7 +23,7 @@ import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navig
  * target-aware Branches, which `anyBranch` also shows for a `branch.view` held at any branch (BG-03).
  */
 export const administrationNavigationItems: readonly WorkspaceNavigationItem[] = [
-  { href: '/admin', label: 'Overview', icon: HomeOutlined },
+  { href: '/admin', label: 'Overview', icon: DashboardOutlined },
   // Spec §8: either decision opens the queue; each tab needs its own codes (layer 12, Ruling 2).
   {
     href: '/admin/approvals',

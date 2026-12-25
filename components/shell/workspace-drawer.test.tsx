@@ -6,7 +6,7 @@ import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import { PhoneViewport } from '@/test/phone-viewport';
 import { renderWithProviders } from '@/test/test-utils';
 import { WorkspaceDrawer } from './workspace-drawer';
-import type { WorkspaceNavigationItem } from './workspace-navigation';
+import type { WorkspaceNavigationItem } from './navigation-items';
 
 vi.mock('next/navigation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/navigation')>();
@@ -24,6 +24,7 @@ function renderDrawer(
 ) {
   const props = {
     items: ITEMS,
+    homeHref: '/home',
     navigationAriaLabel: 'Administration',
     collapsed: false,
     onToggleCollapsed: vi.fn(),
@@ -51,6 +52,20 @@ describe('WorkspaceDrawer', () => {
     );
     expect(screen.getAllByText('Umoja Teachers SACCO').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Westlands Branch').length).toBeGreaterThan(0);
+  });
+
+  it('leads home from the brand, collapsed or not, and closes the phone drawer on the way', () => {
+    const props = renderDrawer({ mobileOpen: true, collapsed: true });
+    const brands = screen.getAllByRole('link', { name: /^Finaxis home/, hidden: true });
+    expect(brands).toHaveLength(2);
+    for (const brand of brands) {
+      expect(brand).toHaveAttribute('href', '/home');
+      brand.addEventListener('click', (event) => {
+        event.preventDefault();
+      });
+      fireEvent.click(brand);
+    }
+    expect(props.onMobileClose).toHaveBeenCalled();
   });
 
   it('asks to collapse and expand through an accessible control', async () => {

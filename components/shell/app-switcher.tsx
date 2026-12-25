@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import type { MouseEvent } from 'react';
+import type { ElementType, MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -10,23 +10,14 @@ import IconButton from '@mui/material/IconButton';
 import Popover from '@mui/material/Popover';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import AppsOutlined from '@mui/icons-material/AppsOutlined';
-import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import DomainOutlined from '@mui/icons-material/DomainOutlined';
 import KeyboardArrowDownOutlined from '@mui/icons-material/KeyboardArrowDownOutlined';
-import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import type { BrowserOrganisation } from '@/auth/context-browser-dto';
-import { useToast } from '@/components/providers/toast-provider';
-import {
-  fetchOrganisations,
-  isContextLost,
-  isSessionExpired,
-  selectBranchRequest,
-  selectOrganisationRequest,
-} from '@/components/context/context-api';
-import { nextStepAfterOrganisation } from '@/components/context/use-context-selection';
+import { fetchOrganisations, isSessionExpired } from '@/components/context/context-api';
 import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
+import { TENANT_MODULES, type TenantModuleId } from '@/modules/home/tenant-modules';
+import { useOpenPlatform } from './use-open-platform';
 import type { WorkspaceId } from './workspace';
 
 /** Discovery pages are 25 long, so this bounds the platform lookup at 100 organisations. */
@@ -53,17 +44,15 @@ interface AppSwitcherProps {
   onOpenContextSwitcher: () => void;
   trigger: 'icon' | 'label';
   moduleName?: string;
-  /** The user reads some accounting page: the Accounting tile is offered. */
-  viewsAccounting?: boolean;
-  /** The user views some member: the Members tile is offered. */
-  viewsMembers?: boolean;
+  /** The modules the user can open a page of: each gets a tile. */
+  openModules: readonly TenantModuleId[];
 }
 
 interface TileProps {
   title: string;
   description: string;
   selected: boolean;
-  icon: typeof SettingsOutlined;
+  icon: ElementType;
   onClick: () => void;
 }
 
@@ -121,12 +110,11 @@ export function AppSwitcher({
   onOpenContextSwitcher,
   trigger,
   moduleName,
-  viewsAccounting = false,
-  viewsMembers = false,
+  openModules,
 }: AppSwitcherProps) {
   const router = useRouter();
   const { guard } = useUnsavedChangesGuard();
-  const notify = useToast();
+  const switchToPlatform = useOpenPlatform(platformOrganisationId);
   const popoverId = useId();
   const titleId = useId();
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
@@ -155,7 +143,7 @@ export function AppSwitcher({
     setAnchorEl(null);
   };
 
-  // Administration, Accounting and Members share the tenant context, so moving between them is a
+  // The tenant modules share the tenant context, so moving between them is a
   // plain navigation. From the platform workspace there is no tenant context yet: choose one first.
   const openTenantWorkspace = (id: WorkspaceId, href: string) => {
     close();
@@ -171,49 +159,10 @@ export function AppSwitcher({
 
   const openPlatform = async (name: string) => {
     setSwitching(true);
-    // Only the organisation POST can leave the switch stranded: once it succeeds the platform
-    // organisation is already committed (spec §6.5), so a failed auto-pin below must never reach
-    // onOpenContextSwitcher — that would re-open the dialog on top of a token that already moved.
-    let step: ReturnType<typeof nextStepAfterOrganisation>;
-    try {
-      step = nextStepAfterOrganisation(await selectOrganisationRequest(platformOrganisationId));
-    } catch {
-      close();
-      setSwitching(false);
-      onOpenContextSwitcher();
-      return;
-    }
-    let pin: 'ok' | 'lost' | 'failed' = step === 'done-branch' ? 'ok' : 'failed';
-    if (typeof step === 'object') {
-      try {
-        await selectBranchRequest(step.autoSelect);
-        pin = 'ok';
-      } catch (error) {
-        // A 401 here means the session expired, not that the pin failed — that never succeeds on
-        // its own refresh, so send the user straight to login like the dialog and the hook do,
-        // with no toast or push.
-        if (isSessionExpired(error)) {
-          close();
-          setSwitching(false);
-          router.replace('/login?reason=session_expired');
-          return;
-        }
-        // A failed auto-pin still lands at All branches, exactly as closing the context dialog mid
-        // auto-pin does — unless the branch endpoint also cleared the context cookie (403/409), in
-        // which case there is nothing left to land on and the shared layout must send the user to
-        // /select-context instead.
-        pin = isContextLost(error) ? 'lost' : 'failed';
-      }
-    }
+    const opened = await switchToPlatform(name);
     close();
     setSwitching(false);
-    if (pin === 'lost') {
-      router.refresh();
-      return;
-    }
-    notify(pin === 'ok' ? `Switched to ${name}` : `Switched to ${name} · All branches`);
-    router.push('/platform-admin');
-    router.refresh();
+    if (!opened) onOpenContextSwitcher();
   };
 
   const triggerProps = {
@@ -283,36 +232,22 @@ export function AppSwitcher({
           </Box>
         ) : (
           <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
-            <Tile
-              title="Administration"
-              description="Institution controls"
-              icon={SettingsOutlined}
-              selected={currentModuleId === 'administration'}
-              onClick={() => {
-                openTenantWorkspace('administration', '/admin');
-              }}
-            />
-            {viewsAccounting && (
+            {TENANT_MODULES.filter(({ id }) => openModules.includes(id)).map((module) => (
               <Tile
-                title="Accounting"
-                description="Ledger and reports"
-                icon={AccountBalanceOutlined}
-                selected={currentModuleId === 'accounting'}
+                key={module.id}
+                title={module.name}
+                description={module.description}
+                icon={module.icon}
+                selected={currentModuleId === module.id}
                 onClick={() => {
-                  openTenantWorkspace('accounting', '/accounting');
+                  openTenantWorkspace(module.id, module.root);
                 }}
               />
-            )}
-            {viewsMembers && (
-              <Tile
-                title="Members"
-                description="The society's register"
-                icon={GroupsOutlined}
-                selected={currentModuleId === 'members'}
-                onClick={() => {
-                  openTenantWorkspace('members', '/members');
-                }}
-              />
+            ))}
+            {openModules.length === 0 && !platform && (
+              <Typography variant="body2" sx={{ gridColumn: '1 / -1' }}>
+                You have no permissions here yet.
+              </Typography>
             )}
             {platform && (
               <Tile

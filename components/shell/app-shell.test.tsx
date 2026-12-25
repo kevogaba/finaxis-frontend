@@ -51,6 +51,7 @@ describe('AppShell', () => {
         context={PLATFORM}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
+        openModules={['administration']}
       >
         <div>Page content</div>
       </AppShell>,
@@ -70,6 +71,7 @@ describe('AppShell', () => {
         context={PLATFORM}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
+        openModules={['administration']}
       >
         <div />
       </AppShell>,
@@ -88,6 +90,7 @@ describe('AppShell', () => {
         context={atAllBranches}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
+        openModules={['administration']}
       >
         <div />
       </AppShell>,
@@ -102,6 +105,7 @@ describe('AppShell', () => {
         initialNavCollapsed={false}
         platformOrganisationId="platform"
         heldAtAnyBranch={['branch.view']}
+        openModules={['administration']}
       >
         <div />
       </AppShell>,
@@ -118,7 +122,7 @@ describe('AppShell', () => {
         context={ADMINISTRATION}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
-        viewsAccounting
+        openModules={['administration', 'accounting']}
       >
         <div />
       </AppShell>,
@@ -140,7 +144,7 @@ describe('AppShell', () => {
         context={ADMINISTRATION}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
-        viewsAccounting
+        openModules={['administration', 'accounting']}
       >
         <div />
       </AppShell>,
@@ -162,6 +166,7 @@ describe('AppShell', () => {
           administration: <span>Tenant node</span>,
           accounting: <span>Accounting node</span>,
         }}
+        openModules={['administration']}
       >
         <div />
       </AppShell>,
@@ -180,8 +185,8 @@ describe('AppShell', () => {
         initialNavCollapsed={false}
         platformOrganisationId="platform"
         heldAtAnyBranch={['member.view']}
-        viewsMembers
         notifications={{ members: <span>Members node</span> }}
+        openModules={['administration', 'members']}
       >
         <div />
       </AppShell>,
@@ -195,6 +200,61 @@ describe('AppShell', () => {
     ).toBeInTheDocument();
   });
 
+  it('leaves the rail and the workspace name out on Home, and keeps the switcher', () => {
+    pathname.value = '/home';
+    renderWithProviders(
+      <AppShell
+        user={USER}
+        context={ADMINISTRATION}
+        initialNavCollapsed={false}
+        platformOrganisationId="platform"
+        openModules={['members']}
+        notifications={{ home: <span>Home node</span> }}
+        search={{ home: <span>Home search</span> }}
+        businessDate={<span>Business date chip</span>}
+      >
+        <div />
+      </AppShell>,
+    );
+
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open navigation' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Current workspace/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Business date chip')).not.toBeInTheDocument();
+    expect(screen.getByText('Home node')).toBeInTheDocument();
+    expect(screen.getByText('Home search')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Switch application' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/admin', ADMINISTRATION, '/home'],
+    ['/platform-admin', PLATFORM, undefined],
+  ])(
+    'lists Home first in a module, and not in the platform workspace: %s',
+    (path, context, href) => {
+      pathname.value = path;
+      renderWithProviders(
+        <AppShell
+          user={USER}
+          context={context}
+          initialNavCollapsed={false}
+          platformOrganisationId="platform"
+          openModules={['administration']}
+        >
+          <div />
+        </AppShell>,
+      );
+
+      const home = screen.queryByRole('link', { name: 'Home' });
+      if (href) expect(home).toHaveAttribute('href', href);
+      else expect(home).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /^Finaxis home/ })).toHaveAttribute(
+        'href',
+        href ?? '/platform-admin',
+      );
+    },
+  );
+
   it('persists the collapse preference in a cookie', async () => {
     const user = userEvent.setup();
     renderWithProviders(
@@ -203,6 +263,7 @@ describe('AppShell', () => {
         context={PLATFORM}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
+        openModules={['administration']}
       >
         <div />
       </AppShell>,
@@ -222,6 +283,7 @@ describe('AppShell', () => {
         context={PLATFORM}
         initialNavCollapsed={false}
         platformOrganisationId="platform"
+        openModules={['administration']}
       >
         <div />
       </AppShell>,
@@ -246,6 +308,7 @@ describe('AppShell', () => {
           context={PLATFORM}
           initialNavCollapsed={false}
           platformOrganisationId="platform"
+          openModules={['administration']}
         >
           <div />
         </AppShell>
@@ -270,6 +333,7 @@ describe('AppShell', () => {
           administration: <span>Tenant node</span>,
           'platform-administration': <span>Platform node</span>,
         }}
+        openModules={['administration']}
       >
         <div />
       </AppShell>,
@@ -290,6 +354,7 @@ describe('AppShell', () => {
           administration: <span>Tenant node</span>,
           'platform-administration': <span>Platform node</span>,
         }}
+        openModules={['administration']}
       >
         <div />
       </AppShell>,

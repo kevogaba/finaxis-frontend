@@ -218,7 +218,7 @@ function seedCalendar(atYearEnd: boolean): Calendar {
 }
 
 /** The run's calendar, seeded on the first call (its fields are absent until then). */
-function calendarOf(state: RunState): Calendar {
+export function calendarOf(state: RunState): Calendar {
   if (state.fiscalYears === undefined) {
     const seeded = seedCalendar(state.atYearEnd === true);
     state.fiscalYears = seeded.years;

@@ -31,6 +31,13 @@ describe('resolveWorkspace', () => {
     expect(resolveWorkspace('/membersx', administrationModule).id).toBe('administration');
   });
 
+  it('gives Home, and the page that decides on it, to no module', () => {
+    const home = { id: 'home', name: 'Home' };
+    expect(resolveWorkspace('/home', administrationModule)).toEqual(home);
+    expect(resolveWorkspace('/start', administrationModule)).toEqual(home);
+    expect(resolveWorkspace('/homes', administrationModule).id).toBe('administration');
+  });
+
   it('resolves every other path to the context module', () => {
     expect(resolveWorkspace('/admin/users', administrationModule)).toEqual({
       id: 'administration',

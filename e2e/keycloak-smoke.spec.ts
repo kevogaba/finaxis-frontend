@@ -23,7 +23,9 @@ test.describe('Real Keycloak authentication (requires the platform docker compos
     await page.getByLabel('Password', { exact: true }).fill(KEYCLOAK_PASSWORD);
     await page.getByRole('button', { name: /sign in/i }).click();
 
-    await expect(page).toHaveURL(/\/admin$/);
+    // Home, or straight into the only module this person can open.
+    await expect(page).toHaveURL(/\/(home|admin|members|accounting)\b/);
+    await page.goto('/admin');
     const banner = page.getByRole('banner');
     await expect(banner.getByText('Administration')).toBeVisible();
     // Scoped to the banner: the org name also renders in the rail's footer (and the mobile

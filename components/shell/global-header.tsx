@@ -13,6 +13,8 @@ import KeyboardArrowDownOutlined from '@mui/icons-material/KeyboardArrowDownOutl
 import MenuOutlined from '@mui/icons-material/MenuOutlined';
 import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
 import type { FinaxisUser } from '@/auth/auth.types';
+import { FinaxisLogo } from '@/components/branding/finaxis-logo';
+import type { TenantModuleId } from '@/modules/home/tenant-modules';
 import { AppSwitcher } from './app-switcher';
 import { ThemeModeMenu } from './theme-mode-menu';
 import { UserMenu } from './user-menu';
@@ -24,10 +26,8 @@ interface GlobalHeaderProps {
   platformOrganisationId: string;
   /** The workspace the pathname resolves to (`resolveWorkspace`), shown in the switcher. */
   workspace: Workspace;
-  /** The user reads some accounting page: the switcher offers the Accounting tile. */
-  viewsAccounting?: boolean;
-  /** The user views some member: the switcher offers the Members tile. */
-  viewsMembers?: boolean;
+  /** The modules the user can open a page of: the switcher's tiles. */
+  openModules: readonly TenantModuleId[];
   onOpenNavigation: () => void;
   onOpenContextSwitcher: () => void;
   /** App-bar business date chip (spec §8); absent when the workspace or permission excludes it. */
@@ -43,8 +43,7 @@ export function GlobalHeader({
   user,
   platformOrganisationId,
   workspace,
-  viewsAccounting = false,
-  viewsMembers = false,
+  openModules,
   onOpenNavigation,
   onOpenContextSwitcher,
   businessDate,
@@ -74,23 +73,38 @@ export function GlobalHeader({
           '& .MuiSvgIcon-fontSizeSmall': { fontSize: '18.6px' },
         }}
       >
-        <IconButton
-          aria-label="Open navigation"
-          onClick={onOpenNavigation}
-          sx={{ display: { md: 'none' } }}
-        >
-          <MenuOutlined />
-        </IconButton>
+        {workspace.id === 'home' ? (
+          // Home has no rail to open or to carry the brand, and names no module to switch from.
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0, pl: 1 }}>
+            <FinaxisLogo size={32} />
+            <Typography
+              component="span"
+              variant="h5"
+              sx={{ display: { xs: 'none', sm: 'block' }, fontWeight: 700 }}
+            >
+              Finaxis
+            </Typography>
+          </Box>
+        ) : (
+          <>
+            <IconButton
+              aria-label="Open navigation"
+              onClick={onOpenNavigation}
+              sx={{ display: { md: 'none' } }}
+            >
+              <MenuOutlined />
+            </IconButton>
 
-        <AppSwitcher
-          trigger="label"
-          moduleName={workspace.name}
-          currentModuleId={workspace.id}
-          platformOrganisationId={platformOrganisationId}
-          onOpenContextSwitcher={openContextSwitcher}
-          viewsAccounting={viewsAccounting}
-          viewsMembers={viewsMembers}
-        />
+            <AppSwitcher
+              trigger="label"
+              moduleName={workspace.name}
+              currentModuleId={workspace.id}
+              platformOrganisationId={platformOrganisationId}
+              onOpenContextSwitcher={openContextSwitcher}
+              openModules={openModules}
+            />
+          </>
+        )}
 
         <Button
           onClick={openContextSwitcher}
@@ -150,8 +164,7 @@ export function GlobalHeader({
             currentModuleId={workspace.id}
             platformOrganisationId={platformOrganisationId}
             onOpenContextSwitcher={openContextSwitcher}
-            viewsAccounting={viewsAccounting}
-            viewsMembers={viewsMembers}
+            openModules={openModules}
           />
           {notifications}
           <ThemeModeMenu />

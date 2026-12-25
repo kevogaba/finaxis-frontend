@@ -63,8 +63,8 @@ vi.mock('@/components/shell/app-shell', () => ({
     businessDate,
     notifications,
     heldAtAnyBranch,
-    viewsAccounting,
-    viewsMembers,
+    openModules,
+    search,
   }: {
     children: React.ReactNode;
     context: unknown;
@@ -74,8 +74,8 @@ vi.mock('@/components/shell/app-shell', () => ({
     businessDate: unknown;
     notifications: unknown;
     heldAtAnyBranch: unknown;
-    viewsAccounting: unknown;
-    viewsMembers: unknown;
+    openModules: unknown;
+    search: { home: unknown };
   }) => {
     renderedShell({
       context,
@@ -85,8 +85,8 @@ vi.mock('@/components/shell/app-shell', () => ({
       businessDate,
       notifications,
       heldAtAnyBranch,
-      viewsAccounting,
-      viewsMembers,
+      openModules,
+      searchesFromHome: search.home !== null,
     });
     return children;
   },
@@ -162,14 +162,15 @@ describe('AuthenticatedLayout', () => {
       },
       businessDate: null,
       notifications: expect.objectContaining({
+        home: expect.anything(),
         administration: expect.anything(),
         'platform-administration': expect.anything(),
         accounting: expect.anything(),
         members: expect.anything(),
       }),
       heldAtAnyBranch: [],
-      viewsAccounting: false,
-      viewsMembers: false,
+      openModules: [],
+      searchesFromHome: false,
     });
     expect(profileToFinaxisUser).toHaveBeenCalledWith(profile, user);
   });
@@ -318,9 +319,44 @@ describe('AuthenticatedLayout', () => {
 
       render(await AuthenticatedLayout({ children: <div /> }));
 
-      expect(renderedShell).toHaveBeenCalledWith(expect.objectContaining({ viewsAccounting }));
+      const { openModules } = renderedShell.mock.lastCall?.[0] as { openModules: string[] };
+      expect(openModules.includes('accounting')).toBe(viewsAccounting);
     },
   );
+
+  it.each([
+    ['user.view', true],
+    // Beside a module of their own, branches alone earn no Administration card, so no search.
+    ['branch.view', false],
+  ])('offers the search on Home beside members and %s: %s', async (code, searchesFromHome) => {
+    getAuthenticatedUser.mockResolvedValueOnce({ id: 'u', name: 'J', email: '', branches: [] });
+    getCurrentContextProfile.mockResolvedValueOnce({
+      kind: 'resolved',
+      context: {
+        branch: null,
+        module: { id: 'administration', name: 'Administration' },
+        organization: { id: 'organisation-1', name: 'Finaxis Holdings' },
+      },
+      profile: {
+        user_id: 'u',
+        full_name: 'Jane',
+        email: 'j@x',
+        branches: [],
+        roles: [],
+        permissions: [code, 'member.view'],
+        permission_scopes: [
+          { code, scope: 'TENANT' },
+          { code: 'member.view', scope: 'TENANT' },
+        ],
+      },
+    });
+
+    render(await AuthenticatedLayout({ children: <div /> }));
+
+    expect(renderedShell).toHaveBeenCalledWith(
+      expect.objectContaining({ searchesFromHome, openModules: ['members', 'administration'] }),
+    );
+  });
 
   it.each([
     ['administration', true],
@@ -356,7 +392,8 @@ describe('AuthenticatedLayout', () => {
 
       render(await AuthenticatedLayout({ children: <div /> }));
 
-      expect(renderedShell).toHaveBeenCalledWith(expect.objectContaining({ viewsMembers }));
+      const { openModules } = renderedShell.mock.lastCall?.[0] as { openModules: string[] };
+      expect(openModules.includes('members')).toBe(viewsMembers);
     },
   );
 

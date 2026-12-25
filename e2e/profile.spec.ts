@@ -32,9 +32,9 @@ test.describe('profile', () => {
     await expect(
       main(page).getByText('Backend Jane Manager · backend.jane@greenfield.example'),
     ).toBeVisible();
-    await expect(main(page).getByRole('link', { name: 'Back to Administration' })).toHaveAttribute(
+    await expect(main(page).getByRole('link', { name: 'Back to Home' })).toHaveAttribute(
       'href',
-      '/admin',
+      '/home',
     );
     await expect(tab(page, 'Overview')).toHaveAttribute('aria-current', 'page');
 

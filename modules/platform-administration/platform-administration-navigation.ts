@@ -6,7 +6,7 @@ import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
-import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
+import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 
 export const platformAdministrationNavigationItems: readonly WorkspaceNavigationItem[] = [
   { href: '/platform-admin', label: 'Overview', icon: HomeOutlined },

@@ -6,9 +6,9 @@ import { renderWithProviders } from '@/test/test-utils';
 import {
   isNavigationItemActive,
   visibleNavigationItems,
-  WorkspaceNavigation,
   type WorkspaceNavigationItem,
-} from './workspace-navigation';
+} from './navigation-items';
+import { WorkspaceNavigation } from './workspace-navigation';
 
 vi.mock('next/navigation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/navigation')>();
