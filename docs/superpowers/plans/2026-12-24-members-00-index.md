@@ -35,7 +35,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | G5  | [Withdraw and history](2026-12-25-members-gaps-5-withdraw-history.md) of an application (MG-3, MG-4)                    | now                       |
 | 13b | [Submit an application](2026-12-25-members-13b-submit.md), and a tab for each stage                                     | now                       |
 | 14  | [Check identity numbers](2026-12-25-members-14-verification.md), and complete the checks                                | now                       |
-| 15  | Return, reject, approve and admit; the remaining Applications tabs                                                      | after 13b                 |
+| 15  | [Send back, reject, approve and admit](2026-12-25-members-15-decide.md)                                                 | now                       |
 | 16  | Entrance fee                                                                                                            | after 13b                 |
 | 17a | [Consent](2026-12-24-members-17a-consent.md)                                                                            | now                       |
 | 17b | [Data-subject requests](2026-12-24-members-17b-data-requests.md)                                                        | now                       |

@@ -167,13 +167,13 @@ export function unknownReasons(blockedBy: readonly string[]): string | null {
   return and.format([...new Set(reasons)]);
 }
 
-/** What a refused submission says, or `null` for a refusal that is not about what is recorded. */
-export function submissionRefusal(code: string, field?: string): string | null {
-  if (code in REASONS || code.startsWith('regulatory.') || code.startsWith('member.bylaw_')) {
-    return `This application can't be submitted yet: ${unknownReasons([code]) ?? ''}. Ask your administrator to put that right.`;
-  }
-  if (code in MISSING || code in WRONG) {
-    return `Nothing was submitted. ${needsText([{ code, item: field ?? null }]) ?? ''}`;
-  }
-  return null;
-}
+/** What still stops an act that checks an application again, as a sentence, or `null` where the
+ * refusal is not about what is recorded. */
+export const recordedProblem = (code: string, field?: string): string | null =>
+  code in MISSING || code in WRONG ? (needsText([{ code, item: field ?? null }]) ?? null) : null;
+
+/** Why the platform couldn't check at all, or `null` for another refusal. */
+export const setupProblem = (code: string): string | null =>
+  code in REASONS || code.startsWith('regulatory.') || code.startsWith('member.bylaw_')
+    ? unknownReasons([code])
+    : null;

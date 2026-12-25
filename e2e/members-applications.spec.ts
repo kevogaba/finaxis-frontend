@@ -606,6 +606,61 @@ test.describe('member applications', () => {
     await expect(page.getByRole('link', { name: 'Check identity numbers' })).toHaveCount(0);
   });
 
+  test('approves an application, then admits the applicant', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue');
+    await enterAdmin(page, `${LIST}/to-decide`, { heading: 'Applications' });
+    await rowsOf(page, 'Applications').getByRole('link', { name: 'Halima Applicant' }).click();
+    await expect(heading(page, 'Halima Applicant')).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Reject' })).toBeVisible();
+    const dialog = page.getByRole('dialog');
+    await main(page).getByRole('button', { name: 'Approve' }).click();
+    await dialog.getByRole('button', { name: 'Approve' }).click();
+    await expect(dialog).toBeHidden();
+
+    await main(page).getByRole('button', { name: 'Admit as a member' }).click();
+    await dialog.getByRole('button', { name: 'Admit as a member' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(mainText(page, /GF-000030/).first()).toBeVisible();
+    await expect(main(page).getByRole('link', { name: 'Back to the register' })).toBeVisible();
+    await main(page).getByRole('tab', { name: 'History' }).click();
+    await expect(rowsOf(page, 'History').nth(1)).toContainText('Admitted');
+  });
+
+  test('sends an application back with what has to be corrected', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue');
+    await enterAdmin(page, `/members/${MEMBER_IDS.underReview}`, { heading: 'Halima Applicant' });
+    await main(page).getByRole('button', { name: 'More actions for Halima Applicant' }).click();
+    await page.getByRole('menuitem', { name: 'Send back to be corrected' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog
+      .getByRole('textbox', { name: 'What has to be corrected' })
+      .fill('The photo is dark.');
+    await dialog.getByRole('button', { name: 'Send back to be corrected' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(mainText(page, 'Sent back because')).toBeVisible();
+    await expect(mainText(page, 'The photo is dark.')).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  });
+
+  test('rejects an application for good', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue');
+    await enterAdmin(page, `/members/${MEMBER_IDS.underReview}`, { heading: 'Halima Applicant' });
+    await main(page).getByRole('button', { name: 'Reject' }).click();
+    const dialog = page.getByRole('alertdialog');
+    await dialog.getByRole('textbox', { name: 'Reason' }).fill('Outside the area.');
+    await dialog.getByRole('button', { name: 'Reject' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(mainText(page, 'Rejected because')).toBeVisible();
+    await main(page).getByRole('link', { name: 'Back to applications' }).click();
+    await expect(page).toHaveURL(/\/rejected$/);
+  });
+
   test('withdraws an application with a reason, and keeps its history', async ({
     context,
     page,
