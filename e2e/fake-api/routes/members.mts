@@ -21,6 +21,7 @@ import type {
   FakeMemberIdentifier,
   FakeMemberPerson,
   FakeRelatedParty,
+  FakeSignatory,
   RunState,
 } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
@@ -378,6 +379,71 @@ function employments(context: RouteContext): void {
           to_date: employment.toDate ?? null,
         };
       }),
+  });
+}
+
+const countsForMandate = (member: FakeMember | undefined) =>
+  member?.status === 'ACTIVE' || member?.status === 'DORMANT';
+
+/** `MemberSignatoryQueryService`: by the signatory's id; no name or number of a branch the reader
+ * may not view. */
+function signatories(context: RouteContext): void {
+  const { access, member } = visibleMember(context);
+  const visibility = requireView(access);
+  const rule = member.memberType === 'INDIVIDUAL' ? undefined : member.mandateRule;
+  // `MandateRule.requiredSignatories`: a joint member never needs fewer than two.
+  const minimum = rule === 'ANY_TWO' ? 2 : 1;
+  const needed = rule && (member.memberType === 'JOINT' ? Math.max(minimum, 2) : minimum);
+  const listed = [...(member.signatories ?? [])]
+    .sort((a, b) => a.memberId.localeCompare(b.memberId))
+    .map(({ memberId, role }) => {
+      const person = context.state.members?.find(({ id }) => id === memberId);
+      const shown = person && canSee(visibility, person.homeBranchId) ? person : undefined;
+      return {
+        member_id: memberId,
+        role,
+        status: person?.status,
+        counts_towards_mandate: countsForMandate(person),
+        member_number: shown?.memberNumber ?? null,
+        display_name: shown?.displayName ?? null,
+      };
+    });
+  const counted = listed.filter((each) => each.counts_towards_mandate).length;
+  sendJson(context.res, 200, {
+    member_id: member.id,
+    row_version: member.rowVersion,
+    mandate_rule: rule ?? null,
+    required_signatories: needed ?? null,
+    counted_signatories: counted,
+    mandate_satisfied: needed !== undefined && counted >= needed,
+    signatories: listed,
+  });
+}
+
+/** `GET /members/{id}/mandates`: the members this one signs for, in branches the reader may view. */
+function mandates(context: RouteContext): void {
+  const { access, member } = visibleMember(context);
+  const visibility = requireView(access);
+  const signsFor = (context.state.members ?? [])
+    .filter(
+      (other) =>
+        other.organisationId === access.organisation.id &&
+        canSee(visibility, other.homeBranchId) &&
+        other.signatories?.some(({ memberId }) => memberId === member.id),
+    )
+    .sort(byName);
+  const page = pageOf(signsFor, context.query);
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((other) => ({
+      member_id: other.id,
+      member_type: other.memberType,
+      status: other.status,
+      member_number: other.memberNumber,
+      display_name: other.displayName,
+      mandate_rule: other.mandateRule ?? null,
+      role: other.signatories?.find(({ memberId }) => memberId === member.id)?.role,
+    })),
   });
 }
 
@@ -1041,6 +1107,51 @@ async function replaceEmployments(context: RouteContext): Promise<void> {
   });
 }
 
+/** `PUT /members/{id}/signatories`: the rule and everybody who signs (`MemberSignatoryService`). */
+async function replaceSignatories(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'mandate_rule', 'signatories']);
+  const rowVersion = versionOf(body);
+  const rule = (['ANY_ONE', 'ANY_TWO', 'ALL'] as const).find(
+    (known) => known === body.mandate_rule,
+  );
+  const listed = body.signatories;
+  if (rule === undefined || !Array.isArray(listed) || listed.length > 50) throw invalidBody();
+  const stated = listed.map((item: unknown): FakeSignatory => {
+    const signatory = objectBody(item, ['member_id', 'role']);
+    const memberId = matching(signatory.member_id, (text) => UUID_PATTERN.test(text));
+    if (memberId === undefined) throw invalidBody();
+    return { memberId, role: required(signatory.role, 60).trim() };
+  });
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = lockDraft(context, access, rowVersion);
+    const refuse = (code: string) => problem(422, code, 'The signatories are not accepted.');
+    if (member.memberType === 'INDIVIDUAL') throw refuse('member.signatories_not_allowed');
+    if (new Set(stated.map(({ memberId }) => memberId)).size !== stated.length) {
+      throw refuse('member.signatory_repeated');
+    }
+    const eligible = stated.every(({ memberId }) =>
+      context.state.members?.some(
+        (person) =>
+          person.id === memberId &&
+          person.organisationId === access.organisation.id &&
+          person.memberType === 'INDIVIDUAL',
+      ),
+    );
+    if (!eligible) throw refuse('member.signatory_not_eligible');
+    member.signatories = stated;
+    member.mandateRule = rule;
+    member.rowVersion += 1;
+    member.updatedAt = new Date().toISOString();
+    recordMemberEvent(context, access, member, 'member.signatories_replace');
+    return mutationAnswer(member);
+  });
+}
+
 export const memberRoutes: Route[] = [
   route('POST', PATH, capture),
   route('GET', PATH, list),
@@ -1053,4 +1164,7 @@ export const memberRoutes: Route[] = [
   route('PUT', `${PATH}/:member_id/related-parties`, replaceRelatedParties),
   route('GET', `${PATH}/:member_id/employments`, employments),
   route('PUT', `${PATH}/:member_id/employments`, replaceEmployments),
+  route('GET', `${PATH}/:member_id/signatories`, signatories),
+  route('PUT', `${PATH}/:member_id/signatories`, replaceSignatories),
+  route('GET', `${PATH}/:member_id/mandates`, mandates),
 ];

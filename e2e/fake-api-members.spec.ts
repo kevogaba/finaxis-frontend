@@ -674,6 +674,75 @@ test.describe('fake API members (platform #532, V76)', () => {
     });
   });
 
+  test('answers who signs for a member, without the name of one the reader can’t view', async ({
+    request,
+  }) => {
+    const joint = `/${MEMBER_IDS.exiting}/signatories`;
+    const wide = await reader(request, 'members');
+    expect(await (await wide.get(joint)).json()).toMatchObject({
+      mandate_rule: 'ALL',
+      // A joint account needs two whatever its rule.
+      required_signatories: 2,
+      counted_signatories: 2,
+      mandate_satisfied: true,
+      signatories: [{ display_name: 'Achieng Sample' }, { display_name: 'Pendo Sample' }],
+    });
+    const scoped = await reader(request, 'members-branch-scoped');
+    expect(await (await scoped.get(joint)).json()).toMatchObject({
+      counted_signatories: 2,
+      signatories: [
+        { member_id: MEMBER_IDS.recorded, display_name: 'Achieng Sample' },
+        { member_id: MEMBER_IDS.westlands, display_name: null, member_number: null },
+      ],
+    });
+
+    const signsFor = async (get: typeof wide.get) =>
+      ((await (await get(`/${MEMBER_IDS.recorded}/mandates`)).json()) as { items: unknown[] })
+        .items;
+    expect(await signsFor(wide.get)).toMatchObject([
+      { display_name: 'Nuru Example', member_type: 'JOINT', role: 'Holder' },
+      { display_name: 'Umoja Example Traders Ltd', mandate_rule: 'ANY_TWO', role: 'Director' },
+    ]);
+    expect(await signsFor(scoped.get)).toMatchObject([{ display_name: 'Nuru Example' }]);
+  });
+
+  test('replaces a draft’s signatories, and refuses what the register does', async ({
+    request,
+  }) => {
+    const { get, send } = await reader(request, 'members');
+    const { id } = (await (await send('POST', '', GROUP)).json()) as { id: string };
+    const put = (row_version: number, signatories: object[], over: object = {}) =>
+      send('PUT', `/${id}/signatories`, {
+        row_version,
+        mandate_rule: 'ANY_TWO',
+        signatories,
+        ...over,
+      });
+    const chair = { member_id: MEMBER_IDS.recorded, role: 'Chair' };
+    const treasurer = { member_id: MEMBER_IDS.draft, role: 'Treasurer' };
+    expect(await codeOf(await put(0, [chair, { ...chair, role: 'Treasurer' }]))).toBe(
+      'member.signatory_repeated',
+    );
+    expect(await codeOf(await put(0, [{ ...chair, member_id: MEMBER_IDS.exiting }]))).toBe(
+      'member.signatory_not_eligible',
+    );
+    expect((await put(0, [chair], { mandate_rule: null })).status()).toBe(400);
+    expect((await put(0, [chair, treasurer])).status()).toBe(200);
+    expect(await (await get(`/${id}/signatories`)).json()).toMatchObject({
+      row_version: 1,
+      // The treasurer is still an applicant.
+      counted_signatories: 1,
+      mandate_satisfied: false,
+    });
+
+    const person = await send('PUT', `/${MEMBER_IDS.draft}/signatories`, {
+      row_version: 0,
+      mandate_rule: 'ALL',
+      signatories: [],
+    });
+    expect(await codeOf(person)).toBe('member.signatories_not_allowed');
+  });
+
   test('replaces a draft’s employments, and refuses what the register does', async ({
     request,
   }) => {

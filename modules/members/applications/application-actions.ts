@@ -13,6 +13,7 @@ import {
   getMemberEmployments,
   getMemberIdentifiers,
   getMemberRelatedParties,
+  getMemberSignatories,
 } from '../record/member-record-service';
 import {
   addressesFormSchema,
@@ -32,6 +33,7 @@ import {
   explainWithoutMembership,
   removeEmploymentInput,
   removePartyInput,
+  removeSignatoryInput,
   startInput,
   type Explained,
 } from './draft-input';
@@ -42,6 +44,13 @@ import {
   relatedPartiesFormSchema,
   relatedPartiesWire,
 } from './related-parties-schema';
+
+import {
+  mandateFormSchema,
+  signatoriesWire,
+  signatoryFormSchema,
+  storedSignatoriesWire,
+} from './signatories-schema';
 
 const startedSchema = z.object({ id: uuidSchema });
 
@@ -87,9 +96,9 @@ export async function startApplication(
 async function amend(
   input: { idempotencyKey: string; memberId: string; rowVersion: number },
   body: Record<string, unknown>,
-  section: '' | '/identifiers' | '/related-parties' | '/employments' = '',
+  section: '' | '/identifiers' | '/related-parties' | '/employments' | '/signatories' = '',
   /** The record's tab that shows what was saved; the Overview without one. */
-  tab: '' | '/addresses' | '/related-parties' | '/employment' = '',
+  tab: '' | '/addresses' | '/related-parties' | '/employment' | '/signatories' = '',
 ): Promise<never> {
   await apiPut(
     `/api/v1/members/${input.memberId}${section}`,
@@ -323,6 +332,77 @@ export async function removeEmployment(
   });
   return explain(
     explainDraft(result),
+    'member.stale',
+    'This application changed after you opened this page. Nothing was removed. Close this and reload the page.',
+  );
+}
+
+const SIGNATORIES_EXPLAINED: readonly Explained[] = [
+  [
+    // The platform doesn't say who, and it can be somebody recorded earlier.
+    'member.signatory_not_eligible',
+    'One of the signatories can no longer sign for others, because their record was erased or is not a person’s. Choose somebody else, or remove them first.',
+  ],
+  [
+    'member.signatory_repeated',
+    'Nobody can sign twice.',
+    { memberId: 'This person is already a signatory. Choose somebody else.' },
+  ],
+  ['member.text_blank', 'The role is missing.', { role: 'Enter their role.' }],
+];
+
+/** Everybody who signs for a draft and its rule, with one of them added or changed. */
+export async function saveSignatory(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(
+    draftInput(signatoryFormSchema),
+    formData,
+    async (input) =>
+      await amend(input, signatoriesWire(input.values), '/signatories', '/signatories'),
+  );
+  return explainAll(explainDraft(result), SIGNATORIES_EXPLAINED);
+}
+
+/** The rule alone, with everybody as the page read them. */
+export async function saveMandateRule(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(
+    draftInput(mandateFormSchema),
+    formData,
+    async (input) =>
+      await amend(
+        input,
+        { mandate_rule: input.values.mandateRule, signatories: input.values.others },
+        '/signatories',
+        '/signatories',
+      ),
+  );
+  return explainAll(explainDraft(result), SIGNATORIES_EXPLAINED);
+}
+
+/** Takes one signatory out. Read again, as `removeRelatedParty` does. */
+export async function removeSignatory(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(removeSignatoryInput, formData, async (input) => {
+    const { mandateRule, signatories } = await getMemberSignatories(input.memberId);
+    await apiPut(
+      `/api/v1/members/${input.memberId}/signatories`,
+      {
+        row_version: input.rowVersion,
+        mandate_rule: mandateRule,
+        signatories: storedSignatoriesWire(signatories, input.signatoryId),
+      },
+      input.idempotencyKey,
+    );
+  });
+  return explain(
+    explainAll(explainDraft(result), SIGNATORIES_EXPLAINED),
     'member.stale',
     'This application changed after you opened this page. Nothing was removed. Close this and reload the page.',
   );

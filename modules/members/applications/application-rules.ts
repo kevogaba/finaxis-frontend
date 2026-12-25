@@ -16,6 +16,7 @@ import type {
   MemberRecord,
   RelatedParty,
 } from '../record/member-record-contract';
+import type { MemberSignatories } from '../record/signatories-contract';
 import { registerHref } from '../record/member-record-rules';
 import { REGISTER_STATUSES } from '../register/member-contract';
 import { hasNextOfKin, isIndividual, memberTypeLabel } from '../register/member-rules';
@@ -145,6 +146,7 @@ export interface DraftSection {
     | 'addresses'
     | 'identity'
     | 'employment'
+    | 'signatories'
     | 'next-of-kin'
     | 'nominees'
     | 'beneficiaries';
@@ -166,6 +168,8 @@ export function draftSections(
   identifiers: readonly MemberIdentifier[] | null,
   parties: readonly RelatedParty[] | null,
   employments: readonly Employment[] | null,
+  /** Read only for a member who is not one person. */
+  signatories: MemberSignatories | null = null,
 ): DraftSection[] {
   const added = (is: boolean) => (is ? 'added' : 'not-started');
   const record = `/members/${member.id}`;
@@ -203,6 +207,19 @@ export function draftSections(
     // The first is added from here; the tab then holds them and the way to each.
     href: employments?.length === 0 ? edit('employment/new') : `${record}/employment`,
   };
+  const signing: DraftSection = {
+    id: 'signatories',
+    label: 'Signatories',
+    state:
+      signatories === null
+        ? 'unknown'
+        : signatories.signatories.length === 0
+          ? 'not-started'
+          : signatories.satisfied
+            ? 'added'
+            : 'to-finish',
+    href: signatories?.signatories.length === 0 ? edit('signatories/new') : `${record}/signatories`,
+  };
   return [
     { id: 'name', label: 'Name and membership', state: 'added', href: edit('name') },
     ...(individual ? [personal] : []),
@@ -221,7 +238,7 @@ export function draftSections(
       ...(member.memberType === 'JOINT' ? { optional: true } : {}),
       href: edit('identity'),
     },
-    ...(individual ? [employment] : []),
+    ...(individual ? [employment] : [signing]),
     ...(hasNextOfKin(member.memberType) ? kin : []),
   ];
 }

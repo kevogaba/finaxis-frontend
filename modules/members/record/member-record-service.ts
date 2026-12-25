@@ -2,12 +2,14 @@ import 'server-only';
 import { cache } from 'react';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { toQueryString } from '@/lib/api/query-string';
 import {
   memberEmploymentsSchema,
   memberIdentifiersSchema,
   memberRecordSchema,
   memberRelatedPartiesSchema,
 } from './member-record-contract';
+import { mandatePageSchema, memberSignatoriesSchema } from './signatories-contract';
 
 const path = (memberId: string) => `/api/v1/members/${uuidSchema.parse(memberId)}`;
 
@@ -34,3 +36,20 @@ export const getMemberRelatedParties = cache(async (memberId: string) => {
 export const getMemberEmployments = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/employments`, memberEmploymentsSchema);
 });
+
+/** Who signs for a joint, group or corporate member: at most fifty. Cached for the request, as the
+ * identifiers are. */
+export const getMemberSignatories = cache(async (memberId: string) => {
+  return await apiGet(`${path(memberId)}/signatories`, memberSignatoriesSchema);
+});
+
+/** One page of the members a person signs for, by name. */
+export async function listMandates(
+  memberId: string,
+  { page, size }: { page: number; size: number },
+) {
+  return await apiGet(
+    `${path(memberId)}/mandates${toQueryString({ page, size })}`,
+    mandatePageSchema,
+  );
+}

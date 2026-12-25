@@ -525,3 +525,66 @@ name any `ACTIVE` one. Moving a draft to another branch keeps its employments.
 `member.employments_replace` on the `MEMBER`: saved (`employmentCount`), or `DENIED` to anyone but the author and for a
 payroll number already registered. The change log holds one `MEMBER_EMPLOYMENT` row per column, **all masked**, `ADD` and
 `DELETE` only, under the employment's own id.
+
+## `GET /api/v1/members/{member_id}/signatories`
+
+Who signs for a joint, group or corporate member. Needs `member.view`, **target-aware** on the member's home branch.
+Not paged: at most 50. An `INDIVIDUAL` answers an empty set and a `null` rule, not an error.
+
+| Field                  | Type            | Note                                                             |
+| ---------------------- | --------------- | ---------------------------------------------------------------- |
+| `member_id`            | UUID            |                                                                  |
+| `row_version`          | integer         | The member's, for the `PUT`                                      |
+| `mandate_rule`         | string or null  | `ANY_ONE`, `ANY_TWO`, `ALL`; `null` until set                    |
+| `required_signatories` | integer or null | How many must count; `null` without a rule                       |
+| `counted_signatories`  | integer         | How many count now                                               |
+| `mandate_satisfied`    | boolean         | `counted` reaches `required`; `false` without a rule             |
+| `signatories`          | list            | Ordered by the signatory's member id, **not by name or as sent** |
+
+A signatory: `member_id`, `role`, `status` (a member status), `counts_towards_mandate` (`true` for `ACTIVE` and
+`DORMANT` only), `member_number` (nullable) and `display_name` (nullable). **`display_name` and `member_number` are
+both `null` when the reader may not view the signatory's own home branch**; the id, role and status are still shown.
+
+`required_signatories` is 1 for `ANY_ONE`, 2 for `ANY_TWO` and 1 for `ALL`, and never under 2 for a `JOINT` member.
+
+Refusals: 403 `forbidden`, 404 `resource_not_found`.
+
+## `PUT /api/v1/members/{member_id}/signatories`
+
+Replaces the rule and the whole set. Needs `member.capture`, checked in the selected context and then, with
+`member.view`, at the home branch. The draft's author only, and only while it is a `DRAFT`. Takes an
+`Idempotency-Key`. Answers 200 `{id, status, row_version}`; the member's version moves even when nothing changed.
+
+| Field          | Required | Rule                                                                                    |
+| -------------- | -------- | --------------------------------------------------------------------------------------- |
+| `row_version`  | yes      | The member's, 0 or more                                                                 |
+| `mandate_rule` | yes      | `ANY_ONE`, `ANY_TWO`, `ALL`                                                             |
+| `signatories`  | yes      | 0 to 50 of `member_id` (required) and `role` (required, at most 60 characters, trimmed) |
+
+A signatory is an `INDIVIDUAL` member of the same institution, of **any** status, a draft included. The set may be too
+small for its rule, or empty: that is judged at submission. Someone kept with the same role keeps their row.
+
+| Refusal                              | When, in this order after the draft's own checks                                                            |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| 422 `member.signatories_not_allowed` | The member is an `INDIVIDUAL`                                                                               |
+| 422 `member.text_blank`              | A role of spaces only                                                                                       |
+| 422 `member.signatory_repeated`      | One person twice, even with two roles                                                                       |
+| 422 `member.signatory_not_eligible`  | An unknown id, another institution's, not an individual, or erased. **It does not say which person or why** |
+
+The platform does not check that the caller may view the signatory's branch.
+
+`member.mandate_rule_missing`, `member.signatory_not_active`, `member.signatories_insufficient` and
+`member.entity_identifiers_missing` exist for submission and admission, and **no route answers them yet**.
+
+## `GET /api/v1/members/{member_id}/mandates`
+
+The members this person signs for: the reverse of the above. Needs `member.view`, target-aware. Paged (`page`,
+`size`), by name and then id; no filter or sort.
+
+An item: `member_id`, `member_type`, `status`, `member_number` (nullable), `display_name`, `mandate_rule` (nullable),
+`role`.
+
+Members of branches the reader may not view are neither listed nor counted. Refusals: 400 `invalid_parameter` (a bad
+page, checked first), 403 `forbidden`, 404 `resource_not_found`.
+
+`member.signatories_replace` on the `MEMBER` is the audit row of a save.

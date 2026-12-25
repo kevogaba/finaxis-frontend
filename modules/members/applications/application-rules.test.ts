@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
+import type { MemberSignatories } from '../record/signatories-contract';
 import type {
   Employment,
   MemberIdentifier,
@@ -176,21 +177,51 @@ describe('the sections of a draft', () => {
     ).toBe(true);
   });
 
+  const signing = (people: string[], satisfied = false) =>
+    ({ signatories: people, satisfied }) as unknown as MemberSignatories;
+
+  it('holds a group up until enough of its signatories can sign', () => {
+    const section = (set: MemberSignatories | null) =>
+      draftSections(
+        { ...member(null, 0), memberType: 'GROUP', person: null },
+        [identifier],
+        [],
+        [],
+        set,
+      ).find(({ id }) => id === 'signatories');
+    expect(section(signing([]))).toMatchObject({
+      state: 'not-started',
+      href: '/members/m-1/edit/signatories/new',
+    });
+    expect(section(signing(['a']))).toMatchObject({
+      state: 'to-finish',
+      href: '/members/m-1/signatories',
+    });
+    expect(section(signing(['a', 'b'], true))?.state).toBe('added');
+    expect(section(null)?.state).toBe('unknown');
+  });
+
   it('asks a joint, group or corporate member only for what it can have', () => {
     const of = (memberType: string) =>
-      draftSections({ ...member(null, 0), memberType, person: null }, [], [], []);
+      draftSections({ ...member(null, 0), memberType, person: null }, [], [], [], signing([]));
     expect(of('JOINT').map(({ id }) => id)).toEqual([
       'name',
       'addresses',
       'identity',
+      'signatories',
       'next-of-kin',
       'nominees',
       'beneficiaries',
     ]);
     // Only an email address, so nothing waits for it.
-    expect(nextDraftSection(of('JOINT'))).toBeNull();
+    expect(nextDraftSection(of('JOINT'))?.id).toBe('signatories');
     for (const type of ['GROUP', 'CORPORATE']) {
-      expect(of(type).map(({ id }) => id)).toEqual(['name', 'addresses', 'identity']);
+      expect(of(type).map(({ id }) => id)).toEqual([
+        'name',
+        'addresses',
+        'identity',
+        'signatories',
+      ]);
       expect(nextDraftSection(of(type))?.id).toBe('identity');
     }
   });

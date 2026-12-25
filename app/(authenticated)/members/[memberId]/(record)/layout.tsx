@@ -113,11 +113,14 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           { href: base, label: 'Overview' },
           { href: `${base}/addresses`, label: 'Addresses' },
           { href: `${base}/identity`, label: 'Identity and contacts' },
-          // Only a person has an employer.
-          ...(individual ? [{ href: `${base}/employment`, label: 'Employment' }] : []),
+          // Only a person has an employer, and signs for themselves.
+          individual
+            ? { href: `${base}/employment`, label: 'Employment' }
+            : { href: `${base}/signatories`, label: 'Signatories' },
           ...(showsRelatedParties(kin)
             ? [{ href: `${base}/related-parties`, label: 'Next of kin and nominees' }]
             : []),
+          ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
         ]}
       />
       <TabContent>{children}</TabContent>

@@ -655,8 +655,16 @@ export interface FakeMember {
   /** The current related parties, whole, in the order they were added. */
   relatedParties?: FakeRelatedParty[];
   employments?: FakeEmployment[];
+  /** Who signs for a joint, group or corporate member. */
+  signatories?: FakeSignatory[];
+  mandateRule?: 'ANY_ONE' | 'ANY_TWO' | 'ALL';
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface FakeSignatory {
+  memberId: string;
+  role: string;
 }
 
 /** Dates are the wire's `dd-MM-yyyy`. */

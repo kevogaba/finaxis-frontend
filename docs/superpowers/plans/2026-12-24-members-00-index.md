@@ -26,7 +26,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 9   | [Employers](2026-12-24-members-09-employers.md): register, change, close, reopen, decide                                | now                       |
 | 10  | [A member's employment](2026-12-24-members-10-employment.md)                                                            | now                       |
 | 11  | [Joint, group and corporate members](2026-12-24-members-11-member-kinds.md)                                             | now                       |
-| 12  | Signatories and the signing rule                                                                                        | now                       |
+| 12  | [Signatories and the signing rule](2026-12-24-members-12-signatories.md)                                                | now                       |
 | 13a | Documents of an application                                                                                             | now                       |
 | 13b | Submit an application                                                                                                   | platform issue 543 merges |
 | 14  | Verify identity                                                                                                         | platform issue 543 merges |
