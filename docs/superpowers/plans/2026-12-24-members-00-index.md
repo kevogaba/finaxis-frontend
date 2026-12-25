@@ -32,7 +32,8 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 14  | Verify identity                                                                                                         | platform issue 543 merges |
 | 15  | Return, reject, approve and admit; the remaining Applications tabs                                                      | platform issue 543 merges |
 | 16  | Entrance fee                                                                                                            | platform issue 544 merges |
-| 17  | Consent and data-subject requests                                                                                       | now                       |
+| 17a | [Consent](2026-12-24-members-17a-consent.md)                                                                            | now                       |
+| 17b | Data-subject requests                                                                                                   | now                       |
 | 18  | Changes to an admitted member, with a second person                                                                     | platform issue 545 merges |
 | 19  | KYC reviews and standing                                                                                                | platform issue 546 merges |
 | 20  | Dormancy, suspension and exit                                                                                           | platform issue 547 merges |

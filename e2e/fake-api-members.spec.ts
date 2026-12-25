@@ -752,6 +752,39 @@ test.describe('fake API members (platform #532, V76)', () => {
     });
   });
 
+  test('keeps every consent, and the newest of each purpose and channel', async ({ request }) => {
+    const { get, send } = await reader(request, 'members');
+    const own = `/${MEMBER_IDS.recorded}/consents`;
+    const no = {
+      purpose: 'MARKETING',
+      granted: false,
+      method: 'IN_PERSON',
+      wording_version: '2026-01',
+    };
+    expect(await codeOf(await send('POST', own, { ...no, purpose: 'PROFILING' }))).toBe(
+      'validation_failed',
+    );
+    expect(
+      await codeOf(await send('POST', own, { ...no, purpose: 'PROCESSING', channel: 'SMS' })),
+    ).toBe('member.consent_channel_not_allowed');
+    expect(await codeOf(await send('POST', own, { ...no, wording_version: 'form 3' }))).toBe(
+      'member.consent_wording_invalid',
+    );
+    expect((await send('POST', own, no)).status()).toBe(201);
+    // The older yes to one channel stays current beside it: the reader has to resolve the two.
+    expect(await (await get(`${own}?size=1`)).json()).toMatchObject({
+      current: [
+        { purpose: 'PROCESSING', granted: true },
+        { purpose: 'MARKETING', channel: 'SMS', granted: true },
+        { purpose: 'MARKETING', channel: null, granted: false },
+      ],
+      history: { items: [{ granted: false }], page: { total_items: 3 } },
+    });
+
+    const scoped = await reader(request, 'members-branch-scoped');
+    expect((await scoped.send('POST', own, no)).status()).toBe(403);
+  });
+
   test('answers who signs for a member, without the name of one the reader can’t view', async ({
     request,
   }) => {

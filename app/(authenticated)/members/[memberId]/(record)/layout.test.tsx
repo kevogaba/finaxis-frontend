@@ -108,6 +108,7 @@ describe('MemberRecordLayout', () => {
       'Employment',
       'Next of kin and nominees',
       'Documents',
+      'Consent',
       'Signs for',
     ]);
     expect(screen.getByText('Open tab')).toBeInTheDocument();
