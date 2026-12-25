@@ -67,6 +67,29 @@ test.describe('joint, group and corporate members', () => {
     await expect(heading(page, 'Umoja Women')).toBeVisible();
   });
 
+  test('a group records the permission it needs to join', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, LIST, { heading: 'Applications' });
+    await start(page, /Group/, 'Umoja Group');
+    await main(page).getByRole('link', { name: 'Add documents' }).click();
+    await expect(heading(page, 'Add document')).toBeVisible();
+    await selectMuiOption(page, 'Document', /Permission to join/);
+    await expect(mainText(page, /What allows this group or company to join/)).toBeVisible();
+    await expect(main(page).getByLabel(/Valid until/)).toHaveCount(0);
+    await main(page)
+      .getByLabel(/^File/)
+      .setInputFiles({
+        name: 'resolution.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.7 resolution'),
+      });
+    await main(page).getByRole('button', { name: 'Add document' }).click();
+    await expect(page.getByRole('tab', { name: 'Documents', selected: true })).toBeVisible();
+    await expect(
+      main(page).getByRole('table', { name: 'Documents' }).getByRole('row'),
+    ).toContainText(['', 'Permission to join']);
+  });
+
   test('a joint account can hold an email address only, and nothing waits for it', async ({
     context,
     page,

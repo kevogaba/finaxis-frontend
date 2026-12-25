@@ -788,13 +788,14 @@ The current documents, by type and then age. Needs `member.view`, target-aware. 
 
 There is no file name, content type, size or uploader. Refusals: 403 `forbidden`, 404 `resource_not_found`.
 
-| `document_type`                                                      | Current at once                      | Opened with                              |
-| -------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
-| `PHOTO`, `SIGNATURE`                                                 | 1; a new one destroys the one before | `member.view`                            |
-| `ID_SCAN`, `PROOF_OF_PAYMENT`, `REGISTRATION_CERTIFICATE`, `MANDATE` | 5 of each                            | `member.view` and `member_document.view` |
-| `DEATH_RECORD`, `SIGNED_FORM`                                        | Refused at upload for now            |                                          |
+| `document_type`                                                                              | Current at once                      | Opened with                              |
+| -------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------- |
+| `PHOTO`, `SIGNATURE`                                                                         | 1; a new one destroys the one before | `member.view`                            |
+| `ID_SCAN`, `PROOF_OF_PAYMENT`, `REGISTRATION_CERTIFICATE`, `MANDATE`, `ADMISSION_PERMISSION` | 5 of each                            | `member.view` and `member_document.view` |
+| `DEATH_RECORD`, `SIGNED_FORM`                                                                | Refused at upload for now            |                                          |
 
-No type is limited to a kind of member.
+No type is limited to a kind of member. `ADMISSION_PERMISSION` is the permission that lets a group or company
+join: the regulatory pack says whether submission asks for it, so the form offers it only to those two.
 
 ## `POST /api/v1/members/{member_id}/documents/{document_type}`
 

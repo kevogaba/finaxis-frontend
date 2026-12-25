@@ -73,6 +73,9 @@ describe('needsText', () => {
     expect(needsText([requirement('something_new', 'DOCUMENTS', 'NEW_FORM')])).toBe(
       'Something here is still needed.',
     );
+    expect(needsText([requirement('document_required', 'DOCUMENTS', 'ADMISSION_PERMISSION')])).toBe(
+      'Needs the permission to join.',
+    );
     expect(needsText([requirement('document_required', 'DOCUMENTS', 'NEW_FORM')])).toBe(
       'Needs new form.',
     );

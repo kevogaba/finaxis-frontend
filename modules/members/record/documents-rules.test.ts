@@ -12,7 +12,7 @@ const values = (memberType: string, stored: { type: string }[] = []) =>
   documentTypeOptions(memberType, stored).map(({ value }) => value);
 
 describe('the documents of a member', () => {
-  it('offers a registration certificate only to a group or a company', () => {
+  it('offers a registration certificate and a permission to join only to a group or a company', () => {
     expect(values('INDIVIDUAL')).toEqual([
       'PHOTO',
       'SIGNATURE',
@@ -20,8 +20,11 @@ describe('the documents of a member', () => {
       'PROOF_OF_PAYMENT',
       'MANDATE',
     ]);
-    expect(values('JOINT')).not.toContain('REGISTRATION_CERTIFICATE');
-    expect(values('CORPORATE')).toContain('REGISTRATION_CERTIFICATE');
+    for (const type of ['REGISTRATION_CERTIFICATE', 'ADMISSION_PERMISSION']) {
+      expect(values('JOINT')).not.toContain(type);
+      expect(values('GROUP')).toContain(type);
+      expect(values('CORPORATE')).toContain(type);
+    }
   });
 
   it('leaves out a type there are five of, but never one that replaces', () => {
@@ -32,6 +35,7 @@ describe('the documents of a member', () => {
   });
 
   it('names a type it doesn’t know, and tells two of one type apart', () => {
+    expect(documentLabel('ADMISSION_PERMISSION')).toBe('Permission to join');
     expect(documentLabel('SIGNED_FORM')).toBe('Signed form');
     const scan = of('ID_SCAN');
     expect(documentName(scan, [scan], '1 Sep')).toBe('Identity document');
