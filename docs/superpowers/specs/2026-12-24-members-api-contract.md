@@ -238,6 +238,18 @@ identifier type (`NATIONAL_ID|PASSPORT` for either), never a value. Warnings are
 every individual's, group's and company's readiness holds the last one and `submit` answers 409 with it. An identity number another member
 holds is found by `submit` alone. Refusals: 409 `member.not_draft`, 409 `member.erased`.
 
+## Acts on an application, and its history
+
+`POST /api/v1/members/{id}/withdraw` with `{row_version, reason}` (a reason of 1 to 500 characters; the screen asks for 3) and an
+`Idempotency-Key` gives up a `DRAFT` or an `APPROVED` application, and answers `{id, status, row_version}`. Its author needs
+`member.capture` at the member's branch, and anybody else, or an author without it, `member.approve`. The identity numbers are free again and
+its employments and signatories end. Refusals: 409 `member.not_withdrawable`, `member.stale` and `member.erased`; 422
+`member.reason_required`.
+
+`GET /api/v1/members/{id}/transitions` (`member.view`, target-aware, `page` and `size`) is what happened to the member, the newest first:
+`id`, `transition`, `from_status`, `to_status`, `occurred_at`, `actor_id` and `reason`. Only a return, a rejection and a withdrawal carry a
+reason, and none does once the member is erased. An actor is an id alone (MG-22).
+
 ## The entry a refusal names
 
 A save that replaces a set (`identifiers`, `related_parties`, `employments`, `signatories`) names the one entry it refuses in

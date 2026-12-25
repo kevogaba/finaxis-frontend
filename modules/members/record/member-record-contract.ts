@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { businessDateSchema, instantSchema, uuidSchema } from '@/lib/api/wire';
+import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
 import { memberSummarySchema } from '../register/member-contract';
 
 /**
@@ -65,6 +65,8 @@ const detailsSchema = z
     updated_at: instantSchema,
     /** Who started the application, and alone may change it. */
     created_by: uuidSchema.nullable(),
+    /** Why the application was last sent back, rejected or withdrawn; `null` once that is over. */
+    status_reason: z.string().nullable(),
     /** The business date of admission; `null` before it. */
     admitted_on: businessDateSchema.nullable(),
   })
@@ -75,6 +77,7 @@ const detailsSchema = z
     createdAt: details.created_at,
     updatedAt: details.updated_at,
     createdBy: details.created_by,
+    statusReason: details.status_reason,
     admittedOn: details.admitted_on,
   }));
 
@@ -203,3 +206,29 @@ export const memberEmploymentsSchema = z
     masked: set.masked,
     employments: set.employments,
   }));
+
+const transitionSchema = z
+  .object({
+    id: uuidSchema,
+    transition: z.string(),
+    from_status: z.string(),
+    to_status: z.string(),
+    occurred_at: instantSchema,
+    /** `null` for a job's act. */
+    actor_id: uuidSchema.nullable(),
+    /** Of a return, a rejection or a withdrawal, until the member's details are erased. */
+    reason: z.string().nullable(),
+  })
+  .transform((entry) => ({
+    id: entry.id,
+    transition: entry.transition,
+    fromStatus: entry.from_status,
+    toStatus: entry.to_status,
+    occurredAt: entry.occurred_at,
+    actorId: entry.actor_id,
+    reason: entry.reason,
+  }));
+
+export type MemberTransition = z.output<typeof transitionSchema>;
+
+export const memberTransitionsSchema = pageSchema(transitionSchema);

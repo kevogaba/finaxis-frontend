@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import type { PermissionHolder } from '@/auth/permissions';
+import { applicationActs, reasonLabel, transitionLabel } from './acts';
+
+const ME = '0a000000-0000-4000-8000-000000000001';
+const OTHER = '0a000000-0000-4000-8000-000000000002';
+const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
+const WESTLANDS = '08000000-0000-4000-8000-000000000002';
+
+const holding = (...codes: string[]): PermissionHolder => ({
+  permissions: codes,
+  tenantPermissions: codes,
+});
+const at = (branchId: string, selected: boolean, ...codes: string[]): PermissionHolder => ({
+  permissions: selected ? codes : [],
+  tenantPermissions: [],
+  branchPermissions: Object.fromEntries(codes.map((code) => [code, [branchId]])),
+});
+const member = {
+  status: 'DRAFT',
+  homeBranchId: HEAD_OFFICE,
+  displayName: 'Amina Sample',
+  createdBy: ME,
+};
+const CAPTURE = ['member.view', 'member.capture'];
+const APPROVE = ['member.view', 'member.approve'];
+
+describe('withdrawing an application', () => {
+  const withdraws = (over: Partial<typeof member>, holder: PermissionHolder) =>
+    applicationActs({ ...member, ...over }, ME, holder).includes('withdraw');
+
+  it('is open to its author, and to an approver for somebody else’s', () => {
+    expect(withdraws({}, holding(...CAPTURE))).toBe(true);
+    expect(withdraws({ status: 'APPROVED' }, holding(...CAPTURE))).toBe(true);
+    expect(withdraws({ createdBy: OTHER }, holding(...CAPTURE))).toBe(false);
+    expect(withdraws({ createdBy: OTHER }, holding(...APPROVE))).toBe(true);
+    // An author who no longer captures still approves.
+    expect(withdraws({}, holding(...APPROVE))).toBe(true);
+    expect(withdraws({}, holding('member.view'))).toBe(false);
+  });
+
+  it('is for a draft or an approved application, with its details still there', () => {
+    for (const status of ['SUBMITTED', 'UNDER_REVIEW', 'ACTIVE', 'REJECTED', 'WITHDRAWN']) {
+      expect(withdraws({ status }, holding(...CAPTURE))).toBe(false);
+    }
+    expect(withdraws({ displayName: '[erased]' }, holding(...CAPTURE))).toBe(false);
+  });
+
+  it('needs the code at the application’s branch, and in the session', () => {
+    expect(withdraws({}, at(HEAD_OFFICE, true, ...CAPTURE))).toBe(true);
+    expect(withdraws({}, at(HEAD_OFFICE, false, ...CAPTURE))).toBe(false);
+    expect(withdraws({}, at(WESTLANDS, true, ...CAPTURE))).toBe(false);
+  });
+
+  it('opens with either code in the session, and the right one at the application’s branch', () => {
+    // Captures at Head Office, approves at Westlands, and has Westlands selected.
+    const split: PermissionHolder = {
+      permissions: APPROVE,
+      tenantPermissions: [],
+      branchPermissions: {
+        'member.view': [HEAD_OFFICE, WESTLANDS],
+        'member.capture': [HEAD_OFFICE],
+        'member.approve': [WESTLANDS],
+      },
+    };
+    expect(withdraws({}, split)).toBe(true);
+    expect(withdraws({ createdBy: OTHER }, split)).toBe(false);
+    expect(withdraws({ createdBy: OTHER, homeBranchId: WESTLANDS }, split)).toBe(true);
+  });
+});
+
+describe('transitionLabel', () => {
+  it('says what happened in plain words', () => {
+    expect(transitionLabel('SUBMIT')).toBe('Submitted for checking');
+    expect(transitionLabel('RETURN_UNVERIFIED')).toBe('Sent back to be corrected');
+    expect(transitionLabel('WITHDRAW_APPROVED')).toBe('Withdrawn');
+    expect(transitionLabel('REQUEST_EXIT_DORMANT')).toBe('Asked to leave');
+    expect(transitionLabel('SOMETHING_NEW')).toBe('Something new');
+  });
+});
+
+describe('reasonLabel', () => {
+  it('says what the reason is for', () => {
+    expect(reasonLabel('DRAFT')).toBe('Sent back because');
+    expect(reasonLabel('REJECTED')).toBe('Rejected because');
+    expect(reasonLabel('WITHDRAWN')).toBe('Withdrawn because');
+    expect(reasonLabel('SUSPENDED')).toBe('Reason');
+  });
+});

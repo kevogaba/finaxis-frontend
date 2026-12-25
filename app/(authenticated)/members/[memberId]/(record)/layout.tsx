@@ -6,7 +6,6 @@ import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
-import { HeaderActions } from '@/components/data-display/header-actions';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -14,6 +13,8 @@ import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import { applicationActs } from '@/modules/members/applications/acts';
+import { MemberActionsBar } from '@/modules/members/applications/components/member-actions-bar';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import {
   DRAFT_NOTE,
@@ -71,6 +72,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const block = editBlockFor(record, profile);
   const next =
     block === null ? nextDraftSection((await readDraftProgress(record, profile)).sections) : null;
+  const acts = applicationActs(record, profile?.user_id, permissionHolder(profile));
   const base = `/members/${memberId}`;
   const records = recordsDataRequests(permissionHolder(profile)) && !isErased(record);
   const individual = isIndividual(record.memberType);
@@ -93,24 +95,22 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           .join(' · ')}
         status={<StatusChip value={record.status} />}
         actions={
-          (next !== null || records) && (
-            <HeaderActions
-              subject={record.displayName}
-              primary={
+          (next !== null || acts.length > 0 || records) && (
+            <MemberActionsBar
+              member={{
+                id: memberId,
+                rowVersion: record.rowVersion,
+                displayName: record.displayName,
+              }}
+              acts={acts}
+              next={
                 next?.href
                   ? { id: next.id, label: sectionAction(next).full, href: next.href }
-                  : null
+                  : undefined
               }
-              more={
-                records
-                  ? [
-                      {
-                        id: 'data-request',
-                        label: 'Record a data request',
-                        href: `${base}/data-requests/new`,
-                      },
-                    ]
-                  : []
+              dataRequestHref={records ? `${base}/data-requests/new` : undefined}
+              contextOrganisationId={
+                selected.kind === 'resolved' ? selected.context.organization.id : undefined
               }
             />
           )
@@ -133,6 +133,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           { href: `${base}/documents`, label: 'Documents' },
           { href: `${base}/consents`, label: 'Consent' },
           ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
+          { href: `${base}/history`, label: 'History' },
         ]}
       />
       <TabContent>{children}</TabContent>
