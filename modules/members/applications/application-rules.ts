@@ -108,6 +108,8 @@ export type DraftEditBlock =
 /** What the platform leaves of a name it erased (`DataProtection.ERASED_TEXT`). The record has no
  * flag of its own (MG-13), and an erased draft stays a draft. */
 const ERASED_NAME = '[erased]';
+export const isErased = ({ displayName }: Pick<MemberRecord, 'displayName'>) =>
+  displayName === ERASED_NAME;
 
 /**
  * Why this person can't change the application, or `null` when they can. The platform names no
@@ -120,7 +122,7 @@ export function draftEditBlock(
   holder: PermissionHolder,
 ): DraftEditBlock | null {
   if (member.status !== 'DRAFT') return 'not-draft';
-  if (member.displayName === ERASED_NAME) return 'erased';
+  if (isErased(member)) return 'erased';
   if (!canAllAtBranch(holder, withViews([MEMBER_CAPTURE]), member.homeBranchId)) return 'no-access';
   if (identifiers === null) return 'unknown';
   if (identifiers.masked) return 'not-author';

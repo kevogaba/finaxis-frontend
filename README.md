@@ -203,9 +203,9 @@ app/
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
 │   │                            # addresses/, identity/, related-parties/, employment/,
-│   │                            # signatories/, signs-for/, documents/), its applications/ (the drafts, and
+│   │                            # signatories/, signs-for/, documents/, consents/), its applications/ (the drafts, and
 │   │                            # new/) and a draft's sections, one form page each
-│   │                            # ([memberId]/edit/). layout.tsx redirects a platform context and
+│   │                            # ([memberId]/edit/), consents/new/. layout.tsx redirects a platform context and
 │   │                            # shows a forbidden state without member.view
 │   ├── accounting/            # Accounting workspace (tenant contexts): overview, the chart of
 │   │                            # accounts (accounts/: cursor-paginated list, record, create, edit)
@@ -322,7 +322,8 @@ modules/
 │                                # table), find/ (the search's criterion, read-only Server Action
 │                                # and form), record/ (contract, rules, service and the record's
 │                                # tables) and applications/ (who may change a draft, the forms'
-│                                # schemas and Server Actions, and their shared parts); wire
+│                                # schemas and Server Actions, and their shared parts), consent/
+│                                # (what a member agrees to); wire
 │                                # contract in
 │                                # docs/superpowers/specs/2026-12-24-members-api-contract.md
 ├── accounting/                # Accounting module: access check, capabilities summary,

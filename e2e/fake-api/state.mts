@@ -659,8 +659,21 @@ export interface FakeMember {
   signatories?: FakeSignatory[];
   mandateRule?: 'ANY_ONE' | 'ANY_TWO' | 'ALL';
   documents?: FakeMemberDocument[];
+  /** In the order they were recorded. */
+  consents?: FakeConsent[];
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface FakeConsent {
+  id: string;
+  purpose: 'PROCESSING' | 'MARKETING' | 'CREDIT_BUREAU';
+  channel: 'SMS' | 'EMAIL' | null;
+  granted: boolean;
+  method: 'SIGNED_FORM' | 'IN_PERSON' | 'SMS';
+  wordingVersion: string;
+  recordedAt: string;
+  recordedBy: string;
 }
 
 export interface FakeMemberDocument {

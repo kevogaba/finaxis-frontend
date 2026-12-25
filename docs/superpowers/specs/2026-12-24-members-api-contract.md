@@ -684,3 +684,46 @@ Headers: `Content-Type` (the stored type), `Cache-Control: no-store`, `X-Content
 A write's `Idempotency-Key` is optional and a UUID; for an upload the same bytes, type and query are the same request.
 The audit rows are `member.document_upload`, `member.document_update`, `member.document_remove` and, for every opening of
 anything but a photo or a signature, `member.document_view`.
+
+## `GET /api/v1/members/{member_id}/consents`
+
+Needs `member.view`, target-aware. `member_id`, `current` and `history`.
+
+- `current`: the newest entry for each purpose **and channel**, by purpose and then channel, all channels (`null`)
+  last. Marketing may therefore have three rows. Entries with `granted: false` are included.
+- `history`: a standard page (`items`, `page`) of every entry, newest first, under `page` and `size`.
+
+An entry: `id`, `purpose`, `channel` (nullable), `granted`, `method`, `wording_version`, `recorded_at` (ISO-8601) and
+`recorded_by` (a UUID, no name).
+
+**`current` does not resolve overlaps.** A marketing entry with no channel covers every channel, and the newest of it
+and the channel's own entry decides. No entry at all means no consent.
+
+Refusals: 403 `forbidden`, 404 `resource_not_found`, 400 `invalid_parameter` (a bad page, checked after the member).
+
+## `POST /api/v1/members/{member_id}/consents`
+
+Appends an entry; nothing is edited or removed. Needs `member_consent.record`, checked in the selected context and
+then, with `member.view`, at the home branch. Anyone who holds it, for a member of any status. Takes an
+`Idempotency-Key`, and no `row_version`. Answers 201 `{id}`.
+
+| Field             | Required | Rule                                                                           |
+| ----------------- | -------- | ------------------------------------------------------------------------------ |
+| `purpose`         | yes      | `PROCESSING`, `MARKETING`, `CREDIT_BUREAU`                                     |
+| `channel`         | no       | `SMS`, `EMAIL`; `MARKETING` only. Left out, it covers every channel            |
+| `granted`         | yes      | `false` is a refusal or a withdrawal                                           |
+| `method`          | yes      | `SIGNED_FORM`, `IN_PERSON`, `SMS`                                              |
+| `wording_version` | yes      | 1 to 40 of letters, digits, `.`, `_` and `-`; free text, there is no catalogue |
+
+**A withdrawal of a consent in force also opens a data-subject request** of kind `CONSENT_WITHDRAWAL`, which the
+answer does not mention. A refusal of what was never granted opens none. The same entry sent again with a new key is a
+second entry.
+
+| Refusal                                   | When                                          |
+| ----------------------------------------- | --------------------------------------------- |
+| 403 `forbidden`, 404 `resource_not_found` | As on the other member writes                 |
+| 409 `member.erased`                       | The member's data was erased                  |
+| 422 `member.consent_channel_not_allowed`  | A channel on a purpose other than `MARKETING` |
+| 422 `member.consent_wording_invalid`      | Another character in `wording_version`        |
+
+`member.consent_record` on the `MEMBER` is the audit row of an entry; the change log holds none.

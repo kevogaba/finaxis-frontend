@@ -9,6 +9,9 @@ export const MEMBER_CAPTURE = 'member.capture';
 /** Opening a member's documents, other than a photo and a signature. */
 export const MEMBER_DOCUMENT_VIEW = 'member_document.view';
 
+/** Recording what a member agrees to or refuses. */
+export const CONSENT_RECORD = 'member_consent.record';
+
 /** The read of the employers list and its records. An employer has no branch. */
 export const EMPLOYER_VIEW = 'employer.view';
 

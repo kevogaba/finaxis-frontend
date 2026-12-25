@@ -18,6 +18,7 @@ import type {
   FakeEmployment,
   FakeMember,
   FakeMemberAddress,
+  FakeConsent,
   FakeMemberDocument,
   FakeMemberIdentifier,
   FakeMemberPerson,
@@ -1330,6 +1331,102 @@ function documentContent(context: RouteContext): void {
   context.res.end(Buffer.from(document.content, 'base64'));
 }
 
+const wireConsent = (entry: FakeConsent) => ({
+  id: entry.id,
+  purpose: entry.purpose,
+  channel: entry.channel,
+  granted: entry.granted,
+  method: entry.method,
+  wording_version: entry.wordingVersion,
+  recorded_at: entry.recordedAt,
+  recorded_by: entry.recordedBy,
+});
+
+/** `MemberConsentQueryService`: the newest per purpose and channel, and every entry, newest first. */
+function consents(context: RouteContext): void {
+  const { member } = visibleMember(context);
+  const newestFirst = [...(member.consents ?? [])].reverse();
+  const purposes = ['PROCESSING', 'MARKETING', 'CREDIT_BUREAU'];
+  const current = newestFirst
+    .filter(
+      (entry, index) =>
+        newestFirst.findIndex(
+          (other) => other.purpose === entry.purpose && other.channel === entry.channel,
+        ) === index,
+    )
+    .sort(
+      (a, b) =>
+        purposes.indexOf(a.purpose) - purposes.indexOf(b.purpose) ||
+        Number(a.channel === null) - Number(b.channel === null) ||
+        (a.channel ?? '').localeCompare(b.channel ?? ''),
+    );
+  const page = pageOf(newestFirst, context.query);
+  sendJson(context.res, 200, {
+    member_id: member.id,
+    current: current.map(wireConsent),
+    history: { ...page, items: page.items.map(wireConsent) },
+  });
+}
+
+const CONSENT_RECORD = 'member_consent.record';
+
+/** `POST /members/{id}/consents`: adds an entry, for a member of any status. */
+async function recordConsent(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CONSENT_RECORD]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['purpose', 'channel', 'granted', 'method', 'wording_version']);
+  const pick = <T extends string>(value: unknown, known: readonly T[]) =>
+    known.find((each) => each === value);
+  const purpose = pick(body.purpose, ['PROCESSING', 'MARKETING', 'CREDIT_BUREAU'] as const);
+  const method = pick(body.method, ['SIGNED_FORM', 'IN_PERSON', 'SMS'] as const);
+  const channel = pick(body.channel, ['SMS', 'EMAIL'] as const) ?? null;
+  const { granted } = body;
+  const wordingVersion = required(body.wording_version, 40);
+  if (!purpose || !method || typeof granted !== 'boolean') throw invalidBody();
+  if (body.channel !== undefined && body.channel !== null && channel === null) throw invalidBody();
+  requireTenantContext(access);
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      const visibility = mutationVisibility(access, CONSENT_RECORD);
+      const member = (context.state.members ?? []).find(
+        (candidate) =>
+          candidate.id === context.params.member_id &&
+          candidate.organisationId === access.organisation.id &&
+          canSee(visibility, candidate.homeBranchId),
+      );
+      if (!member) {
+        throw visibility === 'all'
+          ? problem(404, 'resource_not_found', 'The requested resource was not found.')
+          : problem(403, 'forbidden', 'You are not permitted to perform this action.');
+      }
+      if (channel !== null && purpose !== 'MARKETING') {
+        throw problem(422, 'member.consent_channel_not_allowed', 'Not accepted.');
+      }
+      if (!/^[A-Za-z0-9._-]+$/.test(wordingVersion)) {
+        throw problem(422, 'member.consent_wording_invalid', 'Not accepted.');
+      }
+      const entry: FakeConsent = {
+        id: randomUUID(),
+        purpose,
+        channel,
+        granted,
+        method,
+        wordingVersion,
+        recordedAt: new Date().toISOString(),
+        recordedBy: access.membership.userId,
+      };
+      member.consents = [...(member.consents ?? []), entry];
+      recordMemberEvent(context, access, member, 'member.consent_record');
+      return { id: entry.id };
+    },
+    201,
+  );
+}
+
 export const memberRoutes: Route[] = [
   route('POST', PATH, capture),
   route('GET', PATH, list),
@@ -1345,6 +1442,8 @@ export const memberRoutes: Route[] = [
   route('GET', `${PATH}/:member_id/signatories`, signatories),
   route('PUT', `${PATH}/:member_id/signatories`, replaceSignatories),
   route('GET', `${PATH}/:member_id/mandates`, mandates),
+  route('GET', `${PATH}/:member_id/consents`, consents),
+  route('POST', `${PATH}/:member_id/consents`, recordConsent),
   route('GET', `${PATH}/:member_id/documents`, documents),
   route('POST', `${PATH}/:member_id/documents/:document_type`, uploadDocument),
   route('PATCH', `${PATH}/:member_id/documents/:document_id`, updateDocument),

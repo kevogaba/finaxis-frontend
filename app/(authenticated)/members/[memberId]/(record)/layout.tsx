@@ -121,6 +121,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
             ? [{ href: `${base}/related-parties`, label: 'Next of kin and nominees' }]
             : []),
           { href: `${base}/documents`, label: 'Documents' },
+          { href: `${base}/consents`, label: 'Consent' },
           ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
         ]}
       />

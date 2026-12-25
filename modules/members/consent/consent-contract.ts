@@ -1,0 +1,32 @@
+import { z } from 'zod';
+import { pageSchema, uuidSchema } from '@/lib/api/wire';
+
+/** What a member agreed to or refused (platform #780). Entries are added and never changed. */
+const consentSchema = z
+  .object({
+    id: uuidSchema,
+    purpose: z.string(),
+    channel: z.string().nullable(),
+    granted: z.boolean(),
+    method: z.string(),
+    wording_version: z.string(),
+    recorded_at: z.string(),
+  })
+  .transform((entry) => ({
+    id: entry.id,
+    purpose: entry.purpose,
+    /** `null` covers every channel. */
+    channel: entry.channel,
+    granted: entry.granted,
+    method: entry.method,
+    wording: entry.wording_version,
+    recordedAt: entry.recorded_at,
+  }));
+
+export type Consent = z.output<typeof consentSchema>;
+
+export const memberConsentsSchema = z.object({
+  /** The newest entry per purpose and channel: it doesn't say which of two decides (MG-16). */
+  current: z.array(consentSchema),
+  history: pageSchema(consentSchema),
+});

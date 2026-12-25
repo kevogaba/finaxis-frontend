@@ -914,6 +914,28 @@ const ONE_PIXEL_PNG =
 /** Everything the record shows, for an invented person. */
 const RECORDED_DETAILS: Partial<FakeMember> = {
   preferredLanguage: 'sw',
+  consents: [
+    {
+      id: '1e700000-0000-4000-8000-000000000001',
+      purpose: 'PROCESSING',
+      channel: null,
+      granted: true,
+      method: 'SIGNED_FORM',
+      wordingVersion: '2026-01',
+      recordedAt: '2026-01-12T08:46:00Z',
+      recordedBy: IDS.jane,
+    },
+    {
+      id: '1e700000-0000-4000-8000-000000000002',
+      purpose: 'MARKETING',
+      channel: 'SMS',
+      granted: true,
+      method: 'SIGNED_FORM',
+      wordingVersion: '2026-01',
+      recordedAt: '2026-01-12T08:47:00Z',
+      recordedBy: IDS.jane,
+    },
+  ],
   documents: [
     {
       id: '1e600000-0000-4000-8000-000000000001',
@@ -1246,6 +1268,7 @@ function membersBranchScopedScenario(...codes: string[]): RunState {
     'member.capture',
     'member.approve',
     'member_document.view',
+    'member_consent.record',
     ...codes,
   );
   return {
