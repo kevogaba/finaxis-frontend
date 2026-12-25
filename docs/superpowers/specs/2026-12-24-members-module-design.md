@@ -84,23 +84,20 @@ branches for a tenant-wide holder, the granted branches otherwise. If none can b
 holder with neither `branch.view` nor a branch of their own), the page says that `branch.view` is needed
 and shows no form.
 
-Preferred language offers what the institution's pack supports, for a reader who holds
-`regulatory_policy.view`; for anyone else it offers English and Swahili, and starts empty, which the
-platform stores as English. A language the pack does not support is refused on save, at that field.
+Member type and preferred language offer what `GET /members/capture-options` answers, for every reader who can start an application.
+Without by-laws in force only an individual can apply, and the page says so.
 
 **The record.** `RecordHero` and tabs: Overview, Addresses, Identity, Next of kin and nominees, then Employment,
 Signatories (not for an individual), Documents and Activity as their reads arrive. A tab appears only
 when its read exists. A draft's Overview starts with the section list ("What is needed"), and its
 author's main button goes to the first unfinished section.
 
-- Until MG-1 lands the page knows only the platform's fixed rules (an individual needs a next of kin;
-  nominee shares come to exactly 100.00%). Sections then read "Added" or "Not started",
-  nominees may read "To finish", and there is no "x of y complete".
-- _Builder's rule for "Added" (my call):_ Personal details once a date of birth is recorded; Addresses,
-  Identity, Employment, Next of kin and Beneficiaries once they hold one entry; Nominees once their
-  shares come to 100.00%. The main button goes to the first of Personal, Identity and Next of kin that is
-  not "Added", then to nominees left "To finish". Addresses and Employment never hold it up, since we do
-  not know that they are needed. After that there is no main button until Submit exists (chunk 13).
+- `GET /members/{id}/readiness` says what the application still lacks, by the checks submission makes (MG-1, closed). Each requirement is
+  shown on the section where it is put right, in words ("Needs a gender and an occupation."), and the main button goes to the first of them.
+  A section nothing is asked of is optional while it is empty. Consent is a section too.
+- `blocked_by` names a rule the platform couldn't read, such as a regulatory pack without the KYC keys. The list then says that more may be
+  needed and why. An empty list with a blocked source never reads as complete.
+- A reader who can't capture at the member's branch sees what is recorded, without what is missing.
 - Only the draft's author may edit. Until MG-2 lands, that is `masked === false` on `GET
 /members/{id}/identifiers`, which is true for exactly the author of a draft, with `member.capture` at
   the home branch. Edit actions are left out for everyone else.

@@ -31,7 +31,7 @@ const RETENTION = 'member_exited_retention_years';
 /** A wire date and an ISO one are each other's mirror. */
 const wireOfIso = isoOfWire;
 
-const isErased = (member: FakeMember) => member.displayName === ERASED;
+export const isErased = (member: FakeMember) => member.displayName === ERASED;
 
 function requireAct(context: RouteContext, code: string): AccessContext {
   const access = requireContext(context);

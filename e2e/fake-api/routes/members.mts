@@ -411,7 +411,14 @@ function employments(context: RouteContext): void {
   });
 }
 
-const countsForMandate = (member: FakeMember | undefined) =>
+/** `MandateRule.requiredSignatories`: a joint member never needs fewer than two. */
+export function requiredSignatories({ memberType, mandateRule }: FakeMember): number | undefined {
+  if (memberType === 'INDIVIDUAL' || mandateRule === undefined) return undefined;
+  const minimum = mandateRule === 'ANY_TWO' ? 2 : 1;
+  return memberType === 'JOINT' ? Math.max(minimum, 2) : minimum;
+}
+
+export const countsForMandate = (member: FakeMember | undefined) =>
   member?.status === 'ACTIVE' || member?.status === 'DORMANT';
 
 /** `MemberSignatoryQueryService`: by the signatory's id; no name or number of a branch the reader
@@ -420,9 +427,7 @@ function signatories(context: RouteContext): void {
   const { access, member } = visibleMember(context);
   const visibility = requireView(access);
   const rule = member.memberType === 'INDIVIDUAL' ? undefined : member.mandateRule;
-  // `MandateRule.requiredSignatories`: a joint member never needs fewer than two.
-  const minimum = rule === 'ANY_TWO' ? 2 : 1;
-  const needed = rule && (member.memberType === 'JOINT' ? Math.max(minimum, 2) : minimum);
+  const needed = requiredSignatories(member);
   const listed = [...(member.signatories ?? [])]
     .sort((a, b) => a.memberId.localeCompare(b.memberId))
     .map(({ memberId, role }) => {
@@ -476,7 +481,7 @@ function mandates(context: RouteContext): void {
   });
 }
 
-const CAPTURE = 'member.capture';
+export const CAPTURE = 'member.capture';
 const PERSON_KEYS = [
   'first_name',
   'middle_name',
@@ -656,6 +661,16 @@ export function recordMemberEvent(
   });
 }
 
+/** The by-law version in force on an ISO day, if there is one. */
+export const bylawsInForce = (state: RunState, organisationId: string, day: string) =>
+  (state.bylaws ?? []).find(
+    (version) =>
+      version.organisationId === organisationId &&
+      (version.status === 'APPROVED' || version.status === 'SUPERSEDED') &&
+      version.effectiveFrom <= day &&
+      (version.effectiveTo === null || version.effectiveTo >= day),
+  );
+
 /** `MemberDraftRules.requireAdmittedType`: the by-laws in force on the business date say who may
  * apply. An institution without either still takes an individual. */
 function requireAdmittedType(
@@ -668,13 +683,7 @@ function requireAdmittedType(
     if (type === 'INDIVIDUAL') return;
     throw problem(409, 'member.business_date_missing', 'No business date.');
   }
-  const inForce = (state.bylaws ?? []).find(
-    (version) =>
-      version.organisationId === organisation.id &&
-      (version.status === 'APPROVED' || version.status === 'SUPERSEDED') &&
-      version.effectiveFrom <= today &&
-      (version.effectiveTo === null || version.effectiveTo >= today),
-  );
+  const inForce = bylawsInForce(state, organisation.id, today);
   if (!inForce) {
     if (type === 'INDIVIDUAL') return;
     throw problem(409, 'member.bylaw_version_missing', 'No by-laws in force.');
@@ -731,11 +740,16 @@ async function capture(context: RouteContext): Promise<void> {
 }
 
 /** `MemberDraftLock.lock`: the draft a write is about to change, for its author, as they read it. */
-function lockDraft(context: RouteContext, access: AccessContext, rowVersion: number): FakeMember {
-  const visibility = mutationVisibility(access, CAPTURE);
-  const member = (context.state.members ?? []).find(
+/** The member behind a mutation of `code`, in the branches the caller holds it at. */
+export function mutableMember(
+  { state, params }: RouteContext,
+  access: AccessContext,
+  code: string,
+): FakeMember {
+  const visibility = mutationVisibility(access, code);
+  const member = (state.members ?? []).find(
     (candidate) =>
-      candidate.id === context.params.member_id &&
+      candidate.id === params.member_id &&
       candidate.organisationId === access.organisation.id &&
       canSee(visibility, candidate.homeBranchId),
   );
@@ -744,6 +758,11 @@ function lockDraft(context: RouteContext, access: AccessContext, rowVersion: num
       ? problem(404, 'resource_not_found', 'The requested resource was not found.')
       : problem(403, 'forbidden', 'You are not permitted to perform this action.');
   }
+  return member;
+}
+
+function lockDraft(context: RouteContext, access: AccessContext, rowVersion: number): FakeMember {
+  const member = mutableMember(context, access, CAPTURE);
   if (member.createdBy !== access.membership.userId) {
     throw problem(403, 'member.not_author', 'Only the person who captured it may amend it.');
   }
@@ -890,13 +909,13 @@ const PARTY_KEYS = [
   'identification_number',
 ] as const;
 
-/** Whether somebody born on a wire date is under eighteen on another (`LocalDate.plusYears(18)`). */
-function isMinor(born: string, day: string): boolean {
+/** Whether somebody born on a wire date is under eighteen on an ISO day (`LocalDate.plusYears(18)`). */
+export function isMinor(born: string, day: string): boolean {
   const [year = 0, month = 1, date = 1] = isoOfWire(born).split('-').map(Number);
   const birthday = new Date(Date.UTC(year + 18, month - 1, date));
   // A leap day has no birthday in most years: the last of February stands in.
   if (birthday.getUTCMonth() !== month - 1) birthday.setUTCDate(0);
-  return birthday.toISOString().slice(0, 10) > isoOfWire(day);
+  return birthday.toISOString().slice(0, 10) > day;
 }
 
 /** `relatedPartyViolation` for one person, in the platform's order. */
@@ -923,7 +942,7 @@ function partyRefusal(
   return party.kind === 'NOMINEE' &&
     party.dateOfBirth &&
     !party.guardianName &&
-    isMinor(party.dateOfBirth, businessDate())
+    isMinor(party.dateOfBirth, isoOfWire(businessDate()))
     ? 'member.guardian_required'
     : null;
 }

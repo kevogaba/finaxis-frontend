@@ -2,18 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendProfile } from '@/auth/context.types';
 
 vi.mock('server-only', () => ({}));
-const { latestBylawVersion, getBusinessDate } = vi.hoisted(() => ({
-  latestBylawVersion: vi.fn(),
-  getBusinessDate: vi.fn(),
+const { apiGet, getBranchIndexResult } = vi.hoisted(() => ({
+  apiGet:
+    vi.fn<(path: string, schema: { parse: (body: unknown) => unknown }) => Promise<unknown>>(),
+  getBranchIndexResult: vi.fn(),
 }));
-vi.mock('@/modules/administration/bylaws/bylaw-service', () => ({ latestBylawVersion }));
-vi.mock('@/modules/administration/business-date/business-date-service', () => ({
-  getBusinessDate,
-}));
-vi.mock('@/lib/api/lookups', () => ({ getBranchIndexResult: vi.fn() }));
-vi.mock('@/modules/administration/regulatory-profile/profile-service', () => ({
-  getRegulatoryProfile: vi.fn(),
-}));
+vi.mock('@/lib/api/tenant-api', () => ({ apiGet }));
+vi.mock('@/lib/api/lookups', () => ({ getBranchIndexResult }));
 vi.mock('@/lib/api/load', () => ({
   load: (read: Promise<unknown>) =>
     read.then(
@@ -21,31 +16,52 @@ vi.mock('@/lib/api/load', () => ({
       () => ({ ok: false }),
     ),
 }));
-vi.mock('@/auth/permissions', () => ({
-  permissionHolder: (profile: unknown) => profile,
-  canTenantWide: () => true,
-}));
 
-const { startTypes } = await import('./application-choices');
+const { applicationChoices, getCaptureOptions } = await import('./application-choices');
 
-const types = async () =>
-  (await startTypes({} as unknown as BackendProfile)).map(({ value }) => value);
+const profile = { permissions: [], branches: [] } as unknown as BackendProfile;
+const answer = (body: Record<string, unknown>) => {
+  apiGet.mockImplementation((_path, schema) =>
+    Promise.resolve(
+      schema.parse({
+        member_types: ['GROUP', 'INDIVIDUAL'],
+        languages: ['en', 'sw'],
+        default_language: 'en',
+        blocked_by: [],
+        ...body,
+      }),
+    ),
+  );
+};
 
 beforeEach(() => {
-  latestBylawVersion.mockResolvedValue({
-    parameters: { allowedMemberTypes: ['CORPORATE'] },
-    effectiveFrom: '01-07-2020',
+  vi.resetAllMocks();
+  getBranchIndexResult.mockResolvedValue({ entries: new Map(), capped: false });
+});
+
+describe('getCaptureOptions', () => {
+  it('reads what an application can be started with', async () => {
+    answer({ blocked_by: ['member.bylaw_version_missing'] });
+    await expect(getCaptureOptions()).resolves.toEqual({
+      memberTypes: ['GROUP', 'INDIVIDUAL'],
+      languages: ['en', 'sw'],
+      defaultLanguage: 'en',
+      blockedBy: ['member.bylaw_version_missing'],
+    });
+    expect(apiGet).toHaveBeenCalledWith('/api/v1/members/capture-options', expect.anything());
   });
 });
 
-describe('startTypes', () => {
-  it('offers what the by-laws in force on the business date admit', async () => {
-    getBusinessDate.mockResolvedValue({ date: '01-07-2020' });
-    expect(await types()).toEqual(['CORPORATE']);
+describe('applicationChoices', () => {
+  it('offers the languages the platform accepts, and the one already chosen', async () => {
+    answer({});
+    const { languages } = await applicationChoices(profile, { language: 'fr' });
+    expect(languages.map(({ value }) => value)).toEqual(expect.arrayContaining(['en', 'sw', 'fr']));
   });
 
-  it('offers every type when the business date can’t be read', async () => {
-    getBusinessDate.mockRejectedValue(new Error('forbidden'));
-    expect(await types()).toEqual(['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE']);
+  it('offers English, which is always accepted, when they can’t be read', async () => {
+    apiGet.mockRejectedValue(new Error('down'));
+    const { languages } = await applicationChoices(profile, { language: 'sw' });
+    expect(languages.map(({ value }) => value).sort()).toEqual(['en', 'sw']);
   });
 });

@@ -13,7 +13,6 @@ import {
   draftEditBlock,
   draftSections,
   languageOptions,
-  memberTypeOptions,
   nextDraftSection,
   recordBack,
   showsRelatedParties,
@@ -93,23 +92,15 @@ describe('captureBranchOptions', () => {
 });
 
 describe('languageOptions', () => {
-  it("offers what the institution's pack supports", () => {
-    expect(languageOptions({ supportedLanguages: ['en', 'sw'] })).toEqual([
+  it('offers what the platform accepts', () => {
+    expect(languageOptions(['en', 'sw'])).toEqual([
       { value: 'en', label: 'English' },
       { value: 'sw', label: 'Swahili' },
     ]);
-    expect(languageOptions({ supportedLanguages: ['en'] })).toHaveLength(1);
   });
 
-  it('offers English and Swahili to a reader who cannot see the pack', () => {
-    expect(languageOptions(null).map(({ value }) => value)).toEqual(['en', 'sw']);
-  });
-
-  it('keeps a stored language the pack no longer has', () => {
-    expect(languageOptions({ supportedLanguages: ['en'] }, 'fr')).toContainEqual({
-      value: 'fr',
-      label: 'French',
-    });
+  it('keeps a stored language that is no longer offered', () => {
+    expect(languageOptions(['en'], 'fr')).toContainEqual({ value: 'fr', label: 'French' });
   });
 });
 
@@ -301,32 +292,6 @@ describe('the sections of a draft', () => {
     expect(
       nextDraftSection(draftSections(member('01-02-1990', 0), [identifier], [kin], [])),
     ).toBeNull();
-  });
-});
-
-describe('memberTypeOptions', () => {
-  const values = (...args: Parameters<typeof memberTypeOptions>) =>
-    memberTypeOptions(...args).map(({ value }) => value);
-  const all = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'];
-
-  it('offers what the by-laws in force admit', () => {
-    const bylaws = {
-      allowedMemberTypes: ['GROUP', 'INDIVIDUAL'] as const,
-      effectiveFrom: '2026-07-04',
-    };
-    expect(memberTypeOptions(bylaws, '2026-07-04')).toEqual([
-      { value: 'INDIVIDUAL', label: 'Individual' },
-      { value: 'GROUP', label: 'Group' },
-    ]);
-    // Not started yet: the version before it holds, which this one doesn't tell.
-    expect(values(bylaws, '2026-07-03')).toEqual(all);
-    // No business date to tell by: another day could name rules that are not in force.
-    expect(values(bylaws, null)).toEqual(all);
-  });
-
-  it('offers a person alone without by-laws, and every type to someone who can’t see them', () => {
-    expect(values(null, '2026-07-04')).toEqual(['INDIVIDUAL']);
-    expect(values(undefined, '')).toEqual(all);
   });
 });
 

@@ -1010,3 +1010,83 @@ test.describe('fake API members (platform #532, V76)', () => {
     expect(await codeOf(await put(1))).toBe('member.stale');
   });
 });
+
+test.describe('fake API applications (platform #543)', () => {
+  const codes = (body: { requirements: { code: string; item: string | null }[] }) =>
+    body.requirements.map(({ code, item }) => (item ? `${code} ${item}` : code));
+  const check = async (request: APIRequestContext, scenario: ScenarioName, id: string) => {
+    const { get } = await reader(request, scenario);
+    const response = await get(`/${id}/readiness`);
+    expect(response.status()).toBe(200);
+    return (await response.json()) as {
+      row_version: number;
+      requirements: { code: string; section: string; item: string | null }[];
+      warnings: string[];
+      blocked_by: string[];
+    };
+  };
+
+  test('says what can be captured', async ({ request }) => {
+    const options = async (scenario: ScenarioName): Promise<unknown> => {
+      const { get } = await reader(request, scenario);
+      return (await get('/capture-options')).json();
+    };
+    expect(await options('members')).toEqual({
+      member_types: ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'],
+      languages: ['en', 'sw'],
+      default_language: 'en',
+      blocked_by: [],
+    });
+    expect(await options('members-kyc-unset')).toMatchObject({
+      member_types: ['INDIVIDUAL'],
+      blocked_by: ['member.bylaw_version_missing'],
+    });
+    const { get } = await reader(request, 'members-denied');
+    expect((await get('/capture-options')).status()).toBe(403);
+  });
+
+  test('lists everything a draft lacks, in the order submission refuses in', async ({
+    request,
+  }) => {
+    const draft = await check(request, 'members', MEMBER_IDS.draft);
+    expect(codes(draft)).toEqual([
+      'member.date_of_birth_required',
+      'member.address_required',
+      'member.gender_required',
+      'member.marital_status_required',
+      'member.occupation_required',
+      'member.tax_identifier_required',
+      'member.document_required PHOTO',
+      'member.document_required ID_SCAN',
+      'member.payment_proof_required',
+      'member.next_of_kin_required',
+      'member.consent_required',
+    ]);
+    expect(draft).toMatchObject({ row_version: 0, warnings: ['NO_PHONE'], blocked_by: [] });
+    expect(await check(request, 'members-ready', MEMBER_IDS.draft)).toMatchObject({
+      requirements: [],
+      warnings: [],
+      blocked_by: [],
+    });
+  });
+
+  test('says which sources held nothing to check against', async ({ request }) => {
+    const { blocked_by, requirements } = await check(
+      request,
+      'members-kyc-unset',
+      MEMBER_IDS.draft,
+    );
+    expect(blocked_by).toEqual(['member.bylaw_version_missing', 'regulatory.parameter_missing']);
+    expect(requirements.map(({ section }) => section)).not.toContain('DOCUMENTS');
+  });
+
+  test('checks a draft alone, for somebody who can capture', async ({ request }) => {
+    const { get } = await reader(request, 'members');
+    const admitted = await get(`/${MEMBER_IDS.recorded}/readiness`);
+    expect([admitted.status(), await codeOf(admitted)]).toEqual([409, 'member.not_draft']);
+    const unknown = await get(`/${randomUUID()}/readiness`);
+    expect(unknown.status()).toBe(404);
+    const branch = await reader(request, 'members-branch-scoped');
+    expect((await branch.get(`/${MEMBER_IDS.draft}/readiness`)).status()).toBe(403);
+  });
+});

@@ -4,14 +4,21 @@ import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
 
-const { getMember, getMemberIdentifiers, getMemberRelatedParties, getProfile, redirect } =
-  vi.hoisted(() => ({
-    getMember: vi.fn(),
-    getMemberIdentifiers: vi.fn(),
-    getMemberRelatedParties: vi.fn(),
-    getProfile: vi.fn(),
-    redirect: vi.fn(),
-  }));
+const {
+  getMember,
+  getMemberIdentifiers,
+  getMemberReadiness,
+  getMemberRelatedParties,
+  getProfile,
+  redirect,
+} = vi.hoisted(() => ({
+  getMember: vi.fn(),
+  getMemberReadiness: vi.fn(),
+  getMemberIdentifiers: vi.fn(),
+  getMemberRelatedParties: vi.fn(),
+  getProfile: vi.fn(),
+  redirect: vi.fn(),
+}));
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
 const ME = '0a000000-0000-4000-8000-000000000001';
@@ -31,6 +38,7 @@ vi.mock('@/modules/members/record/member-record-service', () => ({
   getMember: (...args: unknown[]) => getMember(...args) as unknown,
   getMemberIdentifiers: (...args: unknown[]) => getMemberIdentifiers(...args) as unknown,
   getMemberRelatedParties: () => getMemberRelatedParties() as unknown,
+  getMemberReadiness: () => getMemberReadiness() as unknown,
   getMemberSignatories: () => Promise.resolve({ signatories: [], satisfied: false }),
   getMemberDocuments: () => Promise.resolve({ rowVersion: 0, documents: [] }),
   getMemberEmployments: () => Promise.resolve({ masked: false, employments: [] }),
@@ -140,9 +148,23 @@ describe('MemberRecordLayout', () => {
     beforeEach(() => {
       getMember.mockResolvedValue({ ...record, memberNumber: null, status: 'DRAFT', person });
       getProfile.mockResolvedValue(holding(...CAPTURE));
+      getMemberReadiness.mockRejectedValue(new Error('down'));
     });
 
-    it('goes back to the applications, and leads its author to what is missing', async () => {
+    it('leads its author to the first thing the platform still asks for', async () => {
+      getMemberReadiness.mockResolvedValue({
+        requirements: [{ code: 'member.address_required', section: 'ADDRESS', item: null }],
+        warnings: [],
+        blockedBy: [],
+      });
+      await show();
+      expect(screen.getByRole('link', { name: 'Add addresses' })).toHaveAttribute(
+        'href',
+        `/members/${MEMBER}/edit/addresses`,
+      );
+    });
+
+    it('goes back to the applications, and leads its author on when the platform can’t say', async () => {
       await show();
       expect(screen.getByRole('link', { name: 'Back to applications' })).toHaveAttribute(
         'href',
@@ -182,6 +204,7 @@ describe('MemberRecordLayout', () => {
       expect(screen.queryByText(/Only the person who started/)).not.toBeInTheDocument();
       expect(next()).not.toBeInTheDocument();
       expect(getMemberIdentifiers).not.toHaveBeenCalled();
+      expect(getMemberReadiness).not.toHaveBeenCalled();
     });
   });
 

@@ -48,7 +48,13 @@ test.describe('member applications', () => {
 
     await expect(heading(page, 'Neema Example')).toBeVisible();
     await expect(page).toHaveTitle(/^Member record/);
-    await expect(mainText(page, 'Not started')).toHaveCount(8);
+    await expect(mainText(page, 'Not started')).toHaveCount(9);
+    await expect(
+      mainText(
+        page,
+        'Needs a photo, an identity document and proof that the entrance fee was paid.',
+      ),
+    ).toBeVisible();
 
     await main(page).getByRole('link', { name: 'Add personal details' }).first().click();
     await expect(heading(page, 'Edit personal details')).toBeVisible();
@@ -73,7 +79,10 @@ test.describe('member applications', () => {
     await expect(heading(page, 'Neema Asha Example')).toBeVisible();
     await expect(mainText(page, '1 Feb 1990')).toBeVisible();
 
-    // The addresses never hold an application up: they are offered in the list only.
+    // The platform still asks for two of them, so the section is not done.
+    await expect(mainText(page, 'Needs a marital status and an occupation.')).toBeVisible();
+    await expect(main(page).getByRole('link', { name: 'Edit personal details' })).toHaveCount(2);
+
     await main(page).getByRole('link', { name: 'Add addresses' }).click();
     await expect(heading(page, 'Add addresses')).toBeVisible();
     await field(page, /Line 1/).fill('1 Example Lane');
@@ -97,17 +106,17 @@ test.describe('member applications', () => {
     await page.getByRole('tab', { name: 'Overview' }).click();
     // Saving the addresses kept the person.
     await expect(mainText(page, '1 Feb 1990')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(6);
+    await expect(mainText(page, 'Not started')).toHaveCount(7);
 
-    // The main button now leads to what is left.
-    await main(page).getByRole('link', { name: 'Add identity and contacts' }).first().click();
+    await main(page).getByRole('link', { name: 'Add identity and contacts' }).click();
     await expect(heading(page, 'Edit identity and contacts')).toBeVisible();
     await field(page, /^National ID$/).fill('9876-5432');
     await main(page).getByLabel('National ID expiry date').fill('2031-12-31');
     await field(page, /^Phone/).fill('0700 000 199');
     await main(page).getByRole('button', { name: 'Save changes' }).click();
     await expect(heading(page, 'Neema Asha Example')).toBeVisible();
-    await expect(mainText(page, 'Not started')).toHaveCount(5);
+    await expect(mainText(page, 'Not started')).toHaveCount(6);
+    await expect(mainText(page, 'Needs a tax number.')).toBeVisible();
     await main(page).getByRole('tab', { name: 'Identity and contacts' }).click();
     await expect(rowsOf(page, 'Identity and contacts')).toHaveCount(3);
     await expect(mainText(page, '98765432')).toBeVisible();
@@ -116,6 +125,29 @@ test.describe('member applications', () => {
     await main(page).getByRole('link', { name: 'Back to applications' }).click();
     await expect(rowsOf(page, 'Applications')).toHaveCount(4);
     await expect(rowsOf(page, 'Applications').nth(3)).toContainText('Westlands Branch');
+  });
+
+  test('says when everything needed is recorded', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'members-ready');
+    await enterAdmin(page, OWN, { heading: 'Amina Draftee' });
+    await expect(mainText(page, 'Everything needed is recorded.')).toBeVisible();
+    await expect(mainText(page, 'Not started, optional')).toHaveCount(3);
+  });
+
+  test('says when the institution’s own rules leave something unchecked', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-kyc-unset');
+    await enterAdmin(page, OWN, { heading: 'Amina Draftee' });
+    await expect(main(page).getByRole('note')).toContainText(
+      "More may be needed than is listed here: no by-laws are in force and the regulatory pack doesn't say which identity details and documents a member needs.",
+    );
+    await page.goto(`${LIST}/new`);
+    await expect(main(page).getByRole('note')).toHaveText(
+      'No by-laws are in force, so only an individual can apply for now.',
+    );
+    await expect(main(page).getByLabel(/Member type/)).toHaveCount(0);
   });
 
   test('refuses a save on a page that is out of date, and reloads it', async ({
@@ -200,7 +232,7 @@ test.describe('member applications', () => {
     await expect(rowsOf(page, 'Nominees')).toHaveCount(2);
     await expect(mainText(page, 'Shares come to 60.00%.')).toBeVisible();
     await page.getByRole('tab', { name: 'Overview' }).click();
-    await expect(mainText(page, 'To finish')).toBeVisible();
+    await expect(mainText(page, "The nominees' shares have to come to 100.00%.")).toBeVisible();
 
     await main(page).getByRole('link', { name: 'Add next of kin' }).click();
     await expect(heading(page, 'Add next of kin')).toBeVisible();

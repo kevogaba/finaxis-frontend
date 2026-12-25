@@ -711,6 +711,16 @@ export interface FakeMemberDocument {
   content: string;
 }
 
+/** What the pack's KYC keys ask of a member (ADR 0062 P3). */
+export interface FakeMemberKyc {
+  /** The identity numbers accepted, of which one is needed. */
+  identityDocuments: string[];
+  taxNumber: boolean;
+  individualDocuments: string[];
+  entityDocuments: string[];
+  entityIdentifiers: string[];
+}
+
 export interface FakeSignatory {
   memberId: string;
   role: string;
@@ -960,6 +970,8 @@ export interface RunState {
   bylaws?: FakeBylawVersion[];
   /** The institutions' own message texts (#536, V80). */
   messageTemplates?: FakeMessageTemplate[];
+  /** Absent, as in every seeded pack, the readiness and submission are blocked. */
+  memberKyc?: FakeMemberKyc;
   /** The society's members (#532, V76). */
   members?: FakeMember[];
   /** #542: what members ask about their own data; absent reads as none. */

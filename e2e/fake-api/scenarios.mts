@@ -19,6 +19,7 @@ import type {
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeMember,
+  FakeMemberIdentifier,
   FakeMembership,
   FakeOrganisation,
   FakeRole,
@@ -1323,9 +1324,58 @@ function membersScenario(): RunState {
     employers: employersSeed(),
     dataRequests: dataRequestsSeed(),
     bylaws: membersBylaws(),
+    memberKyc: {
+      identityDocuments: ['NATIONAL_ID', 'PASSPORT'],
+      taxNumber: true,
+      individualDocuments: ['PHOTO', 'ID_SCAN'],
+      entityDocuments: [],
+      entityIdentifiers: ['REGISTRATION_NUMBER', 'TAX_ID'],
+    },
     // The pack's languages: English and Swahili.
     chartTemplates: { languages: ['en', 'sw'], adoptions: [] },
   };
+}
+
+function membersReadyScenario(): RunState {
+  const state = membersScenario();
+  const draft = state.members?.find(({ id }) => id === MEMBER_IDS.draft);
+  if (draft) {
+    const { person, addresses, documents, relatedParties } = RECORDED_DETAILS;
+    const identifier = (last: number, type: FakeMemberIdentifier['type'], value: string) => ({
+      id: `1e200000-0000-4000-8000-0000000001${String(last).padStart(2, '0')}`,
+      type,
+      value,
+      verificationStatus: 'UNVERIFIED' as const,
+    });
+    Object.assign(draft, {
+      person: { ...person, firstName: 'Amina', lastName: 'Draftee' },
+      addresses,
+      documents: documents?.map((document) => ({
+        ...document,
+        id: document.id.replace('1e600000', '1e610000'),
+        ...(document.paymentReference && { paymentReference: 'RCPT-0077' }),
+      })),
+      relatedParties: relatedParties?.filter(({ kind }) => kind === 'NEXT_OF_KIN'),
+      identifiers: [
+        identifier(1, 'NATIONAL_ID', '20000001'),
+        identifier(2, 'TAX_ID', 'A009876543B'),
+        identifier(3, 'PHONE', '+254700000130'),
+      ],
+      consents: [
+        {
+          id: '1e700000-0000-4000-8000-000000000101',
+          purpose: 'PROCESSING',
+          channel: null,
+          granted: true,
+          method: 'SIGNED_FORM',
+          wordingVersion: 'v1',
+          recordedAt: '2026-09-01T09:00:00Z',
+          recordedBy: IDS.jane,
+        },
+      ],
+    } satisfies Partial<FakeMember>);
+  }
+  return state;
 }
 
 /** `members` with records past their time: an application withdrawn long ago, and a former member
@@ -5513,6 +5563,10 @@ const BUILDERS = {
     }
     return state;
   },
+  // Jane's draft with everything the platform asks for, and nothing more.
+  'members-ready': membersReadyScenario,
+  // The regulatory pack and the by-laws don't say what a member needs, as no seeded pack does yet.
+  'members-kyc-unset': () => ({ ...membersScenario(), memberKyc: undefined, bylaws: [] }),
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),
   'members-keys-unavailable': () => ({ ...membersScenario(), memberKeysUnavailable: true }),
   'members-denied': () =>
