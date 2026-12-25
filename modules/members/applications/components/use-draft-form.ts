@@ -20,6 +20,8 @@ interface DraftFormOptions<V extends FieldValues> {
   /** Every field by its own label, in the order they are shown. */
   labels: Partial<Record<Path<V>, string>>;
   draft?: DraftRef;
+  /** What else the action needs, beside the values. */
+  sent?: Readonly<Record<string, string>>;
   /** The organisation the page rendered for: sent so a stale submit is refused. */
   contextOrganisationId?: string;
 }
@@ -32,7 +34,7 @@ interface DraftFormOptions<V extends FieldValues> {
  */
 export function useDraftForm<V extends FieldValues>(
   form: UseFormReturn<V>,
-  { action, labels, draft, contextOrganisationId }: DraftFormOptions<V>,
+  { action, labels, draft, sent = {}, contextOrganisationId }: DraftFormOptions<V>,
 ) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [fields] = useState(() => Object.keys(labels) as Path<V>[]);
@@ -103,6 +105,7 @@ export function useDraftForm<V extends FieldValues>(
       formData.set('memberId', draft.memberId);
       formData.set('rowVersion', String(draft.rowVersion));
     }
+    for (const [name, value] of Object.entries(sent)) formData.set(name, value);
     if (contextOrganisationId) formData.set('contextOrganisationId', contextOrganisationId);
     startTransition(() => {
       formAction(formData);

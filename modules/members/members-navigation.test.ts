@@ -23,6 +23,16 @@ describe('membersNavigationItems', () => {
   });
 });
 
+describe('for a holder of employer.view alone', () => {
+  it('holds Employers and nothing else', () => {
+    const none = { permissions: [], tenantPermissions: [] };
+    const items = visibleNavigationItems(membersNavigationItems, none, ['employer.view']);
+    expect(items.map(({ href, label }) => [href, label])).toEqual([
+      ['/members/employers', 'Employers'],
+    ]);
+  });
+});
+
 describe('the Register on a member’s record', () => {
   const [register] = membersNavigationItems;
 
@@ -32,6 +42,8 @@ describe('the Register on a member’s record', () => {
     [`/members/${ID}/identity`, true],
     // The workspace's own other pages are not the Register's.
     ['/members/find', false],
+    ['/members/employers', false],
+    [`/members/employers/${ID}`, false],
     ['/members/applications', false],
     ['/members/applications/new', false],
     ['/members/applications/new', false],

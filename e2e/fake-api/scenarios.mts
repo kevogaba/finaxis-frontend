@@ -14,6 +14,7 @@ import type {
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
   FakeReportingLine,
+  FakeEmployer,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeMember,
@@ -93,6 +94,15 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'notification_template.view',
   'notification_template.manage',
   'member_identity.verify',
+  // V84, V86 and V87: and these.
+  'employer.view',
+  'employer.manage',
+  'employer.approve',
+  'member_consent.record',
+  'data_subject_request.view',
+  'data_subject_request.manage',
+  'data_subject_request.approve',
+  'member_document.view',
 ];
 
 export const PLATFORM_ADMIN_PERMISSIONS = [
@@ -1052,6 +1062,88 @@ function membersSeed(): FakeMember[] {
   ];
 }
 
+export const EMPLOYER_IDS = {
+  /** Active, with nothing waiting. */
+  tea: '2a000000-0000-4000-8000-000000000001',
+  /** Active; the second person proposed a new name and check-off code. */
+  schools: '2a000000-0000-4000-8000-000000000002',
+  /** Active; Jane proposed to deactivate it. */
+  transport: '2a000000-0000-4000-8000-000000000003',
+  inactive: '2a000000-0000-4000-8000-000000000004',
+  /** The second person's registration, waiting. */
+  dairy: '2a000000-0000-4000-8000-000000000005',
+  rejected: '2a000000-0000-4000-8000-000000000006',
+} as const;
+
+function employersSeed(): FakeEmployer[] {
+  const employer = (
+    over: Partial<FakeEmployer> & Pick<FakeEmployer, 'id' | 'code' | 'name'>,
+  ): FakeEmployer => ({
+    organisationId: IDS.greenfield,
+    checkOffCode: null,
+    status: 'ACTIVE',
+    proposedName: null,
+    proposedCheckOffCode: null,
+    proposedStatus: null,
+    proposedBy: IDS.jane,
+    decidedBy: IDS.checker,
+    decidedAt: '2026-09-01T09:30:00Z',
+    decisionReason: null,
+    proposalWithdrawn: false,
+    rowVersion: 1,
+    ...over,
+  });
+  const waiting = { decidedBy: null, decidedAt: null, rowVersion: 2 };
+  return [
+    employer({
+      id: EMPLOYER_IDS.tea,
+      code: 'TEA-01',
+      name: 'Sample Tea Factory',
+      checkOffCode: 'TF/100',
+    }),
+    employer({
+      ...waiting,
+      id: EMPLOYER_IDS.schools,
+      code: 'SCS',
+      name: 'Sample County Schools',
+      checkOffCode: 'CS-1',
+      proposedName: 'Sample County Schools Board',
+      proposedCheckOffCode: 'CS-7',
+      proposedBy: IDS.checker,
+    }),
+    employer({
+      ...waiting,
+      id: EMPLOYER_IDS.transport,
+      code: 'EXT',
+      name: 'Example Transport',
+      proposedStatus: 'INACTIVE',
+    }),
+    employer({
+      id: EMPLOYER_IDS.inactive,
+      code: 'EXH',
+      name: 'Example Hospital',
+      status: 'INACTIVE',
+    }),
+    employer({
+      ...waiting,
+      id: EMPLOYER_IDS.dairy,
+      code: 'DAIRY-1',
+      name: 'Sample Dairy',
+      checkOffCode: 'DY/5',
+      status: 'PENDING_APPROVAL',
+      proposedBy: IDS.checker,
+      rowVersion: 0,
+    }),
+    employer({
+      id: EMPLOYER_IDS.rejected,
+      code: 'EXS',
+      name: 'Example Stores',
+      status: 'REJECTED',
+      decisionReason: 'It closed last year.',
+    }),
+  ];
+}
+
 function membersScenario(): RunState {
   const state = greenfieldTenant();
   return {
@@ -1062,6 +1154,7 @@ function membersScenario(): RunState {
       membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
     ],
     members: membersSeed(),
+    employers: employersSeed(),
     // The pack's languages: English and Swahili.
     chartTemplates: { languages: ['en', 'sw'], adoptions: [] },
   };
@@ -1075,6 +1168,7 @@ function membersBranchScopedScenario(...codes: string[]): RunState {
     'member.view',
     'member.capture',
     'member.approve',
+    ...codes,
   );
   return {
     ...state,
@@ -5171,7 +5265,20 @@ const BUILDERS = {
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),
   'members-keys-unavailable': () => ({ ...membersScenario(), memberKeysUnavailable: true }),
   'members-denied': () =>
-    withoutPermission(membersScenario(), 'member.view', 'member.capture', 'member.approve'),
+    withoutPermission(
+      membersScenario(),
+      ...['member.view', 'member.capture', 'member.approve'],
+      ...['employer.view', 'employer.manage', 'employer.approve'],
+    ),
+  // The employers alone, to read: at every branch, and with the members at Head Office only.
+  'employers-reader': () =>
+    withoutPermission(
+      membersScenario(),
+      ...['member.view', 'member.capture', 'member.approve'],
+      ...['employer.manage', 'employer.approve'],
+    ),
+  'employers-branch-reader': () =>
+    membersBranchScopedScenario('employer.view', 'employer.manage', 'employer.approve'),
   // #504: the seeded log (a masked value, an ADD, a JSON null) for Jane, the tenant administrator.
   'configuration-changes': () => {
     const state = greenfieldTenant();

@@ -240,3 +240,195 @@ together return at most the institution's text and the platform's.
 | 422 `notification.template_subject_invalid`      | An email without a one-line subject, or an SMS with one                        |
 | 422 `notification.template_body_invalid`         | Too long, or a control character other than a line feed                        |
 | 422 `notification.template_placeholder_invalid`  | An unknown placeholder, a stray brace, or a confirmation code without `{code}` |
+
+## Employers: `/api/v1/tenant/employers`
+
+Read at `8161a2e` (platform pull request 775, `777d781`: `EmployerController`, `EmployerService`, `EmployerDecisions`,
+`EmployerChecks`, `V84`). The institution's register of employers. Every registration and every change is proposed by
+one person and decided by another, and **one proposal waits at a time**. The proposal is part of the employer: there is
+no separate request to read, and no history of earlier ones.
+
+### Permissions
+
+All three are new in `V84`, module `member`, scope `TENANT`. Only the administrator roles are seeded with them.
+
+| Code               | Kind     | Risk   | Needs the view  | Where it is checked                                                                       |
+| ------------------ | -------- | ------ | --------------- | ----------------------------------------------------------------------------------------- |
+| `employer.view`    | VIEW     | LOW    |                 | **Anywhere**: held at one ACTIVE branch, it reads the whole register                      |
+| `employer.manage`  | MUTATION | MEDIUM | `employer.view` | In the selected context by the route, then **tenant-wide, with the view**, by the service |
+| `employer.approve` | MUTATION | HIGH   | `employer.view` | As `employer.manage`                                                                      |
+
+An employer has no branch. A mutation code held at a branch only is always refused, whichever branch is selected.
+
+### An employer
+
+Every route answers this, the mutations included (as the employer stands after the act). Every field is always present.
+
+| Field                     | Type             | Note                                                                                       |
+| ------------------------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| `id`                      | UUID             |                                                                                            |
+| `code`                    | string           | Never changes. Unique among employers that are not `REJECTED` or `WITHDRAWN`               |
+| `name`                    | string           | The approved name; of a registration still waiting, the name asked for                     |
+| `check_off_code`          | string or null   | The approved one. Several employers may share one                                          |
+| `status`                  | string           | `PENDING_APPROVAL`, `ACTIVE`, `INACTIVE`, `REJECTED`, `WITHDRAWN`                          |
+| `proposed_name`           | string or null   | Set while a change waits, **also when only the check-off code changes**                    |
+| `proposed_check_off_code` | string or null   | With `proposed_name` set, null means that the code will be removed (or that there is none) |
+| `proposed_status`         | string or null   | `INACTIVE` while a deactivation waits, `ACTIVE` while a reactivation does                  |
+| `proposed_by`             | UUID             | Who made the **latest** proposal, decided or not. An id only                               |
+| `decided_by`              | UUID or null     | Null exactly while something waits. The proposer's own id after a withdrawal               |
+| `decided_at`              | datetime or null | Set with `decided_by`, in UTC                                                              |
+| `decision_reason`         | string or null   | The reason of a rejection. It stays on an `ACTIVE` employer until the next proposal        |
+| `proposal_withdrawn`      | boolean          | Whether the latest proposal was withdrawn                                                  |
+| `row_version`             | integer          | 0 on registration, and one more with every act                                             |
+
+- **What waits** is not named: `status` `PENDING_APPROVAL` is a registration, `proposed_name` a change, and
+  `proposed_status` a deactivation or a reactivation. Never two together.
+- **How the last proposal ended**, while `decided_by` is set: `proposal_withdrawn` true is a withdrawal, a
+  `decision_reason` a rejection, neither an approval. Which proposal that was is not on the record (the audit row's
+  `proposal` says).
+- There is no date of registration or of a proposal, although the platform stores one.
+
+### States
+
+| Waiting      | Proposed on          | Approved                             | Rejected                     | Withdrawn                     |
+| ------------ | -------------------- | ------------------------------------ | ---------------------------- | ----------------------------- |
+| Registration | (new)                | `ACTIVE`                             | `REJECTED`, its code is free | `WITHDRAWN`, its code is free |
+| Change       | `ACTIVE`, `INACTIVE` | `name` and `check_off_code` replaced | As it was before             | As it was before              |
+| Deactivation | `ACTIVE`             | `INACTIVE`                           | Stays `ACTIVE`               | Stays `ACTIVE`                |
+| Reactivation | `INACTIVE`           | `ACTIVE`                             | Stays `INACTIVE`             | Stays `INACTIVE`              |
+
+- `employer.manage` registers, changes, deactivates, reactivates and withdraws. `employer.approve` approves and rejects.
+- The proposer never approves or rejects, whatever they hold. Only the proposer withdraws.
+- `REJECTED` and `WITHDRAWN` are final: nothing can be done to one, and the employer is registered again as a new one.
+- Until it is decided a proposal changes nothing: an employer whose deactivation waits still takes employments, and the
+  employments read shows the approved name.
+- A waiting proposal cannot be edited. The proposer withdraws it and proposes again.
+- Members employed by an employer do not stop its deactivation, and nothing says how many there are.
+
+### `GET /api/v1/tenant/employers`
+
+One page of employers, by `code` and then `id`. No other order. Needs `employer.view`, held anywhere.
+
+| Query          | Meaning                                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`       | One status. **Left out, rejected and withdrawn registrations are listed as well.**                                                                                                                                        |
+| `pending`      | `true`: only what waits for a second person, all four kinds, whatever the status. `false`: only the rest                                                                                                                  |
+| `q`            | Part of the approved name or of the code, case ignored: at most 200 characters after trimming, blank means no filter. `%` and `_` are ordinary characters. A waiting new name and the check-off code are **not** searched |
+| `page`, `size` | 0 and 25 when left out; `size` 1 to 100                                                                                                                                                                                   |
+
+Filters combine. `status=INACTIVE&pending=true` is the waiting reactivations, and changes to inactive employers.
+
+| Refusal                             | When                                                                       |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| 400 `invalid_parameter`             | An unknown `status`, a `pending` that is not a boolean, a bad page or size |
+| 403 `forbidden`                     | `employer.view` is held nowhere                                            |
+| 422 `member.employer_value_invalid` | `q` is too long, or holds a control or invisible formatting character      |
+
+### `GET /api/v1/tenant/employers/{employer_id}`
+
+One employer. Needs `employer.view`, held anywhere. 400 `invalid_parameter` for an id that is not a UUID, 403
+`forbidden` without the view, 404 `resource_not_found` for an unknown id or another institution's.
+
+### `POST /api/v1/tenant/employers`
+
+Registers an employer, which waits as `PENDING_APPROVAL`. Answers 201 and the employer. Needs `employer.manage`. Takes
+an `Idempotency-Key`.
+
+| Field            | Required | Rule                                                                                                                    |
+| ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `code`           | yes      | At most 40 characters as typed. Kept in capitals without spaces: `A-Z`, `0-9`, `/`, `.` and `-`, with a letter or digit |
+| `name`           | yes      | 1 to 200 characters, trimmed; no control character (a line break included) or invisible one                             |
+| `check_off_code` | no       | As `code`. Blank or left out means none                                                                                 |
+
+So `e-1` is stored as `E-1`, and `co 1` as `CO1`: show what the answer holds. A shared check-off code is accepted and
+nothing says that another employer has it.
+
+| Refusal                             | When                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 403 `forbidden`                     | `employer.manage` or `employer.view` is not held tenant-wide, or the first not in the selected context |
+| 400 `validation_failed`             | `code` or `name` missing or blank, or a text too long as typed; the field is named                     |
+| 422 `member.employer_value_invalid` | A character that is not allowed. Only the platform's text says which field                             |
+| 409 `member.employer_code_taken`    | An employer that is waiting, active or inactive has the code                                           |
+
+### `PUT /api/v1/tenant/employers/{employer_id}`
+
+Proposes a new name and check-off code. Answers 200 and the employer, its `name` still the old one. Needs
+`employer.manage`. Takes an `Idempotency-Key`. The code cannot be changed: a `code` in the body is refused.
+
+| Field            | Required | Rule                                                                           |
+| ---------------- | -------- | ------------------------------------------------------------------------------ |
+| `row_version`    | yes      | The version it was read at                                                     |
+| `name`           | yes      | As on registration. Send the current name when only the check-off code changes |
+| `check_off_code` | no       | As on registration. **Left out or blank, it proposes to remove the code**      |
+
+After the 403 and 400 above, in this order:
+
+| Refusal                              | When                                                   |
+| ------------------------------------ | ------------------------------------------------------ |
+| 404 `resource_not_found`             | An unknown employer                                    |
+| 409 `member.employer_stale`          | It changed since it was read                           |
+| 409 `member.employer_change_pending` | Something waits already, a registration included       |
+| 409 `member.employer_not_changeable` | It is `REJECTED` or `WITHDRAWN`                        |
+| 422 `member.employer_value_invalid`  | A character that is not allowed                        |
+| 422 `member.employer_unchanged`      | Both values, after the clean-up, are the approved ones |
+
+### `POST .../{employer_id}/deactivate` and `.../reactivate`
+
+Propose the other status. Body `{row_version}`; no reason is asked for or kept. Answer 200 and the employer. Need
+`employer.manage`, take an `Idempotency-Key`, and refuse as the `PUT` does (404, `employer_stale`,
+`employer_change_pending`). `member.employer_not_changeable` is then any status but `ACTIVE` for a deactivation, and
+any but `INACTIVE` for a reactivation.
+
+### `POST .../{employer_id}/approve`, `.../reject` and `.../withdraw`
+
+End what waits, whichever proposal it is. Answer 200 and the employer. Take an `Idempotency-Key`. `approve` and
+`reject` need `employer.approve`, `withdraw` needs `employer.manage`.
+
+- `approve` and `withdraw`: `{row_version}`. No remark is taken.
+- `reject`: `{row_version, reason}`. The reason is one line of 1 to 500 characters after trimming, required.
+
+In the order the platform checks:
+
+| Refusal                               | When                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------- |
+| 400 `validation_failed`               | No `row_version`, or a negative one                                                   |
+| 403 `forbidden`                       | The code or its view is not held tenant-wide, or the code not in the selected context |
+| 422 `member.employer_reason_required` | `reject`: no reason, or a blank one (a 422, not a field error)                        |
+| 422 `member.employer_reason_too_long` | `reject`: over 500 characters                                                         |
+| 422 `member.employer_value_invalid`   | `reject`: a line break or another control character in the reason                     |
+| 404 `resource_not_found`              | An unknown employer                                                                   |
+| 409 `member.employer_stale`           | It changed since it was read: also when somebody else has just decided it             |
+| 409 `member.employer_not_pending`     | Nothing waits                                                                         |
+| 403 `member.employer_self_decision`   | `approve`, `reject`: the caller proposed it                                           |
+| 403 `member.employer_not_proposer`    | `withdraw`: somebody else proposed it                                                 |
+
+### Rules of every employer mutation
+
+- A repeat with the same key and body answers the first answer again. The same act with a new key is
+  `member.employer_stale`, because the first one moved the version. The same key with another body, path or person is
+  409 `idempotency_key_reused`; one still running is 409 `idempotency_request_in_progress`.
+- An unknown field in a body, or JSON that cannot be read, is 400 `invalid_json`, with no field named.
+- An unnamed 403 is the route's check in the selected context. The service's says `Missing permission: <code>.`
+
+### What they write to the logs
+
+Audit rows (`audit.view`). None holds a name, a code, a reason or a payroll number.
+
+| Action                | Resource   | When                                              |
+| --------------------- | ---------- | ------------------------------------------------- |
+| `employer.create`     | `EMPLOYER` | A registration                                    |
+| `employer.change`     | `EMPLOYER` | A change is proposed                              |
+| `employer.deactivate` | `EMPLOYER` | A deactivation is proposed                        |
+| `employer.reactivate` | `EMPLOYER` | A reactivation is proposed                        |
+| `employer.approve`    | `EMPLOYER` | Approved, or `DENIED` to the proposer             |
+| `employer.reject`     | `EMPLOYER` | Rejected, or `DENIED` to the proposer             |
+| `employer.withdraw`   | `EMPLOYER` | Withdrawn, or `DENIED` to anyone but the proposer |
+
+An employer row is of severity `HIGH`, with `status`, `rowVersion`, `proposal` (`REGISTRATION`, `CHANGE`, `DEACTIVATION`,
+`REACTIVATION`) and, when refused, `refusalCode`. `employer.approve` is both an action and a permission code.
+
+Configuration changes (`config_change.view`), module `member`, one row per column:
+
+| `entity_type` | `table_affected` | Columns                                                                                                                                                                                             |
+| ------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EMPLOYER`    | `employer`       | `code`, `name`, `check_off_code`, `status`, `proposed_name`, `proposed_check_off_code`, `proposed_status`, in clear. A proposal and its decision each write rows; `approved_by` only on an approval |

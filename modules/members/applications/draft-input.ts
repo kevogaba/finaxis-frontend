@@ -7,7 +7,7 @@ const RELOAD = 'Reload the page and try again.';
 
 /** The form's values, sent as one JSON field, checked by the schema the form itself uses. An issue
  * keeps the form's own path (`postal.line1`), so it returns to its field. */
-function formValues<S extends z.ZodType>(schema: S) {
+export function formValues<S extends z.ZodType>(schema: S) {
   return (input: { values: string }, context: z.RefinementCtx): z.output<S> => {
     let sent: unknown;
     try {
@@ -57,7 +57,8 @@ export const removePartyInput = z.object({
   partyId: uuidSchema,
 });
 
-type Explained = readonly [string, string, Partial<Record<string, string>>?];
+/** A refusal's code, the message for it, and what to say at a field. */
+export type Explained = readonly [string, string, Partial<Record<string, string>>?];
 
 /** The pack that lists the languages can't be read: English alone needs none. */
 const PACK_UNREADABLE = [
@@ -98,7 +99,7 @@ const EXPLAINED: readonly Explained[] = [
   ],
 ];
 
-const explainAll = (result: ActionResult, explained: readonly Explained[]): ActionResult =>
+export const explainAll = (result: ActionResult, explained: readonly Explained[]): ActionResult =>
   explained.reduce(
     (current, [code, message, fields]) => explain(current, code, message, fields),
     result,

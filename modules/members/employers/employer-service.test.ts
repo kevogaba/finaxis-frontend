@@ -1,0 +1,30 @@
+import { describe, expect, it, vi } from 'vitest';
+
+const apiGet = vi.fn();
+vi.mock('@/lib/api/tenant-api', () => ({
+  apiGet: (...args: unknown[]) => apiGet(...args) as unknown,
+}));
+
+const { getEmployer, listEmployers } = await import('./employer-service');
+const { employerPageSchema, employerSchema } = await import('./employer-contract');
+
+const ID = '2a000000-0000-4000-8000-000000000001';
+
+describe('employer service', () => {
+  it('lists one bounded page, and reads one employer by its id', async () => {
+    apiGet.mockResolvedValue('parsed');
+    await expect(listEmployers({ page: 0, size: 20 })).resolves.toBe('parsed');
+    expect(apiGet).toHaveBeenLastCalledWith(
+      '/api/v1/tenant/employers?page=0&size=20',
+      employerPageSchema,
+    );
+    await expect(getEmployer(ID)).resolves.toBe('parsed');
+    expect(apiGet).toHaveBeenLastCalledWith(`/api/v1/tenant/employers/${ID}`, employerSchema);
+  });
+
+  it('never sends a malformed id', async () => {
+    apiGet.mockClear();
+    await expect(getEmployer('../members')).rejects.toThrow();
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+});

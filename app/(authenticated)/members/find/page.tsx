@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
+import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { getOrganisationCountry } from '@/lib/api/lookups';
 import { PageHeader } from '@/components/shell/page-header';
 import { FindMember } from '@/modules/members/find/components/find-member';
@@ -14,6 +16,7 @@ export default async function FindMemberPage() {
   const selected = await getCurrentContextProfile();
   // The authenticated layout has already sent an unresolved context to selection.
   if (selected.kind !== 'resolved') return null;
+  const holder = permissionHolder(selected.profile);
 
   return (
     <>
@@ -22,11 +25,17 @@ export default async function FindMemberPage() {
         title="Find a member"
         description="Search every member and application by name, member number, identity number or contact."
       />
-      <FindMember
-        contextOrganisationId={selected.context.organization.id}
-        scoped={!canTenantWide(permissionHolder(selected.profile), MEMBER_VIEW)}
-        country={await getOrganisationCountry()}
-      />
+      {canAnywhere(holder, MEMBER_VIEW) ? (
+        <FindMember
+          contextOrganisationId={selected.context.organization.id}
+          scoped={!canTenantWide(holder, MEMBER_VIEW)}
+          country={await getOrganisationCountry()}
+        />
+      ) : (
+        <Paper>
+          <ForbiddenState />
+        </Paper>
+      )}
     </>
   );
 }

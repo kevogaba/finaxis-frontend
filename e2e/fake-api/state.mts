@@ -601,6 +601,27 @@ export interface FakeBylawVersion {
   rowVersion: number;
 }
 
+/** An employer of the society's members (platform pull request 775, V84). */
+export interface FakeEmployer {
+  id: string;
+  organisationId: string;
+  code: string;
+  name: string;
+  checkOffCode: string | null;
+  status: 'PENDING_APPROVAL' | 'ACTIVE' | 'INACTIVE' | 'REJECTED' | 'WITHDRAWN';
+  /** Set while a change waits; `proposedStatus` while a deactivation or a reactivation does. */
+  proposedName: string | null;
+  proposedCheckOffCode: string | null;
+  proposedStatus: 'ACTIVE' | 'INACTIVE' | null;
+  proposedBy: string;
+  /** Null while something waits. */
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  proposalWithdrawn: boolean;
+  rowVersion: number;
+}
+
 /** A member of the society (platform V76, #532), never a staff membership. */
 export interface FakeMember {
   id: string;
@@ -875,6 +896,8 @@ export interface RunState {
   messageTemplates?: FakeMessageTemplate[];
   /** The society's members (#532, V76). */
   members?: FakeMember[];
+  /** The institution's employers (platform pull request 775, V84). */
+  employers?: FakeEmployer[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
   /** When this person searched the members, for the 30 a minute; the limit unless a scenario sets it. */
