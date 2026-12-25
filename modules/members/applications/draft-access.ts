@@ -6,7 +6,9 @@ import {
   getMemberEmployments,
   getMemberIdentifiers,
   getMemberRelatedParties,
+  getMemberSignatories,
 } from '../record/member-record-service';
+import { isIndividual } from '../register/member-rules';
 import {
   draftEditBlock,
   draftSections,
@@ -27,15 +29,17 @@ export async function readDraftEditBlock(
 
 /** `draftSections` with the reads it needs, which the record's tabs share. */
 export async function readDraftSections(member: MemberRecord): Promise<DraftSection[]> {
-  const [identifiers, related, employment] = await Promise.all([
+  const [identifiers, related, employment, signatories] = await Promise.all([
     load(getMemberIdentifiers(member.id)),
     load(getMemberRelatedParties(member.id)),
     load(getMemberEmployments(member.id)),
+    isIndividual(member.memberType) ? null : load(getMemberSignatories(member.id)),
   ]);
   return draftSections(
     member,
     identifiers.ok ? identifiers.value.identifiers : null,
     related.ok ? related.value.parties : null,
     employment.ok ? employment.value.employments : null,
+    signatories?.ok ? signatories.value : null,
   );
 }

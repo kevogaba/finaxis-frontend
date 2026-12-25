@@ -6,6 +6,7 @@ const {
   apiPut,
   getMember,
   getMemberEmployments,
+  getMemberSignatories,
   getMemberIdentifiers,
   getMemberRelatedParties,
   redirect,
@@ -15,6 +16,7 @@ const {
   apiPut: vi.fn(),
   getMember: vi.fn(),
   getMemberEmployments: vi.fn(),
+  getMemberSignatories: vi.fn(),
   getMemberIdentifiers: vi.fn(),
   getMemberRelatedParties: vi.fn(),
   redirect: vi.fn((to: string) => {
@@ -38,6 +40,7 @@ vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPut }));
 vi.mock('../record/member-record-service', () => ({
   getMember,
   getMemberEmployments,
+  getMemberSignatories,
   getMemberIdentifiers,
   getMemberRelatedParties,
 }));
@@ -46,13 +49,16 @@ const { BackendApiError } = await import('@/auth/backend-api');
 const {
   removeEmployment,
   removeRelatedParty,
+  removeSignatory,
   saveAddresses,
   saveEmployment,
   saveIdentity,
+  saveMandateRule,
   saveNameAndMembership,
   savePersonalDetails,
   saveRelatedParties,
   saveEntityName,
+  saveSignatory,
   startApplication,
 } = await import('./application-actions');
 
@@ -594,6 +600,62 @@ describe('member application actions', () => {
         },
         KEY,
       );
+    });
+  });
+
+  describe('the signatories', () => {
+    const CHAIR = '1e000000-0000-4000-8000-000000000002';
+    const TREASURER = '1e000000-0000-4000-8000-000000000003';
+    const others = [{ member_id: CHAIR, role: 'Chair' }];
+
+    it('adds one beside the others, and saves the rule beside everybody', async () => {
+      const values = { mandateRule: 'ANY_TWO', memberId: TREASURER, role: 'Treasurer', others };
+      await expect(saveSignatory(null, form(values, draft))).rejects.toThrow(
+        `NEXT_REDIRECT:/members/${MEMBER}/signatories`,
+      );
+      expect(apiPut).toHaveBeenLastCalledWith(
+        `/api/v1/members/${MEMBER}/signatories`,
+        {
+          row_version: 4,
+          mandate_rule: 'ANY_TWO',
+          signatories: [...others, { member_id: TREASURER, role: 'Treasurer' }],
+        },
+        KEY,
+      );
+      await expect(
+        saveMandateRule(null, form({ mandateRule: 'ALL', others }, draft)),
+      ).rejects.toThrow('NEXT_REDIRECT');
+      expect(apiPut.mock.calls.at(-1)?.[1]).toEqual({
+        row_version: 4,
+        mandate_rule: 'ALL',
+        signatories: others,
+      });
+    });
+
+    it('removes one, and keeps the rule and everybody else', async () => {
+      getMemberSignatories.mockResolvedValue({
+        mandateRule: 'ANY_ONE',
+        signatories: [
+          { memberId: CHAIR, role: 'Chair' },
+          { memberId: TREASURER, role: 'Treasurer' },
+        ],
+      });
+      expect(await removeSignatory(null, form({}, { ...draft, signatoryId: TREASURER }))).toEqual({
+        ok: true,
+      });
+      expect(apiPut.mock.calls.at(-1)?.[1]).toEqual({
+        row_version: 4,
+        mandate_rule: 'ANY_ONE',
+        signatories: others,
+      });
+    });
+
+    it('says that somebody can no longer sign, without knowing who', async () => {
+      apiPut.mockRejectedValueOnce(refusedWith(422, 'member.signatory_not_eligible'));
+      const values = { mandateRule: 'ANY_TWO', memberId: TREASURER, role: 'Treasurer', others };
+      expect(await saveSignatory(null, form(values, draft))).toMatchObject({
+        formError: expect.stringMatching(/^One of the signatories can no longer sign/) as string,
+      });
     });
   });
 });

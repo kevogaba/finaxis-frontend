@@ -292,8 +292,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   posting date's first page of 100 journals, at most 20 appropriations compared) are a twenty-fifth, named exception:
   a bounded preview and a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
   `docs/superpowers/plans/2026-12-24-platform-drift-04a-appropriations.md`).
-  A member's identifiers (at most one of each type), employments (at most 20) and next of kin, nominees and
-  beneficiaries (at most 20 in one save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
+  A member's identifiers (at most one of each type), employments (at most 20), signatories (at most 50) and next of kin,
+  nominees and beneficiaries (at most 20 in one save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
   sets, which the platform answers whole; no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-24-members-03-record.md`).
   The member search (`/members/find`, `modules/members/find`) is a twenty-seventh, named exception, to the URL rule

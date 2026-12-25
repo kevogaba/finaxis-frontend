@@ -37,6 +37,7 @@ vi.mock('@/modules/members/record/member-record-service', () => ({
   getMember: (...args: unknown[]) => getMember(...args) as unknown,
   getMemberIdentifiers: (...args: unknown[]) => getMemberIdentifiers(...args) as unknown,
   getMemberRelatedParties: () => getMemberRelatedParties() as unknown,
+  getMemberSignatories: () => Promise.resolve({ signatories: [], satisfied: false }),
   getMemberEmployments: () => Promise.resolve({ masked: false, employments: [] }),
 }));
 vi.mock('@/auth/context-service', () => ({
@@ -105,6 +106,7 @@ describe('MemberRecordLayout', () => {
       'Identity and contacts',
       'Employment',
       'Next of kin and nominees',
+      'Signs for',
     ]);
     expect(screen.getByText('Open tab')).toBeInTheDocument();
   });
@@ -122,6 +124,8 @@ describe('MemberRecordLayout', () => {
     getMemberRelatedParties.mockResolvedValue({ parties: [] });
     await show();
     expect(screen.queryByRole('tab', { name: /Next of kin/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Signatories' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Signs for' })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Employment' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Addresses' })).toBeInTheDocument();
   });

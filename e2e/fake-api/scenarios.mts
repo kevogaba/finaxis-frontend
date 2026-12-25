@@ -851,6 +851,8 @@ export const EMPLOYER_IDS = {
 export const MEMBER_IDS = {
   /** Active, with every detail recorded. */
   recorded: '1e000000-0000-4000-8000-000000000001',
+  /** Active, at Westlands. */
+  westlands: '1e000000-0000-4000-8000-000000000016',
   dormant: '1e000000-0000-4000-8000-000000000026',
   suspended: '1e000000-0000-4000-8000-000000000027',
   exiting: '1e000000-0000-4000-8000-000000000028',
@@ -1032,7 +1034,14 @@ function membersSeed(): FakeMember[] {
       id: `1e000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
       displayName,
       memberNumber: `GF-${String(number).padStart(6, '0')}`,
-      memberType: number === ACTIVE_MEMBER_NAMES.length ? 'CORPORATE' : 'INDIVIDUAL',
+      ...(number === ACTIVE_MEMBER_NAMES.length && {
+        memberType: 'CORPORATE',
+        mandateRule: 'ANY_TWO',
+        signatories: [
+          { memberId: MEMBER_IDS.recorded, role: 'Director' },
+          { memberId: MEMBER_IDS.suspended, role: 'Company secretary' },
+        ],
+      }),
       homeBranchId: number <= 15 ? IDS.headOffice : IDS.westlands,
       ...(number === 1 && RECORDED_DETAILS),
     });
@@ -1057,6 +1066,14 @@ function membersSeed(): FakeMember[] {
       displayName: 'Nuru Example',
       memberNumber: 'GF-000028',
       status: 'EXITING',
+      // A joint account of two holders at two branches, so one of them has no name for a reader at
+      // Head Office alone.
+      memberType: 'JOINT',
+      mandateRule: 'ALL',
+      signatories: [
+        { memberId: MEMBER_IDS.recorded, role: 'Holder' },
+        { memberId: MEMBER_IDS.westlands, role: 'Holder' },
+      ],
     }),
     member({
       id: MEMBER_IDS.exited,
