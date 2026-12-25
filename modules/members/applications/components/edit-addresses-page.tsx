@@ -11,13 +11,14 @@ export function EditAddressesPage({ memberId, only }: { memberId: string; only?:
       memberId={memberId}
       title={only ? `Edit ${ADDRESS_TITLES[only].toLowerCase()}` : 'Add addresses'}
       section={only && ADDRESS_TITLES[only]}
+      proposable
     >
-      {async ({ member, contextOrganisationId }) => {
+      {async ({ member, contextOrganisationId, proposes }) => {
         const country = await getOrganisationCountry();
         return (
           <AddressesForm
             key={member.rowVersion}
-            draft={{ memberId, rowVersion: member.rowVersion }}
+            draft={{ memberId, rowVersion: member.rowVersion, proposes }}
             defaults={addressesDefaults(member, country)}
             only={only}
             countries={member.addresses.reduce(

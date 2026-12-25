@@ -3,7 +3,14 @@
 import Alert from '@mui/material/Alert';
 import TextField from '@mui/material/TextField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useController, useForm, useWatch, type Control } from 'react-hook-form';
+import {
+  useController,
+  useForm,
+  useWatch,
+  type Control,
+  type FieldValues,
+  type Path,
+} from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { FormAction } from '@/lib/api/action-result';
 import type { SelectOption } from '@/lib/countries';
@@ -26,8 +33,13 @@ const waysOut = ({ memberId }: DraftRef) => {
 
 const FILE_HELP = 'A JPEG or PNG image, or a PDF, of at most 5 MB.';
 
-function FileField({ control }: { control: Control<DocumentFormValues> }) {
-  const { field, fieldState } = useController({ control, name: 'file' });
+/** The one file of a form whose values hold it as `file`. */
+export function FileField<V extends FieldValues & { file: File | null }>({
+  control,
+}: {
+  control: Control<V>;
+}) {
+  const { field, fieldState } = useController({ control, name: 'file' as Path<V> });
   return (
     <TextField
       type="file"

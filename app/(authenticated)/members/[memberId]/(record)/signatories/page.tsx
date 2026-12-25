@@ -10,7 +10,7 @@ import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { SignatoryActions } from '@/modules/members/applications/components/signatory-actions';
-import { editBlockFor } from '@/modules/members/applications/draft-access';
+import { editingFor } from '@/modules/members/applications/draft-access';
 import { noRoomForSignatory } from '@/modules/members/applications/signatories-schema';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import { SignatoriesTable } from '@/modules/members/record/components/signatories-table';
@@ -44,7 +44,8 @@ export default async function MemberSignatoriesPage({
   }
   const set = read.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
-  const editable = editBlockFor(member.value, resolved?.profile) === null;
+  const editing = editingFor(member.value, resolved?.profile);
+  const editable = editing !== null;
   const noRoom = editable ? noRoomForSignatory(set.signatories) : null;
   const shortfall = set.signatories.length > 0 ? mandateShortfall(set) : null;
   const base = `/members/${memberId}/edit/signatories`;
@@ -93,7 +94,7 @@ export default async function MemberSignatoriesPage({
               editable
                 ? (signatory) => (
                     <SignatoryActions
-                      draft={{ memberId, rowVersion: set.rowVersion }}
+                      draft={{ memberId, rowVersion: set.rowVersion, ...editing }}
                       signatoryId={signatory.memberId}
                       name={
                         signatory.displayName ?? `${signatoryName(signatory)}, ${signatory.role}`

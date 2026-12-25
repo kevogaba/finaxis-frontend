@@ -16,15 +16,20 @@ export default async function EditPersonalDetailsPage({
 }) {
   const { memberId } = await params;
   return (
-    <EditDraftPage memberId={memberId} title="Edit personal details" section="Personal details">
-      {({ member, contextOrganisationId }) => {
+    <EditDraftPage
+      memberId={memberId}
+      title="Edit personal details"
+      section="Personal details"
+      proposable
+    >
+      {({ member, contextOrganisationId, proposes }) => {
         // Only a person has any.
         if (!isIndividual(member.memberType)) redirect(`/members/${memberId}`);
         return (
           <PersonalDetailsForm
             // A reload after a stale save starts the form again, on the version it brings.
             key={member.rowVersion}
-            draft={{ memberId, rowVersion: member.rowVersion }}
+            draft={{ memberId, rowVersion: member.rowVersion, proposes }}
             defaults={personalDefaults(member)}
             countries={withCurrent(countryOptions(), member.person?.nationality ?? undefined)}
             contextOrganisationId={contextOrganisationId}

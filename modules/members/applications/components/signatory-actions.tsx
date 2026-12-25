@@ -23,7 +23,11 @@ export function SignatoryActions({
       name={name}
       href={`/members/${draft.memberId}/edit/signatories/${signatoryId}`}
       remove={removeSignatory}
-      description="This person no longer signs for the member. Their own record doesn't change."
+      description={
+        draft.proposes
+          ? 'They stop signing for the member once a second person approves it.'
+          : "This person no longer signs for the member. Their own record doesn't change."
+      }
       contextOrganisationId={contextOrganisationId}
     />
   );

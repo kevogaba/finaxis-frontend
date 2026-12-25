@@ -28,8 +28,8 @@ const titleOf = (edits: EditSignatoryPageProps['edits']) => {
 /** The signing rule, a new signatory or a recorded one's role, each on a page of its own. */
 export function EditSignatoryPage({ memberId, edits }: EditSignatoryPageProps) {
   return (
-    <EditDraftPage memberId={memberId} title={titleOf(edits)}>
-      {async ({ member, contextOrganisationId }) => {
+    <EditDraftPage memberId={memberId} title={titleOf(edits)} proposable>
+      {async ({ member, contextOrganisationId, proposes }) => {
         // A person signs for themselves.
         if (isIndividual(member.memberType)) redirect(`/members/${memberId}`);
         const read = await load(getMemberSignatories(memberId));
@@ -42,7 +42,7 @@ export function EditSignatoryPage({ memberId, edits }: EditSignatoryPageProps) {
         }
         const set = read.value;
         const form = {
-          draft: { memberId, rowVersion: set.rowVersion },
+          draft: { memberId, rowVersion: set.rowVersion, proposes },
           joint: member.memberType === 'JOINT',
           contextOrganisationId,
         };

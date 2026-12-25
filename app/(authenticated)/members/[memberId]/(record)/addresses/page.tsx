@@ -1,7 +1,7 @@
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { PageStack } from '@/components/data-display/page-stack';
 import { load } from '@/lib/api/load';
-import { editBlockFor } from '@/modules/members/applications/draft-access';
+import { editingFor } from '@/modules/members/applications/draft-access';
 import { AddressCards } from '@/modules/members/record/components/address-cards';
 import { getMember } from '@/modules/members/record/member-record-service';
 
@@ -16,7 +16,7 @@ export default async function MemberAddressesPage({
     getCurrentContextProfile(),
   ]);
   if (!member.ok) return null; // the layout renders the failure
-  const block = editBlockFor(
+  const editing = editingFor(
     member.value,
     selected.kind === 'resolved' ? selected.profile : undefined,
   );
@@ -24,7 +24,7 @@ export default async function MemberAddressesPage({
     <PageStack>
       <AddressCards
         addresses={member.value.addresses}
-        editHref={block === null ? `/members/${memberId}/edit/addresses` : undefined}
+        editHref={editing ? `/members/${memberId}/edit/addresses` : undefined}
       />
     </PageStack>
   );

@@ -5,7 +5,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { WizardForm } from '@/components/data-display/wizard-form';
-import { DraftFailure } from './draft-form-parts';
+import { DraftFailure, PROPOSE } from './draft-form-parts';
 import type { DraftFormState } from './use-draft-form';
 
 export interface DraftStep<V extends FieldValues> {
@@ -85,7 +85,7 @@ export function DraftWizard<V extends FieldValues>({
         setActive(active - 1);
       }}
       cancelHref={cancelHref}
-      submitLabel={submitLabel}
+      submitLabel={state.proposes ? PROPOSE : submitLabel}
       pending={pending}
       alerts={
         ((failure || blocked) && !pending) || highlighted.length > 0 ? (

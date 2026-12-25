@@ -9,7 +9,7 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { formatInstant } from '@/lib/format';
 import { DocumentActions } from '@/modules/members/applications/components/document-actions';
-import { editBlockFor } from '@/modules/members/applications/draft-access';
+import { editingFor } from '@/modules/members/applications/draft-access';
 import { FileDownload } from '@/modules/members/record/components/file-download';
 import { DocumentsTable } from '@/modules/members/record/components/documents-table';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
@@ -55,7 +55,9 @@ export default async function MemberDocumentsPage({
   const { documents, rowVersion } = read.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
   const holder = permissionHolder(resolved?.profile);
-  const editable = editBlockFor(member.value, resolved?.profile) === null;
+  const editing = editingFor(member.value, resolved?.profile);
+  // A member's documents are changed by adding to them: a new one takes the place of the old.
+  const editable = editing?.proposes === false;
   const opensAll = holdsDocumentView(holder, member.value.homeBranchId);
   const addedOn = ({ uploadedAt }: MemberDocument) => formatInstant(uploadedAt, timeZone).date;
   const rowActions = (document: MemberDocument) => {
@@ -89,7 +91,7 @@ export default async function MemberDocumentsPage({
         opensAll || documents.every(({ type }) => replacesDocument(type)) ? undefined : NEEDS_ACCESS
       }
       actions={
-        editable && (
+        editing && (
           <Button
             component={NextLink}
             href={`/members/${memberId}/edit/documents/new`}

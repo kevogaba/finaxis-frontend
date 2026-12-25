@@ -159,10 +159,15 @@ export function DraftFieldset({ title, children }: { title: string; children: Re
 
 const RELOADS: ReadonlySet<string> = new Set([
   'member.stale',
+  'member.change_pending',
+  'member.change_stale',
   'member.employer_stale',
   'member.employer_change_pending',
   'idempotency_key_reused',
 ]);
+
+/** What every form says it does for a member already admitted. */
+export const PROPOSE = 'Propose change';
 
 interface DraftFormProps {
   state: DraftFormState;
@@ -177,7 +182,7 @@ interface DraftFormProps {
 
 /** What went wrong with a save, with a way to the page's current state where that is what helps. */
 export function DraftFailure({
-  state: { alertRef, blocked, failure, pending },
+  state: { alertRef, blocked, failure, pending, proposes },
   reloadHref,
   reloadLabel = 'Reload without saving',
 }: Pick<DraftFormProps, 'state' | 'reloadHref' | 'reloadLabel'>) {
@@ -185,8 +190,9 @@ export function DraftFailure({
   if (blocked) {
     return (
       <Alert ref={alertRef} severity="error" tabIndex={-1}>
-        Nothing was saved. Something recorded elsewhere on this application has to be corrected
-        first: check its other sections.
+        {proposes
+          ? 'Nothing was proposed. Something else on this record has to be corrected first: check its other sections.'
+          : 'Nothing was saved. Something recorded elsewhere on this application has to be corrected first: check its other sections.'}
       </Alert>
     );
   }
@@ -241,7 +247,7 @@ export function DraftForm({
           Cancel
         </Button>
         <Button ref={submitRef} type="submit" variant="contained" loading={pending}>
-          {submitLabel}
+          {state.proposes ? PROPOSE : submitLabel}
         </Button>
       </Box>
     </Box>

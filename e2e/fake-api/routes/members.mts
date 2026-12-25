@@ -556,7 +556,7 @@ const wireDate = (value: unknown) => matching(value, isWireDate);
 
 export const isoOfWire = (wire: string) => wire.split('-').reverse().join('-');
 
-interface DraftBody {
+export interface DraftBody {
   homeBranchId: string;
   preferredLanguage: string | undefined;
   person: FakeMemberPerson | undefined;
@@ -565,55 +565,71 @@ interface DraftBody {
   addresses: FakeMemberAddress[];
 }
 
+const alpha2 = (text: string) => /^[A-Z]{2}$/.test(text);
+
+export function statedPerson(value: unknown): FakeMemberPerson {
+  const person = objectBody(value, PERSON_KEYS);
+  const dateOfBirth = wireDate(person.date_of_birth);
+  if (dateOfBirth && isoOfWire(dateOfBirth) > new Date().toISOString().slice(0, 10)) {
+    throw invalidBody();
+  }
+  return {
+    firstName: required(person.first_name, 100),
+    middleName: boundedText(person.middle_name, 100) ?? undefined,
+    lastName: required(person.last_name, 100),
+    dateOfBirth,
+    placeOfBirth: boundedText(person.place_of_birth, 100) ?? undefined,
+    occupation: boundedText(person.occupation, 100) ?? undefined,
+    gender: oneOf(person.gender, GENDERS),
+    maritalStatus: oneOf(person.marital_status, MARITAL),
+    nationality: matching(person.nationality, alpha2),
+  };
+}
+
+export function statedAddresses(listed: unknown): FakeMemberAddress[] {
+  if (!Array.isArray(listed) || listed.length > 2) throw invalidBody();
+  return listed.map((item: unknown) => {
+    const address = objectBody(item, ADDRESS_KEYS);
+    const type = address.address_type;
+    const countryCode = matching(address.country_code, alpha2);
+    if ((type !== 'PHYSICAL' && type !== 'POSTAL') || countryCode === undefined) {
+      throw invalidBody();
+    }
+    return {
+      type,
+      line1: required(address.line1, 200),
+      line2: boundedText(address.line2, 200) ?? undefined,
+      locality: boundedText(address.locality, 100) ?? undefined,
+      region: boundedText(address.region, 100) ?? undefined,
+      postalCode: boundedText(address.postal_code, 20) ?? undefined,
+      countryCode,
+    };
+  });
+}
+
+export const statedLanguage = (value: unknown) =>
+  matching(value, (text) => /^[a-z]{2}$/.test(text));
+
+export const statedName = (value: unknown) => boundedText(value, 200) ?? undefined;
+
 /** The request's own validation (`MemberApiDtos`): every failure is one 400 that names nothing. */
 function draftBody(body: Record<string, unknown>): DraftBody {
   const homeBranchId = body.home_branch_id;
   if (typeof homeBranchId !== 'string' || !UUID_PATTERN.test(homeBranchId)) throw invalidBody();
-  const stated = body.person ?? undefined;
-  const person = stated === undefined ? undefined : objectBody(stated, PERSON_KEYS);
-  const dateOfBirth = wireDate(person?.date_of_birth);
-  if (dateOfBirth && isoOfWire(dateOfBirth) > new Date().toISOString().slice(0, 10)) {
-    throw invalidBody();
-  }
-  const listed = body.addresses ?? [];
-  if (!Array.isArray(listed) || listed.length > 2) throw invalidBody();
-  const alpha2 = (text: string) => /^[A-Z]{2}$/.test(text);
   return {
     homeBranchId,
-    preferredLanguage: matching(body.preferred_language, (text) => /^[a-z]{2}$/.test(text)),
-    name: boundedText(body.name, 200) ?? undefined,
-    person: person && {
-      firstName: required(person.first_name, 100),
-      middleName: boundedText(person.middle_name, 100) ?? undefined,
-      lastName: required(person.last_name, 100),
-      dateOfBirth,
-      placeOfBirth: boundedText(person.place_of_birth, 100) ?? undefined,
-      occupation: boundedText(person.occupation, 100) ?? undefined,
-      gender: oneOf(person.gender, GENDERS),
-      maritalStatus: oneOf(person.marital_status, MARITAL),
-      nationality: matching(person.nationality, alpha2),
-    },
-    addresses: listed.map((item: unknown) => {
-      const address = objectBody(item, ADDRESS_KEYS);
-      const type = address.address_type;
-      const countryCode = matching(address.country_code, alpha2);
-      if ((type !== 'PHYSICAL' && type !== 'POSTAL') || countryCode === undefined) {
-        throw invalidBody();
-      }
-      return {
-        type,
-        line1: required(address.line1, 200),
-        line2: boundedText(address.line2, 200) ?? undefined,
-        locality: boundedText(address.locality, 100) ?? undefined,
-        region: boundedText(address.region, 100) ?? undefined,
-        postalCode: boundedText(address.postal_code, 20) ?? undefined,
-        countryCode,
-      };
-    }),
+    preferredLanguage: statedLanguage(body.preferred_language),
+    name: statedName(body.name),
+    person: (body.person ?? undefined) === undefined ? undefined : statedPerson(body.person),
+    addresses: statedAddresses(body.addresses ?? []),
   };
 }
 
-function requireActiveBranch(context: RouteContext, access: AccessContext, branchId: string): void {
+export function requireActiveBranch(
+  context: RouteContext,
+  access: AccessContext,
+  branchId: string,
+): void {
   const active = context.state.branches.some(
     (branch) =>
       branch.id === branchId &&
@@ -626,7 +642,7 @@ function requireActiveBranch(context: RouteContext, access: AccessContext, branc
 }
 
 /** `MemberDraftRules.detailsOf`: what the register accepts beyond the request's shape. */
-function detailsOf(
+export function detailsOf(
   state: RunState,
   { organisation }: AccessContext,
   type: FakeMember['memberType'],
@@ -1206,13 +1222,9 @@ async function replaceEmployments(context: RouteContext): Promise<void> {
 }
 
 /** `PUT /members/{id}/signatories`: the rule and everybody who signs (`MemberSignatoryService`). */
-async function replaceSignatories(context: RouteContext): Promise<void> {
-  const access = requireContext(context);
-  requireAuthority(access, [CAPTURE]);
-  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
-  const raw = await readBody(context.req);
-  const body = objectBody(raw, ['row_version', 'mandate_rule', 'signatories']);
-  const rowVersion = versionOf(body);
+export type FakeMandate = Required<Pick<FakeMember, 'mandateRule' | 'signatories'>>;
+
+export function statedMandate(body: Record<string, unknown>): FakeMandate {
   const rule = (['ANY_ONE', 'ANY_TWO', 'ALL'] as const).find(
     (known) => known === body.mandate_rule,
   );
@@ -1224,30 +1236,49 @@ async function replaceSignatories(context: RouteContext): Promise<void> {
     if (memberId === undefined) throw invalidBody();
     return { memberId, role: required(signatory.role, 60).trim() };
   });
+  return { mandateRule: rule, signatories: stated };
+}
+
+/** `set`: where a refusal names a signatory, one level down inside a change. */
+export function requireSignatories(
+  { state }: RouteContext,
+  access: AccessContext,
+  member: FakeMember,
+  stated: readonly FakeSignatory[],
+  set = 'signatories',
+): void {
+  if (member.memberType === 'INDIVIDUAL') {
+    throw problem(422, 'member.signatories_not_allowed', 'An individual has no signatories.');
+  }
+  const repeated = stated.findIndex(({ memberId }, at) =>
+    stated.slice(0, at).some((earlier) => earlier.memberId === memberId),
+  );
+  if (repeated !== -1) throw entryRefusal('member.signatory_repeated', set, repeated);
+  const ineligible = stated.findIndex(
+    ({ memberId }) =>
+      !state.members?.some(
+        (person) =>
+          person.id === memberId &&
+          person.organisationId === access.organisation.id &&
+          person.memberType === 'INDIVIDUAL',
+      ),
+  );
+  if (ineligible !== -1) throw entryRefusal('member.signatory_not_eligible', set, ineligible);
+}
+
+async function replaceSignatories(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'mandate_rule', 'signatories']);
+  const rowVersion = versionOf(body);
+  const mandate = statedMandate(body);
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    if (member.memberType === 'INDIVIDUAL') {
-      throw problem(422, 'member.signatories_not_allowed', 'An individual has no signatories.');
-    }
-    const repeated = stated.findIndex(({ memberId }, at) =>
-      stated.slice(0, at).some((earlier) => earlier.memberId === memberId),
-    );
-    if (repeated !== -1) throw entryRefusal('member.signatory_repeated', 'signatories', repeated);
-    const ineligible = stated.findIndex(
-      ({ memberId }) =>
-        !context.state.members?.some(
-          (person) =>
-            person.id === memberId &&
-            person.organisationId === access.organisation.id &&
-            person.memberType === 'INDIVIDUAL',
-        ),
-    );
-    if (ineligible !== -1) {
-      throw entryRefusal('member.signatory_not_eligible', 'signatories', ineligible);
-    }
-    member.signatories = stated;
-    member.mandateRule = rule;
+    requireSignatories(context, access, member, mandate.signatories);
+    Object.assign(member, mandate);
     member.rowVersion += 1;
     member.updatedAt = new Date().toISOString();
     recordMemberEvent(context, access, member, 'member.signatories_replace');
@@ -1319,10 +1350,8 @@ export function touch(
   recordMemberEvent(context, access, member, action);
 }
 
-/** `POST /members/{id}/documents/{type}`: the body is the file, and the version is in the query. */
-async function uploadDocument(context: RouteContext): Promise<void> {
-  const access = requireContext(context);
-  requireAuthority(access, [CAPTURE]);
+/** An upload's request: the body is the file, and the rest is in the query. */
+export async function readUpload(context: RouteContext, access: AccessContext) {
   const file = await readRawBody(context.req);
   const refuse = (status: number, code: string) => problem(status, code, 'Not accepted.');
   if (file.length > MAX_DOCUMENT_BYTES) throw refuse(413, 'request_body_too_large');
@@ -1336,32 +1365,50 @@ async function uploadDocument(context: RouteContext): Promise<void> {
   if (!/^\d+$/.test(version)) throw invalidBody();
   requireTenantContext(access);
   const contentType = context.req.headers['content-type'] ?? '';
-  const fingerprint = [version, expiresOn, contentType, file.toString('base64')];
-  sendIdempotent(
-    context,
-    fingerprint,
-    () => {
-      const member = lockDraft(context, access, Number(version));
-      if (limit === 0) throw refuse(422, 'member.document_type_not_allowed');
-      const held = member.documents ?? [];
-      if (limit > 1 && held.filter((document) => document.type === type).length >= limit) {
-        throw refuse(409, 'member.document_limit_reached');
-      }
+  const content = file.toString('base64');
+  return {
+    type,
+    limit,
+    rowVersion: Number(version),
+    fingerprint: [version, expiresOn, contentType, content],
+    /** The stored file, once its first bytes are what its type says. */
+    store: (): FakeMemberDocument => {
       if (file.length === 0) throw refuse(422, 'document_store.empty');
       const start = FILE_STARTS[contentType];
       if (!start) throw refuse(422, 'document_store.type_not_allowed');
       if (start.some((byte, index) => file[index] !== byte)) {
         throw refuse(422, 'document_store.content_mismatch');
       }
-      const document: FakeMemberDocument = {
+      return {
         id: randomUUID(),
         type,
         paymentReference: null,
         expiresOn,
         uploadedAt: new Date().toISOString(),
         contentType,
-        content: file.toString('base64'),
+        content,
       };
+    },
+  };
+}
+
+/** `POST /members/{id}/documents/{type}`. */
+async function uploadDocument(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  const { type, limit, rowVersion, fingerprint, store } = await readUpload(context, access);
+  const refuse = (status: number, code: string) => problem(status, code, 'Not accepted.');
+  sendIdempotent(
+    context,
+    fingerprint,
+    () => {
+      const member = lockDraft(context, access, rowVersion);
+      if (limit === 0) throw refuse(422, 'member.document_type_not_allowed');
+      const held = member.documents ?? [];
+      if (limit > 1 && held.filter((document) => document.type === type).length >= limit) {
+        throw refuse(409, 'member.document_limit_reached');
+      }
+      const document = store();
       member.documents = [...held.filter((each) => limit > 1 || each.type !== type), document];
       touch(context, access, member, 'member.document_upload');
       return documentAnswer(member, document.id);

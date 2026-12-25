@@ -346,6 +346,26 @@ A change needs, among its own files: `ID_SCAN` for a new national ID or passport
 `MANDATE` for signatories, and `SIGNED_FORM` for any difference in the phone number, the nominees or the beneficiaries.
 Withdraw is its proposer's (403 `member.change_not_proposer`).
 
+**Proposing one** is `POST .../changes` with the member's `row_version` and the sections that change: `home_branch_id`, `identity`
+(`{ person }` or `{ name }`), `addresses` (2), `preferred_language`, `identifiers` (6), `related_parties` (20), `employments` (20), `signatories`
+(`{ mandate_rule, signatories }`, 50) and `documents: true` for room for files. At most 30 a minute. It answers 201 with the change's `id` and
+`row_version`. A set is stated whole. It refuses in this order:
+
+| Refusal                                                                       | When                                                       |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 409 `member.change_not_allowed`, `member.erased`                              | The status, or the erasure                                 |
+| 409 `member.stale`                                                            | The member changed since it was read                       |
+| 409 `member.change_pending`                                                   |                                                            |
+| 403, 422 `member.home_branch_not_active`                                      | A move, at the new branch                                  |
+| The refusals of a draft's own section; `signatories.signatories[n]` names one |                                                            |
+| 422 `member.change_too_large`                                                 |                                                            |
+| 422 `member.change_empty`                                                     | **Any** section stated is what the member has, or none was |
+
+**Its files** are its proposer's, on the change's `row_version`: `POST .../changes/{id}/documents/{type}?row_version&expires_on&replaces` (the file
+as the whole body; `replaces` names a current document of the type, up to 5 times) and `POST .../documents/{id}/remove`. Every type but
+`PROOF_OF_PAYMENT` and `DEATH_RECORD`. 409 `member.change_documents_not_declared`, `member.document_limit_reached`; 422
+`member.document_replacement_invalid`. Files can't be declared later, so every proposal here has room for them.
+
 ## Message templates: `/api/v1/tenant/notification-templates`
 
 `GET` lists the texts of the messages to applicants and members, the institution's own first, then the platform's 46,

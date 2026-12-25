@@ -206,7 +206,11 @@ export function PersonalDetailsForm({
         name="dateOfBirth"
         label={PERSONAL_LABELS.dateOfBirth}
         type="date"
-        help="Personal details count as added once this is recorded."
+        help={
+          person.draft.proposes
+            ? undefined
+            : 'Personal details count as added once this is recorded.'
+        }
       />
       <DraftTextField
         control={control}

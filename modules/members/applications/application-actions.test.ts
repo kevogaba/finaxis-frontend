@@ -727,6 +727,83 @@ describe('member application actions', () => {
     });
   });
 
+  describe('a member already admitted', () => {
+    const CHANGE = '1ea00000-0000-4000-8000-000000000001';
+    const PATH = `/api/v1/members/${MEMBER}/changes`;
+    const proposing = { ...draft, proposes: '1' };
+    const values = { ...personal, firstName: 'Amina', lastName: 'Draftee' };
+
+    beforeEach(() => {
+      apiPost.mockResolvedValue({ id: CHANGE });
+    });
+
+    it('proposes only what differs, with room for files, and opens the change', async () => {
+      await expect(savePersonalDetails(null, form(values, proposing))).rejects.toThrow(
+        `NEXT_REDIRECT:/members/${MEMBER}/changes/${CHANGE}`,
+      );
+      expect(apiPost).toHaveBeenLastCalledWith(
+        PATH,
+        {
+          row_version: 4,
+          identity: {
+            person: { first_name: 'Amina', last_name: 'Draftee', date_of_birth: '01-02-1990' },
+          },
+          documents: true,
+        },
+        KEY,
+      );
+      expect(apiPut).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when nothing differs', async () => {
+      const same = { ...values, dateOfBirth: '' };
+      expect(await saveNameAndMembership(null, form(same, proposing))).toMatchObject({
+        code: 'member.change_empty',
+        formError: 'Nothing here differs from the record, so there is nothing to propose.',
+      });
+      expect(apiPost).not.toHaveBeenCalled();
+    });
+
+    it('proposes the signatories whole, and says who can’t sign', async () => {
+      const others = [{ member_id: HEAD_OFFICE, role: 'Chair' }];
+      const rule = { mandateRule: 'ALL', others };
+      await expect(saveMandateRule(null, form(rule, proposing))).rejects.toThrow('/changes/');
+      expect(apiPost.mock.calls.at(-1)?.[1]).toEqual({
+        row_version: 4,
+        signatories: { mandate_rule: 'ALL', signatories: others },
+        documents: true,
+      });
+      apiPost.mockRejectedValueOnce(
+        refusedWith(422, 'member.signatory_not_eligible', 'signatories.signatories[0]'),
+      );
+      expect(await saveMandateRule(null, form(rule, proposing))).toMatchObject({
+        formError: expect.stringMatching(/^The signatory recorded as Chair/) as string,
+      });
+      getMemberSignatories.mockResolvedValue({
+        mandateRule: 'ANY_ONE',
+        signatories: [{ memberId: MEMBER, role: 'Treasurer' }],
+      });
+      await expect(
+        removeSignatory(null, form({}, { ...proposing, signatoryId: MEMBER })),
+      ).rejects.toThrow('/changes/');
+      expect(apiPost.mock.calls.at(-1)?.[1]).toMatchObject({
+        signatories: { mandate_rule: 'ANY_ONE', signatories: [] },
+      });
+    });
+
+    it.each([
+      ['member.stale', /record changed after you opened this page/],
+      ['member.change_pending', /Another change to this member is waiting/],
+      ['member.change_not_allowed', /can no longer be changed/],
+      ['idempotency_key_reused', /first try was proposed/],
+    ])('explains %s', async (code, message) => {
+      apiPost.mockRejectedValueOnce(refusedWith(409, code));
+      expect(await savePersonalDetails(null, form(values, proposing))).toMatchObject({
+        formError: expect.stringMatching(message) as string,
+      });
+    });
+  });
+
   describe('the documents', () => {
     const DOCUMENT = '1e600000-0000-4000-8000-000000000001';
     const scan = new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' });

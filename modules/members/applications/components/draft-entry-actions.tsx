@@ -8,12 +8,15 @@ import { focusRecordTitle } from '@/components/data-display/focus-record-title';
 import NextLink from '@/components/navigation/next-link';
 import { useToast } from '@/components/providers/toast-provider';
 import type { FormAction } from '@/lib/api/action-result';
+import { PROPOSE } from './draft-form-parts';
 import type { DraftRef } from './use-draft-form';
 
 interface DraftEntryActionsProps {
   draft: DraftRef;
   /** The entry's id, under the name the action reads it by. */
   entry: { field: string; id: string };
+  /** What else the action needs. */
+  sent?: Readonly<Record<string, string>>;
   /** What a reader calls it, in the buttons' names and the question. */
   name: string;
   /** Where it is edited; without it there is nothing to edit. */
@@ -21,6 +24,8 @@ interface DraftEntryActionsProps {
   /** Another way in, between Edit and Remove. */
   more?: ReactNode;
   remove: FormAction;
+  /** What a reader is told once it is gone. */
+  removed?: string;
   /** What removing it does. */
   description: string;
   contextOrganisationId?: string;
@@ -30,10 +35,12 @@ interface DraftEntryActionsProps {
 export function DraftEntryActions({
   draft,
   entry,
+  sent = {},
   name,
   href,
   more,
   remove,
+  removed: told = 'Removed from the application',
   description,
   contextOrganisationId,
 }: DraftEntryActionsProps) {
@@ -77,7 +84,7 @@ export function DraftEntryActions({
         tone="error"
         title={`Remove ${name}?`}
         description={description}
-        confirmLabel="Remove"
+        confirmLabel={draft.proposes ? PROPOSE : 'Remove'}
         action={remove}
         contextOrganisationId={contextOrganisationId}
         onClose={() => {
@@ -86,12 +93,16 @@ export function DraftEntryActions({
         onSuccess={() => {
           removed.current = true;
           setOpen(false);
-          notify('Removed from the application');
+          notify(told);
         }}
       >
         <input type="hidden" name="memberId" value={draft.memberId} />
         <input type="hidden" name="rowVersion" value={draft.rowVersion} />
         <input type="hidden" name={entry.field} value={entry.id} />
+        {draft.proposes && <input type="hidden" name="proposes" value="1" />}
+        {Object.entries(sent).map(([field, value]) => (
+          <input key={field} type="hidden" name={field} value={value} />
+        ))}
       </ConfirmDialog>
     </Box>
   );

@@ -13,6 +13,8 @@ const SUBMIT_FAILED =
 export interface DraftRef {
   memberId: string;
   rowVersion: number;
+  /** Set for a member already admitted: what is saved is proposed, and a second person approves it. */
+  proposes?: boolean;
 }
 
 interface DraftFormOptions<V extends FieldValues> {
@@ -104,6 +106,7 @@ export function useDraftForm<V extends FieldValues>(
     if (draft) {
       formData.set('memberId', draft.memberId);
       formData.set('rowVersion', String(draft.rowVersion));
+      if (draft.proposes) formData.set('proposes', '1');
     }
     for (const [name, value] of Object.entries(sent)) formData.set(name, value);
     if (contextOrganisationId) formData.set('contextOrganisationId', contextOrganisationId);
@@ -125,6 +128,7 @@ export function useDraftForm<V extends FieldValues>(
     failure,
     highlighted,
     pending,
+    proposes: draft?.proposes === true,
     refuseHalfTyped,
     save,
     submitRef,

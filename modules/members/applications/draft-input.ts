@@ -32,6 +32,12 @@ export function startInput<S extends z.ZodType>(schema: S) {
   }));
 }
 
+/** Whether the member is admitted already: what is saved then waits for a second person. */
+const proposes = z
+  .literal('1')
+  .optional()
+  .transform((sent) => sent === '1');
+
 /** One section of a draft: `rowVersion` is the one its page was opened on. */
 export function draftInput<S extends z.ZodType>(schema: S) {
   return z
@@ -39,12 +45,14 @@ export function draftInput<S extends z.ZodType>(schema: S) {
       idempotencyKey: z.uuid(),
       memberId: uuidSchema,
       rowVersion: z.coerce.number().int().min(0),
+      proposes,
       values: z.string(),
     })
     .transform((input, context) => ({
       idempotencyKey: input.idempotencyKey,
       memberId: input.memberId,
       rowVersion: input.rowVersion,
+      proposes: input.proposes,
       values: formValues(schema)(input, context),
     }));
 }
@@ -54,6 +62,7 @@ export const removePartyInput = z.object({
   idempotencyKey: z.uuid(),
   memberId: uuidSchema,
   rowVersion: z.coerce.number().int().min(0),
+  proposes,
   partyId: uuidSchema,
 });
 
@@ -77,8 +86,11 @@ export type Explained = readonly [string, string, Partial<Record<string, string>
 
 /** The place in the request's `set` that a refusal names (`identifiers[1]`), or `null`. */
 export function refusedEntry(result: ActionResult, set: string): number | null {
-  if (result.ok || !result.field?.startsWith(`${set}[`)) return null;
-  const place = /^\[(\d{1,2})\]$/.exec(result.field.slice(set.length));
+  if (result.ok) return null;
+  // A change holds the signatories inside a section of the same name.
+  const field = result.field?.replace(/^signatories\./, '');
+  if (!field?.startsWith(`${set}[`)) return null;
+  const place = /^\[(\d{1,2})\]$/.exec(field.slice(set.length));
   return place ? Number(place[1]) : null;
 }
 
@@ -129,6 +141,31 @@ export const explainAll = (result: ActionResult, explained: readonly Explained[]
 
 /** The register's refusals of a draft in plain words, never the platform's own text. */
 export const explainDraft = (result: ActionResult): ActionResult => explainAll(result, EXPLAINED);
+
+const PROPOSAL_EXPLAINED: readonly Explained[] = [
+  ['member.stale', 'This record changed after you opened this page. Nothing was proposed.'],
+  ['member.change_empty', 'Nothing here differs from the record, so there is nothing to propose.'],
+  [
+    'member.change_pending',
+    'Another change to this member is waiting for a second person. Nothing was proposed. See it under Changes.',
+  ],
+  ['member.change_not_allowed', 'This member can no longer be changed: they have left.'],
+  ['member.change_too_large', 'This is too much for one change. Propose it in parts.'],
+  ['member.erased', "This person's details were erased, so the record can't be changed."],
+  [
+    'member.home_branch_not_active',
+    'The member needs an active home branch. Nothing was proposed.',
+    { homeBranchId: "This branch isn't active. Choose another." },
+  ],
+  [
+    'idempotency_key_reused',
+    'Your first try was proposed, without what you changed since. See it under Changes.',
+  ],
+];
+
+/** The same refusals in the words of a proposed change, when that is what the form sent. */
+export const explainProposal = (formData: FormData, result: ActionResult): ActionResult =>
+  formData.has('proposes') ? explainAll(result, PROPOSAL_EXPLAINED) : result;
 
 const START_EXPLAINED: readonly Explained[] = [
   // The by-laws are read on it too, for everyone but an individual.

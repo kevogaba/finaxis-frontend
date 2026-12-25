@@ -284,6 +284,21 @@ describe('PersonalDetailsForm', () => {
     });
   });
 
+  it('says when personal details count as added, for an application alone', () => {
+    const note = /count as added/;
+    const { unmount } = show();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    unmount();
+    renderWithProviders(
+      <PersonalDetailsForm
+        draft={{ ...DRAFT, proposes: true }}
+        defaults={PERSON}
+        countries={countries}
+      />,
+    );
+    expect(screen.queryByText(note)).toBeNull();
+  });
+
   it('offers a reload when the application changed, and keeps what was typed until then', async () => {
     savePersonalDetails.mockResolvedValue(
       failure({ code: 'member.stale', formError: 'This application changed.' }),

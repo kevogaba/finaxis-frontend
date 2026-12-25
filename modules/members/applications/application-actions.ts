@@ -6,8 +6,11 @@ import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPatch, apiPost, apiPostFile, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { BackendApiError } from '@/auth/backend-api';
 import { explain } from '@/lib/api/explain-action-result';
 import { PHONE_INVALID } from '@/lib/phone';
+import { changeHref } from '../changes/change-query';
+import { statedSections } from '../changes/propose';
 import {
   getMember,
   getMemberEmployments,
@@ -29,6 +32,7 @@ import {
   draftInput,
   explainAll,
   explainDraft,
+  explainProposal,
   explainStart,
   explainWithoutMembership,
   refusedEntry,
@@ -62,6 +66,7 @@ import {
   documentUploadSchema,
   uploadPath,
 } from './documents-schema';
+import { DOCUMENTS_EXPLAINED } from './documents-explained';
 
 const startedSchema = z.object({ id: uuidSchema });
 
@@ -99,18 +104,41 @@ export async function startApplication(
   );
 }
 
+/** The same save for a member already admitted: a change, which a second person approves. It always
+ * has room for files, because only its proposer can add them and only until it is decided. */
+async function propose(
+  input: { idempotencyKey: string; memberId: string; rowVersion: number },
+  body: Readonly<Record<string, unknown>>,
+): Promise<never> {
+  const sections = statedSections(await getMember(input.memberId), body);
+  // The platform would refuse it, and record the try as a guess at a hidden value.
+  if (Object.keys(sections).length === 0) {
+    throw new BackendApiError(422, { code: 'member.change_empty', requestId: null });
+  }
+  const { id } = startedSchema.parse(
+    await apiPost(
+      `/api/v1/members/${input.memberId}/changes`,
+      { row_version: input.rowVersion, ...sections, documents: true },
+      input.idempotencyKey,
+    ),
+  );
+  refresh();
+  redirect(changeHref(input.memberId, id));
+}
+
 /**
  * `PUT /members/{id}` replaces the person and the addresses together, so each form reads the member
  * again and returns the half it does not hold. The version sent is the one the page was opened on:
  * a change made since is refused, and a retry repeats its first request exactly.
  */
 async function amend(
-  input: { idempotencyKey: string; memberId: string; rowVersion: number },
+  input: { idempotencyKey: string; memberId: string; rowVersion: number; proposes: boolean },
   body: Record<string, unknown>,
   section: '' | '/identifiers' | '/related-parties' | '/employments' | '/signatories' = '',
   /** The record's tab that shows what was saved; the Overview without one. */
   tab: '' | '/addresses' | '/related-parties' | '/employment' | '/signatories' = '',
 ): Promise<never> {
+  if (input.proposes) return await propose(input, body);
   await apiPut(
     `/api/v1/members/${input.memberId}${section}`,
     { row_version: input.rowVersion, ...body },
@@ -138,7 +166,7 @@ export async function saveNameAndMembership(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return explainDraft(await savePerson(formData));
+  return explainProposal(formData, explainDraft(await savePerson(formData)));
 }
 
 /** The same for a joint, group or corporate member, who has one name. */
@@ -146,16 +174,19 @@ export async function saveEntityName(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return explainDraft(
-    await runServerAction(draftInput(entityFormSchema), formData, async (input) => {
-      const { name, homeBranchId, preferredLanguage } = input.values;
-      return await amend(input, {
-        home_branch_id: homeBranchId,
-        ...(preferredLanguage ? { preferred_language: preferredLanguage } : {}),
-        name,
-        addresses: storedAddressesWire(await getMember(input.memberId)),
-      });
-    }),
+  return explainProposal(
+    formData,
+    explainDraft(
+      await runServerAction(draftInput(entityFormSchema), formData, async (input) => {
+        const { name, homeBranchId, preferredLanguage } = input.values;
+        return await amend(input, {
+          home_branch_id: homeBranchId,
+          ...(preferredLanguage ? { preferred_language: preferredLanguage } : {}),
+          name,
+          addresses: storedAddressesWire(await getMember(input.memberId)),
+        });
+      }),
+    ),
   );
 }
 
@@ -163,28 +194,31 @@ export async function savePersonalDetails(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return explainWithoutMembership(await savePerson(formData));
+  return explainProposal(formData, explainWithoutMembership(await savePerson(formData)));
 }
 
 export async function saveAddresses(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return explainWithoutMembership(
-    await runServerAction(draftInput(addressesFormSchema), formData, async (input) => {
-      const member = await getMember(input.memberId);
-      return await amend(
-        input,
-        {
-          home_branch_id: member.homeBranchId,
-          preferred_language: member.preferredLanguage,
-          ...storedNamesWire(member),
-          addresses: addressesWire(input.values, member),
-        },
-        '',
-        '/addresses',
-      );
-    }),
+  return explainProposal(
+    formData,
+    explainWithoutMembership(
+      await runServerAction(draftInput(addressesFormSchema), formData, async (input) => {
+        const member = await getMember(input.memberId);
+        return await amend(
+          input,
+          {
+            home_branch_id: member.homeBranchId,
+            preferred_language: member.preferredLanguage,
+            ...storedNamesWire(member),
+            addresses: addressesWire(input.values, member),
+          },
+          '',
+          '/addresses',
+        );
+      }),
+    ),
   );
 }
 
@@ -465,7 +499,7 @@ export async function saveSignatory(
     ({ others } = input.values);
     return await amend(input, signatoriesWire(input.values), '/signatories', '/signatories');
   });
-  return explainSignatories(result, others, true);
+  return explainProposal(formData, explainSignatories(result, others, true));
 }
 
 /** The rule alone, with everybody as the page read them. */
@@ -483,7 +517,7 @@ export async function saveMandateRule(
       '/signatories',
     );
   });
-  return explainSignatories(result, others, false);
+  return explainProposal(formData, explainSignatories(result, others, false));
 }
 
 /** Takes one signatory out. Read again, as `removeRelatedParty` does. */
@@ -495,68 +529,23 @@ export async function removeSignatory(
   const result = await runServerAction(removeSignatoryInput, formData, async (input) => {
     const { mandateRule, signatories } = await getMemberSignatories(input.memberId);
     others = storedSignatoriesWire(signatories, input.signatoryId);
+    const body = { mandate_rule: mandateRule, signatories: others };
+    if (input.proposes) return await propose(input, body);
     await apiPut(
       `/api/v1/members/${input.memberId}/signatories`,
-      {
-        row_version: input.rowVersion,
-        mandate_rule: mandateRule,
-        signatories: others,
-      },
+      { row_version: input.rowVersion, ...body },
       input.idempotencyKey,
     );
   });
-  return explain(
-    explainSignatories(result, others, false),
-    'member.stale',
-    'This application changed after you opened this page. Nothing was removed. Close this and reload the page.',
+  return explainProposal(
+    formData,
+    explain(
+      explainSignatories(result, others, false),
+      'member.stale',
+      'This application changed after you opened this page. Nothing was removed. Close this and reload the page.',
+    ),
   );
 }
-
-const DOCUMENTS_EXPLAINED: readonly Explained[] = [
-  [
-    'document_store.unavailable',
-    "Files can't be saved or removed right now. Nothing changed. Try again in a few minutes.",
-  ],
-  [
-    'document_store.content_mismatch',
-    "This file isn't what its name says it is. Nothing was saved.",
-    { file: 'Choose a JPEG, PNG or PDF file.' },
-  ],
-  [
-    'document_store.type_not_allowed',
-    "This kind of file can't be kept. Nothing was saved.",
-    { file: 'Choose a JPEG, PNG or PDF file.' },
-  ],
-  [
-    'document_store.empty',
-    'This file is empty. Nothing was saved.',
-    { file: 'Choose another file.' },
-  ],
-  [
-    'request_body_too_large',
-    'This file is too large. Nothing was saved.',
-    { file: 'Choose a file of at most 5 MB.' },
-  ],
-  [
-    'member.document_limit_reached',
-    'There are five documents of this type already. Remove one to add another.',
-    { documentType: 'Choose another type, or remove one first.' },
-  ],
-  [
-    'member.document_expiry_invalid',
-    "The last day isn't a date that can be kept.",
-    { expiresOn: 'Enter another date.' },
-  ],
-  [
-    'member.payment_reference_invalid',
-    "The payment reference can't be kept as it is.",
-    { paymentReference: 'Use letters, digits and ordinary signs only.' },
-  ],
-  [
-    'idempotency_key_reused',
-    'Your first try was saved. Look for it under Documents before you add another.',
-  ],
-];
 
 const explainDocument = (result: ActionResult): ActionResult =>
   explainAll(explainDraft(result), DOCUMENTS_EXPLAINED);

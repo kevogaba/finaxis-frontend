@@ -1,3 +1,4 @@
+import Button from '@mui/material/Button';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAllAtBranch, permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
@@ -5,6 +6,7 @@ import { DescriptionList, type DescriptionItem } from '@/components/data-display
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { humanizeEnum, StatusChip } from '@/components/data-display/status-chip';
+import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { formatBusinessDate, formatInstant } from '@/lib/format';
@@ -16,7 +18,11 @@ import { EntranceFee } from '@/modules/members/admission/components/entrance-fee
 import { getAdmissionFee } from '@/modules/members/admission/fee-service';
 import { reasonLabel } from '@/modules/members/applications/acts';
 import { DraftSections } from '@/modules/members/applications/components/draft-sections';
-import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
+import {
+  editBlockFor,
+  editingFor,
+  readDraftProgress,
+} from '@/modules/members/applications/draft-access';
 import type { MemberPerson } from '@/modules/members/record/member-record-contract';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { memberTypeLabel } from '@/modules/members/register/member-rules';
@@ -56,6 +62,18 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
 
   const record = member.value;
   const profile = selected.kind === 'resolved' ? selected.profile : undefined;
+  // A draft is edited from its own list of sections, above.
+  const proposes = editingFor(record, profile)?.proposes === true;
+  const editLink = (section: string, label: string) => (
+    <Button
+      component={NextLink}
+      href={`/members/${memberId}/edit/${section}`}
+      variant="outlined"
+      sx={{ minHeight: 44 }}
+    >
+      {label}
+    </Button>
+  );
   const at = (iso: string) => {
     const when = formatInstant(iso, timeZone);
     return `${when.date} · ${when.time}`;
@@ -68,7 +86,13 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
           editable={editBlockFor(record, profile) === null}
         />
       )}
-      <SectionCard title="Membership">
+      <SectionCard
+        title="Membership"
+        actions={
+          proposes &&
+          editLink('name', record.person ? 'Edit name and membership' : 'Edit membership')
+        }
+      >
         <DescriptionList
           items={[
             { label: 'Member number', value: record.memberNumber ?? 'Not issued' },
@@ -104,7 +128,10 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
         />
       </SectionCard>
       {record.person && (
-        <SectionCard title="Personal details">
+        <SectionCard
+          title="Personal details"
+          actions={proposes && editLink('personal', 'Edit personal details')}
+        >
           <DescriptionList items={personItems(record.person)} />
         </SectionCard>
       )}

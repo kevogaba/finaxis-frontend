@@ -4,12 +4,17 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { SectionCard } from '@/components/data-display/section-card';
+import NextLink from '@/components/navigation/next-link';
 import { formatBusinessDate } from '@/lib/format';
 import { FileDownload } from '../../record/components/file-download';
 import { documentLabel, documentName, replacesDocument } from '../../record/documents-rules';
 import type { ChangeFile } from '../change-contract';
+import { changeHref } from '../change-query';
+import { RemoveChangeFile, type ChangeFileRef } from './remove-change-file';
 
 const REFUSALS = {
   forbidden: "You don't have access to this document.",
@@ -23,6 +28,7 @@ export function ChangeFilesTable({
   files,
   opensAll,
   addedOn,
+  edits,
 }: {
   /** Where a file's id follows, on this origin. */
   path: string;
@@ -30,6 +36,8 @@ export function ChangeFilesTable({
   /** Whether the reader opens more than a photo and a signature. */
   opensAll: boolean;
   addedOn: (iso: string) => string;
+  /** Set for who proposed the change, while it waits. */
+  edits?: ChangeFileRef;
 }) {
   return (
     <SectionCard
@@ -39,9 +47,26 @@ export function ChangeFilesTable({
           ? undefined
           : "Opening these needs access your role doesn't include."
       }
+      actions={
+        edits && (
+          <Button
+            component={NextLink}
+            href={`${changeHref(edits.memberId, edits.changeId)}/documents/new`}
+            variant="outlined"
+            sx={{ minHeight: 44 }}
+          >
+            Add document
+          </Button>
+        )
+      }
     >
       {files.length === 0 ? (
-        <EmptyState title="No documents yet" description="Who proposed the change adds them." />
+        <EmptyState
+          title="No documents yet"
+          description={
+            edits ? 'Add what proves this change.' : 'Who proposed the change adds them.'
+          }
+        />
       ) : (
         <TableContainer tabIndex={0} role="region" aria-label="Documents table">
           <Table aria-label="Documents" sx={{ minWidth: 720 }}>
@@ -72,14 +97,23 @@ export function ChangeFilesTable({
                           .join(', ')}
                   </TableCell>
                   <TableCell align="right">
-                    {(opensAll || replacesDocument(file.type)) && (
-                      <FileDownload
-                        refusals={REFUSALS}
-                        path={`${path}/${file.id}`}
-                        name={documentName(file, files, addedOn(file.uploadedAt))}
-                        fileName={documentLabel(file.type).toLowerCase().replaceAll(' ', '-')}
-                      />
-                    )}
+                    <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
+                      {(opensAll || replacesDocument(file.type)) && (
+                        <FileDownload
+                          refusals={REFUSALS}
+                          path={`${path}/${file.id}`}
+                          name={documentName(file, files, addedOn(file.uploadedAt))}
+                          fileName={documentLabel(file.type).toLowerCase().replaceAll(' ', '-')}
+                        />
+                      )}
+                      {edits && (
+                        <RemoveChangeFile
+                          change={edits}
+                          documentId={file.id}
+                          name={documentName(file, files, addedOn(file.uploadedAt))}
+                        />
+                      )}
+                    </Box>
                   </TableCell>
                 </TableRow>
               ))}
