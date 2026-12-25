@@ -675,8 +675,9 @@ export interface FakeMember {
   consents?: FakeConsent[];
   /** The ISO day an application was refused or withdrawn, or a member left. */
   closedOn?: string;
-  /** When it was last submitted. */
+  /** When it was last submitted, and by whom. */
   submittedAt?: string;
+  submittedBy?: string;
   /** Why it was last sent back, rejected or withdrawn, until its next step. */
   statusReason?: string;
   /** What happened to it, the oldest first. */

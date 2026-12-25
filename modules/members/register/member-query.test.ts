@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGE_SIZES } from '@/lib/api/paging';
 import {
   DEFAULT_REGISTER_PAGE_SIZE,
-  parseDraftsQuery,
+  parseApplicationsQuery,
   parseRegisterQuery,
   registerApiPath,
 } from './member-query';
@@ -42,9 +42,9 @@ describe('parseRegisterQuery', () => {
   });
 });
 
-describe('parseDraftsQuery', () => {
+describe('parseApplicationsQuery', () => {
   const drafts = (query: string, captures = true) =>
-    parseDraftsQuery(new URLSearchParams(query), captures);
+    parseApplicationsQuery(new URLSearchParams(query), 'DRAFT', captures);
 
   it('lists drafts whatever the address says, narrowed to the reader’s own on request', () => {
     expect(drafts('status=ACTIVE&member_type=JOINT&captured_by_me=true')).toMatchObject({

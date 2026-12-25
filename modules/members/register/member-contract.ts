@@ -19,6 +19,8 @@ export const memberSummarySchema = z
     display_name: z.string(),
     /** When the application was started. */
     created_at: instantSchema,
+    /** When it was last submitted; `null` for one that never was. */
+    submitted_at: instantSchema.nullable(),
     row_version: z.number().int(),
   })
   .transform((member) => ({
@@ -30,6 +32,7 @@ export const memberSummarySchema = z
     homeBranchName: member.home_branch_name,
     displayName: member.display_name,
     createdAt: member.created_at,
+    submittedAt: member.submitted_at,
     rowVersion: member.row_version,
   }));
 

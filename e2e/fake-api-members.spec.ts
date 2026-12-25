@@ -1094,6 +1094,68 @@ test.describe('fake API applications (platform #543)', () => {
 test.describe('fake API acts on an application (platform #543)', () => {
   const REASON = 'The applicant moved away.';
 
+  test('submits a complete draft for its author alone', async ({ request }) => {
+    const path = `/${MEMBER_IDS.draft}`;
+    const submit = async (scenario: ScenarioName, id: string, row_version = 0) => {
+      const { send } = await reader(request, scenario);
+      const response = await send('POST', `/${id}/submit`, { row_version });
+      return [response.status(), response.ok() ? null : await codeOf(response)];
+    };
+    expect(await submit('members', MEMBER_IDS.draft)).toEqual([
+      422,
+      'member.date_of_birth_required',
+    ]);
+    expect(await submit('members-kyc-unset', MEMBER_IDS.draft)).toEqual([
+      409,
+      'member.bylaw_version_missing',
+    ]);
+    expect(await submit('members-ready', MEMBER_IDS.checkerDraft)).toEqual([
+      403,
+      'member.not_author',
+    ]);
+    expect(await submit('members-queue', MEMBER_IDS.submitted)).toEqual([403, 'member.not_author']);
+
+    const { get, send } = await reader(request, 'members-ready');
+    const done = await send('POST', `${path}/submit`, { row_version: 0 });
+    expect(await done.json()).toEqual({
+      id: MEMBER_IDS.draft,
+      status: 'SUBMITTED',
+      row_version: 1,
+    });
+    expect(await (await get(path)).json()).toMatchObject({ submitted_by: IDS.jane });
+    const again = await send('POST', `${path}/submit`, { row_version: 1 });
+    expect([again.status(), await codeOf(again)]).toEqual([409, 'member.not_draft']);
+  });
+
+  test('refuses an identity number another member holds, naming its type', async ({ request }) => {
+    const { get, send } = await reader(request, 'members-ready');
+    const path = `/${MEMBER_IDS.draft}`;
+    const saved = await send('PUT', `${path}/identifiers`, {
+      row_version: 0,
+      // Achieng Sample's own.
+      identifiers: [
+        { identifier_type: 'NATIONAL_ID', value: '11234567' },
+        { identifier_type: 'TAX_ID', value: 'A009876543B' },
+      ],
+    });
+    expect(saved.status()).toBe(200);
+    const refused = await send('POST', `${path}/submit`, { row_version: 1 });
+    expect(refused.status()).toBe(409);
+    expect(await refused.json()).toMatchObject({
+      code: 'member.identifier_duplicate',
+      violations: [{ field: 'NATIONAL_ID' }],
+    });
+    expect(await (await get(path)).json()).toMatchObject({ status: 'DRAFT' });
+  });
+
+  test('lists what waits for somebody oldest submission first', async ({ request }) => {
+    const { list } = await reader(request, 'members-queue');
+    const names = async (status: string) =>
+      (await list(`?status=${status}`)).items.map(({ display_name }) => display_name);
+    expect(await names('SUBMITTED')).toEqual(['Zawadi Applicant', 'Faraja Applicant']);
+    expect(await names('UNDER_REVIEW')).toEqual(['Halima Applicant']);
+  });
+
   test('withdraws a draft for its author, once, and logs why', async ({ request }) => {
     const { get, send } = await reader(request, 'members');
     const path = `/${MEMBER_IDS.draft}`;

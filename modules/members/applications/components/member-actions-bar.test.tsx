@@ -4,8 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/test-utils';
 
 type Act = (previous: unknown, formData: FormData) => Promise<unknown>;
-const { withdrawApplication } = vi.hoisted(() => ({ withdrawApplication: vi.fn<Act>() }));
-vi.mock('../act-actions', () => ({ withdrawApplication }));
+const { submitApplication, withdrawApplication } = vi.hoisted(() => ({
+  submitApplication: vi.fn<Act>(),
+  withdrawApplication: vi.fn<Act>(),
+}));
+vi.mock('../act-actions', () => ({ submitApplication, withdrawApplication }));
 
 const { MemberActionsBar } = await import('./member-actions-bar');
 
@@ -54,6 +57,17 @@ describe('MemberActionsBar', () => {
       contextOrganisationId: 'org-1',
     });
     expect(await screen.findByText('Application withdrawn')).toBeInTheDocument();
+  });
+
+  it('submits a complete application once its author confirms', async () => {
+    const user = userEvent.setup();
+    submitApplication.mockResolvedValue({ ok: true });
+    renderWithProviders(<MemberActionsBar {...props} acts={['submit', 'withdraw']} />);
+    await user.click(screen.getByRole('button', { name: 'Submit application' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Submit application' }));
+    expect(submitApplication.mock.calls[0]?.[1].get('rowVersion')).toBe('4');
+    expect(await screen.findByText('Application submitted for checking')).toBeInTheDocument();
   });
 
   it('is nothing where there is nothing to do', () => {

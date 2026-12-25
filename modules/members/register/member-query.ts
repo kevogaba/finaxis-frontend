@@ -15,9 +15,9 @@ export interface RegisterQuery {
   size: number;
 }
 
-/** The register's query, or the same for the applications, which are the drafts. */
+/** The register's query, or the same for the applications of one stage. */
 export type MemberListQuery = Omit<RegisterQuery, 'status'> & {
-  status: RegisterStatus | 'DRAFT';
+  status: string;
   /** Only what the reader started. */
   capturedByMe?: boolean;
 };
@@ -35,10 +35,15 @@ export function parseRegisterQuery(params: URLSearchParams): RegisterQuery {
   return query;
 }
 
-/** The same for the applications. Only somebody who captures can narrow them to their own. */
-export const parseDraftsQuery = (params: URLSearchParams, captures: boolean): MemberListQuery => ({
+/** The same for the applications of one status, which the address's own never changes. Only somebody
+ * who captures can narrow them to their own. */
+export const parseApplicationsQuery = (
+  params: URLSearchParams,
+  status: string,
+  captures: boolean,
+): MemberListQuery => ({
   ...parseRegisterQuery(params),
-  status: 'DRAFT',
+  status,
   capturedByMe: captures && params.get('captured_by_me') === 'true',
 });
 

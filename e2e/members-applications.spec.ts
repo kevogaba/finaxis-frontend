@@ -457,6 +457,89 @@ test.describe('member applications', () => {
     }
   }
 
+  test('submits a complete application, which then waits for its checks', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-ready');
+    await enterAdmin(page, OWN, { heading: 'Amina Draftee' });
+    await expect(mainText(page, 'Everything needed is recorded.')).toBeVisible();
+    await main(page).getByRole('button', { name: 'Submit application' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Submit this application?' });
+    await dialog.getByRole('button', { name: 'Submit application' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(mainText(page, 'Submitted', { exact: true }).first()).toBeVisible();
+    await expect(main(page).getByRole('link', { name: /^(Add|Edit) / })).toHaveCount(0);
+
+    await main(page).getByRole('link', { name: 'Back to applications' }).click();
+    await expect(page).toHaveURL(/\/members\/applications\/to-verify$/);
+    await expect(rowsOf(page, 'Applications')).toHaveCount(2);
+    await expect(rowsOf(page, 'Applications').nth(1)).toContainText('Amina Draftee');
+  });
+
+  test('says which number another member already has, and submits nothing', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-ready');
+    await enterAdmin(page, `${OWN}/edit/identity`, { heading: 'Edit identity and contacts' });
+    await field(page, /^National ID$/).fill('11234567');
+    await main(page).getByRole('button', { name: 'Save changes' }).click();
+    await expect(heading(page, 'Amina Draftee')).toBeVisible();
+    await main(page).getByRole('button', { name: 'Submit application' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Submit application' }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      'Another member already has this national ID. Nothing was submitted.',
+    );
+  });
+
+  test('offers no Submit while something is missing or can’t be checked', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-kyc-unset');
+    await enterAdmin(page, OWN, { heading: 'Amina Draftee' });
+    await expect(mainText(page, /can't be submitted until your administrator/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Submit application' })).toHaveCount(0);
+  });
+
+  test('lists the applications of each stage, the longest waiting first', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue');
+    await enterAdmin(page, LIST, { heading: 'Applications' });
+    const rows = rowsOf(page, 'Applications');
+    await expect(rows).toHaveCount(3);
+    const open = async (tab: string) => {
+      await main(page).getByRole('tab', { name: tab }).click();
+      await expect(main(page).getByRole('tab', { name: tab })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    };
+    await open('To verify');
+    await expect(rows.nth(1)).toContainText('Zawadi Applicant');
+    await expect(rows.nth(1)).toContainText('1 Sep 2026');
+    await expect(rows.nth(2)).toContainText('Faraja Applicant');
+    await selectMuiOption(page, 'Started by', /^Me$/);
+    await expect(rows).toHaveCount(2);
+    for (const [tab, name] of [
+      ['To decide', 'Halima Applicant'],
+      ['To admit', 'Ismail Applicant'],
+      ['Rejected', 'Juma Applicant'],
+    ] as const) {
+      await open(tab);
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(1)).toContainText(name);
+    }
+    await open('Withdrawn');
+    await expect(mainText(page, 'No application was withdrawn.')).toBeVisible();
+    await page.goto(`${LIST}/nowhere`);
+    await expect(heading(page, "We couldn't find that page")).toBeVisible();
+  });
+
   test('withdraws an application with a reason, and keeps its history', async ({
     context,
     page,
@@ -497,7 +580,7 @@ test.describe('member applications', () => {
   });
 
   for (const a11yCase of A11Y_CASES) {
-    test(`the history has no serious a11y violations (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
+    test(`the history and a stage have no serious accessibility violations (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
       context,
       page,
     }, testInfo) => {
@@ -505,6 +588,12 @@ test.describe('member applications', () => {
       await authenticate(context, testInfo, 'members-returned');
       await enterAdmin(page, `${OWN}/history`, { heading: 'Amina Draftee' });
       await expect(rowsOf(page, 'History')).toHaveCount(3);
+      await expectA11yCaseApplied(page, a11yCase);
+      await expectNoSeriousOrCriticalViolations(page);
+      await page.goto(`${LIST}/to-verify`);
+      await expect(
+        mainText(page, 'No application is waiting for its identity checks.'),
+      ).toBeVisible();
       await expectA11yCaseApplied(page, a11yCase);
       await expectNoSeriousOrCriticalViolations(page);
     });

@@ -13,14 +13,14 @@ import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { applicationActs } from '@/modules/members/applications/acts';
+import { applicationActs, type ApplicationAct } from '@/modules/members/applications/acts';
+import { recordBack } from '@/modules/members/applications/stages';
 import { MemberActionsBar } from '@/modules/members/applications/components/member-actions-bar';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import {
   DRAFT_NOTE,
   isErased,
   nextDraftSection,
-  recordBack,
   sectionAction,
   showsRelatedParties,
 } from '@/modules/members/applications/application-rules';
@@ -70,9 +70,14 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const record = member.value;
   const profile = selected.kind === 'resolved' ? selected.profile : undefined;
   const block = editBlockFor(record, profile);
-  const next =
-    block === null ? nextDraftSection((await readDraftProgress(record, profile)).sections) : null;
-  const acts = applicationActs(record, profile?.user_id, permissionHolder(profile));
+  const progress = block === null ? await readDraftProgress(record, profile) : null;
+  const next = progress && nextDraftSection(progress.sections);
+  // Offered once nothing is missing, as far as the platform can tell: it would refuse it otherwise.
+  const complete = typeof progress?.checked === 'object' && progress.checked?.complete === true;
+  const acts: ApplicationAct[] = [
+    ...(complete ? (['submit'] as const) : []),
+    ...applicationActs(record, profile?.user_id, permissionHolder(profile)),
+  ];
   const base = `/members/${memberId}`;
   const records = recordsDataRequests(permissionHolder(profile)) && !isErased(record);
   const individual = isIndividual(record.memberType);

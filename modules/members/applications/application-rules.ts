@@ -17,8 +17,6 @@ import type {
 } from '../record/member-record-contract';
 import type { MemberDocument } from '../record/documents-contract';
 import type { MemberSignatories } from '../record/signatories-contract';
-import { registerHref } from '../record/member-record-rules';
-import { REGISTER_STATUSES } from '../register/member-contract';
 import { hasNextOfKin, isIndividual } from '../register/member-rules';
 import { MEMBER_CAPTURE } from '../members-permissions';
 import { KIND_WORDS, kindState, noRoomFor, type PartyKind } from './related-parties-schema';
@@ -247,13 +245,6 @@ export function sectionAction({ id, label, state }: Pick<DraftSection, 'id' | 'l
 export const showsRelatedParties = (
   read: { ok: true; value: { parties: readonly unknown[] } } | { ok: false } | null,
 ): boolean => read === null || !read.ok || read.value.parties.length > 0;
-
-/** The list a record goes back to: the register for an admitted member, else the applications. */
-export function recordBack(status: string): { href: string; label: string } {
-  return REGISTER_STATUSES.some((known) => known === status)
-    ? { href: registerHref(status), label: 'Back to the register' }
-    : { href: APPLICATIONS_PATH, label: 'Back to applications' };
-}
 
 /** What the one name of a joint, group or corporate member is. */
 export function entityNameHelp(memberType: string): string {

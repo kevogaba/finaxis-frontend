@@ -44,6 +44,8 @@ interface MemberListProps {
   filters?: readonly ToolbarField[];
   /** What an unfiltered list says when it is empty. */
   empty: { title: string; description: string; scoped: string };
+  /** For a list of applications: the day each row shows. */
+  since?: 'started' | 'submitted';
   /** Whether one of `filters` is applied. */
   filtered?: boolean;
 }
@@ -57,6 +59,7 @@ export async function MemberList({
   noun,
   filters = [],
   empty,
+  since,
   filtered = false,
 }: MemberListProps) {
   const selected = await getCurrentContextProfile();
@@ -69,10 +72,10 @@ export async function MemberList({
       </Paper>
     );
   }
-  const [members, index, startedIn] = await Promise.all([
+  const [members, index, timeZone] = await Promise.all([
     load(listMembers(query)),
     getBranchIndexResult(),
-    query.status === 'DRAFT' ? getOrganisationTimeZone() : undefined,
+    since === undefined ? undefined : getOrganisationTimeZone(),
   ]);
 
   if (members.ok) {
@@ -150,7 +153,10 @@ export async function MemberList({
               }
             />
           ) : (
-            <MemberDirectoryTable members={members.value.items} startedIn={startedIn} />
+            <MemberDirectoryTable
+              members={members.value.items}
+              applications={since && timeZone ? { since, timeZone } : undefined}
+            />
           )}
           {members.ok && <TablePaginationBar page={members.value.page} />}
         </ListBusyRegion>

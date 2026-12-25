@@ -14,17 +14,26 @@ import { formatInstant } from '@/lib/format';
 import type { MemberSummary } from '../member-contract';
 import { memberTypeLabel } from '../member-rules';
 
+const SINCE = { started: 'Started', submitted: 'Submitted' };
+
+function day(
+  { createdAt, submittedAt }: MemberSummary,
+  { since, timeZone }: { since: keyof typeof SINCE; timeZone: string },
+): string {
+  const instant = since === 'started' ? createdAt : submittedAt;
+  return instant === null ? '—' : formatInstant(instant, timeZone).date;
+}
+
 /** One page of members. A list of applications leaves out the number and the status, since none has a
- * number and all have one status, and says when each was started. */
+ * number and all have one status, and says when each was started or last submitted. */
 export function MemberDirectoryTable({
   members,
-  startedIn,
+  applications,
 }: {
   members: readonly MemberSummary[];
-  /** For a list of applications: the institution's time zone, which their dates are in. */
-  startedIn?: string;
+  /** For a list of applications: the day shown, in the institution's time zone. */
+  applications?: { since: 'started' | 'submitted'; timeZone: string };
 }) {
-  const applications = startedIn !== undefined;
   return (
     // Keyboard-scrollable at 375 px, where the 760 px table overflows, as the other directories.
     <TableContainer
@@ -44,7 +53,7 @@ export function MemberDirectoryTable({
             {!applications && <TableCell>Member number</TableCell>}
             <TableCell>Type</TableCell>
             <TableCell>Branch</TableCell>
-            <TableCell>{applications ? 'Started' : 'Status'}</TableCell>
+            <TableCell>{applications ? SINCE[applications.since] : 'Status'}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -81,10 +90,10 @@ export function MemberDirectoryTable({
                 <TruncatedText value={member.homeBranchName} maxWidth={200} />
               </TableCell>
               <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                {startedIn === undefined ? (
+                {applications === undefined ? (
                   <StatusChip value={member.status} />
                 ) : (
-                  formatInstant(member.createdAt, startedIn).date
+                  day(member, applications)
                 )}
               </TableCell>
             </TableRow>

@@ -25,6 +25,7 @@ describe('memberSummarySchema', () => {
       homeBranchId: WIRE.home_branch_id,
       homeBranchName: 'Head Office',
       createdAt: '2026-01-12T08:30:00Z',
+      submittedAt: null,
       displayName: 'Achieng Sample',
       rowVersion: 3,
     });

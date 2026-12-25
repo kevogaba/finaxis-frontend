@@ -14,7 +14,6 @@ import {
   draftSections,
   languageOptions,
   nextDraftSection,
-  recordBack,
   showsRelatedParties,
   sectionAction,
 } from './application-rules';
@@ -305,17 +304,5 @@ describe('showsRelatedParties', () => {
     expect(showsRelatedParties(read(1))).toBe(true);
     expect(showsRelatedParties(read(0))).toBe(false);
     expect(showsRelatedParties({ ok: false })).toBe(true);
-  });
-});
-
-describe('recordBack', () => {
-  it('returns to the list the member is on', () => {
-    expect(recordBack('ACTIVE')).toEqual({ href: '/members', label: 'Back to the register' });
-    expect(recordBack('DORMANT').href).toBe('/members?status=DORMANT');
-    expect(recordBack('DRAFT')).toEqual({
-      href: '/members/applications',
-      label: 'Back to applications',
-    });
-    expect(recordBack('SUBMITTED').href).toBe('/members/applications');
   });
 });

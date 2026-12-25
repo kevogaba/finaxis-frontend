@@ -13,7 +13,7 @@ vi.mock('@/auth/get-authenticated-user', () => ({
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
 
-const { withdrawApplication } = await import('./act-actions');
+const { submitApplication, withdrawApplication } = await import('./act-actions');
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
 const KEY = '0f000000-0000-4000-8000-000000000001';
@@ -63,6 +63,58 @@ describe('withdrawApplication', () => {
     refused(status, code);
     const result = await withdrawApplication(null, sent());
     expect(result).toMatchObject({ ok: false, code });
+    expect(result.ok ? '' : result.formError).toMatch(message);
+  });
+});
+
+describe('submitApplication', () => {
+  it('sends the version alone', async () => {
+    apiPost.mockResolvedValue({});
+    await expect(submitApplication(null, sent())).resolves.toMatchObject({ ok: true });
+    expect(apiPost).toHaveBeenCalledWith(
+      `/api/v1/members/${MEMBER}/submit`,
+      { row_version: 4 },
+      KEY,
+    );
+  });
+
+  it.each([
+    [
+      409,
+      'member.identifier_duplicate',
+      'NATIONAL_ID',
+      'Another member already has this national ID.',
+    ],
+    [
+      409,
+      'member.identifier_duplicate',
+      undefined,
+      'Another member already has one of these numbers.',
+    ],
+    [422, 'member.document_required', 'PHOTO', 'Nothing was submitted. Needs a photo.'],
+    [
+      422,
+      'member.under_age',
+      undefined,
+      'Nothing was submitted. An applicant has to be 18 or older.',
+    ],
+    [409, 'regulatory.parameter_missing', undefined, /can't be submitted yet: the regulatory pack/],
+    [
+      403,
+      'member.not_author',
+      undefined,
+      'Only the person who started this application can submit it.',
+    ],
+    [409, 'member.not_draft', undefined, /already submitted or closed/],
+  ])('explains a refusal (%i %s %s)', async (status, code, field, message) => {
+    apiPost.mockRejectedValue(
+      new BackendApiError(status, {
+        code,
+        requestId: 'req-1',
+        field,
+      }),
+    );
+    const result = await submitApplication(null, sent());
     expect(result.ok ? '' : result.formError).toMatch(message);
   });
 });

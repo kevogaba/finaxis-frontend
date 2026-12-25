@@ -175,6 +175,17 @@ describe('MemberRecordLayout', () => {
       expect(next()).toHaveAttribute('href', `/members/${MEMBER}/edit/personal`);
     });
 
+    it.each([
+      [[], true],
+      [['regulatory.parameter_missing'], false],
+    ])('offers its author Submit once nothing is missing (%j)', async (blockedBy, offered) => {
+      getMemberReadiness.mockResolvedValue({ requirements: [], warnings: [], blockedBy });
+      await show();
+      expect(screen.queryAllByRole('button', { name: 'Submit application' })).toHaveLength(
+        offered ? 1 : 0,
+      );
+    });
+
     it('tells another person who captures that it is not theirs', async () => {
       getMember.mockResolvedValue({ ...record, status: 'DRAFT', person, createdBy: 'other' });
       await show();
