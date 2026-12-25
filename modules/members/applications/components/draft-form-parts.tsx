@@ -157,7 +157,12 @@ export function DraftFieldset({ title, children }: { title: string; children: Re
   );
 }
 
-const RELOADS: ReadonlySet<string> = new Set(['member.stale', 'idempotency_key_reused']);
+const RELOADS: ReadonlySet<string> = new Set([
+  'member.stale',
+  'member.employer_stale',
+  'member.employer_change_pending',
+  'idempotency_key_reused',
+]);
 
 interface DraftFormProps {
   state: DraftFormState;

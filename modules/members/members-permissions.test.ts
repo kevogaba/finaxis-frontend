@@ -21,6 +21,12 @@ describe('holdsMembersAccess', () => {
     );
   });
 
+  it('counts employer.view too, which opens the Employers list', () => {
+    expect(
+      holdsMembersAccess(holder({ branchPermissions: { 'employer.view': ['branch-1'] } })),
+    ).toBe(true);
+  });
+
   it('does not count a staff membership code, or capturing without the view', () => {
     expect(
       holdsMembersAccess(

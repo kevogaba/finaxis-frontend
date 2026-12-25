@@ -23,7 +23,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 8   | [Message templates](2026-12-24-members-08-message-templates.md) (Administration)                                        | now                       |
 | 8b  | [Second catch-up](2026-12-24-members-08b-catch-up.md): the platform's changes of the same day, and the gaps rechecked   | now                       |
 | 8c  | [Phone numbers as E.164](2026-12-24-members-08c-phone-numbers.md), in every form of the app                             | now                       |
-| 9   | Employers: register, change, close, reopen, decide                                                                      | now                       |
+| 9   | [Employers](2026-12-24-members-09-employers.md): register, change, close, reopen, decide                                | now                       |
 | 10  | A member's employment                                                                                                   | now                       |
 | 11  | Joint, group and corporate members                                                                                      | now                       |
 | 12  | Signatories and the signing rule                                                                                        | now                       |

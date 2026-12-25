@@ -1,9 +1,14 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { canAnywhere, permissionHolder } from '@/auth/permissions';
 import type { ToolbarField } from '@/components/data-display/list-toolbar';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { PageHeader } from '@/components/shell/page-header';
 import { toSearchParams } from '@/lib/api/query-string';
+import { EMPLOYERS_PATH } from '@/modules/members/employers/employer-rules';
 import { membersWorkspace } from '@/modules/members/members-module';
+import { MEMBER_VIEW } from '@/modules/members/members-permissions';
 import { MemberList } from '@/modules/members/register/components/member-list';
 import { REGISTER_STATUSES } from '@/modules/members/register/member-contract';
 import { parseRegisterQuery } from '@/modules/members/register/member-query';
@@ -31,6 +36,14 @@ interface RegisterPageProps {
 export default async function RegisterPage({ searchParams }: RegisterPageProps) {
   const params = toSearchParams(await searchParams);
   const query = parseRegisterQuery(params);
+  const selected = await getCurrentContextProfile();
+  // The workspace opens here, also for someone who may read only the employers.
+  if (
+    selected.kind === 'resolved' &&
+    !canAnywhere(permissionHolder(selected.profile), MEMBER_VIEW)
+  ) {
+    redirect(EMPLOYERS_PATH);
+  }
   return (
     <>
       <PageHeader

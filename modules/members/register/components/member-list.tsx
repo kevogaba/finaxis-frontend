@@ -3,9 +3,10 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
+import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -50,11 +51,17 @@ export async function MemberList({
   empty,
   filtered = false,
 }: MemberListProps) {
-  const [members, selected, index] = await Promise.all([
-    load(listMembers(query)),
-    getCurrentContextProfile(),
-    getBranchIndexResult(),
-  ]);
+  const selected = await getCurrentContextProfile();
+  const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
+  // `employer.view` alone opens the workspace, and reads no member.
+  if (!canAnywhere(holder, MEMBER_VIEW)) {
+    return (
+      <Paper>
+        <ForbiddenState />
+      </Paper>
+    );
+  }
+  const [members, index] = await Promise.all([load(listMembers(query)), getBranchIndexResult()]);
 
   if (members.ok) {
     const redirectPage = lastPageIfPastEnd(members.value.page);
@@ -63,7 +70,6 @@ export async function MemberList({
     }
   }
 
-  const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
   const scoped = !canTenantWide(holder, MEMBER_VIEW);
   const branchOptions = withAppliedBranch(
     viewableBranchOptions(holder, MEMBER_VIEW, index.entries),
