@@ -408,7 +408,13 @@ test.describe('fake API members (platform #532, V76)', () => {
     expect(await refusal({ person: { ...DRAFT.person, date_of_birth: '01-01-2999' } })).toBe(
       '400 validation_failed',
     );
-    expect(await refusal({ member_type: 'GROUP' })).toBe('422 member.member_type_not_allowed');
+    // A person's details are a person's only, and one name everyone else's.
+    expect(await refusal({ member_type: 'GROUP' })).toBe('422 member.details_not_for_type');
+    expect(await refusal({ name: 'Umoja Group' })).toBe('422 member.details_not_for_type');
+    expect(await refusal({ person: undefined })).toBe('422 member.details_not_for_type');
+    expect(await refusal({ member_type: 'GROUP', person: undefined, name: '  ' })).toBe(
+      '400 validation_failed',
+    );
     expect(await refusal({ home_branch_id: randomUUID() })).toBe(
       '422 member.home_branch_not_active',
     );
@@ -435,6 +441,50 @@ test.describe('fake API members (platform #532, V76)', () => {
       expect((await send('POST', '', { ...DRAFT, preferred_language: 'en' })).status()).toBe(201);
     });
   }
+
+  const GROUP = { ...DRAFT, member_type: 'GROUP', person: undefined, name: ' Umoja Group ' };
+
+  test('captures a member who is not one person, by its name', async ({ request }) => {
+    const { get, send } = await reader(request, 'members');
+    const captured = await send('POST', '', GROUP);
+    expect(captured.status()).toBe(201);
+    const { id } = (await captured.json()) as { id: string };
+    expect(await (await get(`/${id}`)).json()).toMatchObject({
+      member_type: 'GROUP',
+      display_name: 'Umoja Group',
+      person: null,
+    });
+
+    // An amendment follows the stored type, whatever it sends.
+    const refused = await send('PUT', `/${id}`, amendment(0));
+    expect(refused.status()).toBe(422);
+    expect(await codeOf(refused)).toBe('member.details_not_for_type');
+    const renamed = { ...amendment(0), person: undefined, name: 'Umoja Women' };
+    expect((await send('PUT', `/${id}`, renamed)).status()).toBe(200);
+
+    const identify = async (identifier_type: string, value: string, row_version: number) => {
+      const answer = await send('PUT', `/${id}/identifiers`, {
+        row_version,
+        identifiers: [{ identifier_type, value }],
+      });
+      return answer.ok() ? answer.status() : await codeOf(answer);
+    };
+    expect(await identify('PASSPORT', 'A1234567', 1)).toBe('member.identifier_type_not_allowed');
+    expect(await identify('REGISTRATION_NUMBER', 'CS/1234', 1)).toBe(200);
+  });
+
+  test('admits the types the by-laws in force name', async ({ request }) => {
+    const only = await reader(request, 'members-individuals-only');
+    const refused = await only.send('POST', '', GROUP);
+    expect(refused.status()).toBe(422);
+    expect(await codeOf(refused)).toBe('member.member_type_not_allowed');
+    expect((await only.send('POST', '', DRAFT)).status()).toBe(201);
+
+    // Without by-laws a person can still apply.
+    const none = await reader(request, 'bylaws-empty');
+    expect(await codeOf(await none.send('POST', '', GROUP))).toBe('member.bylaw_version_missing');
+    expect((await none.send('POST', '', DRAFT)).status()).toBe(201);
+  });
 
   test('captures only where the caller may, and never without the code', async ({ request }) => {
     const scoped = await reader(request, 'members-branch-capturer', IDS.headOffice);

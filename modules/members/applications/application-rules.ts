@@ -8,6 +8,7 @@ import { withViews } from '@/auth/permission-views';
 import { withCurrent, type SelectOption } from '@/lib/countries';
 import type { BranchIndexEntry } from '@/lib/api/lookups';
 import { shortId } from '@/lib/format';
+import { MEMBER_TYPES, type MemberType } from '@/modules/administration/bylaws/bylaw-contract';
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
 import type {
   Employment,
@@ -17,6 +18,7 @@ import type {
 } from '../record/member-record-contract';
 import { registerHref } from '../record/member-record-rules';
 import { REGISTER_STATUSES } from '../register/member-contract';
+import { hasNextOfKin, isIndividual, memberTypeLabel } from '../register/member-rules';
 import { MEMBER_CAPTURE } from '../members-permissions';
 import { KIND_WORDS, kindState, noRoomFor, type PartyKind } from './related-parties-schema';
 
@@ -56,6 +58,27 @@ export function captureBranchOptions(
   return actionableBranchIds(holder, MEMBER_CAPTURE, names.keys())
     .map((id) => ({ value: id, label: names.get(id) ?? `Branch ${shortId(id)}` }))
     .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/**
+ * The types an application can be for. `bylaws` is the newest approved version, `null` for an
+ * institution with none, and `undefined` where this person can't see it: they are then offered every
+ * type, and so is anyone while that version has not started, since the one before it still holds, or
+ * where no business date says whether it has.
+ */
+export function memberTypeOptions(
+  bylaws: { allowedMemberTypes: readonly MemberType[]; effectiveFrom: string } | null | undefined,
+  /** The business date, ISO, or `null` where it can't be read. */
+  day: string | null,
+): SelectOption[] {
+  // Without by-laws the platform takes an individual and nobody else.
+  const admitted =
+    bylaws === null
+      ? ['INDIVIDUAL']
+      : bylaws === undefined || day === null || bylaws.effectiveFrom > day
+        ? MEMBER_TYPES
+        : MEMBER_TYPES.filter((type) => bylaws.allowedMemberTypes.includes(type));
+  return admitted.map((type) => ({ value: type, label: memberTypeLabel(type) }));
 }
 
 /** Offered to a reader without `regulatory_policy.view`, who can't be shown the pack's own list. A
@@ -135,10 +158,11 @@ export interface DraftSection {
 
 /**
  * What an application is made of, as far as this page can tell: the platform publishes no list of
- * what is still missing (MG-1), so a section is "Added" by the design's own rule.
+ * what is still missing (MG-1), so a section is "Added" by the design's own rule. Only a person has
+ * personal details and an employer, and nobody is a group's or a company's next of kin.
  */
 export function draftSections(
-  member: Pick<MemberRecord, 'id' | 'person' | 'addresses'>,
+  member: Pick<MemberRecord, 'id' | 'memberType' | 'person' | 'addresses'>,
   identifiers: readonly MemberIdentifier[] | null,
   parties: readonly RelatedParty[] | null,
   employments: readonly Employment[] | null,
@@ -159,14 +183,29 @@ export function draftSections(
           : `${record}/related-parties`,
     };
   };
+  const individual = isIndividual(member.memberType);
+  const kin: DraftSection[] = [
+    { ...ofKind('next-of-kin', 'NEXT_OF_KIN'), ...(individual ? {} : { optional: true }) },
+    { ...ofKind('nominees', 'NOMINEE'), optional: true },
+    { ...ofKind('beneficiaries', 'BENEFICIARY'), optional: true },
+  ];
+  const personal: DraftSection = {
+    id: 'personal',
+    label: 'Personal details',
+    state: added(Boolean(member.person?.dateOfBirth)),
+    href: edit('personal'),
+  };
+  const employment: DraftSection = {
+    id: 'employment',
+    label: 'Employment',
+    state: employments === null ? 'unknown' : added(employments.length > 0),
+    optional: true,
+    // The first is added from here; the tab then holds them and the way to each.
+    href: employments?.length === 0 ? edit('employment/new') : `${record}/employment`,
+  };
   return [
     { id: 'name', label: 'Name and membership', state: 'added', href: edit('name') },
-    {
-      id: 'personal',
-      label: 'Personal details',
-      state: added(Boolean(member.person?.dateOfBirth)),
-      href: edit('personal'),
-    },
+    ...(individual ? [personal] : []),
     {
       id: 'addresses',
       label: 'Addresses',
@@ -178,19 +217,12 @@ export function draftSections(
       id: 'identity',
       label: 'Identity and contacts',
       state: identifiers === null ? 'unknown' : added(identifiers.length > 0),
+      // A joint member's numbers are the holders' own: it can hold an email address only.
+      ...(member.memberType === 'JOINT' ? { optional: true } : {}),
       href: edit('identity'),
     },
-    {
-      id: 'employment',
-      label: 'Employment',
-      state: employments === null ? 'unknown' : added(employments.length > 0),
-      optional: true,
-      // The first is added from here; the tab then holds them and the way to each.
-      href: employments?.length === 0 ? edit('employment/new') : `${record}/employment`,
-    },
-    ofKind('next-of-kin', 'NEXT_OF_KIN'),
-    { ...ofKind('nominees', 'NOMINEE'), optional: true },
-    { ...ofKind('beneficiaries', 'BENEFICIARY'), optional: true },
+    ...(individual ? [employment] : []),
+    ...(hasNextOfKin(member.memberType) ? kin : []),
   ];
 }
 
@@ -211,9 +243,25 @@ export function sectionAction({ label, state }: Pick<DraftSection, 'label' | 'st
   return { verb, full: `${verb} ${label.toLowerCase()}` };
 }
 
+/** Whether a record has the related people's tab. `read` is `null` for a type that always has it; a
+ * group or a company, whose people the platform keeps too, has it where somebody is recorded, or
+ * where that can't be told: the tab then says the read failed. */
+export const showsRelatedParties = (
+  read: { ok: true; value: { parties: readonly unknown[] } } | { ok: false } | null,
+): boolean => read === null || !read.ok || read.value.parties.length > 0;
+
 /** The list a record goes back to: the register for an admitted member, else the applications. */
 export function recordBack(status: string): { href: string; label: string } {
   return REGISTER_STATUSES.some((known) => known === status)
     ? { href: registerHref(status), label: 'Back to the register' }
     : { href: APPLICATIONS_PATH, label: 'Back to applications' };
+}
+
+/** What the one name of a joint, group or corporate member is. */
+export function entityNameHelp(memberType: string): string {
+  if (memberType === 'JOINT')
+    return 'What the joint account is called, such as the names of its holders.';
+  return memberType === 'CORPORATE'
+    ? 'The name on its registration certificate.'
+    : 'The name the group is registered or known under.';
 }

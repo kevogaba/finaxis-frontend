@@ -78,7 +78,7 @@ To decide (Under review), To admit (Approved), Rejected, Withdrawn. Until applic
 only Drafts is built. The tab is in the URL.
 
 **Start an application.** Member type, first, middle and last name, home branch, preferred language.
-Only Individual until platform 776 merges, so until then the type is not asked. Home branches are the
+The types are the ones the by-laws in force admit; with one, the type is not asked. Home branches are the
 active ones where the reader holds `member.capture`: the branch index merged with the profile's own
 branches for a tenant-wide holder, the granted branches otherwise. If none can be named (a tenant-wide
 holder with neither `branch.view` nor a branch of their own), the page says that `branch.view` is needed

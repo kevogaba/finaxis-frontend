@@ -4,15 +4,21 @@ import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
 
-const { getMember, getMemberIdentifiers, getBranchIndex, getProfile, redirect } = vi.hoisted(
-  () => ({
-    getMember: vi.fn(),
-    getMemberIdentifiers: vi.fn(),
-    getProfile: vi.fn(),
-    getBranchIndex: vi.fn(),
-    redirect: vi.fn(),
-  }),
-);
+const {
+  getMember,
+  getMemberIdentifiers,
+  getMemberRelatedParties,
+  getBranchIndex,
+  getProfile,
+  redirect,
+} = vi.hoisted(() => ({
+  getMember: vi.fn(),
+  getMemberIdentifiers: vi.fn(),
+  getMemberRelatedParties: vi.fn(),
+  getProfile: vi.fn(),
+  getBranchIndex: vi.fn(),
+  redirect: vi.fn(),
+}));
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
 const HEAD_OFFICE = '08000000-0000-4000-8000-000000000001';
@@ -30,7 +36,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@/modules/members/record/member-record-service', () => ({
   getMember: (...args: unknown[]) => getMember(...args) as unknown,
   getMemberIdentifiers: (...args: unknown[]) => getMemberIdentifiers(...args) as unknown,
-  getMemberRelatedParties: () => Promise.resolve({ masked: false, parties: [] }),
+  getMemberRelatedParties: () => getMemberRelatedParties() as unknown,
   getMemberEmployments: () => Promise.resolve({ masked: false, employments: [] }),
 }));
 vi.mock('@/auth/context-service', () => ({
@@ -79,6 +85,7 @@ describe('MemberRecordLayout', () => {
     getProfile.mockResolvedValue(holding('member.view'));
     getMemberIdentifiers.mockResolvedValue({ masked: true, identifiers: [] });
     getMember.mockResolvedValue(record);
+    getMemberRelatedParties.mockResolvedValue({ masked: false, parties: [] });
     getBranchIndex.mockResolvedValue(new Map([[HEAD_OFFICE, { name: 'Head Office' }]]));
   });
 
@@ -102,9 +109,19 @@ describe('MemberRecordLayout', () => {
     expect(screen.getByText('Open tab')).toBeInTheDocument();
   });
 
-  it('has no employment for a member who is not one person', async () => {
-    getMember.mockResolvedValue({ ...record, memberType: 'CORPORATE' });
+  it('has a group’s next of kin only where somebody is recorded, and never its employment', async () => {
+    getMember.mockResolvedValue({ ...record, memberType: 'GROUP', person: null });
+    getMemberRelatedParties.mockResolvedValue({ parties: [{ kind: 'NOMINEE' }] });
     await show();
+    expect(screen.getByRole('tab', { name: 'Next of kin and nominees' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Employment' })).not.toBeInTheDocument();
+  });
+
+  it('has no employment or next of kin for a company', async () => {
+    getMember.mockResolvedValue({ ...record, memberType: 'CORPORATE', person: null });
+    getMemberRelatedParties.mockResolvedValue({ parties: [] });
+    await show();
+    expect(screen.queryByRole('tab', { name: /Next of kin/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Employment' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Addresses' })).toBeInTheDocument();
   });

@@ -52,6 +52,7 @@ const {
   saveNameAndMembership,
   savePersonalDetails,
   saveRelatedParties,
+  saveEntityName,
   startApplication,
 } = await import('./application-actions');
 
@@ -69,9 +70,11 @@ const form = (values: unknown, over: Record<string, string> = {}) => {
 const draft = { memberId: MEMBER, rowVersion: '4' };
 
 const start = {
+  memberType: 'INDIVIDUAL',
   firstName: ' Neema ',
   middleName: '',
   lastName: 'Example',
+  name: '',
   homeBranchId: HEAD_OFFICE,
   preferredLanguage: '',
 };
@@ -146,6 +149,34 @@ describe('member application actions', () => {
       },
       KEY,
     );
+  });
+
+  it('starts one for a group by its name alone', async () => {
+    const group = { ...start, memberType: 'GROUP', name: ' Umoja Group ' };
+    await expect(startApplication(null, form(group))).rejects.toThrow('NEXT_REDIRECT');
+    // Not the names typed before the type was changed: the platform refuses them for a group.
+    expect(apiPost.mock.calls[0]?.[1]).toEqual({
+      member_type: 'GROUP',
+      home_branch_id: HEAD_OFFICE,
+      name: 'Umoja Group',
+    });
+  });
+
+  it('saves the name of a group with its stored addresses, and its addresses with its name', async () => {
+    getMember.mockResolvedValue({ ...stored, displayName: 'Umoja Group', person: null });
+    const values = { name: 'Umoja Women', homeBranchId: HEAD_OFFICE, preferredLanguage: 'sw' };
+    await expect(saveEntityName(null, form(values, draft))).rejects.toThrow('NEXT_REDIRECT');
+    const body = apiPut.mock.calls[0]?.[1];
+    expect(body).toMatchObject({ name: 'Umoja Women', addresses: [{ line1: 'P.O. Box 1' }] });
+    expect(body).not.toHaveProperty('person');
+
+    const addresses = {
+      physical: { ...blankAddress, line1: '1 Example Lane' },
+      postal: blankAddress,
+    };
+    await expect(saveAddresses(null, form(addresses, draft))).rejects.toThrow('NEXT_REDIRECT');
+    expect(apiPut.mock.calls[1]?.[1]).toMatchObject({ name: 'Umoja Group' });
+    expect(apiPut.mock.calls[1]?.[1]).not.toHaveProperty('person');
   });
 
   it('saves personal details with the stored addresses, on the version the page was opened on', async () => {
@@ -285,17 +316,28 @@ describe('member application actions', () => {
     [
       422,
       'member.member_type_not_allowed',
-      "The institution's by-laws don't admit individual members, so the application can't be started.",
+      "The institution's by-laws don't admit this type of member. Nothing was started.",
+      { memberType: "The by-laws don't admit this type." },
+    ],
+    [
+      409,
+      'member.bylaw_version_missing',
+      'No by-laws are in force yet, so only an individual can apply. Ask your administrator to record the by-laws.',
+      { memberType: 'Only an individual can apply now.' },
     ],
     [
       409,
       'member.bylaw_parameter_missing',
       "The by-laws in force don't say who can be a member, so the application can't be started. Ask your administrator.",
+      {},
     ],
-  ])('names what the by-laws keep from starting (%i %s)', async (status, code, formError) => {
-    apiPost.mockRejectedValueOnce(refusedWith(status, code));
-    expect(await startApplication(null, form(start))).toMatchObject({ formError, fieldErrors: {} });
-  });
+  ])(
+    'names what the by-laws keep from starting (%i %s)',
+    async (status, code, formError, fieldErrors) => {
+      apiPost.mockRejectedValueOnce(refusedWith(status, code));
+      expect(await startApplication(null, form(start))).toMatchObject({ formError, fieldErrors });
+    },
+  );
 
   it('says that an earlier try was saved when the same key returns with other values', async () => {
     apiPost.mockRejectedValueOnce(refusedWith(409, 'idempotency_key_reused'));
@@ -311,6 +353,7 @@ describe('member application actions', () => {
 
   describe('saveIdentity', () => {
     const identity = {
+      registrationNumber: '',
       nationalId: '12345678',
       nationalIdExpiresOn: '',
       passport: '',

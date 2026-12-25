@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MemberIdentifier } from '../record/member-record-contract';
 import {
   identityDefaults,
+  identityFieldsFor,
   identityFormSchema,
   identityWire,
   type IdentityFormValues,
@@ -9,6 +10,7 @@ import {
 import { PHONE_INVALID } from '@/lib/phone';
 
 const blank: IdentityFormValues = {
+  registrationNumber: '',
   nationalId: '',
   nationalIdExpiresOn: '',
   passport: '',
@@ -29,6 +31,27 @@ const held = (type: string, value: string, expiresOn: string | null = null): Mem
   value,
   verificationStatus: 'UNVERIFIED',
   expiresOn,
+});
+
+describe('identityFieldsFor', () => {
+  it('asks each type of member for what the platform lets it hold', () => {
+    expect(identityFieldsFor('INDIVIDUAL')).not.toContain('registrationNumber');
+    expect(identityFieldsFor('JOINT')).toEqual(['email']);
+    for (const type of ['GROUP', 'CORPORATE']) {
+      expect(identityFieldsFor(type)).toEqual(['registrationNumber', 'taxId', 'phone', 'email']);
+    }
+  });
+
+  it('checks a registration number, and sends it', () => {
+    expect(problems({ registrationNumber: 'CS/12-34.5' })).toEqual({});
+    expect(problems({ registrationNumber: '12' })).toHaveProperty('registrationNumber');
+    expect(identityWire({ ...blank, registrationNumber: 'CS/1234' }, [])).toEqual([
+      { identifier_type: 'REGISTRATION_NUMBER', value: 'CS/1234' },
+    ]);
+    expect(identityDefaults([held('REGISTRATION_NUMBER', 'CS/1234')]).registrationNumber).toBe(
+      'CS/1234',
+    );
+  });
 });
 
 describe('identityFormSchema', () => {

@@ -91,36 +91,43 @@ Starts an application: a `DRAFT` whose author is the caller. Needs `member.captu
 route in the selected context, and by the service, with `member.view`, at the home branch. Takes an
 `Idempotency-Key`. Answers 201 `{id, status, row_version}` and nothing else.
 
-| Field                | Required | Rule                                                                                                                            |
-| -------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `member_type`        | yes      | Only `INDIVIDUAL` is accepted so far                                                                                            |
-| `home_branch_id`     | yes      | An ACTIVE branch                                                                                                                |
-| `preferred_language` | no       | Two lower-case letters; `en` when left out. Any other must be one the pack supports                                             |
-| `person`             | yes      | As it is read; `first_name` and `last_name` required, each text at most 100 characters                                          |
-| `addresses`          | no       | At most one of each type; `line1` (200) and `country_code` required, `line2` 200, `locality` and `region` 100, `postal_code` 20 |
+| Field                | Required        | Rule                                                                                                                            |
+| -------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `member_type`        | yes             | `INDIVIDUAL`, `JOINT`, `GROUP` or `CORPORATE`, each only where the by-laws in force admit it                                    |
+| `home_branch_id`     | yes             | An ACTIVE branch                                                                                                                |
+| `preferred_language` | no              | Two lower-case letters; `en` when left out. Any other must be one the pack supports                                             |
+| `person`             | an individual   | As it is read; `first_name` and `last_name` required, each text at most 100 characters                                          |
+| `name`               | the other types | At most 200 characters, not blank                                                                                               |
+| `addresses`          | no              | At most one of each type; `line1` (200) and `country_code` required, `line2` 200, `locality` and `region` 100, `postal_code` 20 |
 
 An optional text that is blank is refused: leave it out. A date of birth may be today, never later.
 
 Refusals, in the order the platform checks:
 
-| Refusal                                | When                                                                                                                                                     |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 403 `forbidden`                        | The code or its view is missing, in the selected context or at the branch                                                                                |
-| 400 `validation_failed`                | The body breaks a rule above; no field is named                                                                                                          |
-| 422 `member.member_type_not_supported` | Any other type                                                                                                                                           |
-| 422 `member.home_branch_not_active`    | The branch is not ACTIVE, or not the institution's                                                                                                       |
-| 422 `member.duplicate_address_type`    | Two addresses of one type                                                                                                                                |
-| 422 `member.display_name_too_long`     | The names joined pass 200 characters                                                                                                                     |
-| 409 `member.business_date_missing`     | A language other than `en`, and no business date to read the pack at                                                                                     |
-| 409 `regulatory.…`                     | A language other than `en`, and the pack cannot be read: `binding_missing`, `pack_version_missing`, `parameter_missing`, `pack_version_content_mismatch` |
-| 422 `member.language_not_supported`    | The pack does not have the language                                                                                                                      |
-| 409 `data_keys.unavailable`            | A date of birth cannot be protected                                                                                                                      |
+| Refusal                              | When                                                                                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 403 `forbidden`                      | The code or its view is missing, in the selected context or at the branch                                                                                |
+| 400 `validation_failed`              | The body breaks a rule above; no field is named                                                                                                          |
+| 409 `member.business_date_missing`   | Any type but an individual, and no business date to read the by-laws at                                                                                  |
+| 409 `member.bylaw_version_missing`   | No by-laws in force; an individual is still accepted                                                                                                     |
+| 409 `member.bylaw_parameter_missing` | The by-laws in force do not say which types they admit; an individual is refused too                                                                     |
+| 422 `member.member_type_not_allowed` | The by-laws in force do not admit the type, individuals included                                                                                         |
+| 422 `member.home_branch_not_active`  | The branch is not ACTIVE, or not the institution's                                                                                                       |
+| 422 `member.duplicate_address_type`  | Two addresses of one type                                                                                                                                |
+| 422 `member.details_not_for_type`    | `person` for another type, `name` for an individual, or the type's own one left out                                                                      |
+| 422 `member.text_blank`              | A `name` of no-break or other invisible spaces only; ordinary ones are a 400                                                                             |
+| 422 `member.display_name_too_long`   | The names joined pass 200 characters                                                                                                                     |
+| 409 `member.business_date_missing`   | A language other than `en`, and no business date to read the pack at                                                                                     |
+| 409 `regulatory.…`                   | A language other than `en`, and the pack cannot be read: `binding_missing`, `pack_version_missing`, `parameter_missing`, `pack_version_content_mismatch` |
+| 422 `member.language_not_supported`  | The pack does not have the language                                                                                                                      |
+| 409 `data_keys.unavailable`          | A date of birth cannot be protected                                                                                                                      |
 
 ## `PUT /api/v1/members/{member_id}`
 
 Replaces a draft: the same body without `member_type`, and with `row_version`, the version it was read at. **What is
 left out is cleared**, so each of the two forms sends back the half it does not show. A change of home branch needs
-the code at both branches. Answers `{id, status, row_version}`.
+the code at both branches. The type is the stored one and never changes, so `person` or `name` follows it; the by-laws
+are not asked again. Answers `{id, status, row_version}`.
 
 Checked first, before the refusals above:
 
@@ -159,13 +166,13 @@ Replaces the whole set a draft holds: what is left out goes, and an unchanged id
 
 Refused first as the draft's `PUT` is (`member.not_author`, `member.not_draft`, `member.stale`), then:
 
-| Refusal                                    | When                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------- |
-| 422 `member.identifier_type_repeated`      | Two of one type                                                                 |
-| 422 `member.identifier_type_not_allowed`   | A registration number for an individual                                         |
-| 422 `member.identifier_expiry_not_allowed` | An expiry date on anything but a national ID or a passport                      |
-| 422 `member.identifier_invalid`            | A value that can't be one of its type. Only the platform's text says which type |
-| 409 `data_keys.unavailable`                | The values cannot be protected                                                  |
+| Refusal                                    | When                                                                                                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 422 `member.identifier_type_repeated`      | Two of one type                                                                                                                                 |
+| 422 `member.identifier_type_not_allowed`   | A registration number for an individual; anything but an email address for a joint member; a national ID or a passport for a group or a company |
+| 422 `member.identifier_expiry_not_allowed` | An expiry date on anything but a national ID or a passport                                                                                      |
+| 422 `member.identifier_invalid`            | A value that can't be one of its type. Only the platform's text says which type                                                                 |
+| 409 `data_keys.unavailable`                | The values cannot be protected                                                                                                                  |
 
 ## `GET /api/v1/members/{member_id}/related-parties`
 

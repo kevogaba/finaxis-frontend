@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { businessDateDay, DAY_MS, isoToBusinessDate } from '@/lib/business-date';
 import { uuidSchema } from '@/lib/api/wire';
+import { MEMBER_TYPES } from '@/modules/administration/bylaws/bylaw-contract';
 import type { MemberAddress, MemberRecord } from '../record/member-record-contract';
 
 /**
@@ -30,18 +31,47 @@ function namesFit(
   }
 }
 
-const startFields = z.object({
-  firstName: requiredText(100, 'Enter the first name.'),
-  middleName: text(100),
-  lastName: requiredText(100, 'Enter the last name.'),
+const membershipFields = {
   homeBranchId: z
     .string()
     .refine((value) => uuidSchema.safeParse(value).success, 'Choose a home branch.'),
   preferredLanguage: z.string().regex(/^([a-z]{2})?$/, 'Choose a language.'),
-});
+};
 
-export const startFormSchema = startFields.superRefine(namesFit);
+const FIRST_NAME = 'Enter the first name.';
+const LAST_NAME = 'Enter the last name.';
+const ENTITY_NAME = 'Enter the name.';
+
+/** A person has three names, and every other member one. Only the chosen type's are checked. */
+export const startFormSchema = z
+  .object({
+    memberType: z.enum(MEMBER_TYPES),
+    firstName: text(100),
+    middleName: text(100),
+    lastName: text(100),
+    name: text(200),
+    ...membershipFields,
+  })
+  .superRefine((values, context) => {
+    const need = (field: 'firstName' | 'lastName' | 'name', message: string) => {
+      if (values[field] === '') context.addIssue({ code: 'custom', path: [field], message });
+    };
+    if (values.memberType !== 'INDIVIDUAL') {
+      need('name', ENTITY_NAME);
+      return;
+    }
+    need('firstName', FIRST_NAME);
+    need('lastName', LAST_NAME);
+    namesFit(values, context);
+  });
 export type StartFormValues = z.infer<typeof startFormSchema>;
+
+/** The name and membership of a member who is not one person. */
+export const entityFormSchema = z.object({
+  name: requiredText(200, ENTITY_NAME),
+  ...membershipFields,
+});
+export type EntityFormValues = z.infer<typeof entityFormSchema>;
 
 /** The platform's own day (UTC), wherever the browser is: it names no field when it refuses a date. */
 const platformToday = () => Math.floor(Date.now() / DAY_MS);
@@ -69,8 +99,12 @@ const dateOfBirth = z.string().superRefine((value, context) => {
 
 const country = z.string().regex(/^([A-Z]{2})?$/, 'Choose a country.');
 
-export const personalFormSchema = startFields
-  .extend({
+export const personalFormSchema = z
+  .object({
+    firstName: requiredText(100, FIRST_NAME),
+    middleName: text(100),
+    lastName: requiredText(100, LAST_NAME),
+    ...membershipFields,
     dateOfBirth,
     placeOfBirth: text(100),
     gender: z.string(),
@@ -174,22 +208,25 @@ export function addressesWire(
   ];
 }
 
+type StoredNames = Pick<MemberRecord, 'person' | 'displayName'>;
+
 /** What is stored, sent back unchanged by the form that edits the other half (one route, `PUT`,
  * replaces both). */
-export function storedPersonWire(member: Pick<MemberRecord, 'person'>): Record<string, string> {
-  const { person } = member;
-  if (person === null) return {};
-  return present({
-    first_name: person.firstName,
-    middle_name: person.middleName,
-    last_name: person.lastName,
-    date_of_birth: person.dateOfBirth,
-    place_of_birth: person.placeOfBirth,
-    occupation: person.occupation,
-    gender: person.gender,
-    marital_status: person.maritalStatus,
-    nationality: person.nationality,
-  });
+export function storedNamesWire({ person, displayName }: StoredNames) {
+  if (person === null) return { name: displayName };
+  return {
+    person: present({
+      first_name: person.firstName,
+      middle_name: person.middleName,
+      last_name: person.lastName,
+      date_of_birth: person.dateOfBirth,
+      place_of_birth: person.placeOfBirth,
+      occupation: person.occupation,
+      gender: person.gender,
+      marital_status: person.maritalStatus,
+      nationality: person.nationality,
+    }),
+  };
 }
 
 export function storedAddressesWire(
@@ -219,6 +256,14 @@ export function personalDefaults(
     preferredLanguage: member.preferredLanguage,
   };
 }
+
+export const entityDefaults = (
+  member: Pick<MemberRecord, 'displayName' | 'homeBranchId' | 'preferredLanguage'>,
+): EntityFormValues => ({
+  name: member.displayName,
+  homeBranchId: member.homeBranchId,
+  preferredLanguage: member.preferredLanguage,
+});
 
 /** `countryCode` is the country an address that isn't recorded yet starts on, or `''`. */
 export function addressesDefaults(

@@ -19,10 +19,11 @@ export default async function EditIdentityPage({
       description="A field left blank is not recorded."
       section="Identity and contacts"
     >
-      {async ({ identifiers, contextOrganisationId }) => (
+      {async ({ member, identifiers, contextOrganisationId }) => (
         <IdentityForm
           key={identifiers.rowVersion}
           draft={{ memberId, rowVersion: identifiers.rowVersion }}
+          memberType={member.memberType}
           defaults={identityDefaults(identifiers.identifiers)}
           country={await getOrganisationCountry()}
           contextOrganisationId={contextOrganisationId}

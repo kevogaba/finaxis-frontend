@@ -4,11 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import { saveIdentity } from '../application-actions';
-import { identityFormSchema, type IdentityFormValues } from '../identity-schema';
+import { identityFieldsFor, identityFormSchema, type IdentityFormValues } from '../identity-schema';
 import { DraftFieldset, DraftForm, DraftPhoneField, DraftTextField } from './draft-form-parts';
 import { useDraftForm, type DraftRef } from './use-draft-form';
 
 const LABELS: Record<keyof IdentityFormValues, string> = {
+  registrationNumber: 'Registration number',
   nationalId: 'National ID',
   nationalIdExpiresOn: 'National ID expiry date',
   passport: 'Passport',
@@ -21,6 +22,8 @@ const LABELS: Record<keyof IdentityFormValues, string> = {
 interface IdentityFormProps {
   draft: DraftRef;
   defaults: IdentityFormValues;
+  /** Which numbers and contacts the platform lets this member hold. */
+  memberType: string;
   /** The institution's country, or `''`. */
   country: string;
   contextOrganisationId?: string;
@@ -29,6 +32,7 @@ interface IdentityFormProps {
 export function IdentityForm({
   draft,
   defaults,
+  memberType,
   country,
   contextOrganisationId,
 }: IdentityFormProps) {
@@ -38,12 +42,14 @@ export function IdentityForm({
   });
   const { control } = form;
   useUnsavedForm(control);
+  const shown = identityFieldsFor(memberType);
   const state = useDraftForm(form, {
     action: saveIdentity,
-    labels: LABELS,
+    labels: Object.fromEntries(shown.map((name) => [name, LABELS[name]])),
     draft,
     contextOrganisationId,
   });
+  const numbers = shown.filter((name) => name !== 'phone' && name !== 'email');
   const field = (name: keyof IdentityFormValues) => ({ control, name, label: LABELS[name] });
 
   return (
@@ -53,15 +59,19 @@ export function IdentityForm({
       cancelHref={`/members/${draft.memberId}`}
       reloadHref={`/members/${draft.memberId}/edit/identity`}
     >
-      <DraftFieldset title="Identity numbers">
-        <DraftTextField {...field('nationalId')} maxLength={254} />
-        <DraftTextField {...field('nationalIdExpiresOn')} type="date" />
-        <DraftTextField {...field('passport')} maxLength={254} />
-        <DraftTextField {...field('passportExpiresOn')} type="date" />
-        <DraftTextField {...field('taxId')} maxLength={254} />
-      </DraftFieldset>
+      {numbers.length > 0 && (
+        <DraftFieldset title="Identity numbers">
+          {numbers.map((name) => (
+            <DraftTextField
+              key={name}
+              {...field(name)}
+              {...(name.endsWith('ExpiresOn') ? { type: 'date' } : { maxLength: 254 })}
+            />
+          ))}
+        </DraftFieldset>
+      )}
       <DraftFieldset title="Contacts">
-        <DraftPhoneField {...field('phone')} country={country} />
+        {shown.includes('phone') && <DraftPhoneField {...field('phone')} country={country} />}
         <DraftTextField {...field('email')} maxLength={254} />
       </DraftFieldset>
     </DraftForm>

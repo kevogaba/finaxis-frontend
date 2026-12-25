@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ActionResult } from '@/lib/api/action-result';
+import { identityDefaults } from '../identity-schema';
 import { PHONE_INVALID } from '@/lib/phone';
 import { renderWithProviders } from '@/test/test-utils';
 
@@ -38,6 +39,7 @@ const branches = [
   { value: HEAD_OFFICE, label: 'Head Office' },
   { value: '08000000-0000-4000-8000-000000000002', label: 'Westlands' },
 ];
+const individuals = [{ value: 'INDIVIDUAL', label: 'Individual' }];
 const languages = [
   { value: 'en', label: 'English' },
   { value: 'sw', label: 'Swahili' },
@@ -67,7 +69,12 @@ beforeEach(() => {
 
 it('never puts what was typed in the address, even before the page is ready', () => {
   renderWithProviders(
-    <StartApplicationForm branches={branches} languages={languages} defaultLanguage="" />,
+    <StartApplicationForm
+      memberTypes={individuals}
+      branches={branches}
+      languages={languages}
+      defaultLanguage=""
+    />,
   );
   expect(document.querySelector('form')).toHaveAttribute('method', 'post');
 });
@@ -104,15 +111,40 @@ it('says so when a detail kept on another page stops the save', async () => {
 });
 
 describe('StartApplicationForm', () => {
-  const show = (branchOptions = branches) =>
+  const show = (branchOptions = branches, memberTypes = individuals) =>
     renderWithProviders(
       <StartApplicationForm
+        memberTypes={memberTypes}
         branches={branchOptions}
         languages={languages}
         defaultLanguage=""
         contextOrganisationId="org-1"
       />,
     );
+
+  it('asks a group for its one name, and sends the type', async () => {
+    startApplication.mockResolvedValue(failure());
+    show(branches.slice(0, 1), [...individuals, { value: 'GROUP', label: 'Group' }]);
+    await userEvent.type(screen.getByRole('textbox', { name: /First name/ }), 'Neema');
+    await userEvent.click(screen.getByRole('combobox', { name: /Member type/ }));
+    await userEvent.click(screen.getByRole('option', { name: 'Group' }));
+    expect(screen.queryByRole('textbox', { name: /First name/ })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: /^Name/ }), 'Umoja Group');
+    await userEvent.click(screen.getByRole('button', { name: 'Start application' }));
+    await waitFor(() => {
+      expect(startApplication).toHaveBeenCalledOnce();
+    });
+    expect(sent(startApplication).values).toMatchObject({
+      memberType: 'GROUP',
+      name: 'Umoja Group',
+    });
+  });
+
+  it('starts on the type the by-laws admit when an individual is not one, with no choice', () => {
+    show(branches, [{ value: 'CORPORATE', label: 'Corporate' }]);
+    expect(screen.queryByRole('combobox', { name: /Member type/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Name/ })).toBeVisible();
+  });
 
   it('names what is missing and sends nothing', async () => {
     show();
@@ -129,6 +161,7 @@ describe('StartApplicationForm', () => {
   it('says when the branches are not all there', () => {
     renderWithProviders(
       <StartApplicationForm
+        memberTypes={individuals}
         branches={branches}
         branchesNote="Only the first 500 branches are listed."
         languages={languages}
@@ -398,13 +431,31 @@ describe('AddressesForm', () => {
   });
 });
 
+describe('IdentityForm of a joint member', () => {
+  it('has room for an email address only', () => {
+    renderWithProviders(
+      <IdentityForm
+        draft={{ memberId: MEMBER, rowVersion: 4 }}
+        memberType="JOINT"
+        defaults={identityDefaults([])}
+        country="KE"
+      />,
+    );
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: 'Email' })).toBeVisible();
+    expect(screen.queryByText('Identity numbers')).not.toBeInTheDocument();
+  });
+});
+
 describe('IdentityForm', () => {
   it('asks for a number with its expiry date, and sends the phone as E.164', async () => {
     saveIdentity.mockResolvedValue(failure({ fieldErrors: { phone: 'Check the number.' } }));
     renderWithProviders(
       <IdentityForm
         draft={{ memberId: MEMBER, rowVersion: 4 }}
+        memberType="INDIVIDUAL"
         defaults={{
+          registrationNumber: '',
           nationalId: '',
           nationalIdExpiresOn: '2030-12-31',
           passport: '',
