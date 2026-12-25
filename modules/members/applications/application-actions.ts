@@ -31,6 +31,7 @@ import {
   explainDraft,
   explainStart,
   explainWithoutMembership,
+  refusedEntry,
   removeEmploymentInput,
   removePartyInput,
   removeDocumentInput,
@@ -39,7 +40,7 @@ import {
   type Explained,
 } from './draft-input';
 import { employmentFormSchema, employmentsWire, storedEmploymentsWire } from './employment-schema';
-import { identityFormSchema, identityWire } from './identity-schema';
+import { identityFieldOf, identityFormSchema, identityWire } from './identity-schema';
 import {
   relatedPartiesDefaults,
   relatedPartiesFormSchema,
@@ -51,6 +52,7 @@ import {
   signatoriesWire,
   signatoryFormSchema,
   storedSignatoriesWire,
+  type SignatoryWire,
 } from './signatories-schema';
 
 import {
@@ -186,30 +188,44 @@ export async function saveAddresses(
   );
 }
 
-/** `PUT /members/{id}/identifiers` replaces the whole set. */
+const NOT_ACCEPTED = 'Check this number and enter it again.';
+const IDENTIFIER_IN_A_SENTENCE: Partial<Record<string, string>> = {
+  REGISTRATION_NUMBER: 'registration number',
+  NATIONAL_ID: 'national ID',
+  PASSPORT: 'passport number',
+  TAX_ID: 'tax number',
+  PHONE: 'phone number',
+  EMAIL: 'email address',
+};
+
+/** `PUT /members/{id}/identifiers` replaces the whole set, and a refusal names the entry. */
 export async function saveIdentity(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const sent = { phone: false };
-  const result = await runServerAction(draftInput(identityFormSchema), formData, async (input) => {
-    sent.phone = input.values.phone !== '';
-    const { identifiers } = await getMemberIdentifiers(input.memberId);
-    return await amend(
-      input,
-      { identifiers: identityWire(input.values, identifiers) },
-      '/identifiers',
+  let types: readonly (string | undefined)[] = [];
+  const result = explainDraft(
+    await runServerAction(draftInput(identityFormSchema), formData, async (input) => {
+      const { identifiers } = await getMemberIdentifiers(input.memberId);
+      const wire = identityWire(input.values, identifiers);
+      types = wire.map(({ identifier_type: type }) => type);
+      return await amend(input, { identifiers: wire }, '/identifiers');
+    }),
+  );
+  const type = types[refusedEntry(result, 'identifiers') ?? -1];
+  if (type === undefined) {
+    return explain(
+      result,
+      'member.identifier_invalid',
+      "One of these wasn't accepted. Nothing was saved. Check them and try again.",
     );
-  });
-  // The refusal doesn't say which value. The form checks the others as the platform does, so what is
-  // left is a phone number whose country's rules changed since this app last learnt them.
+  }
+  const field = identityFieldOf(type);
   return explain(
-    explainDraft(result),
+    result,
     'member.identifier_invalid',
-    sent.phone
-      ? "The phone number wasn't accepted. Nothing was saved."
-      : "One of these wasn't accepted. Nothing was saved. Check them and try again.",
-    sent.phone ? { phone: PHONE_INVALID } : {},
+    `The ${IDENTIFIER_IN_A_SENTENCE[type] ?? 'number'} wasn't accepted. Nothing was saved.`,
+    field ? { [field]: field === 'phone' ? PHONE_INVALID : NOT_ACCEPTED } : {},
   );
 }
 
@@ -224,6 +240,51 @@ const explainRelatedParties = (result: ActionResult): ActionResult =>
     'member.business_date_missing',
     "The institution has no business date yet, so a nominee's age can't be checked. Nothing was saved. Ask your administrator to open the business date.",
   );
+
+const PARTY_REFUSED: Partial<Record<string, readonly [field: string, message: string]>> = {
+  'member.guardian_required': ['guardianName', "Enter the guardian's name."],
+  'member.identification_invalid': [
+    'identificationNumber',
+    'Check this number and enter it again.',
+  ],
+  'member.allocation_invalid': [
+    'share',
+    'Use a share from 0.01 to 100, with at most two decimals.',
+  ],
+};
+
+/** A refusal about one person: at their field when the page shows them, by their name when it is
+ * somebody recorded earlier, whom the page can't correct. `undo` is what to do after that. */
+function explainParty(
+  result: ActionResult,
+  names: readonly string[],
+  own: number | undefined,
+  undo: string,
+): ActionResult {
+  const place = refusedEntry(result, 'related_parties');
+  const name = names[place ?? -1];
+  if (result.ok || place === null || name === undefined) return result;
+  const minor = result.code === 'member.guardian_required';
+  if (place !== own) {
+    return {
+      ...result,
+      formError: minor
+        ? `${name} is under 18 now, so they need a guardian first. Nothing was saved. Go back to the list, add their guardian, then ${undo} again.`
+        : `${name}'s details have to be corrected first. Nothing was saved. Go back to the list, open them, then ${undo} again.`,
+    };
+  }
+  const refused = PARTY_REFUSED[result.code ?? ''];
+  return {
+    ...result,
+    ...(minor && {
+      formError:
+        "This nominee is under 18, so a guardian is needed. Nothing was saved. Add the guardian's name and contact.",
+    }),
+    fieldErrors: refused
+      ? { ...result.fieldErrors, [`parties.${String(place)}.${refused[0]}`]: refused[1] }
+      : result.fieldErrors,
+  };
+}
 
 /** The place of the person a form shows among everybody it sends. */
 const ownSchema = z
@@ -242,11 +303,13 @@ export async function saveRelatedParties(
 ): Promise<ActionResult> {
   const own = ownSchema.safeParse(formData.get('own'));
   const part = partSchema.safeParse(formData.get('part'));
+  let names: readonly string[] = [];
   const result = await runServerAction(
     draftInput(relatedPartiesFormSchema(null, own.data, undefined, part.data)),
     formData,
     async (input) => {
       const { parties } = await getMemberRelatedParties(input.memberId);
+      names = input.values.parties.map(({ fullName }) => fullName);
       return await amend(
         input,
         { related_parties: relatedPartiesWire(input.values, parties) },
@@ -255,7 +318,7 @@ export async function saveRelatedParties(
       );
     },
   );
-  return explainRelatedParties(result);
+  return explainParty(explainRelatedParties(result), names, own.data, 'add this');
 }
 
 /** Takes one person out of the set, which the platform replaces whole. Read again rather than sent by
@@ -264,9 +327,11 @@ export async function removeRelatedParty(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  let names: readonly string[] = [];
   const result = await runServerAction(removePartyInput, formData, async (input) => {
     const { parties } = await getMemberRelatedParties(input.memberId);
     const kept = parties.filter(({ id }) => id !== input.partyId);
+    names = kept.map(({ fullName }) => fullName);
     await apiPut(
       `/api/v1/members/${input.memberId}/related-parties`,
       {
@@ -277,7 +342,7 @@ export async function removeRelatedParty(
     );
   });
   return explain(
-    explainRelatedParties(result),
+    explainParty(explainRelatedParties(result), names, undefined, 'remove this person'),
     'member.stale',
     'This application changed after you opened this page. Nobody was removed. Close this and reload the page.',
   );
@@ -285,7 +350,7 @@ export async function removeRelatedParty(
 
 const PAYROLL_TAKEN = 'Another member or application has this payroll number with the employer.';
 
-/** No refusal says which employment it is about, but a page changes only its own. */
+/** A refusal names the employment, and it is always the page's own: the others are as stored. */
 const EMPLOYMENT_EXPLAINED: readonly Explained[] = [
   [
     'member.employment_periods_overlap',
@@ -348,7 +413,6 @@ export async function removeEmployment(
 
 const SIGNATORIES_EXPLAINED: readonly Explained[] = [
   [
-    // The platform doesn't say who, and it can be somebody recorded earlier.
     'member.signatory_not_eligible',
     'One of the signatories can no longer sign for others, because their record was erased or is not a person’s. Choose somebody else, or remove them first.',
   ],
@@ -360,18 +424,48 @@ const SIGNATORIES_EXPLAINED: readonly Explained[] = [
   ['member.text_blank', 'The role is missing.', { role: 'Enter their role.' }],
 ];
 
+const NOT_ELIGIBLE = 'member.signatory_not_eligible';
+
+/** Who can't sign: the person just chosen, at their field, or one recorded earlier, by their role. */
+function explainSignatories(
+  result: ActionResult,
+  others: readonly SignatoryWire[],
+  chosen: boolean,
+): ActionResult {
+  const explained = explainAll(explainDraft(result), SIGNATORIES_EXPLAINED);
+  const place = refusedEntry(result, 'signatories');
+  if (place === null) return explained;
+  if (chosen && place === others.length) {
+    return explain(
+      explained,
+      NOT_ELIGIBLE,
+      "This person can't sign for others. Nothing was saved.",
+      {
+        memberId: 'Their record was erased or is not a person’s. Choose somebody else.',
+      },
+    );
+  }
+  const role = others[place]?.role;
+  return role === undefined
+    ? explained
+    : explain(
+        explained,
+        NOT_ELIGIBLE,
+        `The signatory recorded as ${role} can no longer sign for others, because their record was erased or is not a person’s. Nothing was saved. Remove them first.`,
+      );
+}
+
 /** Everybody who signs for a draft and its rule, with one of them added or changed. */
 export async function saveSignatory(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const result = await runServerAction(
-    draftInput(signatoryFormSchema),
-    formData,
-    async (input) =>
-      await amend(input, signatoriesWire(input.values), '/signatories', '/signatories'),
-  );
-  return explainAll(explainDraft(result), SIGNATORIES_EXPLAINED);
+  let others: readonly SignatoryWire[] = [];
+  const result = await runServerAction(draftInput(signatoryFormSchema), formData, async (input) => {
+    ({ others } = input.values);
+    return await amend(input, signatoriesWire(input.values), '/signatories', '/signatories');
+  });
+  return explainSignatories(result, others, true);
 }
 
 /** The rule alone, with everybody as the page read them. */
@@ -379,18 +473,17 @@ export async function saveMandateRule(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const result = await runServerAction(
-    draftInput(mandateFormSchema),
-    formData,
-    async (input) =>
-      await amend(
-        input,
-        { mandate_rule: input.values.mandateRule, signatories: input.values.others },
-        '/signatories',
-        '/signatories',
-      ),
-  );
-  return explainAll(explainDraft(result), SIGNATORIES_EXPLAINED);
+  let others: readonly SignatoryWire[] = [];
+  const result = await runServerAction(draftInput(mandateFormSchema), formData, async (input) => {
+    ({ others } = input.values);
+    return await amend(
+      input,
+      { mandate_rule: input.values.mandateRule, signatories: others },
+      '/signatories',
+      '/signatories',
+    );
+  });
+  return explainSignatories(result, others, false);
 }
 
 /** Takes one signatory out. Read again, as `removeRelatedParty` does. */
@@ -398,20 +491,22 @@ export async function removeSignatory(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
+  let others: readonly SignatoryWire[] = [];
   const result = await runServerAction(removeSignatoryInput, formData, async (input) => {
     const { mandateRule, signatories } = await getMemberSignatories(input.memberId);
+    others = storedSignatoriesWire(signatories, input.signatoryId);
     await apiPut(
       `/api/v1/members/${input.memberId}/signatories`,
       {
         row_version: input.rowVersion,
         mandate_rule: mandateRule,
-        signatories: storedSignatoriesWire(signatories, input.signatoryId),
+        signatories: others,
       },
       input.idempotencyKey,
     );
   });
   return explain(
-    explainAll(explainDraft(result), SIGNATORIES_EXPLAINED),
+    explainSignatories(result, others, false),
     'member.stale',
     'This application changed after you opened this page. Nothing was removed. Close this and reload the page.',
   );

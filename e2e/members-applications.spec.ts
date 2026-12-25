@@ -136,13 +136,36 @@ test.describe('member applications', () => {
       mainText(page, /This application changed after you opened this page\. Nothing was saved\./),
     ).toBeVisible();
     await expect(field(page, /Occupation/)).toHaveValue('Teacher');
-    await main(page).getByRole('link', { name: 'Reload without saving' }).click();
+    const reload = main(page).getByRole('link', { name: 'Reload without saving' });
+    await expect(reload).toHaveCSS('text-decoration-line', 'underline');
+    await reload.click();
     await expect(field(page, /Occupation/)).toHaveValue('Farmer');
 
     await field(page, /Occupation/).fill('Teacher');
     await main(page).getByRole('button', { name: 'Save changes' }).click();
     await expect(heading(page, 'Amina Draftee')).toBeVisible();
     await expect(mainText(page, 'Teacher')).toBeVisible();
+  });
+
+  test('names whom the platform refuses, when it is not the person on the page', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-minor-nominee');
+    await enterAdmin(page, `${OWN}/edit/related-parties/next-of-kin/new`, {
+      heading: 'Add next of kin',
+    });
+    await main(page)
+      .getByLabel(/^Full name/)
+      .fill('Otieno Sample');
+    await main(page)
+      .getByLabel(/^Relationship/)
+      .fill('Spouse');
+    await main(page).getByRole('button', { name: 'Add next of kin' }).click();
+    await expect(
+      mainText(page, /^Baraka Sample is under 18 now, so they need a guardian first\./),
+    ).toBeVisible();
+    await expect(main(page).getByLabel(/^Full name/)).toHaveValue('Otieno Sample');
   });
 
   test('records a next of kin and nominees one at a time, a child with a guardian', async ({

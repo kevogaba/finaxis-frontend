@@ -149,10 +149,10 @@ eight fields: more are steps, and each step is then edited on its own (owner dec
 ## Errors
 
 `MemberErrors` codes are named per action in plain words. Refusals that can only concern one field go to
-it (`member.language_not_supported`, `member.home_branch_not_active`). A refusal about one person or one
-number in a set does not say which (MG-8), so the form checks the same rules first, person by person,
-and marks the field; a refusal that still comes back is the form's message, and the platform's detail
-text is never parsed. The rest (`member.not_author`, `member.not_draft`) are the form's message too. An
+it (`member.language_not_supported`, `member.home_branch_not_active`). The form checks the platform's
+rules first and marks the field. A refusal about one person or one number in a set names its place (MG-8,
+closed): it goes to that field, or names somebody the page doesn't show. The platform's detail text is
+never parsed. The rest (`member.not_author`, `member.not_draft`) are the form's message too. An
 unknown code gets the standard safe text.
 
 ## Testing

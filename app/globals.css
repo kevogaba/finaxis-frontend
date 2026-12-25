@@ -32,6 +32,12 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* A bare link in a sentence (`NextLink` without an MUI component) has no class, and Tailwind's
+     reset takes its underline: without it nothing says that it is a link (WCAG 1.4.1). */
+  a:not([class]) {
+    text-decoration: underline;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

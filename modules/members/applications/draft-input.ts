@@ -75,6 +75,13 @@ export const removeDocumentInput = removePartyInput
 /** A refusal's code, the message for it, and what to say at a field. */
 export type Explained = readonly [string, string, Partial<Record<string, string>>?];
 
+/** The place in the request's `set` that a refusal names (`identifiers[1]`), or `null`. */
+export function refusedEntry(result: ActionResult, set: string): number | null {
+  if (result.ok || !result.field?.startsWith(`${set}[`)) return null;
+  const place = /^\[(\d{1,2})\]$/.exec(result.field.slice(set.length));
+  return place ? Number(place[1]) : null;
+}
+
 /** The pack that lists the languages can't be read: English alone needs none. */
 const PACK_UNREADABLE = [
   'regulatory.binding_missing',

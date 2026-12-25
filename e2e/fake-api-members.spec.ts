@@ -66,6 +66,9 @@ async function reader(
 
 const codeOf = async (response: { json: () => Promise<unknown> }) =>
   ((await response.json()) as { code: string }).code;
+/** The entry of the request the refusal names, if it names one. */
+const fieldOf = async (response: { json: () => Promise<unknown> }) =>
+  ((await response.json()) as { violations?: { field: string }[] | null }).violations?.[0]?.field;
 
 test.describe('fake API members (platform #532, V76)', () => {
   test('lists one status by name, in the platform’s shape', async ({ request }) => {
@@ -646,6 +649,19 @@ test.describe('fake API members (platform #532, V76)', () => {
       const response = await replace(1, ...parties);
       return `${response.status()} ${await codeOf(response)}`;
     };
+    // The entry at fault is named by its place (MG-8).
+    expect(await fieldOf(await replace(1, kin, { ...nominee, contact: undefined }))).toBe(
+      'related_parties[1]',
+    );
+    expect(
+      await fieldOf(
+        await replace(
+          1,
+          { ...nominee, allocation_percent: '60' },
+          { ...nominee, allocation_percent: '60' },
+        ),
+      ),
+    ).toBeUndefined();
     expect(await refusal({ ...kin, allocation_percent: '10' })).toBe(
       '422 member.allocation_not_allowed',
     );
@@ -927,9 +943,9 @@ test.describe('fake API members (platform #532, V76)', () => {
       });
     const chair = { member_id: MEMBER_IDS.recorded, role: 'Chair' };
     const treasurer = { member_id: MEMBER_IDS.draft, role: 'Treasurer' };
-    expect(await codeOf(await put(0, [chair, { ...chair, role: 'Treasurer' }]))).toBe(
-      'member.signatory_repeated',
-    );
+    const repeated = await put(0, [chair, { ...chair, role: 'Treasurer' }]);
+    expect(await codeOf(repeated)).toBe('member.signatory_repeated');
+    expect(await fieldOf(repeated)).toBe('signatories[1]');
     expect(await codeOf(await put(0, [{ ...chair, member_id: MEMBER_IDS.exiting }]))).toBe(
       'member.signatory_not_eligible',
     );
@@ -973,7 +989,9 @@ test.describe('fake API members (platform #532, V76)', () => {
       [[{ ...tea, payroll_number: 'tf/004 17' }], 'member.payroll_number_duplicate'],
     ];
     for (const [employments, code] of REFUSED) {
-      expect(await codeOf(await put(0, ...employments))).toBe(code);
+      const response = await put(0, ...employments);
+      expect(await codeOf(response)).toBe(code);
+      expect(await fieldOf(response)).toBe(`employments[${String(employments.length - 1)}]`);
     }
     const first = { ...tea, payroll_number: 'tf 9', to_date: '31-03-2024' };
     expect((await put(0, first)).status()).toBe(200);

@@ -138,8 +138,8 @@ const blankAddress = {
   countryCode: 'KE',
 };
 
-const refusedWith = (status: number, code: string) =>
-  new BackendApiError(status, { code, requestId: 'req-1' });
+const refusedWith = (status: number, code: string, field?: string) =>
+  new BackendApiError(status, { code, requestId: 'req-1', field });
 
 describe('member application actions', () => {
   beforeEach(() => {
@@ -390,15 +390,21 @@ describe('member application actions', () => {
       );
     });
 
-    it('takes a refused number to the phone, the one value only the platform can check', async () => {
-      apiPut.mockRejectedValue(refusedWith(422, 'member.identifier_invalid'));
-      expect(
-        await saveIdentity(null, form({ ...identity, phone: '+254700000101' }, draft)),
-      ).toMatchObject({
+    it('takes a refused number to the field the platform names', async () => {
+      const values = { ...identity, phone: '+254700000101' };
+      apiPut.mockRejectedValue(refusedWith(422, 'member.identifier_invalid', 'identifiers[1]'));
+      expect(await saveIdentity(null, form(values, draft))).toMatchObject({
         ok: false,
         formError: "The phone number wasn't accepted. Nothing was saved.",
         fieldErrors: { phone: PHONE_INVALID },
       });
+      apiPut.mockRejectedValue(refusedWith(422, 'member.identifier_invalid', 'identifiers[0]'));
+      expect(await saveIdentity(null, form(values, draft))).toMatchObject({
+        formError: "The national ID wasn't accepted. Nothing was saved.",
+        fieldErrors: { nationalId: 'Check this number and enter it again.' },
+      });
+      // An older platform, or one that names no entry.
+      apiPut.mockRejectedValue(refusedWith(422, 'member.identifier_invalid'));
       expect(await saveIdentity(null, form(identity, draft))).toMatchObject({
         ok: false,
         fieldErrors: {},
@@ -466,6 +472,41 @@ describe('member application actions', () => {
       await expect(save('person')).rejects.toThrow('NEXT_REDIRECT');
       expect(apiPut.mock.calls[0]?.[1]).toMatchObject({
         related_parties: [{ contact: '0700 000 10' }],
+      });
+    });
+
+    it('takes a refusal to the person on the page', async () => {
+      const values = { parties: [{ ...party, fullName: 'Otieno Sample' }, party] };
+      const save = () => saveRelatedParties(null, form(values, { ...draft, own: '1' }));
+      apiPut.mockRejectedValue(refusedWith(422, 'member.guardian_required', 'related_parties[1]'));
+      expect(await save()).toMatchObject({
+        code: 'member.guardian_required',
+        formError: expect.stringMatching(/^This nominee is under 18/) as string,
+        fieldErrors: { 'parties.1.guardianName': "Enter the guardian's name." },
+      });
+      apiPut.mockRejectedValue(
+        refusedWith(422, 'member.identification_invalid', 'related_parties[1]'),
+      );
+      expect(await save()).toMatchObject({
+        fieldErrors: { 'parties.1.identificationNumber': expect.any(String) as string },
+      });
+    });
+
+    it('names somebody else who has to be corrected first', async () => {
+      const values = { parties: [{ ...party, fullName: 'Otieno Sample' }, party] };
+      const save = () => saveRelatedParties(null, form(values, { ...draft, own: '1' }));
+      apiPut.mockRejectedValue(refusedWith(422, 'member.guardian_required', 'related_parties[0]'));
+      expect(await save()).toMatchObject({
+        formError:
+          'Otieno Sample is under 18 now, so they need a guardian first. Nothing was saved. Go back to the list, add their guardian, then add this again.',
+        fieldErrors: {},
+      });
+      apiPut.mockRejectedValue(
+        refusedWith(422, 'member.identification_invalid', 'related_parties[0]'),
+      );
+      expect(await save()).toMatchObject({
+        formError:
+          "Otieno Sample's details have to be corrected first. Nothing was saved. Go back to the list, open them, then add this again.",
       });
     });
 
@@ -657,9 +698,29 @@ describe('member application actions', () => {
       });
     });
 
-    it('says that somebody can no longer sign, without knowing who', async () => {
-      apiPut.mockRejectedValueOnce(refusedWith(422, 'member.signatory_not_eligible'));
+    it('says who can no longer sign, by the place the platform names', async () => {
       const values = { mandateRule: 'ANY_TWO', memberId: TREASURER, role: 'Treasurer', others };
+      const refuse = (field?: string) => {
+        apiPut.mockRejectedValueOnce(refusedWith(422, 'member.signatory_not_eligible', field));
+      };
+      refuse('signatories[1]');
+      expect(await saveSignatory(null, form(values, draft))).toMatchObject({
+        formError: "This person can't sign for others. Nothing was saved.",
+        fieldErrors: { memberId: expect.stringMatching(/Choose somebody else/) as string },
+      });
+      refuse('signatories[0]');
+      expect(await saveSignatory(null, form(values, draft))).toMatchObject({
+        formError: expect.stringMatching(
+          /^The signatory recorded as Chair can no longer sign for others/,
+        ) as string,
+        fieldErrors: {},
+      });
+      refuse('signatories[0]');
+      const rule = { mandateRule: 'ANY_TWO', others };
+      expect(await saveMandateRule(null, form(rule, draft))).toMatchObject({
+        formError: expect.stringMatching(/^The signatory recorded as Chair/) as string,
+      });
+      refuse();
       expect(await saveSignatory(null, form(values, draft))).toMatchObject({
         formError: expect.stringMatching(/^One of the signatories can no longer sign/) as string,
       });

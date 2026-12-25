@@ -120,7 +120,11 @@ describe('RelatedPartyForm', () => {
 
   it('returns to the guardian when the platform finds a child this page did not', async () => {
     saveRelatedParties.mockResolvedValue(
-      refused({ formError: 'A nominee is under 18.', code: 'member.guardian_required' }),
+      refused({
+        formError: 'A nominee is under 18.',
+        code: 'member.guardian_required',
+        fieldErrors: { 'parties.0.guardianName': "Enter the guardian's name." },
+      }),
     );
     show([{ ...nominee(), fullName: 'Adhiambo Sample', dateOfBirth: '2008-09-07' }], 0);
     expect(screen.queryByRole('textbox', { name: /Guardian/ })).not.toBeInTheDocument();
@@ -130,6 +134,18 @@ describe('RelatedPartyForm', () => {
       expect(box(/Guardian's name/)).toHaveFocus();
     });
     expect(screen.getByRole('alert')).toHaveTextContent('A nominee is under 18.');
+  });
+
+  it('leaves the guardian alone when somebody else needs one', async () => {
+    saveRelatedParties.mockResolvedValue(
+      refused({ formError: 'Otieno Sample is under 18 now.', code: 'member.guardian_required' }),
+    );
+    show([{ ...nominee(), dateOfBirth: '1990-09-07' }], 0, 'share');
+    await press('Save changes');
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveFocus();
+    });
+    expect(screen.queryByRole('textbox', { name: /Guardian/ })).not.toBeInTheDocument();
   });
 
   it('leads to who is recorded when the person it opened on has changed', async () => {

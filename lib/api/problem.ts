@@ -7,6 +7,8 @@ export interface ProblemView {
   message: string;
   code: string | null;
   requestId: string | null;
+  /** The part of the request a refusal names, such as `identifiers[1]`. */
+  field?: string;
 }
 
 const BY_STATUS: Record<number, Pick<ProblemView, 'title' | 'message'>> = {
@@ -630,7 +632,12 @@ export function describeProblem(error: unknown): ProblemView {
       );
       return { ...known, code: error.code, requestId };
     }
-    return { ...known, code: error.code, requestId: error.requestId };
+    return {
+      ...known,
+      code: error.code,
+      requestId: error.requestId,
+      ...(error.field === null ? {} : { field: error.field }),
+    };
   }
 
   // Non-BackendApiError failures are programming errors, not user-caused ones: 2xx responses have no

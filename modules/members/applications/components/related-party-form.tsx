@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch, type Control } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
-import type { ActionResult, FormAction } from '@/lib/api/action-result';
+import type { FormAction } from '@/lib/api/action-result';
 import { withCurrent } from '@/lib/countries';
 import { identifierTypeLabel } from '../../record/member-record-rules';
 import { saveRelatedParties } from '../application-actions';
@@ -48,11 +48,6 @@ const DOCUMENTS = ['NATIONAL_ID', 'PASSPORT', 'BIRTH_CERTIFICATE'].map((value) =
   value,
   label: identifierTypeLabel(value),
 }));
-
-const isGuardianRefusal = (
-  result: ActionResult | null | undefined,
-): result is Extract<ActionResult, { ok: false }> =>
-  Boolean(result && !result.ok && result.code === 'member.guardian_required');
 
 interface PartyFieldsProps {
   control: Control<RelatedPartiesFormValues>;
@@ -195,11 +190,7 @@ export function RelatedPartyForm({
   const action: FormAction = async (previous, formData) => {
     formData.set('own', String(index));
     if (part) formData.set('part', part);
-    const result = await saveRelatedParties(previous, formData);
-    // The refusal names nobody (MG-8), but the person on the page is the only one who changed.
-    return isGuardianRefusal(result)
-      ? { ...result, fieldErrors: { [nameOf('guardianName')]: "Enter the guardian's name." } }
-      : result;
+    return await saveRelatedParties(previous, formData);
   };
   const state = useDraftForm(form, {
     action,
@@ -230,7 +221,7 @@ export function RelatedPartyForm({
       index={index}
       parts={shown}
       today={today}
-      askGuardian={isGuardianRefusal(state.failure)}
+      askGuardian={state.failure?.fieldErrors[nameOf('guardianName')] !== undefined}
     />
   );
   // A change gives a person a new id, so the way back is the tab and not this page's own address.

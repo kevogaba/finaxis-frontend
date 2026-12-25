@@ -132,7 +132,18 @@ describe('SignatoryForm', () => {
 
   it('pages through the results of the search it ran, and says when there is nobody', async () => {
     const user = userEvent.setup();
-    const next = () => screen.getByRole('button', { name: /next page/i });
+    // Until the last search has settled, Search is off and a press on the arrow is ignored.
+    const settled = async () => {
+      const search = screen.getByRole('button', { name: 'Search' });
+      await waitFor(() => {
+        expect(search).toBeEnabled();
+      });
+      return search;
+    };
+    const turnPage = async () => {
+      await settled();
+      await user.click(screen.getByRole('button', { name: /next page/i }));
+    };
     searchMembers.mockResolvedValueOnce({
       kind: 'found',
       members: [],
@@ -153,7 +164,7 @@ describe('SignatoryForm', () => {
       members: [person('m-8', 'Baraka Sample')],
       page: pageOf(45),
     });
-    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await user.click(await settled());
     await screen.findByRole('radio', { name: /Baraka Sample/ });
 
     // What is typed next is not searched for until Search: the pages are of the search shown.
@@ -163,7 +174,7 @@ describe('SignatoryForm', () => {
       members: [person(ACHIENG, 'Achieng Sample')],
       page: pageOf(45, 1),
     });
-    await user.click(next());
+    await turnPage();
     await user.click(await screen.findByRole('radio', { name: /Achieng Sample/ }));
     expect(searchMembers).toHaveBeenLastCalledWith(
       'org-1',
@@ -174,7 +185,7 @@ describe('SignatoryForm', () => {
 
     // A page that fails leaves the one shown, and the person chosen on it.
     searchMembers.mockResolvedValueOnce({ kind: 'refused', message: 'Too many.', field: null });
-    await user.click(next());
+    await turnPage();
     expect(await screen.findByText('Too many.')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Achieng Sample/ })).toBeChecked();
 
@@ -183,7 +194,7 @@ describe('SignatoryForm', () => {
       members: [person('m-9', 'Juma Sample')],
       page: pageOf(45, 2),
     });
-    await user.click(next());
+    await turnPage();
     expect(await screen.findByRole('radio', { name: /Juma Sample/ })).not.toBeChecked();
     // Nobody out of sight stays chosen.
     await user.type(screen.getByRole('textbox', { name: /Role/ }), 'Chair');

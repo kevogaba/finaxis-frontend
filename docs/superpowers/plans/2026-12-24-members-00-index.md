@@ -30,7 +30,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 13a | [Documents of an application](2026-12-24-members-13a-documents.md)                                                      | now                       |
 | G1  | [Third catch-up](2026-12-25-members-gaps-1-catch-up.md): authors, filters, branch names, permissions, audit names       | now                       |
 | G2  | [Message templates](2026-12-25-members-gaps-2-templates.md): the platform's placeholders and version (MG-9)             | now                       |
-| G3  | A refusal shown at the entry it names (MG-8)                                                                            | now                       |
+| G3  | [Refused entries](2026-12-25-members-gaps-3-refused-entry.md): a refusal shown at the entry it names (MG-8)             | now                       |
 | G4  | What an application still needs, and what a new one may be (MG-1)                                                       | now                       |
 | G5  | Withdraw an application; its history (MG-3, MG-4)                                                                       | now                       |
 | 13b | Submit an application                                                                                                   | after G5                  |

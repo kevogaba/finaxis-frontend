@@ -20,6 +20,8 @@ export type ActionResult =
       fieldErrors: Partial<Record<string, string>>;
       code: string | null;
       requestId: string | null;
+      /** The part of the request a refusal names, such as `identifiers[1]`. */
+      field?: string;
     };
 
 /** The shape `useActionState` expects of a form's Server Action. */
@@ -89,6 +91,7 @@ export async function runServerAction<S extends z.ZodType>(
       fieldErrors: {},
       code: problem.code,
       requestId: problem.requestId,
+      ...(problem.field === undefined ? {} : { field: problem.field }),
     };
   }
 

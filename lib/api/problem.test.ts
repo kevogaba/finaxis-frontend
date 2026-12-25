@@ -20,6 +20,13 @@ describe('describeProblem', () => {
     consoleError.mockRestore();
   });
 
+  it('passes on the field a refusal names, when it names one', () => {
+    expect(
+      describeProblem(new BackendApiError(422, { code: 'x', field: 'identifiers[1]' })),
+    ).toHaveProperty('field', 'identifiers[1]');
+    expect(describeProblem(new BackendApiError(422, { code: 'x' }))).not.toHaveProperty('field');
+  });
+
   it('says the platform is temporarily unavailable, keeping the reference', () => {
     expect(
       describeProblem(
