@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import TextField from '@mui/material/TextField';
+import { PhoneField } from '@/components/data-display/phone-field';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import { updateProfile } from '../account-actions';
@@ -22,6 +24,24 @@ interface EditProfileDialogProps {
   /** I2: the organisation the page rendered for; forwarded to the dialog as a hidden field. */
   contextOrganisationId?: string;
   onClose: () => void;
+}
+
+/** Mounted with the dialog's form, so each opening starts on the stored phone. The person may belong
+ * to several institutions, so no country is assumed for a first phone. */
+function ProfilePhone({ stored, error }: { stored: string; error?: string }) {
+  const [phone, setPhone] = useState(stored);
+  return (
+    <>
+      <input type="hidden" name="phone" value={phone} />
+      <PhoneField
+        label="Phone"
+        value={phone}
+        onChange={setPhone}
+        error={Boolean(error)}
+        helperText={error ?? PHONE_HELPER}
+      />
+    </>
+  );
 }
 
 /** The account record's Edit profile (BG-17): the display name and the phone, two fields, so
@@ -66,17 +86,7 @@ export function EditProfileDialog({
               htmlInput: { minLength: DISPLAY_NAME_MIN, maxLength: DISPLAY_NAME_MAX },
             }}
           />
-          <TextField
-            name="phone"
-            label="Phone"
-            type="tel"
-            defaultValue={phone ?? ''}
-            error={Boolean(fieldErrors.phone)}
-            helperText={fieldErrors.phone ?? PHONE_HELPER}
-            slotProps={{
-              htmlInput: { pattern: '\\+[1-9][0-9]{1,14}', maxLength: 16, autoComplete: 'tel' },
-            }}
-          />
+          <ProfilePhone stored={phone ?? ''} error={fieldErrors.phone} />
         </>
       )}
     />

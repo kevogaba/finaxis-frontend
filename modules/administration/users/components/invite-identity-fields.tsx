@@ -1,8 +1,15 @@
 'use client';
 
-import type { Control, FieldErrors, UseFormRegister, UseFormTrigger } from 'react-hook-form';
+import {
+  Controller,
+  type Control,
+  type FieldErrors,
+  type UseFormRegister,
+  type UseFormTrigger,
+} from 'react-hook-form';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
+import { PhoneField } from '@/components/data-display/phone-field';
 import { IDENTITY_LABELS, MEMBERSHIP_TYPE_OPTIONS, type IdentityField } from '../invite-rules';
 import type { InviteValues } from '../invite-schema';
 import { InviteChoiceField } from './invite-choice-field';
@@ -15,6 +22,8 @@ interface InviteIdentityFieldsProps {
   register: UseFormRegister<InviteValues>;
   trigger: UseFormTrigger<InviteValues>;
   errors: FieldErrors<InviteValues>;
+  /** The institution's country, which a local phone number is read in. */
+  country?: string;
 }
 
 /** The Identity step (spec §10.5): who is invited, and as what kind of member. */
@@ -23,10 +32,11 @@ export function InviteIdentityFields({
   register,
   trigger,
   errors,
+  country,
 }: InviteIdentityFieldsProps) {
   // An error clears as soon as its field is fixed, not on the blur that follows: that blur can be
   // the click on Continue, and the summary leaving would shift the page under the pointer (16).
-  const text = (name: Exclude<IdentityField, 'membershipType'>, hint?: string) => ({
+  const text = (name: Exclude<IdentityField, 'membershipType' | 'phone'>, hint?: string) => ({
     ...register(name, {
       onChange: () => {
         if (errors[name] !== undefined) void trigger(name);
@@ -57,12 +67,25 @@ export function InviteIdentityFields({
         {...text('username', 'Letters, digits, dots, underscores or hyphens, 3–50 characters.')}
         slotProps={{ htmlInput: { maxLength: 50, spellCheck: false, autoCapitalize: 'none' } }}
       />
-      <TextField
-        type="tel"
-        autoComplete="off"
-        {...text(
-          'phone',
-          "Optional. International format, e.g. +254712000140. It can't be viewed after the invitation is sent.",
+      <Controller
+        name="phone"
+        control={control}
+        render={({ field }) => (
+          <PhoneField
+            label={IDENTITY_LABELS.phone}
+            country={country}
+            value={field.value}
+            onChange={(value) => {
+              field.onChange(value);
+              if (errors.phone !== undefined) void trigger('phone');
+            }}
+            onBlur={field.onBlur}
+            inputRef={field.ref}
+            error={errors.phone !== undefined}
+            helperText={
+              errors.phone?.message ?? "Optional. It can't be viewed after the invitation is sent."
+            }
+          />
         )}
       />
       <InviteChoiceField

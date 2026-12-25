@@ -6,6 +6,7 @@ import {
   identityWire,
   type IdentityFormValues,
 } from './identity-schema';
+import { PHONE_INVALID } from '@/lib/phone';
 
 const blank: IdentityFormValues = {
   nationalId: '',
@@ -39,7 +40,7 @@ describe('identityFormSchema', () => {
         nationalIdExpiresOn: '2030-12-31',
         passport: 'ak 012345',
         taxId: 'a00-123',
-        phone: '0700 000 101',
+        phone: '+254700000101',
         email: 'Neema@Example.org',
       }),
     ).toEqual({});
@@ -52,9 +53,15 @@ describe('identityFormSchema', () => {
       taxId: 'Use 4 to 30 letters and digits.',
     });
     expect(problems({ phone: 'call me', email: 'neema' })).toEqual({
-      phone: 'Use digits, with + and the country code if it is from another country.',
+      phone: PHONE_INVALID,
       email: 'Enter an email address, like name@example.org.',
     });
+  });
+
+  it('takes only a whole phone number, as E.164', () => {
+    for (const phone of ['0700 000 101', '+25470000010', '+254312000140']) {
+      expect(problems({ phone }), phone).toEqual({ phone: PHONE_INVALID });
+    }
   });
 
   it('refuses an expiry date without its number, and one that is no date', () => {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PHONE_INVALID } from '@/lib/phone';
 
 const {
   apiPost,
@@ -330,10 +331,12 @@ describe('member application actions', () => {
 
     it('takes a refused number to the phone, the one value only the platform can check', async () => {
       apiPut.mockRejectedValue(refusedWith(422, 'member.identifier_invalid'));
-      expect(await saveIdentity(null, form({ ...identity, phone: '12345' }, draft))).toMatchObject({
+      expect(
+        await saveIdentity(null, form({ ...identity, phone: '+254700000101' }, draft)),
+      ).toMatchObject({
         ok: false,
         formError: "The phone number wasn't accepted. Nothing was saved.",
-        fieldErrors: { phone: expect.stringContaining('Check the number.') as string },
+        fieldErrors: { phone: PHONE_INVALID },
       });
       expect(await saveIdentity(null, form(identity, draft))).toMatchObject({
         ok: false,
@@ -347,7 +350,7 @@ describe('member application actions', () => {
       kind: 'NOMINEE',
       fullName: 'Adhiambo Sample',
       relationship: 'Daughter',
-      contact: '0700 000 102',
+      contact: '+254700000102',
       share: '40',
       dateOfBirth: '2015-09-09',
       guardianName: '',
@@ -372,7 +375,7 @@ describe('member application actions', () => {
               relation_kind: 'NOMINEE',
               full_name: 'Adhiambo Sample',
               relationship: 'Daughter',
-              contact: '0700 000 102',
+              contact: '+254700000102',
               allocation_percent: '40',
               date_of_birth: '09-09-2015',
             },
@@ -389,6 +392,20 @@ describe('member application actions', () => {
         fieldErrors: { 'parties.1.share': expect.any(String) as string },
       });
       expect(apiPut).not.toHaveBeenCalled();
+    });
+
+    it('sends a contact the page doesn’t show as it is stored', async () => {
+      const values = { parties: [{ ...party, contact: '0700 000 10' }] };
+      const save = (part: string) =>
+        saveRelatedParties(null, form(values, { ...draft, own: '0', part }));
+      expect(await save('share')).toMatchObject({
+        fieldErrors: { 'parties.0.contact': expect.any(String) as string },
+      });
+      expect(apiPut).not.toHaveBeenCalled();
+      await expect(save('person')).rejects.toThrow('NEXT_REDIRECT');
+      expect(apiPut.mock.calls[0]?.[1]).toMatchObject({
+        related_parties: [{ contact: '0700 000 10' }],
+      });
     });
 
     it('explains a missing guardian and a missing business date', async () => {

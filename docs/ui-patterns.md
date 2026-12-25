@@ -73,6 +73,10 @@ A form reads like the user, branch, role and by-law forms (owner decision, 2026-
 - The label is above the field and its help below. A required field has the asterisk; an optional one
   says "Optional." in its help.
 - One choice out of several is a select. Sections sit under a heading in the same column.
+- A phone number is entered through `PhoneField` (`components/data-display/phone-field.tsx`), never a plain
+  text field: a country code found by name or number, starting on the institution's country, and the number
+  as it is dialled. It holds E.164; check it with `isPhoneNumber` (`lib/phone.ts`). A free-text contact that
+  may be a phone number goes through `contactProblem` and `withPhoneAsE164`.
 - Cancel (outlined), then the one filled button, end the form at the column's right edge.
 - At most 8 fields in a form, or in one step of it. More are organised in steps with `WizardForm`,
   whose steps keep the same 640 px column, and each step is then edited on a small form of its own (a
@@ -139,6 +143,6 @@ Leaving a page with unsaved changes asks "Leave without saving?" first
 ## What checks this
 
 ESLint (`eslint.config.mjs`, "UI patterns") fails on a button placed directly in a header, a disabled
-action, a vertical margin in a page or layout, and record tabs in a page. `HeaderActions` has no way
+action, a phone input that is not `PhoneField`, a vertical margin in a page or layout, and record tabs in a page. `HeaderActions` has no way
 to pass a third button or a disabled action. In e2e, use `openHeaderMenu` and `headerMenuItem`
 (`e2e/support/admin.ts`).

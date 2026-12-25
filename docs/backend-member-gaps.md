@@ -15,12 +15,12 @@ listed here so that it can be raised in the platform repository.
 
 ## What `main` serves today
 
-At `8161a2e`: MG-6, MG-7, MG-11 and MG-12 are **closed**, MG-10 is closed for employers, and MG-13 to MG-17 are new.
+At `8161a2e`: MG-6, MG-7, MG-11 and MG-12 are **closed**, MG-10 is closed for employers, and MG-13 to MG-19 are new.
 
 | Area                                    | Gaps still open                     |
 | --------------------------------------- | ----------------------------------- |
 | Register and applications               | MG-1, MG-2, MG-3, MG-4, MG-5, MG-10 |
-| Identity numbers and related parties    | MG-8                                |
+| Identity numbers and related parties    | MG-8, MG-18, MG-19                  |
 | Employers and employments               | MG-8, MG-17                         |
 | Joint, group and corporate members      | MG-1, MG-5, MG-8                    |
 | Consent, data-subject requests, erasure | MG-13, MG-14, MG-15, MG-16          |
@@ -163,6 +163,22 @@ with `member.capture`.
 
 **Frontend handling.** Adding an employment is left out without `employer.view`, and the page says why. **Ask.** Let `member.capture`
 list active employers (id, code and name).
+
+## MG-18. An officer may be unable to read the institution's country (P2, Open)
+
+**Gap.** The platform reads a phone number without a `+` in the organisation's country. Only `GET /api/v1/tenant` gives that
+country, under `tenant.view`, which nothing pairs with `member.capture`. `/auth/me` does not carry it.
+
+**Frontend handling.** The phone field starts on the institution's country when it can be read. Otherwise the person chooses the
+country code, and nothing is guessed. **Ask.** Add the organisation's `country_code` to `/auth/me`.
+
+## MG-19. A related party's phone number is not checked or normalised (P2, Open)
+
+**Gap.** A next of kin's, nominee's or guardian's contact is one free text (a phone number, an email address or a postal address), stored
+as sent. A member's own phone number is checked and stored as E.164; these are not.
+
+**Frontend handling.** Text that looks like a phone number must be a valid one and is sent as E.164. **Ask.** Do the same on the platform, or
+split the contact by type.
 
 ## Not built yet: what the open issues do not mention
 

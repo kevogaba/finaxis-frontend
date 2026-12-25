@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 import { BackendApiError } from '@/auth/backend-api';
+import { PHONE_INVALID } from '@/lib/phone';
 
 const { apiPatch, apiPost, redirect, runServerAction, tenantCodeTaken } = vi.hoisted(() => ({
   apiPost: vi.fn((_path: string, _body: Record<string, unknown>, _key: string) =>
@@ -401,7 +402,7 @@ describe('tenant actions', () => {
     );
     expect(result).toMatchObject({
       ok: false,
-      fieldErrors: { adminPhone: 'Use the international format, e.g. +254712000140.' },
+      fieldErrors: { adminPhone: PHONE_INVALID },
     });
     expect(tenantCodeTaken).not.toHaveBeenCalled();
     expect(apiPost).not.toHaveBeenCalled();

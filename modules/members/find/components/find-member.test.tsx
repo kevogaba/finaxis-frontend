@@ -35,7 +35,7 @@ const found = (names: string[], number = 0, totalItems = names.length): SearchOu
 });
 
 const show = (scoped = false) =>
-  renderWithProviders(<FindMember contextOrganisationId={ORG} scoped={scoped} />);
+  renderWithProviders(<FindMember contextOrganisationId={ORG} scoped={scoped} country="KE" />);
 const choose = async (user: ReturnType<typeof userEvent.setup>, field: string, option: string) => {
   await user.click(screen.getByRole('combobox', { name: new RegExp(field) }));
   await user.click(screen.getByRole('option', { name: option }));
@@ -94,7 +94,7 @@ describe('FindMember', () => {
     expect(await screen.findByText('No member found')).toBeInTheDocument();
     expect(searchMembers).toHaveBeenCalledWith(
       ORG,
-      { by: 'identifier', identifierType: 'PHONE', value: '0700 000 101' },
+      { by: 'identifier', identifierType: 'PHONE', value: '+254700000101' },
       0,
     );
   });

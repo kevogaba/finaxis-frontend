@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { compareAmounts, sumAmounts } from '@/lib/accounting/money';
 import { isoToBusinessDate } from '@/lib/business-date';
+import { contactProblem, withPhoneAsE164 } from '@/lib/phone';
 import type { RelatedParty } from '../record/member-record-contract';
 import { nomineeShareTotal } from '../record/member-record-rules';
 import { birthDateProblem, isoOf, present, requiredText, text } from './application-schemas';
@@ -42,6 +43,22 @@ export interface RelatedPartiesFormValues {
   parties: PartyFormValues[];
 }
 
+/** A nominee has nine fields, more than one form holds: who they are, then what they receive. A
+ * stored one is edited a part at a time. */
+export const NOMINEE_PARTS = {
+  person: [
+    'fullName',
+    'relationship',
+    'dateOfBirth',
+    'identificationType',
+    'identificationNumber',
+    'guardianName',
+    'guardianContact',
+  ],
+  share: ['share', 'contact'],
+} as const satisfies Record<string, readonly (keyof PartyFormValues)[]>;
+export type NomineePart = keyof typeof NOMINEE_PARTS;
+
 /** A share of 100.00 as the platform reads one: decimal text, never a float. */
 function isShare(share: string): boolean {
   return (
@@ -66,6 +83,7 @@ export function isMinorOn(born: string, day: string): boolean {
 function partyProblems(
   party: PartyFormValues,
   today: string | null,
+  country: string | undefined,
 ): Partial<Record<keyof PartyFormValues, string>> {
   const nominee = party.kind === 'NOMINEE';
   const minor = nominee && today !== null && isMinorOn(party.dateOfBirth, today);
@@ -82,7 +100,10 @@ function partyProblems(
     return isDocumentNumber(number) ? undefined : NOT_A_NUMBER;
   };
   return {
-    contact: nominee && party.contact === '' ? 'Enter a contact.' : undefined,
+    contact:
+      nominee && party.contact === ''
+        ? 'Enter a contact.'
+        : (contactProblem(party.contact, country) ?? undefined),
     share:
       nominee && !isShare(party.share)
         ? 'Enter a share from 0.01 to 100, with at most two decimals.'
@@ -102,7 +123,7 @@ function partyProblems(
     guardianContact:
       (minor || guarded) && party.guardianContact === ''
         ? "Enter the guardian's contact."
-        : undefined,
+        : (contactProblem(party.guardianContact, country) ?? undefined),
     identificationNumber: numberProblem(),
   };
 }
@@ -119,9 +140,23 @@ export function shareTotal(parties: readonly Pick<PartyFormValues, 'kind' | 'sha
  * The form's rules, which are the platform's (`relatedPartyViolation`). `today` is the business date
  * the page was opened on, which decides who is under eighteen; the Server Action passes `null` and
  * leaves that to the platform. `own` is the one person a form shows: the others are sent as stored,
- * so a problem of theirs is never one the reader of that form could mend.
+ * so a problem of theirs is never one the reader of that form could mend. The same goes for the
+ * other `part` of a stored nominee. `country` is the one a contact's local phone number is read in:
+ * the form writes it as E.164, which the action then expects.
  */
-export function relatedPartiesFormSchema(today: string | null, own?: number) {
+export function relatedPartiesFormSchema(
+  today: string | null,
+  own?: number,
+  country?: string,
+  part?: NomineePart,
+) {
+  const shown = (index: number) => own === undefined || index === own;
+  const shows = (party: PartyFormValues, field: string) =>
+    part === undefined ||
+    party.kind !== 'NOMINEE' ||
+    NOMINEE_PARTS[part].some((known) => known === field);
+  const written = (party: PartyFormValues, field: 'contact' | 'guardianContact') =>
+    shows(party, field) ? withPhoneAsE164(party[field], country) : party[field];
   return z
     .object({
       parties: z
@@ -130,9 +165,9 @@ export function relatedPartiesFormSchema(today: string | null, own?: number) {
     })
     .superRefine(({ parties }, context) => {
       parties.forEach((party, index) => {
-        if (own !== undefined && index !== own) return;
-        for (const [field, message] of Object.entries(partyProblems(party, today))) {
-          if (message)
+        if (!shown(index)) return;
+        for (const [field, message] of Object.entries(partyProblems(party, today, country))) {
+          if (message && shows(party, field))
             context.addIssue({ code: 'custom', path: ['parties', index, field], message });
         }
       });
@@ -143,7 +178,18 @@ export function relatedPartiesFormSchema(today: string | null, own?: number) {
         path: ['parties', own ?? parties.findLastIndex(({ kind }) => kind === 'NOMINEE'), 'share'],
         message: `The shares come to ${total}%. Together they can be at most 100.00%.`,
       });
-    });
+    })
+    .transform(({ parties }) => ({
+      parties: parties.map((party, index) =>
+        shown(index)
+          ? {
+              ...party,
+              contact: written(party, 'contact'),
+              guardianContact: written(party, 'guardianContact'),
+            }
+          : party,
+      ),
+    }));
 }
 
 export const blankParty = (kind: PartyKind): PartyFormValues => ({

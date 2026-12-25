@@ -163,11 +163,12 @@ test.describe('platform users: the account record (BG-10, BG-17)', () => {
     await trigger.click();
     const dialog = page.getByRole('dialog', { name: "Edit Achieng Odera's profile" });
     await expect(dialog.getByRole('textbox', { name: 'Phone' })).toHaveValue('');
-    await expect(
-      dialog.getByText('International format, for example +254712345678. A phone can be changed'),
-    ).toBeVisible();
+    await expect(dialog.getByText('A phone can be changed but not removed.')).toBeVisible();
     await dialog.getByRole('textbox', { name: /^Display name/ }).fill('Achieng Odera-Wanjiru');
-    await dialog.getByRole('textbox', { name: 'Phone' }).fill('+254712345678');
+    // No country is assumed for a first phone; choosing one reads a number as it is dialled.
+    await dialog.getByRole('combobox', { name: 'Country code' }).fill('kenya');
+    await page.getByRole('option', { name: 'Kenya (+254)' }).click();
+    await dialog.getByRole('textbox', { name: 'Phone' }).fill('0712 345 678');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
     await expect(toast(page, 'Profile updated')).toBeVisible();
@@ -181,28 +182,27 @@ test.describe('platform users: the account record (BG-10, BG-17)', () => {
     await expect(rowsOf(page, 'Users').nth(1)).toContainText('Achieng Odera-Wanjiru');
   });
 
-  test('keeps what was typed when the phone is not in international format', async ({
-    context,
-    page,
-  }, testInfo) => {
+  test('keeps what was typed when the phone cannot be one', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'platform-records');
     await enterPlatform(page, `/platform-admin/users/${R.esi}`, 'Esi Mensah');
 
     const trigger = page.getByRole('button', { name: 'Edit profile', exact: true });
     await expectHydrated(trigger);
     await trigger.click();
+    // The whole country code can be read, not cut short by the field's buttons.
+    const code = page.getByRole('dialog').getByRole('combobox', { name: 'Country code' });
+    await expect(code).toHaveValue('KE +254');
+    expect(await code.evaluate((input) => input.scrollWidth - input.clientWidth)).toBe(0);
     const dialog = page.getByRole('dialog', { name: "Edit Esi Mensah's profile" });
-    await dialog.getByRole('textbox', { name: 'Phone' }).fill('0712000140');
+    await dialog.getByRole('textbox', { name: 'Phone' }).fill('0712 00014');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
-    // The browser's own constraint check refuses it: the dialog stays, nothing was sent.
-    await expect(dialog).toBeVisible();
-    expect(
-      await dialog
-        .getByRole('textbox', { name: 'Phone' })
-        .evaluate((input) => (input as HTMLInputElement).validity.patternMismatch),
-    ).toBe(true);
-    await expect(dialog.getByRole('textbox', { name: 'Phone' })).toHaveValue('0712000140');
+    const phone = dialog.getByRole('textbox', { name: 'Phone' });
+    await expect(phone).toHaveAccessibleDescription(
+      'Enter a valid phone number. Check the country code and the number of digits.',
+    );
+    await expect(phone).toBeFocused();
+    await expect(phone).toHaveValue('0712 00014');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
     await expect(fact(page, 'Phone')).toHaveText('+254712000140');

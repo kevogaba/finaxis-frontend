@@ -25,6 +25,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getCurrentContextProfile() as unknown,
 }));
+vi.mock('@/lib/api/lookups', () => ({ getOrganisationCountry: () => Promise.resolve('KE') }));
 vi.mock('@/modules/administration/roles/role-service', () => ({
   listRoles: (...args: unknown[]) => listRoles(...args) as unknown,
 }));
@@ -127,6 +128,7 @@ describe('InviteUserPage', () => {
         branchesScoped: false,
         institutionWideRoles: true,
         roleBranchIds: [WESTLANDS],
+        country: 'KE',
         contextOrganisationId: ORG,
       },
     ]);

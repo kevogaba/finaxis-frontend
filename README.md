@@ -15,6 +15,7 @@ and shell flows described below.
 - [Material UI](https://mui.com) for components, theming, and design tokens
 - [Tailwind CSS v4](https://tailwindcss.com) for layout composition only (grid/flex/spacing)
 - [React Hook Form](https://react-hook-form.com) + [Zod](https://zod.dev) for form state and validation
+- [libphonenumber-js](https://gitlab.com/catamphetamine/libphonenumber-js) for phone numbers: `PhoneField` reads them, `lib/phone.ts` checks them, and every one is sent as E.164
 - [Vitest](https://vitest.dev) + [React Testing Library](https://testing-library.com/react) for unit/component tests
 - [Playwright](https://playwright.dev) + [axe-core](https://github.com/dequelabs/axe-core) for end-to-end and accessibility tests
 - ESLint (flat config) + Prettier

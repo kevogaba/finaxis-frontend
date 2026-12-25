@@ -6,6 +6,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { explain } from '@/lib/api/explain-action-result';
 import { apiPatch, apiPost } from '@/lib/api/tenant-api';
+import { isPhoneNumber, PHONE_INVALID } from '@/lib/phone';
 import { uuidSchema } from '@/lib/api/wire';
 import {
   ACCOUNT_CHANGED,
@@ -15,8 +16,6 @@ import {
   DISPLAY_NAME_RANGE,
   OWN_ACCOUNT,
   OWN_ACCOUNT_CODE,
-  PHONE_E164,
-  PHONE_FORMAT,
   PROFILE_EDIT_REFUSED,
   PROFILE_UNCHANGED,
   PROFILE_UNCHANGED_CODE,
@@ -109,21 +108,24 @@ export async function deactivateAccount(
   return explainAccount(await transition('deactivate', deactivateInput, formData));
 }
 
-const profileInput = accountInput.extend({
-  displayName: z
-    .string()
-    .trim()
-    .min(DISPLAY_NAME_MIN, DISPLAY_NAME_RANGE)
-    .max(DISPLAY_NAME_MAX, DISPLAY_NAME_RANGE),
-  // Blank means "leave the phone": the platform can replace a phone but never clear it.
-  phone: z
-    .string()
-    .trim()
-    .refine((value) => value === '' || PHONE_E164.test(value), PHONE_FORMAT),
-  // The values the dialog opened with: only a field that differs from its own is sent.
-  currentDisplayName: z.string(),
-  currentPhone: z.string(),
-});
+const profileInput = accountInput
+  .extend({
+    displayName: z
+      .string()
+      .trim()
+      .min(DISPLAY_NAME_MIN, DISPLAY_NAME_RANGE)
+      .max(DISPLAY_NAME_MAX, DISPLAY_NAME_RANGE),
+    // Blank means "leave the phone": the platform can replace a phone but never clear it.
+    phone: z.string().trim(),
+    // The values the dialog opened with: only a field that differs from its own is sent.
+    currentDisplayName: z.string(),
+    currentPhone: z.string(),
+  })
+  .superRefine(({ phone, currentPhone }, context) => {
+    // A stored phone left alone is not sent, so an old one that wouldn't pass stops no other change.
+    if (phone === '' || phone === currentPhone || isPhoneNumber(phone)) return;
+    context.addIssue({ code: 'custom', path: ['phone'], message: PHONE_INVALID });
+  });
 
 /** Edit profile (BG-17, `PATCH /platform/users/{id}`, `user.update` + `user.view`): an absent field
  * stays as it is, so only what changed is sent. A blank phone is never sent (`null` is read as

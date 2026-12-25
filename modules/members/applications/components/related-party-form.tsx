@@ -11,8 +11,10 @@ import { saveRelatedParties } from '../application-actions';
 import {
   isMinorOn,
   KIND_WORDS,
+  NOMINEE_PARTS,
   relatedPartiesFormSchema,
   shareTotal,
+  type NomineePart,
   type PartyFormValues,
   type RelatedPartiesFormValues,
 } from '../related-parties-schema';
@@ -34,17 +36,7 @@ const FIELD_LABELS: Record<Exclude<keyof PartyFormValues, 'kind'>, string> = {
 type FieldPart = keyof typeof FIELD_LABELS;
 type PartyField = `parties.${number}.${FieldPart}`;
 
-/** A nominee has nine fields, more than one form holds: who they are, then what they receive. */
-const PERSON_PART: readonly FieldPart[] = [
-  'fullName',
-  'relationship',
-  'dateOfBirth',
-  'identificationType',
-  'identificationNumber',
-  'guardianName',
-  'guardianContact',
-];
-const SHARE_PART: readonly FieldPart[] = ['share', 'contact'];
+const { person: PERSON_PART, share: SHARE_PART } = NOMINEE_PARTS;
 const EVERYTHING_BUT_A_SHARE: readonly FieldPart[] = [
   'fullName',
   'relationship',
@@ -163,9 +155,11 @@ interface RelatedPartyFormProps {
   /** The one person this form is about. */
   index: number;
   /** A stored nominee is edited one part at a time; without it a nominee is both parts, in steps. */
-  part?: 'person' | 'share';
+  part?: NomineePart;
   /** The business date as `yyyy-mm-dd`, or today where it can't be read. */
   today: string;
+  /** The institution's country, or `''`: a contact's local phone number is read in it. */
+  country: string;
   contextOrganisationId?: string;
 }
 
@@ -175,6 +169,7 @@ export function RelatedPartyForm({
   index,
   part,
   today,
+  country,
   contextOrganisationId,
 }: RelatedPartyFormProps) {
   const kind = defaults.parties[index]?.kind ?? 'NEXT_OF_KIN';
@@ -192,13 +187,14 @@ export function RelatedPartyForm({
     Object.fromEntries(fields.map((field) => [nameOf(field), FIELD_LABELS[field]]));
 
   const form = useForm<RelatedPartiesFormValues>({
-    resolver: zodResolver(relatedPartiesFormSchema(today, index)),
+    resolver: zodResolver(relatedPartiesFormSchema(today, index, country, part)),
     defaultValues: defaults,
   });
   const { control, getFieldState, trigger } = form;
   useUnsavedForm(control);
   const action: FormAction = async (previous, formData) => {
     formData.set('own', String(index));
+    if (part) formData.set('part', part);
     const result = await saveRelatedParties(previous, formData);
     // The refusal names nobody (MG-8), but the person on the page is the only one who changed.
     return isGuardianRefusal(result)

@@ -15,7 +15,7 @@ const nominee = (over: Partial<PartyFormValues> = {}): PartyFormValues => ({
   ...blankParty('NOMINEE'),
   fullName: 'Otieno Sample',
   relationship: 'Spouse',
-  contact: '0700 000 102',
+  contact: '+254700000102',
   share: '60',
   dateOfBirth: '1985-05-02',
   ...over,
@@ -28,6 +28,7 @@ const show = (parties: PartyFormValues[], index: number, part?: 'person' | 'shar
       index={index}
       part={part}
       today="2026-09-07"
+      country="KE"
     />,
   );
 const box = (name: RegExp) => screen.getByRole('textbox', { name });
@@ -109,7 +110,12 @@ describe('RelatedPartyForm', () => {
     await waitFor(() => {
       expect(saveRelatedParties).toHaveBeenCalledOnce();
     });
-    expect(sentParties()[1]).toMatchObject({ share: '40', guardianName: 'Otieno Sample' });
+    expect(sentParties()[1]).toMatchObject({
+      share: '40',
+      contact: '+254700000103',
+      guardianName: 'Otieno Sample',
+      guardianContact: '+254700000102',
+    });
   });
 
   it('returns to the guardian when the platform finds a child this page did not', async () => {
@@ -183,5 +189,20 @@ describe('RelatedPartyForm', () => {
     await press('Continue');
     expect(birth).toHaveAccessibleDescription('Enter the whole date, or clear it.');
     expect(screen.getByRole('heading', { name: 'The nominee' })).toBeInTheDocument();
+  });
+
+  it('saves one part of a nominee whose other part has a contact that is refused now', async () => {
+    saveRelatedParties.mockResolvedValue(refused());
+    show([nominee({ contact: '0700 000 10' })], 0, 'person');
+    await userEvent.type(box(/Full name/), ' Junior');
+    await press('Save changes');
+    await waitFor(() => {
+      expect(saveRelatedParties).toHaveBeenCalledOnce();
+    });
+    expect(sentParties()[0]).toMatchObject({
+      fullName: 'Otieno Sample Junior',
+      contact: '0700 000 10',
+    });
+    expect(saveRelatedParties.mock.calls[0]?.[1].get('part')).toBe('person');
   });
 });

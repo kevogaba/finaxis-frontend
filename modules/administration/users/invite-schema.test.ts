@@ -21,6 +21,7 @@ import {
   inviteSchema,
   type InviteValues,
 } from './invite-schema';
+import { PHONE_INVALID } from '@/lib/phone';
 
 // Distinct first blocks, so a message names its row; lettered, so an upper-cased copy differs.
 const WESTLANDS = 'a4000000-0000-4000-8000-0000000000aa';
@@ -68,7 +69,7 @@ describe('the identity', () => {
       'displayName: Enter a name of at least 2 characters.',
       'email: Enter a valid email address.',
       'username: Use 3–50 letters, digits, dots, underscores or hyphens.',
-      'phone: Use the international format, e.g. +254712000140.',
+      `phone: ${PHONE_INVALID}`,
       'membershipType: Choose a membership type.',
     ]);
   });
@@ -90,11 +91,10 @@ describe('the identity', () => {
     expect(refusals({ ...VALID, email: long.slice(1) })).toEqual([]);
   });
 
-  it('takes an E.164 phone, or none', () => {
+  it('takes a phone number its country could issue, or none', () => {
     expect(refusals({ ...VALID, phone: '+254712000140' })).toEqual([]);
-    expect(refusals({ ...VALID, phone: '+0712000140' })).toEqual([
-      'phone: Use the international format, e.g. +254712000140.',
-    ]);
+    expect(refusals({ ...VALID, phone: '+25471200014' })).toEqual([`phone: ${PHONE_INVALID}`]);
+    expect(refusals({ ...VALID, phone: '+0712000140' })).toEqual([`phone: ${PHONE_INVALID}`]);
   });
 });
 

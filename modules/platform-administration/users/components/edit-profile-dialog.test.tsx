@@ -69,11 +69,12 @@ describe('EditProfileDialog', () => {
     const dialog = await openDialog(user);
 
     expect(within(dialog).getByRole('textbox', { name: /Display name/ })).toHaveValue('Esi Mensah');
-    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('+254700000000');
+    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('700 000000');
     expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveAccessibleDescription(
       PHONE_HELPER,
     );
     expect(within(dialog).getAllByRole('textbox')).toHaveLength(2);
+    expect(within(dialog).getByRole('combobox', { name: 'Country code' })).toHaveValue('KE +254');
   });
 
   it('opens with an empty phone for an account that has none', async () => {
@@ -133,7 +134,7 @@ describe('EditProfileDialog', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       `${PROFILE_EDIT_REFUSED} Reference: req-3`,
     );
-    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('+254712000140');
+    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('712 000140');
 
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => {

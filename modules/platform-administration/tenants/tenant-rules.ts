@@ -7,6 +7,7 @@ import { isTimeZone, timeZones } from '@/modules/administration/branches/branch-
 import { isMaker } from '@/modules/administration/approvals/maker-checker';
 import { currencyLabel } from '@/modules/administration/settings/settings-rules';
 import type { BootstrapStatus, TenantDetail, TenantStatus } from './tenant-contract';
+import { isPhoneNumber, PHONE_INVALID } from '@/lib/phone';
 
 export { countryLabel, countryName, countryOptions, withCurrent } from '@/lib/countries';
 export { currencyLabel };
@@ -264,10 +265,7 @@ const draftFieldsSchema = z.object({
     .min(2, 'Enter a name of at least 2 characters.')
     .max(100, 'Use at most 100 characters.'),
   // Required by the backend although it is typed nullable (spec §11.1).
-  adminPhone: z
-    .string()
-    .trim()
-    .regex(/^\+[1-9]\d{1,14}$/, 'Use the international format, e.g. +254712000140.'),
+  adminPhone: z.string().trim().refine(isPhoneNumber, PHONE_INVALID),
   adminSendApplicationInvite: z.enum(['true', 'false']),
 });
 

@@ -25,6 +25,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   act on it), blocks spaced by `PageStack`, header and tabs in a `layout.tsx`, tab pages in
   `TabContent` (never a `loading.tsx` beside that layout: the header would go stale), and a section
   `loading.tsx` with `RouteSkeleton`. ESLint's "UI patterns" rules enforce it.
+- Every phone number is entered through `PhoneField` (`components/data-display/phone-field.tsx`) and stored
+  as E.164 (owner decision, 2026-12-24): schemas check it with `isPhoneNumber` (`lib/phone.ts`, on
+  `libphonenumber-js`), never a regex, and a free-text contact goes through `contactProblem` and
+  `withPhoneAsE164`. Pass it `getOrganisationCountry()`; ESLint refuses `type="tel"` elsewhere.
 - Every form holds its unsaved changes with one line, `useUnsavedForm(control)` or
   `useUnsavedChanges(unsaved)` (`components/navigation/unsaved-changes.tsx`), every link is
   `components/navigation/next-link.tsx`, and a control that leaves the page without a link goes

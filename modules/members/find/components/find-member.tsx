@@ -15,6 +15,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { PaginationControls } from '@/components/context/pagination-controls';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { PageStack } from '@/components/data-display/page-stack';
+import { PhoneField } from '@/components/data-display/phone-field';
 import { SectionCard } from '@/components/data-display/section-card';
 import type { PageMetadata } from '@/lib/api/wire';
 import { identifierTypeLabel } from '../../record/member-record-rules';
@@ -37,8 +38,7 @@ const BY_LABELS: Record<SearchFormValues['by'], string> = {
 function valueHelp({ by, identifierType }: Pick<SearchFormValues, 'by' | 'identifierType'>) {
   if (by === 'name') return 'Any part of the name, at least 3 characters.';
   if (by === 'number') return 'The whole number, as it was issued.';
-  if (identifierType === 'PHONE')
-    return 'The whole number. Start with + and the country code if it is from another country.';
+  if (identifierType === 'PHONE') return 'The whole number.';
   if (identifierType === 'EMAIL') return 'The whole address.';
   return 'The whole number. Spaces and capitals make no difference.';
 }
@@ -62,13 +62,15 @@ interface FindMemberProps {
   contextOrganisationId: string;
   /** The reader sees only some branches' members (BG-03). */
   scoped: boolean;
+  /** The institution's country, or `''`: a local phone number is read in it. */
+  country: string;
 }
 
 /**
  * Finds a member by one criterion. What is typed stays in this component: never in the URL, the
  * browser's history or its saved entries (design D3), so a reload starts again.
  */
-export function FindMember({ contextOrganisationId, scoped }: FindMemberProps) {
+export function FindMember({ contextOrganisationId, scoped, country }: FindMemberProps) {
   const { control, handleSubmit, setError, setValue, clearErrors } = useForm<SearchFormValues>({
     resolver: zodResolver(searchFormSchema),
     defaultValues: { by: 'name', identifierType: 'NATIONAL_ID', value: '' },
@@ -198,22 +200,32 @@ export function FindMember({ contextOrganisationId, scoped }: FindMemberProps) {
           <Controller
             name="value"
             control={control}
-            render={({ field, fieldState }) => (
+            render={({ field, fieldState }) => {
               // No `name`: a submit before the page is interactive would put it in the address.
-              <TextField
-                label={label}
-                required
-                value={field.value}
-                onChange={(event) => {
-                  field.onChange(event);
-                  changed();
-                }}
-                inputRef={field.ref}
-                error={Boolean(fieldState.error)}
-                helperText={fieldState.error?.message ?? valueHelp({ by, identifierType })}
-                slotProps={{ htmlInput: { spellCheck: false, autoCapitalize: 'none' } }}
-              />
-            )}
+              const shared = {
+                label,
+                required: true,
+                value: field.value,
+                inputRef: field.ref,
+                error: Boolean(fieldState.error),
+                helperText: fieldState.error?.message ?? valueHelp({ by, identifierType }),
+              };
+              const enter = (value: string) => {
+                field.onChange(value);
+                changed();
+              };
+              return by === 'identifier' && identifierType === 'PHONE' ? (
+                <PhoneField {...shared} country={country} onChange={enter} />
+              ) : (
+                <TextField
+                  {...shared}
+                  onChange={(event) => {
+                    enter(event.target.value);
+                  }}
+                  slotProps={{ htmlInput: { spellCheck: false, autoCapitalize: 'none' } }}
+                />
+              );
+            }}
           />
           {by === 'identifier' && (
             <Alert severity="info" role="note">

@@ -542,9 +542,11 @@ describe('PlatformUserPage: Edit profile', () => {
 
     const dialog = await screen.findByRole('dialog', { name: "Edit Esi Mensah's profile" });
     expect(within(dialog).getByRole('textbox', { name: /Display name/ })).toHaveValue('Esi Mensah');
-    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('+254712000140');
+    expect(within(dialog).getByRole('textbox', { name: 'Phone' })).toHaveValue('712 000140');
     const hidden = (name: string) =>
       dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.value;
+    // The country's code stands beside the number, and the whole number is sent.
+    expect(hidden('phone')).toBe('+254712000140');
     expect(hidden('userId')).toBe(USER);
     expect(hidden('contextOrganisationId')).toBe(PLATFORM);
     expect(hidden('idempotencyKey')).toMatch(UUID);

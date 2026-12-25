@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ActionResult } from '@/lib/api/action-result';
+import { PHONE_INVALID } from '@/lib/phone';
 import { renderWithProviders } from '@/test/test-utils';
 
 type Action = (previous: ActionResult | null, formData: FormData) => Promise<ActionResult>;
@@ -398,7 +399,7 @@ describe('AddressesForm', () => {
 });
 
 describe('IdentityForm', () => {
-  it('asks for a number with its expiry date, and sends what was typed', async () => {
+  it('asks for a number with its expiry date, and sends the phone as E.164', async () => {
     saveIdentity.mockResolvedValue(failure({ fieldErrors: { phone: 'Check the number.' } }));
     renderWithProviders(
       <IdentityForm
@@ -409,9 +410,10 @@ describe('IdentityForm', () => {
           passport: '',
           passportExpiresOn: '',
           taxId: '',
-          phone: '0700',
+          phone: '',
           email: '',
         }}
+        country="KE"
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -421,15 +423,26 @@ describe('IdentityForm', () => {
     expect(saveIdentity).not.toHaveBeenCalled();
 
     await userEvent.type(screen.getByRole('textbox', { name: 'National ID' }), '1234-5678');
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     const phone = screen.getByRole('textbox', { name: 'Phone' });
+    await userEvent.type(phone, '0700 000 19');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(phone).toHaveAccessibleDescription(PHONE_INVALID);
+    });
+    expect(saveIdentity).not.toHaveBeenCalled();
+    await userEvent.type(phone, '9');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(phone).toHaveAccessibleDescription('Check the number.');
     });
     expect(phone).toHaveFocus();
     expect(sent(saveIdentity)).toMatchObject({
       rest: { memberId: MEMBER, rowVersion: '4' },
-      values: { nationalId: '1234-5678', nationalIdExpiresOn: '2030-12-31', phone: '0700' },
+      values: {
+        nationalId: '1234-5678',
+        nationalIdExpiresOn: '2030-12-31',
+        phone: '+254700000199',
+      },
     });
   });
 });

@@ -47,6 +47,7 @@ import {
   type TenantFormOptions,
   type TenantOption,
 } from '../tenant-rules';
+import { PhoneField } from '@/components/data-display/phone-field';
 
 type FieldName = keyof TenantDraftValues;
 type OptionName = 'countryCode' | 'baseCurrencyCode' | 'timezone' | 'defaultTimezoneSetting';
@@ -685,11 +686,25 @@ export function TenantDraftWizard({
             {...text('adminDisplayName')}
             slotProps={{ htmlInput: { maxLength: 100 } }}
           />
-          <TextField
-            required
-            type="tel"
-            autoComplete="off"
-            {...text('adminPhone', 'International format, e.g. +254712000140.')}
+          <Controller
+            name="adminPhone"
+            control={control}
+            render={({ field }) => (
+              <PhoneField
+                required
+                label={LABELS.adminPhone}
+                country={country}
+                value={field.value}
+                onChange={(value) => {
+                  field.onChange(value);
+                  if (errors.adminPhone !== undefined) void trigger('adminPhone');
+                }}
+                onBlur={field.onBlur}
+                inputRef={field.ref}
+                error={errors.adminPhone !== undefined}
+                helperText={errors.adminPhone?.message}
+              />
+            )}
           />
           <Controller
             name="adminSendApplicationInvite"

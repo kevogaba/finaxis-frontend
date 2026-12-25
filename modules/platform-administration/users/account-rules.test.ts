@@ -6,7 +6,6 @@ import {
   accountScopeNote,
   canEditProfile,
   membershipChipLabel,
-  PHONE_E164,
   OWN_ACCOUNT,
   type AccountAction,
 } from './account-rules';
@@ -109,14 +108,5 @@ describe('canEditProfile (BG-17)', () => {
     };
     expect(canEditProfile('ACTIVE', branchOnly)).toBe(false);
     expect(canEditProfile('ACTIVE', { permissions: ['user.update', 'user.view'] })).toBe(false);
-  });
-
-  it('accepts E.164 phones only: a plus, a non-zero first digit, up to 15 digits', () => {
-    for (const phone of ['+254712000140', '+12', '+123456789012345']) {
-      expect(PHONE_E164.test(phone), phone).toBe(true);
-    }
-    for (const phone of ['254712000140', '+0712000140', '+1', '+1234567890123456', '+254 71']) {
-      expect(PHONE_E164.test(phone), phone).toBe(false);
-    }
   });
 });

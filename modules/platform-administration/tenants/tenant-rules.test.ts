@@ -21,6 +21,7 @@ import {
   tenantFormOptions,
   type TenantDraftValues,
 } from './tenant-rules';
+import { PHONE_INVALID } from '@/lib/phone';
 
 const EVERY_CODE = {
   permissions: [
@@ -345,7 +346,7 @@ describe('tenantDraftSchema', () => {
     ['adminEmail', 'amina', 'Enter a valid email address.'],
     ['adminUsername', 'am', 'Use 3–50 letters, digits, dots, underscores or hyphens.'],
     // Required by the backend although it is typed nullable (spec §11.1).
-    ['adminPhone', '', 'Use the international format, e.g. +254712000140.'],
+    ['adminPhone', '', PHONE_INVALID],
     ['businessDate', '2026-02-30', 'Choose a valid date.'],
     ['defaultTimezoneSetting', 'Mars/Olympus', 'Choose a timezone.'],
     ['defaultTimezoneSetting', '+03:00', 'Choose a timezone.'],

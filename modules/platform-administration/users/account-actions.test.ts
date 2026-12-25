@@ -8,10 +8,10 @@ import {
   DISPLAY_NAME_RANGE,
   OWN_ACCOUNT,
   OWN_ACCOUNT_CODE,
-  PHONE_FORMAT,
   PROFILE_EDIT_REFUSED,
   PROFILE_UNCHANGED,
 } from './account-rules';
+import { PHONE_INVALID } from '@/lib/phone';
 
 const { apiPatch, apiPost, getAuthenticatedUser, getCurrentContextProfile, runServerAction } =
   vi.hoisted(() => ({
@@ -549,13 +549,19 @@ describe('updateProfile (BG-17)', () => {
         await actions.updateProfile(null, form({ ...VALID_PROFILE, displayName })),
       ).toMatchObject({ ok: false, fieldErrors: { displayName: DISPLAY_NAME_RANGE } });
     }
-    for (const phone of ['0712000140', '+0712000140', '+254 712 000 140', '+1234567890123456']) {
+    for (const phone of ['0712000140', '+0712000140', '+254 712 000 140', '+25471200014']) {
       expect(await actions.updateProfile(null, form({ ...VALID_PROFILE, phone }))).toMatchObject({
         ok: false,
-        fieldErrors: { phone: PHONE_FORMAT },
+        fieldErrors: { phone: PHONE_INVALID },
       });
     }
     expect(apiPatch).not.toHaveBeenCalled();
+  });
+
+  it('leaves alone a stored phone that would not pass today, when only the name changes', async () => {
+    const old = { phone: '+25471200014', currentPhone: '+25471200014' };
+    await actions.updateProfile(null, form({ ...VALID_PROFILE, ...old }));
+    expect(apiPatch).toHaveBeenCalledWith(PATCH_PATH, { display_name: 'Esi Mensah-Odera' }, KEY);
   });
 
   it('explains the 422 as a state the account cannot be edited in, keeping the reference', async () => {

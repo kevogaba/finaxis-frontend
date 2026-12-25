@@ -7,6 +7,7 @@ vi.mock('./tenant-api', () => ({ apiGet: (...args: unknown[]) => apiGet(...args)
 
 const {
   getBranchIndex,
+  getOrganisationCountry,
   getOrganisationTimeZone,
   getRoleIndex,
   getRoleIndexScan,
@@ -155,6 +156,13 @@ describe('lookups', () => {
     apiGet.mockImplementationOnce(wire({ timezone: 'Africa/Nairobi' }));
     await expect(getOrganisationTimeZone()).resolves.toBe('Africa/Nairobi');
     expect(apiGet).toHaveBeenCalledWith('/api/v1/tenant', expect.anything());
+  });
+
+  it("resolves the organisation's country, and none when it can't be read", async () => {
+    apiGet.mockImplementationOnce(wire({ timezone: 'Africa/Nairobi', country_code: 'KE' }));
+    await expect(getOrganisationCountry()).resolves.toBe('KE');
+    apiGet.mockRejectedValueOnce(new BackendApiError(403));
+    await expect(getOrganisationCountry()).resolves.toBe('');
   });
 
   it('indexes roles by id across pages, sorted by name, keeping an unknown status', async () => {

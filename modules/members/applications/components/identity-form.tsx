@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import { saveIdentity } from '../application-actions';
 import { identityFormSchema, type IdentityFormValues } from '../identity-schema';
-import { DraftFieldset, DraftForm, DraftTextField } from './draft-form-parts';
+import { DraftFieldset, DraftForm, DraftPhoneField, DraftTextField } from './draft-form-parts';
 import { useDraftForm, type DraftRef } from './use-draft-form';
 
 const LABELS: Record<keyof IdentityFormValues, string> = {
@@ -21,10 +21,17 @@ const LABELS: Record<keyof IdentityFormValues, string> = {
 interface IdentityFormProps {
   draft: DraftRef;
   defaults: IdentityFormValues;
+  /** The institution's country, or `''`. */
+  country: string;
   contextOrganisationId?: string;
 }
 
-export function IdentityForm({ draft, defaults, contextOrganisationId }: IdentityFormProps) {
+export function IdentityForm({
+  draft,
+  defaults,
+  country,
+  contextOrganisationId,
+}: IdentityFormProps) {
   const form = useForm<IdentityFormValues>({
     resolver: zodResolver(identityFormSchema),
     defaultValues: defaults,
@@ -54,11 +61,7 @@ export function IdentityForm({ draft, defaults, contextOrganisationId }: Identit
         <DraftTextField {...field('taxId')} maxLength={254} />
       </DraftFieldset>
       <DraftFieldset title="Contacts">
-        <DraftTextField
-          {...field('phone')}
-          maxLength={254}
-          help="Optional. Start with + and the country code if it is from another country."
-        />
+        <DraftPhoneField {...field('phone')} country={country} />
         <DraftTextField {...field('email')} maxLength={254} />
       </DraftFieldset>
     </DraftForm>

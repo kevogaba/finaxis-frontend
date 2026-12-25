@@ -127,7 +127,7 @@ describe('searchMembers', () => {
   it('puts a value that is not valid for its type at its field', async () => {
     apiSearch.mockRejectedValueOnce(refused(422, 'member.identifier_invalid'));
     await expect(
-      searchMembers(ORG, { by: 'identifier', identifierType: 'PHONE', value: '12' }, 0),
+      searchMembers(ORG, { by: 'identifier', identifierType: 'PHONE', value: '+254700000101' }, 0),
     ).resolves.toEqual({
       kind: 'refused',
       field: 'value',
