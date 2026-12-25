@@ -2,8 +2,9 @@ import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import BusinessCenterOutlined from '@mui/icons-material/BusinessCenterOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined';
+import PrivacyTipOutlined from '@mui/icons-material/PrivacyTipOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/workspace-navigation';
-import { EMPLOYER_VIEW, MEMBER_VIEW } from './members-permissions';
+import { DATA_REQUEST_VIEW, EMPLOYER_VIEW, MEMBER_VIEW } from './members-permissions';
 
 /** Members navigation. The Register is the workspace's landing page: there is no overview. */
 export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
@@ -36,5 +37,12 @@ export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: BusinessCenterOutlined,
     requiresAny: [EMPLOYER_VIEW],
     anyBranch: true,
+  },
+  {
+    href: '/members/data-requests',
+    label: 'Data requests',
+    icon: PrivacyTipOutlined,
+    requiresAny: [DATA_REQUEST_VIEW],
+    tenantWide: true,
   },
 ];

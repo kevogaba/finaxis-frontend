@@ -395,6 +395,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `member.view` is read target-aware (`canAnywhere`), and a branch-scoped reader's `branch_id` outside its
   branches is a 403, not an empty page. The Register always sends one admitted status, because the platform
   lists drafts too when none is named. No name, identity number or date of birth goes into a URL or a log line.
+  Data requests (`/members/data-requests`) are checked tenant-wide on every route: gate them with `canTenantWide` /
+  `canAllTenantWide`, and note that their view opens the workspace without `member.view`. The names on a page of
+  them are one member read a row (`readMembers`), at most the page's size, because the platform names none (MG-14).
   An application's document goes through a Server Action (`addDocument`), and `next.config.ts`'s
   `serverActions.bodySizeLimit` (5.5 MB, for the largest file the platform takes) is the whole app's: check a
   file's size on the page too. A file is downloaded through a same-origin route on `proxyFile`

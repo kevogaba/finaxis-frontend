@@ -10,7 +10,7 @@ import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { formatInstant } from '@/lib/format';
 import { DocumentActions } from '@/modules/members/applications/components/document-actions';
 import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
-import { DocumentDownload } from '@/modules/members/record/components/document-download';
+import { FileDownload } from '@/modules/members/record/components/file-download';
 import { DocumentsTable } from '@/modules/members/record/components/documents-table';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import type { MemberDocument } from '@/modules/members/record/documents-contract';
@@ -25,6 +25,12 @@ import { getMember, getMemberDocuments } from '@/modules/members/record/member-r
 
 const NEEDS_ACCESS =
   "You can download the photo and the signature. The other documents need access your role doesn't include.";
+
+const REFUSALS = {
+  forbidden: "You don't have access to this document.",
+  resource_not_found: 'This document was replaced or removed. Reload the page.',
+  'document_store.integrity_failed': 'The stored file is damaged. Ask your administrator.',
+};
 
 export default async function MemberDocumentsPage({
   params,
@@ -56,7 +62,8 @@ export default async function MemberDocumentsPage({
     const name = documentName(document, documents, addedOn(document));
     const download =
       opensAll || replacesDocument(document.type) ? (
-        <DocumentDownload
+        <FileDownload
+          refusals={REFUSALS}
           path={`/api/tenant/members/${memberId}/documents/${document.id}`}
           name={name}
           fileName={documentLabel(document.type).toLowerCase().replaceAll(' ', '-')}

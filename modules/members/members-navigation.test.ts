@@ -33,6 +33,19 @@ describe('for a holder of employer.view alone', () => {
   });
 });
 
+describe('for a data protection officer', () => {
+  it('holds Data requests, and only where the view is tenant-wide', () => {
+    const code = 'data_subject_request.view';
+    const labels = (tenantPermissions: string[]) =>
+      visibleNavigationItems(membersNavigationItems, {
+        permissions: [code],
+        tenantPermissions,
+      }).map(({ label }) => label);
+    expect(labels([code])).toEqual(['Data requests']);
+    expect(labels([])).toEqual([]);
+  });
+});
+
 describe('the Register on a member’s record', () => {
   const [register] = membersNavigationItems;
 

@@ -145,7 +145,7 @@ the one a request is about. The list has no member filter either.
 
 **Gap.** `due_on` is required when the regulatory pack states no response period and refused when it states another date. No read says which.
 
-**Frontend handling.** The date is asked for only after the platform asks for it. **Ask.** The response period, or null, under
+**Frontend handling.** The date is an optional field, and a refusal says at it whether one is needed. **Ask.** The response period, or null, under
 `data_subject_request.manage`.
 
 ## MG-16. Nothing lists the consent wordings (P2, Open)

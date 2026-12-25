@@ -727,3 +727,139 @@ second entry.
 | 422 `member.consent_wording_invalid`      | Another character in `wording_version`        |
 
 `member.consent_record` on the `MEMBER` is the audit row of an entry; the change log holds none.
+
+## Data-subject requests: `/api/v1/data-subject-requests`
+
+A member's request about their data, and its deadline. **Every route is checked tenant-wide**: a branch grant opens
+nothing. `OPEN` becomes `COMPLETED` or `REFUSED`, and both are final. Every write takes an `Idempotency-Key`, none
+takes a `row_version`, and each answers `{id, status, row_version}`, where `id` is the request's.
+
+| Route                                  | Needs                                                        |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `GET` `/`, `/expired-records`, `/{id}` | `data_subject_request.view`                                  |
+| `POST /`, `/{id}/complete`, `/refuse`  | `data_subject_request.manage` and its view                   |
+| `GET /{id}/export`                     | `data_subject_request.manage` and its view                   |
+| `POST /{id}/approve-erasure`           | `data_subject_request.approve` and its view; a second person |
+
+None of them needs `member.view`.
+
+### `GET /data-subject-requests` and `GET /data-subject-requests/{request_id}`
+
+The list is paged, by `due_on` (none last) and then id. Query: `status` (`OPEN`, `COMPLETED`, `REFUSED`), `overdue`
+(`false` by default; `true` keeps open requests whose `due_on` is before the business date), `page`, `size`. **There
+is no filter by member or kind.** `overdue=true` with a closed status is an empty page.
+
+| Field            | Type            | Note                                                                                              |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| `id`             | UUID            |                                                                                                   |
+| `member_id`      | UUID            | No name and no number                                                                             |
+| `kind`           | string          | `ACCESS`, `RECTIFICATION`, `ERASURE`, `OBJECTION`, `CONSENT_WITHDRAWAL`                           |
+| `status`         | string          |                                                                                                   |
+| `received_on`    | date            |                                                                                                   |
+| `due_on`         | date or null    | `null` on a `CONSENT_WITHDRAWAL` when the pack states no period                                   |
+| `overdue`        | boolean         |                                                                                                   |
+| `outcome_code`   | string or null  | `FULFILLED`, `PARTLY_FULFILLED`, `NO_ACTION_NEEDED`, `ERASED`                                     |
+| `refusal_reason` | string or null  | `"[erased]"` after an erasure                                                                     |
+| `recorded_by`    | UUID            | No name                                                                                           |
+| `completed_by`   | UUID or null    | No name                                                                                           |
+| `completed_at`   | instant or null | ISO-8601                                                                                          |
+| `subject`        | object or null  | `member_number` (nullable), `display_name`, `status`. **Only in the single read of an `ERASURE`** |
+
+Refusals: 400 `invalid_parameter`, 403 `forbidden`, 404 `resource_not_found` (the single read), and 409
+`member.business_date_missing` on **both**, since `overdue` needs the date.
+
+### `POST /data-subject-requests`
+
+| Field         | Required | Rule                                                                                                          |
+| ------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `member_id`   | yes      |                                                                                                               |
+| `kind`        | yes      | `ACCESS`, `RECTIFICATION`, `ERASURE`, `OBJECTION`                                                             |
+| `received_on` | no       | The business date when left out; never after it                                                               |
+| `due_on`      | depends  | **Required when the pack states no response period; otherwise left out, or equal to the date the pack gives** |
+
+Answers 201. Several open requests of one kind for one member are accepted. No read says beforehand whether the pack
+states the period (no seeded version does), so the refusal is how a client learns it.
+
+| Refusal                                         | When, in this order                                                           |
+| ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| 422 `data_subject_request.kind_not_allowed`     | `CONSENT_WITHDRAWAL`, which the platform opens itself                         |
+| 404 `resource_not_found`                        | An unknown member                                                             |
+| 409 `member.erased`                             |                                                                               |
+| 409 `member.business_date_missing`              |                                                                               |
+| 422 `data_subject_request.received_on_invalid`  | After the business date                                                       |
+| 422 `data_subject_request.due_date_set_by_pack` | A `due_on` other than the pack's                                              |
+| 422 `data_subject_request.due_date_required`    | None sent, and the pack states no period                                      |
+| 422 `data_subject_request.due_date_invalid`     | Before `received_on`                                                          |
+| 409 `regulatory.…`                              | The pack cannot be read; a missing binding or parameter counts as "no period" |
+
+### `POST /data-subject-requests/{request_id}/complete`
+
+Body `outcome_code` (required). Anyone with the code, the recorder included. Every kind but `ERASURE`,
+`CONSENT_WITHDRAWAL` included. Refusals: 404 `resource_not_found`, 409 `data_subject_request.not_open`, and **409**
+`data_subject_request.wrong_kind` for an `ERASURE` request or the outcome `ERASED`.
+
+### `POST /data-subject-requests/{request_id}/refuse`
+
+Body `reason` (required, at most 500 characters). Every kind, `ERASURE` included. Refusals, in order: 422
+`data_subject_request.reason_invalid` (blank once trimmed), 404 `resource_not_found`, 409
+`data_subject_request.not_open`.
+
+### `GET /data-subject-requests/{request_id}/export`
+
+Everything held about the member, for an open `ACCESS` request. JSON, with
+`Content-Disposition: attachment; filename="data-export-<request_id>.json"`. It does **not** complete the request.
+Each export is audited. One person has 5 a minute. Refusals, in order: 404 `resource_not_found`, 409
+`data_subject_request.wrong_kind`, 409 `data_subject_request.not_open`, 409 `member.erased`; also 409
+`data_keys.unavailable` and 429 `rate_limit_exceeded`.
+
+| Key                            | Fields of each                                                                                                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `member`                       | One object: `id`, `member_number`, `member_type`, `status`, `status_reason`, `home_branch_id`, `display_name`, `preferred_language`, `mandate_rule`, `admitted_on`, `exited_on`, `created_at`, `person`                                     |
+| `identifiers`                  | `identifier_type`, `value` (**whole, not masked**), `verification_status`, `expires_on`, `recorded_at`, `ended_at`                                                                                                                          |
+| `verifications`                | `identifier_type`, `source`, `outcome`, `document_seen`, `external_reference`, `fallback_reason`, `verified_at`                                                                                                                             |
+| `addresses`                    | `address` (as on the member), `recorded_at`, `ended_at`                                                                                                                                                                                     |
+| `related_parties`              | `relation_kind`, `full_name`, `relationship`, `contact`, `allocation_percent`, `date_of_birth`, `guardian_name`, `guardian_contact`, `identification_type`, `identification_number`, `recorded_at`, `ended_at`; contacts and numbers masked |
+| `employments`                  | `employer_id`, `employer_code`, `employer_name`, `payroll_number`, `from_date`, `to_date`, `recorded_at`, `ended_at`                                                                                                                        |
+| `documents`                    | `document_type`, `status` (`CURRENT`, `SUPERSEDED`, `REMOVED`), `payment_reference`, `expires_on`, `recorded_at`, `ended_at`; **not the files**                                                                                             |
+| `signatories`, `signatory_for` | `member_id`, `role`, `recorded_at`, `ended_at`                                                                                                                                                                                              |
+| `status_history`               | `transition`, `status_from`, `status_to`, `changed_at`                                                                                                                                                                                      |
+| `consents`                     | As in the consent read                                                                                                                                                                                                                      |
+| `requests`                     | As in the request list                                                                                                                                                                                                                      |
+
+Ended records are included: a replaced identifier is there with its `ended_at`.
+
+### `POST /data-subject-requests/{request_id}/approve-erasure`
+
+Erases the member's data **at once and for good**. Body `confirmation` (required, at most 400 characters): the
+**member number** exactly, or, for somebody with no number, the **display name**, case ignored. The single read's
+`subject` holds both.
+
+| Refusal                                          | When, in this order                                                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------- |
+| 404 `resource_not_found`                         |                                                                         |
+| 409 `data_subject_request.not_open`              |                                                                         |
+| 409 `data_subject_request.wrong_kind`            | Not an `ERASURE`                                                        |
+| 403 `data_subject_request.approver_is_requester` | The person who recorded the request                                     |
+| 409 `member.erasure_already_erased`              |                                                                         |
+| 409 `member.erasure_current_member`              | `ACTIVE`, `DORMANT`, `SUSPENDED` or `EXITING`                           |
+| 409 `member.erasure_application_in_progress`     | `SUBMITTED`, `UNDER_REVIEW` or `APPROVED`                               |
+| 409 `member.erasure_retention_not_configured`    | `EXITED`, and the setting `member_exited_retention_years` is not stored |
+| 409 `member.erasure_retention_not_elapsed`       | `EXITED`, and the period has not passed                                 |
+| 422 `member.erasure_confirmation_mismatch`       | The text does not match                                                 |
+
+A `DRAFT`, `REJECTED` or `WITHDRAWN` application can be erased at once. The erasure:
+
+- replaces the names with `"[erased]"`, ends identifiers, addresses, related parties and employments, and destroys the
+  files. The member's status and number stay;
+- **ends the person's place as a signatory of other members**, which can leave their mandate unsatisfied;
+- completes the request with `ERASED`, and closes the member's **other open requests** as `NO_ACTION_NEEDED`.
+
+The new tenant setting `member_exited_retention_years` is a whole number, 7 to 100, with no default (group members).
+
+### `GET /data-subject-requests/expired-records`
+
+Records whose retention has passed, a page by member id: `member_id`, `member_status`, `closed_on`. No name or number.
+`REJECTED` and `WITHDRAWN` applications a year after closing, and `EXITED` members past
+`member_exited_retention_years` (none until it is set). Erased ones are left out. Nothing is erased by itself: each
+needs a request and an approval. Refusals: 400 `invalid_parameter`, 403 `forbidden`, 409
+`member.business_date_missing`.

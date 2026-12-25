@@ -1,4 +1,4 @@
-import { canAnywhere, type PermissionHolder } from '@/auth/permissions';
+import { canAnywhere, canTenantWide, type PermissionHolder } from '@/auth/permissions';
 
 /** The read every members page needs. Not `membership.view`, which is a staff user's access. */
 export const MEMBER_VIEW = 'member.view';
@@ -12,13 +12,23 @@ export const MEMBER_DOCUMENT_VIEW = 'member_document.view';
 /** Recording what a member agrees to or refuses. */
 export const CONSENT_RECORD = 'member_consent.record';
 
+/** What members ask about their own data: read, answered, and an erasure approved. All three are
+ * checked tenant-wide. */
+export const DATA_REQUEST_VIEW = 'data_subject_request.view';
+export const DATA_REQUEST_MANAGE = 'data_subject_request.manage';
+export const DATA_REQUEST_APPROVE = 'data_subject_request.approve';
+
 /** The read of the employers list and its records. An employer has no branch. */
 export const EMPLOYER_VIEW = 'employer.view';
 
 /** The reads that open the workspace. A BRANCH grant at any branch counts (BG-03). */
 export const MEMBERS_ANY_BRANCH_CODES: readonly string[] = [MEMBER_VIEW, EMPLOYER_VIEW];
 
-/** Whether the holder sees the Members workspace: one of its reads, tenant-wide or at any branch. */
+/** Whether the holder sees the Members workspace: one of its reads, tenant-wide or at any branch, or
+ * the data requests, which only a tenant-wide grant opens. */
 export function holdsMembersAccess(holder: PermissionHolder): boolean {
-  return MEMBERS_ANY_BRANCH_CODES.some((code) => canAnywhere(holder, code));
+  return (
+    MEMBERS_ANY_BRANCH_CODES.some((code) => canAnywhere(holder, code)) ||
+    canTenantWide(holder, DATA_REQUEST_VIEW)
+  );
 }
