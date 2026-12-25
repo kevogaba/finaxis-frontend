@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { canAllTenantWide, canTenantWide, permissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
+import { approvedMappingSets } from '@/modules/accounting/posting-rules/posting-rule-service';
 import { SettingsCatalogue } from '@/modules/administration/settings/components/settings-catalogue';
 import { listSettings } from '@/modules/administration/settings/settings-service';
 
@@ -39,7 +41,10 @@ export default async function SettingsPage() {
     );
   }
 
-  const settings = await load(listSettings());
+  const [settings, mappingSets] = await Promise.all([
+    load(listSettings()),
+    canAllTenantWide(holder, withViews(['account_mapping.view'])) ? approvedMappingSets() : null,
+  ]);
   return (
     <>
       {header}
@@ -48,6 +53,7 @@ export default async function SettingsPage() {
           settings={settings.value.items}
           truncated={settings.value.page.hasNext}
           holder={holder}
+          mappingSets={mappingSets}
           contextOrganisationId={contextOrganisationId}
         />
       ) : (

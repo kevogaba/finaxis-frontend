@@ -55,6 +55,26 @@ test.describe('settings', () => {
     await expect(row(page, 'legacy.operational_profile').getByRole('button')).toHaveCount(0);
   });
 
+  test('chooses the mapping set of the entrance fee by its name', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'settings-fee-mapping');
+    await enter(page);
+    const setting = row(page, 'Entrance fee mapping set');
+    await expect(setting).toContainText('Not set');
+    await setting.getByRole('button', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit entrance fee mapping set' });
+    await edit.getByRole('combobox', { name: 'Mapping set' }).click();
+    await page.getByRole('option', { name: 'MEMBER-FEES · Member fees' }).click();
+    await edit.getByRole('button', { name: 'Save' }).click();
+    await expect(edit).toBeHidden();
+    await expect(setting).toContainText('MEMBER-FEES · Member fees');
+    await setting.getByRole('button', { name: 'Reset to default' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reset to default' }).click();
+    await expect(setting).toContainText('Not set');
+  });
+
   test('edits the time zone from the IANA list, then resets it', async ({
     context,
     page,

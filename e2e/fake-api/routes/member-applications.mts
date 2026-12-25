@@ -372,6 +372,7 @@ async function submit(context: RouteContext): Promise<void> {
     if (taken !== undefined) throw refusal(409, 'member.identifier_duplicate', taken);
     member.submittedAt = new Date().toISOString();
     member.submittedBy = access.membership.userId;
+    member.submittedBylawId = bylawsToday(context.state, member.organisationId)?.id;
     move(context, access, member, {
       transition: 'SUBMIT',
       to: 'SUBMITTED',
@@ -589,6 +590,98 @@ const approve = (context: RouteContext) =>
     return { transition: 'APPROVE', to: 'APPROVED', action: 'member.approve' };
   });
 
+const referenceOf = (member: FakeMember) =>
+  member.documents?.find(({ type }) => type === 'PROOF_OF_PAYMENT')?.paymentReference ?? null;
+
+/** `MemberEntranceFee.problems`: what the member register can see that would refuse the posting. */
+const feeProblems = (access: AccessContext, member: FakeMember): string[] => [
+  ...(access.claims.branchId === member.homeBranchId
+    ? []
+    : ['member.admission_branch_not_selected']),
+  ...(referenceOf(member) === null ? ['member.payment_reference_missing'] : []),
+];
+
+const bylawsToday = (state: RunState, organisationId: string) => {
+  const today = businessDateOf(state, organisationId);
+  return today === null ? undefined : bylawsInForce(state, organisationId, today);
+};
+
+/** The by-laws an application was submitted under, or those in force while it is a draft. */
+const feeBylaws = (state: RunState, member: FakeMember) =>
+  (member.status === 'DRAFT'
+    ? undefined
+    : state.bylaws?.find(({ id }) => id === member.submittedBylawId)) ??
+  bylawsToday(state, member.organisationId);
+
+/** `GET /members/{id}/admission-fee` (`MemberAdmissionFeeQueryService`). */
+function admissionFee(context: RouteContext): void {
+  const { access, member } = visibleMember(context);
+  const { state } = context;
+  const answer = (over: Record<string, unknown>) => {
+    sendJson(context.res, 200, {
+      state: 'NONE',
+      amount: null,
+      currency_code: null,
+      bylaw_version_number: null,
+      payment_reference_recorded: false,
+      problems: [],
+      warnings: [],
+      other_members_with_reference: 0,
+      journal: null,
+      ...over,
+    });
+  };
+  const over = ['REJECTED', 'WITHDRAWN'].includes(member.status);
+  if (over || (member.memberNumber !== null && !member.feeJournal)) {
+    answer({});
+    return;
+  }
+  const bylaws = feeBylaws(state, member);
+  if (!bylaws) {
+    const today = businessDateOf(state, access.organisation.id);
+    answer({
+      state: 'UNKNOWN',
+      problems: [today === null ? BUSINESS_DATE_MISSING : BYLAWS_MISSING],
+    });
+    return;
+  }
+  const { amount, currency } = bylaws.parameters.entrance_fee;
+  const charged = {
+    amount,
+    currency_code: currency,
+    bylaw_version_number: bylaws.versionNumber,
+  };
+  const reference = referenceOf(member);
+  if (member.feeJournal) {
+    answer({
+      ...charged,
+      state: 'POSTED',
+      payment_reference_recorded: reference !== null,
+      journal: member.feeJournal,
+    });
+    return;
+  }
+  if (Number(amount) === 0) {
+    answer(charged);
+    return;
+  }
+  const others = (state.members ?? []).filter(
+    (each) =>
+      each.id !== member.id &&
+      each.organisationId === member.organisationId &&
+      reference !== null &&
+      referenceOf(each) === reference,
+  ).length;
+  answer({
+    ...charged,
+    state: 'DUE',
+    payment_reference_recorded: reference !== null,
+    problems: feeProblems(access, member),
+    warnings: others > 0 ? ['PAYMENT_REFERENCE_ALREADY_USED'] : [],
+    other_members_with_reference: others,
+  });
+}
+
 /** `MemberAdmissionService.admit`: what can have changed since approval, then the number. */
 const admit = (context: RouteContext) =>
   decide(
@@ -607,11 +700,24 @@ const admit = (context: RouteContext) =>
       }
       const [signatories] = signatoryProblems(context.state, member);
       if (signatories) throw refusal(422, signatories.code, signatories.item);
+      const fee = (feeBylaws(context.state, member) ?? bylaws).parameters.entrance_fee;
+      const charges = Number(fee.amount) > 0;
+      const [unpaid] = charges ? feeProblems(access, member) : [];
+      if (unpaid !== undefined) throw problem(409, unpaid, 'The fee is not payable.');
+      if (context.state.entranceFeeRefusal !== undefined && charges) {
+        throw problem(409, context.state.entranceFeeRefusal, 'The fee is not posted.');
+      }
       const numbers = (context.state.members ?? [])
         .filter((each) => each.organisationId === organisationId)
         .map(({ memberNumber }) => Number(/(\d+)$/.exec(memberNumber ?? '')?.[1] ?? 0));
       member.memberNumber = `GF-${String(Math.max(0, ...numbers) + 1).padStart(6, '0')}`;
       member.admittedOn = today.split('-').reverse().join('-');
+      if (charges) {
+        member.feeJournal = {
+          id: randomUUID(),
+          reference: `JE-${member.memberNumber.slice(3)}`,
+        };
+      }
       return { transition: 'ADMIT', to: 'ACTIVE', action: 'member.admit' };
     },
   );
@@ -657,6 +763,7 @@ export const memberApplicationRoutes: Route[] = [
   route('POST', `${PATH}/:member_id/reject`, reject),
   route('POST', `${PATH}/:member_id/approve`, approve),
   route('POST', `${PATH}/:member_id/admit`, admit),
+  route('GET', `${PATH}/:member_id/admission-fee`, admissionFee),
   route('POST', `${PATH}/:member_id/identifiers/:identifier_id/verifications`, verifyIdentifier),
   route('GET', `${PATH}/:member_id/identifiers/:identifier_id/verifications`, verifications),
 ];

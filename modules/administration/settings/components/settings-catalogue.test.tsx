@@ -251,4 +251,49 @@ describe('SettingsCatalogue', () => {
     expect(screen.getByRole('switch', { name: CLOSE_LABEL })).toBeChecked();
     expect(within(row(CLOSE_LABEL)).getByRole('button', RESET)).toBeInTheDocument();
   });
+
+  describe('the entrance fee’s mapping set', () => {
+    const ID = '4b000000-0000-4000-8000-000000000001';
+    const LABEL = 'Entrance fee mapping set';
+    const choices = { sets: [{ id: ID, code: 'FEES', name: 'Member fees' }], truncated: false };
+    const show = (value: string | null, mappingSets: typeof choices | null) => {
+      renderWithProviders(
+        <SettingsCatalogue
+          settings={[
+            setting('member_fee_mapping_set_id', LABEL, 'Members', {
+              value,
+              isDefault: value === null,
+            }),
+          ]}
+          truncated={false}
+          holder={ADMIN}
+          mappingSets={mappingSets}
+        />,
+      );
+    };
+
+    it('is shown and chosen by name', async () => {
+      const user = userEvent.setup();
+      show(ID, choices);
+      expect(row(LABEL)).toHaveTextContent('FEES · Member fees');
+      await user.click(within(row(LABEL)).getByRole('button', { name: 'Edit' }));
+      const dialog = within(await screen.findByRole('dialog'));
+      await user.click(dialog.getByRole('combobox', { name: /Mapping set/ }));
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'FEES · Member fees',
+      ]);
+    });
+
+    it('is not chosen by somebody who can’t see the sets, nor where none is approved', () => {
+      show(ID, null);
+      expect(row(LABEL)).not.toHaveTextContent('Member fees');
+      expect(within(row(LABEL)).queryByRole('button', { name: 'Edit' })).toBeNull();
+      expect(within(row(LABEL)).getByRole('button', RESET)).toBeInTheDocument();
+    });
+
+    it('offers no choice where no set is approved', () => {
+      show(null, { sets: [], truncated: false });
+      expect(within(row(LABEL)).queryByRole('button')).toBeNull();
+    });
+  });
 });

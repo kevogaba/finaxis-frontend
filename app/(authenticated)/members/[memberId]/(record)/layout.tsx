@@ -21,6 +21,8 @@ import {
 } from '@/modules/members/applications/acts';
 import { recordBack } from '@/modules/members/applications/stages';
 import { MemberActionsBar } from '@/modules/members/applications/components/member-actions-bar';
+import { getAdmissionFee } from '@/modules/members/admission/fee-service';
+import { admissionBlock, feeSentence, feeWarning } from '@/modules/members/admission/fee-rules';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import {
   DRAFT_NOTE,
@@ -88,10 +90,15 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const verifies = canVerify(record, profile?.user_id, holder);
   const numbers = verifies ? await load(getMemberIdentifiers(memberId)) : null;
   const checked = numbers?.ok === true && !numbers.value.identifiers.some(needsCheck);
+  const decisions = applicationActs(record, profile?.user_id, holder);
+  const feeRead = decisions.includes('admit') ? await load(getAdmissionFee(memberId)) : null;
+  // A fee that can't be read doesn't stop anybody: the platform judges it again.
+  const fee = feeRead?.ok ? feeRead.value : null;
+  const blocked = fee && admissionBlock(fee);
   const acts: ApplicationAct[] = [
     ...(complete ? (['submit'] as const) : []),
     ...(checked ? (['complete-checks'] as const) : []),
-    ...applicationActs(record, profile?.user_id, holder),
+    ...decisions.filter((act) => act !== 'admit' || blocked === null),
   ];
   const base = `/members/${memberId}`;
   const next = section?.href
@@ -130,13 +137,16 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
               acts={acts}
               next={next}
               dataRequestHref={records ? `${base}/data-requests/new` : undefined}
+              admission={{ fee: feeSentence(fee), warning: fee && feeWarning(fee) }}
               contextOrganisationId={
                 selected.kind === 'resolved' ? selected.context.organization.id : undefined
               }
             />
           )
         }
-        note={(block && DRAFT_NOTE[block]) ?? branchNote(record, profile?.user_id, holder)}
+        note={
+          (block && DRAFT_NOTE[block]) ?? blocked ?? branchNote(record, profile?.user_id, holder)
+        }
       />
       <RecordTabs
         label="Member record sections"

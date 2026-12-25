@@ -1,10 +1,11 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
 import { renderWithProviders } from '@/test/test-utils';
 
 const {
+  getAdmissionFee,
   getMember,
   getMemberIdentifiers,
   getMemberReadiness,
@@ -12,6 +13,7 @@ const {
   getProfile,
   redirect,
 } = vi.hoisted(() => ({
+  getAdmissionFee: vi.fn(),
   getMember: vi.fn(),
   getMemberReadiness: vi.fn(),
   getMemberIdentifiers: vi.fn(),
@@ -42,6 +44,9 @@ vi.mock('@/modules/members/record/member-record-service', () => ({
   getMemberSignatories: () => Promise.resolve({ signatories: [], satisfied: false }),
   getMemberDocuments: () => Promise.resolve({ rowVersion: 0, documents: [] }),
   getMemberEmployments: () => Promise.resolve({ masked: false, employments: [] }),
+}));
+vi.mock('@/modules/members/admission/fee-service', () => ({
+  getAdmissionFee: () => getAdmissionFee() as unknown,
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
@@ -296,6 +301,51 @@ describe('MemberRecordLayout', () => {
       await show();
       expect(getMemberIdentifiers).not.toHaveBeenCalled();
       expect(screen.queryByRole('link', { name: 'Check identity numbers' })).toBeNull();
+    });
+  });
+
+  describe('of an approved application', () => {
+    const OTHER = '0a000000-0000-4000-8000-000000000002';
+    const fee = {
+      state: 'DUE',
+      amount: '500.00',
+      currencyCode: 'KES',
+      problems: [] as string[],
+      warnings: [],
+    };
+    const admit = () => screen.queryByRole('button', { name: 'Admit as a member' });
+    beforeEach(() => {
+      getProfile.mockResolvedValue(holding('member.view', 'member.approve'));
+      getMember.mockResolvedValue({
+        ...record,
+        memberNumber: null,
+        status: 'APPROVED',
+        createdBy: OTHER,
+        submittedBy: OTHER,
+      });
+    });
+
+    it('offers to admit the applicant, and says what is posted', async () => {
+      getAdmissionFee.mockResolvedValue(fee);
+      await show();
+      fireEvent.click(admit() ?? document.body);
+      expect(await screen.findByText(/The entrance fee of KES.500\.00 is posted/)).toBeVisible();
+    });
+
+    it('says what stops the admission in place of offering it', async () => {
+      getAdmissionFee.mockResolvedValue({
+        ...fee,
+        problems: ['member.admission_branch_not_selected'],
+      });
+      await show();
+      expect(admit()).not.toBeInTheDocument();
+      expect(screen.getByText(/choose their home branch at the top of the page/)).toBeVisible();
+    });
+
+    it('still offers it when the fee can’t be read', async () => {
+      getAdmissionFee.mockRejectedValue(refusal(500, 'internal_error'));
+      await show();
+      expect(admit()).toBeInTheDocument();
     });
   });
 });

@@ -1,5 +1,6 @@
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
+import { shortId } from '@/lib/format';
 import type { TenantSetting } from './settings-contract';
 
 /** The platform's groups (TenantSettingCatalog), in page order; the list itself is sorted by key. */
@@ -28,8 +29,24 @@ export const EDITABLE_KEYS = [
   'member_number_includes_branch_code',
   'member_exited_retention_years',
   'member_contact_change_notice_enabled',
+  'member_fee_mapping_set_id',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
+
+/** The approved mapping set an entrance fee is posted with (platform #544). It stores an id, so it is
+ * chosen by name, by who can read the sets. */
+export const FEE_MAPPING_KEY = 'member_fee_mapping_set_id';
+
+export interface MappingSetChoices {
+  sets: readonly { id: string; code: string; name: string }[];
+  truncated: boolean;
+}
+
+/** A stored mapping set by name, or its short id where it isn't one of the sets read. */
+export function mappingSetLabel(value: string, choices: MappingSetChoices | null): string {
+  const set = choices?.sets.find(({ id }) => id === value.toLowerCase());
+  return set ? `${set.code} · ${set.name}` : shortId(value);
+}
 
 /** The number and text settings an Edit dialog types, by key, with their field's name and the
  * catalogue's own rule (platform #532, ADR 0062 P7). */

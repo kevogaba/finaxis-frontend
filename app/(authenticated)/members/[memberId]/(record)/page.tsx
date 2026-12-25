@@ -1,4 +1,5 @@
 import { getCurrentContextProfile } from '@/auth/context-service';
+import { canAllAtBranch, permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { PageStack } from '@/components/data-display/page-stack';
@@ -11,6 +12,8 @@ import {
   languageName,
   marketName,
 } from '@/modules/administration/regulatory-profile/profile-rules';
+import { EntranceFee } from '@/modules/members/admission/components/entrance-fee';
+import { getAdmissionFee } from '@/modules/members/admission/fee-service';
 import { reasonLabel } from '@/modules/members/applications/acts';
 import { DraftSections } from '@/modules/members/applications/components/draft-sections';
 import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
@@ -43,8 +46,9 @@ function personItems(person: MemberPerson): DescriptionItem[] {
 
 export default async function MemberOverviewPage({ params }: MemberOverviewPageProps) {
   const { memberId } = await params;
-  const [member, timeZone, selected] = await Promise.all([
+  const [member, fee, timeZone, selected] = await Promise.all([
     load(getMember(memberId)), // cached: the layout's read
+    load(getAdmissionFee(memberId)),
     getOrganisationTimeZone(),
     getCurrentContextProfile(),
   ]);
@@ -78,6 +82,21 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
             ...(record.admittedOn
               ? [{ label: 'Admitted', value: formatBusinessDate(record.admittedOn, 'short') }]
               : []),
+            {
+              label: 'Entrance fee',
+              value: fee.ok ? (
+                <EntranceFee
+                  fee={fee.value}
+                  opensJournal={canAllAtBranch(
+                    permissionHolder(profile),
+                    ['journal.view'],
+                    record.homeBranchId,
+                  )}
+                />
+              ) : (
+                "Couldn't be read. Reload the page to try again."
+              ),
+            },
             { label: `Created (${timeZone})`, value: at(record.createdAt) },
             { label: `Updated (${timeZone})`, value: at(record.updatedAt) },
             { label: 'Member ID', value: <CopyIdButton value={record.id} label="Member ID" /> },

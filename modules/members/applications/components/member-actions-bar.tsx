@@ -61,8 +61,7 @@ const DIALOGS: Readonly<Record<ApplicationAct, ActDialog>> = {
     label: 'Admit as a member',
     place: 'primary',
     title: 'Admit this applicant?',
-    description:
-      'They become a member today and get their member number. An entrance fee in the by-laws is posted to the accounts at the same time.',
+    description: 'They become a member on the business date and get their member number.',
     done: 'Admitted as a member',
     action: admitApplication,
   },
@@ -109,6 +108,8 @@ interface MemberActionsBarProps {
   /** Where the work goes on: a draft's next section, or the numbers to check. */
   next?: { id: string; label: string; href: string };
   dataRequestHref?: string;
+  /** What an admission posts, and what to look at before it. */
+  admission?: { fee: string; warning: string | null };
   contextOrganisationId?: string;
 }
 
@@ -118,6 +119,7 @@ export function MemberActionsBar({
   acts,
   next,
   dataRequestHref,
+  admission,
   contextOrganisationId,
 }: MemberActionsBarProps) {
   const notify = useToast();
@@ -157,7 +159,10 @@ export function MemberActionsBar({
             open={open === act}
             tone={danger ? 'error' : undefined}
             title={title}
-            description={description}
+            description={
+              act === 'admit' && admission ? `${description} ${admission.fee}` : description
+            }
+            notice={act === 'admit' ? (admission?.warning ?? undefined) : undefined}
             confirmLabel={label}
             {...(reasonLabel ? { reason: 'required', reasonLabel } : { reason: 'none' })}
             action={action}
