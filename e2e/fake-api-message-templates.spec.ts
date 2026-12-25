@@ -12,6 +12,8 @@ interface Row {
   scope: string;
   active: boolean;
   row_version: number;
+  placeholders: string[];
+  required_placeholders: string[];
 }
 
 async function client(request: APIRequestContext, scenario: ScenarioName) {
@@ -43,13 +45,33 @@ test.describe('fake API message templates (platform #536, V80)', () => {
       language: 'en',
       subject: null,
       body: '{society_name}: Dear {member_name}. Your confirmation code is {code}. Give it to our officer only if you agree to the request.',
+      placeholders: ['member_name', 'society_name', 'code'],
+      required_placeholders: ['code'],
     });
     const one = await rowsIn(await get('?event_code=member.admitted&channel=SMS&language=en'));
     expect(one.items.map(({ scope }) => scope)).toEqual(['TENANT', 'PLATFORM']);
     expect(await refusal(await get('?channel=FAX'))).toBe('400 invalid_parameter');
   });
 
-  test('saves a text whole, whatever version it replaces', async ({ request }) => {
+  test('checks the version it is sent, and only then', async ({ request }) => {
+    const { put } = await client(request, 'message-templates');
+    const text = { body: 'Hello, {member_name}.', active: true };
+    const stale = '409 notification.template_stale';
+    expect(await refusal(await put('member.admitted/SMS/en', { ...text, row_version: 0 }))).toBe(
+      stale,
+    );
+    // The institution has no wording of its own here.
+    expect(await refusal(await put('member.dormant/SMS/en', { ...text, row_version: 0 }))).toBe(
+      stale,
+    );
+    const saved = await put('member.admitted/SMS/en', { ...text, row_version: 1 });
+    expect(await saved.json()).toMatchObject({ row_version: 2 });
+    expect(await refusal(await put('member.admitted/SMS/en', { ...text, row_version: -1 }))).toBe(
+      '400 validation_failed',
+    );
+  });
+
+  test('saves a text whole, whatever it replaces, when no version is sent', async ({ request }) => {
     const { get, put } = await client(request, 'message-templates');
     const text = { body: 'Welcome, {member_name}.', active: true };
     const saved = await put('member.admitted/SMS/en', text);

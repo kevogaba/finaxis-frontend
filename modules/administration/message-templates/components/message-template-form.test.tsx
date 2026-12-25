@@ -16,6 +16,8 @@ const show = (channel: 'SMS' | 'EMAIL', ownVersion: number | null = null) =>
       message={{ eventCode: 'member.admitted', channel, language: 'en' }}
       defaults={{ subject: 'Welcome', body: 'Welcome, {member_name}.', active: true }}
       ownVersion={ownVersion}
+      placeholders={['member_name', 'society_name', 'member_number', 'share_balance']}
+      requiredPlaceholders={[]}
     />,
   );
 const text = () => screen.getByRole('textbox', { name: /Message/ });
@@ -32,6 +34,7 @@ describe('MessageTemplateForm', () => {
       '{member_name}: the person’s name',
       '{society_name}: your institution’s name',
       '{member_number}: the member number',
+      '{share_balance}',
     ]);
     expect(screen.queryByRole('textbox', { name: /Subject/ })).not.toBeInTheDocument();
     await userEvent.type(text(), '!');
@@ -52,7 +55,7 @@ describe('MessageTemplateForm', () => {
       ok: false,
       formError: 'This wording changed.',
       fieldErrors: {},
-      code: 'notification.template_changed',
+      code: 'notification.template_stale',
       requestId: null,
     });
     show('EMAIL', 3);

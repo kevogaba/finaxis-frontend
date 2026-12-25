@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { messageFormSchema, type MessageFormValues } from './message-template-form-rules';
 
-const EMAIL = { eventCode: 'member.admitted', channel: 'EMAIL' };
-const SMS = { eventCode: 'member.acknowledgement.requested', channel: 'SMS' };
+const NAMES = ['member_name', 'society_name'];
+const EMAIL = {
+  channel: 'EMAIL',
+  placeholders: [...NAMES, 'member_number'],
+  requiredPlaceholders: [] as string[],
+};
+const SMS = {
+  channel: 'SMS',
+  placeholders: [...NAMES, 'code'],
+  requiredPlaceholders: ['code'],
+};
 const values = (over: Partial<MessageFormValues> = {}): MessageFormValues => ({
   subject: 'Welcome',
   body: 'Dear {member_name},\n\nYour number is {member_number}.',

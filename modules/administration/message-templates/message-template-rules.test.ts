@@ -13,6 +13,8 @@ const template = (over: Partial<MessageTemplate>): MessageTemplate => ({
   own: false,
   updatedAt: '2026-09-01T08:00:00Z',
   rowVersion: 0,
+  placeholders: [],
+  requiredPlaceholders: [],
   ...over,
 });
 const platform = template({});

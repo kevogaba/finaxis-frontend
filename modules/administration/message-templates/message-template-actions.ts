@@ -7,12 +7,11 @@ import { BackendApiError } from '@/auth/backend-api';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { explain } from '@/lib/api/explain-action-result';
 import { apiPut } from '@/lib/api/tenant-api';
-import { takesChannel } from './message-catalogue';
 import { checkMessage } from './message-template-form-rules';
 import { isMessageRef, messageApiPath, messageHref } from './message-template-query';
 import { readMessageWordings } from './message-template-service';
 
-const CHANGED = 'notification.template_changed';
+const STALE = 'notification.template_stale';
 
 const saveInput = z
   .object({
@@ -27,30 +26,37 @@ const saveInput = z
     body: z.string().transform((body) => body.replace(/\r\n?/g, '\n')),
     active: z.enum(['true', 'false']).transform((active) => active === 'true'),
   })
-  .refine((input) => isMessageRef(input) && takesChannel(input.eventCode, input.channel))
+  .refine(isMessageRef)
   .superRefine((input, context) => {
-    checkMessage(input, input, context);
+    checkMessage({ channel: input.channel }, input, context);
   });
 
 /**
  * Saves the institution's wording of one message (`PUT .../{event_code}/{channel}/{language}`). The
- * platform checks no version (MG-9), so what is stored is read again first, and a wording saved since
- * the page was opened is not replaced. One that already says this is a retry's own first attempt.
+ * platform refuses the version of a wording changed since the page was opened. A first wording has no
+ * version to send, and would replace somebody else's, so for that one what is stored is read again
+ * first. One that already says this is a retry's own first attempt.
  */
 export async function saveMessageTemplate(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
   const result = await runServerAction(saveInput, formData, async (input) => {
-    const { body, active } = input;
+    const { body, active, ownVersion } = input;
     const subject = input.channel === 'EMAIL' ? input.subject : null;
-    const { own } = await readMessageWordings(input);
-    const moved = String(own?.rowVersion ?? '') !== input.ownVersion;
-    const same = own?.body === body && own.active === active && own.subject === subject;
-    if (moved && !same) throw new BackendApiError(409, { code: CHANGED });
+    if (ownVersion === '') {
+      const { own } = await readMessageWordings(input);
+      const same = own?.body === body && own.active === active && own.subject === subject;
+      if (own && !same) throw new BackendApiError(409, { code: STALE });
+    }
     await apiPut(
       messageApiPath(input),
-      { ...(subject === null ? {} : { subject }), body, active },
+      {
+        ...(subject === null ? {} : { subject }),
+        body,
+        active,
+        ...(ownVersion === '' ? {} : { row_version: Number(ownVersion) }),
+      },
       input.idempotencyKey,
     );
     refresh();
@@ -58,9 +64,10 @@ export async function saveMessageTemplate(
   });
   const refusals: [code: string, formError: string, fieldErrors?: Record<string, string>][] = [
     [
-      CHANGED,
+      STALE,
       'This wording changed after you opened this page. Nothing was saved now. Copy what you need, then reload the page.',
     ],
+    ['resource_not_found', 'This message isn’t sent this way. Nothing was saved.'],
     [
       'notification.template_language_unsupported',
       "Your institution's regulatory pack doesn't use this language. Nothing was saved.",

@@ -17,6 +17,9 @@ export const messageTemplateSchema = z
     scope: z.enum(['PLATFORM', 'TENANT']),
     updated_at: instantSchema,
     row_version: z.number().int(),
+    /** What its text may hold, and what it can't leave out: the event's, not this text's. */
+    placeholders: z.array(z.string()),
+    required_placeholders: z.array(z.string()),
   })
   .transform((template) => ({
     id: template.id,
@@ -29,6 +32,8 @@ export const messageTemplateSchema = z
     own: template.scope === 'TENANT',
     updatedAt: template.updated_at,
     rowVersion: template.row_version,
+    placeholders: template.placeholders,
+    requiredPlaceholders: template.required_placeholders,
   }));
 
 export type MessageTemplate = z.output<typeof messageTemplateSchema>;

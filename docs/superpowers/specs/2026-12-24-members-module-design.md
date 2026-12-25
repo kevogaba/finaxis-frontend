@@ -127,10 +127,8 @@ contract capture. The verifier types the number from the document and never sees
 
 **Message templates** are a page in Administration: the platform's text in each language, and the
 institution's own wording where it has one, under `notification_template.view` and `.manage`. One person
-saves; the change history keeps the old text. The platform publishes neither the placeholders each
-message takes nor a version check on the save (MG-9), so the module keeps its own copy of the event
-catalogue, pinned by a test, and the save re-reads the template first and refuses when its `row_version`
-moved since the page opened.
+saves; the change history keeps the old text. The platform names the placeholders each message takes and
+refuses the version of a wording that changed since the page opened (MG-9, closed).
 
 ## Forms
 
