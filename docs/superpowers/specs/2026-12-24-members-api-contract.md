@@ -239,15 +239,16 @@ each half by event, channel and language. Needs `notification_template.view` ten
 together return at most the institution's text and the platform's.
 
 - `id`, `event_code`, `channel`, `language`, `subject` (null for an SMS), `body`, `active`, `scope` (`PLATFORM`,
-  `TENANT`), `updated_at`, `row_version`.
+  `TENANT`), `updated_at`, `row_version`, and the event's `placeholders` and `required_placeholders`.
 
 `PUT /{event_code}/{channel}/{language}` creates or replaces the institution's text and answers it. Needs
-`notification_template.manage` tenant-wide, takes an `Idempotency-Key`, and **checks no version** (MG-9).
+`notification_template.manage` tenant-wide, and takes an `Idempotency-Key`. Its optional
+`row_version` is the institution's own text's as read: 409 `notification.template_stale` when it moved, or when there is none.
+**Without it whatever is stored is replaced**, so it is left out for a first text alone.
 
 - `subject` (200, an email's only and required there), `body` (4,000; an SMS 480) and `active`. An inactive text is kept
   and the platform's is sent. The same content again changes nothing.
-- A text holds `{placeholder}` names of its event only. No route lists them: `modules/administration/message-templates/message-catalogue.ts`
-  copies the platform's `NotificationEvent`.
+- A text holds `{placeholder}` names of its event only.
 - The language sent is the member's own, then the pack's default, then English.
 
 | Refusal                                          | When                                                                           |

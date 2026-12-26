@@ -27,6 +27,7 @@ vi.mock('./message-template-service', () => ({ readMessageWordings }));
 const { saveMessageTemplate } = await import('./message-template-actions');
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+const STALE = 'notification.template_stale';
 const PATH = '/api/v1/tenant/notification-templates/member.admitted/EMAIL/en';
 const form = (over: Record<string, string> = {}) => {
   const data = new FormData();
@@ -76,43 +77,50 @@ describe('saveMessageTemplate', () => {
     );
   });
 
-  it('refuses to replace a wording saved since the page was opened (MG-9)', async () => {
+  it('sends the version of the wording it replaces, and leaves the check to the platform', async () => {
+    await expect(save({ ownVersion: '4' })).rejects.toThrow('NEXT_REDIRECT');
+    expect(apiPut).toHaveBeenCalledWith(PATH, { ...BODY, row_version: 4 }, KEY);
+    expect(readMessageWordings).not.toHaveBeenCalled();
+  });
+
+  it('explains a wording saved since the page was opened', async () => {
+    apiPut.mockRejectedValue(new BackendApiError(409, { code: STALE }));
+    expect(await save({ ownVersion: '3' })).toMatchObject({
+      ok: false,
+      code: STALE,
+      formError: expect.stringMatching(/changed after you opened this page/) as string,
+    });
+  });
+
+  // A first wording has no version to send, and the platform overwrites without one.
+  it('refuses a first wording when somebody else has saved one', async () => {
     readMessageWordings.mockResolvedValue({
       own: { ...BODY, body: 'Somebody else’s.', rowVersion: 0 },
       platform: null,
     });
-    const refusal = { ok: false, code: 'notification.template_changed' };
-    expect(await save()).toMatchObject(refusal);
-    readMessageWordings.mockResolvedValue({
-      own: { ...BODY, body: 'Somebody else’s.', rowVersion: 4 },
-      platform: null,
-    });
-    expect(await save({ ownVersion: '3' })).toMatchObject(refusal);
+    expect(await save()).toMatchObject({ ok: false, code: STALE });
     expect(apiPut).not.toHaveBeenCalled();
-    await expect(save({ ownVersion: '4' })).rejects.toThrow('NEXT_REDIRECT');
   });
 
-  it('lets a retry through when what is stored is what it saves', async () => {
-    readMessageWordings.mockResolvedValue({ own: { ...BODY, rowVersion: 4 }, platform: null });
-    await expect(save({ ownVersion: '3' })).rejects.toThrow('NEXT_REDIRECT');
+  it('lets a retry of a first wording through when what is stored is what it saves', async () => {
+    readMessageWordings.mockResolvedValue({ own: { ...BODY, rowVersion: 0 }, platform: null });
+    await expect(save()).rejects.toThrow('NEXT_REDIRECT');
     expect(apiPut).toHaveBeenCalledOnce();
   });
 
-  it('checks the texts itself, and sends nothing for a message it does not know', async () => {
-    expect(await save({ body: 'Pay {due_date}' })).toMatchObject({
+  it('checks the lengths itself, and sends nothing to an address that is no message', async () => {
+    expect(await save({ body: ' ' })).toMatchObject({
       ok: false,
-      fieldErrors: { body: '{due_date} can’t be used in this message.' },
+      fieldErrors: { body: 'Enter the message.' },
     });
     expect(await save({ eventCode: '../settings' })).toMatchObject({ ok: false });
-    expect(await save({ eventCode: 'member.acknowledgement.requested' })).toMatchObject({
-      ok: false,
-    });
     expect(apiPut).not.toHaveBeenCalled();
   });
 
   it.each([
     [422, 'notification.template_language_unsupported', /doesn't use this language/],
     [409, 'notification.business_date_missing', /no business date yet/],
+    [404, 'resource_not_found', /isn’t sent/],
   ])('explains %s %s', async (status, code, text) => {
     apiPut.mockRejectedValue(new BackendApiError(status, { code }));
     expect(await save()).toMatchObject({

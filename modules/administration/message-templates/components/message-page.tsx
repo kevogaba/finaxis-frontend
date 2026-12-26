@@ -9,7 +9,7 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
-import { channelLabel, eventLabel, takesChannel } from '../message-catalogue';
+import { channelLabel, eventLabel } from '../message-catalogue';
 import { isMessageRef, type MessageRef } from '../message-template-query';
 import type { MessageWordings } from '../message-template-rules';
 import { getMessageWordings } from '../message-template-service';
@@ -63,11 +63,7 @@ export async function MessagePage({
     wordings: wordings.value,
     title: eventLabel(eventCode),
     subtitle: `${channelLabel(channel)} · ${languageName(language)}`,
-    // A message newer than this module's catalogue can be read, not written: its placeholders
-    // aren't known here (MG-9).
-    editable:
-      takesChannel(eventCode, channel) &&
-      canAllTenantWide(holder, withViews(['notification_template.manage'])),
+    editable: canAllTenantWide(holder, withViews(['notification_template.manage'])),
     contextOrganisationId: resolved?.context.organization.id,
   });
 }

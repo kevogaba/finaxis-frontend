@@ -17,7 +17,7 @@ import NextLink from '@/components/navigation/next-link';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
-import { messageEvent, PLACEHOLDER_MEANINGS } from '../message-catalogue';
+import { placeholderMeaning } from '../message-catalogue';
 import { saveMessageTemplate } from '../message-template-actions';
 import {
   bodyLength,
@@ -38,6 +38,9 @@ interface MessageTemplateFormProps {
   defaults: MessageFormValues;
   /** The version of the institution's wording the page read, or `null` when it has none. */
   ownVersion: number | null;
+  /** What the message's texts may hold, and what its body can't leave out, as the platform says. */
+  placeholders: readonly string[];
+  requiredPlaceholders: readonly string[];
   /** The organisation the page rendered for: sent so a stale submit is refused. */
   contextOrganisationId?: string;
 }
@@ -48,6 +51,8 @@ export function MessageTemplateForm({
   message,
   defaults,
   ownVersion,
+  placeholders,
+  requiredPlaceholders,
   contextOrganisationId,
 }: MessageTemplateFormProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -57,7 +62,9 @@ export function MessageTemplateForm({
     setError,
     formState: { errors },
   } = useForm<MessageFormValues>({
-    resolver: zodResolver(messageFormSchema(message)),
+    resolver: zodResolver(
+      messageFormSchema({ channel: message.channel, placeholders, requiredPlaceholders }),
+    ),
     defaultValues: defaults,
   });
   useUnsavedForm(control);
@@ -127,7 +134,7 @@ export function MessageTemplateForm({
       {failure && !pending && (
         <Alert ref={alertRef} severity="error" tabIndex={-1}>
           {failure.formError}
-          {failure.code === 'notification.template_changed' && (
+          {failure.code === 'notification.template_stale' && (
             <>
               {' '}
               <NextLink href={`${messageHref(message)}/edit`} dropsChanges>
@@ -148,9 +155,10 @@ export function MessageTemplateForm({
           Each of these is replaced when the message is sent. Write it with its braces.
         </Typography>
         <Box component="ul" sx={{ m: 0, mt: 2, pl: 5 }}>
-          {(messageEvent(message.eventCode)?.placeholders ?? []).map((name) => (
+          {placeholders.map((name) => (
             <Typography key={name} component="li" variant="body2">
-              <code>{`{${name}}`}</code>: {PLACEHOLDER_MEANINGS[name]}
+              <code>{`{${name}}`}</code>
+              {placeholderMeaning(name) && `: ${placeholderMeaning(name) ?? ''}`}
             </Typography>
           ))}
         </Box>

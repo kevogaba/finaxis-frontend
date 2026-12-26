@@ -736,9 +736,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   texts of the messages to applicants and members (`GET /api/v1/tenant/notification-templates`,
   platform #536): the institution's own wording, then the platform's. A message's page shows both and
   says which is sent; a holder of `notification_template.manage` writes, changes or switches off the
-  institution's. The platform publishes no list of messages or placeholders and checks no version on a
-  save (`docs/backend-member-gaps.md` MG-9), so `message-catalogue.ts` is a copy pinned by its test, and
-  the save reads the text again first and refuses to replace one changed since the page opened.
+  institution's. The form lists the placeholders the platform names, and a save sends the version it
+  replaces. A first wording has none to send, so the text is read again before that save.
+  `message-catalogue.ts` holds the messages' names and what each placeholder means.
 - Regulatory pack bindings (the institution record's Regulatory pack tab,
   `app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/regulatory-pack`, and
   `modules/platform-administration/regulatory/`) list an institution's pack history, newest request

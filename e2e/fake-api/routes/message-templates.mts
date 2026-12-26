@@ -173,6 +173,8 @@ const WORDING: readonly (readonly [string, string, string | null, string])[] = [
   ],
 ];
 
+const CODE_EVENT = 'member.acknowledgement.requested';
+
 /** `NotificationEvent`: what each event's text may hold beside the two names. */
 const MORE_PLACEHOLDERS: Record<string, readonly string[]> = {
   'member.admitted': ['member_number'],
@@ -182,8 +184,14 @@ const MORE_PLACEHOLDERS: Record<string, readonly string[]> = {
   'member.dormant': ['member_number'],
   'member.exit.requested': ['member_number'],
   'member.exited': ['member_number'],
-  'member.acknowledgement.requested': ['code'],
+  [CODE_EVENT]: ['code'],
 };
+
+const placeholdersOf = (eventCode: string) => [
+  'member_name',
+  'society_name',
+  ...(MORE_PLACEHOLDERS[eventCode] ?? []),
+];
 
 const seededId = (index: number) =>
   `1c000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
@@ -231,6 +239,8 @@ const wire = (template: FakeMessageTemplate) => ({
   scope: template.organisationId === null ? 'PLATFORM' : 'TENANT',
   updated_at: template.updatedAt,
   row_version: template.rowVersion,
+  placeholders: placeholdersOf(template.eventCode),
+  required_placeholders: template.eventCode === CODE_EVENT ? ['code'] : [],
 });
 
 const ownOf = (state: RunState, organisationId: string) =>
@@ -278,26 +288,29 @@ function requireValid(eventCode: string, email: boolean, subject: string | null,
   const line = subject !== null && isText(subject, 200) && !/[\n\u2028\u2029]/.test(subject);
   if (email ? !line : subject !== null) throw refuse('subject_invalid');
   if (!isText(body, email ? 4000 : 480)) throw refuse('body_invalid');
-  const allowed = ['member_name', 'society_name', ...(MORE_PLACEHOLDERS[eventCode] ?? [])];
+  const allowed = placeholdersOf(eventCode);
   const usesOnly = (text: string) =>
     !/[{}]/.test(
       text.replace(/\{([a-z_]+)\}/g, (whole, name: string) =>
         allowed.includes(name) ? '' : whole,
       ),
     );
-  const coded = eventCode !== 'member.acknowledgement.requested' || body.includes('{code}');
+  const coded = eventCode !== CODE_EVENT || body.includes('{code}');
   if (!usesOnly(subject ?? '') || !usesOnly(body) || !coded) throw refuse('placeholder_invalid');
 }
 
-/** `PUT .../{event_code}/{channel}/{language}`: the institution's text, whole. No version check. */
+/** `PUT .../{event_code}/{channel}/{language}`: the institution's text, whole. A version is checked when it is
+ * sent, and without one whatever is stored is replaced. */
 async function put(context: RouteContext): Promise<void> {
   const access = requireContext(context);
   const raw = await readBody(context.req);
-  const fields = objectBody(raw, ['subject', 'body', 'active']);
+  const fields = objectBody(raw, ['subject', 'body', 'active', 'row_version']);
   const subject = stringField(fields, 'subject', { required: false });
+  const version = fields.row_version ?? null;
   const body = stringField(fields, 'body', { required: false }) ?? '';
   if (
     typeof fields.active !== 'boolean' ||
+    (version !== null && (!Number.isInteger(version) || Number(version) < 0)) ||
     body.trim() === '' ||
     body.length > 4000 ||
     (subject ?? '').length > 200
@@ -326,6 +339,9 @@ async function put(context: RouteContext): Promise<void> {
         throw refuse('language_unsupported');
     }
     requireValid(eventCode, known.channel === 'EMAIL', subject, body);
+    if (version !== null && own?.rowVersion !== version) {
+      throw problem(409, 'notification.template_stale', 'The template changed since it was read.');
+    }
     if (own?.subject === subject && own.body === body && own.active === active) return wire(own);
     const saved: FakeMessageTemplate = {
       id: own?.id ?? randomUUID(),

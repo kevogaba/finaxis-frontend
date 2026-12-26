@@ -40,6 +40,8 @@ export default async function EditMessageTemplatePage({ params }: { params: Prom
                     active: own?.active ?? true,
                   }}
                   ownVersion={own?.rowVersion ?? null}
+                  placeholders={start?.placeholders ?? []}
+                  requiredPlaceholders={start?.requiredPlaceholders ?? []}
                   contextOrganisationId={contextOrganisationId}
                 />
               </SectionCard>
