@@ -13,7 +13,7 @@ import {
 import { useDraftForm } from '../../applications/components/use-draft-form';
 import { recordExit } from '../exit-actions';
 import { exitsHref } from '../exit-query';
-import type { ExitKind } from '../exit-rules';
+import type { ExitKind } from '../exit-query';
 import { exitFormSchema, type ExitFormValues } from '../exit-schema';
 
 /** What recording each kind does. */

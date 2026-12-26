@@ -26,7 +26,8 @@ export async function readMakerCheckerSwitch(
     | 'branch_creation'
     | 'member_import_verification'
     | 'member_status'
-    | 'member_exit_cancellation',
+    | 'member_exit_cancellation'
+    | 'member_exit_completion',
   holder: PermissionHolder,
 ): Promise<SwitchState> {
   if (!canTenantWide(holder, 'settings.view')) return 'unknown';

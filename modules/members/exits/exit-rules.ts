@@ -7,10 +7,7 @@ import { MEMBER_EXIT_APPROVE, MEMBER_STATUS_CHANGE } from '../members-permission
 import type { MemberRecord } from '../record/member-record-contract';
 import { isIndividual } from '../register/member-rules';
 import type { MemberExit } from './exit-contract';
-import type { EvidenceItem } from './exit-query';
-
-export const EXIT_KINDS = ['VOLUNTARY', 'DECEASED', 'EXPELLED'] as const;
-export type ExitKind = (typeof EXIT_KINDS)[number];
+import { EXIT_KINDS, type EvidenceItem, type ExitKind } from './exit-query';
 
 const KIND_LABELS: Record<ExitKind, string> = {
   VOLUNTARY: 'Leaving by choice',
@@ -115,11 +112,16 @@ export const mayAddEvidence = (
   holder: PermissionHolder,
 ) => exit.status === 'REQUESTED' && changesStatus(member, holder);
 
-export type ExitAct = 'withdraw' | 'approve-withdrawal' | 'reject-withdrawal' | 'take-back';
+/** Whether this person completes exits at the member's branch, whichever branch is selected. */
+export const completesExits = (member: Leaver, holder: PermissionHolder) =>
+  holds(MEMBER_EXIT_APPROVE, member, holder);
+
+export type ExitAct =
+  'complete' | 'withdraw' | 'approve-withdrawal' | 'reject-withdrawal' | 'take-back';
 const codeOf = (act: ExitAct) =>
   act === 'withdraw' || act === 'take-back' ? MEMBER_STATUS_CHANGE : MEMBER_EXIT_APPROVE;
 
-type Open = Pick<MemberExit, 'status' | 'withdrawal'>;
+type Open = Pick<MemberExit, 'status' | 'withdrawal' | 'requestedBy' | 'readyToComplete'>;
 
 /** With the right branch selected, and nothing in the way. */
 function possibleActs(
@@ -127,29 +129,36 @@ function possibleActs(
   member: Leaver,
   userId: string | undefined,
   holder: PermissionHolder,
-  withdrawalSwitch: SwitchState,
+  secondPerson: SwitchState,
 ): ExitAct[] {
   if (exit.status !== 'REQUESTED' || userId === undefined) return [];
   const changes = holds(MEMBER_STATUS_CHANGE, member, holder);
-  if (exit.withdrawal === null) return changes ? ['withdraw'] : [];
-  const own = exit.withdrawal.requestedBy === userId;
-  // Where the switch can't be read, the platform's refusal explains (MG-26).
-  const decides = (!own || withdrawalSwitch !== 'on') && holds(MEMBER_EXIT_APPROVE, member, holder);
+  const own = (exit.withdrawal ?? exit).requestedBy === userId;
+  // Where the switch can't be read, the platform's refusal explains (MG-26). So it does for who
+  // added the evidence, whom the exit doesn't name (MG-27).
+  const decides = (!own || secondPerson !== 'on') && holds(MEMBER_EXIT_APPROVE, member, holder);
+  if (exit.withdrawal === null) {
+    return [
+      ...(exit.readyToComplete && decides ? (['complete'] as const) : []),
+      ...(changes ? (['withdraw'] as const) : []),
+    ];
+  }
   return [
     ...(decides ? (['approve-withdrawal', 'reject-withdrawal'] as const) : []),
     ...(own && changes ? (['take-back'] as const) : []),
   ];
 }
 
-/** What this person can do to a member's exit now, beside its evidence. */
+/** What this person can do to a member's exit now, beside its evidence. `secondPerson` is the switch
+ * of the decision that comes next (`readExitSwitch`). */
 export const exitActs = (
   exit: Open,
   member: Leaver,
   userId: string | undefined,
   holder: PermissionHolder,
-  withdrawalSwitch: SwitchState,
+  secondPerson: SwitchState,
 ): ExitAct[] =>
-  possibleActs(exit, member, userId, holder, withdrawalSwitch).filter((act) =>
+  possibleActs(exit, member, userId, holder, secondPerson).filter((act) =>
     can(holder, codeOf(act)),
   );
 
@@ -159,9 +168,18 @@ export function exitNote(
   member: Leaver,
   userId: string | undefined,
   holder: PermissionHolder,
-  withdrawalSwitch: SwitchState,
+  secondPerson: SwitchState,
 ): string | undefined {
-  const possible = possibleActs(exit, member, userId, holder, withdrawalSwitch);
+  const possible = possibleActs(exit, member, userId, holder, secondPerson);
+  if (
+    exit.withdrawal === null &&
+    exit.readyToComplete &&
+    exit.requestedBy === userId &&
+    secondPerson === 'on' &&
+    holds(MEMBER_EXIT_APPROVE, member, holder)
+  ) {
+    return 'You recorded this exit, so somebody else has to complete it.';
+  }
   if (possible.length === 0) return undefined;
   if (!possible.some((act) => can(holder, codeOf(act)))) {
     return 'To act on this exit, choose the member’s branch at the top of the page.';
@@ -179,6 +197,48 @@ export function noticeLeft({
   if (kind !== 'VOLUNTARY' || daysRemaining === null) return null;
   if (daysRemaining === 0) return 'the notice has ended';
   return `in ${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'}`;
+}
+
+const EVIDENCE_NAMES: Readonly<Record<string, string>> = {
+  SIGNED_FORM: 'The signed exit form',
+  DEATH_RECORD: 'The record of the death',
+  RESOLUTION_REFERENCE: 'The reference of the resolution',
+};
+
+/** What still stands between an open exit and its completion, in the order it is refused. */
+export function exitBlockers(
+  exit: Pick<
+    MemberExit,
+    | 'daysRemaining'
+    | 'effectiveOn'
+    | 'withdrawal'
+    | 'missingEvidence'
+    | 'clearance'
+    | 'readyToComplete'
+  >,
+): string[] {
+  if (exit.readyToComplete) return [];
+  if (exit.daysRemaining === null) return ['The institution needs a business date.'];
+  const named = [
+    ...(exit.daysRemaining > 0
+      ? [`The notice has to end. It runs until ${formatBusinessDate(exit.effectiveOn, 'short')}.`]
+      : []),
+    ...(exit.withdrawal ? ['The request to withdraw this exit has to be decided.'] : []),
+    ...exit.missingEvidence.map(
+      (name) => `${EVIDENCE_NAMES[name] ?? humanizeEnum(name)} has to be added.`,
+    ),
+    ...exit.clearance
+      .filter(({ reasons }) => reasons.length > 0)
+      .map(
+        ({ product, reasons }) =>
+          `${humanizeEnum(product)} has to clear the member: ${reasons
+            .map((reason) => humanizeEnum(reason).toLowerCase())
+            .join(', ')}.`,
+      ),
+  ];
+  return named.length > 0
+    ? named
+    : ['A change to this member has to be decided. See it under Changes or Status changes.'];
 }
 
 /** Said on every tab of the record while the member is leaving. */

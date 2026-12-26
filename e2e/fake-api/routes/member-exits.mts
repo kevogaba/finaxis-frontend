@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { requireAuthority, requireContext, requireTenantContext } from '../access.mts';
+import {
+  branchVisibility,
+  canSee,
+  requireAuthority,
+  requireContext,
+  requireTenantContext,
+} from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
 import { sendIdempotent, sendIdempotentWith } from '../idempotency.mts';
@@ -24,8 +30,8 @@ import {
 import { makerCheckerRequired } from './settings.mts';
 
 /**
- * A member's exit (platform #548, `MemberExitController`), in the services' own order. Completing one
- * comes with the screens that do it.
+ * A member's exit (platform #548, `MemberExitController`), and the queue of every exit, in the
+ * services' own order.
  */
 
 const PATH = '/api/v1/members/:member_id/exits';
@@ -95,7 +101,7 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
       missing.length === 0 &&
       !exit.withdrawal &&
       !waits,
-    nominees_to_call: [],
+    nominees_to_call: nomineesToCall(context, access, exit),
     withdrawal: exit.withdrawal
       ? {
           requested_by: exit.withdrawal.requestedBy,
@@ -123,6 +129,74 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
   };
 }
 const wireOf = (iso: string) => iso.split('-').reverse().join('-');
+
+/** The nominees of a completed death without a contact a message can reach. */
+function nomineesToCall({ state }: RouteContext, access: AccessContext, exit: FakeMemberExit) {
+  if (exit.kind !== 'DECEASED' || exit.status !== 'COMPLETED') return [];
+  const member = state.members?.find(({ id }) => id === exit.memberId);
+  const follows = member && canSee(branchVisibility(access, APPROVE), member.homeBranchId);
+  return (member?.relatedParties ?? [])
+    .filter(({ kind, contact }) => kind === 'NOMINEE' && !/^\+|@/.test(contact ?? ''))
+    .map((nominee) => ({
+      related_party_id: nominee.id,
+      full_name: nominee.fullName,
+      contact: follows ? (nominee.contact ?? null) : null,
+    }));
+}
+
+/** `MemberExitQueueController`: the first to take effect first. */
+function queue(context: RouteContext): void {
+  const access = requireContext(context);
+  const visibility = branchVisibility(access, 'member.view');
+  if (visibility !== 'all' && visibility.size === 0)
+    throw problem(403, 'forbidden', 'Missing permission.');
+  const { query, state } = context;
+  const one = <Value extends string>(name: string, known: readonly Value[]) => {
+    const raw = query.get(name);
+    if (raw === null || raw === '') return undefined;
+    const value = known.find((candidate) => candidate === raw);
+    if (!value) throw invalidParameter(name);
+    return value;
+  };
+  const status = one('status', ['REQUESTED', 'WITHDRAWN', 'COMPLETED'] as const) ?? 'REQUESTED';
+  const kind = one('kind', KINDS);
+  const pending = one('withdrawal_pending', ['true', 'false'] as const);
+  const date = businessDateOf(state, access.organisation.id);
+  const rows = exitsOf(context).flatMap((exit) => {
+    const member = state.members?.find(({ id }) => id === exit.memberId);
+    const waits = exit.status === 'REQUESTED' && exit.withdrawal !== undefined;
+    return member?.organisationId === access.organisation.id &&
+      canSee(visibility, member.homeBranchId) &&
+      exit.status === status &&
+      (!kind || exit.kind === kind) &&
+      (!pending || waits === (pending === 'true'))
+      ? [{ exit, member, waits }]
+      : [];
+  });
+  rows.sort((a, b) => a.exit.effectiveOn.localeCompare(b.exit.effectiveOn));
+  const page = pageOf(rows, query);
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map(({ exit, member, waits }) => ({
+      id: exit.id,
+      member_id: member.id,
+      member_number: member.memberNumber,
+      display_name: member.displayName,
+      member_status: member.status,
+      kind: exit.kind,
+      status: exit.status,
+      effective_on: wireOf(exit.effectiveOn),
+      days_remaining:
+        exit.status === 'REQUESTED' && date !== null
+          ? Math.max(0, daysBetween(date, exit.effectiveOn))
+          : null,
+      withdrawal_pending: waits,
+      requested_by: exit.requestedBy,
+      requested_at: exit.requestedAt,
+      row_version: exit.rowVersion,
+    })),
+  });
+}
 
 function list(context: RouteContext): void {
   const { access, member } = visibleMember(context);
@@ -287,7 +361,7 @@ async function upload(context: RouteContext): Promise<void> {
     () => {
       const { member, exit } = inHand(context, access, CHANGE, rowVersion);
       if (EVIDENCE[type] !== exit.kind) throw refuse(422, 'exit_evidence_not_allowed');
-      const file = store();
+      const file = { ...store(), uploadedBy: access.membership.userId };
       const field = type === 'DEATH_RECORD' ? 'deathRecordId' : 'signedFormId';
       member.documents = [...(member.documents ?? []).filter(({ id }) => id !== exit[field]), file];
       exit[field] = file.id;
@@ -361,13 +435,61 @@ function drop(
   exit.withdrawal = undefined;
 }
 
+/** `MemberExitCompletionService`: the maker first, then each thing that stands in the way. */
+function complete(context: RouteContext, { access, member, exit }: Hand): string {
+  const { userId } = access.membership;
+  const evidence = [exit.deathRecordId, exit.signedFormId];
+  const makers = [
+    exit.requestedBy,
+    exit.resolutionBy,
+    ...(member.documents ?? [])
+      .filter(({ id }) => evidence.includes(id))
+      .map(({ uploadedBy }) => uploadedBy),
+  ];
+  const second = makerCheckerRequired(
+    context.state,
+    access.organisation.id,
+    'require_maker_checker_for_member_exit_completion',
+  );
+  if (second && makers.includes(userId)) throw refuse(403, 'exit_checker_is_requester');
+  const date = today(context, access);
+  if (date < exit.effectiveOn) throw refuse(409, 'exit_notice_not_ended');
+  if (exit.withdrawal) throw refuse(409, 'exit_withdrawal_pending');
+  const waits = (rows: readonly { memberId: string; status: string }[] = []) =>
+    rows.some(({ memberId, status }) => memberId === member.id && status === 'PENDING');
+  if (waits(context.state.statusRequests)) throw refuse(409, 'status_request_pending');
+  if (waits(context.state.memberChanges)) throw refuse(409, 'change_pending');
+  if (missingEvidence(context, exit, access.organisation.id).length > 0) {
+    throw refuse(409, 'exit_evidence_missing');
+  }
+  member.employments = member.employments?.map((job) => ({
+    ...job,
+    toDate: job.toDate ?? wireOf(date),
+  }));
+  move(context, access, member, {
+    transition: 'COMPLETE_EXIT',
+    to: 'EXITED',
+    action: 'member.transition',
+    reason: null,
+  });
+  Object.assign(exit, {
+    status: 'COMPLETED',
+    decidedBy: userId,
+    decidedAt: new Date().toISOString(),
+  });
+  return 'member.exit_complete';
+}
+
 export const memberExitRoutes: Route[] = [
+  route('GET', '/api/v1/member-exits', queue),
+  route('POST', `${EXIT}/complete`, act(APPROVE, [], complete)),
   route('GET', PATH, list),
   route('POST', PATH, request),
   route(
     'POST',
     `${EXIT}/resolution`,
-    act(CHANGE, ['resolution_reference'], (_context, { exit, body }) => {
+    act(CHANGE, ['resolution_reference'], (_context, { access, exit, body }) => {
+      exit.resolutionBy = access.membership.userId;
       exit.resolutionReference = referenceOf(exit.kind, body.resolution_reference);
       return 'member.exit_resolution';
     }),

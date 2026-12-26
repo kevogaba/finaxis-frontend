@@ -39,6 +39,22 @@ const EXPLAINED: readonly Explained[] = [
     'A status change of this member is waiting, and has to be decided first. See it under Status changes.',
   ],
   ['member.exit_not_pending', 'This exit was already completed or withdrawn.'],
+  [
+    'member.exit_notice_not_ended',
+    'The notice has not ended yet, so this exit can’t be completed.',
+  ],
+  [
+    'member.exit_evidence_missing',
+    'This exit can’t be completed without its evidence. Add it first.',
+  ],
+  [
+    'member.exit_not_cleared',
+    'This member still has something open with the institution. Reload the page to see what.',
+  ],
+  [
+    'member.change_pending',
+    'A change to this member is waiting, and has to be decided first. See it under Changes.',
+  ],
   ['member.exit_stale', 'This exit changed since you opened it. Reload the page.'],
   ['member.exit_withdrawal_pending', 'A request to withdraw this exit is already waiting.'],
   ['member.exit_withdrawal_not_pending', 'This request was already decided or taken back.'],
@@ -50,6 +66,18 @@ const EXPLAINED: readonly Explained[] = [
   ['member.business_date_missing', 'The institution has no business date yet, so this must wait.'],
   ['member.stale', 'This record changed since you opened this page. Nothing was saved.'],
   ['member.erased', "This person's details were erased, so nothing more can be done here."],
+];
+
+/** What means something else when the exit is completed. */
+const COMPLETE_EXPLAINED: readonly Explained[] = [
+  [
+    'member.exit_checker_is_requester',
+    'You recorded this exit or its evidence, so somebody else has to complete it.',
+  ],
+  [
+    'member.exit_withdrawal_pending',
+    'A request to withdraw this exit is waiting, and has to be decided first.',
+  ],
 ];
 
 const pathOf = (memberId: string) => `/api/v1/members/${memberId}/exits`;
@@ -169,6 +197,14 @@ const actWithReason = async (path: string, formData: FormData) =>
     ),
     EXPLAINED,
   );
+
+/** The member leaves for good. */
+export async function completeExit(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  return explainAll(await act('complete', formData), COMPLETE_EXPLAINED);
+}
 
 /** Withdraws the exit: at once while the notice runs, and by a second person after it. */
 export async function withdrawExit(

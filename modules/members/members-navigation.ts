@@ -3,6 +3,7 @@ import BusinessCenterOutlined from '@mui/icons-material/BusinessCenterOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import PublishedWithChangesOutlined from '@mui/icons-material/PublishedWithChangesOutlined';
+import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined';
 import PrivacyTipOutlined from '@mui/icons-material/PrivacyTipOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
@@ -30,6 +31,13 @@ export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
     href: '/members/changes',
     label: 'Changes',
     icon: PublishedWithChangesOutlined,
+    requiresAny: [MEMBER_VIEW],
+    anyBranch: true,
+  },
+  {
+    href: '/members/exits',
+    label: 'Exits',
+    icon: PersonOffOutlined,
     requiresAny: [MEMBER_VIEW],
     anyBranch: true,
   },

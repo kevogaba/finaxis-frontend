@@ -19,6 +19,7 @@ describe('membersNavigationItems', () => {
       ['/members', 'Register'],
       ['/members/applications', 'Applications'],
       ['/members/changes', 'Changes'],
+      ['/members/exits', 'Exits'],
       ['/members/kyc-reviews', 'KYC reviews'],
       ['/members/find', 'Find a member'],
     ]);
