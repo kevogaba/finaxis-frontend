@@ -29,6 +29,9 @@ function journal(overrides: Partial<PostedJournal>): PostedJournal {
     reversesJournalEntryId: null,
     reversedByJournalEntryId: null,
     postedAt: '2026-09-07T08:30:00Z',
+    postedBy: null,
+    preparedBy: null,
+    submittedBy: null,
     lines: [],
     ...overrides,
   };

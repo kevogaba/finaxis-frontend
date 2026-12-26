@@ -16,6 +16,9 @@ import {
 const HEAD_OFFICE = '0b000000-0000-4000-8000-00000000000a';
 const OTHER = '0b000000-0000-4000-8000-00000000000b';
 
+const ME = { id: '0c000000-0000-4000-8000-00000000000a', displayName: 'Amina Otieno' };
+const SOMEONE = { id: '0c000000-0000-4000-8000-00000000000b', displayName: 'Brian Mwangi' };
+
 /** A holder with the codes held tenant-wide. */
 const tenant = (...codes: string[]): PermissionHolder => ({
   permissions: codes,
@@ -33,13 +36,19 @@ const ALL_WRITES = tenant(
   'gl_account.view',
 );
 
-type Journal = Pick<ManualJournal, 'status' | 'branchId' | 'postingDate' | 'lines'>;
+type Journal = Pick<
+  ManualJournal,
+  'status' | 'branchId' | 'postingDate' | 'lines' | 'createdBy' | 'submittedBy'
+>;
 
 const journal = (overrides: Partial<Journal> = {}): Journal => ({
   status: 'PENDING_APPROVAL',
   branchId: null,
   postingDate: '07-09-2026',
   lines: [{ functionalPerUnitRate: '1' }, { functionalPerUnitRate: '1' }] as Journal['lines'],
+  // A draft is the caller's own; one waiting for approval is someone else's.
+  createdBy: overrides.status === 'DRAFT' ? ME : SOMEONE,
+  submittedBy: overrides.status === 'DRAFT' ? null : SOMEONE,
   ...overrides,
 });
 
@@ -47,12 +56,14 @@ const ALL_BRANCHES: JournalContext = {
   selectedBranchId: null,
   branchName: null,
   businessDate: '07-09-2026',
+  callerId: ME.id,
 };
 
 const HEAD_OFFICE_SESSION: JournalContext = {
   selectedBranchId: HEAD_OFFICE,
   branchName: 'Head Office',
   businessDate: '07-09-2026',
+  callerId: ME.id,
 };
 
 describe('canReadManualJournals', () => {
@@ -208,23 +219,41 @@ describe('journalNextSteps submit rate check (R16)', () => {
 });
 
 describe('journalCancelAction (S4-5)', () => {
-  it('a holder who may create manual journals gets Cancel, the maker’s own, and not Cancel stranded', () => {
-    expect(journalCancelAction(tenant('journal.view', 'journal.create_manual'))).toBe('cancel');
-    expect(
-      journalCancelAction(
-        tenant('journal.view', 'journal.create_manual', 'accounting_draft.cancel'),
-      ),
-    ).toBe('cancel');
+  const both = tenant(
+    'journal.view',
+    'journal.create_manual',
+    'accounting_draft.cancel',
+    'gl_account.view',
+  );
+
+  it('gives the maker their own Cancel, and anyone else Cancel stranded', () => {
+    expect(journalCancelAction(both, true)).toBe('cancel');
+    expect(journalCancelAction(both, false)).toBe('cancelStranded');
   });
 
-  it('a holder with only the stranded-draft permission gets Cancel stranded, and not Cancel', () => {
+  it('gives neither without its code', () => {
+    const maker = tenant('journal.view', 'journal.create_manual');
+    expect(journalCancelAction(maker, true)).toBe('cancel');
+    expect(journalCancelAction(maker, false)).toBeNull();
+    expect(journalCancelAction(tenant('journal.view'), true)).toBeNull();
+  });
+});
+
+describe('journalNextSteps by who asks', () => {
+  it("leaves out Edit and Submit on someone else's draft", () => {
     expect(
-      journalCancelAction(tenant('journal.view', 'gl_account.view', 'accounting_draft.cancel')),
-    ).toBe('cancelStranded');
+      journalNextSteps(ALL_WRITES, journal({ status: 'DRAFT', createdBy: SOMEONE }), ALL_BRANCHES),
+    ).toEqual({ actions: ['cancelStranded'] });
   });
 
-  it('a holder with neither gets no cancel', () => {
-    expect(journalCancelAction(tenant('journal.view'))).toBeNull();
+  it.each([
+    ['created', { createdBy: ME }],
+    ['submitted', { submittedBy: ME }],
+  ])('leaves out Approve on a journal the caller %s, and says so', (_act, who) => {
+    expect(journalNextSteps(ALL_WRITES, journal(who), ALL_BRANCHES)).toEqual({
+      actions: ['reject'],
+      note: 'You created or submitted this journal, so a different person must approve it.',
+    });
   });
 });
 

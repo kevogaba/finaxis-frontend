@@ -147,7 +147,9 @@ ledger's is, and make the keyset cursors share one envelope and one error status
   filter in the browser, because that shows every account at once. How it was: the chart list filtered only by `control` (AG-2), so the
   create form takes the parent account as a pasted ID rather than a picker (a picker would be an unbounded
   option set). Ask: a `code` or `q` filter on `GET /gl-accounts`.
-- **AG-9: the record carries no author or approver.** The UI cannot know that the current member authored a
+- **AG-9: the record carries no author or approver. Closed:** the account has `created_by`, `submitted_by` and
+  `approved_by`, each a person or null; the record shows them and leaves out what the caller may not do. How it
+  was: the UI cannot know that the current member authored a
   draft or approved an account, so it shows Edit, Approve and Deactivate and names the refusal
   (`gl_account_not_the_maker`, `gl_account_self_approval`) from the response. Ask: expose `created_by` and
   `approved_by` on the account.
@@ -172,7 +174,9 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 
 ## Slice 4 notes (manual journals and the approvals area)
 
-- **AG-14: a manual journal carries no maker or submitter.** `ManualJournalSummaryResponse` has no `created_by`
+- **AG-14: a manual journal carries no maker or submitter. Closed:** the list and the record have `created_by`,
+  `submitted_by` and `approved_by`, and the record leaves out Edit, Submit, Cancel and Approve for whom the
+  platform refuses them. How it was: `ManualJournalSummaryResponse` has no `created_by`
   or `submitted_by`, so the maker-only rules (`manual_journal_not_the_maker`) and self-approval
   (`manual_journal_self_approval`) are known only from the refusal, which the UI names. Ask: expose both.
 - **AG-15: journal lines carry `account_id` only. Closed:** each line of a manual journal, a revision and a posted
@@ -195,7 +199,8 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 
 Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 
-- **AG-18: a posted journal carries no poster or preparer.** `JournalResponse` has no `posted_by` and no
+- **AG-18: a posted journal carries no poster or preparer. Closed:** it has `posted_by`, and for a manual entry
+  `prepared_by` and `submitted_by`; Reverse is left out for who posted or prepared it. How it was: `JournalResponse` has no `posted_by` and no
   `prepared_by`, so self-reversal is known only from its refusal (`accounting.journal_self_reversal`, 403),
   which the UI names. Ask: `posted_by`, and `prepared_by` for a manual entry, on `JournalResponse`.
 - **AG-19: a branch-scoped reader searches one branch per request and never sees institution-level

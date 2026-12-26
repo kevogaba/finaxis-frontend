@@ -25,6 +25,9 @@ function journal(overrides: Partial<PostedJournal>): PostedJournal {
     reversesJournalEntryId: null,
     reversedByJournalEntryId: null,
     postedAt: '2026-09-07T08:30:00Z',
+    postedBy: null,
+    preparedBy: null,
+    submittedBy: null,
     lines: [],
     ...overrides,
   };
@@ -34,6 +37,7 @@ describe('PostedJournalFacts', () => {
   it('links the fiscal period only with fiscal_period.view tenant-wide', () => {
     const { unmount } = renderWithProviders(
       <PostedJournalFacts
+        callerId="u1"
         journal={journal({})}
         branchLabel="All branches"
         timeZone="Africa/Nairobi"
@@ -48,6 +52,7 @@ describe('PostedJournalFacts', () => {
 
     renderWithProviders(
       <PostedJournalFacts
+        callerId="u1"
         journal={journal({})}
         branchLabel="All branches"
         timeZone="Africa/Nairobi"
@@ -61,6 +66,7 @@ describe('PostedJournalFacts', () => {
   it("shows posted at in the organisation's zone", () => {
     renderWithProviders(
       <PostedJournalFacts
+        callerId="u1"
         journal={journal({ postedAt: '2026-09-07T08:30:00Z' })}
         branchLabel="All branches"
         timeZone="Africa/Nairobi"
@@ -76,6 +82,7 @@ describe('PostedJournalFacts', () => {
   it('shows the total exactly and the functional currency beside it', () => {
     const { container } = renderWithProviders(
       <PostedJournalFacts
+        callerId="u1"
         journal={journal({})}
         branchLabel="All branches"
         timeZone="UTC"

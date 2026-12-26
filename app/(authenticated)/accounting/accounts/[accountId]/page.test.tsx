@@ -64,6 +64,9 @@ const ACCOUNT: GlAccount = {
   isMonetary: true,
   statusReason: 'Sent back for a clearer name.',
   rowVersion: 2,
+  createdBy: null,
+  submittedBy: null,
+  approvedBy: null,
 };
 const PARENT: GlAccount = {
   ...ACCOUNT,

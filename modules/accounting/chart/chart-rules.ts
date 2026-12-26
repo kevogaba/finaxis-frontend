@@ -1,5 +1,6 @@
 import { withViews } from '@/auth/permission-views';
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
+import { isActor } from '../people';
 import type { GlAccount } from './chart-contract';
 
 const ACTIONS = ['edit', 'submit', 'approve', 'reject', 'deactivate', 'cancel'] as const;
@@ -37,20 +38,53 @@ export function accountStatusAllows(
   return STATUSES[action].includes(account.status);
 }
 
+type Deciding = Pick<GlAccount, 'status' | 'createdBy' | 'submittedBy' | 'approvedBy'>;
+
+export const NOT_THE_AUTHOR = 'Only the person who created this draft can edit and submit it.';
+
+/** Why the platform refuses `action` to this caller whatever they hold, or `null`. */
+function refusedToCaller(account: Deciding, action: AccountAction, callerId: string) {
+  switch (action) {
+    case 'edit':
+    case 'submit':
+      // An active account is edited by anyone who holds the code.
+      return account.status === 'DRAFT' && !isActor(callerId, account.createdBy)
+        ? NOT_THE_AUTHOR
+        : null;
+    case 'approve':
+      return isActor(callerId, account.createdBy, account.submittedBy)
+        ? 'You created or submitted this account, so a different person must approve it.'
+        : null;
+    case 'deactivate':
+      return isActor(callerId, account.approvedBy)
+        ? 'You approved this account, so a different person must deactivate it.'
+        : null;
+    default:
+      return null;
+  }
+}
+
 /**
- * What the holder may do to `account` now: its status allows it, and the action's code and its
- * views are held tenant-wide (ADR 0030, BG-33). A branch-scope grant does not count: the chart is
- * tenant-wide, so the platform checks these codes tenant-wide.
+ * What the holder may do to `account` now: its status allows it, the action's code and its views
+ * are held tenant-wide (ADR 0030, BG-33), and it is not theirs to leave to someone else. `note` says
+ * why, for an action they hold. A branch-scope grant does not count: the chart is tenant-wide.
  */
-export function availableAccountActions(
+export function accountNextSteps(
   holder: PermissionHolder,
-  account: Pick<GlAccount, 'status'>,
-): AccountAction[] {
-  return ACTIONS.filter(
+  account: Deciding,
+  callerId: string,
+): { actions: AccountAction[]; note?: string } {
+  const held = ACTIONS.filter(
     (action) =>
       accountStatusAllows(account, action) &&
       canAllTenantWide(holder, withViews([PERMISSION[action]])),
   );
+  const refusal = (action: AccountAction) => refusedToCaller(account, action, callerId);
+  const [note] = held.flatMap((action) => refusal(action) ?? []);
+  return {
+    actions: held.filter((action) => refusal(action) === null),
+    ...(note === undefined ? {} : { note }),
+  };
 }
 
 /** POST /gl-accounts checks `gl_account.create` and its view tenant-wide. */

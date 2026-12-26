@@ -431,7 +431,7 @@ test.describe('posted journals: reversal', () => {
     await expect(dialog(page)).toBeVisible();
   });
 
-  test('reversing 1030 is refused as self-reversal, keeping the reason', async ({
+  test('1030 offers no Reverse to the person who posted it, and says why', async ({
     context,
     page,
   }, testInfo) => {
@@ -439,13 +439,9 @@ test.describe('posted journals: reversal', () => {
     await enter(page, LIST, LIST_HEADING);
     await visit(page, entryPath(30), 'Journal 1030');
 
-    await openReverse(page);
-    await reasonBox(page).fill('Reverse my own posting');
-    await confirm(page, 'Reverse journal').click();
-
-    await expect(dialogAlert(page, SELF_REVERSAL)).toBeVisible();
-    await expect(dialog(page)).toBeVisible();
-    await expect(reasonBox(page)).toHaveValue('Reverse my own posting');
+    await expect(mainText(page, SELF_REVERSAL)).toBeVisible();
+    await expect(mainText(page, 'Posted by')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reverse', exact: true })).toHaveCount(0);
   });
 
   test('996 offers no Reverse and links the journal that reversed it, 997', async ({

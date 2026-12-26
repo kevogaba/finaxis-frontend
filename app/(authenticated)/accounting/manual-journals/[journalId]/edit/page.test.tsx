@@ -12,7 +12,11 @@ vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () =>
     Promise.resolve({
       kind: 'resolved',
-      profile: { permissions: auth.codes, permission_scopes: permissionScopes(auth.codes) },
+      profile: {
+        user_id: 'me-1',
+        permissions: auth.codes,
+        permission_scopes: permissionScopes(auth.codes),
+      },
       context: { organization: { id: 'org-1', name: 'Greenfield' }, branch: null },
     }),
 }));
@@ -93,6 +97,9 @@ const CASH_ACCOUNT: GlAccount = {
   isMonetary: true,
   statusReason: null,
   rowVersion: 1,
+  createdBy: null,
+  submittedBy: null,
+  approvedBy: null,
 };
 
 const OUT_ACCOUNT: GlAccount = {
@@ -117,6 +124,9 @@ function journalOf(overrides: Partial<ManualJournal> = {}): ManualJournal {
     statusReason: null,
     journalEntryId: null,
     rowVersion: 4,
+    createdBy: { id: 'me-1', displayName: 'Amina Otieno' },
+    submittedBy: null,
+    approvedBy: null,
     lines: [
       {
         lineNumber: 1,

@@ -1,6 +1,7 @@
 import { withViews } from '@/auth/permission-views';
 import { canAllTenantWide, canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { fromWireDate } from '@/lib/accounting/wire-date';
+import { isActor } from '@/modules/accounting/people';
 import type { ManualJournal } from './journal-contract';
 
 export type JournalAction = 'edit' | 'submit' | 'approve' | 'reject' | 'cancel' | 'cancelStranded';
@@ -30,12 +31,21 @@ export interface JournalContext {
   branchName: string | null;
   /** The business date as a wire `dd-MM-yyyy` string, or `null` when it could not be read. */
   businessDate: string | null;
+  /** Who is asking: the platform's rules on who may act turn on it. */
+  callerId: string;
 }
 
 const PRIOR_PERIOD_CODE = 'journal.post_prior_period';
 
 const RATE_NOTE =
   'Every foreign-currency line needs its exchange rate before the journal can be submitted.';
+
+/** Said to a holder who may approve journals, about one they made or submitted. */
+const SELF_APPROVAL =
+  'You created or submitted this journal, so a different person must approve it.';
+
+/** Said on the edit page to someone other than the draft's maker. */
+export const NOT_THE_MAKER = 'Only the person who created this draft can edit it.';
 
 /** Said on the edit page to a holder who may write journals but can't read the chart. */
 export const WRITE_NEEDS_CHART =
@@ -65,12 +75,15 @@ export function journalActionPermitted(holder: PermissionHolder, action: Journal
   return canAllTenantWide(holder, withViews([JOURNAL_ACTION_CODE[action]]));
 }
 
-/** Whether approving `journal` is open in `context`: its branch (R4), then its date (R15). */
+/** Whether approving `journal` is open in `context`: who asks, its branch (R4), then its date (R15). */
 function approval(
   holder: PermissionHolder,
-  journal: Pick<ManualJournal, 'branchId' | 'postingDate'>,
+  journal: Pick<ManualJournal, 'branchId' | 'postingDate' | 'createdBy' | 'submittedBy'>,
   context: JournalContext,
 ): { open: boolean; note?: string } {
+  if (isActor(context.callerId, journal.createdBy, journal.submittedBy)) {
+    return { open: false, note: SELF_APPROVAL };
+  }
   if (journal.branchId !== null && journal.branchId !== context.selectedBranchId) {
     const name = context.branchName ?? 'a branch';
     return { open: false, note: `This journal belongs to ${name}. Select ${name} to approve it.` };
@@ -94,20 +107,24 @@ function approval(
 /**
  * What the holder may do with `journal` in `context` now, and the note for a holder whose next
  * step waits on something else. The status decides first (R17), then each action's code and views
- * tenant-wide, then submit's rate check (R16) and approve's branch and dates (R4, R15). A maker's
- * or approver's own refusals stay with the server (R5): the wire carries no maker.
+ * tenant-wide, then who asks (a draft is its maker's own, and a maker or submitter never approves),
+ * submit's rate check (R16) and approve's branch and dates (R4, R15).
  */
 export function journalNextSteps(
   holder: PermissionHolder,
-  journal: Pick<ManualJournal, 'status' | 'branchId' | 'postingDate' | 'lines'>,
+  journal: Pick<
+    ManualJournal,
+    'status' | 'branchId' | 'postingDate' | 'lines' | 'createdBy' | 'submittedBy'
+  >,
   context: JournalContext,
 ): { actions: JournalAction[]; note?: string } {
   if (journal.status === 'DRAFT') {
-    const actions: JournalAction[] = canWriteJournals(holder) ? ['edit'] : [];
-    const maySubmit = journalActionPermitted(holder, 'submit');
+    const own = isActor(context.callerId, journal.createdBy);
+    const actions: JournalAction[] = own && canWriteJournals(holder) ? ['edit'] : [];
+    const maySubmit = own && journalActionPermitted(holder, 'submit');
     const rated = journal.lines.every((line) => line.functionalPerUnitRate !== null);
     if (maySubmit && rated) actions.push('submit');
-    const cancel = journalCancelAction(holder);
+    const cancel = journalCancelAction(holder, own);
     if (cancel !== null) actions.push(cancel);
     return { actions, ...(maySubmit && !rated ? { note: RATE_NOTE } : {}) };
   }
@@ -124,12 +141,14 @@ export function journalNextSteps(
 }
 
 /**
- * The one cancel the record offers the holder (S4-5). Cancel is the maker's own, so a holder who may
- * create manual journals gets it; only a holder who may not gets Cancel stranded (the break-glass for
- * someone else's draft). The wire carries no maker, so the holder's codes decide which applies.
+ * The one cancel the record offers the holder (S4-5): the maker cancels their `own` draft, and a
+ * holder of the break-glass cancels someone else's (Cancel stranded).
  */
-export function journalCancelAction(holder: PermissionHolder): 'cancel' | 'cancelStranded' | null {
-  if (journalActionPermitted(holder, 'cancel')) return 'cancel';
+export function journalCancelAction(
+  holder: PermissionHolder,
+  own: boolean,
+): 'cancel' | 'cancelStranded' | null {
+  if (own && journalActionPermitted(holder, 'cancel')) return 'cancel';
   if (journalActionPermitted(holder, 'cancelStranded')) return 'cancelStranded';
   return null;
 }

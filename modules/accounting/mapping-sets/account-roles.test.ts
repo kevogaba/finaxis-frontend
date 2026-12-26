@@ -86,6 +86,9 @@ describe('account roles', () => {
       isMonetary: true,
       statusReason: null,
       rowVersion: 0,
+      createdBy: null,
+      submittedBy: null,
+      approvedBy: null,
     };
     expect(toMappableAccount(gl).usable).toBe(true);
     expect(toMappableAccount({ ...gl, status: 'INACTIVE' }).usable).toBe(false);

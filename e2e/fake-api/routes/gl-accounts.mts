@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  actorRef,
   requireAuthority,
   requireContext,
   requirePermission,
@@ -348,7 +349,7 @@ export function glAccountIdForCode(code: string): string {
 }
 
 /** `GlAccountResponse` (contract §B.3). */
-const accountWire = (account: FakeGlAccount) => ({
+const accountWire = (access: AccessContext, account: FakeGlAccount) => ({
   id: account.id,
   code: account.code,
   name: account.name,
@@ -368,6 +369,9 @@ const accountWire = (account: FakeGlAccount) => ({
   is_monetary: account.isMonetary,
   status_reason: account.statusReason,
   row_version: account.rowVersion,
+  created_by: actorRef(access, access.organisation.id, account.createdBy),
+  submitted_by: actorRef(access, access.organisation.id, account.submittedBy),
+  approved_by: actorRef(access, access.organisation.id, account.approvedBy),
 });
 
 export function chartAccess(context: RouteContext): AccessContext {
@@ -1075,7 +1079,7 @@ function transition(
         action: `gl_account.${verb}`,
         reason,
       });
-      return accountWire(account);
+      return accountWire(access, account);
     });
   });
 }
@@ -1094,7 +1098,7 @@ export const glAccountRoutes: readonly Route[] = [
     const { items, size } = pageOfAccounts(chartOf(context.state), context.query);
     const last = items[items.length - 1];
     sendJson(context.res, 200, {
-      items: items.map(accountWire),
+      items: items.map((account) => accountWire(access, account)),
       next_cursor: items.length === size && last !== undefined ? last.code : null,
       page_size: size,
     });
@@ -1103,14 +1107,16 @@ export const glAccountRoutes: readonly Route[] = [
   route('GET', '/api/v1/accounting/gl-accounts/:account_id', (context) => {
     const access = chartAccess(context);
     requireAuthority(access, ['gl_account.view']);
-    sendJson(context.res, 200, accountWire(accountOr404(context.state, idParam(context))));
+    sendJson(context.res, 200, accountWire(access, accountOr404(context.state, idParam(context))));
   }),
 
   route('GET', '/api/v1/accounting/gl-accounts/:account_id/ancestry', (context) => {
     const access = chartAccess(context);
     requireAuthority(access, ['gl_account.view']);
     const account = accountOr404(context.state, idParam(context));
-    sendJson(context.res, 200, { items: ancestry(context.state, account).map(accountWire) });
+    sendJson(context.res, 200, {
+      items: ancestry(context.state, account).map((row) => accountWire(access, row)),
+    });
   }),
 
   route('POST', '/api/v1/accounting/gl-accounts', async (context) => {
@@ -1125,7 +1131,7 @@ export const glAccountRoutes: readonly Route[] = [
       () => {
         const created = createAccount(context.state, access, fields);
         context.res.setHeader('Location', `/api/v1/accounting/gl-accounts/${created.id}`);
-        return accountWire(created);
+        return accountWire(access, created);
       },
       201,
     );
@@ -1143,7 +1149,7 @@ export const glAccountRoutes: readonly Route[] = [
     const account = accountOr404(context.state, idParam(context));
     sendIdempotent(context, body, () => {
       amendAccount(context.state, access, account, changes);
-      return accountWire(account);
+      return accountWire(access, account);
     });
   }),
 

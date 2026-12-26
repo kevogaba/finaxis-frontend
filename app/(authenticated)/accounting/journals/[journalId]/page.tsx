@@ -166,7 +166,11 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
       ? 'All branches'
       : (branchName ?? `Branch ${shortId(record.branchId)}`);
   const reversal = canReverseJournals(holder)
-    ? reversalState(record, { selectedBranchId, branchName })
+    ? reversalState(record, {
+        selectedBranchId,
+        branchName,
+        callerId: resolved.profile.user_id,
+      })
     : null;
   const dateRule = reversalDateRule(
     record,
@@ -208,6 +212,7 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
             journal={record}
             branchLabel={branchLabel}
             timeZone={timeZone}
+            callerId={resolved.profile.user_id}
             fiscalPeriodHref={
               canTenantWide(holder, 'fiscal_period.view')
                 ? `/accounting/fiscal/periods/${record.fiscalPeriodId}`

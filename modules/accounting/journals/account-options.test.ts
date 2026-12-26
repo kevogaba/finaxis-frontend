@@ -47,6 +47,9 @@ const account = (overrides: Partial<GlAccount> = {}): GlAccount => ({
   isMonetary: true,
   statusReason: null,
   rowVersion: 1,
+  createdBy: null,
+  submittedBy: null,
+  approvedBy: null,
   ...overrides,
 });
 

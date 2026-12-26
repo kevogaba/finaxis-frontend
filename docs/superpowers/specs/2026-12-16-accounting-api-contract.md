@@ -805,7 +805,8 @@ business date; never before the journal's own date; a date before the business d
 (`JournalEntryType`), `branch_id` (uuid?), `fiscal_period_id` (uuid), `posting_date` (date), `business_date`
 (date), `currency_code` (string, the posting's settlement currency), `functional_currency_code` (string),
 `total_functional_amount` (decimal string: what the debit lines sum to), `line_count` (int), `narrative`
-(string?), `reverses_journal_entry_id` (uuid?), `posted_at` (datetime, UTC).
+(string?), `reverses_journal_entry_id` (uuid?), `posted_at` (datetime, UTC), `posted_by`, and for a manual entry
+`prepared_by` and `submitted_by` (each `{id, display_name}`, null for the system and a person who isn't a member).
 
 **`JournalResponse`**: as the summary, plus `reversed_by_journal_entry_id` (uuid?) and `lines`
 (`JournalLineResponse[]`). The summary's `id`/`entry_number` naming is the same for `JournalResponse`.
@@ -905,7 +906,7 @@ Read-side codes on the journal routes: `accounting.journal_not_found` (404),
   looked up; 2, the search reads `size + 1` rows, so `next_cursor` is set only when another row exists,
   and the cursor is `<yyyy-MM-dd>.<uuid>`; 3, the by-number read takes a `Long` (out of range is
   `400 invalid_parameter`) with the visibility of 1; 4, the E.3 fields, with no poster or preparer
-  anywhere (AG-18); 5, the reversal is tenant-wide, at the route (`hasAuthority('journal.reverse')`) and
+  anywhere (AG-18, closed since: see E.3's `posted_by`, `prepared_by` and `submitted_by`); 5, the reversal is tenant-wide, at the route (`hasAuthority('journal.reverse')`) and
   in the service (`requireTenantPermission`), in the order of E.1.
 - **Reversal and branches.** A reversal of a branch-posted journal is refused (`403
 accounting.reversal_branch_mismatch`) unless the session is on that branch: the session rule is the

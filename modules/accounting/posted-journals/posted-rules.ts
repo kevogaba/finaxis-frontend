@@ -7,6 +7,7 @@ import {
   type PermissionHolder,
 } from '@/auth/permissions';
 import { fromWireDate } from '@/lib/accounting/wire-date';
+import { isActor } from '../people';
 import type { PostedJournal, PostedJournalLine } from './posted-contract';
 
 const VIEW_CODE = 'journal.view';
@@ -57,6 +58,8 @@ export interface ReversalContext {
   selectedBranchId: string | null;
   /** The name of the journal's branch, when the caller resolved it (R5's sentence). */
   branchName: string | null;
+  /** Who is asking: who posted a journal, or prepared it, never reverses it. */
+  callerId: string;
 }
 
 /** Entry types the platform never reverses one by one (`JournalReversalService`), and what to do. */
@@ -78,11 +81,14 @@ const OWNED_BY_MODULE: Readonly<Record<string, string | undefined>> = {
 /**
  * Whether the journal can be reversed from the selected context, and the note for a holder who
  * must do something else first. The refusals come in R6's order (a reversal, a closing, opening or
- * appropriation journal, an already-reversed journal, then one another module owns) and then R5's branch rule. Self-reversal
- * is not pre-empted: the wire carries no poster (AG-18).
+ * appropriation journal, an already-reversed journal, then one another module owns), then one the
+ * caller posted or prepared, and then R5's branch rule.
  */
 export function reversalState(
-  journal: Pick<PostedJournal, 'entryType' | 'branchId' | 'reversedByJournalEntryId'> & {
+  journal: Pick<
+    PostedJournal,
+    'entryType' | 'branchId' | 'reversedByJournalEntryId' | 'postedBy' | 'preparedBy'
+  > & {
     lines: readonly Pick<PostedJournalLine, 'sourceModule'>[];
   },
   context: ReversalContext,
@@ -96,6 +102,13 @@ export function reversalState(
 
   const owned = OWNED_BY_MODULE[journal.lines[0]?.sourceModule ?? ''];
   if (owned !== undefined) return { open: false, note: owned };
+
+  if (isActor(context.callerId, journal.postedBy, journal.preparedBy)) {
+    return {
+      open: false,
+      note: 'You posted or prepared this journal, so a different person must reverse it.',
+    };
+  }
 
   if (journal.branchId !== null && journal.branchId !== context.selectedBranchId) {
     return {

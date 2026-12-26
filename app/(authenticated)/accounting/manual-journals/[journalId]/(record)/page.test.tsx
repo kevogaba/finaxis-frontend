@@ -58,6 +58,9 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
     statusReason: null,
     journalEntryId: null,
     rowVersion: 1,
+    createdBy: null,
+    submittedBy: null,
+    approvedBy: null,
     lines: [
       {
         lineNumber: 1,
@@ -130,6 +133,9 @@ const CHART_ROW = {
   isMonetary: true,
   statusReason: null,
   rowVersion: 1,
+  createdBy: null,
+  submittedBy: null,
+  approvedBy: null,
 };
 
 describe('manual journal details page', () => {

@@ -77,6 +77,9 @@ function account(code: string, id: string, overrides: Partial<GlAccount> = {}): 
     isMonetary: true,
     statusReason: null,
     rowVersion: 1,
+    createdBy: null,
+    submittedBy: null,
+    approvedBy: null,
     ...overrides,
   };
 }

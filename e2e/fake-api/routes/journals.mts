@@ -297,7 +297,7 @@ function reverse(
     return {
       status: 200,
       body: {
-        reversal: entryWire(state, existing),
+        reversal: entryWire(access, existing),
         reversed_journal_entry_id: original.id,
         journals: [journalRef(existing)],
         replayed: true,
@@ -357,7 +357,7 @@ function reverse(
   return {
     status: 201,
     body: {
-      reversal: entryWire(state, reversal),
+      reversal: entryWire(access, reversal),
       reversed_journal_entry_id: original.id,
       journals: [journalRef(reversal)],
       replayed: false,
@@ -427,7 +427,7 @@ export const journalRoutes: readonly Route[] = [
     const items = after.slice(0, size);
     const last = items[items.length - 1];
     sendJson(context.res, 200, {
-      items: items.map(summaryWire),
+      items: items.map((entry) => summaryWire(access, entry)),
       next_cursor:
         after.length > size && last !== undefined ? `${last.postingDate}.${last.id}` : null,
       page_size: size,
@@ -442,21 +442,21 @@ export const journalRoutes: readonly Route[] = [
     }
     const number = BigInt(raw).toString();
     const entry = entriesOf(context.state).find((candidate) => candidate.entryNumber === number);
-    sendJson(context.res, 200, entryWire(context.state, readableEntry(access, entry)));
+    sendJson(context.res, 200, entryWire(access, readableEntry(access, entry)));
   }),
 
   route('GET', '/api/v1/accounting/journals/:journal_id', (context) => {
     const access = journalAccess(context);
     const id = idParam(context);
     const entry = entriesOf(context.state).find((candidate) => candidate.id === id);
-    sendJson(context.res, 200, entryWire(context.state, readableEntry(access, entry)));
+    sendJson(context.res, 200, entryWire(access, readableEntry(access, entry)));
   }),
 
   route('GET', '/api/v1/accounting/journals/:journal_id/lineage', (context) => {
     const access = journalAccess(context);
     const id = idParam(context);
     const entry = entriesOf(context.state).find((candidate) => candidate.id === id);
-    sendJson(context.res, 200, lineageWire(context.state, readableEntry(access, entry)));
+    sendJson(context.res, 200, lineageWire(access, readableEntry(access, entry)));
   }),
 
   route('POST', '/api/v1/accounting/journals/:journal_id/reversal', async (context) => {

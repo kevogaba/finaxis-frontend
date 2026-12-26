@@ -97,6 +97,9 @@ function journal(overrides: Partial<PostedJournalSummary> = {}): PostedJournalSu
     narrative: 'Accrual for July',
     reversesJournalEntryId: null,
     postedAt: '2026-09-07T10:28:00Z',
+    postedBy: null,
+    preparedBy: null,
+    submittedBy: null,
     ...overrides,
   };
 }

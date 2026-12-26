@@ -21,6 +21,9 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
     statusReason: null,
     journalEntryId: null,
     rowVersion: 1,
+    createdBy: null,
+    submittedBy: null,
+    approvedBy: null,
     lines: [],
     ...overrides,
   };
@@ -29,7 +32,7 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
 describe('JournalHeaderFacts', () => {
   it('says an undated draft is dated when approved, and shows the branch label', () => {
     const { container } = renderWithProviders(
-      <JournalHeaderFacts journal={journal({})} branchLabel="All branches" />,
+      <JournalHeaderFacts callerId="u1" journal={journal({})} branchLabel="All branches" />,
     );
 
     const list = container.querySelector('dl') as HTMLElement;
@@ -41,6 +44,7 @@ describe('JournalHeaderFacts', () => {
   it('shows the posted entry only for a posted journal', () => {
     const { unmount } = renderWithProviders(
       <JournalHeaderFacts
+        callerId="u1"
         journal={journal({ status: 'POSTED', journalEntryId: ENTRY_ID, postingDate: '31-07-2026' })}
         branchLabel="All branches"
       />,
@@ -49,13 +53,16 @@ describe('JournalHeaderFacts', () => {
     expect(screen.getByRole('button', { name: 'Copy posted journal' })).toBeInTheDocument();
     unmount();
 
-    renderWithProviders(<JournalHeaderFacts journal={journal({})} branchLabel="All branches" />);
+    renderWithProviders(
+      <JournalHeaderFacts callerId="u1" journal={journal({})} branchLabel="All branches" />,
+    );
     expect(screen.queryByText('Posted journal')).not.toBeInTheDocument();
   });
 
   it('a posted manual journal links to /accounting/journals/{journalEntryId}', () => {
     renderWithProviders(
       <JournalHeaderFacts
+        callerId="u1"
         journal={journal({ status: 'POSTED', journalEntryId: ENTRY_ID, postingDate: '31-07-2026' })}
         branchLabel="All branches"
       />,

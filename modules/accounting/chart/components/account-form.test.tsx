@@ -39,6 +39,9 @@ const DRAFT: GlAccount = {
   isMonetary: true,
   statusReason: null,
   rowVersion: 3,
+  createdBy: null,
+  submittedBy: null,
+  approvedBy: null,
 };
 
 const DUPLICATE = {
