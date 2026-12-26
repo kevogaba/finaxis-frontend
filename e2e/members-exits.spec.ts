@@ -96,6 +96,50 @@ test.describe('a member who leaves', () => {
     ).toBeVisible();
   });
 
+  test('for good: found in the list, and completed by a second person', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-exits');
+    await enterAdmin(page, '/members/exits', { heading: 'Exits' });
+    await expect(mainText(page, '6 exits')).toBeVisible();
+    const rows = main(page).getByRole('table', { name: 'Exits' }).getByRole('row');
+    await expect(rows.nth(1)).toContainText('Wanjiru Example');
+    await expect(rows.nth(1)).toContainText('Withdrawal waiting');
+    await expect(rows.nth(6)).toContainText('in 32 days');
+    await selectMuiOption(page, 'Why they leave', /^Died$/);
+    await expect(mainText(page, '2 exits')).toBeVisible();
+    await main(page).getByRole('link', { name: 'Farida Sample' }).click();
+
+    await expect(mainText(page, /This exit can be completed/)).toBeVisible();
+    await button(page, 'Complete exit').click();
+    const dialog = page.getByRole('alertdialog', { name: 'Complete this exit?' });
+    await dialog.getByRole('button', { name: 'Complete exit' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(main(page).getByRole('heading', { name: 'Nominees to call' })).toBeVisible();
+    await expect(mainText(page, 'P.O. Box 12, Kisumu')).toBeVisible();
+    await expect(button(page, 'Complete exit')).toHaveCount(0);
+
+    await page.goto('/members/exits?status=COMPLETED');
+    await expect(main(page).getByRole('link', { name: 'Farida Sample' })).toBeVisible();
+  });
+
+  test('is not completed by who recorded it, or before the notice ends', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-exits');
+    await enterAdmin(page, exitsOf(MEMBER_IDS.esther), { heading: 'Esther Sample' });
+    await expect(
+      mainText(page, 'You recorded this exit, so somebody else has to complete it.'),
+    ).toBeVisible();
+    await expect(button(page, 'Complete exit')).toHaveCount(0);
+    await page.goto(exitsOf(MEMBER_IDS.exiting));
+    await expect(mainText(page, /The notice has to end. It runs until 9 Oct 2026/)).toBeVisible();
+    await expect(mainText(page, 'The signed exit form has to be added.')).toBeVisible();
+    await expect(button(page, 'Complete exit')).toHaveCount(0);
+  });
+
   test('is only read without the permissions', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'members-exits-reader');
     await enterAdmin(page, exitsOf(MEMBER_IDS.exiting), { heading: 'Nuru Example' });
@@ -116,6 +160,7 @@ test.describe('a member who leaves', () => {
       await enterAdmin(page, exitsOf(MEMBER_IDS.dormant), { heading: 'Wanjiru Example' });
       for (const [path, heading] of [
         [exitsOf(MEMBER_IDS.dormant), 'Wanjiru Example'],
+        ['/members/exits', 'Exits'],
         [`${exitsOf(MEMBER_IDS.recorded)}/new`, 'Record an exit'],
         [`${exitsOf(DEAD)}/evidence/death-record`, 'Record of the death'],
       ] as const) {

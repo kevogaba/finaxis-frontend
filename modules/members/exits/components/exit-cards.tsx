@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -11,13 +12,20 @@ import Typography from '@mui/material/Typography';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
+import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
 import NextLink from '@/components/navigation/next-link';
 import { formatBusinessDate, formatInstant } from '@/lib/format';
 import { FileDownload } from '../../record/components/file-download';
 import { DOCUMENT_REFUSALS } from '../../record/documents-rules';
-import type { MemberExit } from '../exit-contract';
-import { evidenceHref } from '../exit-query';
-import { evidenceNeeds, EVIDENCE_LABELS, exitKindLabel, noticeLeft } from '../exit-rules';
+import type { MemberExit, QueuedExit } from '../exit-contract';
+import { evidenceHref, exitsHref } from '../exit-query';
+import {
+  evidenceNeeds,
+  EVIDENCE_LABELS,
+  exitBlockers,
+  exitKindLabel,
+  noticeLeft,
+} from '../exit-rules';
 
 interface People {
   /** Names who an id is: the platform names nobody (MG-22). */
@@ -122,6 +130,53 @@ export function EvidenceCard({
   );
 }
 
+/** What still has to happen before somebody can complete the exit. */
+export function CompletionCard({ exit }: { exit: MemberExit }) {
+  const blockers = exitBlockers(exit);
+  return (
+    <SectionCard title="Before it can be completed">
+      {blockers.length === 0 ? (
+        <Typography variant="body2" sx={{ px: 4, py: 3 }}>
+          Nothing is left to do. This exit can be completed.
+        </Typography>
+      ) : (
+        <Box component="ul" sx={{ m: 0, pl: 9, pr: 4, py: 3, typography: 'body2' }}>
+          {blockers.map((blocker) => (
+            <li key={blocker}>{blocker}</li>
+          ))}
+        </Box>
+      )}
+    </SectionCard>
+  );
+}
+
+/** Nominees of a member who died whom no message can reach. */
+export function NomineesToCallCard({
+  exit,
+  completes,
+}: {
+  exit: MemberExit;
+  /** Whether this person completes exits: only they are shown how to reach a nominee. */
+  completes: boolean;
+}) {
+  if (exit.nomineesToCall.length === 0) return null;
+  return (
+    <SectionCard
+      title="Nominees to call"
+      description="No message can reach these nominees, so somebody has to call them."
+    >
+      <DescriptionList
+        items={exit.nomineesToCall.map(({ relatedPartyId, fullName, contact }) => ({
+          id: relatedPartyId,
+          label: fullName,
+          value:
+            contact ?? (completes ? 'No contact on record.' : 'Only shown to who completes exits.'),
+        }))}
+      />
+    </SectionCard>
+  );
+}
+
 const OUTCOMES: Readonly<Record<string, string>> = {
   REJECTED: 'Rejected',
   TAKEN_BACK: 'Taken back',
@@ -180,6 +235,69 @@ export function WithdrawalsCard({ exit, person, timeZone }: People & { exit: Mem
         </Table>
       </TableContainer>
     </SectionCard>
+  );
+}
+
+/** Exits of many members, the first to take effect first. A member's own tab holds what can be done. */
+export function ExitQueueTable({
+  exits,
+  person,
+  timeZone,
+}: People & { exits: readonly QueuedExit[] }) {
+  return (
+    <TableContainer
+      tabIndex={0}
+      role="region"
+      aria-label="Exits table"
+      sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}
+    >
+      <Table stickyHeader aria-label="Exits" sx={{ minWidth: 860 }}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Member</TableCell>
+            <TableCell>Member number</TableCell>
+            <TableCell>Why they leave</TableCell>
+            <TableCell>Takes effect on</TableCell>
+            <TableCell>Status</TableCell>
+            <TableCell>Recorded by</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {exits.map((exit) => {
+            const left = noticeLeft(exit);
+            return (
+              <TableRow key={exit.id}>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                  <Link
+                    component={NextLink}
+                    href={exitsHref(exit.memberId)}
+                    variant="body2"
+                    sx={{ fontWeight: 700 }}
+                  >
+                    {exit.displayName}
+                    <LinkPendingIndicator />
+                  </Link>
+                </TableCell>
+                <TableCell sx={{ fontFamily: 'monospace' }}>{exit.memberNumber ?? '—'}</TableCell>
+                <TableCell>{exitKindLabel(exit.kind)}</TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                  {formatBusinessDate(exit.effectiveOn, 'short')}
+                  {left && <Beneath>{left}</Beneath>}
+                </TableCell>
+                <TableCell>
+                  <StatusChip value={exit.status} />
+                  {exit.withdrawalPending && <Beneath>Withdrawal waiting</Beneath>}
+                </TableCell>
+                <TableCell>
+                  {person(exit.requestedBy)}
+                  <Beneath>{formatInstant(exit.requestedAt, timeZone).date}</Beneath>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }
 

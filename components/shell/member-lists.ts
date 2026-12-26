@@ -8,6 +8,7 @@ export const MEMBER_LISTS = [
   '/members/applications/withdrawn',
   '/members/changes',
   '/members/changes/status',
+  '/members/exits',
   '/members/kyc-reviews',
   '/members/data-requests',
   '/members/data-requests/expired',

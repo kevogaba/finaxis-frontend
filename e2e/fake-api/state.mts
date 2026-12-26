@@ -565,6 +565,8 @@ export interface FakeMemberExit {
   deathRecordId?: string;
   signedFormId?: string;
   resolutionReference?: string;
+  /** Who stated the resolution, which the wire never says. */
+  resolutionBy?: string;
   /** The cancellation that waits, or the one that ended the exit. */
   withdrawal?: FakeExitWithdrawal;
   /** Cancellations that went nowhere, the oldest first. */
@@ -799,6 +801,8 @@ export interface FakeMemberDocument {
   /** The wire's `dd-MM-yyyy`. */
   expiresOn: string | null;
   uploadedAt: string;
+  /** Who added it, which the wire never says. Known only for an exit's evidence. */
+  uploadedBy?: string;
   contentType: string;
   /** The file, in base64. */
   content: string;

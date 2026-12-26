@@ -3,6 +3,7 @@ import type { PermissionHolder } from '@/auth/permissions';
 import {
   evidenceNeeds,
   exitActs,
+  exitBlockers,
   exitKindOptions,
   exitNote,
   leavingNote,
@@ -33,6 +34,8 @@ const exit = {
   deathRecordDocumentId: null,
   signedFormDocumentId: null,
   resolutionReference: null,
+  requestedBy: 'u-2',
+  readyToComplete: false,
 };
 const asked = (by: string) => ({
   ...exit,
@@ -129,5 +132,70 @@ describe('what every tab says', () => {
     expect(leavingNote(asked(ME))).toMatch(/withdraw this member’s exit is waiting/);
     expect(leavingNote({ ...exit, status: 'COMPLETED' })).toBeUndefined();
     expect(leavingNote(null)).toBeUndefined();
+  });
+});
+
+describe('completing an exit', () => {
+  const ready = { ...exit, daysRemaining: 0, readyToComplete: true };
+  const completes = holding('member_exit.approve');
+
+  it('is for a second person, once nothing stands in the way', () => {
+    expect(exitActs(ready, leaving, ME, completes, 'on')).toEqual(['complete']);
+    expect(exitActs({ ...ready, readyToComplete: false }, leaving, ME, completes, 'on')).toEqual(
+      [],
+    );
+    expect(exitActs(ready, leaving, ME, NOBODY, 'on')).toEqual([]);
+  });
+
+  it('is for who recorded it only where the institution allows that, or may', () => {
+    const own = { ...ready, requestedBy: ME };
+    expect(exitActs(own, leaving, ME, completes, 'on')).toEqual([]);
+    expect(exitNote(own, leaving, ME, completes, 'on')).toBe(
+      'You recorded this exit, so somebody else has to complete it.',
+    );
+    expect(exitActs(own, leaving, ME, completes, 'off')).toEqual(['complete']);
+    expect(exitActs(own, leaving, ME, completes, 'unknown')).toEqual(['complete']);
+  });
+
+  it('leaves withdrawing to who may', () => {
+    const both = holding('member_status.change', 'member_exit.approve');
+    expect(exitActs(ready, leaving, ME, both, 'on')).toEqual(['complete', 'withdraw']);
+  });
+});
+
+describe('what an exit still needs', () => {
+  const open = { ...exit, clearance: [] };
+
+  it('is said one by one', () => {
+    expect(exitBlockers({ ...open, missingEvidence: ['SIGNED_FORM'] })).toEqual([
+      'The notice has to end. It runs until 12 Jan 2027.',
+      'The signed exit form has to be added.',
+    ]);
+    expect(exitBlockers({ ...open, ...asked('u-2'), daysRemaining: 0 })).toEqual([
+      'The request to withdraw this exit has to be decided.',
+    ]);
+    expect(
+      exitBlockers({
+        ...open,
+        daysRemaining: 0,
+        clearance: [
+          { product: 'SAVINGS', reasons: ['BALANCE_NOT_ZERO', 'HELD'] },
+          { product: 'SHARES', reasons: [] },
+        ],
+      }),
+    ).toEqual(['Savings has to clear the member: balance not zero, held.']);
+  });
+
+  it('is a change that waits, where the platform names nothing else', () => {
+    expect(exitBlockers({ ...open, daysRemaining: 0 })).toEqual([
+      'A change to this member has to be decided. See it under Changes or Status changes.',
+    ]);
+    expect(exitBlockers({ ...open, daysRemaining: null })).toEqual([
+      'The institution needs a business date.',
+    ]);
+  });
+
+  it('is nothing once it is ready', () => {
+    expect(exitBlockers({ ...open, daysRemaining: 0, readyToComplete: true })).toEqual([]);
   });
 });

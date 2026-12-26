@@ -51,7 +51,7 @@ import { readMakerCheckerSwitch } from '@/modules/administration/settings/settin
 import { ExitHeader } from '@/modules/members/exits/components/exit-header';
 import { exitsHref, newExitHref } from '@/modules/members/exits/exit-query';
 import { exitActs, leavingNote, recordsExits } from '@/modules/members/exits/exit-rules';
-import { getLatestExit } from '@/modules/members/exits/exit-service';
+import { getLatestExit, readExitSwitch } from '@/modules/members/exits/exit-service';
 import {
   hasNextOfKin,
   isIndividual,
@@ -140,10 +140,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const ownRequest = statusRequest?.status === 'PENDING' && statusRequest.requestedBy === userId;
   const secondPerson = ownRequest ? await readMakerCheckerSwitch('member_status', holder) : 'on';
   const exit = latestExit?.ok && latestExit.value?.status === 'REQUESTED' ? latestExit.value : null;
-  const withdrawalSwitch =
-    exit?.withdrawal && exit.withdrawal.requestedBy === userId
-      ? await readMakerCheckerSwitch('member_exit_cancellation', holder)
-      : 'on';
+  const exitSwitch = exit ? await readExitSwitch(exit, userId, holder) : 'on';
   const recordHref =
     latestStatus?.ok && recordsExits(record, statusRequest?.status === 'PENDING', holder)
       ? newExitHref(memberId)
@@ -206,12 +203,13 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
       exit={
         exit && {
           id: exit.id,
+          kind: exit.kind,
           rowVersion: exit.rowVersion,
           daysRemaining: exit.daysRemaining,
           previousStatus: exit.previousStatus,
         }
       }
-      acts={exit ? exitActs(exit, record, userId, holder, withdrawalSwitch) : []}
+      acts={exit ? exitActs(exit, record, userId, holder, exitSwitch) : []}
       recordHref={recordHref}
     >
       <StatusHeader

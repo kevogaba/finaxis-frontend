@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isoToBusinessDate } from '@/lib/business-date';
 import { dateProblem } from '../applications/application-schemas';
 import { documentFile } from '../applications/documents-schema';
-import { EXIT_KINDS, type ExitKind } from './exit-rules';
+import { EXIT_KINDS, type ExitKind } from './exit-query';
 
 const reference = z.string().trim().max(100, 'Use 100 characters or fewer.');
 

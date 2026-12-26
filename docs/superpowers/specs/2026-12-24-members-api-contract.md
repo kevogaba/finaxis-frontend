@@ -1157,3 +1157,17 @@ recorded, and what they were before, or `EXITED`, once it is over.
   `dropped_cancellations` (the same with `outcome` `REJECTED` or `TAKEN_BACK`, `decided_by`, `decided_at`, `rejection_reason`; at most 10),
   `requested_by`, `requested_at`, `decided_by`, `decided_at` and `row_version`. A mutation answers `id`, `member_id`, `status` and
   `row_version`, and an upload `document_id` too.
+
+### Completing an exit, and the queue
+
+- **`POST /api/v1/members/{member_id}/exits/{exit_id}/complete`** (`member_exit.approve` at the home branch; `row_version`, the exit's). It is
+  refused in this order: 403 `member.exit_checker_is_requester` (who recorded the exit, stated its resolution or added its evidence, unless
+  `require_maker_checker_for_member_exit_completion` is `false`), then 409 `member.business_date_missing`, `member.exit_notice_not_ended`,
+  `member.exit_withdrawal_pending`, `member.status_request_pending`, `member.change_pending`, `member.exit_evidence_missing` and
+  `member.exit_not_cleared`. `ready_to_complete` is true when none of the 409s would be answered.
+- The member is then `EXITED`: their identity numbers and employments end, an open KYC review is cancelled, and the nominees of a member who
+  died are asked to contact the office. `nominees_to_call` names those no message can reach, with their `contact` for a holder of
+  `member_exit.approve` only.
+- **`GET /api/v1/member-exits?status&kind&withdrawal_pending&page&size`** (`member.view`, target-aware): exits in one status, `REQUESTED` when
+  omitted, the first to take effect first. A row has `id`, `member_id`, `member_number`, `display_name`, `member_status`, `kind`, `status`,
+  `effective_on`, `days_remaining`, `withdrawal_pending`, `requested_by`, `requested_at` and `row_version`.

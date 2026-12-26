@@ -65,6 +65,7 @@ vi.mock('@/modules/members/status/status-service', () => ({
 }));
 vi.mock('@/modules/members/exits/exit-service', () => ({
   getLatestExit: () => getLatestExit() as unknown,
+  readExitSwitch: () => Promise.resolve('on'),
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,

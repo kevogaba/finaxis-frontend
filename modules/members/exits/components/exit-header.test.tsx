@@ -7,6 +7,7 @@ type Act = (previous: unknown, formData: FormData) => Promise<unknown>;
 const { actions, pathname } = vi.hoisted(() => ({
   actions: {
     withdrawExit: vi.fn<Act>(),
+    completeExit: vi.fn<Act>(),
     approveWithdrawal: vi.fn<Act>(),
     rejectWithdrawal: vi.fn<Act>(),
     takeBackWithdrawal: vi.fn<Act>(),
@@ -23,7 +24,13 @@ const { ExitHeader } = await import('./exit-header');
 
 const props = {
   member: { id: 'm-1', rowVersion: 7, displayName: 'Nuru Example' },
-  exit: { id: 'e-1', rowVersion: 3, daysRemaining: 12, previousStatus: 'DORMANT' },
+  exit: {
+    id: 'e-1',
+    kind: 'VOLUNTARY',
+    rowVersion: 3,
+    daysRemaining: 12,
+    previousStatus: 'DORMANT',
+  },
   contextOrganisationId: 'org-1',
 };
 const sent = (act: (typeof actions)['withdrawExit']) =>
@@ -108,5 +115,25 @@ describe('ExitHeader', () => {
   it('records the next exit when none is open', () => {
     renderWithProviders(<ExitHeader {...props} exit={null} acts={[]} recordHref="/new" />);
     expect(screen.getByRole('link', { name: 'Record an exit' })).toHaveAttribute('href', '/new');
+  });
+
+  it('completes an exit, saying what that ends', async () => {
+    const user = userEvent.setup();
+    const shown = renderWithProviders(<ExitHeader {...props} acts={['complete', 'withdraw']} />);
+    await user.click(screen.getByRole('button', { name: 'Complete exit' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Complete this exit?' });
+    expect(dialog).toHaveTextContent('This can’t be undone');
+    expect(dialog).not.toHaveTextContent('nominees');
+    await user.click(within(dialog).getByRole('button', { name: 'Complete exit' }));
+    await waitFor(() => {
+      expect(sent(actions.completeExit)).toMatchObject({ exitId: 'e-1', rowVersion: '3' });
+    });
+    shown.unmount();
+
+    renderWithProviders(
+      <ExitHeader {...props} exit={{ ...props.exit, kind: 'DECEASED' }} acts={['complete']} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Complete exit' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('nominees are asked to contact');
   });
 });

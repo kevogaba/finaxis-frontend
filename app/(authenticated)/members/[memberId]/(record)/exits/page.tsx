@@ -11,18 +11,23 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { toQueryString, toSearchParams } from '@/lib/api/query-string';
-import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
 import { readPeople } from '@/modules/members/changes/change-people';
 import {
+  CompletionCard,
   EvidenceCard,
   ExitCard,
   MemberExitsTable,
+  NomineesToCallCard,
   peopleOf,
   WithdrawalsCard,
 } from '@/modules/members/exits/components/exit-cards';
 import { exitsHref } from '@/modules/members/exits/exit-query';
-import { exitNote, mayAddEvidence } from '@/modules/members/exits/exit-rules';
-import { getLatestExit, listMemberExits } from '@/modules/members/exits/exit-service';
+import { completesExits, exitNote, mayAddEvidence } from '@/modules/members/exits/exit-rules';
+import {
+  getLatestExit,
+  listMemberExits,
+  readExitSwitch,
+} from '@/modules/members/exits/exit-service';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import { holdsDocumentView } from '@/modules/members/record/documents-rules';
 import { getMember } from '@/modules/members/record/member-record-service';
@@ -64,16 +69,9 @@ export default async function MemberExitsTab({
   const open = latest.ok && latest.value?.status === 'REQUESTED' ? latest.value : null;
   const person = await readPeople(peopleOf(open ? [open, ...items] : items), profile);
   const people = { person, timeZone };
-  const own = open?.withdrawal?.requestedBy === userId;
   const note =
     open &&
-    exitNote(
-      open,
-      member.value,
-      userId,
-      holder,
-      own ? await readMakerCheckerSwitch('member_exit_cancellation', holder) : 'on',
-    );
+    exitNote(open, member.value, userId, holder, await readExitSwitch(open, userId, holder));
   return (
     <PageStack>
       {!latest.ok && (
@@ -97,8 +95,12 @@ export default async function MemberExitsTab({
             adds={mayAddEvidence(open, member.value, holder)}
             opens={holdsDocumentView(holder, member.value.homeBranchId)}
           />
+          <CompletionCard exit={open} />
           <WithdrawalsCard exit={open} {...people} />
         </>
+      )}
+      {latest.ok && latest.value && (
+        <NomineesToCallCard exit={latest.value} completes={completesExits(member.value, holder)} />
       )}
       <SectionCard title="Exits">
         {items.length === 0 ? (

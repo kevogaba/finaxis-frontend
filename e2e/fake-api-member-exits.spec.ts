@@ -119,4 +119,51 @@ test.describe('fake API member exits (platform #548)', () => {
     expect((await post(`${theirs}/withdrawal/approve`, { row_version: 3 })).status()).toBe(200);
     expect((await memberOf(MEMBER_IDS.dormant)).status).toBe('DORMANT');
   });
+
+  test('completes an exit by somebody who had no hand in it', async ({ request }) => {
+    const { at, exits, memberOf, post } = await client(request);
+    const complete = (memberId: string, exitId: string, row_version = 0) =>
+      post(`${at(memberId, exitId)}/complete`, { row_version });
+    for (const [memberId, exitId, version, status, code] of [
+      [MEMBER_IDS.esther, EXIT_IDS.ownReady, 0, 403, 'exit_checker_is_requester'],
+      [MEMBER_IDS.exiting, EXIT_IDS.notice, 0, 409, 'exit_notice_not_ended'],
+      [DEAD, EXIT_IDS.own, 1, 409, 'exit_withdrawal_pending'],
+    ] as const) {
+      expect(await codeOf(await complete(memberId, exitId, version))).toEqual([
+        status,
+        `member.${code}`,
+      ]);
+    }
+    expect((await exits(MEMBER_IDS.daudi))[0]?.ready_to_complete).toBe(true);
+    expect((await complete(MEMBER_IDS.daudi, EXIT_IDS.ready)).status()).toBe(200);
+    expect((await memberOf(MEMBER_IDS.daudi)).status).toBe('EXITED');
+    expect((await complete(MEMBER_IDS.farida, EXIT_IDS.death, 1)).status()).toBe(200);
+    expect((await exits(MEMBER_IDS.farida))[0]).toMatchObject({
+      status: 'COMPLETED',
+      ready_to_complete: false,
+      nominees_to_call: [{ full_name: 'Juma Sample', contact: 'P.O. Box 12, Kisumu' }],
+    });
+  });
+
+  test('lists every exit, the first to take effect first', async ({ request }) => {
+    const { headers } = await client(request);
+    const queue = async (query: string) => {
+      const response = await request.get(api(`/member-exits${query}`), { headers });
+      expect(response.status()).toBe(200);
+      return ((await response.json()) as { items: Exit[] }).items.map(({ id }) => id);
+    };
+    expect(await queue('')).toEqual([
+      EXIT_IDS.toDecide,
+      EXIT_IDS.own,
+      EXIT_IDS.death,
+      EXIT_IDS.ready,
+      EXIT_IDS.ownReady,
+      EXIT_IDS.notice,
+    ]);
+    expect(await queue('?withdrawal_pending=true')).toEqual([EXIT_IDS.toDecide, EXIT_IDS.own]);
+    expect(await queue('?kind=VOLUNTARY')).toEqual([EXIT_IDS.notice]);
+    expect(await queue('?status=WITHDRAWN')).toEqual([EXIT_IDS.withdrawn]);
+    const unknown = await request.get(api('/member-exits?status=OPEN'), { headers });
+    expect(await codeOf(unknown)).toEqual([400, 'invalid_parameter']);
+  });
 });
