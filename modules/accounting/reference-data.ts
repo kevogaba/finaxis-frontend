@@ -135,6 +135,7 @@ export const SURPLUS_SOURCES: ReferenceTable = [
 export const APPROPRIATION_LINE_KINDS: ReferenceTable = [
   { value: 'STATUTORY_RESERVE', label: 'Statutory reserve' },
   { value: 'RESERVE_TRANSFER', label: 'Other reserve' },
+  { value: 'DIVIDEND', label: 'Dividend to members' },
 ];
 
 /** `StatementSection`, `application/reporting/FinancialStatementModels.kt` (contract F.3). */

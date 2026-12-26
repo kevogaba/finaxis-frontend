@@ -37,6 +37,11 @@ const shape = z.object({
       }),
     )
     .max(MAX_TRANSFERS, `Add at most ${MAX_TRANSFERS} transfers.`),
+  dividendAccountId: z.union([z.literal(''), z.string().regex(UUID_PATTERN, 'Choose an account.')]),
+  dividendAmount: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || isAmount(value), AMOUNT_MESSAGE),
   narrative: z
     .string()
     .trim()
@@ -84,10 +89,23 @@ export function appropriationFormSchemaFor(currency: string | null) {
     values.transfers.forEach((transfer, index) => {
       checkPlaces(['transfers', index, 'amount'], transfer.amount);
     });
-    if (values.statutoryReserveAmount === '' && values.transfers.length === 0) {
+    checkPlaces(['dividendAmount'], values.dividendAmount);
+    if (values.dividendAmount !== '' && values.dividendAccountId === '') {
+      flag(['dividendAccountId'], 'Choose the account that holds the dividend.');
+    }
+    if (values.dividendAccountId !== '' && values.dividendAmount === '') {
+      flag(['dividendAmount'], 'Give the amount set aside, or clear the account.');
+    }
+    if (
+      values.statutoryReserveAmount === '' &&
+      values.dividendAmount === '' &&
+      values.dividendAccountId === '' &&
+      values.transfers.length === 0
+    ) {
+      // On the list, which the form shows last: before then the reader may still add a transfer.
       flag(
-        ['statutoryReserveAmount'],
-        'Give the statutory reserve an amount, or add another transfer.',
+        ['transfers'],
+        'Give the statutory reserve or the dividend an amount, or add a transfer.',
       );
     }
   });
@@ -101,6 +119,8 @@ export const blankAppropriation = (): AppropriationFormValues => ({
   declaredNetSurplus: '',
   statutoryReserveAmount: '',
   transfers: [],
+  dividendAccountId: '',
+  dividendAmount: '',
   narrative: '',
 });
 
@@ -108,6 +128,7 @@ export const blankAppropriation = (): AppropriationFormValues => ({
 export function formValuesOf(appropriation: Appropriation): AppropriationFormValues {
   const lines = appropriation.lines ?? [];
   const declared = appropriation.surplusSource === 'DECLARED';
+  const dividend = lines.find((line) => line.kind === 'DIVIDEND');
   return {
     yearEndDate: fromWireDate(appropriation.yearEndDate),
     agmDate: fromWireDate(appropriation.agmDate),
@@ -116,8 +137,10 @@ export function formValuesOf(appropriation: Appropriation): AppropriationFormVal
     declaredNetSurplus: declared ? appropriation.netSurplus : '',
     statutoryReserveAmount: lines.find((line) => line.kind === 'STATUTORY_RESERVE')?.amount ?? '',
     transfers: lines
-      .filter((line) => line.kind !== 'STATUTORY_RESERVE')
+      .filter((line) => line.kind === 'RESERVE_TRANSFER')
       .map(({ accountId, amount }) => ({ accountId, amount })),
+    dividendAccountId: dividend?.accountId ?? '',
+    dividendAmount: dividend?.amount ?? '',
     narrative: appropriation.narrative ?? '',
   };
 }
@@ -135,16 +158,24 @@ export function appropriationBody(values: AppropriationFormValues) {
       gl_account_id: transfer.accountId,
       amount: transfer.amount,
     })),
+    dividend:
+      values.dividendAccountId === ''
+        ? null
+        : { gl_account_id: values.dividendAccountId, amount: values.dividendAmount },
     narrative: values.narrative.trim() || null,
   };
 }
 
 /** What the form takes out of retained earnings so far; anything half-typed is left out. */
 export function formTotal(
-  values: Pick<AppropriationFormValues, 'statutoryReserveAmount' | 'transfers'>,
+  values: Pick<AppropriationFormValues, 'statutoryReserveAmount' | 'transfers' | 'dividendAmount'>,
 ): string {
   return sumAmounts(
-    [values.statutoryReserveAmount, ...values.transfers.map((transfer) => transfer.amount)]
+    [
+      values.statutoryReserveAmount,
+      ...values.transfers.map((transfer) => transfer.amount),
+      values.dividendAmount,
+    ]
       .map((amount) => amount.trim())
       .filter((amount) => AMOUNT.test(amount)),
   );

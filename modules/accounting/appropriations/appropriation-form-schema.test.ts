@@ -11,6 +11,7 @@ import {
 } from './appropriation-form-schema';
 import { MAX_TRANSFERS } from './transfer-account';
 
+const DIVIDEND = '0c000000-0000-4000-8000-000000000013';
 const good: AppropriationFormValues = {
   yearEndDate: '2025-12-31',
   agmDate: '2026-03-20',
@@ -19,6 +20,8 @@ const good: AppropriationFormValues = {
   declaredNetSurplus: '',
   statutoryReserveAmount: '1000',
   transfers: [{ accountId: WELFARE, amount: '500.50' }],
+  dividendAccountId: '',
+  dividendAmount: '',
   narrative: '',
 };
 /** The first message on each field path. */
@@ -59,8 +62,8 @@ describe('appropriation form schema', () => {
 
   it('needs at least one amount, each above zero and within the minor unit', () => {
     expect(problems({ statutoryReserveAmount: '', transfers: [] })).toHaveProperty(
-      'statutoryReserveAmount',
-      'Give the statutory reserve an amount, or add another transfer.',
+      'transfers',
+      'Give the statutory reserve or the dividend an amount, or add a transfer.',
     );
     expect(problems({ statutoryReserveAmount: '0' })).toHaveProperty('statutoryReserveAmount');
     expect(problems({ statutoryReserveAmount: '10.005' })).toEqual({
@@ -81,6 +84,36 @@ describe('appropriation form schema', () => {
     });
   });
 
+  it('takes a dividend alone, and wants its account and its amount together', () => {
+    const alone = { statutoryReserveAmount: '', transfers: [] };
+    const dividend = { dividendAccountId: DIVIDEND, dividendAmount: '800' };
+    expect(problems({ ...alone, ...dividend })).toEqual({});
+    expect(problems({ ...alone, dividendAmount: '800' })).toEqual({
+      dividendAccountId: 'Choose the account that holds the dividend.',
+    });
+    expect(problems({ dividendAccountId: DIVIDEND })).toEqual({
+      dividendAmount: 'Give the amount set aside, or clear the account.',
+    });
+    expect(problems({ ...dividend, dividendAmount: '8.005' })).toEqual({
+      dividendAmount: 'KES amounts have at most 2 decimal places.',
+    });
+  });
+
+  it('keeps the dividend a draft holds, apart from its transfers', () => {
+    const draft = appropriation();
+    const line = { lineNumber: 3, kind: 'DIVIDEND', accountId: DIVIDEND, amount: '800.00' };
+    const values = formValuesOf({ ...draft, lines: [...(draft.lines ?? []), line] });
+    expect(values).toMatchObject({
+      transfers: [{ accountId: WELFARE, amount: '500.00' }],
+      dividendAccountId: DIVIDEND,
+      dividendAmount: '800.00',
+    });
+    expect(appropriationBody(values)).toMatchObject({
+      dividend: { gl_account_id: DIVIDEND, amount: '800.00' },
+    });
+    expect(formTotal(values)).toBe('2300.00');
+  });
+
   it('limits the transfers and the narrative', () => {
     const many = Array.from({ length: MAX_TRANSFERS + 1 }, () => ({
       accountId: WELFARE,
@@ -99,6 +132,7 @@ describe('appropriation form schema', () => {
       declared_net_surplus: null,
       statutory_reserve_amount: '1000',
       transfers: [{ gl_account_id: WELFARE, amount: '500.50' }],
+      dividend: null,
       narrative: null,
     });
     expect(
@@ -120,6 +154,8 @@ describe('appropriation form schema', () => {
       declaredNetSurplus: '',
       statutoryReserveAmount: '1000.00',
       transfers: [{ accountId: WELFARE, amount: '500.00' }],
+      dividendAccountId: '',
+      dividendAmount: '',
       narrative: 'As resolved at the AGM',
     });
     const declared = appropriation({

@@ -1,8 +1,16 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useMemo, useState } from 'react';
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from 'react';
 import { unstable_rethrow } from 'next/navigation';
-import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import Alert from '@mui/material/Alert';
@@ -16,7 +24,7 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import NextLink from '@/components/navigation/next-link';
+import { WizardForm, type WizardStep } from '@/components/data-display/wizard-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
@@ -29,8 +37,9 @@ import {
   formTotal,
   type AppropriationFormValues,
 } from '../appropriation-form-schema';
-import { MAX_TRANSFERS, type TransferAccount } from '../transfer-account';
-import { TransferFields, UNSUITABLE } from './transfer-fields';
+import { MAX_TRANSFERS, TRANSFERS_PER_STEP, type TransferAccount } from '../transfer-account';
+import { ReserveAccountField, UNSUITABLE } from './reserve-account-field';
+import { TransferFields } from './transfer-fields';
 
 const SUBMIT_FAILED =
   "We couldn't confirm this change. Try again; it's safe to retry. If it keeps failing, reload the page.";
@@ -51,6 +60,51 @@ const DATES = [
   },
 ] as const;
 
+const YEAR = 0;
+const RESERVE = 1;
+const TRANSFERS = 2;
+/** The year, the reserve and the dividend, then the other transfers, four to a step. */
+function stepsFor(count: number): WizardStep[] {
+  const pages = Math.max(1, Math.ceil(count / TRANSFERS_PER_STEP));
+  return [
+    { label: 'The year', helper: 'Dates and surplus' },
+    { label: 'Reserve and dividend', helper: 'What the law and the members set aside' },
+    ...Array.from({ length: pages }, (_, page) => {
+      const first = page * TRANSFERS_PER_STEP + 1;
+      const last = Math.min(count, first + TRANSFERS_PER_STEP - 1);
+      return {
+        label:
+          pages === 1
+            ? 'Other transfers'
+            : first === last
+              ? `Transfer ${first}`
+              : `Transfers ${first} to ${last}`,
+        helper: 'To your other reserves',
+      };
+    }),
+  ];
+}
+const YEAR_FIELDS = [
+  'yearEndDate',
+  'agmDate',
+  'postingDate',
+  'surplusSource',
+  'declaredNetSurplus',
+] as const;
+const RESERVE_FIELDS = [
+  'statutoryReserveAmount',
+  'dividendAccountId',
+  'dividendAmount',
+  'narrative',
+] as const;
+const FIELDS = [...YEAR_FIELDS, ...RESERVE_FIELDS] as const;
+/** The first step with one of these errors, `null` where it is none of a named field's. */
+function stepOf(errors: Partial<Record<string, unknown>>): number | null {
+  if (YEAR_FIELDS.some((name) => errors[name] !== undefined)) return YEAR;
+  return RESERVE_FIELDS.some((name) => errors[name] !== undefined) ? RESERVE : null;
+}
+const stepOfTransfer = (index: number) => TRANSFERS + Math.floor(index / TRANSFERS_PER_STEP);
+
 interface AppropriationFormProps {
   /** Edit: the draft being changed, at the version the page read. */
   draft?: { id: string; rowVersion: number };
@@ -63,7 +117,11 @@ interface AppropriationFormProps {
   contextOrganisationId?: string;
 }
 
-/** Create or change a draft. A save replaces all of it. One idempotency key per mount. */
+/**
+ * Create or change a draft in steps of at most eight fields: the year, the reserve and the dividend,
+ * then the other transfers, four to a step. A save replaces all of the draft. One idempotency key per
+ * mount.
+ */
 export function AppropriationForm({
   draft,
   initial,
@@ -74,6 +132,8 @@ export function AppropriationForm({
   contextOrganisationId,
 }: AppropriationFormProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [active, setActive] = useState(YEAR);
+  const failureRef = useRef<HTMLDivElement>(null);
   const schema = useMemo(() => appropriationFormSchemaFor(currency), [currency]);
   const {
     control,
@@ -88,9 +148,9 @@ export function AppropriationForm({
   });
   useUnsavedForm(control);
   const { fields, append, remove } = useFieldArray({ control, name: 'transfers' });
-  const [source, statutoryReserveAmount, transfers] = useWatch({
+  const [source, statutoryReserveAmount, transfers, dividendAmount] = useWatch({
     control,
-    name: ['surplusSource', 'statutoryReserveAmount', 'transfers'],
+    name: ['surplusSource', 'statutoryReserveAmount', 'transfers', 'dividendAmount'],
   });
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
@@ -114,26 +174,34 @@ export function AppropriationForm({
   );
   const failure = state && !state.ok ? state : null;
 
+  // React's "previous value" pattern, as in the other wizards: a refusal of a field on the first
+  // step is shown there.
+  const [seenFailure, setSeenFailure] = useState(failure);
+  if (failure !== seenFailure) {
+    setSeenFailure(failure);
+    const step = failure && stepOf(failure.fieldErrors);
+    if (step !== null) setActive(step);
+  }
+
   useEffect(() => {
     if (!failure) return;
-    applyFieldErrors(setError, failure.fieldErrors, [
-      'yearEndDate',
-      'agmDate',
-      'postingDate',
-      'surplusSource',
-      'declaredNetSurplus',
-      'statutoryReserveAmount',
-      'narrative',
-    ]);
+    applyFieldErrors(setError, failure.fieldErrors, FIELDS);
+    if (!FIELDS.some((name) => failure.fieldErrors[name] !== undefined)) {
+      failureRef.current?.focus();
+    }
   }, [failure, setError]);
 
   const onValid = (values: AppropriationFormValues) => {
-    const unsuitable = values.transfers.findIndex((transfer) =>
-      accounts.some(
-        (account) => account.id === transfer.accountId && account.state === 'unsuitable',
-      ),
-    );
+    const isUnsuitable = (id: string) =>
+      accounts.some((account) => account.id === id && account.state === 'unsuitable');
+    if (isUnsuitable(values.dividendAccountId)) {
+      setActive(RESERVE);
+      setError('dividendAccountId', { message: UNSUITABLE }, { shouldFocus: true });
+      return;
+    }
+    const unsuitable = values.transfers.findIndex((transfer) => isUnsuitable(transfer.accountId));
     if (unsuitable !== -1) {
+      setActive(stepOfTransfer(unsuitable));
       setError(`transfers.${unsuitable}.accountId`, { message: UNSUITABLE }, { shouldFocus: true });
       return;
     }
@@ -147,161 +215,248 @@ export function AppropriationForm({
     });
   };
 
-  const total = formTotal({ statutoryReserveAmount, transfers });
+  const onInvalid = (invalid: FieldErrors<AppropriationFormValues>) => {
+    const transfer = Array.isArray(invalid.transfers)
+      ? invalid.transfers.findIndex((error) => error !== undefined)
+      : -1;
+    const step = stepOf(invalid) ?? (transfer === -1 ? null : stepOfTransfer(transfer));
+    if (step !== null) setActive(step);
+  };
+  const steps = stepsFor(fields.length);
+  const lastStep = steps.length - 1;
+  const firstShown = (active - TRANSFERS) * TRANSFERS_PER_STEP;
+  /** Checks what the open step holds, and says whether the form may move on. */
+  const checkStep = () => {
+    if (active === YEAR) return trigger([...YEAR_FIELDS], { shouldFocus: true });
+    if (active === RESERVE) return trigger([...RESERVE_FIELDS], { shouldFocus: true });
+    const shown = fields.slice(firstShown, firstShown + TRANSFERS_PER_STEP);
+    return trigger(
+      shown.flatMap((_, at) => [
+        `transfers.${firstShown + at}.accountId` as const,
+        `transfers.${firstShown + at}.amount` as const,
+      ]),
+      { shouldFocus: true },
+    );
+  };
+  const addTransfer = () => {
+    const blank = { accountId: '', amount: '' };
+    if (fields.length < firstShown + TRANSFERS_PER_STEP) {
+      append(blank, { focusName: `transfers.${fields.length}.accountId` });
+      return;
+    }
+    // The step is full: the next one opens once this one is right, at its heading.
+    void checkStep().then((valid) => {
+      if (!valid) return;
+      append(blank, { shouldFocus: false });
+      setActive(active + 1);
+    });
+  };
+  const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
+    if (active === lastStep) {
+      void handleSubmit(onValid, onInvalid)(event);
+      return;
+    }
+    event.preventDefault();
+    void checkStep().then((valid) => {
+      if (valid) setActive(active + 1);
+    });
+  };
+
+  const total = formTotal({ statutoryReserveAmount, transfers, dividendAmount });
+  const nothing = errors.transfers?.root?.message ?? errors.transfers?.message;
   const atLimit = fields.length >= MAX_TRANSFERS;
   const amountInput = { htmlInput: { inputMode: 'decimal', autoComplete: 'off' } } as const;
 
   return (
-    <Box
-      component="form"
-      noValidate
-      onSubmit={(event) => {
-        void handleSubmit(onValid)(event);
+    <WizardForm
+      label={draft ? 'Edit appropriation' : 'New appropriation'}
+      steps={steps}
+      active={active}
+      onSubmit={onSubmit}
+      onBack={() => {
+        setActive(active - 1);
       }}
-      sx={{ p: 4.5, display: 'grid', gap: 5 }}
+      cancelHref={cancelHref}
+      submitLabel={draft ? 'Save changes' : 'Create draft'}
+      pending={pending}
+      alerts={
+        failure && (
+          <Alert ref={failureRef} tabIndex={-1} severity="error">
+            {failure.formError}
+            {failure.requestId && ` Reference: ${failure.requestId}`}
+          </Alert>
+        )
+      }
     >
-      {failure && (
-        <Alert severity="error">
-          {failure.formError}
-          {failure.requestId && ` Reference: ${failure.requestId}`}
-        </Alert>
-      )}
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 4,
-          alignItems: 'start',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' },
-        }}
-      >
-        {DATES.map(({ name, label, help }) => (
-          <TextField
-            key={name}
-            label={label}
-            type="date"
-            required
-            {...register(name)}
-            error={Boolean(errors[name])}
-            helperText={errors[name]?.message ?? help}
-            slotProps={{ inputLabel: { shrink: true } }}
-          />
-        ))}
-      </Box>
-      <Box sx={{ display: 'grid', gap: 3, maxWidth: 640 }}>
-        <Controller
-          name="surplusSource"
-          control={control}
-          render={({ field: { ref, ...field }, fieldState }) => (
-            <FormControl component="fieldset" error={Boolean(fieldState.error)}>
-              <FormLabel component="legend">Net surplus</FormLabel>
-              <RadioGroup {...field}>
-                <FormControlLabel
-                  value="LEDGER"
-                  control={<Radio slotProps={{ input: { ref } }} />}
-                  label="From the ledger: what closing the year posted"
-                />
-                <FormControlLabel
-                  value="DECLARED"
-                  control={<Radio />}
-                  label="Declared: for a year that ended before your opening balances"
-                />
-              </RadioGroup>
-              {fieldState.error && <FormHelperText>{fieldState.error.message}</FormHelperText>}
-            </FormControl>
-          )}
-        />
-        {source === 'DECLARED' && (
-          <TextField
-            label="Declared surplus"
-            required
-            {...register('declaredNetSurplus')}
-            error={Boolean(errors.declaredNetSurplus)}
-            helperText={
-              errors.declaredNetSurplus?.message ??
-              "The year's net surplus from its audited accounts. Start a loss with a minus sign."
-            }
-            slotProps={amountInput}
-          />
-        )}
-      </Box>
-      <Box component="section" aria-labelledby="transfers-heading" sx={{ display: 'grid', gap: 4 }}>
-        <Box>
-          <Typography id="transfers-heading" component="h2" variant="h5">
-            Transfers
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-            What moves out of retained earnings{currency === null ? '' : `, in ${currency}`}.
-          </Typography>
-        </Box>
-        <Box sx={{ maxWidth: 640, display: 'grid' }}>
-          <TextField
-            label="Transfer to the statutory reserve"
-            {...register('statutoryReserveAmount')}
-            error={Boolean(errors.statutoryReserveAmount)}
-            helperText={
-              errors.statutoryReserveAmount?.message ??
-              'Your regulator sets a minimum, which is checked when you submit.'
-            }
-            slotProps={amountInput}
-          />
-        </Box>
-        {truncated && <Alert severity="info">{TRUNCATED}</Alert>}
-        {fields.map((field, index) => (
-          <TransferFields
-            key={field.id}
-            control={control}
-            trigger={trigger}
-            index={index}
-            accounts={accounts}
-            pending={pending}
-            onRemove={() => {
-              remove(index);
-            }}
-          />
-        ))}
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
-          <Button
-            variant="outlined"
-            startIcon={<AddOutlined />}
-            disabled={atLimit || pending}
-            onClick={() => {
-              append(
-                { accountId: '', amount: '' },
-                { focusName: `transfers.${fields.length}.accountId` },
-              );
+      {active === YEAR && (
+        <>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 4,
+              alignItems: 'start',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(3, minmax(0, 1fr))' },
             }}
           >
-            Add a transfer
-          </Button>
-          {atLimit && (
+            {DATES.map(({ name, label, help }) => (
+              <TextField
+                key={name}
+                label={label}
+                type="date"
+                required
+                {...register(name)}
+                error={Boolean(errors[name])}
+                helperText={errors[name]?.message ?? help}
+                slotProps={{ inputLabel: { shrink: true } }}
+              />
+            ))}
+          </Box>
+          <Box sx={{ display: 'grid', gap: 3, maxWidth: 640 }}>
+            <Controller
+              name="surplusSource"
+              control={control}
+              render={({ field: { ref, ...field }, fieldState }) => (
+                <FormControl component="fieldset" error={Boolean(fieldState.error)}>
+                  <FormLabel component="legend">Net surplus</FormLabel>
+                  <RadioGroup {...field}>
+                    <FormControlLabel
+                      value="LEDGER"
+                      control={<Radio slotProps={{ input: { ref } }} />}
+                      label="From the ledger: what closing the year posted"
+                    />
+                    <FormControlLabel
+                      value="DECLARED"
+                      control={<Radio />}
+                      label="Declared: for a year that ended before your opening balances"
+                    />
+                  </RadioGroup>
+                  {fieldState.error && <FormHelperText>{fieldState.error.message}</FormHelperText>}
+                </FormControl>
+              )}
+            />
+            {source === 'DECLARED' && (
+              <TextField
+                label="Declared surplus"
+                required
+                {...register('declaredNetSurplus')}
+                error={Boolean(errors.declaredNetSurplus)}
+                helperText={
+                  errors.declaredNetSurplus?.message ??
+                  "The year's net surplus from its audited accounts. Start a loss with a minus sign."
+                }
+                slotProps={amountInput}
+              />
+            )}
+          </Box>
+        </>
+      )}
+      {active === RESERVE && (
+        <>
+          {truncated && <Alert severity="info">{TRUNCATED}</Alert>}
+          <Box sx={{ maxWidth: 640, display: 'grid' }}>
+            <TextField
+              label="Transfer to the statutory reserve"
+              {...register('statutoryReserveAmount')}
+              error={Boolean(errors.statutoryReserveAmount)}
+              helperText={
+                errors.statutoryReserveAmount?.message ??
+                'Your regulator sets a minimum, which is checked when you submit.'
+              }
+              slotProps={amountInput}
+            />
+          </Box>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 3,
+              alignItems: 'start',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 2fr) minmax(0, 1fr)' },
+            }}
+          >
+            <ReserveAccountField
+              control={control}
+              trigger={trigger}
+              name="dividendAccountId"
+              label="Dividend account"
+              help="Optional. The equity account that holds the members' dividend until it's declared."
+              accounts={accounts}
+            />
+            <TextField
+              label="Dividend amount"
+              {...register('dividendAmount')}
+              error={Boolean(errors.dividendAmount)}
+              helperText={errors.dividendAmount?.message ?? 'The most the dividend may take.'}
+              slotProps={amountInput}
+            />
+          </Box>
+          <TextField
+            label="Narrative"
+            multiline
+            minRows={2}
+            {...register('narrative')}
+            error={Boolean(errors.narrative)}
+            helperText={
+              errors.narrative?.message ?? "Optional. It becomes the journal's narrative."
+            }
+            slotProps={{ htmlInput: { maxLength: APPROPRIATION_TEXT_MAX } }}
+            sx={{ maxWidth: 640 }}
+          />
+        </>
+      )}
+      {active >= TRANSFERS && (
+        <>
+          {truncated && <Alert severity="info">{TRUNCATED}</Alert>}
+          {fields.length === 0 && (
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              An appropriation takes at most {MAX_TRANSFERS} transfers.
+              Optional. Add a transfer for each other reserve the members agreed on.
             </Typography>
           )}
-        </Box>
+          {fields.slice(firstShown, firstShown + TRANSFERS_PER_STEP).map((field, at) => (
+            <TransferFields
+              key={field.id}
+              control={control}
+              trigger={trigger}
+              index={firstShown + at}
+              accounts={accounts}
+              pending={pending}
+              onRemove={() => {
+                remove(firstShown + at);
+                // The last one of a step takes its step with it.
+                setActive(Math.min(active, stepsFor(fields.length - 1).length - 1));
+              }}
+            />
+          ))}
+          {active === lastStep && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+              {atLimit ? (
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  An appropriation takes at most {MAX_TRANSFERS} transfers.
+                </Typography>
+              ) : (
+                <Button
+                  variant="outlined"
+                  startIcon={<AddOutlined />}
+                  disabled={pending}
+                  onClick={addTransfer}
+                >
+                  Add a transfer
+                </Button>
+              )}
+            </Box>
+          )}
+          {nothing !== undefined && (
+            <Typography role="alert" variant="body2" sx={{ color: 'error.main' }}>
+              {nothing}
+            </Typography>
+          )}
+        </>
+      )}
+      {active !== YEAR && (
         <Typography role="status" sx={{ fontWeight: 600 }}>
           Total from retained earnings:{' '}
           {currency === null ? formatDecimal(total) : formatAmount(total, currency)}
         </Typography>
-      </Box>
-      <TextField
-        label="Narrative"
-        multiline
-        minRows={2}
-        {...register('narrative')}
-        error={Boolean(errors.narrative)}
-        helperText={errors.narrative?.message ?? "Optional. It becomes the journal's narrative."}
-        slotProps={{ htmlInput: { maxLength: APPROPRIATION_TEXT_MAX } }}
-        sx={{ maxWidth: 640 }}
-      />
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 2 }}>
-        <Button component={NextLink} href={cancelHref} variant="outlined" disabled={pending}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="contained" loading={pending}>
-          {draft ? 'Save changes' : 'Create draft'}
-        </Button>
-      </Box>
-    </Box>
+      )}
+    </WizardForm>
   );
 }

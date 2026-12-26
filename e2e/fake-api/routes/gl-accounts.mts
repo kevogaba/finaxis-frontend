@@ -226,6 +226,7 @@ export const openingExtraAccountId = (n: number): string => glAccountSeedId(1000
 export const APPROPRIATION_ACCOUNTS = {
   statutory: 'e4000000-0000-4000-8000-000000000901',
   welfare: 'e4000000-0000-4000-8000-000000000902',
+  dividend: 'e4000000-0000-4000-8000-000000000903',
 };
 
 const appropriationChartAccounts = (): FakeGlAccount[] => [
@@ -240,6 +241,13 @@ const appropriationChartAccounts = (): FakeGlAccount[] => [
     id: APPROPRIATION_ACCOUNTS.welfare,
     code: '3000-8.2',
     name: 'Member welfare reserve',
+    accountClass: 'EQUITY',
+    designation: null,
+  }),
+  specialAccount({
+    id: APPROPRIATION_ACCOUNTS.dividend,
+    code: '3000-8.3',
+    name: 'Proposed dividends',
     accountClass: 'EQUITY',
     designation: null,
   }),

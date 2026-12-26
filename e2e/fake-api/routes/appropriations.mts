@@ -412,6 +412,7 @@ const DRAFT_KEYS = [
   'declared_net_surplus',
   'statutory_reserve_amount',
   'transfers',
+  'dividend',
   'narrative',
 ];
 const TRANSFERS_MAX = 20;
@@ -431,6 +432,7 @@ type DraftInput = Pick<
   declared: string | null;
   statutory: string | null;
   transfers: { accountId: string; amount: string }[];
+  dividend: { accountId: string; amount: string } | null;
 };
 
 function patternField(body: Record<string, unknown>, key: string, pattern: RegExp): string | null {
@@ -454,6 +456,10 @@ function transfersOf(raw: unknown): DraftInput['transfers'] {
   });
 }
 
+/** One dividend line at most, on the same accounts a transfer may name. */
+const dividendOf = (raw: unknown): DraftInput['dividend'] =>
+  raw === undefined || raw === null ? null : (transfersOf([raw])[0] ?? null);
+
 function draftInput(body: Record<string, unknown>): DraftInput {
   const date = (key: string): string => {
     const wire = stringField(body, key, { required: false });
@@ -473,6 +479,7 @@ function draftInput(body: Record<string, unknown>): DraftInput {
     declared: patternField(body, 'declared_net_surplus', SURPLUS),
     statutory: patternField(body, 'statutory_reserve_amount', AMOUNT),
     transfers: transfersOf(body.transfers),
+    dividend: dividendOf(body.dividend),
     narrative: stringField(body, 'narrative', { required: false }),
   };
 }
@@ -486,7 +493,8 @@ function requireNarrative(input: DraftInput): void {
 /** The lines, the statutory reserve's first, each on an account that may take it. */
 function judgeLines(state: RunState, input: DraftInput): FakeAppropriation['lines'] {
   const chart = chartOf(state);
-  const accounts = input.transfers.map(({ accountId }) => {
+  const named = [...input.transfers, ...(input.dividend === null ? [] : [input.dividend])];
+  const accounts = named.map(({ accountId }) => {
     const account = chart.find((candidate) => candidate.id === accountId);
     if (account === undefined) {
       throw refuse(404, 'gl_account_not_found', 'No such account exists for this organisation.');
@@ -525,6 +533,15 @@ function judgeLines(state: RunState, input: DraftInput): FakeAppropriation['line
       accountId,
       amount: atStorageScale(amount),
     })),
+    ...(input.dividend === null
+      ? []
+      : [
+          {
+            kind: 'DIVIDEND',
+            accountId: input.dividend.accountId,
+            amount: atStorageScale(input.dividend.amount),
+          },
+        ]),
   ];
   // KES has two decimal places, so the last four of six are zero.
   const amounts = lines.every(

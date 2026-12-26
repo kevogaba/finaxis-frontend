@@ -170,6 +170,21 @@ test('creates a draft with the surplus the ledger holds', async ({ request }) =>
   await refused(await approver.post(LIST, DRAFT), 403, 'forbidden');
 });
 
+test('keeps the dividend as the last line, on an ordinary reserve', async ({ request }) => {
+  const caller = await run(request, 'appropriation-draft-as-preparer');
+  const dividend = { gl_account_id: APPROPRIATION_ACCOUNTS.dividend, amount: '200000' };
+  const item = (await (await caller.post(LIST, { ...DRAFT, dividend })).json()) as Item;
+  expect(item.lines?.at(-1)).toMatchObject({ kind: 'DIVIDEND', amount: '200000.000000' });
+  await refused(
+    await caller.post(LIST, {
+      ...DRAFT,
+      dividend: { ...dividend, gl_account_id: APPROPRIATION_ACCOUNTS.statutory },
+    }),
+    422,
+    'accounting.appropriation_lines_invalid',
+  );
+});
+
 test('refuses a draft in the order the platform judges it', async ({ request }) => {
   const caller = await run(request, 'appropriation-draft-as-preparer');
   const cases: [object, number, string][] = [

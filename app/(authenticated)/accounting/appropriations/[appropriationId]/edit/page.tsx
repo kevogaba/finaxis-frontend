@@ -45,37 +45,57 @@ export default async function EditAppropriationPage({ params }: EditAppropriatio
       />
       <PageStack>
         {note}
-        <Paper>{content}</Paper>
+        {content}
       </PageStack>
     </>
   );
   const selected = await getCurrentContextProfile();
   const resolved = selected.kind === 'resolved' ? selected : null;
   const holder = permissionHolder(resolved?.profile);
-  if (!resolved || !canPrepareAppropriations(holder)) return page(<ForbiddenState />);
+  if (!resolved || !canPrepareAppropriations(holder))
+    return page(
+      <Paper>
+        <ForbiddenState />
+      </Paper>,
+    );
 
   const read = await load(getAppropriation(appropriationId));
   if (!read.ok) {
     if (isAppropriationNotFound(read.problem.code)) notFound();
-    return page(<ErrorState problem={read.problem} />);
+    return page(
+      <Paper>
+        <ErrorState problem={read.problem} />
+      </Paper>,
+    );
   }
   const appropriation = read.value;
   const next = appropriationNextSteps(holder, appropriation, resolved.profile.user_id);
   if (!next.actions.includes('edit')) {
     return page(
-      <ForbiddenState
-        title="This appropriation can't be changed"
-        description={appropriation.status === 'DRAFT' ? next.note : 'Only a draft can be changed.'}
-      />,
+      <Paper>
+        <ForbiddenState
+          title="This appropriation can't be changed"
+          description={
+            appropriation.status === 'DRAFT' ? next.note : 'Only a draft can be changed.'
+          }
+        />
+      </Paper>,
     );
   }
   const initial = formValuesOf(appropriation);
   const options = await transferAccountOptions(
     holder,
-    initial.transfers.map((transfer) => transfer.accountId),
+    [...initial.transfers.map((transfer) => transfer.accountId), initial.dividendAccountId].filter(
+      Boolean,
+    ),
     appropriation.functionalCurrencyCode,
   );
-  if (!options.ok) return page(<ErrorState problem={options.problem} />);
+  if (!options.ok)
+    return page(
+      <Paper>
+        <ErrorState problem={options.problem} />
+      </Paper>,
+    );
   return page(
     <AppropriationForm
       {...options.value}

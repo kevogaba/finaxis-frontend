@@ -44,7 +44,8 @@ export async function transferAccountOptions(
   if (!index.ok) return index;
   const [currency, held] = await Promise.all([
     draftCurrency ?? readFunctionalCurrency(holder, index.value),
-    resolveJournalAccounts(current, index.value, MAX_TRANSFERS),
+    // The transfers' accounts and the dividend's.
+    resolveJournalAccounts(current, index.value, MAX_TRANSFERS + 1),
   ]);
   const labelOf = (account: GlAccount) => `${account.code} · ${account.name}`;
   const available = [...index.value.accounts.values(), ...held.values()]
