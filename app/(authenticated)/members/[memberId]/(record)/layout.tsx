@@ -48,6 +48,10 @@ import { statusChangesHref } from '@/modules/members/status/status-query';
 import { statusActs, statusAsk, waitingStatusNote } from '@/modules/members/status/status-rules';
 import { getLatestStatusRequest } from '@/modules/members/status/status-service';
 import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
+import { ExitHeader } from '@/modules/members/exits/components/exit-header';
+import { exitsHref, newExitHref } from '@/modules/members/exits/exit-query';
+import { exitActs, leavingNote, recordsExits } from '@/modules/members/exits/exit-rules';
+import { getLatestExit } from '@/modules/members/exits/exit-service';
 import {
   hasNextOfKin,
   isIndividual,
@@ -124,9 +128,10 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
     selected.kind === 'resolved' ? selected.context.organization.id : undefined;
   // Both are for members, never for applicants. A failed read shows on the tab.
   const admitted = record.admittedOn !== null;
-  const [latest, latestStatus] = await Promise.all([
+  const [latest, latestStatus, latestExit] = await Promise.all([
     admitted ? load(getLatestReview(memberId)) : null,
     admitted ? load(getLatestStatusRequest(memberId)) : null,
+    record.status === 'EXITING' ? load(getLatestExit(memberId)) : null,
   ]);
   const review = latest?.ok ? latest.value : null;
   const statusRequest = latestStatus?.ok ? latestStatus.value : null;
@@ -134,11 +139,33 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
     latestStatus?.ok && !isErased(record) ? statusAsk(record, statusRequest, holder) : null;
   const ownRequest = statusRequest?.status === 'PENDING' && statusRequest.requestedBy === userId;
   const secondPerson = ownRequest ? await readMakerCheckerSwitch('member_status', holder) : 'on';
+  const exit = latestExit?.ok && latestExit.value?.status === 'REQUESTED' ? latestExit.value : null;
+  const withdrawalSwitch =
+    exit?.withdrawal && exit.withdrawal.requestedBy === userId
+      ? await readMakerCheckerSwitch('member_exit_cancellation', holder)
+      : 'on';
+  const recordHref =
+    latestStatus?.ok && recordsExits(record, statusRequest?.status === 'PENDING', holder)
+      ? newExitHref(memberId)
+      : undefined;
+  const dataRequest = records
+    ? [
+        {
+          id: 'data-request',
+          label: 'Record a data request',
+          href: `${base}/data-requests/new`,
+        },
+      ]
+    : [];
+  const links = [
+    ...(recordHref ? [{ id: 'exit', label: 'Record an exit', href: recordHref }] : []),
+    ...dataRequest,
+  ];
   const individual = isIndividual(record.memberType);
   const kin = hasNextOfKin(record.memberType)
     ? null
     : await load(getMemberRelatedParties(memberId));
-  const bar = (next !== undefined || acts.length > 0 || records || ask !== null) && (
+  const bar = (next !== undefined || acts.length > 0 || links.length > 0 || ask !== null) && (
     <MemberActionsBar
       member={{
         id: memberId,
@@ -148,17 +175,17 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
       acts={acts}
       next={next}
       statusAsk={ask}
-      dataRequestHref={records ? `${base}/data-requests/new` : undefined}
+      links={links}
       admission={{ fee: feeSentence(fee), warning: fee && feeWarning(fee) }}
       contextOrganisationId={contextOrganisationId}
     />
   );
   const header = {
     member: { id: memberId, rowVersion: record.rowVersion, displayName: record.displayName },
-    dataRequestHref: records ? `${base}/data-requests/new` : undefined,
+    links,
     contextOrganisationId,
   };
-  // On its own tab, the open review takes the header, and so does the status change that waits.
+  // Each takes the header on its own tab: the open review, the status change that waits, and the exit.
   const reviewed = review ? (
     <KycHeader
       {...header}
@@ -172,20 +199,36 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
     bar
   );
   const actions = admitted ? (
-    <StatusHeader
+    <ExitHeader
       {...header}
-      request={
-        statusRequest && {
-          id: statusRequest.id,
-          kind: statusRequest.kind,
-          rowVersion: statusRequest.rowVersion,
+      links={dataRequest}
+      statusAsk={ask}
+      exit={
+        exit && {
+          id: exit.id,
+          rowVersion: exit.rowVersion,
+          daysRemaining: exit.daysRemaining,
+          previousStatus: exit.previousStatus,
         }
       }
-      acts={statusRequest ? statusActs(statusRequest, record, userId, holder, secondPerson) : []}
-      ask={ask}
+      acts={exit ? exitActs(exit, record, userId, holder, withdrawalSwitch) : []}
+      recordHref={recordHref}
     >
-      {reviewed}
-    </StatusHeader>
+      <StatusHeader
+        {...header}
+        request={
+          statusRequest && {
+            id: statusRequest.id,
+            kind: statusRequest.kind,
+            rowVersion: statusRequest.rowVersion,
+          }
+        }
+        acts={statusRequest ? statusActs(statusRequest, record, userId, holder, secondPerson) : []}
+        ask={ask}
+      >
+        {reviewed}
+      </StatusHeader>
+    </ExitHeader>
   ) : (
     reviewed
   );
@@ -209,6 +252,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           (block && DRAFT_NOTE[block]) ??
           blocked ??
           branchNote(record, userId, holder) ??
+          leavingNote(exit) ??
           waitingStatusNote(statusRequest) ??
           (record.pendingChangeId === null ? undefined : PENDING_CHANGE)
         }
@@ -234,6 +278,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
             ? [
                 { href: `${base}/changes`, label: 'Changes' },
                 { href: statusChangesHref(memberId), label: 'Status changes' },
+                { href: exitsHref(memberId), label: 'Exits' },
                 { href: kycReviewsHref(memberId), label: 'KYC reviews' },
               ]
             : []),

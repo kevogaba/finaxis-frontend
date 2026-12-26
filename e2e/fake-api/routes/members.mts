@@ -546,7 +546,7 @@ export function required(value: unknown, max: number): string {
 }
 
 /** A wire `dd-MM-yyyy` date that exists. */
-function isWireDate(text: string): boolean {
+export function isWireDate(text: string): boolean {
   const [day, month, year] = text.split('-');
   const iso = `${year ?? ''}-${month ?? ''}-${day ?? ''}`;
   const parsed = new Date(`${iso}T00:00:00Z`);

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { HeaderActions } from '@/components/data-display/header-actions';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { FormAction } from '@/lib/api/action-result';
@@ -63,7 +63,8 @@ interface KycHeaderProps {
   review: { id: string; rowVersion: number };
   member: { id: string; rowVersion: number; displayName: string };
   acts: readonly KycAct[];
-  dataRequestHref?: string;
+  /** What else a member's record leads to. */
+  links?: readonly HeaderAction[];
   /** The status change this person could ask for: it is on every tab. */
   statusAsk?: StatusKind | null;
   contextOrganisationId?: string;
@@ -76,7 +77,7 @@ export function KycHeader({
   review,
   member,
   acts,
-  dataRequestHref,
+  links = [],
   statusAsk = null,
   contextOrganisationId,
   children,
@@ -105,12 +106,7 @@ export function KycHeader({
         subject={member.displayName}
         primary={button('submit') ?? button('approve')}
         secondary={button('return') ?? button('withdraw')}
-        more={[
-          ...(dataRequestHref
-            ? [{ id: 'data-request', label: 'Record a data request', href: dataRequestHref }]
-            : []),
-          ...status.actions,
-        ]}
+        more={[...links, ...status.actions]}
       />
       {status.dialog}
       {ACTS.map((act) => {

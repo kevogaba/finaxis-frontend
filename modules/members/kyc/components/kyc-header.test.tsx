@@ -22,7 +22,9 @@ const { KycHeader } = await import('./kyc-header');
 const props = {
   review: { id: 'r-1', rowVersion: 4 },
   member: { id: 'm-1', rowVersion: 7, displayName: 'Achieng Sample' },
-  dataRequestHref: '/members/m-1/data-requests/new',
+  links: [
+    { id: 'data-request', label: 'Record a data request', href: '/members/m-1/data-requests/new' },
+  ],
   contextOrganisationId: 'org-1',
 };
 const sent = (act: typeof submitReview) => Object.fromEntries(act.mock.calls[0]?.[1] ?? []);

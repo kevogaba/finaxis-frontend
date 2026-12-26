@@ -15,6 +15,7 @@ import { DocumentsTable } from '@/modules/members/record/components/documents-ta
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import type { MemberDocument } from '@/modules/members/record/documents-contract';
 import {
+  DOCUMENT_REFUSALS,
   documentHasDetails,
   documentLabel,
   documentName,
@@ -25,12 +26,6 @@ import { getMember, getMemberDocuments } from '@/modules/members/record/member-r
 
 const NEEDS_ACCESS =
   "You can download the photo and the signature. The other documents need access your role doesn't include.";
-
-const REFUSALS = {
-  forbidden: "You don't have access to this document.",
-  resource_not_found: 'This document was replaced or removed. Reload the page.',
-  'document_store.integrity_failed': 'The stored file is damaged. Ask your administrator.',
-};
 
 export default async function MemberDocumentsPage({
   params,
@@ -65,7 +60,7 @@ export default async function MemberDocumentsPage({
     const download =
       opensAll || replacesDocument(document.type) ? (
         <FileDownload
-          refusals={REFUSALS}
+          refusals={DOCUMENT_REFUSALS}
           path={`/api/tenant/members/${memberId}/documents/${document.id}`}
           name={name}
           fileName={documentLabel(document.type).toLowerCase().replaceAll(' ', '-')}

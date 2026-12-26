@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
-import { HeaderActions } from '@/components/data-display/header-actions';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import { approveStatusChange, rejectStatusChange, withdrawStatusChange } from '../status-actions';
@@ -36,7 +36,8 @@ interface StatusHeaderProps {
   acts: readonly StatusAct[];
   /** What this person could ask for, while nothing waits. */
   ask: StatusKind | null;
-  dataRequestHref?: string;
+  /** What else a member's record leads to. */
+  links?: readonly HeaderAction[];
   contextOrganisationId?: string;
   /** The record's own actions, for every other tab. */
   children?: ReactNode;
@@ -48,7 +49,7 @@ export function StatusHeader({
   member,
   acts,
   ask,
-  dataRequestHref,
+  links = [],
   contextOrganisationId,
   children,
 }: StatusHeaderProps) {
@@ -106,12 +107,7 @@ export function StatusHeader({
             : undefined)
         }
         secondary={reject ?? withdraw}
-        more={[
-          ...(reject && withdraw ? [withdraw] : []),
-          ...(dataRequestHref
-            ? [{ id: 'data-request', label: 'Record a data request', href: dataRequestHref }]
-            : []),
-        ]}
+        more={[...(reject && withdraw ? [withdraw] : []), ...links]}
       />
       {ask && (
         <StatusAskDialog

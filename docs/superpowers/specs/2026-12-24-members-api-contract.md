@@ -1122,3 +1122,38 @@ unless stored `false`. The three older ones (user invitations, branch creation, 
   reasons and the decision. A mutation answers `id`, `member_id`, `status` and `row_version`.
 - **A reason** has 1 to 500 characters. Approving a suspension sends `member.suspended`, which does not say why. The other two send
   nothing.
+
+## Exits
+
+`/api/v1/members/{member_id}/exits` (platform #548, ADR 0062 D10, `MemberExitController`). A member is `EXITING` from the moment an exit is
+recorded, and what they were before, or `EXITED`, once it is over.
+
+| Route                                                | Body                                                               | Permission, at the home branch                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------ |
+| `GET ?page&size`                                     |                                                                    | `member.view` (target-aware), newest first       |
+| `POST` (201)                                         | `kind`, `notice_given_on?`, `resolution_reference?`, `row_version` | `member_status.change`; the **member's** version |
+| `POST /{exit_id}/resolution`                         | `resolution_reference`, `row_version`                              | `member_status.change`; the **exit's**, as below |
+| `POST /{exit_id}/documents/{type}?row_version` (201) | the file: JPEG, PNG or PDF, at most 5 MiB                          | `member_status.change`                           |
+| `POST /{exit_id}/withdraw`                           | `reason`, `row_version`                                            | `member_status.change`                           |
+| `POST /{exit_id}/withdrawal/approve`, `/reject`      | `row_version`, and `reason` to reject                              | `member_exit.approve`                            |
+| `POST /{exit_id}/withdrawal/cancel`                  | `row_version`                                                      | `member_status.change`, only who asked           |
+
+- **Kinds:** `VOLUNTARY`, `DECEASED` (individuals only: 422 `member.exit_kind_not_allowed`) and `EXPELLED`, from `ACTIVE`, `DORMANT` or
+  `SUSPENDED` (409 `member.exit_not_allowed`), while no status change waits (409 `member.status_request_pending`).
+- **Dates** (`dd-MM-yyyy`): a voluntary exit's `notice_given_on` is from admission to the business date, which is the default, and it takes
+  effect `exit_notice_days` of the by-laws later. The others take effect at once. 422 `member.exit_notice_date_invalid`; 409
+  `member.business_date_missing`, `member.bylaw_version_missing` or `member.bylaw_parameter_missing`.
+- **Evidence:** `SIGNED_FORM` for a voluntary exit (needed only where `member_exit_signed_request_required` is on), `DEATH_RECORD` for a
+  death, and `resolution_reference` (at most 100 characters) for an expulsion. Another kind's is 422 `member.exit_evidence_not_allowed`. A
+  new file destroys the one before.
+- **Withdrawing** before `effective_on` ends the exit at once. From that day it stays `REQUESTED`, with `withdrawal` set, until somebody else
+  approves (403 `member.exit_checker_is_requester`, unless `require_maker_checker_for_member_exit_cancellation` is `false`). 409
+  `member.exit_withdrawal_pending` or `_not_pending`; 403 `member.exit_withdrawal_not_requester`.
+- **Every act** on a closed exit is 409 `member.exit_not_pending`, and on an older version 409 `member.exit_stale`.
+- **A row** has `id`, `member_id`, `kind`, `status` (`REQUESTED`, `WITHDRAWN`, `COMPLETED`), `notice_given_on`, `effective_on`,
+  `days_remaining` (`null` once closed), `previous_status`, `death_record_document_id`, `signed_form_document_id`, `resolution_reference`,
+  `missing_evidence` (`DEATH_RECORD`, `SIGNED_FORM`, `RESOLUTION_REFERENCE`), `clearance` (`product`, `reasons`), `ready_to_complete`,
+  `nominees_to_call` (`related_party_id`, `full_name`, `contact`), `withdrawal` (`requested_by`, `requested_at`, `reason`),
+  `dropped_cancellations` (the same with `outcome` `REJECTED` or `TAKEN_BACK`, `decided_by`, `decided_at`, `rejection_reason`; at most 10),
+  `requested_by`, `requested_at`, `decided_by`, `decided_at` and `row_version`. A mutation answers `id`, `member_id`, `status` and
+  `row_version`, and an upload `document_id` too.

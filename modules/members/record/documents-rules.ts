@@ -62,6 +62,13 @@ export function documentTypeOptions(
   ).map((value) => ({ value, label: DOCUMENTS[value] }));
 }
 
+/** What a refused download means, by the platform's code. */
+export const DOCUMENT_REFUSALS = {
+  forbidden: "You don't have access to this document.",
+  resource_not_found: 'This document was replaced or removed. Reload the page.',
+  'document_store.integrity_failed': 'The stored file is damaged. Ask your administrator.',
+};
+
 /** Whether this person holds what opening anything but a photo or a signature needs. The platform
  * makes no exception for whoever added the file. */
 export const holdsDocumentView = (holder: PermissionHolder, homeBranchId: string) =>

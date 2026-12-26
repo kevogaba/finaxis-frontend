@@ -48,7 +48,7 @@ describe('MemberActionsBar', () => {
         {...props}
         acts={['withdraw']}
         next={{ id: 'personal', label: 'Add personal details', href: '/x' }}
-        dataRequestHref="/r"
+        links={[{ id: 'data-request', label: 'Record a data request', href: '/r' }]}
       />,
     );
     expect(screen.getByRole('link', { name: 'Add personal details' })).toHaveAttribute(

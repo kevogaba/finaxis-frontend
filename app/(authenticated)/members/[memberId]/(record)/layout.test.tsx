@@ -2,10 +2,12 @@ import { fireEvent, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
+import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/test-utils';
 
 const {
   getAdmissionFee,
+  getLatestExit,
   getLatestReview,
   getLatestStatusRequest,
   getMember,
@@ -17,6 +19,7 @@ const {
   redirect,
 } = vi.hoisted(() => ({
   getAdmissionFee: vi.fn(),
+  getLatestExit: vi.fn(),
   getLatestReview: vi.fn(),
   getLatestStatusRequest: vi.fn(),
   getMember: vi.fn(),
@@ -59,6 +62,9 @@ vi.mock('@/modules/members/kyc/kyc-service', () => ({
 }));
 vi.mock('@/modules/members/status/status-service', () => ({
   getLatestStatusRequest: () => getLatestStatusRequest() as unknown,
+}));
+vi.mock('@/modules/members/exits/exit-service', () => ({
+  getLatestExit: () => getLatestExit() as unknown,
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
@@ -110,6 +116,7 @@ describe('MemberRecordLayout', () => {
     vi.clearAllMocks();
     pathname.mockReturnValue(`/members/${MEMBER}`);
     getLatestReview.mockResolvedValue(null);
+    getLatestExit.mockResolvedValue(null);
     getLatestStatusRequest.mockResolvedValue(null);
     getProfile.mockResolvedValue(holding('member.view'));
     getMemberIdentifiers.mockResolvedValue({ masked: true, identifiers: [] });
@@ -138,6 +145,7 @@ describe('MemberRecordLayout', () => {
       'Signs for',
       'Changes',
       'Status changes',
+      'Exits',
       'KYC reviews',
       'History',
     ]);
@@ -177,21 +185,45 @@ describe('MemberRecordLayout', () => {
     expect(screen.getByRole('button', { name: /^More actions/ })).toBeInTheDocument();
   });
 
-  it('asks for a status change from any tab, and says once one waits', async () => {
+  const menu = async () => {
+    await userEvent.setup().click(screen.getByRole('button', { name: /^More actions/ }));
+    return screen.getAllByRole('menuitem').map(({ textContent }) => textContent);
+  };
+
+  it('asks for a status change or an exit from any tab, until one waits', async () => {
     getProfile.mockResolvedValue(holding('member.view', 'member_status.change'));
     const asks = await show();
-    expect(screen.getByRole('button', { name: 'Reactivate member' })).toBeInTheDocument();
+    expect(await menu()).toEqual(['Record an exit', 'Reactivate member']);
     asks.unmount();
     const waiting = { id: 's-1', kind: 'REACTIVATE', status: 'PENDING', requestedBy: 'u-9' };
     getLatestStatusRequest.mockResolvedValue({ ...waiting, rowVersion: 0 });
     const waits = await show();
-    expect(screen.queryByRole('button', { name: 'Reactivate member' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More actions/ })).not.toBeInTheDocument();
     expect(screen.getByText(/A request to reactivate this member is waiting/)).toBeInTheDocument();
     waits.unmount();
     // A failed read is on the tab, and never "nothing waits".
     getLatestStatusRequest.mockRejectedValue(new BackendApiError(503, { code: null }));
     await show();
-    expect(screen.queryByRole('button', { name: 'Reactivate member' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^More actions/ })).not.toBeInTheDocument();
+  });
+
+  it('says that the member is leaving, reading the exit only then', async () => {
+    const before = await show();
+    expect(getLatestExit).not.toHaveBeenCalled();
+    before.unmount();
+    getMember.mockResolvedValue({ ...record, status: 'EXITING' });
+    getLatestExit.mockResolvedValue({
+      id: 'e-1',
+      kind: 'VOLUNTARY',
+      status: 'REQUESTED',
+      withdrawal: null,
+      effectiveOn: '12-01-2027',
+      daysRemaining: 12,
+      previousStatus: 'DORMANT',
+      rowVersion: 0,
+    });
+    await show();
+    expect(screen.getByText(/takes effect on 12 Jan 2027/)).toBeInTheDocument();
   });
 
   it('has a group’s next of kin only where somebody is recorded, and never its employment', async () => {
