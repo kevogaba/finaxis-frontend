@@ -135,6 +135,17 @@ test.describe('fake API KYC reviews (platform #546)', () => {
 
   test('says what a member can do now', async ({ request }) => {
     const { json } = await reader(request);
+    const guarantor = (id: string) => json(`/members/${id}/guarantor-eligibility`);
+    expect(await guarantor(SECOND)).toEqual({ member_id: SECOND, eligible: true, reasons: [] });
+    expect(await guarantor(MEMBER_IDS.recorded)).toMatchObject({
+      eligible: false,
+      reasons: ['KYC_EXPIRED'],
+    });
+    expect(await guarantor(MEMBER_IDS.dormant)).toMatchObject({
+      eligible: false,
+      reasons: ['NOT_ACTIVE', 'DORMANT'],
+    });
+    expect((await guarantor(COMPANY)).reasons).toContain('NOT_INDIVIDUAL');
     expect(await json(`/members/${MEMBER_IDS.recorded}/standing`)).toEqual({
       member_id: MEMBER_IDS.recorded,
       status: 'ACTIVE',

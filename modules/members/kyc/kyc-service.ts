@@ -3,7 +3,12 @@ import { cache } from 'react';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
-import { kycReviewPageSchema, queuedReviewPageSchema, standingSchema } from './kyc-contract';
+import {
+  guarantorSchema,
+  kycReviewPageSchema,
+  queuedReviewPageSchema,
+  standingSchema,
+} from './kyc-contract';
 import { kycQueuePath, type KycQuery } from './kyc-query';
 
 const path = (memberId: string) => `/api/v1/members/${uuidSchema.parse(memberId)}`;
@@ -28,3 +33,7 @@ export const getLatestReview = cache(async (memberId: string) => {
 /** What a member can do now, and until when (`member.view` at the home branch). */
 export const getStanding = (memberId: string) =>
   apiGet(`${path(memberId)}/standing`, standingSchema);
+
+/** Whether a member may guarantee a loan, and why not (`member.view` at the home branch). */
+export const getGuarantorEligibility = (memberId: string) =>
+  apiGet(`${path(memberId)}/guarantor-eligibility`, guarantorSchema);

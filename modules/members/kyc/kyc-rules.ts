@@ -3,7 +3,7 @@ import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { MEMBER_CAPTURE, MEMBER_CHANGE_APPROVE } from '../members-permissions';
 import type { MemberRecord } from '../record/member-record-contract';
-import type { KycReview, MemberStanding } from './kyc-contract';
+import type { GuarantorEligibility, KycReview, MemberStanding } from './kyc-contract';
 
 export type KycAct = 'submit' | 'withdraw' | 'approve' | 'return';
 
@@ -91,6 +91,24 @@ export const standingLimits = (reasons: readonly string[]): string[] =>
         ? 'The member is not active.'
         : (LIMITS[reason] ?? `${humanizeEnum(reason)}.`),
     );
+
+/** Whether a member can guarantee a loan. What already limits them is said above it. */
+export function guarantorText(
+  { eligible, reasons }: GuarantorEligibility,
+  restrictions: readonly string[],
+): string {
+  if (eligible) return 'Yes';
+  const own = reasons.filter((reason) => !restrictions.includes(reason));
+  return own.length === 0
+    ? 'No, because of the limits above.'
+    : `No. ${own
+        .map((reason) =>
+          reason === 'NOT_INDIVIDUAL'
+            ? 'Only a person can guarantee a loan.'
+            : `${humanizeEnum(reason)}.`,
+        )
+        .join(' ')}`;
+}
 
 export const signingText = ({
   required,

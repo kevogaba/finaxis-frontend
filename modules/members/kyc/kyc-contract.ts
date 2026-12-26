@@ -99,3 +99,8 @@ export const standingSchema = z
   }));
 
 export type MemberStanding = z.output<typeof standingSchema>;
+
+/** Whether a member may guarantee a loan (platform #550). It says nothing of an amount. */
+export const guarantorSchema = z.object({ eligible: z.boolean(), reasons: z.array(z.string()) });
+
+export type GuarantorEligibility = z.output<typeof guarantorSchema>;

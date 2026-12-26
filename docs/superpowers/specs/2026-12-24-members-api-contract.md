@@ -1207,3 +1207,9 @@ takes `member.import` or `member.import_approve`.
   status), 409 `member.import_stale`, then 403 `member.import_checker_is_author` (unless `require_maker_checker_for_member_import` is
   `false`) or `member.import_not_author`. Before an approved file is applied it is checked again, and one that no longer passes is
   `FAILED` with `failure_code` `validation_failed` and a new report.
+
+## Whether a member may guarantee
+
+`GET /api/v1/members/{member_id}/guarantor-eligibility` (platform #550; `member.view`, target-aware) answers `member_id`, `eligible` and
+`reasons`: the restrictions of the member's standing, `NOT_INDIVIDUAL`, or a product's own code. It says nothing of an amount. The
+requests for a member's agreement to guarantee (`/acknowledgements`) aren't shown until loans are built (owner decision, 2026-12-26).

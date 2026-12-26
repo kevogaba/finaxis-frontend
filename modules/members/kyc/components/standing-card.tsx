@@ -4,11 +4,17 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import type { Loaded } from '@/lib/api/load';
 import { formatBusinessDate } from '@/lib/format';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
-import type { MemberStanding } from '../kyc-contract';
-import { signingText, standingLimits } from '../kyc-rules';
+import type { GuarantorEligibility, MemberStanding } from '../kyc-contract';
+import { guarantorText, signingText, standingLimits } from '../kyc-rules';
 
 /** What a member can do now: whatever limits them, and whether their KYC is up to date. */
-export function StandingCard({ standing }: { standing: Loaded<MemberStanding> }) {
+export function StandingCard({
+  standing,
+  guarantor,
+}: {
+  standing: Loaded<MemberStanding>;
+  guarantor: Loaded<GuarantorEligibility>;
+}) {
   if (!standing.ok) {
     return (
       <SectionCard title="Standing">
@@ -50,8 +56,17 @@ export function StandingCard({ standing }: { standing: Loaded<MemberStanding> })
             value: kycDueOn === null ? 'None scheduled' : formatBusinessDate(kycDueOn, 'short'),
           },
           ...(mandate === null ? [] : [{ label: 'Signatories', value: signingText(mandate) }]),
+          ...(guarantor.ok
+            ? [
+                {
+                  label: 'Can guarantee a loan',
+                  value: guarantorText(guarantor.value, restrictions),
+                },
+              ]
+            : []),
         ]}
       />
+      {!guarantor.ok && <MemberReadProblem problem={guarantor.problem} />}
     </SectionCard>
   );
 }
