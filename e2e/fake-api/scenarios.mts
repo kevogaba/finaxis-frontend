@@ -3161,6 +3161,15 @@ function shareAccountsScenario(...codes: string[]): RunState {
   };
 }
 
+const sharePaymentsScenario = () =>
+  shareAccountsScenario(
+    'share_account.view',
+    'share_movement.post',
+    'share_movement.reverse',
+    'journal.view',
+    'journal.reverse',
+  );
+
 // Layer 15 (profile) seed IDs — 15000000-… per the lane rules; never reused.
 const PROFILE_IDS = {
   legacyRole: '15000000-0000-4000-8000-000000000001',
@@ -6620,6 +6629,28 @@ const BUILDERS = {
     const { roles, roleAssignments } = membersBranchScopedScenario('share_account.view');
     return { ...shareAccountsScenario(), roles, roleAssignments };
   },
+  // #555 and #554's reversals: the same accounts, for someone who records and reverses payments.
+  'share-payments': () => sharePaymentsScenario(),
+  // Records payments at Head Office alone. Daudi's account stayed at Westlands when he moved here.
+  'share-payments-branch-scoped': () => {
+    const { roles, roleAssignments } = withAdminPermission(
+      membersBranchScopedScenario('share_account.view', 'share_movement.post'),
+      'share_product.view',
+    );
+    const state = shareAccountsScenario();
+    return {
+      ...state,
+      roles,
+      roleAssignments,
+      shareAccounts: state.shareAccounts?.map((account) =>
+        account.id === SHARE_ACCOUNT_IDS.daudi ? { ...account, branchId: IDS.westlands } : account,
+      ),
+    };
+  },
+  'share-payments-second-person': () => ({
+    ...sharePaymentsScenario(),
+    shareReversalsNeedSecondPerson: true,
+  }),
   'share-accounts-empty': () => ({
     ...shareAccountsScenario('share_account.view'),
     shareAccounts: [],

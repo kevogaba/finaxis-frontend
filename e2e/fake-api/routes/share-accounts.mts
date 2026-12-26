@@ -26,7 +26,8 @@ const VIEW = 'share_account.view';
 const BASE = '/api/v1/share-accounts';
 const STATUSES = ['OPEN', 'CLOSED'];
 
-const forbidden = () => problem(403, 'forbidden', 'You are not permitted to perform this action.');
+export const forbidden = () =>
+  problem(403, 'forbidden', 'You are not permitted to perform this action.');
 
 function reader(context: RouteContext): { access: AccessContext; visibility: BranchVisibility } {
   const access = requireContext(context);
@@ -38,20 +39,20 @@ function reader(context: RouteContext): { access: AccessContext; visibility: Bra
   return { access, visibility };
 }
 
-const cents = (amount: string) => Math.round(Number(amount) * 100);
-const wireAmount = (units: number) => (units / 100).toFixed(2);
+export const cents = (amount: string) => Math.round(Number(amount) * 100);
+export const wireAmount = (units: number) => (units / 100).toFixed(2);
 
 /** An account's movements, the oldest first. */
-const movementsOf = (state: RunState, accountId: string) =>
+export const movementsOf = (state: RunState, accountId: string) =>
   (state.shareMovements ?? []).filter((movement) => movement.accountId === accountId).sort(byPlace);
 
 const byPlace = (a: FakeShareMovement, b: FakeShareMovement) =>
   a.valueDate.localeCompare(b.valueDate) || a.id.localeCompare(b.id);
 
-const sumOf = (movements: readonly FakeShareMovement[]) =>
+export const sumOf = (movements: readonly FakeShareMovement[]) =>
   movements.reduce((total, { amount }) => total + cents(amount), 0);
 
-function wireAccount(state: RunState, account: FakeShareAccount) {
+export function wireAccount(state: RunState, account: FakeShareAccount) {
   const product = state.shareProducts?.find(({ id }) => id === account.productId);
   const terms = state.shareProductVersions?.find(
     ({ productId, status }) => productId === account.productId && status === 'APPROVED',
@@ -129,28 +130,38 @@ function visibleAccount(context: RouteContext) {
   return { access, account };
 }
 
+export const reversalOf = (state: RunState, movement: FakeShareMovement) =>
+  movementsOf(state, movement.accountId).find(
+    ({ reversesMovementId }) => reversesMovementId === movement.id,
+  );
+
+export const wireMovement = (
+  state: RunState,
+  account: FakeShareAccount,
+  movement: FakeShareMovement,
+) => ({
+  id: movement.id,
+  share_account_id: account.id,
+  movement_type: movement.type,
+  amount: movement.amount,
+  currency_code: wireAccount(state, account).currency_code,
+  value_date: wireOfIso(movement.valueDate),
+  source_reference: movement.sourceReference,
+  journal_entry_id: movement.journalEntryId,
+  reverses_movement_id: movement.reversesMovementId,
+  reversed_by_movement_id: reversalOf(state, movement)?.id ?? null,
+  reason: movement.reason,
+  created_at: `${movement.valueDate}T09:00:00Z`,
+  created_by: movement.createdBy,
+});
+
 function movements(context: RouteContext): void {
   const { account } = visibleAccount(context);
   const all = movementsOf(context.state, account.id);
   const page = pageOf([...all].reverse(), context.query);
   sendJson(context.res, 200, {
     ...page,
-    items: page.items.map((movement) => ({
-      id: movement.id,
-      share_account_id: account.id,
-      movement_type: movement.type,
-      amount: movement.amount,
-      currency_code: wireAccount(context.state, account).currency_code,
-      value_date: wireOfIso(movement.valueDate),
-      source_reference: movement.sourceReference,
-      journal_entry_id: movement.journalEntryId,
-      reverses_movement_id: movement.reversesMovementId,
-      reversed_by_movement_id:
-        all.find(({ reversesMovementId }) => reversesMovementId === movement.id)?.id ?? null,
-      reason: movement.reason,
-      created_at: `${movement.valueDate}T09:00:00Z`,
-      created_by: movement.createdBy,
-    })),
+    items: page.items.map((movement) => wireMovement(context.state, account, movement)),
   });
 }
 

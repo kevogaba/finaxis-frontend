@@ -6,6 +6,7 @@ import {
   compareAmounts,
   convertAmount,
   currencyFractionDigits,
+  divideAmounts,
   formatAmount,
   formatDecimal,
   formatSignedAmount,
@@ -19,6 +20,14 @@ import {
   subtractAmounts,
   sumAmounts,
 } from './money';
+
+describe('divideAmounts', () => {
+  it('says how many times an amount goes in, and what is left', () => {
+    expect(divideAmounts('16250.00', '100')).toEqual({ times: '162', rest: '50.00' });
+    expect(divideAmounts('100', '0.30')).toEqual({ times: '333', rest: '0.10' });
+    expect(divideAmounts('99.99', '100.00')).toEqual({ times: '0', rest: '99.99' });
+  });
+});
 
 describe('compareAmounts', () => {
   it('treats differing scales of the same value as equal', () => {
