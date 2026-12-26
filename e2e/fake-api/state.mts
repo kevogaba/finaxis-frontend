@@ -767,7 +767,27 @@ export interface FakeMemberChange {
 }
 
 /** What the pack's KYC keys ask of a member (ADR 0062 P3). */
+/** One periodic KYC review of a member (platform #546, `kyc_review`). */
+export interface FakeKycReview {
+  id: string;
+  memberId: string;
+  /** ISO. */
+  dueOn: string;
+  status: 'DUE' | 'PENDING_APPROVAL' | 'COMPLETED' | 'CANCELLED';
+  /** ISO. */
+  completedOn?: string;
+  outcome?: 'CONFIRMED' | 'UPDATED';
+  submittedBy?: string;
+  submittedAt?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  returnReason?: string;
+  rowVersion: number;
+}
+
 export interface FakeMemberKyc {
+  /** `kyc_refresh_months`: absent, no review follows another. */
+  refreshMonths?: number;
   /** The identity numbers accepted, of which one is needed. */
   identityDocuments: string[];
   taxNumber: boolean;
@@ -1041,6 +1061,8 @@ export interface RunState {
   members?: FakeMember[];
   /** #545: the changes proposed to them, the oldest first. */
   memberChanges?: FakeMemberChange[];
+  /** #546: their KYC reviews, the oldest first; at most the last of a member's is open. */
+  kycReviews?: FakeKycReview[];
   /** #542: what members ask about their own data; absent reads as none. */
   dataRequests?: FakeDataRequest[];
   /** The institution's employers (platform pull request 775, V84). */

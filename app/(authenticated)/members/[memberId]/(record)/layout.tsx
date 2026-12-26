@@ -32,6 +32,10 @@ import {
   showsRelatedParties,
 } from '@/modules/members/applications/application-rules';
 import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
+import { KycHeader } from '@/modules/members/kyc/components/kyc-header';
+import { kycReviewsHref } from '@/modules/members/kyc/kyc-query';
+import { kycActs } from '@/modules/members/kyc/kyc-rules';
+import { getLatestReview } from '@/modules/members/kyc/kyc-service';
 import { recordsDataRequests } from '@/modules/members/data-requests/request-rules';
 import {
   getMember,
@@ -110,10 +114,43 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
       ? { id: 'check', label: 'Check identity numbers', href: `${base}/identity` }
       : undefined;
   const records = recordsDataRequests(holder) && !isErased(record);
+  const contextOrganisationId =
+    selected.kind === 'resolved' ? selected.context.organization.id : undefined;
+  // Reviews are for members, never for applicants. A failed read shows on the tab.
+  const latest = record.admittedOn === null ? null : await load(getLatestReview(memberId));
+  const review = latest?.ok ? latest.value : null;
   const individual = isIndividual(record.memberType);
   const kin = hasNextOfKin(record.memberType)
     ? null
     : await load(getMemberRelatedParties(memberId));
+  const bar = (next !== undefined || acts.length > 0 || records) && (
+    <MemberActionsBar
+      member={{
+        id: memberId,
+        rowVersion: record.rowVersion,
+        displayName: record.displayName,
+      }}
+      acts={acts}
+      next={next}
+      dataRequestHref={records ? `${base}/data-requests/new` : undefined}
+      admission={{ fee: feeSentence(fee), warning: fee && feeWarning(fee) }}
+      contextOrganisationId={contextOrganisationId}
+    />
+  );
+  // On its own tab, the open review takes the header.
+  const actions = review ? (
+    <KycHeader
+      review={{ id: review.id, rowVersion: review.rowVersion }}
+      member={{ id: memberId, displayName: record.displayName }}
+      acts={kycActs(review, record, profile?.user_id, holder)}
+      dataRequestHref={records ? `${base}/data-requests/new` : undefined}
+      contextOrganisationId={contextOrganisationId}
+    >
+      {bar}
+    </KycHeader>
+  ) : (
+    bar
+  );
   return (
     <>
       <RecordHero
@@ -129,24 +166,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           .filter(Boolean)
           .join(' · ')}
         status={<StatusChip value={record.status} />}
-        actions={
-          (next !== undefined || acts.length > 0 || records) && (
-            <MemberActionsBar
-              member={{
-                id: memberId,
-                rowVersion: record.rowVersion,
-                displayName: record.displayName,
-              }}
-              acts={acts}
-              next={next}
-              dataRequestHref={records ? `${base}/data-requests/new` : undefined}
-              admission={{ fee: feeSentence(fee), warning: fee && feeWarning(fee) }}
-              contextOrganisationId={
-                selected.kind === 'resolved' ? selected.context.organization.id : undefined
-              }
-            />
-          )
-        }
+        actions={actions}
         note={
           (block && DRAFT_NOTE[block]) ??
           blocked ??
@@ -172,6 +192,9 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
           // Changes are proposed to a member, never to an application.
           ...(record.admittedOn === null ? [] : [{ href: `${base}/changes`, label: 'Changes' }]),
+          ...(record.admittedOn === null
+            ? []
+            : [{ href: kycReviewsHref(memberId), label: 'KYC reviews' }]),
           { href: `${base}/history`, label: 'History' },
         ]}
       />

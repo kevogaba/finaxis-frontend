@@ -19,6 +19,7 @@ import type {
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeChangeSide,
+  FakeKycReview,
   FakeMember,
   FakeMemberChange,
   FakeMemberIdentifier,
@@ -888,6 +889,20 @@ export const CHANGE_IDS = {
   approved: '1ea00000-0000-4000-8000-000000000002',
 } as const;
 
+/** `members-kyc`, on the business date 07-09-2026. */
+export const KYC_IDS = {
+  /** The recorded member's, a week late, sent back once. */
+  overdue: '1ec00000-0000-4000-8000-000000000003',
+  /** The second member's, which the checker submitted. */
+  toDecide: '1ec00000-0000-4000-8000-000000000004',
+  /** The second member's last one, done. */
+  done: '1ec00000-0000-4000-8000-000000000001',
+  /** The dormant member's, which Jane submitted. */
+  own: '1ec00000-0000-4000-8000-000000000005',
+  /** A company's at Westlands, with no document on record. */
+  company: '1ec00000-0000-4000-8000-000000000006',
+} as const;
+
 /** The 25 ACTIVE members: the first 15 at Head Office, the rest at Westlands. */
 const ACTIVE_MEMBER_NAMES = [
   'Achieng Sample',
@@ -1455,6 +1470,76 @@ function membersChangesScenario(): RunState {
           ],
         },
       }),
+    ],
+  };
+}
+
+/** `members` whose KYC is reviewed every two years. */
+function membersKycScenario(): RunState {
+  const state = membersScenario();
+  const { person, addresses, documents, identifiers, relatedParties } = RECORDED_DETAILS;
+  const second = `1e000000-0000-4000-8000-${'2'.padStart(12, '0')}`;
+  const company = `1e000000-0000-4000-8000-${String(ACTIVE_MEMBER_NAMES.length).padStart(12, '0')}`;
+  // What a review asks of a person: identity and tax numbers, a photo and an identity document.
+  for (const [index, id] of [second, MEMBER_IDS.dormant].entries()) {
+    const found = state.members?.find((each) => each.id === id);
+    if (!found) throw new Error(`No member ${id}`);
+    const own = String(index + 2);
+    Object.assign(found, {
+      person: { ...person, firstName: 'Baraka', lastName: 'Sample' },
+      addresses,
+      relatedParties: relatedParties?.filter(({ kind }) => kind === 'NEXT_OF_KIN'),
+      documents: documents?.map((document) => ({
+        ...document,
+        id: document.id.replace('1e600000', `1e60000${own}`),
+      })),
+      identifiers: identifiers
+        ?.filter(({ type }) => type === 'NATIONAL_ID' || type === 'TAX_ID')
+        .map((identifier) => ({
+          ...identifier,
+          id: identifier.id.replace('1e200000', `1e20000${own}`),
+          value: `${identifier.value.slice(0, -1)}${own}`,
+        })),
+    } satisfies Partial<FakeMember>);
+  }
+  const review = (
+    id: string,
+    memberId: string,
+    dueOn: string,
+    over: Partial<FakeKycReview> = {},
+  ): FakeKycReview => ({ id, memberId, dueOn, status: 'DUE', rowVersion: 0, ...over });
+  const submitted = (submittedBy: string, submittedAt: string) =>
+    ({ status: 'PENDING_APPROVAL', submittedBy, submittedAt, rowVersion: 1 }) as const;
+  return {
+    ...state,
+    ...(state.memberKyc && { memberKyc: { ...state.memberKyc, refreshMonths: 24 } }),
+    kycReviews: [
+      review(KYC_IDS.done, second, '2024-09-14', {
+        ...submitted(IDS.jane, '2024-09-10T08:00:00Z'),
+        status: 'COMPLETED',
+        completedOn: '2024-09-12',
+        outcome: 'UPDATED',
+        decidedBy: IDS.checker,
+        decidedAt: '2024-09-12T09:30:00Z',
+        rowVersion: 2,
+      }),
+      review(KYC_IDS.overdue, MEMBER_IDS.recorded, '2026-08-31', {
+        returnReason: 'The scan of the ID is blurred.',
+        rowVersion: 2,
+      }),
+      review(
+        KYC_IDS.toDecide,
+        second,
+        '2026-09-12',
+        submitted(IDS.checker, '2026-09-04T08:15:00Z'),
+      ),
+      review(
+        KYC_IDS.own,
+        MEMBER_IDS.dormant,
+        '2026-09-20',
+        submitted(IDS.jane, '2026-09-05T10:00:00Z'),
+      ),
+      review(KYC_IDS.company, company, '2026-10-02'),
     ],
   };
 }
@@ -5824,6 +5909,7 @@ const BUILDERS = {
   'members-queue': membersQueueScenario,
   'members-queue-journals': () => withAdminPermission(membersQueueScenario(), 'journal.view'),
   'members-changes': membersChangesScenario,
+  'members-kyc': membersKycScenario,
   'members-queue-no-fee-rule': () => ({
     ...membersQueueScenario(),
     entranceFeeRefusal: 'accounting.posting_rule_not_found',

@@ -21,6 +21,7 @@ describe('AppLoading', () => {
     ['/members/applications', 'list'],
     ['/members/applications/to-verify', 'list'],
     ['/members/changes', 'list'],
+    ['/members/kyc-reviews', 'list'],
     ['/members/data-requests', 'list'],
     ['/members/applications/new', 'form'],
     ['/members/1e000000-0000-4000-8000-000000000001/edit/personal', 'form'],

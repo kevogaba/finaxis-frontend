@@ -201,6 +201,22 @@ function relatedPartyProblems(member: FakeMember): FakeRequirement[] {
   ];
 }
 
+/** `MemberApplicationRequirements.refreshChecks` (#546): what a KYC review asks of a member. */
+export const reviewProblems = (
+  state: RunState,
+  member: FakeMember,
+  today: string,
+): FakeRequirement[] => {
+  const evidence = ['ID_SCAN', 'REGISTRATION_CERTIFICATE', 'MANDATE'];
+  return [
+    ...identifierProblems(state, member, today),
+    // Of the documents, only one that proves who they are stops a review by expiring.
+    ...documentProblems(state, member, today, false).filter(
+      ({ code, item }) => code !== 'member.document_expired' || evidence.includes(item ?? ''),
+    ),
+  ];
+};
+
 /** `MemberApplicationRequirements.checks`, all of them, and the sources that held no value. */
 export function applicationProblems(
   state: RunState,

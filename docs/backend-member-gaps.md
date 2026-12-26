@@ -175,10 +175,12 @@ ids. Naming one needs `user.view`, which officers do not hold. The accounting ro
 
 ## MG-23. A change does not say what it still needs (P2, Open)
 
-**Gap.** A change that lacks a document, a tax number or an identity number is refused only when the second person approves it.
+**Gap.** A change that lacks a document, a tax number or an identity number is refused only when the second person approves it. A KYC review
+(#546) is the same: what stops it is said one thing at a time, and only when somebody submits or approves it.
 
 **Frontend handling.** The change's page works out which files are missing from the platform's rules, says so, and leaves Approve out. What the
-regulations ask is still learned from the refusal. **Ask.** The unmet requirements on the change, as readiness has them for an application.
+regulations ask is still learned from the refusal. **Ask.** The unmet requirements on the change, and on an open
+review, as readiness has them for an application.
 
 ## Not built yet: what the open issues do not mention
 

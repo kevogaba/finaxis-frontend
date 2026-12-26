@@ -6,19 +6,23 @@ import { renderWithProviders } from '@/test/test-utils';
 
 const {
   getAdmissionFee,
+  getLatestReview,
   getMember,
   getMemberIdentifiers,
   getMemberReadiness,
   getMemberRelatedParties,
   getProfile,
+  pathname,
   redirect,
 } = vi.hoisted(() => ({
   getAdmissionFee: vi.fn(),
+  getLatestReview: vi.fn(),
   getMember: vi.fn(),
   getMemberReadiness: vi.fn(),
   getMemberIdentifiers: vi.fn(),
   getMemberRelatedParties: vi.fn(),
   getProfile: vi.fn(),
+  pathname: vi.fn<() => string>(),
   redirect: vi.fn(),
 }));
 
@@ -33,7 +37,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
     throw new Error('NEXT_NOT_FOUND');
   },
   redirect: (to: string) => redirect(to) as unknown,
-  usePathname: () => `/members/${MEMBER}`,
+  usePathname: () => pathname(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('@/modules/members/record/member-record-service', () => ({
@@ -47,6 +51,9 @@ vi.mock('@/modules/members/record/member-record-service', () => ({
 }));
 vi.mock('@/modules/members/admission/fee-service', () => ({
   getAdmissionFee: () => getAdmissionFee() as unknown,
+}));
+vi.mock('@/modules/members/kyc/kyc-service', () => ({
+  getLatestReview: () => getLatestReview() as unknown,
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
@@ -96,6 +103,8 @@ const CAPTURE = ['member.view', 'member.capture'];
 describe('MemberRecordLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    pathname.mockReturnValue(`/members/${MEMBER}`);
+    getLatestReview.mockResolvedValue(null);
     getProfile.mockResolvedValue(holding('member.view'));
     getMemberIdentifiers.mockResolvedValue({ masked: true, identifiers: [] });
     getMember.mockResolvedValue(record);
@@ -122,6 +131,7 @@ describe('MemberRecordLayout', () => {
       'Consent',
       'Signs for',
       'Changes',
+      'KYC reviews',
       'History',
     ]);
     expect(screen.getByText('Open tab')).toBeInTheDocument();
@@ -138,6 +148,24 @@ describe('MemberRecordLayout', () => {
     getMember.mockResolvedValue({ ...record, status: 'REJECTED', admittedOn: null });
     await show();
     expect(screen.queryByRole('tab', { name: 'Changes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'KYC reviews' })).not.toBeInTheDocument();
+    expect(getLatestReview).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts the open KYC review in the header on its own tab alone', async () => {
+    getProfile.mockResolvedValue(holding('member.view', 'member.capture'));
+    getLatestReview.mockResolvedValue({
+      id: 'r-1',
+      rowVersion: 0,
+      status: 'DUE',
+      submittedBy: null,
+    });
+    const overview = await show();
+    expect(screen.queryByRole('button', { name: 'Submit review' })).not.toBeInTheDocument();
+    overview.unmount();
+    pathname.mockReturnValue(`/members/${MEMBER}/kyc-reviews`);
+    await show();
+    expect(screen.getByRole('button', { name: 'Submit review' })).toBeInTheDocument();
   });
 
   it('has a group’s next of kin only where somebody is recorded, and never its employment', async () => {

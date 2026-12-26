@@ -367,6 +367,34 @@ as the whole body; `replaces` names a current document of the type, up to 5 time
 `PROOF_OF_PAYMENT` and `DEATH_RECORD`. 409 `member.change_documents_not_declared`, `member.document_limit_reached`; 422
 `member.document_replacement_invalid`. Files can't be declared later, so every proposal here has room for them.
 
+## Standing and KYC reviews (#546)
+
+`GET /api/v1/members/{member_id}/standing` (`member.view`, target-aware) answers `member_id`, `status` (`NOT_ADMITTED`, `ACTIVE`,
+`DORMANT`, `SUSPENDED`, `EXITING`, `EXITED`), `kyc_current`, `kyc_due_on` (`dd-MM-yyyy`, the open review's date, or `null`),
+`restrictions` (`NOT_ACTIVE` with every status but `ACTIVE`, `SUSPENDED`, `DORMANT`, `EXITING`, `KYC_EXPIRED`,
+`SIGNATORIES_INSUFFICIENT`) and `mandate` (`null` for an individual, else `mandate_rule`, `required_signatories`,
+`counted_signatories`, `mandate_satisfied`). KYC stops being current the day after a review is due, or after an identity number or
+an identity, registration or mandate document expires.
+
+| Method and path                                                | Permission                                 | Answer                                 |
+| -------------------------------------------------------------- | ------------------------------------------ | -------------------------------------- |
+| `GET /members/{member_id}/kyc-reviews?page&size`               | `member.view`, target-aware                | A page, the newest first               |
+| `GET /kyc-reviews?status&due_before&overdue&page&size`         | `member.view`, target-aware                | Open reviews, the earliest due first   |
+| `POST /members/{member_id}/kyc-reviews/{review_id}/submit`     | `member.capture` at the home branch        | `{id, member_id, status, row_version}` |
+| `POST .../withdraw`                                            | the same, by who submitted it              | the same                               |
+| `POST .../approve`, `POST .../return` (with a `reason`, 1-500) | `member_change.approve` at the home branch | the same; never by who submitted it    |
+
+- A review is `DUE`, `PENDING_APPROVAL`, `COMPLETED` or `CANCELLED`. A member has at most one that is open, always the newest. A
+  completed one has an `outcome`: `CONFIRMED`, or `UPDATED` when a change to the member was approved since the last review.
+- The queue takes `status` `DUE` or `PENDING_APPROVAL` alone. `due_before` is `dd-MM-yyyy` and exclusive. `overdue` needs a business
+  date (`409 member.business_date_missing`).
+- `row_version` is the review's. Each act needs the code in the selected context, as every member mutation does.
+- Submit and approve need an active, dormant or suspended member, no pending change, and the identity numbers and documents that the
+  pack asks for, none expired. They name the first thing missing, with the application's codes.
+- Refusals: `409` `member.kyc_review_not_due`, `not_pending`, `stale`, `not_allowed`, `member.change_pending`; `403`
+  `member.kyc_review_not_submitter`, `member.kyc_review_checker_is_submitter`.
+- No seeded pack states `kyc_refresh_months` yet. Without it nobody has a review.
+
 ## Message templates: `/api/v1/tenant/notification-templates`
 
 `GET` lists the texts of the messages to applicants and members, the institution's own first, then the platform's 46,
