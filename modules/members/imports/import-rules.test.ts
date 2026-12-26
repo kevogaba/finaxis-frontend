@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
-import { importNote, isOpenImport, isWorking, seesImports, uploadsImports } from './import-rules';
+import {
+  decisionNote,
+  importActs,
+  importNote,
+  isOpenImport,
+  isWorking,
+  seesImports,
+  uploadsImports,
+} from './import-rules';
 
 const holding = (...codes: string[]): PermissionHolder => ({
   permissions: codes,
@@ -54,5 +62,39 @@ describe('where an import is', () => {
     expect(importNote({ status: 'APPLIED', memberCount: 2, flaggedCount: 1 }).text).toBe(
       '2 members were added to the register. 1 of them needs a KYC review.',
     );
+  });
+});
+
+describe('what a person can do to an import', () => {
+  const both = holding('member.import', 'member.import_approve', 'member.view');
+  const checker = holding('member.import_approve', 'member.view');
+  const batch = (status: string) => ({ status, proposedBy: 'u-1' });
+
+  it('is decided by a second person, and withdrawn by its author', () => {
+    expect(importActs(batch('PENDING'), 'u-2', both, 'on')).toEqual(['approve', 'reject']);
+    expect(importActs(batch('PENDING'), 'u-1', both, 'on')).toEqual(['withdraw']);
+    expect(
+      importActs(batch('PENDING'), 'u-2', holding('member.import', 'member.view'), 'on'),
+    ).toEqual([]);
+  });
+  it('is decided by its author where the check is off, or can’t be read', () => {
+    const all = ['approve', 'reject', 'withdraw'];
+    expect(importActs(batch('PENDING'), 'u-1', both, 'off')).toEqual(all);
+    expect(importActs(batch('PENDING'), 'u-1', both, 'unknown')).toEqual(all);
+  });
+  it('is withdrawn at any time before it is closed, and decided only after its check', () => {
+    expect(importActs(batch('VALIDATING'), 'u-1', both, 'off')).toEqual(['withdraw']);
+    expect(importActs(batch('APPROVED'), 'u-1', both, 'off')).toEqual(['withdraw']);
+    expect(importActs(batch('VALIDATING'), 'u-2', both, 'on')).toEqual([]);
+    expect(importActs(batch('INVALID'), 'u-1', both, 'off')).toEqual([]);
+    expect(importActs(batch('PENDING'), undefined, both, 'off')).toEqual([]);
+  });
+  it('tells its author that somebody else decides', () => {
+    expect(decisionNote(batch('PENDING'), 'u-1', both, 'on')).toBe(
+      'You uploaded this file, so somebody else has to decide.',
+    );
+    expect(decisionNote(batch('PENDING'), 'u-1', both, 'off')).toBeUndefined();
+    expect(decisionNote(batch('PENDING'), 'u-2', checker, 'on')).toBeUndefined();
+    expect(decisionNote(batch('APPLIED'), 'u-1', both, 'on')).toBeUndefined();
   });
 });

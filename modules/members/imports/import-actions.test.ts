@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApiError } from '@/auth/backend-api';
 
-const { apiPostFile } = vi.hoisted(() => ({
+const { apiPost, apiPostFile } = vi.hoisted(() => ({
+  apiPost: vi.fn<(path: string, body: unknown, key: string) => Promise<unknown>>(),
   apiPostFile: vi.fn<(path: string, file: File, key: string) => Promise<unknown>>(),
 }));
 vi.mock('server-only', () => ({}));
@@ -15,13 +16,14 @@ vi.mock('next/navigation', () => ({
     if (error instanceof Error && error.message.startsWith('NEXT_REDIRECT')) throw error;
   },
 }));
-vi.mock('@/lib/api/tenant-api', () => ({ apiPostFile }));
+vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPostFile }));
 vi.mock('@/auth/get-authenticated-user', () => ({
   getAuthenticatedUser: () => Promise.resolve({ id: 'u-1' }),
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
 
-const { uploadImport } = await import('./import-actions');
+const { approveImport, rejectImport, uploadImport, withdrawImport } =
+  await import('./import-actions');
 
 const KEY = '0f000000-0000-4000-8000-000000000001';
 const IMPORT = '1f100000-0000-4000-8000-000000000001';
@@ -68,6 +70,50 @@ describe('uploadImport', () => {
   ])('explains %s %s', async (status, code, message) => {
     apiPostFile.mockRejectedValue(new BackendApiError(status, { code, requestId: 'req-1' }));
     expect(await upload(csv('text/csv'))).toMatchObject({
+      ok: false,
+      formError: expect.stringMatching(message) as string,
+    });
+  });
+});
+
+describe('the acts on an import', () => {
+  const act = (action: typeof approveImport, extra: Record<string, string> = {}) => {
+    const formData = new FormData();
+    const fields = { idempotencyKey: KEY, importId: IMPORT, rowVersion: '3', ...extra };
+    for (const [name, value] of Object.entries(fields)) formData.set(name, value);
+    return action(null, formData);
+  };
+
+  it.each([
+    [approveImport, 'approve', {}, { row_version: 3 }],
+    [withdrawImport, 'withdraw', {}, { row_version: 3 }],
+    [
+      rejectImport,
+      'reject',
+      { reason: ' Wrong file. ' },
+      { row_version: 3, reason: 'Wrong file.' },
+    ],
+  ])('sends the version it was read at', async (action, verb, extra, body) => {
+    apiPost.mockResolvedValue({});
+    expect(await act(action, extra)).toMatchObject({ ok: true });
+    expect(apiPost).toHaveBeenCalledWith(`/api/v1/member-imports/${IMPORT}/${verb}`, body, KEY);
+  });
+
+  it('needs a reason to reject', async () => {
+    expect(await act(rejectImport, { reason: ' ' })).toMatchObject({
+      fieldErrors: { reason: expect.stringMatching(/Give a reason/) as string },
+    });
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [409, 'member.import_not_open', /already decided, withdrawn or finished/],
+    [409, 'member.import_stale', /changed since you opened it/],
+    [403, 'member.import_checker_is_author', /somebody else has to decide/],
+    [403, 'member.import_not_author', /Only the person who uploaded/],
+  ])('explains %s %s', async (status, code, message) => {
+    apiPost.mockRejectedValue(new BackendApiError(status, { code, requestId: 'req-1' }));
+    expect(await act(approveImport)).toMatchObject({
       ok: false,
       formError: expect.stringMatching(message) as string,
     });

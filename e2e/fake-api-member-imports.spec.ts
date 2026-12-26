@@ -23,7 +23,12 @@ async function client(request: APIRequestContext, scenario: ScenarioName = 'memb
     });
   const get = (path: string) => request.get(api(`/member-imports${path}`), { headers });
   const detail = async (id: string) => (await (await get(`/${id}`)).json()) as Detail;
-  return { headers, upload, get, detail };
+  const act = (id: string, verb: string, data: unknown) =>
+    request.post(api(`/member-imports/${id}/${verb}`), {
+      headers: { ...headers, 'Idempotency-Key': randomUUID() },
+      data,
+    });
+  return { upload, get, detail, act };
 }
 
 test.describe('fake API member imports (platform #549)', () => {
@@ -105,5 +110,48 @@ test.describe('fake API member imports (platform #549)', () => {
     const checker = await client(request, 'members-imports-checker');
     expect((await checker.get('')).status()).toBe(200);
     expect(await codeOf(await checker.upload(GOOD))).toEqual([403, 'forbidden']);
+  });
+
+  test('is decided by a second person, then applied', async ({ request }) => {
+    const { act, upload, detail } = await client(request, 'members-imports-open');
+    expect(await codeOf(await act(IMPORT_IDS.pending, 'withdraw', { row_version: 1 }))).toEqual([
+      403,
+      'member.import_not_author',
+    ]);
+    expect(await codeOf(await act(IMPORT_IDS.pending, 'approve', { row_version: 0 }))).toEqual([
+      409,
+      'member.import_stale',
+    ]);
+    const approved = await act(IMPORT_IDS.pending, 'approve', { row_version: 1 });
+    expect(await approved.json()).toMatchObject({ status: 'APPROVED', row_version: 2 });
+    expect((await detail(IMPORT_IDS.pending)).batch.status).toBe('APPROVED');
+    expect((await detail(IMPORT_IDS.pending)).batch).toMatchObject({
+      status: 'APPLIED',
+      decided_by: IDS.jane,
+      failure_code: null,
+    });
+    expect(await codeOf(await act(IMPORT_IDS.pending, 'approve', { row_version: 3 }))).toEqual([
+      409,
+      'member.import_not_open',
+    ]);
+    const { id: own } = (await (await upload(GOOD)).json()) as { id: string };
+    await detail(own);
+    expect(await codeOf(await act(own, 'approve', { row_version: 1 }))).toEqual([
+      403,
+      'member.import_checker_is_author',
+    ]);
+    expect(await (await act(own, 'withdraw', { row_version: 1 })).json()).toMatchObject({
+      status: 'WITHDRAWN',
+    });
+  });
+
+  test('is rejected with a reason', async ({ request }) => {
+    const { act, detail } = await client(request, 'members-imports-open');
+    expect((await act(IMPORT_IDS.pending, 'reject', { row_version: 1 })).status()).toBe(400);
+    await act(IMPORT_IDS.pending, 'reject', { row_version: 1, reason: 'The wrong file.' });
+    expect((await detail(IMPORT_IDS.pending)).batch).toMatchObject({
+      status: 'REJECTED',
+      decision_reason: 'The wrong file.',
+    });
   });
 });
