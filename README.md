@@ -733,6 +733,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   starting from the approved one's values; a second person with `bylaw.approve` approves or rejects
   it, and only the proposer withdraws it. The platform keeps one pending version, so the form gives
   way to a link to it. An approval ends the version before it the day before the new one starts.
+  By-laws may be stricter than the law, never looser (platform pull request 814): the list, the
+  record and the form say which values go beyond it and the limit that applies instead
+  (`legal_limit_breaches`), and a pending version that does can only be rejected or withdrawn.
 - Message templates (`/admin/message-templates`, `modules/administration/message-templates/`) lists the
   texts of the messages to applicants and members (`GET /api/v1/tenant/notification-templates`,
   platform #536): the institution's own wording, then the platform's. A message's page shows both and

@@ -36,6 +36,23 @@ const parametersSchema = z
     allowedMemberTypes: values.allowed_member_types,
   }));
 
+/** A value looser than the law, and the limit the platform applies in its place (ADR 0062 P13). */
+const breachSchema = z
+  .object({
+    parameter: z.string(),
+    stated: z.number().int(),
+    legal_limit: z.number().int(),
+    limit_kind: z.enum(['MAXIMUM', 'MINIMUM']),
+  })
+  .transform((breach) => ({
+    parameter: breach.parameter,
+    stated: breach.stated,
+    legalLimit: breach.legal_limit,
+    limitKind: breach.limit_kind,
+  }));
+
+export type BylawLimitBreach = z.output<typeof breachSchema>;
+
 export type BylawParameters = z.output<typeof parametersSchema>;
 
 export const bylawVersionSchema = z
@@ -46,6 +63,8 @@ export const bylawVersionSchema = z
     effective_from: businessDateSchema,
     effective_to: businessDateSchema.nullable(),
     parameters: parametersSchema,
+    // A platform older than the limits (pull request 814) sends none.
+    legal_limit_breaches: z.array(breachSchema).default([]),
     proposed_by: uuidSchema,
     proposed_at: instantSchema,
     decided_by: uuidSchema.nullable(),
@@ -60,6 +79,7 @@ export const bylawVersionSchema = z
     effectiveFrom: version.effective_from,
     effectiveTo: version.effective_to,
     parameters: version.parameters,
+    legalLimitBreaches: version.legal_limit_breaches,
     proposedBy: version.proposed_by,
     proposedAt: version.proposed_at,
     decidedBy: version.decided_by,

@@ -5,6 +5,7 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import Box from '@mui/material/Box';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
 import NextLink from '@/components/navigation/next-link';
@@ -67,7 +68,12 @@ export function BylawDirectoryTable({ versions }: { versions: readonly BylawVers
               </TableCell>
               <TableCell>{memberTypeNames(version.parameters.allowedMemberTypes)}</TableCell>
               <TableCell>
-                <StatusChip value={version.status} />
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  <StatusChip value={version.status} />
+                  {version.legalLimitBreaches.length > 0 && (
+                    <StatusChip value="BEYOND_LAW" label="Beyond the law" tone="warning" />
+                  )}
+                </Box>
               </TableCell>
             </TableRow>
           ))}

@@ -548,6 +548,11 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     message:
       'A value is outside what the by-laws allow. Check the fee, the notice, the dormancy and the member types.',
   },
+  'member.bylaw_beyond_legal_limit': {
+    title: 'Beyond the law',
+    message:
+      "The exit notice is longer, or the dormancy shorter, than the law allows on the start date. Your market's regulatory profile states the limits.",
+  },
   'member.bylaw_currency_not_functional': {
     title: 'Check the details',
     message:

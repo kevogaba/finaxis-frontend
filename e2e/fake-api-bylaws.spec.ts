@@ -47,6 +47,7 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
         dormancy_months: 12,
         allowed_member_types: ['INDIVIDUAL', 'GROUP'],
       },
+      legal_limit_breaches: [],
       proposed_by: IDS.checker,
       proposed_at: '2026-07-02T09:00:00Z',
       decided_by: IDS.jane,
@@ -113,6 +114,28 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
       parameters: [...listed(VALUES), { parameter_key: 'dormancy_months', value: 6 }],
     });
     expect(await codeOf(repeated)).toBe('member.bylaw_parameter_duplicate');
+  });
+
+  test('a version the law overtook is flagged, and a looser one refused', async ({ request }) => {
+    const { get, post } = await client(request, 'bylaws-beyond-law');
+    expect(await (await get(`${PATH}/${BYLAW_IDS.approved}`)).json()).toMatchObject({
+      legal_limit_breaches: [
+        { parameter: 'exit_notice_days', stated: 60, legal_limit: 45, limit_kind: 'MAXIMUM' },
+        { parameter: 'dormancy_months', stated: 12, legal_limit: 18, limit_kind: 'MINIMUM' },
+      ],
+    });
+    // An ended or rejected version is not judged.
+    for (const id of [BYLAW_IDS.superseded, BYLAW_IDS.rejected]) {
+      expect(await (await get(`${PATH}/${id}`)).json()).toMatchObject({ legal_limit_breaches: [] });
+    }
+    const refused = await post(`${PATH}/${BYLAW_IDS.pending}/approve`, {});
+    expect(refused.status()).toBe(422);
+    expect(await codeOf(refused)).toBe('member.bylaw_beyond_legal_limit');
+
+    const limited = await client(request, 'bylaws-law');
+    const looser = await limited.propose('01-10-2026', { ...VALUES, exit_notice_days: 46 });
+    expect(await codeOf(looser)).toBe('member.bylaw_beyond_legal_limit');
+    expect((await limited.propose('01-10-2026')).status()).toBe(201);
   });
 
   test('an approval ends the version before it the day before', async ({ request }) => {

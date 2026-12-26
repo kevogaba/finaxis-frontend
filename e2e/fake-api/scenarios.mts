@@ -5848,6 +5848,12 @@ const BUILDERS = {
   bylaws: () => bylawsScenario(),
   'bylaws-pending': () => bylawsScenario(IDS.checker),
   'bylaws-own-pending': () => bylawsScenario(IDS.jane),
+  /** The law has since tightened: the approved version and the pending one both go beyond it. */
+  'bylaws-beyond-law': () => ({
+    ...bylawsScenario(IDS.checker),
+    bylawLimits: { max_exit_notice_days: 45, min_dormancy_months: 18 },
+  }),
+  'bylaws-law': () => ({ ...bylawsScenario(), bylawLimits: { max_exit_notice_days: 45 } }),
   'bylaws-empty': greenfieldTenant,
   'bylaws-denied': () =>
     withoutPermission(bylawsScenario(), 'bylaw.view', 'bylaw.propose', 'bylaw.approve'),

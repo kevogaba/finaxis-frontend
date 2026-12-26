@@ -1053,6 +1053,8 @@ export interface RunState {
   authorityLimits?: FakeAuthorityLimit[];
   /** The tenant's by-law versions (#534, V77). */
   bylaws?: FakeBylawVersion[];
+  /** The market's limits on by-laws (platform pull request 814); absent, there is no limit. */
+  bylawLimits?: { max_exit_notice_days?: number; min_dormancy_months?: number };
   /** The institutions' own message texts (#536, V80). */
   messageTemplates?: FakeMessageTemplate[];
   /** Absent, as in every seeded pack, the readiness and submission are blocked. */

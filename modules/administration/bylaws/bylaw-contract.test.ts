@@ -35,6 +35,7 @@ describe('by-law version contract', () => {
         dormancyMonths: 12,
         allowedMemberTypes: ['INDIVIDUAL', 'GROUP'],
       },
+      legalLimitBreaches: [],
       proposedBy: wire.proposed_by,
       proposedAt: wire.proposed_at,
       decidedBy: wire.decided_by,
@@ -54,6 +55,20 @@ describe('by-law version contract', () => {
   ])('refuses %s', (_case, change) => {
     const parameters = { ...wire.parameters, ...change };
     expect(bylawVersionSchema.safeParse({ ...wire, parameters }).success).toBe(false);
+  });
+
+  it('reads the values the law overrides', () => {
+    const breach = {
+      parameter: 'exit_notice_days',
+      stated: 60,
+      legal_limit: 45,
+      limit_kind: 'MAXIMUM',
+    };
+    expect(
+      bylawVersionSchema.parse({ ...wire, legal_limit_breaches: [breach] }).legalLimitBreaches,
+    ).toEqual([
+      { parameter: 'exit_notice_days', stated: 60, legalLimit: 45, limitKind: 'MAXIMUM' },
+    ]);
   });
 
   it('refuses a status it does not know', () => {
