@@ -19,6 +19,7 @@ const person = (displayName: string, id = 1): MemberSummary => ({
   homeBranchName: 'Head Office',
   displayName,
   createdAt: '2026-01-12T08:30:00Z',
+  submittedAt: null,
   rowVersion: 0,
 });
 const found = (names: string[], number = 0, totalItems = names.length): SearchOutcome => ({

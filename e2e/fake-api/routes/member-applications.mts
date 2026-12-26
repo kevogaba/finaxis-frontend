@@ -24,6 +24,7 @@ import {
   invalidParameter,
   isMinor,
   isoOfWire,
+  lockDraft,
   mutableMember,
   mutationAnswer,
   recordMemberEvent,
@@ -316,6 +317,68 @@ function requireState(
   }
 }
 
+/** Who holds an identity number already: `uq_member_identifier_live`, for every type but email. */
+const LIVE: readonly FakeMember['status'][] = [
+  'SUBMITTED',
+  'UNDER_REVIEW',
+  'APPROVED',
+  'ACTIVE',
+  'DORMANT',
+  'SUSPENDED',
+  'EXITING',
+];
+
+function takenIdentifier(state: RunState, member: FakeMember): string | undefined {
+  const others = (state.members ?? []).filter(
+    ({ id, organisationId, status }) =>
+      id !== member.id && organisationId === member.organisationId && LIVE.includes(status),
+  );
+  return member.identifiers?.find(
+    ({ type, value }) =>
+      type !== 'EMAIL' &&
+      others.some(({ identifiers }) =>
+        identifiers?.some((held) => held.type === type && held.value === value),
+      ),
+  )?.type;
+}
+
+const refusal = (status: number, code: string, field: string | null) =>
+  problem(
+    status,
+    code,
+    'Refused.',
+    field === null ? null : [{ field, code: 'invalid', message: 'Refused.' }],
+  );
+
+/** `member.capture`, its author, a draft at the version read; then the first thing it lacks. */
+async function submit(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const rowVersion = versionOf(objectBody(raw, ['row_version']));
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = lockDraft(context, access, rowVersion);
+    const { requirements, blockedBy } = applicationProblems(context.state, member);
+    const [unknown] = blockedBy;
+    if (unknown !== undefined) throw problem(409, unknown, 'Not set up.');
+    const [first] = requirements;
+    if (first) throw refusal(422, first.code, first.item);
+    const taken = takenIdentifier(context.state, member);
+    if (taken !== undefined) throw refusal(409, 'member.identifier_duplicate', taken);
+    member.submittedAt = new Date().toISOString();
+    member.submittedBy = access.membership.userId;
+    move(context, access, member, {
+      transition: 'SUBMIT',
+      to: 'SUBMITTED',
+      action: 'member.submit',
+      reason: null,
+    });
+    return mutationAnswer(member);
+  });
+}
+
 /** Gives up a draft or an approved application: its author with `member.capture`, anyone else, or an
  * author who no longer holds it, with `member.approve`. */
 async function withdraw(context: RouteContext): Promise<void> {
@@ -353,5 +416,6 @@ export const memberApplicationRoutes: Route[] = [
   route('GET', `${PATH}/capture-options`, captureOptions),
   route('GET', `${PATH}/:member_id/readiness`, readiness),
   route('GET', `${PATH}/:member_id/transitions`, transitions),
+  route('POST', `${PATH}/:member_id/submit`, submit),
   route('POST', `${PATH}/:member_id/withdraw`, withdraw),
 ];

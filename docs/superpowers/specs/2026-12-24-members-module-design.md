@@ -74,8 +74,9 @@ by identity number are recorded. The criterion and the page number are component
 that list state is in the URL gains this as a named exception. A 429 says to wait a minute.
 
 **Applications.** One tab per status, since the platform filters by one: Drafts, To verify (Submitted),
-To decide (Under review), To admit (Approved), Rejected, Withdrawn. Until applications can be submitted
-only Drafts is built. The tab is in the URL.
+To decide (Under review), To admit (Approved), Rejected, Withdrawn. The tab is the
+address (`/members/applications/to-verify`), and drafts have the plain one. The three stages that wait for somebody are listed the longest
+waiting first, by the platform. Submit is offered once `readiness` finds nothing missing and nothing it couldn't check.
 
 **Start an application.** Member type, first, middle and last name, home branch, preferred language.
 The types are the ones the by-laws in force admit; with one, the type is not asked. Home branches are the

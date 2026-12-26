@@ -862,6 +862,12 @@ export const MEMBER_IDS = {
   withdrawn: '1e000000-0000-4000-8000-000000000032',
   draft: '1e000000-0000-4000-8000-000000000030',
   checkerDraft: '1e000000-0000-4000-8000-000000000031',
+  /** `members-queue`: applications at each stage, the checker's but for `ownSubmitted`, Jane's. */
+  submitted: '1e000000-0000-4000-8000-000000000040',
+  ownSubmitted: '1e000000-0000-4000-8000-000000000041',
+  underReview: '1e000000-0000-4000-8000-000000000042',
+  approved: '1e000000-0000-4000-8000-000000000043',
+  rejected: '1e000000-0000-4000-8000-000000000044',
   branchReaderRole: '1e100000-0000-4000-8000-000000000001',
   branchReaderGrant: '1e100000-0000-4000-8000-000000000002',
 } as const;
@@ -1376,6 +1382,92 @@ function membersReadyScenario(): RunState {
     } satisfies Partial<FakeMember>);
   }
   return state;
+}
+
+/** `members` with applications at each later stage, whole, as only a whole one is submitted. */
+function membersQueueScenario(): RunState {
+  const state = membersReadyScenario();
+  const whole = state.members?.find(({ id }) => id === MEMBER_IDS.draft);
+  const { person, addresses, documents, relatedParties, consents } = whole ?? {};
+  const REJECTED_FOR = 'The applicant lives outside the area the society serves.';
+  const at = (
+    id: string,
+    firstName: string,
+    status: FakeMember['status'],
+    submittedAt: string,
+    over: Partial<FakeMember> = {},
+  ): FakeMember => {
+    const number = id.slice(-2);
+    const verificationStatus = status === 'SUBMITTED' ? 'UNVERIFIED' : 'VERIFIED';
+    const identifier = (
+      last: number,
+      type: FakeMemberIdentifier['type'],
+      value: string,
+      checked = true,
+    ): FakeMemberIdentifier => ({
+      id: `1e2000${number}-0000-4000-8000-00000000000${last}`,
+      type,
+      value,
+      verificationStatus: checked ? verificationStatus : 'UNVERIFIED',
+    });
+    const by = over.createdBy ?? IDS.checker;
+    return member({
+      id,
+      displayName: `${firstName} Applicant`,
+      status,
+      submittedAt,
+      submittedBy: by,
+      rowVersion: 2,
+      person: person && { ...person, firstName, lastName: 'Applicant' },
+      addresses,
+      documents: documents?.map((document) => ({
+        ...document,
+        id: document.id.replace('1e600000', `1e6200${number}`),
+      })),
+      relatedParties: relatedParties?.map((party) => ({
+        ...party,
+        id: party.id.replace('1e300000', `1e3000${number}`),
+      })),
+      consents: consents?.map((consent) => ({
+        ...consent,
+        id: consent.id.replace('1e700000', `1e7000${number}`),
+      })),
+      identifiers: [
+        identifier(1, 'NATIONAL_ID', `300000${number}`),
+        identifier(2, 'TAX_ID', `A0030000${number}C`),
+        identifier(3, 'PHONE', `+2547000001${number}`, false),
+      ],
+      transitions: [
+        {
+          id: `1e9000${number}-0000-4000-8000-000000000001`,
+          transition: 'SUBMIT',
+          from: 'DRAFT',
+          to: 'SUBMITTED',
+          occurredAt: submittedAt,
+          actorId: by,
+          reason: null,
+        },
+      ],
+      createdBy: by,
+      ...over,
+    });
+  };
+  return {
+    ...state,
+    members: [
+      ...(state.members ?? []),
+      at(MEMBER_IDS.submitted, 'Faraja', 'SUBMITTED', '2026-09-03T08:00:00Z'),
+      at(MEMBER_IDS.ownSubmitted, 'Zawadi', 'SUBMITTED', '2026-09-01T08:00:00Z', {
+        createdBy: IDS.jane,
+      }),
+      at(MEMBER_IDS.underReview, 'Halima', 'UNDER_REVIEW', '2026-08-30T08:00:00Z'),
+      at(MEMBER_IDS.approved, 'Ismail', 'APPROVED', '2026-08-28T08:00:00Z'),
+      at(MEMBER_IDS.rejected, 'Juma', 'REJECTED', '2026-08-20T08:00:00Z', {
+        statusReason: REJECTED_FOR,
+        closedOn: '2026-08-25',
+      }),
+    ],
+  };
 }
 
 /** `members` with records past their time: an application withdrawn long ago, and a former member
@@ -5595,6 +5687,7 @@ const BUILDERS = {
   },
   // Jane's draft with everything the platform asks for, and nothing more.
   'members-ready': membersReadyScenario,
+  'members-queue': membersQueueScenario,
   // The regulatory pack and the by-laws don't say what a member needs, as no seeded pack does yet.
   'members-kyc-unset': () => ({ ...membersScenario(), memberKyc: undefined, bylaws: [] }),
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),

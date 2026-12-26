@@ -5,7 +5,7 @@ import type { MemberRecord } from '../record/member-record-contract';
 import { isErased } from './application-rules';
 
 /** What somebody can do to a whole application, beside filling it in. */
-export type ApplicationAct = 'withdraw';
+export type ApplicationAct = 'submit' | 'withdraw';
 
 type Application = Pick<MemberRecord, 'status' | 'homeBranchId' | 'displayName' | 'createdBy'>;
 

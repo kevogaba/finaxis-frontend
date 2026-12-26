@@ -11,7 +11,6 @@ export interface MemberNoun {
   many: string;
 }
 export const MEMBERS: MemberNoun = { one: 'member', many: 'members' };
-export const DRAFTS: MemberNoun = { one: 'draft', many: 'drafts' };
 
 export function countLabel(total: number, noun: MemberNoun, scoped: boolean): string {
   const count = `${total} ${total === 1 ? noun.one : noun.many}`;

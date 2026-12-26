@@ -87,6 +87,11 @@ const byName = (a: FakeMember, b: FakeMember) =>
   a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase()) ||
   a.id.localeCompare(b.id);
 
+/** The lists somebody works through: the longest waiting first (`JooqMemberStore`). */
+const WAITING = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'];
+const bySubmission = (a: FakeMember, b: FakeMember) =>
+  (a.submittedAt ?? '').localeCompare(b.submittedAt ?? '') || a.id.localeCompare(b.id);
+
 export const invalidParameter = (name: string) =>
   problem(400, 'invalid_parameter', `Invalid value for parameter '${name}'.`);
 
@@ -120,7 +125,7 @@ function list(context: RouteContext): void {
         (type === null || member.memberType === type) &&
         (mine === 'false' || member.createdBy === access.membership.userId),
     )
-    .sort(byName);
+    .sort(status !== null && WAITING.includes(status) ? bySubmission : byName);
   const page = pageOf(rows, query);
   sendJson(context.res, 200, {
     ...page,
@@ -333,7 +338,7 @@ function detail(context: RouteContext): void {
     })),
     updated_at: member.updatedAt ?? summary.created_at,
     created_by: member.createdBy,
-    submitted_by: null,
+    submitted_by: member.submittedBy ?? null,
     decided_by: null,
     status_reason: member.statusReason ?? null,
     pending_change_id: null,
@@ -764,7 +769,11 @@ export function mutableMember(
   return member;
 }
 
-function lockDraft(context: RouteContext, access: AccessContext, rowVersion: number): FakeMember {
+export function lockDraft(
+  context: RouteContext,
+  access: AccessContext,
+  rowVersion: number,
+): FakeMember {
   const member = mutableMember(context, access, CAPTURE);
   if (member.createdBy !== access.membership.userId) {
     throw problem(403, 'member.not_author', 'Only the person who captured it may amend it.');

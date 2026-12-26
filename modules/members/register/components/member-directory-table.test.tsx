@@ -13,6 +13,7 @@ const MEMBER: MemberSummary = {
   homeBranchName: 'Head Office',
   displayName: 'Achieng Sample',
   createdAt: '2026-01-12T22:30:00Z',
+  submittedAt: null,
   rowVersion: 3,
 };
 const columns = () => screen.getAllByRole('columnheader').map(({ textContent }) => textContent);
@@ -30,8 +31,26 @@ describe('MemberDirectoryTable', () => {
   });
 
   it('says when an application was started, on the institution’s own day', () => {
-    renderWithProviders(<MemberDirectoryTable members={[MEMBER]} startedIn="Africa/Nairobi" />);
+    renderWithProviders(
+      <MemberDirectoryTable
+        members={[MEMBER]}
+        applications={{ since: 'started', timeZone: 'Africa/Nairobi' }}
+      />,
+    );
     expect(columns()).toEqual(['Name', 'Type', 'Branch', 'Started']);
     expect(screen.getByText('13 Jan 2026')).toBeInTheDocument();
+  });
+
+  it('says when an application was last submitted', () => {
+    const submitted = { ...MEMBER, submittedAt: '2026-02-01T08:00:00Z' };
+    renderWithProviders(
+      <MemberDirectoryTable
+        members={[submitted, { ...MEMBER, id: 'x', displayName: 'Never Sent' }]}
+        applications={{ since: 'submitted', timeZone: 'Africa/Nairobi' }}
+      />,
+    );
+    expect(columns()).toEqual(['Name', 'Type', 'Branch', 'Submitted']);
+    expect(screen.getByText('1 Feb 2026')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /Never Sent/ })).toHaveTextContent('—');
   });
 });

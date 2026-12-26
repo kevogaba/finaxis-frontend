@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
-import { withdrawApplication } from '../act-actions';
+import { submitApplication, withdrawApplication } from '../act-actions';
 import type { ApplicationAct } from '../acts';
 
 interface MemberActionsBarProps {
@@ -29,11 +29,36 @@ export function MemberActionsBar({
   const close = () => {
     setOpen(null);
   };
+  const dialog = (act: ApplicationAct, done: string) => ({
+    open: open === act,
+    contextOrganisationId,
+    fields: () => (
+      <>
+        <input type="hidden" name="memberId" value={member.id} />
+        <input type="hidden" name="rowVersion" value={member.rowVersion} />
+      </>
+    ),
+    onClose: close,
+    onSuccess: () => {
+      close();
+      notify(done);
+    },
+  });
   return (
     <>
       <HeaderActions
         subject={member.displayName}
-        primary={next}
+        primary={
+          acts.includes('submit')
+            ? {
+                id: 'submit',
+                label: 'Submit application',
+                onSelect: () => {
+                  setOpen('submit');
+                },
+              }
+            : next
+        }
         more={[
           ...(dataRequestHref
             ? [{ id: 'data-request', label: 'Record a data request', href: dataRequestHref }]
@@ -53,25 +78,21 @@ export function MemberActionsBar({
         ]}
       />
       <ReasonDialog
-        open={open === 'withdraw'}
+        {...dialog('submit', 'Application submitted for checking')}
+        title="Submit this application?"
+        description="Somebody else checks it, and it can't be changed while they do. If something is wrong, they send it back to you."
+        confirmLabel="Submit application"
+        reason="none"
+        action={submitApplication}
+      />
+      <ReasonDialog
+        {...dialog('withdraw', 'Application withdrawn')}
         tone="error"
         title="Withdraw this application?"
-        description="Use this when the applicant no longer wants to join. It can't be opened again, but its details are kept."
+        description="Use this when the applicant no longer wants to join. It can't be opened again: if they come back, start a new one."
         confirmLabel="Withdraw application"
         reason="required"
         action={withdrawApplication}
-        contextOrganisationId={contextOrganisationId}
-        fields={() => (
-          <>
-            <input type="hidden" name="memberId" value={member.id} />
-            <input type="hidden" name="rowVersion" value={member.rowVersion} />
-          </>
-        )}
-        onClose={close}
-        onSuccess={() => {
-          close();
-          notify('Application withdrawn');
-        }}
       />
     </>
   );

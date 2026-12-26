@@ -240,6 +240,12 @@ holds is found by `submit` alone. Refusals: 409 `member.not_draft`, 409 `member.
 
 ## Acts on an application, and its history
 
+`POST /api/v1/members/{id}/submit` with `{row_version}` sends a `DRAFT` for checking (`SUBMITTED`), by its author with `member.capture` at the
+branch, selected in the session. It runs the checks of `readiness` and refuses with the first thing missing: 422 with the requirement's `code`,
+and its `item` as the violation's `field`. It takes the identity numbers, so one another member holds is 409 `member.identifier_duplicate`,
+`field` its type. A source without a value is 409 with the code `blocked_by` holds. Before those come the draft's own refusals: 403
+`member.not_author`, 409 `member.not_draft`, `member.stale` and `member.erased`.
+
 `POST /api/v1/members/{id}/withdraw` with `{row_version, reason}` (a reason of 1 to 500 characters; the screen asks for 3) and an
 `Idempotency-Key` gives up a `DRAFT` or an `APPROVED` application, and answers `{id, status, row_version}`. Its author needs
 `member.capture` at the member's branch, and anybody else, or an author without it, `member.approve`. The identity numbers are free again and

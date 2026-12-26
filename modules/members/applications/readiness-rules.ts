@@ -46,26 +46,33 @@ const MISSING: Readonly<Record<string, string | ((item: string | null) => string
   'member.consent_required': 'their consent to use their personal data',
 };
 
+/** An identifier's label in the middle of a sentence. */
+export const identifierInSentence = (type: string) => inSentence(identifierTypeLabel(type));
+
 /** What is wrong with something recorded, as a sentence. */
 const WRONG: Readonly<Record<string, string | ((item: string | null) => string)>> = {
   'member.home_branch_not_active': 'The home branch is closed or suspended. Choose another.',
   'member.member_type_not_allowed': "The by-laws in force don't admit this type of member.",
   'member.signatory_not_active': 'Every signatory has to be an active member.',
   'member.under_age': 'An applicant has to be 18 or older.',
-  'member.identifier_expired': (item) =>
-    `The ${inSentence(identifierTypeLabel(item ?? ''))} has expired.`,
+  'member.identifier_expired': (item) => `The ${identifierInSentence(item ?? '')} has expired.`,
   'member.document_expired': (item) => `The ${inSentence(documentLabel(item ?? ''))} has expired.`,
   'member.allocation_incomplete': "The nominees' shares have to come to 100.00%.",
 };
 
-const wordsOf = (words: typeof MISSING, { code, item }: Requirement): string[] => {
+const wordsOf = (
+  words: typeof MISSING,
+  { code, item }: Pick<Requirement, 'code' | 'item'>,
+): string[] => {
   const known = words[code];
   if (known === undefined) return [];
   return [typeof known === 'string' ? known : known(item)];
 };
 
 /** What a section's requirements ask for, in words, or `undefined` for none. */
-export function needsText(requirements: readonly Requirement[]): string | undefined {
+export function needsText(
+  requirements: readonly Pick<Requirement, 'code' | 'item'>[],
+): string | undefined {
   if (requirements.length === 0) return undefined;
   const missing = requirements.flatMap((each) => wordsOf(MISSING, each));
   const sentences = [
@@ -158,4 +165,15 @@ export function unknownReasons(blockedBy: readonly string[]): string | null {
     (code) => REASONS[code] ?? "the institution's set-up isn't finished",
   );
   return and.format([...new Set(reasons)]);
+}
+
+/** What a refused submission says, or `null` for a refusal that is not about what is recorded. */
+export function submissionRefusal(code: string, field?: string): string | null {
+  if (code in REASONS || code.startsWith('regulatory.') || code.startsWith('member.bylaw_')) {
+    return `This application can't be submitted yet: ${unknownReasons([code]) ?? ''}. Ask your administrator to put that right.`;
+  }
+  if (code in MISSING || code in WRONG) {
+    return `Nothing was submitted. ${needsText([{ code, item: field ?? null }]) ?? ''}`;
+  }
+  return null;
 }
