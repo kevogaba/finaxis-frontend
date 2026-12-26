@@ -14,8 +14,6 @@ import {
   settingValueLabel,
   settingValueProblem,
   switchChange,
-  resetTurnsOff,
-  resetWarning,
   switchChecked,
   type SettingsSection,
 } from './settings-rules';
@@ -110,12 +108,9 @@ describe('settings rules', () => {
     expect(keys('members')).toEqual(['member_number_padding']);
   });
 
-  it('changes the time zone, the seven switches, the member-number format and the retention, and nothing else', () => {
+  it('changes the time zone, the ordinary switches, the member-number format and the retention, and nothing else', () => {
     expect(EDITABLE_KEYS).toEqual([
       'default_timezone',
-      'require_maker_checker_for_user_invites',
-      'require_maker_checker_for_branch_creation',
-      'require_maker_checker_for_period_close',
       'business_date_auto_advance_enabled',
       'member_number_prefix',
       'member_number_padding',
@@ -124,6 +119,7 @@ describe('settings rules', () => {
       'member_contact_change_notice_enabled',
       'member_fee_mapping_set_id',
       'member_exit_signed_request_required',
+      'require_maker_checker_for_share_reversals',
     ]);
   });
 
@@ -236,38 +232,24 @@ describe('settings rules', () => {
     expect(settingNote(setting('default_timezone'))).toBe('About default_timezone');
   });
 
-  it('asks for a reason, and says what it relaxes, before a maker-checker switch goes off', () => {
-    expect(switchChange('require_maker_checker_for_user_invites', false)).toEqual({
-      title: 'Turn off maker-checker for user invitations?',
-      description:
-        "The person who invites someone will be able to approve them, and the invited person will be able to approve their own membership. Each such approval is recorded as a high-severity event. The platform's own checks still apply.",
-      confirmLabel: 'Turn off',
-      reason: 'required',
-      done: 'Maker-checker for user invitations turned off',
-    });
-    expect(switchChange('require_maker_checker_for_branch_creation', false)).toMatchObject({
-      title: 'Turn off maker-checker for branch creation?',
-      description:
-        "The person who drafts or edits a branch will be able to activate it. Each such approval is recorded as a high-severity event. The platform's own checks still apply.",
-      reason: 'required',
-    });
-  });
-
-  it('keeps the reason optional for turning a switch on and for automatic advance', () => {
-    expect(switchChange('require_maker_checker_for_user_invites', true)).toMatchObject({
-      title: 'Turn on maker-checker for user invitations?',
-      confirmLabel: 'Turn on',
-      reason: 'optional',
-      done: 'Maker-checker for user invitations turned on',
-    });
+  it('says what an ordinary switch does before it changes', () => {
     expect(switchChange('business_date_auto_advance_enabled', true)).toMatchObject({
       title: 'Turn on automatic business date advance?',
-      reason: 'optional',
+      confirmLabel: 'Turn on',
+      done: 'Automatic business date advance turned on',
     });
     expect(switchChange('business_date_auto_advance_enabled', false)).toMatchObject({
       title: 'Turn off automatic business date advance?',
-      reason: 'optional',
+      confirmLabel: 'Turn off',
     });
+    // The one second-person check the platform kept as an ordinary setting.
+    for (const on of [true, false]) {
+      expect(switchChange('require_maker_checker_for_share_reversals', on)?.title).toBe(
+        `Turn ${on ? 'on' : 'off'} the second person for share reversals?`,
+      );
+    }
+    // The others go off by a request (GuardedSwitch), never here.
+    expect(switchChange('require_maker_checker_for_user_invites', false)).toBeNull();
   });
 
   // Platform #379/#416 (ADR 0048): the opposite polarity to the other two maker-checker switches.
@@ -285,17 +267,6 @@ describe('settings rules', () => {
     expect(invites(null)).toBe(true);
     expect(invites('false')).toBe(false);
     expect(switchChecked({ key: 'business_date_auto_advance_enabled', value: null })).toBe(false);
-  });
-
-  it('asks for a reason to turn the period-close switch off, and not to turn it on', () => {
-    expect(switchChange('require_maker_checker_for_period_close', false)).toMatchObject({
-      title: 'Turn off second-person approval to close a fiscal period?',
-      reason: 'required',
-    });
-    expect(switchChange('require_maker_checker_for_period_close', true)).toMatchObject({
-      title: 'Turn on second-person approval to close a fiscal period?',
-      reason: 'optional',
-    });
   });
 
   // TenantSettingCatalog @ d157449: `[A-Z0-9/-]{1,6}`, and 1 to 12.
@@ -334,21 +305,18 @@ describe('settings rules', () => {
     );
   });
 
-  it('says the branch code changes new member numbers only, and asks for no reason', () => {
+  it('says the branch code changes new member numbers only', () => {
     expect(switchChange('member_number_includes_branch_code', true)).toEqual({
       title: 'Turn on the branch code in member numbers?',
       description:
         "Each new member number will carry the code of the member's home branch. Existing numbers don't change.",
       confirmLabel: 'Turn on',
-      reason: 'optional',
       done: 'The branch code in member numbers turned on',
     });
     expect(switchChange('member_number_includes_branch_code', false)).toMatchObject({
       description: "New member numbers won't carry the branch code. Existing numbers don't change.",
-      reason: 'optional',
     });
     expect(switchChecked({ key: 'member_number_includes_branch_code', value: null })).toBe(false);
-    expect(resetTurnsOff('member_number_includes_branch_code')).toBe(false);
   });
 
   it('has the notice of a changed phone number on unless it was stored off', () => {
@@ -358,7 +326,6 @@ describe('settings rules', () => {
     );
     expect(switchChange('member_contact_change_notice_enabled', false)).toMatchObject({
       title: 'Turn off the notice of a changed phone number?',
-      reason: 'optional',
       done: 'The notice of a changed phone number turned off',
     });
   });
@@ -369,22 +336,6 @@ describe('settings rules', () => {
     expect(switchChecked({ key, value: 'true' })).toBe(true);
     expect(switchChange(key, true)).toMatchObject({
       title: 'Turn on the signed request to leave?',
-      reason: 'optional',
     });
-    expect(resetTurnsOff(key)).toBe(false);
-  });
-
-  // Reset restores the catalogue default, so a default-off maker-checker switch ends off.
-  it('treats Reset as turning a default-off maker-checker switch off, never the default-on ones', () => {
-    expect(resetTurnsOff('require_maker_checker_for_period_close')).toBe(true);
-    expect(resetTurnsOff('require_maker_checker_for_user_invites')).toBe(false);
-    expect(resetTurnsOff('require_maker_checker_for_branch_creation')).toBe(false);
-    // Default-off, but no control: automatic advance relaxes nothing.
-    expect(resetTurnsOff('business_date_auto_advance_enabled')).toBe(false);
-    expect(resetTurnsOff('default_timezone')).toBe(false);
-    expect(resetWarning('require_maker_checker_for_period_close')).toContain(
-      'Resetting turns this control off.',
-    );
-    expect(resetWarning('require_maker_checker_for_user_invites')).toBeNull();
   });
 });

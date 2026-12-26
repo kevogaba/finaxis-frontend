@@ -93,7 +93,7 @@ test('an approver is warned about roles with no account, then approves', async (
   await authenticate(context, testInfo, 'accounting-mapping-as-approver');
   await enter(page, PENDING, 'Kenya loans with penalties');
   await button(page, 'Approve').click();
-  await expect(dialog(page)).toContainText('13 roles have no account');
+  await expect(dialog(page)).toContainText('15 roles have no account');
   await expect(dialog(page)).toContainText('Penalty income');
   await dialog(page).getByRole('button', { name: 'Approve' }).click();
   await expect(statusChip(page, 'Approved').first()).toBeVisible();

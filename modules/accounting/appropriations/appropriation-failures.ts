@@ -187,6 +187,9 @@ export const TRANSITION_FAILURES: Readonly<Record<AppropriationTransition, Failu
     appropriation_self_reversal: say(
       'You prepared or approved this appropriation, so someone else must reverse it.',
     ),
+    appropriation_has_dividend: say(
+      'A dividend rests on this appropriation. Cancel or reverse the dividend first.',
+    ),
     appropriation_reversal_reason_required: onField('reason', REASON_MIN),
     reversal_date_before_original: onField(
       'postingDate',

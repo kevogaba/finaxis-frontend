@@ -305,7 +305,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   their balance and threshold.
 - **AG-52: the trial balance export can't leave closing journals out,** though the report can. Ask:
   `exclude_closing_journals` on the export.
-- **AG-53: nothing serves the account roles, or says what uses a mapping set.** The 18 roles, their classes and
+- **AG-53: nothing serves the account roles, or says what uses a mapping set.** The 20 roles, their classes and
   the control-account rule are copied into the frontend (`modules/accounting/mapping-sets/account-roles.ts`). No
   route tells which posting rules need a role the set lacks, or which rules or products use a set, so the
   approval dialog warns about every unmapped role and the retire dialog can only ask people to check first. Ask:
@@ -357,3 +357,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   holds; reversing a later journal of the posting from its own branch answers `reversal_branch_mismatch`, whose message
   can't name the right branch. Ask: the posting's journals on the record or its lineage, and a named code for the
   permission.
+- **AG-64: a journal doesn't say that only its own module reverses it.** The platform refuses
+  `module_journal_not_reversible` for a module that declares itself (`JournalReversalOwner`; today `shares`), and no
+  answer names those modules, so the frontend keeps the list (`posted-rules.ts`) and names the refusal for a newer one.
+  Ask: whether a journal can be reversed here, on the record.

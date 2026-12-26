@@ -40,20 +40,21 @@ postable, non-control account in the functional currency, and:
 
 All have the `accounting.` prefix.
 
-| Route                  | Status | Code                                   | Raised when                                                          |
-| ---------------------- | -----: | -------------------------------------- | -------------------------------------------------------------------- |
-| Reverse a journal      |    422 | `closing_journal_not_reversible`       | a `CLOSING` journal                                                  |
-| Reverse a journal      |    422 | `opening_journal_not_reversible`       | an `OPENING` journal; the whole batch is reversed instead            |
-| Close, approve a close |    409 | `fiscal_year_has_open_period`          | the year's final period, while another period isn't closed or locked |
-| Close, approve a close |    409 | `retained_earnings_account_missing`    | the year's final period, with no active `RETAINED_EARNINGS` account  |
-| Close, approve a close |    409 | `year_end_close_scope_too_large`       | more than 2,000 accounts to clear in one branch                      |
-| Reopen a period        |    409 | `fiscal_year_closed`                   | an earlier period of a year whose final period is closed or locked   |
-| Reopen a period        |    409 | `fiscal_year_followed_by_closed_year`  | the final period, while a later year has a closed or locked period   |
-| Create a fiscal year   |    422 | `fiscal_year_not_statutory`            | the dates don't fit the regulatory pack's financial year             |
-| Deactivate an account  |    409 | `fx_realised_account_in_use`           | the `FX_REALISED` account                                            |
-| Deactivate an account  |    409 | `retained_earnings_account_in_use`     | the `RETAINED_EARNINGS` account                                      |
-| Deactivate an account  |    409 | `inter_branch_account_in_use`          | the `INTER_BRANCH` account                                           |
-| Deactivate an account  |    409 | `gl_account_referenced_by_mapping_set` | an approved mapping set uses the account                             |
+| Route                  | Status | Code                                   | Raised when                                                                          |
+| ---------------------- | -----: | -------------------------------------- | ------------------------------------------------------------------------------------ |
+| Reverse a journal      |    422 | `closing_journal_not_reversible`       | a `CLOSING` journal                                                                  |
+| Reverse a journal      |    422 | `opening_journal_not_reversible`       | an `OPENING` journal; the whole batch is reversed instead                            |
+| Reverse a journal      |    422 | `module_journal_not_reversible`        | a journal of a module that reverses its own, today `shares` (`JournalReversalOwner`) |
+| Close, approve a close |    409 | `fiscal_year_has_open_period`          | the year's final period, while another period isn't closed or locked                 |
+| Close, approve a close |    409 | `retained_earnings_account_missing`    | the year's final period, with no active `RETAINED_EARNINGS` account                  |
+| Close, approve a close |    409 | `year_end_close_scope_too_large`       | more than 2,000 accounts to clear in one branch                                      |
+| Reopen a period        |    409 | `fiscal_year_closed`                   | an earlier period of a year whose final period is closed or locked                   |
+| Reopen a period        |    409 | `fiscal_year_followed_by_closed_year`  | the final period, while a later year has a closed or locked period                   |
+| Create a fiscal year   |    422 | `fiscal_year_not_statutory`            | the dates don't fit the regulatory pack's financial year                             |
+| Deactivate an account  |    409 | `fx_realised_account_in_use`           | the `FX_REALISED` account                                                            |
+| Deactivate an account  |    409 | `retained_earnings_account_in_use`     | the `RETAINED_EARNINGS` account                                                      |
+| Deactivate an account  |    409 | `inter_branch_account_in_use`          | the `INTER_BRANCH` account                                                           |
+| Deactivate an account  |    409 | `gl_account_referenced_by_mapping_set` | an approved mapping set uses the account                                             |
 
 ### 1.5 Permissions
 
@@ -505,14 +506,15 @@ moment of posting can be used, and retiring one takes effect at once.
 A closed list, which no route serves (AG-53). An account fits when it is active, postable, has no designation, is
 of an allowed class, and isn't a control account unless the role allows one.
 
-| Classes           | Roles (control account allowed)                       | Roles (no control account)                                         |
-| ----------------- | ----------------------------------------------------- | ------------------------------------------------------------------ |
-| Asset             | `PRINCIPAL`, `INTEREST_RECEIVABLE`, `FEES_RECEIVABLE` | `CASH`                                                             |
-| Asset, liability  |                                                       | `SETTLEMENT`, `INTEREST_IN_SUSPENSE`, `LOSS_ALLOWANCE`, `CLEARING` |
-| Liability         | `MEMBER_DEPOSITS`, `INTEREST_PAYABLE`                 | `TAX_PAYABLE`                                                      |
-| Equity, liability | `SHARE_CAPITAL`                                       |                                                                    |
-| Income            |                                                       | `INTEREST_INCOME`, `FEES`, `PENALTY_INCOME`, `RECOVERY_INCOME`     |
-| Expense           |                                                       | `INTEREST_EXPENSE`, `IMPAIRMENT_EXPENSE`                           |
+| Classes           | Roles (control account allowed)                         | Roles (no control account)                                         |
+| ----------------- | ------------------------------------------------------- | ------------------------------------------------------------------ |
+| Asset             | `PRINCIPAL`, `INTEREST_RECEIVABLE`, `FEES_RECEIVABLE`   | `CASH`                                                             |
+| Asset, liability  |                                                         | `SETTLEMENT`, `INTEREST_IN_SUSPENSE`, `LOSS_ALLOWANCE`, `CLEARING` |
+| Liability         | `MEMBER_DEPOSITS`, `INTEREST_PAYABLE`, `MEMBER_PAYABLE` | `TAX_PAYABLE`                                                      |
+| Equity            |                                                         | `DIVIDEND_RESERVE`                                                 |
+| Equity, liability | `SHARE_CAPITAL`                                         |                                                                    |
+| Income            |                                                         | `INTEREST_INCOME`, `FEES`, `PENALTY_INCOME`, `RECOVERY_INCOME`     |
+| Expense           |                                                         | `INTEREST_EXPENSE`, `IMPAIRMENT_EXPENSE`                           |
 
 ### 9.4 Checks, first failure wins
 

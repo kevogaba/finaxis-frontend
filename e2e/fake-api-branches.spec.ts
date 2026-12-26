@@ -622,12 +622,8 @@ test.describe('fake API branches (contract §E.3–§E.4)', () => {
   test('refuses to discard a draft with an active child branch (the closure guard)', async ({
     request,
   }) => {
-    const headers = await contextFor(request, 'branches', null);
     // Maker-checker off, so Jane can activate the child she drafted (ADR 0032).
-    await request.put(api('/tenant/settings/require_maker_checker_for_branch_creation'), {
-      headers,
-      data: { value: 'false', reason: 'One-person test' },
-    });
+    const headers = await contextFor(request, 'branches-self-approval', null);
     const draft = async (code: string, parent: string | null) => {
       const created = await request.post(api('/branches'), {
         headers,
@@ -914,21 +910,20 @@ test.describe('fake API branches (contract §E.3–§E.4)', () => {
   test("refuses an editor's activation, unless the branch maker-checker switch is off", async ({
     request,
   }) => {
-    const headers = await contextFor(request, 'branches', null);
     const thika = BRANCH_SCENARIO_IDS.thikaRoad; // Mary drafted it
-    await request.post(api(`/branches/${thika}/return`), {
-      headers,
-      data: { reason: 'Fix the name' },
-    });
-    expect(
-      (
-        await request.patch(api(`/branches/${thika}`), {
-          headers,
-          data: { branch_name: 'Thika Road Mall' },
-        })
-      ).status(),
-    ).toBe(200);
-    await request.post(api(`/branches/${thika}/submit`), { headers, data: {} });
+    const edited = async (scenario: ScenarioName) => {
+      const headers = await contextFor(request, scenario, null);
+      await request.post(api(`/branches/${thika}/return`), {
+        headers,
+        data: { reason: 'Fix the name' },
+      });
+      const data = { branch_name: 'Thika Road Mall' };
+      const patched = await request.patch(api(`/branches/${thika}`), { headers, data });
+      expect(patched.status()).toBe(200);
+      await request.post(api(`/branches/${thika}/submit`), { headers, data: {} });
+      return headers;
+    };
+    const headers = await edited('branches');
 
     const refused = await request.post(api(`/branches/${thika}/activate`), { headers, data: {} });
     expect(refused.status()).toBe(403);
@@ -950,13 +945,13 @@ test.describe('fake API branches (contract §E.3–§E.4)', () => {
       }),
     ]);
 
-    await request.put(api('/tenant/settings/require_maker_checker_for_branch_creation'), {
-      headers,
-      data: { value: 'false', reason: 'One-person test' },
+    const off = await edited('branches-self-approval');
+    const allowed = await request.post(api(`/branches/${thika}/activate`), {
+      headers: off,
+      data: {},
     });
-    const allowed = await request.post(api(`/branches/${thika}/activate`), { headers, data: {} });
     expect(allowed.status()).toBe(200);
-    expect(await auditedOn(request, headers, thika)).toContainEqual({
+    expect(await auditedOn(request, off, thika)).toContainEqual({
       action: 'branch.self_approve',
       reason: null,
     });

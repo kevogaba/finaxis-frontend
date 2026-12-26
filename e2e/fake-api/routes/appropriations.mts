@@ -412,6 +412,7 @@ const DRAFT_KEYS = [
   'declared_net_surplus',
   'statutory_reserve_amount',
   'transfers',
+  'dividend',
   'narrative',
 ];
 const TRANSFERS_MAX = 20;
@@ -431,6 +432,7 @@ type DraftInput = Pick<
   declared: string | null;
   statutory: string | null;
   transfers: { accountId: string; amount: string }[];
+  dividend: { accountId: string; amount: string } | null;
 };
 
 function patternField(body: Record<string, unknown>, key: string, pattern: RegExp): string | null {
@@ -443,15 +445,17 @@ function transfersOf(raw: unknown): DraftInput['transfers'] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) throw malformed();
   if (raw.length > TRANSFERS_MAX) throw invalidField('transfers', 'Size');
-  return raw.map((entry: unknown) => {
-    const transfer = objectBody(entry, ['gl_account_id', 'amount']);
-    const accountId = stringField(transfer, 'gl_account_id', { required: false });
-    const amount = patternField(transfer, 'amount', AMOUNT);
-    if (accountId === null) throw invalidField('transfers.gl_account_id', 'NotNull');
-    if (amount === null) throw invalidField('transfers.amount', 'NotNull');
-    if (!UUID.test(accountId)) throw malformed();
-    return { accountId: accountId.toLowerCase(), amount };
-  });
+  return raw.map((entry: unknown) => transferOf(entry, 'transfers'));
+}
+
+function transferOf(raw: unknown, field: string): DraftInput['transfers'][number] {
+  const transfer = objectBody(raw, ['gl_account_id', 'amount']);
+  const accountId = stringField(transfer, 'gl_account_id', { required: false });
+  const amount = patternField(transfer, 'amount', AMOUNT);
+  if (accountId === null) throw invalidField(`${field}.gl_account_id`, 'NotNull');
+  if (amount === null) throw invalidField(`${field}.amount`, 'NotNull');
+  if (!UUID.test(accountId)) throw malformed();
+  return { accountId: accountId.toLowerCase(), amount };
 }
 
 function draftInput(body: Record<string, unknown>): DraftInput {
@@ -473,6 +477,10 @@ function draftInput(body: Record<string, unknown>): DraftInput {
     declared: patternField(body, 'declared_net_surplus', SURPLUS),
     statutory: patternField(body, 'statutory_reserve_amount', AMOUNT),
     transfers: transfersOf(body.transfers),
+    dividend:
+      body.dividend === undefined || body.dividend === null
+        ? null
+        : transferOf(body.dividend, 'dividend'),
     narrative: stringField(body, 'narrative', { required: false }),
   };
 }
@@ -486,7 +494,8 @@ function requireNarrative(input: DraftInput): void {
 /** The lines, the statutory reserve's first, each on an account that may take it. */
 function judgeLines(state: RunState, input: DraftInput): FakeAppropriation['lines'] {
   const chart = chartOf(state);
-  const accounts = input.transfers.map(({ accountId }) => {
+  const dividends = input.dividend === null ? [] : [input.dividend];
+  const accounts = [...input.transfers, ...dividends].map(({ accountId }) => {
     const account = chart.find((candidate) => candidate.id === accountId);
     if (account === undefined) {
       throw refuse(404, 'gl_account_not_found', 'No such account exists for this organisation.');
@@ -522,6 +531,11 @@ function judgeLines(state: RunState, input: DraftInput): FakeAppropriation['line
         ]),
     ...input.transfers.map(({ accountId, amount }) => ({
       kind: 'RESERVE_TRANSFER',
+      accountId,
+      amount: atStorageScale(amount),
+    })),
+    ...dividends.map(({ accountId, amount }) => ({
+      kind: 'DIVIDEND',
       accountId,
       amount: atStorageScale(amount),
     })),

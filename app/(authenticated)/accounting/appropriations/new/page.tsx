@@ -27,17 +27,17 @@ export default async function NewAppropriationPage() {
         title="New appropriation"
         description="This creates a draft. After you submit it, someone else approves it, and only then does it post."
       />
-      <Paper>
-        {options === null && <ForbiddenState />}
-        {options?.ok === false && <ErrorState problem={options.problem} />}
-        {options?.ok && (
-          <AppropriationForm
-            {...options.value}
-            cancelHref="/accounting/appropriations"
-            contextOrganisationId={resolved?.context.organization.id}
-          />
-        )}
-      </Paper>
+      {options?.ok ? (
+        <AppropriationForm
+          {...options.value}
+          cancelHref="/accounting/appropriations"
+          contextOrganisationId={resolved?.context.organization.id}
+        />
+      ) : (
+        <Paper>
+          {options === null ? <ForbiddenState /> : <ErrorState problem={options.problem} />}
+        </Paper>
+      )}
     </>
   );
 }

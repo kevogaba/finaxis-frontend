@@ -58,6 +58,7 @@ test.describe('fake API tenant settings', () => {
       'require_maker_checker_for_member_import_verification',
       'require_maker_checker_for_member_status',
       'require_maker_checker_for_period_close',
+      'require_maker_checker_for_share_reversals',
       'require_maker_checker_for_user_invites',
     ]);
     const item = (key: string) => items.find((candidate) => candidate.key === key);
@@ -130,13 +131,13 @@ test.describe('fake API tenant settings', () => {
     const put = () =>
       request.put(`${SETTINGS}/${INVITES}`, {
         headers: once,
-        data: { value: 'FALSE', reason: 'Two-person team' },
+        data: { value: 'TRUE', reason: 'Two-person team' },
       });
 
     const written = await put();
     expect(written.status()).toBe(200);
     const body = (await written.json()) as Item;
-    expect(body).toMatchObject({ key: INVITES, value: 'false', is_default: false });
+    expect(body).toMatchObject({ key: INVITES, value: 'true', is_default: false });
     const replay = await put();
     expect(replay.headers()['idempotency-replayed']).toBe('true');
     expect(await replay.json()).toEqual(body);

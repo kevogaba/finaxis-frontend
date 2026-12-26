@@ -61,6 +61,7 @@ vi.mock('@/lib/api/load', async () => {
 const { default: AppropriationPage } = await import('./page');
 
 const READS = ['appropriation.view', 'journal.view'];
+const PREPARER = [...READS, 'appropriation.prepare', 'gl_account.view'];
 async function show(codes: readonly string[] = READS, userId = THIRD, id = APPROPRIATION_ID) {
   getCurrentContextProfile.mockResolvedValue({
     kind: 'resolved',
@@ -88,6 +89,23 @@ describe('surplus appropriation page', () => {
     );
     expect(screen.getByRole('note')).toHaveTextContent('Check the welfare amount');
     expect(screen.queryByText('Posted journal')).not.toBeInTheDocument();
+  });
+
+  it('offers its maker one small form for each part of a draft, and nobody else', async () => {
+    getAppropriation.mockResolvedValue(appropriation());
+    const { unmount } = await show(PREPARER, MAKER);
+    const edit = (name: string) => screen.queryByRole('link', { name });
+    expect(edit('Edit year and surplus')).toHaveAttribute(
+      'href',
+      `/accounting/appropriations/${APPROPRIATION_ID}/edit/year`,
+    );
+    expect(edit('Edit transfers')).toHaveAttribute(
+      'href',
+      `/accounting/appropriations/${APPROPRIATION_ID}/edit/lines`,
+    );
+    unmount();
+    await show(PREPARER, THIRD);
+    expect(edit('Edit transfers')).not.toBeInTheDocument();
   });
 
   it.each([

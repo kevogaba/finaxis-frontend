@@ -29,12 +29,6 @@ const AUTO_ADVANCE = 'business_date_auto_advance_enabled';
 /** Platform #379/#416 (ADR 0048): the opposite polarity, on only for a stored `true`. */
 const PERIOD_CLOSE = 'require_maker_checker_for_period_close';
 const PLATFORM_SETTING_PERMISSION = 'tenant_setting.manage_platform';
-/** TenantSettingCatalog.makerCheckerKeys: changing one is audited HIGH. */
-const MAKER_CHECKER = new Set([
-  'require_maker_checker_for_user_invites',
-  'require_maker_checker_for_branch_creation',
-  PERIOD_CLOSE,
-]);
 /** TenantSettingCatalog.internalKeys: the platform's own rows, which reads treat as absent. */
 const INTERNAL = new Set(['settings.operational']);
 
@@ -227,7 +221,13 @@ const CATALOGUE = new Map<string, Definition>([
   ],
 ]);
 
-/** Each flow's own switch (ADR 0065, `MakerCheckerSwitch`): the catalogue adds them in one shape. */
+/** The three older switches, which #834 moved to the same rule. */
+const OLDER_SWITCHES = [
+  'require_maker_checker_for_user_invites',
+  'require_maker_checker_for_branch_creation',
+  PERIOD_CLOSE,
+] as const;
+/** Each flow's own switch (ADR 0066, `MakerCheckerSwitch`): the catalogue adds them in one shape. */
 const GUARDED_SWITCHES = [
   [
     'require_maker_checker_for_guarantor_forms',
@@ -270,10 +270,30 @@ for (const [key, label, description] of GUARDED_SWITCHES) {
     group: 'Approvals',
   });
 }
-export type GuardedSwitch = (typeof GUARDED_SWITCHES)[number][0];
-/** Turned off only by an approved request (routes/switch-requests.mts). */
+/** An ordinary setting (platform ADR 0064, S19): off by default, and no request turns it off. */
+const SHARE_REVERSALS = 'require_maker_checker_for_share_reversals';
+CATALOGUE.set(SHARE_REVERSALS, {
+  valueType: 'BOOLEAN',
+  platformAdminOnly: false,
+  defaultValue: 'false',
+  label: 'Require a second person to reverse a share movement',
+  description:
+    'When on, a reversal is a request that a second person approves. Off, one person reverses at once, audited as high severity. Either way the person who posted the movement cannot reverse it.',
+  group: 'Approvals',
+});
+export type GuardedSwitch = (typeof GUARDED_SWITCHES)[number][0] | (typeof OLDER_SWITCHES)[number];
+/** Turned off only by an approved request (routes/switch-requests.mts); a change is audited HIGH. */
 export const isGuardedSwitch = (key: string): key is GuardedSwitch =>
-  GUARDED_SWITCHES.some(([guarded]) => guarded === key);
+  [...OLDER_SWITCHES, ...GUARDED_SWITCHES.map(([guarded]) => guarded)].some(
+    (guarded) => guarded === key,
+  );
+
+const needsApproval = () =>
+  problem(
+    409,
+    'lifecycle.maker_checker_switch_needs_approval',
+    'This maker-checker switch is turned off only by a switch request that a second person approves.',
+  );
 
 function tenantAccess(context: RouteContext): AccessContext {
   const access = requireContext(context);
@@ -315,19 +335,16 @@ function toWire(access: AccessContext, key: string, row: FakeTenantSetting | und
   };
 }
 
-/** MakerCheckerPolicy: the two segregation switches are on unless the tenant stored the literal `false`. */
+/** On unless the tenant stored the literal `false`; closing a period, only for a stored `true`. */
 export function makerCheckerRequired(
   state: RunState,
   organisationId: string,
-  key:
-    | 'require_maker_checker_for_user_invites'
-    | 'require_maker_checker_for_branch_creation'
-    | GuardedSwitch,
+  key: GuardedSwitch,
 ): boolean {
   const row = state.tenantSettings.find(
     (candidate) => candidate.organisationId === organisationId && candidate.key === key,
   );
-  return row?.value !== 'false';
+  return key === PERIOD_CLOSE ? row?.value === 'true' : row?.value !== 'false';
 }
 
 /** The service's order: unknown key → 422, platform-only → 403, `settings.update` (and its view)
@@ -394,7 +411,7 @@ function audit(
     entityId: key,
     action: 'settings.update',
     reason,
-    severity: MAKER_CHECKER.has(key) ? 'HIGH' : 'INFO',
+    severity: isGuardedSwitch(key) || key === SHARE_REVERSALS ? 'HIGH' : 'INFO',
     beforeJson: JSON.stringify({ [key]: before }),
     afterJson: JSON.stringify({ [key]: after }),
   });
@@ -447,12 +464,12 @@ export const settingsRoutes: Route[] = [
     }
     const definition = writable(access, key);
     const value = canonical(definition, raw);
-    if (isGuardedSwitch(key) && value === 'false') {
-      throw problem(
-        409,
-        'lifecycle.maker_checker_switch_needs_approval',
-        'Turning this switch off needs a request a second person approves.',
-      );
+    if (
+      isGuardedSwitch(key) &&
+      value === 'false' &&
+      makerCheckerRequired(context.state, access.organisation.id, key)
+    ) {
+      throw needsApproval();
     }
     // Storing `true` hands the advance to the platform, so it needs the caller's own authority.
     if (key === AUTO_ADVANCE && value === 'true')
@@ -482,6 +499,13 @@ export const settingsRoutes: Route[] = [
     const body = objectBody((await readBody(context.req)) ?? {}, ['reason']);
     const reason = stringField(body, 'reason', { required: false });
     writable(access, key);
+    // Removing a stored `true` turns off a switch that is off by default.
+    if (
+      key === PERIOD_CLOSE &&
+      makerCheckerRequired(context.state, access.organisation.id, PERIOD_CLOSE)
+    ) {
+      throw needsApproval();
+    }
     sendIdempotent(
       context,
       body,

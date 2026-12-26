@@ -25,12 +25,14 @@ const journal = (
     branchId: string | null;
     reversedByJournalEntryId: string | null;
     postingDate: string;
+    lines: readonly { sourceModule: string }[];
   }> = {},
 ) => ({
   entryType: 'STANDARD',
   branchId: null,
   reversedByJournalEntryId: null,
   postingDate: '15-08-2026',
+  lines: [{ sourceModule: 'accounting' }],
   ...overrides,
 });
 
@@ -130,6 +132,13 @@ describe('reversalState (R6, then R5)', () => {
         context({ selectedBranchId: WESTLANDS, branchName: 'Head Office' }),
       ),
     ).toEqual({ open: false, note });
+  });
+
+  it('a journal that shares posted is closed: only shares reverses it', () => {
+    expect(reversalState(journal({ lines: [{ sourceModule: 'shares' }] }), context())).toEqual({
+      open: false,
+      note: "This journal came from the members' shares, so it can only be reversed there.",
+    });
   });
 
   it('a reversed journal is closed without a word: the record shows its reversal', () => {

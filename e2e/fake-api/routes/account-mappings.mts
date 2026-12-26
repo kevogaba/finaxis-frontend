@@ -57,6 +57,8 @@ const ROLES: Readonly<Record<string, RoleRule>> = {
   IMPAIRMENT_EXPENSE: rule('EXPENSE'),
   RECOVERY_INCOME: rule('INCOME'),
   CLEARING: rule('ASSET LIABILITY'),
+  DIVIDEND_RESERVE: rule('EQUITY'),
+  MEMBER_PAYABLE: rule('LIABILITY', true),
 };
 export const ACCOUNT_ROLE_NAMES: readonly string[] = Object.keys(ROLES);
 

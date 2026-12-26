@@ -139,6 +139,20 @@ export const ACCOUNT_ROLES = [
     classes: ['ASSET', 'LIABILITY'],
     control: false,
   },
+  {
+    value: 'DIVIDEND_RESERVE',
+    label: 'Dividend reserve',
+    help: 'Surplus set aside for dividends when the year was appropriated.',
+    classes: ['EQUITY'],
+    control: false,
+  },
+  {
+    value: 'MEMBER_PAYABLE',
+    label: 'Member payable',
+    help: 'What you owe a member until it is paid out, such as a refund or a dividend after tax.',
+    classes: ['LIABILITY'],
+    control: true,
+  },
 ] as const satisfies readonly AccountRole[];
 
 export type AccountRoleCode = (typeof ACCOUNT_ROLES)[number]['value'];

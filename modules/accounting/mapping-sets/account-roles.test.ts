@@ -28,7 +28,7 @@ const account = (overrides: Partial<MappableAccount> = {}): MappableAccount => (
 });
 
 describe('account roles', () => {
-  it("pins the platform's 18 roles, their classes and the control rule, in its order", () => {
+  it("pins the platform's 20 roles, their classes and the control rule, in its order", () => {
     expect(
       ACCOUNT_ROLES.map(
         (role) => `${role.value} ${role.classes.join('/')}${role.control ? ' control' : ''}`,
@@ -52,6 +52,8 @@ describe('account roles', () => {
       'IMPAIRMENT_EXPENSE EXPENSE',
       'RECOVERY_INCOME INCOME',
       'CLEARING ASSET/LIABILITY',
+      'DIVIDEND_RESERVE EQUITY',
+      'MEMBER_PAYABLE LIABILITY control',
     ]);
   });
 

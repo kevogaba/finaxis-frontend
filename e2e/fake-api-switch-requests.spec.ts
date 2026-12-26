@@ -27,7 +27,7 @@ async function client(request: APIRequestContext, scenario: ScenarioName = 'swit
   return { post, put, get };
 }
 
-test.describe('fake API requests to turn a second-person check off (platform ADR 0065)', () => {
+test.describe('fake API requests to turn a second-person check off (platform ADR 0066)', () => {
   test('lists the newest first, one status at a time', async ({ request }) => {
     const { get } = await client(request);
     const idsOf = async (query: string) =>
@@ -82,10 +82,23 @@ test.describe('fake API requests to turn a second-person check off (platform ADR
       ]);
     }
     expect(
-      await codeOf(
-        await post('', { setting: 'require_maker_checker_for_user_invites', reason: 'Off.' }),
-      ),
+      await codeOf(await post('', { setting: 'member_number_prefix', reason: 'Off.' })),
     ).toEqual([422, 'lifecycle.not_a_maker_checker_switch']);
+  });
+
+  test('takes the three older checks too, each only while it is on', async ({ request }) => {
+    const { post, put } = await client(request);
+    const ask = (key: string) =>
+      post('', { setting: `require_maker_checker_for_${key}`, reason: 'Off.' });
+    expect((await ask('user_invites')).status()).toBe(201);
+    expect((await ask('branch_creation')).status()).toBe(201);
+    // Closing a period starts off.
+    expect(await codeOf(await ask('period_close'))).toEqual([
+      409,
+      'lifecycle.maker_checker_switch_already_off',
+    ]);
+    expect((await put('require_maker_checker_for_period_close', 'true')).status()).toBe(200);
+    expect((await ask('period_close')).status()).toBe(201);
   });
 
   test('needs its own permission', async ({ request }) => {

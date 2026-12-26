@@ -176,13 +176,13 @@ describe('mapping sets list', () => {
 });
 
 describe('mapping set record', () => {
-  it('shows all 18 roles, with the ones left out', async () => {
+  it('shows all 20 roles, with the ones left out', async () => {
     signIn(PROPOSE);
     await showRecord();
     const table = screen.getByRole('table', { name: 'Accounts by role' });
-    expect(within(table).getAllByRole('row')).toHaveLength(19);
+    expect(within(table).getAllByRole('row')).toHaveLength(21);
     expect(within(table).getByRole('link', { name: /1000-2.2/ })).toBeVisible();
-    expect(within(table).getAllByText('No account')).toHaveLength(17);
+    expect(within(table).getAllByText('No account')).toHaveLength(19);
     expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled();
   });
 

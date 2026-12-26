@@ -116,8 +116,8 @@ describe('SettingActions', () => {
     const user = userEvent.setup();
     renderWithProviders(
       <SettingActions
-        settingKey="require_maker_checker_for_branch_creation"
-        label="Require maker-checker for branch creation"
+        settingKey="member_contact_change_notice_enabled"
+        label="Tell the old phone number about a change"
         value="false"
         reset
       />,
@@ -127,7 +127,7 @@ describe('SettingActions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Reset to default' }));
     const dialog = screen.getByRole('dialog', {
-      name: 'Reset require maker-checker for branch creation?',
+      name: 'Reset tell the old phone number about a change?',
     });
     expect(dialog).toHaveTextContent(
       "The stored value is removed, so the platform's default applies again.",
@@ -138,27 +138,11 @@ describe('SettingActions', () => {
     await waitFor(() => {
       expect(resetSetting).toHaveBeenCalledTimes(1);
     });
-    expect(sent(resetSetting)?.get('key')).toBe('require_maker_checker_for_branch_creation');
+    expect(sent(resetSetting)?.get('key')).toBe('member_contact_change_notice_enabled');
     expect(sent(resetSetting)?.get('reason')).toBe('Default');
     expect(
-      await screen.findByText('Require maker-checker for branch creation reset to default'),
+      await screen.findByText('Tell the old phone number about a change reset to default'),
     ).toBeInTheDocument();
-  });
-
-  it('requires a reason, and says the control is turned off, when Reset leaves it off', async () => {
-    const user = userEvent.setup();
-    renderWithProviders(
-      <SettingActions
-        settingKey="require_maker_checker_for_period_close"
-        label="Require a second person to close a fiscal period"
-        value="true"
-        reset
-      />,
-    );
-    await user.click(screen.getByRole('button', { name: 'Reset to default' }));
-    const dialog = screen.getByRole('dialog', { name: /^Reset require a second person/ });
-    expect(dialog).toHaveTextContent('Resetting turns this control off.');
-    expect(within(dialog).getByRole('textbox', { name: 'Reason' })).toBeRequired();
   });
 
   // I3: a successful Reset unmounts the Reset button and its dialog, so focus would fall to <body>.
@@ -191,8 +175,8 @@ describe('SettingActions', () => {
     });
 
     it('lands on the row when the row has no Edit', async () => {
-      const key = 'require_maker_checker_for_user_invites';
-      const name = 'Require maker-checker for user invitations';
+      const key = 'member_contact_change_notice_enabled';
+      const name = 'Tell the old phone number about a change';
       const { rerender } = renderWithProviders(
         <div role="group" aria-label={name} tabIndex={-1}>
           <SettingActions settingKey={key} label={name} value="false" reset />
@@ -216,41 +200,10 @@ describe('SettingSwitch', () => {
     vi.clearAllMocks();
   });
 
-  const invites = {
-    settingKey: 'require_maker_checker_for_user_invites',
-    label: 'Require maker-checker for user invitations',
+  const notice = {
+    settingKey: 'member_contact_change_notice_enabled',
+    label: 'Tell the old phone number about a change',
   } as const;
-
-  it('asks for a reason, and says what it relaxes, before turning maker-checker off', async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<SettingSwitch {...invites} checked edit blocked={null} />);
-
-    await user.click(screen.getByRole('switch', { name: invites.label }));
-    const dialog = screen.getByRole('dialog', {
-      name: 'Turn off maker-checker for user invitations?',
-    });
-    expect(dialog).toHaveAccessibleDescription(
-      "The person who invites someone will be able to approve them, and the invited person will be able to approve their own membership. Each such approval is recorded as a high-severity event. The platform's own checks still apply.",
-    );
-    // Nothing changes until it is confirmed (the open dialog hides the page from the tree).
-    expect(screen.getByRole('switch', { name: invites.label, hidden: true })).toBeChecked();
-    const reason = within(dialog).getByRole('textbox', { name: 'Reason' });
-    expect(reason).toBeRequired();
-    expect(reason).toHaveAttribute('minlength', '3');
-
-    await user.type(reason, 'Two-person team');
-    await user.click(within(dialog).getByRole('button', { name: 'Turn off' }));
-
-    await waitFor(() => {
-      expect(updateSetting).toHaveBeenCalledTimes(1);
-    });
-    expect(sent(updateSetting)?.get('key')).toBe(invites.settingKey);
-    expect(sent(updateSetting)?.get('value')).toBe('false');
-    expect(sent(updateSetting)?.get('reason')).toBe('Two-person team');
-    expect(
-      await screen.findByText('Maker-checker for user invitations turned off'),
-    ).toBeInTheDocument();
-  });
 
   it('turns a switch on with an optional reason', async () => {
     const user = userEvent.setup();
@@ -280,11 +233,11 @@ describe('SettingSwitch', () => {
   it('reuses the minted idempotency key on a retry, and mints a new one after a success', async () => {
     const user = userEvent.setup();
     updateSetting.mockResolvedValueOnce(FAILED);
-    renderWithProviders(<SettingSwitch {...invites} checked={false} edit blocked={null} />);
+    renderWithProviders(<SettingSwitch {...notice} checked={false} edit blocked={null} />);
 
-    await user.click(screen.getByRole('switch', { name: invites.label }));
+    await user.click(screen.getByRole('switch', { name: notice.label }));
     const dialog = screen.getByRole('dialog', {
-      name: 'Turn on maker-checker for user invitations?',
+      name: 'Turn on the notice of a changed phone number?',
     });
     await user.click(within(dialog).getByRole('button', { name: 'Turn on' }));
     expect(await within(dialog).findByText(/weren’t accepted/)).toBeInTheDocument();
@@ -299,7 +252,7 @@ describe('SettingSwitch', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    await user.click(screen.getByRole('switch', { name: invites.label }));
+    await user.click(screen.getByRole('switch', { name: notice.label }));
     await user.click(screen.getByRole('button', { name: 'Turn on' }));
     await waitFor(() => {
       expect(updateSetting).toHaveBeenCalledTimes(3);
@@ -307,43 +260,11 @@ describe('SettingSwitch', () => {
     expect(sent(updateSetting, 2)?.get('idempotencyKey')).not.toBe(first);
   });
 
-  it('turns period-close approval on with an optional reason, and off only with one', async () => {
-    const user = userEvent.setup();
-    const close = {
-      settingKey: 'require_maker_checker_for_period_close',
-      label: 'Require a second person to close a fiscal period',
-    } as const;
-    const { rerender } = renderWithProviders(
-      <SettingSwitch {...close} checked={false} edit blocked={null} />,
-    );
-    expect(screen.getByText('Off')).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: close.label }));
-    let dialog = screen.getByRole('dialog', {
-      name: 'Turn on second-person approval to close a fiscal period?',
-    });
-    expect(within(dialog).getByRole('textbox', { name: 'Reason (optional)' })).not.toBeRequired();
-    await user.click(within(dialog).getByRole('button', { name: 'Turn on' }));
-    await waitFor(() => {
-      expect(updateSetting).toHaveBeenCalledTimes(1);
-    });
-    expect(sent(updateSetting)?.get('value')).toBe('true');
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull();
-    });
-
-    rerender(<SettingSwitch {...close} checked edit blocked={null} />);
-    await user.click(screen.getByRole('switch', { name: close.label }));
-    dialog = screen.getByRole('dialog', {
-      name: 'Turn off second-person approval to close a fiscal period?',
-    });
-    expect(within(dialog).getByRole('textbox', { name: 'Reason' })).toBeRequired();
-  });
-
   it('shows the state alone where it may not be changed, with the reason when there is one', () => {
     const reason = 'Turning on automatic advance needs permission to advance the business date.';
     renderWithProviders(
       <>
-        <SettingSwitch {...invites} checked edit={false} blocked={null} />
+        <SettingSwitch {...notice} checked edit={false} blocked={null} />
         <SettingSwitch
           settingKey="business_date_auto_advance_enabled"
           label="Advance the business date automatically"

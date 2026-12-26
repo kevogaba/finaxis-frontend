@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { appropriation, CHECKER, MAKER, STATUTORY } from '../appropriation-fixtures';
+import { appropriation, CHECKER, DIVIDENDS, MAKER, STATUTORY } from '../appropriation-fixtures';
 import { AppropriationFacts } from './appropriation-facts';
 import { AppropriationLinesTable } from './appropriation-lines-table';
 import { AppropriationsTable } from './appropriations-table';
@@ -30,7 +30,10 @@ describe('appropriation parts', () => {
   it('shows the lines, their total, and an account it cannot name by a short id', () => {
     renderWithProviders(
       <AppropriationLinesTable
-        lines={appropriation().lines ?? []}
+        lines={[
+          ...(appropriation().lines ?? []),
+          { lineNumber: 3, kind: 'DIVIDEND', accountId: DIVIDENDS, amount: '250.00' },
+        ]}
         accounts={{ [STATUTORY]: { code: '3100', name: 'Statutory reserve' } }}
         currency="KES"
       />,
@@ -39,8 +42,9 @@ describe('appropriation parts', () => {
     const text = table.textContent.replaceAll('\u00a0', ' ');
     expect(text).toContain('3100 · Statutory reserve');
     expect(text).toContain('Other reserve');
+    expect(text).toContain("Members' dividend");
     expect(text).toMatch(/Account 0c0000/);
-    expect(text).toContain('KES 1,500.00');
+    expect(text).toContain('KES 1,750.00');
   });
 
   it('names the approver of a posted one, and the percentage it was judged by', () => {

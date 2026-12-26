@@ -186,7 +186,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   posting that are not control accounts, and saying so when the chart has more) are an eleventh,
   named exception: a picker's option set and a name lookup, not a data-listing directory — no licence
   for an unbounded list (plan `docs/superpowers/plans/2026-12-16-accounting-04-manual-journals.md`,
-  R6; AG-8). The account mapping set form's 18 role pickers (`modules/accounting/mapping-sets`) reuse
+  R6; AG-8). The account mapping set form's 20 role pickers (`modules/accounting/mapping-sets`) reuse
   the same read, filtered to the accounts each role allows, and so do the posting rule version form's leg
   pickers (`modules/accounting/posting-rules`), whose Mapping set picker reads one page of 100 approved sets by
   code, saying so when there are more, a read the entrance fee's setting (`member_fee_mapping_set_id`) is chosen from too

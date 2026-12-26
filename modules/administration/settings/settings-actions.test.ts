@@ -58,7 +58,7 @@ vi.mock('@/lib/api/action-result', () => ({
 const { resetSetting, updateSetting } = await import('./settings-actions');
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
-const INVITES = 'require_maker_checker_for_user_invites';
+const NOTICE = 'member_contact_change_notice_enabled';
 const ADVANCE = 'business_date_auto_advance_enabled';
 
 function form(fields: Record<string, string>): FormData {
@@ -94,93 +94,27 @@ describe('settings actions', () => {
 
     await updateSetting(
       null,
-      form({ idempotencyKey: KEY, key: INVITES, value: 'true', reason: ' Audit ' }),
+      form({ idempotencyKey: KEY, key: NOTICE, value: 'true', reason: ' Audit ' }),
     );
     expect(apiPut).toHaveBeenLastCalledWith(
-      `/api/v1/tenant/settings/${INVITES}`,
+      `/api/v1/tenant/settings/${NOTICE}`,
       { value: 'true', reason: 'Audit' },
       KEY,
     );
   });
 
-  it('needs a reason of at least 3 characters to turn a maker-checker switch off', async () => {
-    await expect(
-      updateSetting(
-        null,
-        form({ idempotencyKey: KEY, key: INVITES, value: 'false', reason: ' ok ' }),
-      ),
-    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
-    await expect(
-      updateSetting(
-        null,
-        form({
-          idempotencyKey: KEY,
-          key: 'require_maker_checker_for_branch_creation',
-          value: 'false',
-        }),
-      ),
-    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
-    // The platform lowercases a boolean, so a crafted `False` turns it off too: same rule.
-    await expect(
-      updateSetting(null, form({ idempotencyKey: KEY, key: INVITES, value: 'False' })),
-    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
+  it('never writes a second-person check: turning one off takes a request', async () => {
+    for (const key of [
+      'require_maker_checker_for_user_invites',
+      'require_maker_checker_for_branch_creation',
+      'require_maker_checker_for_period_close',
+    ]) {
+      const fields = { idempotencyKey: KEY, key, value: 'false', reason: 'Two-person team' };
+      await expect(updateSetting(null, form(fields))).resolves.toMatchObject({ ok: false });
+      await expect(resetSetting(null, form(fields))).resolves.toMatchObject({ ok: false });
+    }
     expect(apiPut).not.toHaveBeenCalled();
-
-    await updateSetting(
-      null,
-      form({ idempotencyKey: KEY, key: INVITES, value: 'false', reason: 'Two-person team' }),
-    );
-    expect(apiPut).toHaveBeenLastCalledWith(
-      `/api/v1/tenant/settings/${INVITES}`,
-      { value: 'false', reason: 'Two-person team' },
-      KEY,
-    );
-    // Automatic advance relaxes no control.
-    await updateSetting(null, form({ idempotencyKey: KEY, key: ADVANCE, value: 'false' }));
-    expect(apiPut).toHaveBeenLastCalledWith(
-      `/api/v1/tenant/settings/${ADVANCE}`,
-      { value: 'false' },
-      KEY,
-    );
-  });
-
-  it('needs a reason to turn period-close approval off, and sends the literal on its own', async () => {
-    const CLOSE = 'require_maker_checker_for_period_close';
-    await expect(
-      updateSetting(null, form({ idempotencyKey: KEY, key: CLOSE, value: 'false' })),
-    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
-    expect(apiPut).not.toHaveBeenCalled();
-
-    await updateSetting(null, form({ idempotencyKey: KEY, key: CLOSE, value: 'true' }));
-    expect(apiPut).toHaveBeenLastCalledWith(
-      `/api/v1/tenant/settings/${CLOSE}`,
-      { value: 'true' },
-      KEY,
-    );
-    await updateSetting(
-      null,
-      form({ idempotencyKey: KEY, key: CLOSE, value: 'false', reason: 'Closes are routine' }),
-    );
-    expect(apiPut).toHaveBeenLastCalledWith(
-      `/api/v1/tenant/settings/${CLOSE}`,
-      { value: 'false', reason: 'Closes are routine' },
-      KEY,
-    );
-  });
-
-  it('needs a reason to reset period-close approval, which leaves it off', async () => {
-    const CLOSE = 'require_maker_checker_for_period_close';
-    await expect(
-      resetSetting(null, form({ idempotencyKey: KEY, key: CLOSE, reason: ' ok ' })),
-    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
-    await expect(
-      resetSetting(null, form({ idempotencyKey: KEY, key: CLOSE })),
-    ).resolves.toMatchObject({ ok: false, fieldErrors: { reason: expect.any(String) } });
     expect(apiDelete).not.toHaveBeenCalled();
-    await resetSetting(null, form({ idempotencyKey: KEY, key: CLOSE, reason: 'Back to default' }));
-    expect(apiDelete).toHaveBeenLastCalledWith(`/api/v1/tenant/settings/${CLOSE}`, KEY, {
-      reason: 'Back to default',
-    });
   });
 
   it('checks a member-number value on its field before any call, and sends a good one', async () => {
@@ -239,7 +173,7 @@ describe('settings actions', () => {
       updateSetting(null, form({ idempotencyKey: KEY, key: ADVANCE, value: 'false' })),
     ).resolves.toMatchObject({ ok: false, formError: 'Backend failure.' });
     await expect(
-      updateSetting(null, form({ idempotencyKey: KEY, key: INVITES, value: 'true' })),
+      updateSetting(null, form({ idempotencyKey: KEY, key: NOTICE, value: 'true' })),
     ).resolves.toMatchObject({ ok: false, formError: 'Backend failure.' });
     apiPut.mockReset();
   });
@@ -248,8 +182,8 @@ describe('settings actions', () => {
     await resetSetting(null, form({ idempotencyKey: KEY, key: 'default_timezone', reason: '  ' }));
     expect(apiDelete).toHaveBeenLastCalledWith('/api/v1/tenant/settings/default_timezone', KEY, {});
 
-    await resetSetting(null, form({ idempotencyKey: KEY, key: INVITES, reason: 'Typo' }));
-    expect(apiDelete).toHaveBeenLastCalledWith(`/api/v1/tenant/settings/${INVITES}`, KEY, {
+    await resetSetting(null, form({ idempotencyKey: KEY, key: NOTICE, reason: 'Typo' }));
+    expect(apiDelete).toHaveBeenLastCalledWith(`/api/v1/tenant/settings/${NOTICE}`, KEY, {
       reason: 'Typo',
     });
   });

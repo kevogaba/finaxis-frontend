@@ -13,8 +13,6 @@ import { useToast } from '@/components/providers/toast-provider';
 import { timeZones } from '@/modules/administration/branches/branch-rules';
 import { resetSetting, updateSetting } from '../settings-actions';
 import {
-  resetTurnsOff,
-  resetWarning,
   switchChange,
   TYPED_SETTINGS,
   FEE_MAPPING_KEY,
@@ -211,9 +209,9 @@ export function SettingActions({
         <ReasonDialog
           open={open === 'reset'}
           title={`Reset ${name}?`}
-          description={[RESET_DESCRIPTION, resetWarning(settingKey)].filter(Boolean).join(' ')}
+          description={RESET_DESCRIPTION}
           confirmLabel="Reset to default"
-          reason={resetTurnsOff(settingKey) ? 'required' : 'optional'}
+          reason="optional"
           action={resetSetting}
           contextOrganisationId={contextOrganisationId}
           onClose={close}
@@ -285,7 +283,7 @@ export function SettingSwitch({
           title={change.title}
           description={change.description}
           confirmLabel={change.confirmLabel}
-          reason={change.reason}
+          reason="optional"
           action={updateSetting}
           contextOrganisationId={contextOrganisationId}
           onClose={close}

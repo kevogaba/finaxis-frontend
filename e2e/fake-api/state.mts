@@ -621,7 +621,7 @@ export interface FakeMemberImport {
   rowVersion: number;
 }
 
-/** A request to turn a second-person check off (`maker_checker_switch_request`, ADR 0065). */
+/** A request to turn a second-person check off (`maker_checker_switch_request`, ADR 0066). */
 export interface FakeSwitchRequest {
   id: string;
   organisationId: string;
@@ -1173,7 +1173,7 @@ export interface RunState {
   memberExits?: FakeMemberExit[];
   /** Files of members from an older system (#549). */
   memberImports?: FakeMemberImport[];
-  /** Requests to turn a second-person check off (ADR 0065). */
+  /** Requests to turn a second-person check off (ADR 0066). */
   switchRequests?: FakeSwitchRequest[];
   /** The institutions' own message texts (#536, V80). */
   messageTemplates?: FakeMessageTemplate[];

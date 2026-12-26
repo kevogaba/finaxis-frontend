@@ -21,26 +21,37 @@ import {
   isRejectedDraft,
 } from '@/modules/accounting/appropriations/appropriation-rules';
 import {
+  APPROPRIATION_SECTIONS,
+  isAppropriationSection,
+} from '@/modules/accounting/appropriations/appropriation-sections';
+import {
   getAppropriation,
   isAppropriationNotFound,
 } from '@/modules/accounting/appropriations/appropriation-service';
 import { AppropriationForm } from '@/modules/accounting/appropriations/components/appropriation-form';
 
-export const metadata: Metadata = { title: 'Edit appropriation' };
-
 interface EditAppropriationPageProps {
-  params: Promise<{ appropriationId: string }>;
+  params: Promise<{ appropriationId: string; section: string }>;
 }
 
-/** Change a draft. Only its maker can, and only while it is a draft. */
+export async function generateMetadata({ params }: EditAppropriationPageProps): Promise<Metadata> {
+  const { section } = await params;
+  return {
+    title: isAppropriationSection(section)
+      ? APPROPRIATION_SECTIONS[section].edit
+      : 'Edit appropriation',
+  };
+}
+
+/** Change one part of a draft. Only its maker can, and only while it is a draft. */
 export default async function EditAppropriationPage({ params }: EditAppropriationPageProps) {
-  const { appropriationId } = await params;
-  if (!UUID_PATTERN.test(appropriationId)) notFound();
+  const { appropriationId, section } = await params;
+  if (!UUID_PATTERN.test(appropriationId) || !isAppropriationSection(section)) notFound();
   const page = (content: ReactNode, note?: ReactNode) => (
     <>
       <PageHeader
         eyebrow={`${accountingWorkspace.name} · Surplus appropriation`}
-        title="Edit appropriation"
+        title={APPROPRIATION_SECTIONS[section].edit}
         description="Change the draft, then submit it for approval."
       />
       <PageStack>
@@ -72,14 +83,17 @@ export default async function EditAppropriationPage({ params }: EditAppropriatio
   const initial = formValuesOf(appropriation);
   const options = await transferAccountOptions(
     holder,
-    initial.transfers.map((transfer) => transfer.accountId),
+    [
+      ...initial.transfers.map((transfer) => transfer.accountId),
+      ...(initial.dividendAccountId ? [initial.dividendAccountId] : []),
+    ],
     appropriation.functionalCurrencyCode,
   );
   if (!options.ok) return page(<ErrorState problem={options.problem} />);
   return page(
     <AppropriationForm
       {...options.value}
-      draft={{ id: appropriation.id, rowVersion: appropriation.rowVersion }}
+      draft={{ id: appropriation.id, rowVersion: appropriation.rowVersion, section }}
       initial={initial}
       cancelHref={`/accounting/appropriations/${appropriation.id}`}
       contextOrganisationId={resolved.context.organization.id}

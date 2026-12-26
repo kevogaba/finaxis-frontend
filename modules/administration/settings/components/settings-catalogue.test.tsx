@@ -6,6 +6,10 @@ import type { PermissionHolder } from '@/auth/permissions';
 import type { TenantSetting } from '../settings-contract';
 
 vi.mock('../settings-actions', () => ({ updateSetting: vi.fn(), resetSetting: vi.fn() }));
+vi.mock('../switch-requests/switch-request-actions', () => ({
+  turnSwitchOn: vi.fn(),
+  askSwitchOff: vi.fn(),
+}));
 
 const CLOSE = 'require_maker_checker_for_period_close';
 const CLOSE_LABEL = 'Require a second person to close a fiscal period';
@@ -87,6 +91,7 @@ const ADMIN = tenantWide(
   'settings.update',
   'business_date.view',
   'business_date.advance',
+  'maker_checker_switch.disable',
 );
 const row = (name: string) => screen.getByRole('group', { name });
 const RESET = { name: 'Reset to default' };
@@ -122,8 +127,15 @@ describe('SettingsCatalogue', () => {
     expect(within(row('Audit retention (days)')).queryByRole('button')).toBeNull();
   });
 
-  it('renders each switch with its state, and Reset only where a value is stored', () => {
-    renderWithProviders(<SettingsCatalogue settings={SETTINGS} truncated={false} holder={ADMIN} />);
+  it('renders each switch with its state, and Reset only on an ordinary setting that is stored', () => {
+    renderWithProviders(
+      <SettingsCatalogue
+        settings={SETTINGS}
+        truncated={false}
+        holder={ADMIN}
+        pendingRequests={[]}
+      />,
+    );
 
     const invites = screen.getByRole('switch', {
       name: 'Require maker-checker for user invitations',
@@ -140,8 +152,8 @@ describe('SettingsCatalogue', () => {
     ).not.toBeChecked();
     expect(row('Require maker-checker for branch creation')).toHaveTextContent('Off');
     expect(
-      within(row('Require maker-checker for branch creation')).getByRole('button', RESET),
-    ).toBeEnabled();
+      within(row('Require maker-checker for branch creation')).queryByRole('button', RESET),
+    ).toBeNull();
 
     expect(
       screen.getByRole('switch', { name: 'Advance the business date automatically' }),
@@ -165,10 +177,13 @@ describe('SettingsCatalogue', () => {
     expect(advance).toHaveTextContent(
       'Turning on automatic advance needs permission to advance the business date.',
     );
-    // The maker-checker switches only need settings.update.
+    // Turning a second-person check on only needs settings.update; turning one off is a request.
     expect(
-      screen.getByRole('switch', { name: 'Require maker-checker for user invitations' }),
+      screen.getByRole('switch', { name: 'Require maker-checker for branch creation' }),
     ).toBeEnabled();
+    expect(
+      screen.queryByRole('switch', { name: 'Require maker-checker for user invitations' }),
+    ).toBeNull();
   });
 
   // A masked value is no value: a redacted switch reads Hidden, never Off, and nothing offers to
@@ -179,7 +194,14 @@ describe('SettingsCatalogue', () => {
         ? { ...entry, value: null, redacted: true }
         : entry,
     );
-    renderWithProviders(<SettingsCatalogue settings={redacted} truncated={false} holder={ADMIN} />);
+    renderWithProviders(
+      <SettingsCatalogue
+        settings={redacted}
+        truncated={false}
+        holder={ADMIN}
+        pendingRequests={[]}
+      />,
+    );
 
     const branchCreation = row('Require maker-checker for branch creation');
     expect(branchCreation).toHaveTextContent('Hidden');
@@ -229,27 +251,37 @@ describe('SettingsCatalogue', () => {
     expect(within(row('legacy.operational_profile')).queryByRole('button')).toBeNull();
   });
 
-  // Platform #416: the opposite polarity, so the default (unset, "false") reads Off with no Reset.
-  it('renders the period-close switch off while unset, and on only for a stored true', () => {
-    const close = (overrides: Partial<TenantSetting>) =>
-      setting(CLOSE, CLOSE_LABEL, 'Approvals', { valueType: 'BOOLEAN', ...overrides });
-    const { unmount } = renderWithProviders(
-      <SettingsCatalogue settings={[close({ value: 'false' })]} truncated={false} holder={ADMIN} />,
-    );
+  // Platform #416: the opposite polarity. Platform ADR 0066: on at once, off by a request.
+  it('asks to turn the period-close check off, and turns it on at once', async () => {
+    const user = userEvent.setup();
+    const show = (value: string) =>
+      renderWithProviders(
+        <SettingsCatalogue
+          settings={[
+            setting(CLOSE, CLOSE_LABEL, 'Approvals', {
+              valueType: 'BOOLEAN',
+              value,
+              isDefault: value === 'false',
+            }),
+          ]}
+          truncated={false}
+          holder={ADMIN}
+          pendingRequests={[]}
+        />,
+      );
+    const { unmount } = show('false');
     expect(screen.getByRole('switch', { name: CLOSE_LABEL })).not.toBeChecked();
-    expect(screen.getByRole('switch', { name: CLOSE_LABEL })).toBeEnabled();
-    expect(within(row(CLOSE_LABEL)).queryByRole('button', RESET)).toBeNull();
+    await user.click(screen.getByRole('switch', { name: CLOSE_LABEL }));
+    expect(await screen.findByRole('dialog', { name: 'Turn this check on?' })).toBeInTheDocument();
     unmount();
 
-    renderWithProviders(
-      <SettingsCatalogue
-        settings={[close({ value: 'true', isDefault: false })]}
-        truncated={false}
-        holder={ADMIN}
-      />,
-    );
+    show('true');
     expect(screen.getByRole('switch', { name: CLOSE_LABEL })).toBeChecked();
-    expect(within(row(CLOSE_LABEL)).getByRole('button', RESET)).toBeInTheDocument();
+    expect(within(row(CLOSE_LABEL)).queryByRole('button', RESET)).toBeNull();
+    await user.click(screen.getByRole('switch', { name: CLOSE_LABEL }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Ask to turn this check off?' }),
+    ).toBeInTheDocument();
   });
 
   describe('the entrance fee’s mapping set', () => {
