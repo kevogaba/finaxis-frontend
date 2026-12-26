@@ -21,7 +21,7 @@ const account = (id: string, code: string, more: object = {}) => ({
   status: 'ACTIVE',
   usage: 'POSTABLE',
   designation: null,
-  isControlAccount: false,
+  controlSubledgerKind: null,
   // Closed to manual journals is still open to an opening balance.
   manualPostingAllowed: false,
   ...more,
@@ -38,7 +38,7 @@ describe('opening balance pickers', () => {
     const inactive = account(USD_BANK, '3', { status: 'INACTIVE' });
     getChartIndex.mockResolvedValue({
       accounts: byId([
-        account(EQUITY, '2', { isControlAccount: true }),
+        account(EQUITY, '2', { controlSubledgerKind: 'SHARE_CAPITAL' }),
         account(CASH, '1'),
         account('header', '0', { usage: 'HEADER' }),
         account('inter', '9', { designation: 'INTER_BRANCH' }),
@@ -48,10 +48,10 @@ describe('opening balance pickers', () => {
     });
     resolveJournalAccounts.mockResolvedValue(byId([inactive]));
     const { options, truncated } = await openingAccountOptions([USD_BANK]);
-    expect(options.map((option) => [option.code, option.available, option.isControl])).toEqual([
-      ['1', true, false],
-      ['2', true, true],
-      ['3', false, false],
+    expect(options.map((option) => [option.code, option.available, option.controlKind])).toEqual([
+      ['1', true, null],
+      ['2', true, 'SHARE_CAPITAL'],
+      ['3', false, null],
     ]);
     expect(truncated).toBe(true);
     expect(getChartIndex).toHaveBeenCalledWith(20);

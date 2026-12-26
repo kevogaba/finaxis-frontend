@@ -26,7 +26,9 @@ const filterAccounts = createFilterOptions<OpeningAccountOption>({
 });
 
 const CONTROL_WARNING =
-  "A control account needs detail from its sub-ledger, which isn't available yet, so this line will be refused when you submit.";
+  'Nothing gives the detail of this control account yet, so this line will be refused when you submit.';
+const SHARES_NOTE =
+  "Must equal the branch's members' shares. Add those on the Members' shares tab before you submit.";
 
 const HEAD_OFFICE = 'head-office';
 
@@ -77,8 +79,10 @@ export const OpeningLineRow = memo(function OpeningLineRow({
     accountError ??
     (account?.available === false
       ? "This account can't be used on a new line. Check it, or choose another."
-      : account?.isControl === true
-        ? CONTROL_WARNING
+      : account !== null && account.controlKind !== null
+        ? account.controlKind === 'SHARE_CAPITAL'
+          ? SHARES_NOTE
+          : CONTROL_WARNING
         : line.accountId !== '' && account === null
           ? "This line's account couldn't be read. It's kept as it is unless you choose another."
           : undefined);

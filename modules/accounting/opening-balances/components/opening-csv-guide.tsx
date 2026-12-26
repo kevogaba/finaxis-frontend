@@ -54,7 +54,7 @@ export function OpeningCsvGuide() {
           'Separate the columns with commas and keep the first row as it is in the template.',
           "Don't use quotation marks, or commas inside a value.",
           'Use one line for each account and branch, up to 2,000 lines.',
-          "Leave out control accounts. They need detail from a sub-ledger, which isn't available yet, so the batch couldn't be submitted.",
+          "Use a control account only for share capital, one line for each branch, and add its members on the Members' shares tab. Nothing gives the detail of the others yet, so the batch couldn't be submitted.",
         ].map((note) => (
           <Typography key={note} component="li" variant="body2">
             {note}

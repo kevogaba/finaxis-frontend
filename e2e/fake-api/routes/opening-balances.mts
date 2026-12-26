@@ -28,12 +28,14 @@ import type {
   FakeOpeningLine,
   RunState,
 } from '../state.mts';
+import { openingShareTotals } from '../share-openings.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
 import {
   chartOf,
   glAccountIdForCode,
   OPENING_EXTRA_ACCOUNTS,
   OPENING_INTER_BRANCH_ID,
+  OPENING_SHARE_CAPITAL_ID,
   openingExtraAccountId,
 } from './gl-accounts.mts';
 import {
@@ -51,8 +53,7 @@ import type { Dec } from './manual-journals.mts';
 /**
  * Opening balances (`OpeningBalanceController`; completion contract, section 4), with the refusals
  * in the platform's order. Not modelled, because nothing in the run can cause them: the currency
- * changing under a batch, the FX rounding line, a journal total over 17 digits, a request body over the platform's limit, sub-ledger detail
- * that disagrees, and the engine's own races. A posted seed's journals exist only once an
+ * changing under a batch, the FX rounding line, a journal total over 17 digits, a request body over the platform's limit, and the engine's own races. A posted seed's journals exist only once an
  * opening-balance route has been called (the batches are seeded then).
  */
 
@@ -141,6 +142,18 @@ const branchLines = (): FakeOpeningLine[] => [
   seedLine(glAccountIdForCode('3000-1.1'), 'CREDIT', '100000.00', IDS.westlands),
 ];
 
+/** Share capital at Head Office (30,000.00) and Westlands (15,000.00), and the cash behind it. */
+const shareLines = (): FakeOpeningLine[] =>
+  (
+    [
+      [IDS.headOffice, '30000.00'],
+      [IDS.westlands, '15000.00'],
+    ] as const
+  ).flatMap(([branchId, amount]) => [
+    seedLine(glAccountIdForCode('1000-1.2'), 'DEBIT', amount, branchId),
+    seedLine(OPENING_SHARE_CAPITAL_ID, 'CREDIT', amount, branchId),
+  ]);
+
 function seedBatches(state: RunState): FakeOpeningBatch[] {
   const submitted = { submittedBy: MAKER, submittedAt: '2026-09-07T07:00:00Z' };
   const decided = { decidedBy: CHECKER, decidedAt: '2026-09-07T07:30:00Z' };
@@ -189,6 +202,18 @@ function seedBatches(state: RunState): FakeOpeningBatch[] {
       postBatch(state, batch, CHECKER, '2026-09-07');
       return [batch];
     }
+    case 'shares':
+      return [seedBatch(1, { description: 'Balances from the old system', lines: shareLines() })];
+    case 'sharesPending':
+      return [
+        seedBatch(1, {
+          ...submitted,
+          status: 'PENDING_APPROVAL',
+          description: 'Balances from the old system',
+          rowVersion: 1,
+          lines: shareLines(),
+        }),
+      ];
     case 'empty':
     case undefined:
       return [];
@@ -266,7 +291,7 @@ function idParam(context: RouteContext): string {
   return id.toLowerCase();
 }
 
-function batchOr404(state: RunState, id: string): FakeOpeningBatch {
+export function batchOr404(state: RunState, id: string): FakeOpeningBatch {
   const batch = batchesOf(state).find((candidate) => candidate.id === id);
   if (batch === undefined) {
     throw refuse(404, 'opening_batch_not_found', 'The opening batch does not exist.');
@@ -356,7 +381,7 @@ function requireNoOtherJournal(state: RunState): void {
 }
 
 /** The maker's acts: found, theirs, still a draft, and (where one is sent) the version they read. */
-function makersDraft(
+export function makersDraft(
   context: RouteContext,
   caller: AccessContext,
   rowVersion?: number,
@@ -618,12 +643,47 @@ function requirePostableContent(
   }
   const control = batch.lines
     .map((line) => chart.get(line.accountId))
-    .find((account) => account?.isControlAccount === true);
+    .find(
+      (account) =>
+        account?.isControlAccount === true && account.controlSubledgerKind !== 'SHARE_CAPITAL',
+    );
   if (control !== undefined) {
     throw refuse(
       422,
       'opening_subledger_detail_unavailable',
       `No module answers for the ${control.controlSubledgerKind ?? ''} subsidiary ledger yet, so an opening batch cannot open that control account.`,
+    );
+  }
+  requireShareDetail(state, batch, chart);
+}
+
+/** Every branch's share capital line, a credit, equals its members' shares. */
+function requireShareDetail(
+  state: RunState,
+  batch: FakeOpeningBatch,
+  chart: ReadonlyMap<string, FakeGlAccount>,
+): void {
+  const lines = batch.lines.filter(
+    (line) => chart.get(line.accountId)?.controlSubledgerKind === 'SHARE_CAPITAL',
+  );
+  const members = new Map<string | null, string>(
+    openingShareTotals(state.shareOpeningLines ?? [], batch.id).map((total) => [
+      total.branch_id,
+      total.amount,
+    ]),
+  );
+  const agrees =
+    members.size === lines.length &&
+    lines.every(
+      (line) =>
+        line.side === 'CREDIT' &&
+        atStorageScale(members.get(line.branchId) ?? '0') === atStorageScale(line.functionalAmount),
+    );
+  if (!agrees) {
+    throw refuse(
+      422,
+      'opening_subledger_detail_mismatch',
+      'The SHARE_CAPITAL detail does not equal the control account lines.',
     );
   }
 }

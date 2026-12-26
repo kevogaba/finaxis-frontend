@@ -70,9 +70,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   reducer must wrap its call in `try/catch`, call `unstable_rethrow(error)` first so a
   redirect/`notFound()` keeps propagating, and only then return a safe synthesized failure — an
   escaped rejection reaches `app/error.tsx` and loses the dialog's typed input and idempotency key.
-  The posting rule preview and dry run (`modules/accounting/posting-rules`'s `useSimulation`) are the one
+  The posting rule preview and dry run (`modules/accounting/posting-rules`'s `useSimulation`) are the first
   exception to the key rule: they write nothing, so each run sends a new key, or the platform would
-  replay the earlier answer.
+  replay the earlier answer. The check of a file of members'
+  opening shares (`modules/shares/openings/opening-shares-actions.ts`) is the second: it writes nothing either, and the load
+  after it uses the form's key.
 - When one submit fans out to several backend writes (granting several permissions), derive each
   write's `Idempotency-Key` from the form's minted key and the item (`derivedKey` in `lib/api/derived-key.ts`; first used in
   `modules/administration/roles/role-actions.ts`), never a fresh random key, so a retry replays the
@@ -314,6 +316,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   list reads one version for each of its rows, because the platform's list names no terms (SG-2, SG-3): together a thirty-first,
   named exception, a picker's option set and lookups; no licence for an unbounded list. The products and a product's versions
   are paginated (plan `docs/superpowers/plans/2026-12-26-shares-02-products.md`).
+  The Members' shares tab of an opening balance batch (`/accounting/opening-balances/[batchId]/member-shares`) reads all of
+  the batch's own lines (`readAllOpeningLines`, at most 2,000) to compare each branch's share capital (SG-5), and the form
+  for one member offers one page of 100 share products, saying so when there are more: a thirty-second, named exception, a
+  lookup and a picker's option set, no licence for an unbounded list. The members' lines are paginated (plan
+  `docs/superpowers/plans/2026-12-26-shares-03-openings.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

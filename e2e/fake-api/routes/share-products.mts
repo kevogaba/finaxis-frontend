@@ -217,7 +217,7 @@ function requireStartInWindow(access: AccessContext, from: string): void {
 /** A key the pack in force lacks, which it reads only for a term the key bounds. */
 function packKey(
   access: AccessContext,
-  key: keyof NonNullable<AccessContext['state']['sharePack']>,
+  key: 'compulsory_shares_seizable' | 'share_terms_increase_requires_approval',
 ): boolean {
   const value = access.state.sharePack?.[key];
   if (value === undefined) {

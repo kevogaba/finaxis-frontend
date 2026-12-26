@@ -1,60 +1,41 @@
-import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
-import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
   ListNavigationProgress,
 } from '@/components/data-display/list-pending-indicator';
 import { PageStack } from '@/components/data-display/page-stack';
-import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { fromWireDate } from '@/lib/accounting/wire-date';
-import { formatBusinessDate } from '@/lib/format';
-import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { journalLineAccountNames } from '@/modules/accounting/journals/account-options';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
-import { OpeningActionBar } from '@/modules/accounting/opening-balances/components/opening-action-bar';
 import { OpeningFacts } from '@/modules/accounting/opening-balances/components/opening-facts';
 import { OpeningJournalsCard } from '@/modules/accounting/opening-balances/components/opening-journals-card';
 import { OpeningLinesTable } from '@/modules/accounting/opening-balances/components/opening-lines-table';
-import { OpeningStatusChip } from '@/modules/accounting/opening-balances/components/opening-status-chip';
 import { OpeningTotals } from '@/modules/accounting/opening-balances/components/opening-totals';
 import type { OpeningBatch } from '@/modules/accounting/opening-balances/opening-contract';
 import { findOpeningJournals } from '@/modules/accounting/opening-balances/opening-journals';
 import { parseOpeningLinePaging } from '@/modules/accounting/opening-balances/opening-query';
-import {
-  canReadOpeningBalances,
-  isRejectedDraft,
-  openingNextSteps,
-} from '@/modules/accounting/opening-balances/opening-rules';
+import { isRejectedDraft } from '@/modules/accounting/opening-balances/opening-rules';
 import {
   getOpeningBatch,
-  isOpeningBatchNotFound,
   listOpeningLines,
 } from '@/modules/accounting/opening-balances/opening-service';
 
-export const metadata: Metadata = { title: 'Opening balances' };
-
-const EYEBROW = `${accountingWorkspace.name} · Opening balances`;
 const NOTE_NO_CHART = 'Account names need access to the chart of accounts.';
 
 /** What a reader must know before anything else: why it came back, or what it is waiting for. */
@@ -91,34 +72,27 @@ interface OpeningBatchPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** One batch: its status and actions, facts, totals, a page of its lines, and what it posted. */
+/** The Lines tab: the batch's facts, totals, a page of its lines, and what it posted. */
 export default async function OpeningBatchPage({ params, searchParams }: OpeningBatchPageProps) {
   const { batchId } = await params;
   if (!UUID_PATTERN.test(batchId)) notFound();
   const query = toSearchParams(await searchParams);
 
-  const plain = (content: ReactNode) => (
-    <>
-      <PageHeader eyebrow={EYEBROW} title="Opening balances" />
-      <Paper>{content}</Paper>
-    </>
-  );
   const selected = await getCurrentContextProfile();
-  const resolved = selected.kind === 'resolved' ? selected : null;
-  const holder = permissionHolder(resolved?.profile);
-  if (!resolved || !canReadOpeningBalances(holder)) {
-    return plain(
-      <ForbiddenState description="Opening balances need access across the organisation." />,
-    );
-  }
+  // The layout has already gated the record for a resolved holder.
+  if (selected.kind !== 'resolved') return null;
+  const holder = permissionHolder(selected.profile);
 
   const [read, lines] = await Promise.all([
     load(getOpeningBatch(batchId)),
     load(listOpeningLines(batchId, parseOpeningLinePaging(query))),
   ]);
   if (!read.ok) {
-    if (isOpeningBatchNotFound(read.problem.code)) notFound();
-    return plain(<ErrorState problem={read.problem} />);
+    return (
+      <Paper>
+        <ErrorState problem={read.problem} />
+      </Paper>
+    );
   }
   const batch = read.value;
   const path = `/accounting/opening-balances/${batch.id}`;
@@ -151,90 +125,65 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
       ...items.map((line) => line.branchId),
       ...(journals?.posted ?? []).map((journal) => journal.branchId),
     ].filter((id): id is string => id !== null),
-    resolved.profile,
+    selected.profile,
   );
 
-  const userId = resolved.profile.user_id;
-  const next = openingNextSteps(holder, batch, userId);
   const lineCount = batch.lineCount ?? 0;
 
   return (
-    <>
-      <RecordHero
-        back={{ href: '/accounting/opening-balances', label: 'Back to opening balances' }}
-        avatar={{ kind: 'icon', icon: <FlagOutlined /> }}
-        eyebrow={EYEBROW}
-        title={`Opening balances as of ${formatBusinessDate(batch.openingDate, 'short')}`}
-        subtitle={batch.description ?? undefined}
-        status={<OpeningStatusChip status={batch.status} />}
-        actions={
-          <OpeningActionBar
-            batchId={batch.id}
-            rowVersion={batch.rowVersion}
-            actions={next.actions}
-            details={{
-              openingDate: fromWireDate(batch.openingDate),
-              description: batch.description ?? '',
-            }}
-            contextOrganisationId={resolved.context.organization.id}
-          />
-        }
-        note={next.note}
-      />
-      <PageStack>
-        <StatusNote batch={batch} userId={userId} />
-        <SectionCard title="Details">
-          <OpeningFacts batch={batch} people={people} timeZone={timeZone} />
-        </SectionCard>
-        {hasJournals && (
-          <OpeningJournalsCard
-            openingDate={batch.openingDate}
-            journals={journals}
-            branchNames={branchNames}
-          />
-        )}
-        <ListNavigationProvider>
-          <SectionCard
-            title="Lines"
-            description={`Totals are in ${batch.functionalCurrencyCode}, the functional currency.`}
-          >
-            <Box sx={{ p: 4 }}>
-              <OpeningTotals
-                debit={batch.totalDebit ?? '0'}
-                credit={batch.totalCredit ?? '0'}
-                currency={batch.functionalCurrencyCode}
-                lineCount={lineCount}
+    <PageStack>
+      <StatusNote batch={batch} userId={selected.profile.user_id} />
+      <SectionCard title="Details">
+        <OpeningFacts batch={batch} people={people} timeZone={timeZone} />
+      </SectionCard>
+      {hasJournals && (
+        <OpeningJournalsCard
+          openingDate={batch.openingDate}
+          journals={journals}
+          branchNames={branchNames}
+        />
+      )}
+      <ListNavigationProvider>
+        <SectionCard
+          title="Lines"
+          description={`Totals are in ${batch.functionalCurrencyCode}, the functional currency.`}
+        >
+          <Box sx={{ p: 4 }}>
+            <OpeningTotals
+              debit={batch.totalDebit ?? '0'}
+              credit={batch.totalCredit ?? '0'}
+              currency={batch.functionalCurrencyCode}
+              lineCount={lineCount}
+            />
+          </Box>
+          <ListNavigationProgress />
+          <ListBusyRegion>
+            {!lines.ok ? (
+              <ErrorState problem={lines.problem} />
+            ) : items.length === 0 ? (
+              <EmptyState
+                title="No lines yet"
+                description="Add a line for each account that has a balance."
               />
-            </Box>
-            <ListNavigationProgress />
-            <ListBusyRegion>
-              {!lines.ok ? (
-                <ErrorState problem={lines.problem} />
-              ) : items.length === 0 ? (
-                <EmptyState
-                  title="No lines yet"
-                  description="Add a line for each account that has a balance."
+            ) : (
+              <>
+                <OpeningLinesTable
+                  lines={items}
+                  accounts={accounts}
+                  branchNames={branchNames}
+                  functionalCurrency={batch.functionalCurrencyCode}
                 />
-              ) : (
-                <>
-                  <OpeningLinesTable
-                    lines={items}
-                    accounts={accounts}
-                    branchNames={branchNames}
-                    functionalCurrency={batch.functionalCurrencyCode}
-                  />
-                  {!canTenantWide(holder, 'gl_account.view') && (
-                    <Typography variant="body2" sx={{ p: 4, color: 'text.secondary' }}>
-                      {NOTE_NO_CHART}
-                    </Typography>
-                  )}
-                  <TablePaginationBar page={lines.value.page} />
-                </>
-              )}
-            </ListBusyRegion>
-          </SectionCard>
-        </ListNavigationProvider>
-      </PageStack>
-    </>
+                {!canTenantWide(holder, 'gl_account.view') && (
+                  <Typography variant="body2" sx={{ p: 4, color: 'text.secondary' }}>
+                    {NOTE_NO_CHART}
+                  </Typography>
+                )}
+                <TablePaginationBar page={lines.value.page} />
+              </>
+            )}
+          </ListBusyRegion>
+        </SectionCard>
+      </ListNavigationProvider>
+    </PageStack>
   );
 }
