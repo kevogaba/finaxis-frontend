@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
 import type { KycReview } from './kyc-contract';
-import { kycActs, kycNote, outcomeLabel, standingLimits, signingText } from './kyc-rules';
+import {
+  kycActs,
+  kycNote,
+  outcomeLabel,
+  guarantorText,
+  standingLimits,
+  signingText,
+} from './kyc-rules';
 
 const HOME = 'b-1';
 const ME = 'u-1';
@@ -100,4 +107,23 @@ it('outcomeLabel says what a review found', () => {
   expect(outcomeLabel('CONFIRMED')).toBe('Nothing had changed');
   expect(outcomeLabel('UPDATED')).toBe('Details changed since the last review');
   expect(outcomeLabel(null)).toBe('—');
+});
+
+describe('whether a member can guarantee a loan', () => {
+  it('is yes, or no with what the limits don’t already say', () => {
+    expect(guarantorText({ eligible: true, reasons: [] }, [])).toBe('Yes');
+    expect(
+      guarantorText({ eligible: false, reasons: ['NOT_ACTIVE', 'SUSPENDED'] }, [
+        'NOT_ACTIVE',
+        'SUSPENDED',
+      ]),
+    ).toBe('No, because of the limits above.');
+    expect(guarantorText({ eligible: false, reasons: ['NOT_INDIVIDUAL'] }, [])).toBe(
+      'No. Only a person can guarantee a loan.',
+    );
+    // A product's own reason, which the platform can add at any time.
+    expect(guarantorText({ eligible: false, reasons: ['LOAN_IN_ARREARS'] }, [])).toBe(
+      'No. Loan in arrears.',
+    );
+  });
 });
