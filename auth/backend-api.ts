@@ -23,6 +23,8 @@ export class BackendApiError extends Error {
   readonly requestId: string | null;
   /** The rows an opening-balance refusal names, as numbers and known codes; never its text. */
   readonly rowProblems: RowProblems | null;
+  /** The part of the request the first violation names, as `identifiers[2]`; never its text. */
+  readonly field: string | null;
 
   constructor(
     readonly status: number,
@@ -30,6 +32,7 @@ export class BackendApiError extends Error {
       code?: string | null;
       requestId?: string | null;
       rowProblems?: RowProblems | null;
+      field?: string | null;
     } = {},
   ) {
     super(`Platform API request failed with status ${status}.`);
@@ -38,6 +41,7 @@ export class BackendApiError extends Error {
     this.code = details.code ?? null;
     this.requestId = details.requestId ?? null;
     this.rowProblems = details.rowProblems ?? null;
+    this.field = details.field ?? null;
   }
 }
 
@@ -45,10 +49,23 @@ function toBackendApiError(status: number): BackendApiError {
   return new BackendApiError(status);
 }
 
+/** A name or a path in a request, with no space in it: not a sentence, and no person's name. */
+const FIELD_NAME = /^[A-Za-z_][\w.|[\]]{0,99}$/;
+
+function refusedField(body: object): string | null {
+  if (!('violations' in body) || !Array.isArray(body.violations)) return null;
+  const first: unknown = body.violations[0];
+  if (typeof first !== 'object' || first === null || !('field' in first)) return null;
+  return typeof first.field === 'string' && FIELD_NAME.test(first.field) ? first.field : null;
+}
+
 /** Reads only the safe, stable fields of a problem+json body; anything else is ignored. */
-async function problemDetails(
-  response: Response,
-): Promise<{ code: string | null; requestId: string | null; rowProblems?: RowProblems | null }> {
+async function problemDetails(response: Response): Promise<{
+  code: string | null;
+  requestId: string | null;
+  rowProblems?: RowProblems | null;
+  field?: string | null;
+}> {
   // Falls back to the response header whenever the body itself doesn't carry a request id —
   // a non-object body, an object body missing `request_id`, or one that fails to parse at all.
   const headerRequestId = response.headers.get('x-request-id');
@@ -69,7 +86,7 @@ async function problemDetails(
       code !== null && ROW_PROBLEM_REFUSALS.includes(code) && 'detail' in body
         ? parseRowProblems(body.detail)
         : null;
-    return { code, requestId, rowProblems };
+    return { code, requestId, rowProblems, field: refusedField(body) };
   } catch {
     return { code: null, requestId: headerRequestId };
   }

@@ -829,23 +829,26 @@ async function replaceIdentifiers(context: RouteContext): Promise<void> {
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    if (new Set(stated.map(({ type }) => type)).size !== stated.length) {
-      throw problem(422, 'member.identifier_type_repeated', 'At most one of each type.');
-    }
-    if (stated.some(({ type }) => !mayHold(member.memberType, type))) {
-      throw problem(422, 'member.identifier_type_not_allowed', 'Not held by this type.');
-    }
-    if (
-      stated.some(
-        ({ type, expiresOn }) => expiresOn && type !== 'NATIONAL_ID' && type !== 'PASSPORT',
-      )
-    ) {
-      throw problem(422, 'member.identifier_expiry_not_allowed', 'This type has no expiry date.');
-    }
-    const wanted = stated.map(({ type, value, expiresOn }) => {
+    const refuseFirst = (
+      code: string,
+      breaks: (each: (typeof stated)[number], at: number) => boolean,
+    ) => {
+      const at = stated.findIndex(breaks);
+      if (at !== -1) throw entryRefusal(`member.${code}`, 'identifiers', at);
+    };
+    refuseFirst('identifier_type_repeated', ({ type }, at) =>
+      stated.slice(0, at).some((earlier) => earlier.type === type),
+    );
+    refuseFirst('identifier_type_not_allowed', ({ type }) => !mayHold(member.memberType, type));
+    refuseFirst(
+      'identifier_expiry_not_allowed',
+      ({ type, expiresOn }) =>
+        expiresOn !== undefined && type !== 'NATIONAL_ID' && type !== 'PASSPORT',
+    );
+    const wanted = stated.map(({ type, value, expiresOn }, at) => {
       const canonical = canonicalIdentifier(type, value);
       if (canonical === null) {
-        throw problem(422, 'member.identifier_invalid', `The ${type} identifier is not valid.`);
+        throw entryRefusal('member.identifier_invalid', 'identifiers', at);
       }
       return { type, value: canonical, expiresOn };
     });
@@ -867,6 +870,12 @@ async function replaceIdentifiers(context: RouteContext): Promise<void> {
     return mutationAnswer(member);
   });
 }
+
+/** A refusal about one entry of the request names its place, never a value (MG-8). */
+const entryRefusal = (code: string, set: string, index: number, status = 422) =>
+  problem(status, code, 'An entry is not accepted.', [
+    { field: `${set}[${index}]`, code, message: 'An entry is not accepted.' },
+  ]);
 
 const PARTY_KEYS = [
   'relation_kind',
@@ -972,15 +981,16 @@ async function replaceRelatedParties(context: RouteContext): Promise<void> {
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    const refuse = (code: string) => problem(422, code, 'The related parties are not accepted.');
-    const parties = stated.map(({ party, share }) => {
+    const parties = stated.map(({ party, share }, at) => {
       const { identificationType: type, identificationNumber: number } = party;
       if (!type || !number) return { party, share };
       const canonical = canonicalIdentifier(
         type === 'BIRTH_CERTIFICATE' ? 'REGISTRATION_NUMBER' : type,
         number,
       );
-      if (canonical === null) throw refuse('member.identification_invalid');
+      if (canonical === null) {
+        throw entryRefusal('member.identification_invalid', 'related_parties', at);
+      }
       return { party: { ...party, identificationNumber: canonical }, share };
     });
     const businessDate = () => {
@@ -990,15 +1000,17 @@ async function replaceRelatedParties(context: RouteContext): Promise<void> {
       if (!current) throw problem(409, 'member.business_date_missing', 'No business date.');
       return current.date;
     };
-    for (const { party, share } of parties) {
+    for (const [at, { party, share }] of parties.entries()) {
       const code = partyRefusal(party, share, businessDate);
-      if (code) throw refuse(code);
+      if (code) throw entryRefusal(code, 'related_parties', at);
     }
     const hundredths = parties.reduce(
       (total, { share }) => total + Math.round(Number(share ?? 0) * 100),
       0,
     );
-    if (hundredths > 10_000) throw refuse('member.allocation_exceeded');
+    if (hundredths > 10_000) {
+      throw problem(422, 'member.allocation_exceeded', 'The shares total more than 100.00.');
+    }
     if (context.state.memberKeysUnavailable) {
       throw problem(409, 'data_keys.unavailable', 'No usable data key.');
     }
@@ -1060,32 +1072,43 @@ async function replaceEmployments(context: RouteContext): Promise<void> {
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    const refuse = (code: string, status = 422) =>
-      problem(status, code, 'The employments are not accepted.');
     if (member.memberType !== 'INDIVIDUAL' && stated.length > 0) {
-      throw refuse('member.employment_not_allowed');
+      throw problem(422, 'member.employment_not_allowed', 'Only an individual has employments.');
     }
-    if (stated.some((each) => lastDay(each) < isoOfWire(each.fromDate))) {
-      throw refuse('member.employment_period_invalid');
-    }
-    const overlapping = stated.some((each, index) =>
-      stated
-        .slice(index + 1)
-        .some((other) => other.employerId === each.employerId && shareADay(each, other)),
+    const refuseAt = (code: string, at: number, status = 422) => {
+      if (at !== -1) throw entryRefusal(`member.${code}`, 'employments', at, status);
+    };
+    refuseAt(
+      'employment_period_invalid',
+      stated.findIndex((each) => lastDay(each) < isoOfWire(each.fromDate)),
     );
-    if (overlapping) throw refuse('member.employment_periods_overlap');
+    // The later of the two periods is the one named.
+    refuseAt(
+      'employment_periods_overlap',
+      stated.findIndex((each, index) =>
+        stated.some(
+          (other, at) =>
+            at !== index &&
+            other.employerId === each.employerId &&
+            shareADay(each, other) &&
+            isoOfWire(other.fromDate) <= isoOfWire(each.fromDate) &&
+            (other.fromDate !== each.fromDate || at < index),
+        ),
+      ),
+    );
     const wanted = stated.map((each) => ({
       ...each,
       payrollNumber: each.payrollNumber?.replace(/\s+/g, '').toUpperCase(),
     }));
-    if (wanted.some(({ payrollNumber: n }) => n !== undefined && !PAYROLL_NUMBER.test(n))) {
-      throw refuse('member.payroll_number_invalid');
-    }
+    refuseAt(
+      'payroll_number_invalid',
+      wanted.findIndex(({ payrollNumber: n }) => n !== undefined && !PAYROLL_NUMBER.test(n)),
+    );
     if (context.state.memberKeysUnavailable) {
       throw problem(409, 'data_keys.unavailable', 'No usable data key.');
     }
     const held = member.employments ?? [];
-    for (const each of wanted) {
+    for (const [at, each] of wanted.entries()) {
       const employer = context.state.employers?.find(
         ({ id, organisationId }) =>
           id === each.employerId && organisationId === access.organisation.id,
@@ -1100,12 +1123,12 @@ async function replaceEmployments(context: RouteContext): Promise<void> {
             stored.fromDate === each.fromDate &&
             lastDay(each) <= lastDay(stored),
         );
-      if (!kept) throw refuse('member.employment_employer_unavailable');
+      if (!kept) refuseAt('employment_employer_unavailable', at);
     }
     const elsewhere = (context.state.members ?? [])
       .filter((other) => other.id !== member.id && other.organisationId === member.organisationId)
       .flatMap((other) => other.employments ?? []);
-    const taken = wanted.some(
+    const taken = wanted.findIndex(
       (each) =>
         each.payrollNumber !== undefined &&
         elsewhere.some(
@@ -1115,7 +1138,7 @@ async function replaceEmployments(context: RouteContext): Promise<void> {
             shareADay(each, other),
         ),
     );
-    if (taken) throw refuse('member.payroll_number_duplicate', 409);
+    refuseAt('payroll_number_duplicate', taken, 409);
     member.employments = wanted.map(
       (each) =>
         held.find(
@@ -1155,20 +1178,25 @@ async function replaceSignatories(context: RouteContext): Promise<void> {
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = lockDraft(context, access, rowVersion);
-    const refuse = (code: string) => problem(422, code, 'The signatories are not accepted.');
-    if (member.memberType === 'INDIVIDUAL') throw refuse('member.signatories_not_allowed');
-    if (new Set(stated.map(({ memberId }) => memberId)).size !== stated.length) {
-      throw refuse('member.signatory_repeated');
+    if (member.memberType === 'INDIVIDUAL') {
+      throw problem(422, 'member.signatories_not_allowed', 'An individual has no signatories.');
     }
-    const eligible = stated.every(({ memberId }) =>
-      context.state.members?.some(
-        (person) =>
-          person.id === memberId &&
-          person.organisationId === access.organisation.id &&
-          person.memberType === 'INDIVIDUAL',
-      ),
+    const repeated = stated.findIndex(({ memberId }, at) =>
+      stated.slice(0, at).some((earlier) => earlier.memberId === memberId),
     );
-    if (!eligible) throw refuse('member.signatory_not_eligible');
+    if (repeated !== -1) throw entryRefusal('member.signatory_repeated', 'signatories', repeated);
+    const ineligible = stated.findIndex(
+      ({ memberId }) =>
+        !context.state.members?.some(
+          (person) =>
+            person.id === memberId &&
+            person.organisationId === access.organisation.id &&
+            person.memberType === 'INDIVIDUAL',
+        ),
+    );
+    if (ineligible !== -1) {
+      throw entryRefusal('member.signatory_not_eligible', 'signatories', ineligible);
+    }
     member.signatories = stated;
     member.mandateRule = rule;
     member.rowVersion += 1;

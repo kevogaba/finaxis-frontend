@@ -94,6 +94,10 @@ const FIELDS = [
   { type: 'EMAIL', field: 'email' },
 ] as const;
 
+/** The form's field for a type of identifier, where it has one. */
+export const identityFieldOf = (type: string) =>
+  FIELDS.find((entry) => entry.type === type)?.field ?? null;
+
 export function identityDefaults(identifiers: readonly MemberIdentifier[]): IdentityFormValues {
   const held = (type: string) => identifiers.find((identifier) => identifier.type === type);
   return {

@@ -5494,6 +5494,25 @@ const BUILDERS = {
   // A data protection officer who can't view the members the requests are about (MG-14).
   'members-data-officer': () =>
     withoutPermission(membersScenario(), 'member.view', 'employer.view'),
+  // Jane's draft has a nominee recorded under 18 without a guardian, whom every later save meets.
+  'members-minor-nominee': () => {
+    const state = membersScenario();
+    const draft = state.members?.find(({ id }) => id === MEMBER_IDS.draft);
+    if (draft) {
+      draft.relatedParties = [
+        {
+          id: '1e300000-0000-4000-8000-000000000009',
+          kind: 'NOMINEE',
+          fullName: 'Baraka Sample',
+          relationship: 'Son',
+          contact: '+254700000103',
+          allocationPercent: '50.00',
+          dateOfBirth: '09-09-2015',
+        },
+      ];
+    }
+    return state;
+  },
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),
   'members-keys-unavailable': () => ({ ...membersScenario(), memberKeysUnavailable: true }),
   'members-denied': () =>

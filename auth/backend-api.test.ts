@@ -60,6 +60,23 @@ describe('backendApi', () => {
     });
   });
 
+  it.each([
+    [[{ field: 'identifiers[2]', code: 'x', message: 'Value 123 is wrong.' }], 'identifiers[2]'],
+    [[{ field: 'signatories.signatories[0]' }, { field: 'other' }], 'signatories.signatories[0]'],
+    [[{ field: 'NATIONAL_ID|PASSPORT' }], 'NATIONAL_ID|PASSPORT'],
+    [[{ field: 'Neema Example, 12345678' }], null],
+    [[{ message: 'No field.' }], null],
+    ['identifiers[2]', null],
+    [undefined, null],
+  ])('reads the field %j names, and nothing else of it', async (violations, field) => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'member.identifier_invalid', violations }), {
+        status: 422,
+      }),
+    );
+    await expect(backendApi.get('/api/v1/x', requestHeaders)).rejects.toMatchObject({ field });
+  });
+
   it('adds bearer authentication and avoids a double slash for GET requests', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ items: [] }), { status: 200 }));
 

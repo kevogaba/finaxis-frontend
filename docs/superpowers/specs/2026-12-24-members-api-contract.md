@@ -222,6 +222,12 @@ Refused first as the draft's `PUT` is (`member.not_author`, `member.not_draft`, 
 | 409 `member.business_date_missing`     | A nominee without a guardian, and no business date to measure their age at                |
 | 409 `data_keys.unavailable`            | The protected values cannot be protected                                                  |
 
+## The entry a refusal names
+
+A save that replaces a set (`identifiers`, `related_parties`, `employments`, `signatories`) names the one entry it refuses in
+`violations[0].field`, as `identifiers[2]`: its place in the request, from 0. A rule of the whole set, such as shares over 100.00 or a
+limit reached, names none. The `message` beside it is the platform's text and is never shown.
+
 ## Refusals of the three record reads
 
 | Refusal                     | When                                                                                                     |
