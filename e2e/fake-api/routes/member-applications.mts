@@ -511,6 +511,111 @@ async function completeVerification(context: RouteContext): Promise<void> {
   });
 }
 
+/** `lockedFor` in `MemberReviewService`: the decisions of a second person with `member.approve`. */
+async function decide(
+  context: RouteContext,
+  { keys, states, code }: { keys: string[]; states: FakeMember['status'][]; code: string },
+  step: (
+    member: FakeMember,
+    access: AccessContext,
+    reason: string | null,
+  ) => { transition: string; to: FakeMember['status']; action: string },
+): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [APPROVE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, keys);
+  const rowVersion = versionOf(body);
+  const reason = keys.includes('reason') ? required(body.reason, 500).trim() : null;
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = mutableMember(context, access, APPROVE);
+    requireSecondPerson(access, member, 'member.checker_is_maker');
+    requireState(member, rowVersion, states, code);
+    move(context, access, member, { ...step(member, access, reason), reason });
+    return mutationAnswer(member);
+  });
+}
+
+/** Its numbers are free again, and nobody works or signs through it. */
+function closeApplication(context: RouteContext, access: AccessContext, member: FakeMember): void {
+  member.employments = [];
+  member.signatories = [];
+  member.closedOn = businessDateOf(context.state, access.organisation.id) ?? undefined;
+}
+
+const returnToDraft = (context: RouteContext) =>
+  decide(
+    context,
+    {
+      keys: ['row_version', 'reason'],
+      states: ['SUBMITTED', 'UNDER_REVIEW'],
+      code: 'member.not_returnable',
+    },
+    (member) => {
+      for (const identifier of member.identifiers ?? [])
+        identifier.verificationStatus = 'UNVERIFIED';
+      return {
+        transition: member.status === 'SUBMITTED' ? 'RETURN_UNVERIFIED' : 'RETURN',
+        to: 'DRAFT',
+        action: 'member.return',
+      };
+    },
+  );
+
+const UNDER_REVIEW = {
+  states: ['UNDER_REVIEW'] as FakeMember['status'][],
+  code: 'member.not_under_review',
+};
+
+const reject = (context: RouteContext) =>
+  decide(context, { keys: ['row_version', 'reason'], ...UNDER_REVIEW }, (member, access) => {
+    closeApplication(context, access, member);
+    return { transition: 'REJECT', to: 'REJECTED', action: 'member.reject' };
+  });
+
+/** `requireStillApprovable`: the numbers are verified and nothing has expired. */
+const approve = (context: RouteContext) =>
+  decide(context, { keys: ['row_version'], ...UNDER_REVIEW }, (member, access) => {
+    requireVerified(member);
+    const today = businessDateOf(context.state, access.organisation.id);
+    if (today === null) throw problem(409, BUSINESS_DATE_MISSING, 'No business date.');
+    const past = (day: string | null | undefined) => Boolean(day) && isoOfWire(day ?? '') < today;
+    const identifier = member.identifiers?.find(({ expiresOn }) => past(expiresOn));
+    if (identifier) throw refusal(422, 'member.identifier_expired', identifier.type);
+    const document = member.documents?.find(({ expiresOn }) => past(expiresOn));
+    if (document) throw refusal(422, 'member.document_expired', document.type);
+    return { transition: 'APPROVE', to: 'APPROVED', action: 'member.approve' };
+  });
+
+/** `MemberAdmissionService.admit`: what can have changed since approval, then the number. */
+const admit = (context: RouteContext) =>
+  decide(
+    context,
+    { keys: ['row_version'], states: ['APPROVED'], code: 'member.not_approved' },
+    (member, access) => {
+      const organisationId = access.organisation.id;
+      const today = businessDateOf(context.state, organisationId);
+      if (today === null) throw problem(409, BUSINESS_DATE_MISSING, 'No business date.');
+      const consent = (member.consents ?? []).findLast(({ purpose }) => purpose === 'PROCESSING');
+      if (!consent?.granted) throw refusal(422, 'member.consent_required', null);
+      const bylaws = bylawsInForce(context.state, organisationId, today);
+      if (!bylaws) throw problem(409, BYLAWS_MISSING, 'No by-laws in force.');
+      if (!bylaws.parameters.allowed_member_types.includes(member.memberType)) {
+        throw refusal(422, 'member.member_type_not_allowed', null);
+      }
+      const [signatories] = signatoryProblems(context.state, member);
+      if (signatories) throw refusal(422, signatories.code, signatories.item);
+      const numbers = (context.state.members ?? [])
+        .filter((each) => each.organisationId === organisationId)
+        .map(({ memberNumber }) => Number(/(\d+)$/.exec(memberNumber ?? '')?.[1] ?? 0));
+      member.memberNumber = `GF-${String(Math.max(0, ...numbers) + 1).padStart(6, '0')}`;
+      member.admittedOn = today.split('-').reverse().join('-');
+      return { transition: 'ADMIT', to: 'ACTIVE', action: 'member.admit' };
+    },
+  );
+
 /** Gives up a draft or an approved application: its author with `member.capture`, anyone else, or an
  * author who no longer holds it, with `member.approve`. */
 async function withdraw(context: RouteContext): Promise<void> {
@@ -529,10 +634,7 @@ async function withdraw(context: RouteContext): Promise<void> {
       canSee(branchVisibility(access, CAPTURE), member.homeBranchId);
     requireBranchPermission(access, own ? CAPTURE : APPROVE, member.homeBranchId);
     requireState(member, rowVersion, ['DRAFT', 'APPROVED'], 'member.not_withdrawable');
-    // `MemberRelease.closed`: its numbers are free again, and nobody works or signs through it.
-    member.employments = [];
-    member.signatories = [];
-    member.closedOn = businessDateOf(context.state, access.organisation.id) ?? undefined;
+    closeApplication(context, access, member);
     move(context, access, member, {
       transition: member.status === 'DRAFT' ? 'WITHDRAW' : 'WITHDRAW_APPROVED',
       to: 'WITHDRAWN',
@@ -551,6 +653,10 @@ export const memberApplicationRoutes: Route[] = [
   route('POST', `${PATH}/:member_id/submit`, submit),
   route('POST', `${PATH}/:member_id/withdraw`, withdraw),
   route('POST', `${PATH}/:member_id/complete-verification`, completeVerification),
+  route('POST', `${PATH}/:member_id/return`, returnToDraft),
+  route('POST', `${PATH}/:member_id/reject`, reject),
+  route('POST', `${PATH}/:member_id/approve`, approve),
+  route('POST', `${PATH}/:member_id/admit`, admit),
   route('POST', `${PATH}/:member_id/identifiers/:identifier_id/verifications`, verifyIdentifier),
   route('GET', `${PATH}/:member_id/identifiers/:identifier_id/verifications`, verifications),
 ];

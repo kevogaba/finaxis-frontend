@@ -4,12 +4,32 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/test-utils';
 
 type Act = (previous: unknown, formData: FormData) => Promise<unknown>;
-const { completeChecks, submitApplication, withdrawApplication } = vi.hoisted(() => ({
+const {
+  admitApplication,
+  approveApplication,
+  completeChecks,
+  rejectApplication,
+  returnApplication,
+  submitApplication,
+  withdrawApplication,
+} = vi.hoisted(() => ({
+  admitApplication: vi.fn<Act>(),
+  approveApplication: vi.fn<Act>(),
+  rejectApplication: vi.fn<Act>(),
+  returnApplication: vi.fn<Act>(),
   completeChecks: vi.fn<Act>(),
   submitApplication: vi.fn<Act>(),
   withdrawApplication: vi.fn<Act>(),
 }));
-vi.mock('../act-actions', () => ({ completeChecks, submitApplication, withdrawApplication }));
+vi.mock('../act-actions', () => ({
+  admitApplication,
+  approveApplication,
+  completeChecks,
+  rejectApplication,
+  returnApplication,
+  submitApplication,
+  withdrawApplication,
+}));
 
 const { MemberActionsBar } = await import('./member-actions-bar');
 
@@ -87,6 +107,51 @@ describe('MemberActionsBar', () => {
     await user.click(dialog.getByRole('button', { name: 'Complete checks' }));
     expect(completeChecks.mock.calls[0]?.[1].get('memberId')).toBe('m-1');
     expect(await screen.findByText('Checks completed')).toBeInTheDocument();
+  });
+
+  it('approves or rejects, and keeps sending back in the menu', async () => {
+    const user = userEvent.setup();
+    approveApplication.mockResolvedValue({ ok: true });
+    renderWithProviders(<MemberActionsBar {...props} acts={['approve', 'reject', 'return']} />);
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Amina Sample' }));
+    // One action alone in the menu is still a menu beside two buttons.
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Send back to be corrected',
+    ]);
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Approve' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByText('Application approved')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['reject', 'Reject', rejectApplication, 'Application rejected'],
+    ['return', 'Send back to be corrected', returnApplication, 'Application sent back'],
+  ] as const)('needs a reason to %s', async (act, label, action, done) => {
+    const user = userEvent.setup();
+    action.mockResolvedValue({ ok: true });
+    renderWithProviders(<MemberActionsBar {...props} acts={[act]} />);
+    await user.click(screen.getByRole('button', { name: label }));
+    const dialog = within(await screen.findByRole(act === 'reject' ? 'alertdialog' : 'dialog'));
+    await user.type(
+      dialog.getByRole('textbox', { name: /Reason|corrected/ }),
+      'The photo is dark.',
+    );
+    await user.click(dialog.getByRole('button', { name: /^(Reject|Send back)/ }));
+    expect(action.mock.calls[0]?.[1].get('reason')).toBe('The photo is dark.');
+    expect(await screen.findByText(done)).toBeInTheDocument();
+  });
+
+  it('admits an approved application', async () => {
+    const user = userEvent.setup();
+    admitApplication.mockResolvedValue({ ok: true });
+    renderWithProviders(<MemberActionsBar {...props} acts={['admit', 'withdraw']} />);
+    await user.click(screen.getByRole('button', { name: 'Admit as a member' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: 'Admit as a member' }));
+    expect(await screen.findByText('Admitted as a member')).toBeInTheDocument();
   });
 
   it('is nothing where there is nothing to do', () => {

@@ -1232,6 +1232,66 @@ test.describe('fake API acts on an application (platform #543)', () => {
     expect(await refusal(await complete(6))).toEqual([409, 'member.not_submitted']);
   });
 
+  test('decides on an application as a second person, and admits an approved one', async ({
+    request,
+  }) => {
+    const { get, send } = await reader(request, 'members-queue', IDS.headOffice);
+    const act = async (id: string, name: string, body: Record<string, unknown>) => {
+      const response = await send('POST', `/${id}/${name}`, body);
+      return response.ok()
+        ? ((await response.json()) as { status: string }).status
+        : [response.status(), await codeOf(response)];
+    };
+    const version = { row_version: 2 };
+    const why = { ...version, reason: 'The photo is dark.' };
+
+    expect(await act(MEMBER_IDS.ownSubmitted, 'return', why)).toEqual([
+      403,
+      'member.checker_is_maker',
+    ]);
+    expect(await act(MEMBER_IDS.submitted, 'approve', version)).toEqual([
+      409,
+      'member.not_under_review',
+    ]);
+    expect(await act(MEMBER_IDS.approved, 'return', why)).toEqual([409, 'member.not_returnable']);
+    expect(await act(MEMBER_IDS.underReview, 'admit', version)).toEqual([
+      409,
+      'member.not_approved',
+    ]);
+
+    expect(await act(MEMBER_IDS.underReview, 'return', why)).toBe('DRAFT');
+    expect(await (await get(`/${MEMBER_IDS.underReview}`)).json()).toMatchObject({
+      status_reason: 'The photo is dark.',
+    });
+    // A corrected number is checked again.
+    const { identifiers } = (await (
+      await get(`/${MEMBER_IDS.underReview}/identifiers`)
+    ).json()) as { identifiers: { verification_status: string }[] };
+    expect(new Set(identifiers.map((each) => each.verification_status))).toEqual(
+      new Set(['UNVERIFIED']),
+    );
+
+    expect(await act(MEMBER_IDS.approved, 'admit', version)).toBe('ACTIVE');
+    expect(await (await get(`/${MEMBER_IDS.approved}`)).json()).toMatchObject({
+      member_number: 'GF-000030',
+      admitted_on: expect.stringMatching(/^\d{2}-\d{2}-\d{4}$/),
+    });
+  });
+
+  test('approves a checked application, and rejects one for good', async ({ request }) => {
+    for (const [act, status] of [
+      ['approve', 'APPROVED'],
+      ['reject', 'REJECTED'],
+    ] as const) {
+      const { send } = await reader(request, 'members-queue', IDS.headOffice);
+      const response = await send('POST', `/${MEMBER_IDS.underReview}/${act}`, {
+        row_version: 2,
+        ...(act === 'reject' && { reason: 'Outside the area.' }),
+      });
+      expect(await response.json()).toMatchObject({ status, row_version: 3 });
+    }
+  });
+
   test('withdraws a draft for its author, once, and logs why', async ({ request }) => {
     const { get, send } = await reader(request, 'members');
     const path = `/${MEMBER_IDS.draft}`;

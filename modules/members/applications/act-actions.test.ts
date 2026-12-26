@@ -13,7 +13,15 @@ vi.mock('@/auth/get-authenticated-user', () => ({
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
 
-const { completeChecks, submitApplication, withdrawApplication } = await import('./act-actions');
+const {
+  admitApplication,
+  approveApplication,
+  completeChecks,
+  rejectApplication,
+  returnApplication,
+  submitApplication,
+  withdrawApplication,
+} = await import('./act-actions');
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
 const KEY = '0f000000-0000-4000-8000-000000000001';
@@ -138,6 +146,95 @@ describe('completeChecks', () => {
   ])('explains a refusal (%i %s %s)', async (status, code, field, message) => {
     apiPost.mockRejectedValue(new BackendApiError(status, { code, requestId: 'req-1', field }));
     const result = await completeChecks(null, sent());
+    expect(result.ok ? '' : result.formError).toMatch(message);
+  });
+});
+
+describe('deciding on an application', () => {
+  it.each([
+    ['return', returnApplication],
+    ['reject', rejectApplication],
+  ] as const)('sends a %s with its reason', async (act, action) => {
+    apiPost.mockResolvedValue({});
+    await expect(action(null, sent())).resolves.toMatchObject({ ok: true });
+    expect(apiPost).toHaveBeenCalledWith(
+      `/api/v1/members/${MEMBER}/${act}`,
+      { row_version: 4, reason: 'They moved away.' },
+      KEY,
+    );
+    await expect(action(null, sent({ reason: ' ' }))).resolves.toMatchObject({
+      ok: false,
+      fieldErrors: { reason: 'Give a reason of at least 3 characters.' },
+    });
+  });
+
+  it.each([
+    ['approve', approveApplication],
+    ['admit', admitApplication],
+  ] as const)('sends an %s with the version alone', async (act, action) => {
+    apiPost.mockResolvedValue({});
+    await expect(action(null, sent())).resolves.toMatchObject({ ok: true });
+    expect(apiPost).toHaveBeenCalledWith(
+      `/api/v1/members/${MEMBER}/${act}`,
+      { row_version: 4 },
+      KEY,
+    );
+  });
+
+  it.each([
+    [returnApplication, 403, 'member.checker_is_maker', undefined, /somebody else has to decide/],
+    [returnApplication, 409, 'member.not_returnable', undefined, /can no longer be sent back/],
+    [
+      rejectApplication,
+      409,
+      'member.not_under_review',
+      undefined,
+      /no longer waiting for a decision/,
+    ],
+    [approveApplication, 409, 'member.stale', undefined, /changed after you opened this page/],
+    [
+      approveApplication,
+      422,
+      'member.document_expired',
+      'ID_SCAN',
+      /^Nothing was approved\. The .* has expired\. Send the application back/,
+    ],
+    [
+      approveApplication,
+      422,
+      'member.identifier_not_verified',
+      'TAX_ID',
+      'Nothing was approved. The tax number is not verified. Send the application back to be corrected.',
+    ],
+    [admitApplication, 409, 'member.not_approved', undefined, /no longer waiting to be admitted/],
+    [
+      admitApplication,
+      422,
+      'member.signatories_insufficient',
+      undefined,
+      /^Nobody was admitted\. /,
+    ],
+    [admitApplication, 409, 'member.bylaw_version_missing', undefined, /^Nobody was admitted: /],
+    [
+      admitApplication,
+      409,
+      'member.admission_branch_not_selected',
+      undefined,
+      /choose the application's branch at the top of the page/,
+    ],
+    [admitApplication, 409, 'member.payment_reference_missing', undefined, /payment reference/],
+    [admitApplication, 409, 'member.admission_fee_currency', undefined, /currency/],
+    [admitApplication, 409, 'accounting.posting_retries_exhausted', undefined, /Try again/],
+    [
+      admitApplication,
+      409,
+      'accounting.posting_rule_not_found',
+      undefined,
+      /entrance fee can't be posted/,
+    ],
+  ])('explains a refusal (%#)', async (action, status, code, field, message) => {
+    apiPost.mockRejectedValue(new BackendApiError(status, { code, requestId: 'req-1', field }));
+    const result = await action(null, sent());
     expect(result.ok ? '' : result.formError).toMatch(message);
   });
 });

@@ -257,6 +257,19 @@ first: `id`, `source`, `outcome`, `document_seen`, `external_reference`, `fallba
 `POST /api/v1/members/{id}/complete-verification` with `{row_version}` moves `SUBMITTED` to `UNDER_REVIEW` once every such number is verified,
 else 422 `member.identifier_not_verified`, `field` its type. It is the same person's act; a joint membership has no number, and needs it too.
 
+`POST /api/v1/members/{id}/return`, `/reject` (`{row_version, reason}`), `/approve` and `/admit` (`{row_version}`) are the decisions, by somebody
+with `member.approve` at the branch, selected in the session, other than who started or submitted it (403 `member.checker_is_maker`). Whoever
+approved may admit.
+
+| Act       | From                        | To         | Refused with                                                                                                                              |
+| --------- | --------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `return`  | `SUBMITTED`, `UNDER_REVIEW` | `DRAFT`    | 409 `member.not_returnable`. Its numbers are free and unverified again                                                                    |
+| `reject`  | `UNDER_REVIEW`              | `REJECTED` | 409 `member.not_under_review`. Its numbers are free, its employments and signatories end                                                  |
+| `approve` | `UNDER_REVIEW`              | `APPROVED` | the same, and 422 for a number not verified, anything expired (`field` its type) or a closed branch                                       |
+| `admit`   | `APPROVED`                  | `ACTIVE`   | 409 `member.not_approved`; what changed since (consent, by-laws, signatories, branch); the entrance fee (chunk 16) and any `accounting.*` |
+
+`admit` gives the member number and `admitted_on`, the business date: read the member for them.
+
 `POST /api/v1/members/{id}/withdraw` with `{row_version, reason}` (a reason of 1 to 500 characters; the screen asks for 3) and an
 `Idempotency-Key` gives up a `DRAFT` or an `APPROVED` application, and answers `{id, status, row_version}`. Its author needs
 `member.capture` at the member's branch, and anybody else, or an author without it, `member.approve`. The identity numbers are free again and

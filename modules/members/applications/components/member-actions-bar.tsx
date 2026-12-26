@@ -4,14 +4,104 @@ import { useState } from 'react';
 import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
-import { completeChecks, submitApplication, withdrawApplication } from '../act-actions';
+import type { FormAction } from '@/lib/api/action-result';
+import {
+  admitApplication,
+  approveApplication,
+  completeChecks,
+  rejectApplication,
+  returnApplication,
+  submitApplication,
+  withdrawApplication,
+} from '../act-actions';
 import type { ApplicationAct } from '../acts';
 
-/** The act a stage waits for: the one filled button. */
-const FORWARD: Partial<Record<ApplicationAct, string>> = {
-  submit: 'Submit application',
-  'complete-checks': 'Complete checks',
+interface ActDialog {
+  /** Of the button in the header, and of the one that does it. */
+  label: string;
+  /** The filled button of the header, the outlined one, or the menu. */
+  place: 'primary' | 'secondary' | 'more';
+  danger?: boolean;
+  title: string;
+  description: string;
+  reasonLabel?: string;
+  done: string;
+  action: FormAction;
+}
+
+const DIALOGS: Readonly<Record<ApplicationAct, ActDialog>> = {
+  submit: {
+    label: 'Submit application',
+    place: 'primary',
+    title: 'Submit this application?',
+    description:
+      "Somebody else checks it, and it can't be changed while they do. If something is wrong, they send it back to you.",
+    done: 'Application submitted for checking',
+    action: submitApplication,
+  },
+  'complete-checks': {
+    label: 'Complete checks',
+    place: 'primary',
+    title: 'Complete the identity checks?',
+    description:
+      'Every number that a document proves is verified. The application then waits for somebody to decide on it.',
+    done: 'Checks completed',
+    action: completeChecks,
+  },
+  approve: {
+    label: 'Approve',
+    place: 'primary',
+    title: 'Approve this application?',
+    description:
+      'The applicant can then be admitted. They are not a member yet, and have no member number until they are.',
+    done: 'Application approved',
+    action: approveApplication,
+  },
+  admit: {
+    label: 'Admit as a member',
+    place: 'primary',
+    title: 'Admit this applicant?',
+    description:
+      'They become a member today and get their member number. An entrance fee in the by-laws is posted to the accounts at the same time.',
+    done: 'Admitted as a member',
+    action: admitApplication,
+  },
+  reject: {
+    label: 'Reject',
+    place: 'secondary',
+    danger: true,
+    title: 'Reject this application?',
+    description:
+      "Use this when the applicant can't join. It can't be opened again. If something only needs correcting, send it back instead.",
+    reasonLabel: 'Reason',
+    done: 'Application rejected',
+    action: rejectApplication,
+  },
+  return: {
+    label: 'Send back to be corrected',
+    place: 'more',
+    title: 'Send this application back?',
+    description:
+      'Who started it can then change it and submit it again. Its identity numbers are checked again after that.',
+    reasonLabel: 'What has to be corrected',
+    done: 'Application sent back',
+    action: returnApplication,
+  },
+  withdraw: {
+    label: 'Withdraw application',
+    place: 'more',
+    danger: true,
+    title: 'Withdraw this application?',
+    description:
+      "Use this when the applicant no longer wants to join. It can't be opened again: if they come back, start a new one.",
+    reasonLabel: 'Reason',
+    done: 'Application withdrawn',
+    action: withdrawApplication,
+  },
 };
+
+/** Every dialog stays mounted, so that one closes well when its act takes itself off the header. */
+const ACTS = Object.keys(DIALOGS) as ApplicationAct[];
 
 interface MemberActionsBarProps {
   member: { id: string; rowVersion: number; displayName: string };
@@ -30,85 +120,62 @@ export function MemberActionsBar({
   dataRequestHref,
   contextOrganisationId,
 }: MemberActionsBarProps) {
-  const forward = acts.find((act) => FORWARD[act] !== undefined);
   const notify = useToast();
   const [open, setOpen] = useState<ApplicationAct | null>(null);
   const close = () => {
     setOpen(null);
   };
-  const dialog = (act: ApplicationAct, done: string) => ({
-    open: open === act,
-    contextOrganisationId,
-    fields: () => (
-      <>
-        <input type="hidden" name="memberId" value={member.id} />
-        <input type="hidden" name="rowVersion" value={member.rowVersion} />
-      </>
-    ),
-    onClose: close,
-    onSuccess: () => {
-      close();
-      notify(done);
-    },
-  });
+  const at = (place: ActDialog['place']) =>
+    acts
+      .filter((act) => DIALOGS[act].place === place)
+      .map((act) => ({
+        id: act,
+        label: DIALOGS[act].label,
+        danger: place === 'more' && DIALOGS[act].danger,
+        onSelect: () => {
+          setOpen(act);
+        },
+      }));
   return (
     <>
       <HeaderActions
         subject={member.displayName}
-        primary={
-          forward
-            ? {
-                id: forward,
-                label: FORWARD[forward] ?? '',
-                onSelect: () => {
-                  setOpen(forward);
-                },
-              }
-            : next
-        }
+        primary={at('primary')[0] ?? next}
+        secondary={at('secondary')[0]}
         more={[
           ...(dataRequestHref
             ? [{ id: 'data-request', label: 'Record a data request', href: dataRequestHref }]
             : []),
-          ...(acts.includes('withdraw')
-            ? [
-                {
-                  id: 'withdraw',
-                  label: 'Withdraw application',
-                  danger: true,
-                  onSelect: () => {
-                    setOpen('withdraw');
-                  },
-                },
-              ]
-            : []),
+          ...at('more'),
         ]}
       />
-      <ReasonDialog
-        {...dialog('submit', 'Application submitted for checking')}
-        title="Submit this application?"
-        description="Somebody else checks it, and it can't be changed while they do. If something is wrong, they send it back to you."
-        confirmLabel="Submit application"
-        reason="none"
-        action={submitApplication}
-      />
-      <ReasonDialog
-        {...dialog('complete-checks', 'Checks completed')}
-        title="Complete the identity checks?"
-        description="Every number that a document proves is verified. The application then waits for somebody to decide on it."
-        confirmLabel="Complete checks"
-        reason="none"
-        action={completeChecks}
-      />
-      <ReasonDialog
-        {...dialog('withdraw', 'Application withdrawn')}
-        tone="error"
-        title="Withdraw this application?"
-        description="Use this when the applicant no longer wants to join. It can't be opened again: if they come back, start a new one."
-        confirmLabel="Withdraw application"
-        reason="required"
-        action={withdrawApplication}
-      />
+      {ACTS.map((act) => {
+        const { label, danger, title, description, reasonLabel, done, action } = DIALOGS[act];
+        return (
+          <ReasonDialog
+            key={act}
+            open={open === act}
+            tone={danger ? 'error' : undefined}
+            title={title}
+            description={description}
+            confirmLabel={label}
+            {...(reasonLabel ? { reason: 'required', reasonLabel } : { reason: 'none' })}
+            action={action}
+            contextOrganisationId={contextOrganisationId}
+            fields={() => (
+              <>
+                <input type="hidden" name="memberId" value={member.id} />
+                <input type="hidden" name="rowVersion" value={member.rowVersion} />
+              </>
+            )}
+            onClose={close}
+            onSuccess={() => {
+              close();
+              notify(done);
+            }}
+          />
+        );
+      })}
     </>
   );
 }

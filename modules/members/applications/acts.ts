@@ -6,7 +6,8 @@ import type { MemberRecord } from '../record/member-record-contract';
 import { isErased } from './application-rules';
 
 /** What somebody can do to a whole application, beside filling it in. */
-export type ApplicationAct = 'submit' | 'complete-checks' | 'withdraw';
+export type ApplicationAct =
+  'submit' | 'complete-checks' | 'approve' | 'admit' | 'reject' | 'return' | 'withdraw';
 
 type Application = Pick<
   MemberRecord,
@@ -31,6 +32,22 @@ const awaitsChecksOf = (
   isSecondPerson(member, userId) &&
   holdsAtHome(holder, MEMBER_IDENTITY_VERIFY, member);
 
+/** What `member.approve` lets a second person do at each stage. */
+const DECISIONS: Readonly<Record<string, readonly ApplicationAct[]>> = {
+  SUBMITTED: ['return'],
+  UNDER_REVIEW: ['approve', 'reject', 'return'],
+  APPROVED: ['admit'],
+};
+
+const decisionsFor = (
+  member: Application,
+  userId: string | undefined,
+  holder: PermissionHolder,
+): readonly ApplicationAct[] =>
+  !isErased(member) && isSecondPerson(member, userId) && holdsAtHome(holder, MEMBER_APPROVE, member)
+    ? (DECISIONS[member.status] ?? [])
+    : [];
+
 /** Whether this person can check a submitted application's identity numbers now. */
 export const canVerify = (
   member: Application,
@@ -44,9 +61,14 @@ export function branchNote(
   userId: string | undefined,
   holder: PermissionHolder,
 ): string | undefined {
-  return awaitsChecksOf(member, userId, holder) && !can(holder, MEMBER_IDENTITY_VERIFY)
-    ? 'To check this application, choose its branch at the top of the page.'
-    : undefined;
+  const choose = 'choose its branch at the top of the page.';
+  if (awaitsChecksOf(member, userId, holder) && !can(holder, MEMBER_IDENTITY_VERIFY)) {
+    return `To check this application, ${choose}`;
+  }
+  if (decisionsFor(member, userId, holder).length > 0 && !can(holder, MEMBER_APPROVE)) {
+    return `To decide on this application, ${choose}`;
+  }
+  return undefined;
 }
 
 /**
@@ -63,7 +85,9 @@ export function applicationActs(
   const mayWithdraw = (code: string) =>
     canActAtBranch(holder, code, member.homeBranchId, [MEMBER_CAPTURE, MEMBER_APPROVE]);
   const isAuthor = userId !== undefined && member.createdBy === userId;
-  const acts: ApplicationAct[] = [];
+  const acts: ApplicationAct[] = can(holder, MEMBER_APPROVE)
+    ? [...decisionsFor(member, userId, holder)]
+    : [];
   if (
     (member.status === 'DRAFT' || member.status === 'APPROVED') &&
     ((isAuthor && mayWithdraw(MEMBER_CAPTURE)) || mayWithdraw(MEMBER_APPROVE))

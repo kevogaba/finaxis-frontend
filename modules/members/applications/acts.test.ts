@@ -96,6 +96,39 @@ describe('checking identity', () => {
   });
 });
 
+describe('deciding', () => {
+  const acts = (
+    over: Partial<typeof member>,
+    holder = holding(...APPROVE),
+    userId: string | undefined = ME,
+  ) =>
+    applicationActs({ ...member, createdBy: OTHER, submittedBy: OTHER, ...over }, userId, holder);
+
+  it('offers each stage its decisions, to a second person', () => {
+    expect(acts({ status: 'SUBMITTED' })).toEqual(['return']);
+    expect(acts({ status: 'UNDER_REVIEW' })).toEqual(['approve', 'reject', 'return']);
+    expect(acts({ status: 'APPROVED' })).toEqual(['admit', 'withdraw']);
+    expect(acts({ status: 'ACTIVE' })).toEqual([]);
+    expect(acts({ status: 'UNDER_REVIEW' }, holding(...CAPTURE))).toEqual([]);
+    expect(acts({ status: 'UNDER_REVIEW', createdBy: ME })).toEqual([]);
+    expect(acts({ status: 'UNDER_REVIEW', submittedBy: ME })).toEqual([]);
+    // Who started it withdraws it, and never admits it.
+    expect(acts({ status: 'APPROVED', createdBy: ME })).toEqual(['withdraw']);
+  });
+
+  it('says to choose the branch where that is all that is missing', () => {
+    const other = { ...member, createdBy: OTHER, submittedBy: OTHER };
+    for (const status of ['UNDER_REVIEW', 'APPROVED']) {
+      expect(branchNote({ ...other, status }, ME, at(HEAD_OFFICE, false, ...APPROVE))).toMatch(
+        /^To decide on this application, choose its branch/,
+      );
+    }
+    expect(
+      branchNote({ ...other, status: 'ACTIVE' }, ME, at(HEAD_OFFICE, false, ...APPROVE)),
+    ).toBeUndefined();
+  });
+});
+
 describe('transitionLabel', () => {
   it('says what happened in plain words', () => {
     expect(transitionLabel('SUBMIT')).toBe('Submitted for checking');
