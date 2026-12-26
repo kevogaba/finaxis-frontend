@@ -86,7 +86,7 @@ describe('settings rules', () => {
     ]);
   });
 
-  it('changes the time zone, the six switches, the member-number format and the retention, and nothing else', () => {
+  it('changes the time zone, the seven switches, the member-number format and the retention, and nothing else', () => {
     expect(EDITABLE_KEYS).toEqual([
       'default_timezone',
       'require_maker_checker_for_user_invites',
@@ -99,6 +99,7 @@ describe('settings rules', () => {
       'member_exited_retention_years',
       'member_contact_change_notice_enabled',
       'member_fee_mapping_set_id',
+      'member_exit_signed_request_required',
     ]);
   });
 
@@ -336,6 +337,17 @@ describe('settings rules', () => {
       reason: 'optional',
       done: 'The notice of a changed phone number turned off',
     });
+  });
+
+  it('has the signed request to leave off unless it was stored on', () => {
+    const key = 'member_exit_signed_request_required';
+    expect(switchChecked({ key, value: null })).toBe(false);
+    expect(switchChecked({ key, value: 'true' })).toBe(true);
+    expect(switchChange(key, true)).toMatchObject({
+      title: 'Turn on the signed request to leave?',
+      reason: 'optional',
+    });
+    expect(resetTurnsOff(key)).toBe(false);
   });
 
   // Reset restores the catalogue default, so a default-off maker-checker switch ends off.

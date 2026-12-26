@@ -70,7 +70,7 @@ export default async function IdentityChecksPage({
       {items.length === 0 ? (
         <EmptyState
           title="Not checked yet"
-          description="Somebody other than who started the application checks it against its document."
+          description="Somebody other than who entered it checks it against its document."
         />
       ) : (
         <>

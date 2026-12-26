@@ -85,7 +85,7 @@ export function IdentityCheck({
                 <FormControlLabel
                   value="NOT_VERIFIED"
                   control={<Radio />}
-                  label="It doesn’t match this person or the application"
+                  label="It doesn’t match this person or the record"
                 />
               </RadioGroup>
             </FormControl>

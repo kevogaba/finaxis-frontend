@@ -16,6 +16,7 @@ const entry = {
   wording_version: '2026-01',
   recorded_at: '2026-01-12T08:46:00Z',
   recorded_by: '1e700000-0000-4000-8000-000000000009',
+  given_on: '03-02-2019',
 };
 
 describe('the consents of a member', () => {
@@ -41,6 +42,7 @@ describe('the consents of a member', () => {
       method: 'SMS',
       wording: '2026-01',
       recordedAt: entry.recorded_at,
+      givenOn: '03-02-2019',
     });
     expect(read.history.page.totalItems).toBe(1);
   });

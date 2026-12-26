@@ -71,7 +71,7 @@ export function IdentifiersTable({
                           size="small"
                           component={NextLink}
                           href={`${checksUnder}/${id}`}
-                          aria-label={`Checks of ${identifierTypeLabel(type)}`}
+                          aria-label={`See checks of ${identifierTypeLabel(type)}`}
                         >
                           See checks
                         </Button>

@@ -72,6 +72,12 @@ describe('the acts on a KYC review', () => {
     [409, 'member.kyc_review_not_allowed', undefined, /active, dormant or suspended/],
     [403, 'member.kyc_review_not_submitter', undefined, /Only the person who submitted/],
     [403, 'member.kyc_review_checker_is_submitter', undefined, /somebody else has to decide/],
+    [
+      422,
+      'member.identifier_not_verified',
+      'NATIONAL_ID',
+      /National ID is not verified yet\. Check it under Identity and contacts/i,
+    ],
     [409, 'member.change_pending', undefined, /change to this member is waiting/],
     [422, 'member.identifier_expired', 'NATIONAL_ID', /The national ID has expired\./i],
     [422, 'member.document_required', 'ID_SCAN', /Needs an identity document\./],

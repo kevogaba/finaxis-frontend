@@ -34,10 +34,10 @@ const refusal = async (response: { status: () => number; json: () => Promise<unk
   `${response.status()} ${((await response.json()) as { code: string }).code}`;
 
 test.describe('fake API message templates (platform #536, V80)', () => {
-  test('lists the institution’s texts, then the platform’s 46', async ({ request }) => {
+  test('lists the institution’s texts, then the platform’s 50', async ({ request }) => {
     const { get } = await client(request, 'message-templates');
     const { items, page } = await rowsIn(await get('?size=100'));
-    expect(page.total_items).toBe(49);
+    expect(page.total_items).toBe(53);
     expect(items.map(({ scope }) => scope).indexOf('PLATFORM')).toBe(3);
     expect(items[3]).toMatchObject({
       event_code: 'member.acknowledgement.requested',
@@ -83,7 +83,7 @@ test.describe('fake API message templates (platform #536, V80)', () => {
     });
     const first = await put('member.exited/EMAIL/en', { ...text, subject: 'Goodbye' });
     expect(await first.json()).toMatchObject({ subject: 'Goodbye', row_version: 0 });
-    expect((await rowsIn(await get())).page.total_items).toBe(50);
+    expect((await rowsIn(await get())).page.total_items).toBe(54);
   });
 
   test('refuses what the platform does', async ({ request }) => {

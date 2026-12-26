@@ -5,6 +5,8 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
+import { formatBusinessDate } from '@/lib/format';
 import type { Consent } from '../consent-contract';
 import { consentSubject, methodLabel, type ConsentStanding } from '../consent-rules';
 
@@ -43,7 +45,14 @@ function entryCells(entry: Consent | null, at: (instant: string) => string) {
       <TableCell sx={{ fontWeight: 700 }}>{entry.granted ? 'Yes' : 'No'}</TableCell>
       <TableCell>{methodLabel(entry.method)}</TableCell>
       <TableCell sx={{ overflowWrap: 'anywhere' }}>{entry.wording}</TableCell>
-      <TableCell>{at(entry.recordedAt)}</TableCell>
+      <TableCell>
+        {at(entry.recordedAt)}
+        {entry.givenOn && (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Given on {formatBusinessDate(entry.givenOn, 'short')}
+          </Typography>
+        )}
+      </TableCell>
     </>
   );
 }

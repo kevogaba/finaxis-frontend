@@ -5,7 +5,11 @@ import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { explainAll, type Explained } from '../applications/draft-input';
-import { recordedProblem, setupProblem } from '../applications/readiness-rules';
+import {
+  identifierInSentence,
+  recordedProblem,
+  setupProblem,
+} from '../applications/readiness-rules';
 
 const RELOAD = 'Close this and reload the page.';
 const EXPLAINED: readonly Explained[] = [
@@ -59,6 +63,14 @@ function explained(result: ActionResult): ActionResult {
     return {
       ...known,
       formError: `This review can't go on yet: ${setup}. Ask your administrator to put that right.`,
+    };
+  }
+  // An imported member's numbers: nobody saw their documents before they were a member.
+  if (known.code === 'member.identifier_not_verified') {
+    const number = known.field ? `The ${identifierInSentence(known.field)}` : 'An identity number';
+    return {
+      ...known,
+      formError: `This review can't go on yet. ${number} is not verified yet. Check it under Identity and contacts first.`,
     };
   }
   const problem = recordedProblem(known.code, known.field);

@@ -23,7 +23,7 @@ test.describe('the platform’s default message templates', () => {
   }, testInfo) => {
     await authenticate(context, testInfo, 'default-templates');
     await enter(page, PATH, 'Message templates');
-    await expect(mainText(page, '46 templates')).toBeVisible();
+    await expect(mainText(page, '50 templates')).toBeVisible();
     await expect(main(page).getByRole('columnheader', { name: 'Wording' })).toHaveCount(0);
     await selectMuiOption(page, 'Message', /^Member admitted$/);
     await expect(mainText(page, '4 templates')).toBeVisible();

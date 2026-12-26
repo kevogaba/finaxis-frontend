@@ -1048,3 +1048,24 @@ Records whose retention has passed, a page by member id: `member_id`, `member_st
 `member_exited_retention_years` (none until it is set). Erased ones are left out. Nothing is erased by itself: each
 needs a request and an approval. Refusals: 400 `invalid_parameter`, 403 `forbidden`, 409
 `member.business_date_missing`.
+
+## What changed at `69e98b8` for the routes above
+
+- **An imported member's identifiers** (`POST .../identifiers/{identifier_id}/verifications`): from `ACTIVE`, `DORMANT` or
+  `SUSPENDED`, else 409 `member.verification_not_open`. Not by who uploaded or approved the import while
+  `require_maker_checker_for_member_import_verification` is on: 403 `member.verifier_is_maker`. A number already verified is 409
+  `member.identifier_already_verified`. Everybody else's rules are unchanged.
+- **Approving an imported member's KYC review** needs every provable number verified: 422 `member.identifier_not_verified`, with the
+  identifier's type as the violation's field.
+- **Approving a change** that adds a provable number to an imported member verifies it, so it has the same importer rule.
+- **Consents** carry `given_on` (`dd-MM-yyyy`, or `null`): the date on the paper form, stated by an import only.
+- **Transitions** add `IMPORT_ACTIVE`, `IMPORT_DORMANT` and `IMPORT_EXITED`, each from `DRAFT`.
+- **The data export** also holds the member's status requests, exits and acknowledgements.
+- **Message event** `member.deceased.nominee`, sent to each nominee when a deceased member's exit is completed. Its `member_name`
+  is the member who died.
+- **Settings:** `member_exit_signed_request_required` (default off, changed like any other), and six switches in `Approvals`, on
+  unless stored `false`: `require_maker_checker_for_member_status`, `..._member_exit_completion`, `..._member_exit_cancellation`,
+  `..._member_import`, `..._member_import_verification` and `..._guarantor_forms`. One is turned on at once and turned off
+  only by a request.
+- **Permissions:** `member_status.change` (medium), `member_status.approve`, `member_exit.approve`, `member.import` and
+  `member.import_approve` (high), each with `member.view`; `maker_checker_switch.disable` (high) with `settings.view`.

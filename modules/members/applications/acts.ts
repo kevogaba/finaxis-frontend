@@ -55,6 +55,23 @@ export const canVerify = (
   holder: PermissionHolder,
 ) => awaitsChecksOf(member, userId, holder) && can(holder, MEMBER_IDENTITY_VERIFY);
 
+const IN_SOCIETY: readonly string[] = ['ACTIVE', 'DORMANT', 'SUSPENDED'];
+
+/**
+ * Whether this person can check the numbers of a member an import brought in. The record doesn't
+ * say it was one (MG-24), but no other member in the society has a number still to be checked: an
+ * application's are before it is approved, and a change's when it is. The platform refuses whoever
+ * uploaded or approved the import (`MemberImporterExclusion`).
+ */
+export const verifiesImported = (
+  member: Omit<Application, 'createdBy' | 'submittedBy'>,
+  holder: PermissionHolder,
+) =>
+  IN_SOCIETY.includes(member.status) &&
+  !isErased(member) &&
+  canAllAtBranch(holder, withViews([MEMBER_IDENTITY_VERIFY]), member.homeBranchId) &&
+  can(holder, MEMBER_IDENTITY_VERIFY);
+
 /** What stands between this person and their part of an application, where they can act on it. */
 export function branchNote(
   member: Application,
@@ -118,6 +135,9 @@ const TRANSITIONS: Readonly<Record<string, string>> = {
   WITHDRAW_EXIT_TO_DORMANT: 'Decided to stay',
   WITHDRAW_EXIT_TO_SUSPENDED: 'Decided to stay',
   COMPLETE_EXIT: 'Left',
+  IMPORT_ACTIVE: 'Imported',
+  IMPORT_DORMANT: 'Imported',
+  IMPORT_EXITED: 'Imported',
 };
 
 /** What a step of the member's history was (`MemberTransition`). */

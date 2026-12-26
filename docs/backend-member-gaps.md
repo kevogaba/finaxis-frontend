@@ -5,7 +5,7 @@ module on 2026-12-24. The frontend does **not** change the backend: each gap is 
 listed here so that it can be raised in the platform repository.
 
 - **Evidence:** `kevogaba/finaxis-platform` `main`, first at `647a9e9`, checked again at `8161a2e` and at `a3dd670` with the
-  open pull request 808 (`53216b8`), by reading every member, employer, signatory, document, consent and message template route,
+  open pull request 808 (`53216b8`), and at `69e98b8`, by reading every member, employer, signatory, document, consent and message template route,
   ADR 0062, and the open issues of the member epic (530). No live probes.
 - Entries are `MG-n`, **Open** until the platform closes them. Priorities: P1 blocks an honest screen,
   P2 has a workaround, P3 is a convenience. Re-verify before each chunk.
@@ -16,6 +16,7 @@ listed here so that it can be raised in the platform repository.
 ## What `main` serves today
 
 At `a3dd670`: MG-1 to MG-12 are **closed**, MG-13 to MG-20 are still open, and MG-21 to MG-23 are new. Pull request 808 closes none.
+At `69e98b8`: none of those is closed, and MG-24 to MG-26 are new.
 
 | Area                                    | Gaps still open            |
 | --------------------------------------- | -------------------------- |
@@ -25,6 +26,8 @@ At `a3dd670`: MG-1 to MG-12 are **closed**, MG-13 to MG-20 are still open, and M
 | Applications and history                | MG-22                      |
 | Consent, data-subject requests, erasure | MG-13, MG-14, MG-15, MG-16 |
 | Documents                               | MG-20                      |
+| Imported members                        | MG-24                      |
+| Suspension, exits, second-person rules  | MG-22, MG-25, MG-26        |
 
 Until an institution's regulatory pack holds the KYC keys (`docs/operations/publish-member-kyc-keys.md` in the platform, 2027-01-02
 at the earliest), no application can be submitted: readiness answers `blocked_by`, and a submission `regulatory.parameter_missing`.
@@ -170,6 +173,9 @@ alone still gets through. **Ask.** Let an entry name the row it keeps by id, wit
 
 **Gap.** `created_by`, `submitted_by`, `decided_by`, a transition's `actor_id`, a change's `proposed_by` and a review's actors are
 ids. Naming one needs `user.view`, which officers do not hold. The accounting routes answer `{ id, display_name }` without it.
+Status requests, exits, imports and the requests to turn a switch off are the same.
+
+**Decided** (owner, 2026-12-26): the platform should send the names.
 
 **Frontend handling.** "You" for the reader's own id, a name where the reader holds `user.view`, and otherwise the start of the id. **Ask.** The same `{ id, display_name }` here.
 
@@ -182,12 +188,28 @@ ids. Naming one needs `user.view`, which officers do not hold. The accounting ro
 regulations ask is still learned from the refusal. **Ask.** The unmet requirements on the change, and on an open
 review, as readiness has them for an application.
 
-## Not built yet: what the open issues do not mention
+## MG-24. A record does not say that an import brought the member in (P2, Open)
 
-These are not gaps: the routes do not exist. Each chunk that waits for one checks this list first.
+**Gap.** An imported member's numbers are checked after they are a member, and whoever uploaded or approved the import may not do
+it. The member's read says neither that they were imported nor by which batch, so a screen can't tell who approved it.
 
-| Platform issue                  | What the screens need                                                             |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| 547, dormancy, suspension, exit | An exit's notice end date; a list of suspensions and exits waiting for a decision |
-| 548, guarantors                 | A member's acknowledgements with their expiry; resend and cancel                  |
-| 549, import                     | Download of the dry-run report; withdrawal of a batch by its author               |
+**Frontend handling.** A member in the society with a number still to be checked is taken for an imported one: nobody else can have
+one. `created_by` is who uploaded; who approved learns it from the refusal. **Ask.** `import_batch_id` on the member.
+
+## MG-25. A record does not say that a status change or an exit waits (P3, Open)
+
+**Gap.** `pending_change_id` says that a change waits. A status request and an exit have no such field, so the record needs two more
+reads on every page. **Frontend handling.** It makes them. **Ask.** `pending_status_request_id` and `open_exit_id` on the member.
+
+## MG-26. A request does not say whether it needs a second person (P2, Open)
+
+**Gap.** Each decision has a switch of its own, which only a holder of `settings.view` can read. An officer without it can't be told
+before they act whether they may decide on what they asked for.
+
+**Frontend handling.** Where the switch can't be read the action is offered, and the refusal explains. **Ask.** Whether this person
+may decide, on each request.
+
+## Built since: what the open issues did not mention
+
+Platform 547, 548 and 549 answer what this list asked for: an exit's notice end date, the queues of status changes and exits, a
+guarantor's acknowledgements with their expiry, resend and cancel, and an import's report and withdrawal.

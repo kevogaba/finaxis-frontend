@@ -62,6 +62,11 @@ export const MESSAGE_EVENTS: readonly MessageEvent[] = [
   event('member.exit.requested', 'Exit requested', 'Sent when an exit is requested.'),
   event('member.exited', 'Member exited', 'Sent when a member has left.'),
   event(
+    'member.deceased.nominee',
+    'Member died, to their nominee',
+    'Sent to each nominee once the exit of a member who died is complete. The name in it is the member’s.',
+  ),
+  event(
     'member.acknowledgement.requested',
     'Confirmation code',
     'Sent when a person has to confirm something to an officer.',
