@@ -1,6 +1,13 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Alert from '@mui/material/Alert';
@@ -12,41 +19,78 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import FormGroup from '@mui/material/FormGroup';
 import FormHelperText from '@mui/material/FormHelperText';
 import FormLabel from '@mui/material/FormLabel';
+import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
-import { Controller, useForm } from 'react-hook-form';
-import NextLink from '@/components/navigation/next-link';
+import { Controller, useForm, type FieldErrors } from 'react-hook-form';
+import { DescriptionList } from '@/components/data-display/description-list';
+import { SectionCard } from '@/components/data-display/section-card';
+import { WizardForm, type WizardStep } from '@/components/data-display/wizard-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
+import { isoToBusinessDate } from '@/lib/business-date';
+import { formatBusinessDate } from '@/lib/format';
 import { proposeBylaws } from '../bylaw-actions';
 import { MEMBER_TYPES, type BylawParameters } from '../bylaw-contract';
 import {
   bylawFormDefaults,
   bylawFormSchema,
+  bylawParametersOf,
+  MAX_BUILDUP_MONTHS,
   MAX_DORMANCY_MONTHS,
   MAX_NOTICE_DAYS,
   type BylawFormValues,
 } from '../bylaw-form-rules';
-import { MEMBER_TYPE_LABELS } from '../bylaw-rules';
+import {
+  BYLAW_LABELS,
+  DIVIDEND_BASIS_LABELS,
+  DIVIDEND_ELIGIBILITY_LABELS,
+  MEMBER_TYPE_LABELS,
+  membershipItems,
+  PAYOUT_ROUTE_LABELS,
+  shareItems,
+} from '../bylaw-rules';
 
-const FIELD_LABELS = {
-  effectiveFrom: 'In force from',
-  entranceFee: 'Entrance fee',
-  exitNoticeDays: 'Exit notice',
-  dormancyMonths: 'Dormancy',
-  allowedMemberTypes: 'Member types',
-} as const satisfies Record<keyof BylawFormValues, string>;
+type FieldName = keyof BylawFormValues;
 
-const FIELDS = [
-  'effectiveFrom',
-  'entranceFee',
-  'exitNoticeDays',
-  'dormancyMonths',
-  'allowedMemberTypes',
-] as const;
+const MEMBERSHIP = {
+  label: 'Membership',
+  helper: 'When they start, and who may join and leave',
+  fields: [
+    'effectiveFrom',
+    'entranceFee',
+    'exitNoticeDays',
+    'dormancyMonths',
+    'allowedMemberTypes',
+  ],
+} as const;
+const SHARES = {
+  label: 'Shares and dividends',
+  helper: 'Optional: state what your by-laws say',
+  fields: [
+    'minimumShareCapital',
+    'shareBuildupMonths',
+    'dividendBasis',
+    'dividendEligibility',
+    'dividendDeductsShareArrears',
+    'dividendDefaultPayoutRoute',
+  ],
+} as const;
+const REVIEW = { label: 'Review', helper: 'Check everything before you propose', fields: [] };
+
+const STEPS: readonly (WizardStep & { fields: readonly FieldName[] })[] = [
+  MEMBERSHIP,
+  SHARES,
+  REVIEW,
+];
+const FIELDS: readonly FieldName[] = STEPS.flatMap((step) => step.fields);
+const FIELD_GROUP = { maxWidth: 640, display: 'grid', gap: 4 } as const;
 
 const SUBMIT_FAILED =
   "We couldn't confirm this change. Try again; it's safe to retry. If it keeps failing, reload the page.";
+
+const stepWith = (invalid: (name: FieldName) => boolean) =>
+  STEPS.findIndex((step) => step.fields.some(invalid));
 
 export interface BylawProposeFormProps {
   /** The institution's functional currency: shown, never typed (the platform checks it). */
@@ -61,8 +105,9 @@ export interface BylawProposeFormProps {
 }
 
 /**
- * Proposes a whole by-law version. One idempotency key per mount, so a retry after a failure
- * replays. A success opens the new version's record.
+ * Proposes a whole by-law version, in steps: the membership values, those about shares and
+ * dividends, and a review. One idempotency key per mount, so a retry after a failure replays. A
+ * success opens the new version's record; a refused field reopens its step.
  */
 export function BylawProposeForm({
   currencyCode,
@@ -72,10 +117,13 @@ export function BylawProposeForm({
   action = proposeBylaws,
 }: BylawProposeFormProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [active, setActive] = useState(0);
   const {
     control,
     register,
     handleSubmit,
+    trigger,
+    getValues,
     setError,
     formState: { errors },
   } = useForm<BylawFormValues>({
@@ -83,7 +131,7 @@ export function BylawProposeForm({
     defaultValues: bylawFormDefaults(current),
   });
   useUnsavedForm(control);
-  const submitRef = useRef<HTMLButtonElement>(null);
+  const failureRef = useRef<HTMLDivElement>(null);
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {
@@ -104,12 +152,19 @@ export function BylawProposeForm({
   );
   const failure = state && !state.ok ? state : null;
 
-  // A failed submit's field error takes focus; a failure that names no field leaves the button.
+  // React's "previous value" pattern, as in the tenant draft wizard: the refused field's step is on
+  // the page before the effect below gives that field the focus.
+  const [seenFailure, setSeenFailure] = useState(failure);
+  if (failure !== seenFailure) {
+    setSeenFailure(failure);
+    const target = stepWith((name) => failure?.fieldErrors[name] !== undefined);
+    if (target !== -1) setActive(target);
+  }
   useEffect(() => {
     if (!failure) return;
     applyFieldErrors(setError, failure.fieldErrors, FIELDS);
     if (!FIELDS.some((name) => failure.fieldErrors[name] !== undefined)) {
-      submitRef.current?.focus();
+      failureRef.current?.focus();
     }
   }, [failure, setError]);
 
@@ -123,122 +178,266 @@ export function BylawProposeForm({
       formAction(formData);
     });
   };
+  // Defensive: Continue checked every step, so this only catches a value changed since.
+  const onInvalid = (invalid: FieldErrors<BylawFormValues>) => {
+    setActive(
+      Math.max(
+        0,
+        stepWith((name) => invalid[name] !== undefined),
+      ),
+    );
+  };
+
+  const step = STEPS[active] ?? REVIEW;
+  const onReview = active === STEPS.length - 1;
+  const onSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
+    if (onReview) {
+      void handleSubmit(onValid, onInvalid)(event);
+      return;
+    }
+    event.preventDefault();
+    void trigger([...step.fields], { shouldFocus: true }).then((valid) => {
+      if (valid) setActive(active + 1);
+    });
+  };
+
+  const text = (name: Exclude<FieldName, 'allowedMemberTypes'>, hint: string, unit?: string) => ({
+    // An error clears as soon as its field is fixed, not on the blur that can be the click on Continue.
+    ...register(name, {
+      onChange: () => {
+        if (errors[name]) void trigger(name);
+      },
+    }),
+    label: unit ? `${BYLAW_LABELS[name]} (${unit})` : BYLAW_LABELS[name],
+    error: Boolean(errors[name]),
+    helperText: errors[name]?.message ?? hint,
+  });
+  const choice = (
+    name:
+      | 'dividendBasis'
+      | 'dividendEligibility'
+      | 'dividendDeductsShareArrears'
+      | 'dividendDefaultPayoutRoute',
+    options: Record<string, string>,
+    hint: string,
+  ) => (
+    <Controller
+      name={name}
+      control={control}
+      render={({ field: { ref, ...field } }) => (
+        <TextField
+          select
+          {...field}
+          inputRef={ref}
+          label={BYLAW_LABELS[name]}
+          error={Boolean(errors[name])}
+          helperText={errors[name]?.message ?? hint}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        >
+          <MenuItem value="">Not stated</MenuItem>
+          {Object.entries(options).map(([value, label]) => (
+            <MenuItem key={value} value={value}>
+              {label}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
+    />
+  );
+  const highlighted = step.fields.filter((name) => errors[name]);
+  const reviewed = onReview ? getValues() : null;
+  const start = reviewed && isoToBusinessDate(reviewed.effectiveFrom);
+  const stated = reviewed && bylawParametersOf(reviewed, currencyCode);
 
   return (
-    <Box
-      component="form"
-      noValidate
-      onSubmit={(event) => {
-        void handleSubmit(onValid)(event);
+    <WizardForm
+      label="Propose by-laws"
+      steps={STEPS}
+      active={active}
+      onSubmit={onSubmit}
+      onBack={() => {
+        setActive(active - 1);
       }}
-      sx={{ p: 4.5, maxWidth: 640, display: 'grid', gap: 4 }}
+      cancelHref="/admin/bylaws"
+      submitLabel="Propose by-laws"
+      pending={pending}
+      alerts={
+        (failure && !pending) || highlighted.length > 0 ? (
+          <>
+            {failure && !pending && (
+              <Alert ref={failureRef} tabIndex={-1} severity="error">
+                {failure.formError}
+                {failure.requestId && ` Reference: ${failure.requestId}`}
+              </Alert>
+            )}
+            {highlighted.length > 0 && (
+              <Alert severity="error">
+                Check the highlighted fields:{' '}
+                {highlighted.map((name) => BYLAW_LABELS[name]).join(', ')}.
+              </Alert>
+            )}
+          </>
+        ) : undefined
+      }
     >
-      {failure && (
-        <Alert severity="error">
-          {failure.formError}
-          {failure.requestId && ` Reference: ${failure.requestId}`}
-        </Alert>
-      )}
-      {Object.keys(errors).length > 0 && (
-        <Alert severity="error">
-          Check the highlighted fields:{' '}
-          {FIELDS.filter((name) => errors[name])
-            .map((name) => FIELD_LABELS[name])
-            .join(', ')}
-          .
-        </Alert>
-      )}
-      <TextField
-        label={FIELD_LABELS.effectiveFrom}
-        type="date"
-        required
-        {...register('effectiveFrom')}
-        error={Boolean(errors.effectiveFrom)}
-        helperText={
-          errors.effectiveFrom?.message ??
-          `From the business date to one year after it${startsAfter ? `, and after ${startsAfter}, when the approved version started` : ''}.`
-        }
-        slotProps={{ inputLabel: { shrink: true } }}
-      />
-      <TextField
-        label={`${FIELD_LABELS.entranceFee} (${currencyCode})`}
-        required
-        {...register('entranceFee')}
-        error={Boolean(errors.entranceFee)}
-        helperText={errors.entranceFee?.message ?? 'What a person pays to join. Enter 0 for none.'}
-        slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
-      />
-      <TextField
-        label={`${FIELD_LABELS.exitNoticeDays} (days)`}
-        required
-        {...register('exitNoticeDays')}
-        error={Boolean(errors.exitNoticeDays)}
-        helperText={
-          errors.exitNoticeDays?.message ??
-          `The notice a member gives before leaving, from 0 to ${MAX_NOTICE_DAYS} days.`
-        }
-        slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
-      />
-      <TextField
-        label={`${FIELD_LABELS.dormancyMonths} (months)`}
-        required
-        {...register('dormancyMonths')}
-        error={Boolean(errors.dormancyMonths)}
-        helperText={
-          errors.dormancyMonths?.message ??
-          `The time without activity before a member is dormant, from 1 to ${MAX_DORMANCY_MONTHS} months.`
-        }
-        slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
-      />
-      <Controller
-        name="allowedMemberTypes"
-        control={control}
-        render={({ field }) => (
-          <FormControl
-            component="fieldset"
-            error={Boolean(errors.allowedMemberTypes)}
-            aria-describedby="bylaw-member-types-help"
-          >
-            <FormLabel component="legend" required>
-              {FIELD_LABELS.allowedMemberTypes}
-            </FormLabel>
-            <FormGroup>
-              {MEMBER_TYPES.map((type, index) => (
-                <FormControlLabel
-                  key={type}
-                  label={MEMBER_TYPE_LABELS[type]}
-                  control={
-                    <Checkbox
-                      checked={field.value.includes(type)}
-                      onBlur={field.onBlur}
-                      slotProps={{ input: { ref: index === 0 ? field.ref : undefined } }}
-                      onChange={(_event, checked) => {
-                        // Kept in the platform's order, whatever order they were ticked in.
-                        field.onChange(
-                          MEMBER_TYPES.filter((other) =>
-                            other === type ? checked : field.value.includes(other),
-                          ),
-                        );
-                      }}
+      {step.label === MEMBERSHIP.label && (
+        <Box sx={FIELD_GROUP}>
+          <TextField
+            type="date"
+            required
+            {...text(
+              'effectiveFrom',
+              `From the business date to one year after it${startsAfter ? `, and after ${startsAfter}, when the approved version started` : ''}.`,
+            )}
+            slotProps={{ inputLabel: { shrink: true } }}
+          />
+          <TextField
+            required
+            {...text('entranceFee', 'What a person pays to join. Enter 0 for none.', currencyCode)}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+          <TextField
+            required
+            {...text(
+              'exitNoticeDays',
+              `The notice a member gives before leaving, from 0 to ${MAX_NOTICE_DAYS} days.`,
+              'days',
+            )}
+            slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
+          />
+          <TextField
+            required
+            {...text(
+              'dormancyMonths',
+              `The time without activity before a member is dormant, from 1 to ${MAX_DORMANCY_MONTHS} months.`,
+              'months',
+            )}
+            slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
+          />
+          <Controller
+            name="allowedMemberTypes"
+            control={control}
+            render={({ field }) => (
+              <FormControl
+                component="fieldset"
+                error={Boolean(errors.allowedMemberTypes)}
+                aria-describedby="bylaw-member-types-help"
+              >
+                <FormLabel component="legend" required>
+                  {BYLAW_LABELS.allowedMemberTypes}
+                </FormLabel>
+                <FormGroup>
+                  {MEMBER_TYPES.map((type, index) => (
+                    <FormControlLabel
+                      key={type}
+                      label={MEMBER_TYPE_LABELS[type]}
+                      control={
+                        <Checkbox
+                          checked={field.value.includes(type)}
+                          onBlur={field.onBlur}
+                          slotProps={{ input: { ref: index === 0 ? field.ref : undefined } }}
+                          onChange={(_event, checked) => {
+                            // Kept in the platform's order, whatever order they were ticked in.
+                            field.onChange(
+                              MEMBER_TYPES.filter((other) =>
+                                other === type ? checked : field.value.includes(other),
+                              ),
+                            );
+                            if (errors.allowedMemberTypes) void trigger('allowedMemberTypes');
+                          }}
+                        />
+                      }
                     />
-                  }
-                />
-              ))}
-            </FormGroup>
-            <FormHelperText id="bylaw-member-types-help">
-              {errors.allowedMemberTypes?.message ?? 'Who the by-laws let join.'}
-            </FormHelperText>
-          </FormControl>
-        )}
-      />
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 2 }}>
-        <Button component={NextLink} href="/admin/bylaws" variant="outlined" disabled={pending}>
-          Cancel
-        </Button>
-        <Button ref={submitRef} type="submit" variant="contained" loading={pending}>
-          Propose by-laws
-        </Button>
-      </Box>
-    </Box>
+                  ))}
+                </FormGroup>
+                <FormHelperText id="bylaw-member-types-help">
+                  {errors.allowedMemberTypes?.message ?? 'Who the by-laws let join.'}
+                </FormHelperText>
+              </FormControl>
+            )}
+          />
+        </Box>
+      )}
+      {step.label === SHARES.label && (
+        <Box sx={FIELD_GROUP}>
+          <TextField
+            {...text(
+              'minimumShareCapital',
+              'The least every member holds in shares. Enter 0 for none, or leave it empty if your by-laws state nothing.',
+              currencyCode,
+            )}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+          <TextField
+            {...text(
+              'shareBuildupMonths',
+              `The time a member has from their first payment to pay the minimum in full, from 0 to ${MAX_BUILDUP_MONTHS} months.`,
+              'months',
+            )}
+            slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
+          />
+          {choice(
+            'dividendBasis',
+            DIVIDEND_BASIS_LABELS,
+            'Needed before a dividend can be worked out.',
+          )}
+          {choice(
+            'dividendEligibility',
+            DIVIDEND_ELIGIBILITY_LABELS,
+            'Needed before a dividend can be worked out.',
+          )}
+          {choice(
+            'dividendDeductsShareArrears',
+            { true: 'Yes', false: 'No' },
+            "Whether a member's dividend first pays the shares they are behind with. Not stated means no.",
+          )}
+          {choice(
+            'dividendDefaultPayoutRoute',
+            PAYOUT_ROUTE_LABELS,
+            'Unless the member chose otherwise. Not stated means it is kept until the member asks.',
+          )}
+        </Box>
+      )}
+      {stated && (
+        <>
+          {[
+            {
+              step: MEMBERSHIP,
+              items: [
+                {
+                  label: BYLAW_LABELS.effectiveFrom,
+                  value: start ? formatBusinessDate(start, 'short') : '',
+                },
+                ...membershipItems(stated),
+              ],
+            },
+            { step: SHARES, items: shareItems(stated) },
+          ].map(({ step: { label }, items }, index) => (
+            <SectionCard
+              key={label}
+              title={label}
+              headingLevel="h3"
+              actions={
+                <Button
+                  size="small"
+                  aria-label={`Edit ${label.toLowerCase()}`}
+                  disabled={pending}
+                  onClick={() => {
+                    setActive(index);
+                  }}
+                >
+                  Edit
+                </Button>
+              }
+            >
+              <DescriptionList columns={1} items={items} />
+            </SectionCard>
+          ))}
+          <Alert severity="info">
+            A second person approves these by-laws before they take effect.
+          </Alert>
+        </>
+      )}
+    </WizardForm>
   );
 }

@@ -3,8 +3,8 @@ import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib
 
 /**
  * The institution's by-laws (`GET /api/v1/tenant/bylaws`, platform #534, ADR 0062 D6). Each version
- * states all four values. The fee is a decimal string in the functional currency, never a number;
- * dates are `dd-MM-yyyy`; instants are ISO-8601 with their offset.
+ * states the four membership values, and any of the six about shares and dividends (ADR 0064): one not
+ * stated is `null` here. Money is a decimal string in the functional currency, never a number; dates are `dd-MM-yyyy`; instants are ISO-8601 with their offset.
  */
 
 export const BYLAW_STATUSES = [
@@ -16,24 +16,42 @@ export const BYLAW_STATUSES = [
 ] as const;
 export const MEMBER_TYPES = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'] as const;
 
+export const DIVIDEND_BASES = ['YEAR_END_BALANCE', 'WEIGHTED_AVERAGE'] as const;
+export const DIVIDEND_ELIGIBILITIES = ['HOLDER_AT_YEAR_END', 'HELD_DURING_YEAR'] as const;
+export const PAYOUT_ROUTES = ['SAVINGS', 'CASH', 'REINVEST', 'PAYABLE'] as const;
+
 export type BylawStatus = (typeof BYLAW_STATUSES)[number];
 export type MemberType = (typeof MEMBER_TYPES)[number];
 
+const moneySchema = z.object({
+  amount: z.string().regex(/^\d+(\.\d+)?$/),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+
 const parametersSchema = z
   .object({
-    entrance_fee: z.object({
-      amount: z.string().regex(/^\d+(\.\d+)?$/),
-      currency: z.string().regex(/^[A-Z]{3}$/),
-    }),
+    entrance_fee: moneySchema,
     exit_notice_days: z.number().int(),
     dormancy_months: z.number().int(),
     allowed_member_types: z.array(z.enum(MEMBER_TYPES)).min(1),
+    minimum_share_capital: moneySchema.optional(),
+    share_buildup_months: z.number().int().optional(),
+    dividend_basis: z.enum(DIVIDEND_BASES).optional(),
+    dividend_eligibility: z.enum(DIVIDEND_ELIGIBILITIES).optional(),
+    dividend_deducts_share_arrears: z.boolean().optional(),
+    dividend_default_payout_route: z.enum(PAYOUT_ROUTES).optional(),
   })
   .transform((values) => ({
     entranceFee: values.entrance_fee,
     exitNoticeDays: values.exit_notice_days,
     dormancyMonths: values.dormancy_months,
     allowedMemberTypes: values.allowed_member_types,
+    minimumShareCapital: values.minimum_share_capital ?? null,
+    shareBuildupMonths: values.share_buildup_months ?? null,
+    dividendBasis: values.dividend_basis ?? null,
+    dividendEligibility: values.dividend_eligibility ?? null,
+    dividendDeductsShareArrears: values.dividend_deducts_share_arrears ?? null,
+    dividendDefaultPayoutRoute: values.dividend_default_payout_route ?? null,
   }));
 
 /** A value looser than the law, and the limit the platform applies in its place (ADR 0062 P13). */

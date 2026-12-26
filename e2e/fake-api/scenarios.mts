@@ -832,6 +832,15 @@ function bylawsScenario(pendingProposer?: string): RunState {
       versionNumber: 2,
       status: 'APPROVED',
       effectiveFrom: '2026-01-01',
+      parameters: {
+        entrance_fee: { amount: '500', currency: 'KES' },
+        exit_notice_days: 60,
+        dormancy_months: 12,
+        allowed_member_types: ['INDIVIDUAL', 'GROUP'],
+        minimum_share_capital: { amount: '20000', currency: 'KES' },
+        share_buildup_months: 12,
+        dividend_basis: 'WEIGHTED_AVERAGE',
+      },
     }),
     bylaw({
       id: BYLAW_IDS.rejected,

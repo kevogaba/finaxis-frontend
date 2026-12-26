@@ -14,6 +14,12 @@ const valid: BylawFormValues = {
   exitNoticeDays: '60',
   dormancyMonths: '12',
   allowedMemberTypes: ['INDIVIDUAL'],
+  minimumShareCapital: '',
+  shareBuildupMonths: '',
+  dividendBasis: '',
+  dividendEligibility: '',
+  dividendDeductsShareArrears: '',
+  dividendDefaultPayoutRoute: '',
 };
 
 function issuesOf(change: Partial<BylawFormValues>, currency = 'KES'): string[] {
@@ -60,6 +66,29 @@ describe('by-law form', () => {
     expect(issuesOf({ dormancyMonths })).toEqual([]);
   });
 
+  it.each(['', '0', '20000', '20000.50'])('accepts the minimum %j', (minimumShareCapital) => {
+    expect(issuesOf({ minimumShareCapital })).toEqual([]);
+  });
+
+  it.each(['-1', 'abc', '0.001'])('refuses the minimum %j', (minimumShareCapital) => {
+    expect(issuesOf({ minimumShareCapital })).toEqual(['minimumShareCapital']);
+  });
+
+  it('names both amounts that have decimals their currency lacks', () => {
+    expect(issuesOf({ entranceFee: '1.5', minimumShareCapital: '2.5' }, 'UGX')).toEqual([
+      'entranceFee',
+      'minimumShareCapital',
+    ]);
+  });
+
+  it.each(['', '0', '120'])('accepts %j months to pay the minimum', (shareBuildupMonths) => {
+    expect(issuesOf({ shareBuildupMonths })).toEqual([]);
+  });
+
+  it.each(['121', '1.5', '-1'])('refuses %j months to pay the minimum', (shareBuildupMonths) => {
+    expect(issuesOf({ shareBuildupMonths })).toEqual(['shareBuildupMonths']);
+  });
+
   it('needs a start date and at least one member type', () => {
     expect(issuesOf({ effectiveFrom: '' })).toEqual(['effectiveFrom']);
     expect(issuesOf({ allowedMemberTypes: [] })).toEqual(['allowedMemberTypes']);
@@ -82,7 +111,29 @@ describe('by-law proposal', () => {
     });
   });
 
+  it('sends each stated by-law about shares, with zero and "no" kept', () => {
+    const parsed = bylawProposalSchema.parse({
+      ...sent,
+      idempotencyKey: KEY,
+      minimumShareCapital: ' 0 ',
+      shareBuildupMonths: '0',
+      dividendBasis: 'YEAR_END_BALANCE',
+      dividendEligibility: 'HOLDER_AT_YEAR_END',
+      dividendDeductsShareArrears: 'false',
+      dividendDefaultPayoutRoute: 'SAVINGS',
+    });
+    expect(proposalBody(parsed).parameters.slice(4)).toEqual([
+      { parameter_key: 'minimum_share_capital', value: { amount: '0', currency: 'KES' } },
+      { parameter_key: 'share_buildup_months', value: 0 },
+      { parameter_key: 'dividend_basis', value: 'YEAR_END_BALANCE' },
+      { parameter_key: 'dividend_eligibility', value: 'HOLDER_AT_YEAR_END' },
+      { parameter_key: 'dividend_deducts_share_arrears', value: false },
+      { parameter_key: 'dividend_default_payout_route', value: 'SAVINGS' },
+    ]);
+  });
+
   it.each([
+    ['an unknown dividend basis', { dividendBasis: 'GUESS' }, 'dividendBasis'],
     ['an unknown member type', { allowedMemberTypes: 'INDIVIDUAL,ROBOT' }, 'allowedMemberTypes'],
     ['a repeated member type', { allowedMemberTypes: 'GROUP,GROUP' }, 'allowedMemberTypes'],
     ['no member type', { allowedMemberTypes: '' }, 'allowedMemberTypes'],
@@ -103,6 +154,12 @@ describe('by-law form defaults', () => {
         exitNoticeDays: 60,
         dormancyMonths: 12,
         allowedMemberTypes: ['INDIVIDUAL', 'GROUP'],
+        minimumShareCapital: { amount: '20000', currency: 'KES' },
+        shareBuildupMonths: 0,
+        dividendBasis: 'WEIGHTED_AVERAGE',
+        dividendEligibility: null,
+        dividendDeductsShareArrears: false,
+        dividendDefaultPayoutRoute: null,
       }),
     ).toEqual({
       effectiveFrom: '',
@@ -110,6 +167,12 @@ describe('by-law form defaults', () => {
       exitNoticeDays: '60',
       dormancyMonths: '12',
       allowedMemberTypes: ['INDIVIDUAL', 'GROUP'],
+      minimumShareCapital: '20000',
+      shareBuildupMonths: '0',
+      dividendBasis: 'WEIGHTED_AVERAGE',
+      dividendEligibility: '',
+      dividendDeductsShareArrears: 'false',
+      dividendDefaultPayoutRoute: '',
     });
   });
 
@@ -120,6 +183,12 @@ describe('by-law form defaults', () => {
       exitNoticeDays: '',
       dormancyMonths: '',
       allowedMemberTypes: [],
+      minimumShareCapital: '',
+      shareBuildupMonths: '',
+      dividendBasis: '',
+      dividendEligibility: '',
+      dividendDeductsShareArrears: '',
+      dividendDefaultPayoutRoute: '',
     });
   });
 });

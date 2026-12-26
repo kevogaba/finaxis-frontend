@@ -692,12 +692,18 @@ export interface FakeBylawVersion {
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
   effectiveFrom: string;
   effectiveTo: string | null;
-  /** The four values in the platform's canonical wire form. */
+  /** The stated values in the platform's canonical wire form; the last six are optional (#551). */
   parameters: {
     entrance_fee: { amount: string; currency: string };
     exit_notice_days: number;
     dormancy_months: number;
     allowed_member_types: string[];
+    minimum_share_capital?: { amount: string; currency: string };
+    share_buildup_months?: number;
+    dividend_basis?: string;
+    dividend_eligibility?: string;
+    dividend_deducts_share_arrears?: boolean;
+    dividend_default_payout_route?: string;
   };
   proposedBy: string;
   proposedAt: string;

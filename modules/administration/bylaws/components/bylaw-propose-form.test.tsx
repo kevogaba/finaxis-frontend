@@ -19,6 +19,12 @@ const APPROVED: BylawParameters = {
   exitNoticeDays: 60,
   dormancyMonths: 12,
   allowedMemberTypes: ['INDIVIDUAL'],
+  minimumShareCapital: { amount: '20000', currency: 'KES' },
+  shareBuildupMonths: 12,
+  dividendBasis: 'WEIGHTED_AVERAGE',
+  dividendEligibility: null,
+  dividendDeductsShareArrears: false,
+  dividendDefaultPayoutRoute: null,
 };
 
 function renderForm(current: BylawParameters | null, result: ActionResult = REFUSED) {
@@ -39,7 +45,16 @@ function renderForm(current: BylawParameters | null, result: ActionResult = REFU
 
 const setStart = () =>
   fireEvent.change(screen.getByLabelText(/In force from/), { target: { value: '2027-01-01' } });
-const submit = () => screen.getByRole('button', { name: 'Propose by-laws' });
+const next = () => screen.getByRole('button', { name: 'Continue' });
+const submit = () => screen.findByRole('button', { name: 'Propose by-laws' });
+
+/** From the first step to the review. */
+async function toReview(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(next());
+  await screen.findByRole('heading', { name: 'Shares and dividends' });
+  await user.click(next());
+  await submit();
+}
 
 describe('BylawProposeForm', () => {
   it('starts from the approved values and sends what was changed with the rest', async () => {
@@ -53,7 +68,9 @@ describe('BylawProposeForm', () => {
     await user.clear(screen.getByLabelText(/Exit notice/));
     await user.type(screen.getByLabelText(/Exit notice/), '90');
     await user.click(screen.getByRole('checkbox', { name: 'Group' }));
-    await user.click(submit());
+    await toReview(user);
+    expect(action).not.toHaveBeenCalled();
+    await user.click(await submit());
 
     await waitFor(() => {
       expect(action).toHaveBeenCalledTimes(1);
@@ -66,17 +83,23 @@ describe('BylawProposeForm', () => {
       exitNoticeDays: '90',
       dormancyMonths: '12',
       allowedMemberTypes: 'INDIVIDUAL,GROUP',
+      minimumShareCapital: '20000',
+      shareBuildupMonths: '12',
+      dividendBasis: 'WEIGHTED_AVERAGE',
+      dividendEligibility: '',
+      dividendDeductsShareArrears: 'false',
+      dividendDefaultPayoutRoute: '',
       contextOrganisationId: ORG,
     });
   });
 
   it('names every missing field of a first version, and sends nothing', async () => {
     const action = renderForm(null);
-    await userEvent.setup().click(submit());
+    await userEvent.setup().click(next());
 
     expect(
       await screen.findByText(
-        'Check the highlighted fields: In force from, Entrance fee, Exit notice, Dormancy, Member types.',
+        'Check the highlighted fields: In force from, Entrance fee, Exit notice, Dormant after, Member types.',
       ),
     ).toBeInTheDocument();
     expect(screen.getByText('Choose at least one member type.')).toBeInTheDocument();
@@ -87,18 +110,35 @@ describe('BylawProposeForm', () => {
     const action = renderForm(APPROVED);
     const user = userEvent.setup();
     setStart();
-    await user.click(submit());
+    await toReview(user);
+    await user.click(await submit());
     expect(
       await screen.findByText('A proposal is already pending. Reference: r-1'),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/Entrance fee/)).toHaveValue('500');
+    expect(screen.getByText('20,000.00', { exact: false })).toBeInTheDocument();
 
-    await user.click(submit());
+    await user.click(await submit());
     await waitFor(() => {
       expect(action).toHaveBeenCalledTimes(2);
     });
     const keys = action.mock.calls.map((call) => call[1].get('idempotencyKey'));
     expect(keys[0]).toBeTruthy();
     expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('reopens the step of a field the platform refuses', async () => {
+    renderForm(APPROVED, {
+      ok: false,
+      formError: 'Some values need attention.',
+      fieldErrors: { shareBuildupMonths: 'Too long.' },
+      code: 'validation_failed',
+      requestId: null,
+    });
+    const user = userEvent.setup();
+    setStart();
+    await toReview(user);
+    await user.click(await submit());
+    expect(await screen.findByText('Too long.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Time to pay it in full/)).toHaveFocus();
   });
 });
