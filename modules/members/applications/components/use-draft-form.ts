@@ -1,6 +1,13 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import type { ActionResult, FormAction } from '@/lib/api/action-result';
@@ -39,7 +46,8 @@ export function useDraftForm<V extends FieldValues>(
   { action, labels, draft, sent = {}, contextOrganisationId }: DraftFormOptions<V>,
 ) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const [fields] = useState(() => Object.keys(labels) as Path<V>[]);
+  /** What the page shows now: a field can come with a choice made on it. */
+  const fields = Object.keys(labels) as Path<V>[];
   const submitRef = useRef<HTMLButtonElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const { setError, setFocus, getFieldState, formState, handleSubmit } = form;
@@ -65,11 +73,13 @@ export function useDraftForm<V extends FieldValues>(
   );
   const failure = state && !state.ok ? state : null;
 
+  const showRefusal = useEffectEvent((fieldErrors: Partial<Record<string, string>>) => {
+    applyFieldErrors(setError, fieldErrors, fields);
+    if (!fields.some((name) => fieldErrors[name] !== undefined)) alertRef.current?.focus();
+  });
   useEffect(() => {
-    if (!failure) return;
-    applyFieldErrors(setError, failure.fieldErrors, fields);
-    if (!fields.some((name) => failure.fieldErrors[name] !== undefined)) alertRef.current?.focus();
-  }, [failure, fields, setError]);
+    if (failure) showRefusal(failure.fieldErrors);
+  }, [failure]);
 
   useEffect(() => {
     if (blocked) alertRef.current?.focus();

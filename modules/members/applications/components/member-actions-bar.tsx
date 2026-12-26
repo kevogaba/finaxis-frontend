@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { HeaderActions } from '@/components/data-display/header-actions';
+import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { FormAction } from '@/lib/api/action-result';
@@ -109,7 +109,8 @@ interface MemberActionsBarProps {
   acts: readonly ApplicationAct[];
   /** Where the work goes on: a draft's next section, or the numbers to check. */
   next?: { id: string; label: string; href: string };
-  dataRequestHref?: string;
+  /** What else a member's record leads to. */
+  links?: readonly HeaderAction[];
   /** The status change this person could ask for. */
   statusAsk?: StatusKind | null;
   /** What an admission posts, and what to look at before it. */
@@ -122,7 +123,7 @@ export function MemberActionsBar({
   member,
   acts,
   next,
-  dataRequestHref,
+  links = [],
   statusAsk = null,
   admission,
   contextOrganisationId,
@@ -150,13 +151,7 @@ export function MemberActionsBar({
         subject={member.displayName}
         primary={at('primary')[0] ?? next}
         secondary={at('secondary')[0]}
-        more={[
-          ...(dataRequestHref
-            ? [{ id: 'data-request', label: 'Record a data request', href: dataRequestHref }]
-            : []),
-          ...status.actions,
-          ...at('more'),
-        ]}
+        more={[...links, ...status.actions, ...at('more')]}
       />
       {status.dialog}
       {ACTS.map((act) => {

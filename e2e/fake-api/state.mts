@@ -547,6 +547,40 @@ export interface FakeStatusRequest {
   rowVersion: number;
 }
 
+interface FakeExitWithdrawal {
+  requestedBy: string;
+  requestedAt: string;
+  reason: string;
+}
+
+/** A member's exit (`member_exit`). Its dates are ISO. */
+export interface FakeMemberExit {
+  id: string;
+  memberId: string;
+  kind: 'VOLUNTARY' | 'DECEASED' | 'EXPELLED';
+  status: 'REQUESTED' | 'WITHDRAWN' | 'COMPLETED';
+  noticeGivenOn: string;
+  effectiveOn: string;
+  previousStatus: FakeMember['status'];
+  deathRecordId?: string;
+  signedFormId?: string;
+  resolutionReference?: string;
+  /** The cancellation that waits, or the one that ended the exit. */
+  withdrawal?: FakeExitWithdrawal;
+  /** Cancellations that went nowhere, the oldest first. */
+  dropped?: (FakeExitWithdrawal & {
+    outcome: 'REJECTED' | 'TAKEN_BACK';
+    decidedBy: string;
+    decidedAt: string;
+    rejectionReason: string | null;
+  })[];
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  rowVersion: number;
+}
+
 /** A request to turn a second-person check off (`maker_checker_switch_request`, ADR 0065). */
 export interface FakeSwitchRequest {
   id: string;
@@ -1093,6 +1127,8 @@ export interface RunState {
   bylawLimits?: { max_exit_notice_days?: number; min_dormancy_months?: number };
   /** Requests to suspend a member, or to bring them back (#547). */
   statusRequests?: FakeStatusRequest[];
+  /** The exits of members, open and closed (#548). */
+  memberExits?: FakeMemberExit[];
   /** Requests to turn a second-person check off (ADR 0065). */
   switchRequests?: FakeSwitchRequest[];
   /** The institutions' own message texts (#536, V80). */

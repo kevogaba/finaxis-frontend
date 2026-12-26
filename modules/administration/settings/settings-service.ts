@@ -21,7 +21,12 @@ export function listSettings() {
  * explains itself (decision Q4); a lost session or a stale context still redirects (`load`).
  */
 export async function readMakerCheckerSwitch(
-  kind: 'user_invites' | 'branch_creation' | 'member_import_verification' | 'member_status',
+  kind:
+    | 'user_invites'
+    | 'branch_creation'
+    | 'member_import_verification'
+    | 'member_status'
+    | 'member_exit_cancellation',
   holder: PermissionHolder,
 ): Promise<SwitchState> {
   if (!canTenantWide(holder, 'settings.view')) return 'unknown';

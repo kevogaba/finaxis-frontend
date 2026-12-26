@@ -1426,6 +1426,20 @@ function membersScenario(): RunState {
       membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
     ],
     members: membersSeed(),
+    memberExits: [
+      {
+        id: EXIT_IDS.notice,
+        memberId: MEMBER_IDS.exiting,
+        kind: 'VOLUNTARY',
+        status: 'REQUESTED',
+        previousStatus: 'ACTIVE',
+        noticeGivenOn: '2026-08-10',
+        effectiveOn: '2026-10-09',
+        requestedBy: IDS.checker,
+        requestedAt: '2026-08-10T10:30:00Z',
+        rowVersion: 0,
+      },
+    ],
     employers: employersSeed(),
     dataRequests: dataRequestsSeed(),
     bylaws: membersBylaws(),
@@ -1667,6 +1681,110 @@ function membersStatusScenario(): RunState {
         reason: 'The dispute was settled.',
         requestedAt: '2026-09-05T12:30:00Z',
         rowVersion: 0,
+      },
+    ],
+  };
+}
+
+/** `members-exits`: Jane Doe's work, unless said otherwise. */
+export const EXIT_IDS = {
+  /** The joint account's, by choice: the notice runs, and the form is not there yet. */
+  notice: '1ee00000-0000-4000-8000-000000000001',
+  /** An expulsion the checker asked to withdraw. */
+  toDecide: '1ee00000-0000-4000-8000-000000000002',
+  /** A death without its record. Jane's request to withdraw it waits. */
+  own: '1ee00000-0000-4000-8000-000000000003',
+  /** The recorded member's, withdrawn before. */
+  withdrawn: '1ee00000-0000-4000-8000-000000000004',
+} as const;
+
+function membersExitsScenario(): RunState {
+  const state = membersScenario();
+  const leaving: readonly string[] = [
+    MEMBER_IDS.exiting,
+    MEMBER_IDS.dormant,
+    '1e000000-0000-4000-8000-000000000003',
+  ];
+  const base = { status: 'REQUESTED', previousStatus: 'ACTIVE', rowVersion: 0 } as const;
+  return {
+    ...state,
+    members: state.members?.map((each) =>
+      leaving.includes(each.id) ? { ...each, status: 'EXITING' } : each,
+    ),
+    tenantSettings: [
+      {
+        organisationId: IDS.greenfield,
+        key: 'member_exit_signed_request_required',
+        value: 'true',
+        valueType: 'BOOLEAN',
+        sensitive: false,
+      },
+    ],
+    memberExits: [
+      {
+        ...base,
+        id: EXIT_IDS.withdrawn,
+        memberId: MEMBER_IDS.recorded,
+        kind: 'VOLUNTARY',
+        status: 'WITHDRAWN',
+        noticeGivenOn: '2026-03-02',
+        effectiveOn: '2026-05-01',
+        withdrawal: {
+          requestedBy: IDS.checker,
+          requestedAt: '2026-03-20T09:00:00Z',
+          reason: 'They found work here after all.',
+        },
+        requestedBy: IDS.jane,
+        requestedAt: '2026-03-02T08:00:00Z',
+        decidedBy: IDS.checker,
+        decidedAt: '2026-03-20T09:00:00Z',
+        rowVersion: 1,
+      },
+      ...(state.memberExits ?? []),
+      {
+        ...base,
+        id: EXIT_IDS.toDecide,
+        memberId: MEMBER_IDS.dormant,
+        kind: 'EXPELLED',
+        previousStatus: 'DORMANT',
+        noticeGivenOn: '2026-08-24',
+        effectiveOn: '2026-08-24',
+        resolutionReference: 'BR/2026/14',
+        withdrawal: {
+          requestedBy: IDS.checker,
+          requestedAt: '2026-09-04T13:20:00Z',
+          reason: 'They repaid everything they owed.',
+        },
+        dropped: [
+          {
+            requestedBy: IDS.checker,
+            requestedAt: '2026-08-27T09:00:00Z',
+            reason: 'They promised to pay.',
+            outcome: 'REJECTED',
+            decidedBy: IDS.jane,
+            decidedAt: '2026-08-28T07:40:00Z',
+            rejectionReason: 'A promise is not a payment.',
+          },
+        ],
+        requestedBy: IDS.jane,
+        requestedAt: '2026-08-24T15:00:00Z',
+        rowVersion: 3,
+      },
+      {
+        ...base,
+        id: EXIT_IDS.own,
+        memberId: '1e000000-0000-4000-8000-000000000003',
+        kind: 'DECEASED',
+        noticeGivenOn: '2026-09-01',
+        effectiveOn: '2026-09-01',
+        withdrawal: {
+          requestedBy: IDS.jane,
+          requestedAt: '2026-09-03T11:00:00Z',
+          reason: 'It was somebody of the same name.',
+        },
+        requestedBy: IDS.checker,
+        requestedAt: '2026-09-01T09:10:00Z',
+        rowVersion: 1,
       },
     ],
   };
@@ -6113,6 +6231,14 @@ const BUILDERS = {
   'members-changes': membersChangesScenario,
   'members-kyc': membersKycScenario,
   'members-imported': membersImportedScenario,
+  'members-exits': membersExitsScenario,
+  'members-exits-reader': () =>
+    withoutPermission(
+      membersExitsScenario(),
+      'member_status.change',
+      'member_exit.approve',
+      'member_document.view',
+    ),
   'members-status': membersStatusScenario,
   'members-status-reader': () =>
     withoutPermission(membersStatusScenario(), 'member_status.change', 'member_status.approve'),
