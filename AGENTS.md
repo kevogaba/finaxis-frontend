@@ -311,6 +311,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   the ACTIVE employers, at most 500, saying so when there are more, read only where the holder has `employer.view`) is
   a twenty-ninth, named exception: a picker's option set, no licence for an unbounded list. The employers list is
   paginated (plan `docs/superpowers/plans/2026-12-24-members-10-employment.md`).
+  What the check of an import found (`modules/members/imports`, `getImportReport`: the platform's whole report, at most
+  5,000 findings) is a thirtieth, named exception: it is read once and shown as one row for each kind of finding and
+  column, so the platform's closed set of codes bounds it; no licence for an unbounded list. The imports are paginated
+  (plan `docs/superpowers/plans/2026-12-26-members-26-imports.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
