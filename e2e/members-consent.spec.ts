@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  openSection,
 } from './support/admin';
 import { authenticate, clickMuiOption, selectMuiOption } from './support/auth';
 
@@ -23,7 +24,7 @@ test.describe('consent of a member', () => {
     await authenticate(context, testInfo, 'members');
     await enterAdmin(page, '/members', { heading: 'Register' });
     await page.goto(RECORD);
-    await page.getByRole('tab', { name: 'Consent' }).click();
+    await openSection(page, 'KYC', 'Consent');
     await expect(row(page, 'Consent now', 'Marketing messages, text message')).toContainText('Yes');
     await expect(row(page, 'Consent now', 'Marketing messages, email')).toContainText('Not asked');
 

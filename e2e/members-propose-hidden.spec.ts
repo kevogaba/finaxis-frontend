@@ -7,6 +7,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  openSection,
 } from './support/admin';
 import { authenticate, selectMuiOption } from './support/auth';
 
@@ -128,7 +129,7 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
     await enterAdmin(page, '/members', { heading: 'Register' });
     await page.goto('/members?member_type=CORPORATE');
     await follow(page, 'Umoja Example Traders Ltd');
-    await page.getByRole('tab', { name: 'Identity and contacts' }).click();
+    await openSection(page, 'Profile', 'Identity and contacts');
     await follow(page, 'Add number or contact');
     await selectMuiOption(page, 'Type', /Email/);
     await box(page, 'Email').fill('office@example.org');

@@ -7,6 +7,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  openSection,
 } from './support/admin';
 import { authenticate, selectMuiOption } from './support/auth';
 
@@ -55,7 +56,7 @@ test.describe('proposing a change to a member', () => {
     await enterAdmin(page, '/members', { heading: 'Register' });
     await page.goto('/members?member_type=CORPORATE');
     await follow(page, 'Umoja Example Traders Ltd');
-    await page.getByRole('tab', { name: 'Signatories' }).click();
+    await openSection(page, 'Profile', 'Signatories');
     await follow(page, 'Edit signing rule');
     await selectMuiOption(page, 'Who has to sign', /All/);
     await press(page, 'Propose change');

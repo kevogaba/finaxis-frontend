@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Box from '@mui/material/Box';
-import Tab from '@mui/material/Tab';
+import Chip from '@mui/material/Chip';
+import MenuItem from '@mui/material/MenuItem';
+import Tab, { tabClasses } from '@mui/material/Tab';
 import Tabs, { tabsClasses } from '@mui/material/Tabs';
+import TextField from '@mui/material/TextField';
+import type { SxProps, Theme } from '@mui/material/styles';
 import NextLink from '@/components/navigation/next-link';
+import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
 import { PAGE_GAP } from './page-stack';
 
 /** MUI's tab scroll animation lasts `transitions.duration.standard` (300 ms), plus a margin. */
@@ -17,10 +22,18 @@ export interface RecordTab {
   label: string;
 }
 
+/** A tab that holds several sections, each a nested route. It opens on the first. */
+export interface RecordTabGroup {
+  label: string;
+  sections: readonly RecordTab[];
+  /** How many things in it wait for a decision. */
+  waiting?: number;
+}
+
 interface RecordTabsProps {
   /** Names the navigation landmark, e.g. `Westlands Branch sections`. */
   label: string;
-  tabs: readonly RecordTab[];
+  tabs: readonly (RecordTab | RecordTabGroup)[];
 }
 
 /** The deepest tab whose href is the current path or an ancestor of it (sub-routes keep their
@@ -36,14 +49,17 @@ function activeTab([root, ...rest]: readonly RecordTab[], pathname: string): str
   return active;
 }
 
-/**
- * Record sections as link tabs (spec §9): each tab is a nested route — deep-linkable, fetching its
- * own data — while the shared layout renders the hero. Arrow keys move between tabs (MUI Tabs);
- * Enter follows the link.
- */
-export function RecordTabs({ label, tabs }: RecordTabsProps) {
-  const pathname = usePathname();
-  const active = activeTab(tabs, pathname);
+interface LinkTabsProps {
+  label: string;
+  tabs: readonly (RecordTab & { waiting?: number })[];
+  active: string | false;
+  /** `true` when the open page is a section of the tab, and has a tab of its own below. */
+  current?: 'page' | 'true';
+  sx: SxProps<Theme>;
+}
+
+/** One row of link tabs, in a landmark of its own. */
+function LinkTabs({ label, tabs, active, current = 'page', sx }: LinkTabsProps) {
   const navRef = useRef<HTMLElement>(null);
 
   // `scrollButtons="auto"` decides whether to add the two 40px scroll buttons only after mount
@@ -92,19 +108,126 @@ export function RecordTabs({ label, tabs }: RecordTabsProps) {
   }, [active]);
 
   return (
-    <Box component="nav" aria-label={label} ref={navRef} sx={{ mb: PAGE_GAP }}>
+    <Box component="nav" aria-label={label} ref={navRef} sx={sx}>
       <Tabs value={active} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
         {tabs.map((tab) => (
           <Tab
             key={tab.href}
             value={tab.href}
-            label={tab.label}
+            label={
+              tab.waiting ? <WaitingLabel label={tab.label} waiting={tab.waiting} /> : tab.label
+            }
             component={NextLink}
             href={tab.href}
-            aria-current={tab.href === active ? 'page' : undefined}
+            aria-current={tab.href === active ? current : undefined}
           />
         ))}
       </Tabs>
     </Box>
+  );
+}
+
+/** Its text is the tab's name too, "Changes 1 waiting": a name must hold what is shown (WCAG 2.5.3). */
+function WaitingLabel({ label, waiting }: { label: string; waiting: number }) {
+  return (
+    <span>
+      {label}{' '}
+      <Chip
+        component="span"
+        size="small"
+        color="warning"
+        label={
+          <>
+            {waiting} <span className="sr-only">waiting</span>
+          </>
+        }
+        sx={{ ml: 1 }}
+      />
+    </span>
+  );
+}
+
+/** The second row looks lighter than the first: the open section is a pill, with no line below. */
+const SECTION_ROW: SxProps<Theme> = {
+  display: { xs: 'none', sm: 'block' },
+  mb: PAGE_GAP,
+  [`& .${tabsClasses.root}`]: { borderBottom: 0, minHeight: 44 },
+  [`& .${tabsClasses.indicator}`]: { display: 'none' },
+  [`& .${tabClasses.root}`]: { minHeight: 44, borderRadius: 999 },
+  [`& .${tabClasses.root}.${tabClasses.selected}`]: {
+    bgcolor: 'status.infoBg',
+    color: 'info.main',
+  },
+};
+
+/** The sections of the open tab as a list, where a row of them would not fit. */
+function SectionSelect({ sections, active }: { sections: readonly RecordTab[]; active: string }) {
+  const router = useRouter();
+  const { guard } = useUnsavedChangesGuard();
+  return (
+    <TextField
+      select
+      fullWidth
+      label="Section"
+      value={active}
+      sx={{ display: { xs: 'flex', sm: 'none' }, mb: PAGE_GAP }}
+      onChange={(event) => {
+        const href = event.target.value;
+        guard(() => {
+          router.push(href);
+        });
+      }}
+    >
+      {sections.map((section) => (
+        <MenuItem key={section.href} value={section.href}>
+          {section.label}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
+const sectionsOf = (tab: RecordTab | RecordTabGroup): readonly RecordTab[] =>
+  'sections' in tab ? tab.sections : [tab];
+
+/**
+ * Record sections as link tabs (spec §9): each tab is a nested route — deep-linkable, fetching its
+ * own data — while the shared layout renders the hero. Arrow keys move between tabs (MUI Tabs);
+ * Enter follows the link. A tab may hold several sections: they are a second row of tabs below it,
+ * and on a phone a list.
+ */
+export function RecordTabs({ label, tabs }: RecordTabsProps) {
+  const active = activeTab(tabs.flatMap(sectionsOf), usePathname());
+  const open = tabs.find((tab) => sectionsOf(tab).some(({ href }) => href === active));
+  const sections = open ? sectionsOf(open) : [];
+  const grouped = tabs.some((tab) => 'sections' in tab);
+  const nested = open !== undefined && active !== false && sections.length > 1;
+  return (
+    <>
+      <LinkTabs
+        label={label}
+        tabs={tabs.flatMap((tab) => {
+          const [first] = sectionsOf(tab);
+          return first
+            ? [{ ...first, label: tab.label, waiting: 'waiting' in tab ? tab.waiting : undefined }]
+            : [];
+        })}
+        active={sections[0]?.href ?? false}
+        current={nested ? 'true' : 'page'}
+        sx={{
+          mb: nested ? { xs: PAGE_GAP, sm: 3 } : PAGE_GAP,
+          // Groups are few, so that all of them fit on a phone.
+          ...(grouped && {
+            [`& .${tabClasses.root}`]: { minWidth: { xs: 0, sm: 90 }, px: { xs: 2, sm: 4 } },
+          }),
+        }}
+      />
+      {nested && (
+        <>
+          <LinkTabs label={open.label} tabs={sections} active={active} sx={SECTION_ROW} />
+          <SectionSelect sections={sections} active={active} />
+        </>
+      )}
+    </>
   );
 }

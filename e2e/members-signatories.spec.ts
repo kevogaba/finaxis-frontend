@@ -7,6 +7,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  openSection,
 } from './support/admin';
 import { authenticate, selectMuiOption } from './support/auth';
 
@@ -88,7 +89,8 @@ test.describe('signatories', () => {
 
     // The person's own record says whom they sign for.
     await main(page).getByRole('link', { name: 'Achieng Sample', exact: true }).click();
-    await page.getByRole('tab', { name: 'Signs for' }).click();
+    await expect(heading(page, 'Achieng Sample')).toBeVisible();
+    await openSection(page, 'Profile', 'Signs for');
     await expect(
       main(page).getByRole('table', { name: 'Signs for' }).getByRole('row'),
     ).toContainText([

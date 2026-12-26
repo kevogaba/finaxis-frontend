@@ -6,6 +6,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  openSection,
 } from './support/admin';
 import { authenticate, selectMuiOption } from './support/auth';
 
@@ -36,10 +37,11 @@ test.describe('joint, group and corporate members', () => {
     await enterAdmin(page, LIST, { heading: 'Applications' });
     await start(page, /Group/, 'Umoja Group');
 
-    await expect(page.getByRole('tab', { name: 'Addresses' })).toBeVisible();
+    await expect(mainText(page, 'Not started')).toHaveCount(5);
+    await openSection(page, 'Profile', 'Signatories');
     await expect(page.getByRole('tab', { name: 'Employment' })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Next of kin and nominees' })).toHaveCount(0);
-    await expect(mainText(page, 'Not started')).toHaveCount(5);
+    await page.getByRole('tab', { name: 'Overview' }).click();
 
     await main(page).getByRole('link', { name: 'Edit name and membership' }).click();
     await main(page).getByRole('textbox', { name: /^Name/ }).fill('Umoja Women');
@@ -105,7 +107,7 @@ test.describe('joint, group and corporate members', () => {
     await expect(main(page).getByRole('textbox')).toHaveCount(1);
     await main(page).getByLabel('Email').fill('joint@example.org');
     await save(page);
-    await page.getByRole('tab', { name: 'Identity and contacts' }).click();
+    await openSection(page, 'Profile', 'Identity and contacts');
     await expect(mainText(page, 'joint@example.org')).toBeVisible();
 
     // A page for a person's details leads back to the record.
