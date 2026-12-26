@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
+import { permissionHolder } from '@/auth/permissions';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -12,7 +13,13 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
+import { ShareAccountActions } from '@/modules/shares/accounts/components/share-account-actions';
 import { ShareAccountProblem } from '@/modules/shares/accounts/components/share-account-problem';
+import {
+  choosesPayoutRoute,
+  paymentAt,
+  sharePaymentPath,
+} from '@/modules/shares/accounts/payment-rules';
 import {
   SHARE_ACCOUNTS_PATH,
   shareAccountPath,
@@ -50,6 +57,13 @@ export default async function ShareAccountLayout({ children, params }: ShareAcco
   if (selected.kind !== 'resolved') return null;
   const account = read.value;
   const branches = await resolveBranchNames([account.branchId], selected.profile);
+  const holder = permissionHolder(selected.profile);
+  const branchName = branches.get(account.branchId) ?? `Branch ${shortId(account.branchId)}`;
+  const payment =
+    account.status === 'OPEN'
+      ? paymentAt(holder, selected.context.branch?.id ?? null, account.branchId)
+      : 'none';
+  const choosesRoute = choosesPayoutRoute(holder, account);
   return (
     <>
       <RecordHero
@@ -57,10 +71,27 @@ export default async function ShareAccountLayout({ children, params }: ShareAcco
         avatar={{ kind: 'icon', icon: <AccountBalanceWalletOutlined /> }}
         eyebrow={EYEBROW}
         title={account.accountNumber}
-        subtitle={`${account.productName} · ${
-          branches.get(account.branchId) ?? `Branch ${shortId(account.branchId)}`
-        }`}
+        subtitle={`${account.productName} · ${branchName}`}
         status={<StatusChip value={account.status} />}
+        actions={
+          (payment === 'ready' || choosesRoute) && (
+            <ShareAccountActions
+              accountId={account.id}
+              accountNumber={account.accountNumber}
+              payHref={
+                payment === 'ready' ? sharePaymentPath(account.memberId, account.productId) : null
+              }
+              choosesRoute={choosesRoute}
+              payoutRoute={account.payoutRoute}
+              contextOrganisationId={selected.context.organization.id}
+            />
+          )
+        }
+        note={
+          payment === 'select-branch'
+            ? `Select ${branchName} to record a payment on this account.`
+            : undefined
+        }
       />
       <RecordTabs
         label="Share account sections"

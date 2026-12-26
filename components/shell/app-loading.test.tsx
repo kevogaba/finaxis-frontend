@@ -20,6 +20,7 @@ describe('AppLoading', () => {
     ['/members/find', 'form'],
     ['/shares/accounts', 'list'],
     ['/shares/accounts/1', 'record'],
+    ['/shares/accounts/pay', 'form'],
     ['/shares/products', 'list'],
     ['/shares/products/new', 'form'],
     ['/members/applications', 'list'],

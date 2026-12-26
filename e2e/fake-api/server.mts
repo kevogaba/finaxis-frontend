@@ -6,6 +6,7 @@ import type { Route } from './router.mts';
 import { accountingRoutes } from './routes/accounting.mts';
 import { authorityLimitRoutes } from './routes/authority-limits.mts';
 import { bylawRoutes } from './routes/bylaws.mts';
+import { sharePaymentRoutes } from './routes/share-payments.mts';
 import { shareAccountRoutes } from './routes/share-accounts.mts';
 import { shareOpeningRoutes } from './routes/share-openings.mts';
 import { shareProductRoutes } from './routes/share-products.mts';
@@ -55,6 +56,7 @@ const routes: Route[] = [
   ...shareProductRoutes,
   ...shareOpeningRoutes,
   ...shareAccountRoutes,
+  ...sharePaymentRoutes,
   ...messageTemplateRoutes,
   ...memberApplicationRoutes,
   ...memberChangeRoutes,

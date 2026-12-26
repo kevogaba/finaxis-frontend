@@ -325,6 +325,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   platform names none (SG-7), and that list's Branch and Product filters are the option sets described above. The accounts
   and an account's movements are paginated, and its statement renders `CursorPaginationBar` with `withoutTrail`, as the account
   ledger does (plan `docs/superpowers/plans/2026-12-26-shares-04-accounts.md`).
+  The payment form's Share product picker (`/shares/accounts/pay`, `paymentOptions`: the first 20 products, one terms read
+  each, saying so when there are more, or the products of the member's own accounts without `share_product.view`) is a
+  thirty-third, named exception: a picker's option set, no licence for an unbounded list (plan
+  `docs/superpowers/plans/2026-12-26-shares-05-payments.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -431,8 +435,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   ADR 0064 S1): a member who leaves transfers them or uses them to pay a loan. Every share act that needs a second person has
   its own `require_maker_checker_for_share_*` setting: read it for the proposer alone, and let them approve only when it is
   known to be off or can't be read. `share_account.view` is read target-aware (`viewsShareAccounts`, `canAnywhere`): a
-  branch-scoped reader gets its own branches' accounts, so say so and never add up a member's shares for them. The
-  platform's gaps: `docs/backend-share-gaps.md`.
+  branch-scoped reader gets its own branches' accounts, so say so and never add up a member's shares for them. A
+  share payment and its reversal post to the ledger, only into the account's own branch: offer them with `paymentAt` and
+  `reversesPaymentsOf` (`modules/shares/accounts/payment-rules.ts`), and say which branch to select otherwise. The payer is
+  found by number through the member search, and only their id goes in the address. The platform's gaps:
+  `docs/backend-share-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

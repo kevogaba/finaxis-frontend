@@ -140,6 +140,16 @@ export function subtractAmounts(a: string, b: string): string {
   return renderUnits(rescale(left, scale) - rescale(right, scale), scale);
 }
 
+/** How many times `by`, which is positive, goes into a total that isn't negative, and what is left. */
+export function divideAmounts(total: string, by: string): { times: string; rest: string } {
+  const left = parseAmount(total);
+  const right = parseAmount(by);
+  const scale = widestScale([left, right]);
+  const units = rescale(left, scale);
+  const divisor = rescale(right, scale);
+  return { times: String(units / divisor), rest: renderUnits(units % divisor, scale) };
+}
+
 /** Divides and rounds half to even (banker's rounding); the divisor is positive. */
 function divideHalfEven(numerator: bigint, divisor: bigint): bigint {
   const negative = numerator < ZERO;

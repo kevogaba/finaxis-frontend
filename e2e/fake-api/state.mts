@@ -749,6 +749,20 @@ export interface FakeShareMovement {
   createdBy: string | null;
 }
 
+/** `share_reversal` (V102): a request to undo a payment, and its decision. */
+export interface FakeShareReversal {
+  id: string;
+  movementId: string;
+  accountId: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  reason: string;
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
 /** `share_product_version` (V101): one version of a product's terms, its dates ISO. */
 export interface FakeShareProductVersion {
   id: string;
@@ -1265,6 +1279,9 @@ export interface RunState {
   shareAccounts?: FakeShareAccount[];
   /** Oldest first. */
   shareMovements?: FakeShareMovement[];
+  shareReversals?: FakeShareReversal[];
+  /** `require_maker_checker_for_share_reversals` stored as `true`. */
+  shareReversalsNeedSecondPerson?: boolean;
   /** What the bound pack says about shares: a key left out is in no pack version yet. */
   sharePack?: {
     compulsory_shares_seizable?: boolean;

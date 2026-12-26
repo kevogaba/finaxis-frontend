@@ -8,6 +8,8 @@ export const SHARE_PRODUCT_APPROVE = 'share_product.approve';
 
 /** Members' share accounts, read at the account's branch. */
 export const SHARE_ACCOUNT_VIEW = 'share_account.view';
+export const SHARE_MOVEMENT_POST = 'share_movement.post';
+export const SHARE_MOVEMENT_REVERSE = 'share_movement.reverse';
 
 /** The reads a BRANCH grant at any branch opens (BG-03). */
 export const SHARES_ANY_BRANCH_CODES: readonly string[] = [SHARE_ACCOUNT_VIEW];

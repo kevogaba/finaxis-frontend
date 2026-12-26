@@ -16,6 +16,7 @@ import {
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { PageHeader } from '@/components/shell/page-header';
 import { viewableBranchOptions, withAppliedBranch } from '@/lib/api/branch-options';
 import { load } from '@/lib/api/load';
@@ -25,6 +26,7 @@ import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { shortId } from '@/lib/format';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { ShareAccountTable } from '@/modules/shares/accounts/components/share-account-table';
+import { recordsPayments, SHARE_PAYMENT_PATH } from '@/modules/shares/accounts/payment-rules';
 import { SHARE_ACCOUNT_STATUSES } from '@/modules/shares/accounts/share-account-contract';
 import { parseShareAccountQuery } from '@/modules/shares/accounts/share-account-query';
 import {
@@ -52,6 +54,14 @@ export default async function ShareAccountsPage({ searchParams }: ShareAccountsP
       eyebrow="Shares"
       title="Share accounts"
       description="What each member has paid for shares. A member has one account for each share product."
+      actions={
+        recordsPayments(holder) && (
+          <HeaderActions
+            subject="share accounts"
+            primary={{ id: 'pay', label: 'Record payment', href: SHARE_PAYMENT_PATH }}
+          />
+        )
+      }
     />
   );
   if (!viewsShareAccounts(holder)) {

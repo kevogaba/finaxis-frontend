@@ -157,6 +157,7 @@ const NOTHING_TO_SAVE = [
   'modules/accounting/posting-rules/components/dry-run-form.tsx',
   'modules/accounting/posting-rules/components/preview-version-form.tsx',
   'modules/members/find/components/find-member.tsx',
+  'modules/shares/accounts/components/find-payer-form.tsx',
 ];
 
 it('every React Hook Form in the app holds its unsaved changes', () => {
