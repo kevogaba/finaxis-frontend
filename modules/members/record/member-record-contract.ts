@@ -65,6 +65,8 @@ const detailsSchema = z
     updated_at: instantSchema,
     /** Who started the application, and alone may change it. */
     created_by: uuidSchema.nullable(),
+    /** Who submitted it last; `null` before that. */
+    submitted_by: uuidSchema.nullable(),
     /** Why the application was last sent back, rejected or withdrawn; `null` once that is over. */
     status_reason: z.string().nullable(),
     /** The business date of admission; `null` before it. */
@@ -77,6 +79,7 @@ const detailsSchema = z
     createdAt: details.created_at,
     updatedAt: details.updated_at,
     createdBy: details.created_by,
+    submittedBy: details.submitted_by,
     statusReason: details.status_reason,
     admittedOn: details.admitted_on,
   }));

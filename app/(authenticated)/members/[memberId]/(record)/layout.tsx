@@ -13,7 +13,12 @@ import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { applicationActs, type ApplicationAct } from '@/modules/members/applications/acts';
+import {
+  applicationActs,
+  branchNote,
+  canVerify,
+  type ApplicationAct,
+} from '@/modules/members/applications/acts';
 import { recordBack } from '@/modules/members/applications/stages';
 import { MemberActionsBar } from '@/modules/members/applications/components/member-actions-bar';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
@@ -26,7 +31,12 @@ import {
 } from '@/modules/members/applications/application-rules';
 import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
 import { recordsDataRequests } from '@/modules/members/data-requests/request-rules';
-import { getMember, getMemberRelatedParties } from '@/modules/members/record/member-record-service';
+import {
+  getMember,
+  getMemberIdentifiers,
+  getMemberRelatedParties,
+} from '@/modules/members/record/member-record-service';
+import { needsCheck } from '@/modules/members/verification/verification-rules';
 import {
   hasNextOfKin,
   isIndividual,
@@ -71,15 +81,25 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const profile = selected.kind === 'resolved' ? selected.profile : undefined;
   const block = editBlockFor(record, profile);
   const progress = block === null ? await readDraftProgress(record, profile) : null;
-  const next = progress && nextDraftSection(progress.sections);
+  const section = progress && nextDraftSection(progress.sections);
   // Offered once nothing is missing, as far as the platform can tell: it would refuse it otherwise.
   const complete = typeof progress?.checked === 'object' && progress.checked?.complete === true;
+  const holder = permissionHolder(profile);
+  const verifies = canVerify(record, profile?.user_id, holder);
+  const numbers = verifies ? await load(getMemberIdentifiers(memberId)) : null;
+  const checked = numbers?.ok === true && !numbers.value.identifiers.some(needsCheck);
   const acts: ApplicationAct[] = [
     ...(complete ? (['submit'] as const) : []),
-    ...applicationActs(record, profile?.user_id, permissionHolder(profile)),
+    ...(checked ? (['complete-checks'] as const) : []),
+    ...applicationActs(record, profile?.user_id, holder),
   ];
   const base = `/members/${memberId}`;
-  const records = recordsDataRequests(permissionHolder(profile)) && !isErased(record);
+  const next = section?.href
+    ? { id: section.id, label: sectionAction(section).full, href: section.href }
+    : verifies
+      ? { id: 'check', label: 'Check identity numbers', href: `${base}/identity` }
+      : undefined;
+  const records = recordsDataRequests(holder) && !isErased(record);
   const individual = isIndividual(record.memberType);
   const kin = hasNextOfKin(record.memberType)
     ? null
@@ -100,7 +120,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           .join(' · ')}
         status={<StatusChip value={record.status} />}
         actions={
-          (next !== null || acts.length > 0 || records) && (
+          (next !== undefined || acts.length > 0 || records) && (
             <MemberActionsBar
               member={{
                 id: memberId,
@@ -108,11 +128,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
                 displayName: record.displayName,
               }}
               acts={acts}
-              next={
-                next?.href
-                  ? { id: next.id, label: sectionAction(next).full, href: next.href }
-                  : undefined
-              }
+              next={next}
               dataRequestHref={records ? `${base}/data-requests/new` : undefined}
               contextOrganisationId={
                 selected.kind === 'resolved' ? selected.context.organization.id : undefined
@@ -120,7 +136,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
             />
           )
         }
-        note={block ? DRAFT_NOTE[block] : undefined}
+        note={(block && DRAFT_NOTE[block]) ?? branchNote(record, profile?.user_id, holder)}
       />
       <RecordTabs
         label="Member record sections"

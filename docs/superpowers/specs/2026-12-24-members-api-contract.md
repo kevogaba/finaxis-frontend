@@ -246,6 +246,17 @@ and its `item` as the violation's `field`. It takes the identity numbers, so one
 `field` its type. A source without a value is 409 with the code `blocked_by` holds. Before those come the draft's own refusals: 403
 `member.not_author`, 409 `member.not_draft`, `member.stale` and `member.erased`.
 
+`POST /api/v1/members/{id}/identifiers/{identifier_id}/verifications` records one check of an identity number of a `SUBMITTED` application:
+`{row_version, outcome: VERIFIED | NOT_VERIFIED, document_seen, document_number}`. It needs `member_identity.verify` at the branch, selected in
+the session, and somebody other than who started or submitted it (403 `member.verifier_is_maker`). `document_seen` is the one document that
+proves the number (`NATIONAL_ID_CARD`, `PASSPORT`, `TAX_CERTIFICATE`, `REGISTRATION_CERTIFICATE`; 422 `member.document_not_matching`), and
+`document_number` what the officer types from it, needed to verify only. Another number is 422 `member.identifier_mismatch` and records
+nothing. A phone number and an email address are never checked. At most 30 a minute each. `GET` on the same path pages the checks, newest
+first: `id`, `source`, `outcome`, `document_seen`, `external_reference`, `fallback_reason`, `verified_by` (an id, MG-22), `verified_at`.
+
+`POST /api/v1/members/{id}/complete-verification` with `{row_version}` moves `SUBMITTED` to `UNDER_REVIEW` once every such number is verified,
+else 422 `member.identifier_not_verified`, `field` its type. It is the same person's act; a joint membership has no number, and needs it too.
+
 `POST /api/v1/members/{id}/withdraw` with `{row_version, reason}` (a reason of 1 to 500 characters; the screen asks for 3) and an
 `Idempotency-Key` gives up a `DRAFT` or an `APPROVED` application, and answers `{id, status, row_version}`. Its author needs
 `member.capture` at the member's branch, and anybody else, or an author without it, `member.approve`. The identity numbers are free again and

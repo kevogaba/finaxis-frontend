@@ -13,14 +13,16 @@ import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeMember, RunState } from '../state.mts';
+import type { FakeMember, FakeMemberIdentifier, RunState } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { isErased } from './data-requests.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
 import {
   bylawsInForce,
+  canonicalIdentifier,
   CAPTURE,
   countsForMandate,
+  invalidBody,
   invalidParameter,
   isMinor,
   isoOfWire,
@@ -43,6 +45,7 @@ import { supportedLanguages } from './regulatory-profile.mts';
 
 const PATH = '/api/v1/members';
 const APPROVE = 'member.approve';
+const VERIFY = 'member_identity.verify';
 
 export interface FakeRequirement {
   code: string;
@@ -379,6 +382,135 @@ async function submit(context: RouteContext): Promise<void> {
   });
 }
 
+/** The document that proves each number (`IdentifierType.provingDocument`). */
+const PROOFS: Readonly<Partial<Record<FakeMemberIdentifier['type'], string>>> = {
+  NATIONAL_ID: 'NATIONAL_ID_CARD',
+  PASSPORT: 'PASSPORT',
+  TAX_ID: 'TAX_CERTIFICATE',
+  REGISTRATION_NUMBER: 'REGISTRATION_CERTIFICATE',
+};
+
+/** `requireSecondPerson`: whoever started or submitted it neither checks nor decides. */
+function requireSecondPerson(access: AccessContext, member: FakeMember, code: string): void {
+  const actor = access.membership.userId;
+  if (member.createdBy === actor || member.submittedBy === actor) {
+    throw problem(403, code, 'A second person does this.');
+  }
+}
+
+/** `POST …/verifications`: a number typed from its document is compared with the one recorded. */
+async function verifyIdentifier(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [VERIFY]);
+  for (const name of ['member_id', 'identifier_id']) {
+    if (!UUID_PATTERN.test(context.params[name] ?? '')) throw invalidParameter(name);
+  }
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'outcome', 'document_seen', 'document_number']);
+  const rowVersion = versionOf(body);
+  const outcome = (['VERIFIED', 'NOT_VERIFIED'] as const).find((known) => known === body.outcome);
+  const documentSeen = Object.values(PROOFS).find((known) => known === body.document_seen);
+  const typed = body.document_number;
+  if (outcome === undefined || documentSeen === undefined) throw invalidBody();
+  if (typed !== undefined && typed !== null && (typeof typed !== 'string' || typed.length > 254)) {
+    throw invalidBody();
+  }
+  requireTenantContext(access);
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      const member = mutableMember(context, access, VERIFY);
+      requireSecondPerson(access, member, 'member.verifier_is_maker');
+      requireState(member, rowVersion, ['SUBMITTED'], 'member.not_submitted');
+      const held = member.identifiers?.find(({ id }) => id === context.params.identifier_id);
+      if (!held) throw problem(404, 'resource_not_found', 'The requested resource was not found.');
+      const proof = PROOFS[held.type];
+      if (proof === undefined) {
+        throw problem(422, 'member.identifier_not_verifiable', 'No document to check.');
+      }
+      if (proof !== documentSeen) {
+        throw problem(422, 'member.document_not_matching', `Checked against a ${proof} only.`);
+      }
+      if (outcome === 'VERIFIED') {
+        if (typeof typed !== 'string') {
+          throw problem(422, 'member.document_number_required', 'Type the number.');
+        }
+        if (canonicalIdentifier(held.type, typed) !== held.value) {
+          throw problem(422, 'member.identifier_mismatch', 'Not the number recorded.');
+        }
+      }
+      held.verificationStatus = outcome === 'VERIFIED' ? 'VERIFIED' : 'FAILED';
+      (member.identityChecks ??= []).push({
+        id: randomUUID(),
+        identifierId: held.id,
+        outcome,
+        documentSeen,
+        verifiedBy: access.membership.userId,
+        verifiedAt: new Date().toISOString(),
+      });
+      member.rowVersion += 1;
+      member.updatedAt = new Date().toISOString();
+      recordMemberEvent(context, access, member, 'member.identifier_verify');
+      return mutationAnswer(member);
+    },
+    201,
+  );
+}
+
+/** `GET …/verifications`: the newest first, and never a number. */
+function verifications(context: RouteContext): void {
+  const { member } = visibleMember(context);
+  const id = context.params.identifier_id ?? '';
+  if (!UUID_PATTERN.test(id)) throw invalidParameter('identifier_id');
+  const checks = (member.identityChecks ?? []).filter(({ identifierId }) => identifierId === id);
+  const page = pageOf(checks.reverse(), context.query);
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((check) => ({
+      id: check.id,
+      source: 'MANUAL',
+      outcome: check.outcome,
+      document_seen: check.documentSeen,
+      external_reference: null,
+      fallback_reason: null,
+      verified_by: check.verifiedBy,
+      verified_at: check.verifiedAt,
+    })),
+  });
+}
+
+/** `MemberReviewGate.requireVerified`: every number that a document proves. */
+function requireVerified(member: FakeMember): void {
+  const open = member.identifiers?.find(
+    ({ type, verificationStatus }) =>
+      PROOFS[type] !== undefined && verificationStatus !== 'VERIFIED',
+  );
+  if (open) throw refusal(422, 'member.identifier_not_verified', open.type);
+}
+
+async function completeVerification(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [VERIFY]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const rowVersion = versionOf(objectBody(raw, ['row_version']));
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const member = mutableMember(context, access, VERIFY);
+    requireSecondPerson(access, member, 'member.verifier_is_maker');
+    requireState(member, rowVersion, ['SUBMITTED'], 'member.not_submitted');
+    requireVerified(member);
+    move(context, access, member, {
+      transition: 'VERIFY',
+      to: 'UNDER_REVIEW',
+      action: 'member.complete_verification',
+      reason: null,
+    });
+    return mutationAnswer(member);
+  });
+}
+
 /** Gives up a draft or an approved application: its author with `member.capture`, anyone else, or an
  * author who no longer holds it, with `member.approve`. */
 async function withdraw(context: RouteContext): Promise<void> {
@@ -418,4 +550,7 @@ export const memberApplicationRoutes: Route[] = [
   route('GET', `${PATH}/:member_id/transitions`, transitions),
   route('POST', `${PATH}/:member_id/submit`, submit),
   route('POST', `${PATH}/:member_id/withdraw`, withdraw),
+  route('POST', `${PATH}/:member_id/complete-verification`, completeVerification),
+  route('POST', `${PATH}/:member_id/identifiers/:identifier_id/verifications`, verifyIdentifier),
+  route('GET', `${PATH}/:member_id/identifiers/:identifier_id/verifications`, verifications),
 ];

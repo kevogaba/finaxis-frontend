@@ -57,6 +57,7 @@ const record = {
   homeBranchId: HEAD_OFFICE,
   homeBranchName: 'Head Office',
   createdBy: ME,
+  submittedBy: null,
   displayName: 'Achieng Sample',
   preferredLanguage: 'en',
   person: null,
@@ -246,5 +247,55 @@ describe('MemberRecordLayout', () => {
       screen.getByText("This member's protected details can't be opened right now."),
     ).toBeInTheDocument();
     expect(screen.getByText('Reference: req-1')).toBeInTheDocument();
+  });
+
+  describe('of a submitted application', () => {
+    const VERIFY = ['member.view', 'member_identity.verify'];
+    const OTHER = '0a000000-0000-4000-8000-000000000002';
+    const number = (verificationStatus: string) => ({
+      masked: true,
+      identifiers: [
+        { type: 'NATIONAL_ID', verificationStatus },
+        { type: 'PHONE', verificationStatus: 'UNVERIFIED' },
+      ],
+    });
+    beforeEach(() => {
+      getProfile.mockResolvedValue(holding(...VERIFY));
+      getMember.mockResolvedValue({
+        ...record,
+        memberNumber: null,
+        status: 'SUBMITTED',
+        createdBy: OTHER,
+        submittedBy: OTHER,
+      });
+    });
+
+    it('leads a second person to the numbers to check', async () => {
+      getMemberIdentifiers.mockResolvedValue(number('UNVERIFIED'));
+      await show();
+      expect(screen.getByRole('link', { name: 'Check identity numbers' })).toHaveAttribute(
+        'href',
+        `/members/${MEMBER}/identity`,
+      );
+      expect(screen.queryByRole('button', { name: 'Complete checks' })).not.toBeInTheDocument();
+    });
+
+    it('offers to complete the checks once every number is verified', async () => {
+      getMemberIdentifiers.mockResolvedValue(number('VERIFIED'));
+      await show();
+      expect(screen.getByRole('button', { name: 'Complete checks' })).toBeInTheDocument();
+    });
+
+    it('offers neither to who submitted it', async () => {
+      getMember.mockResolvedValue({
+        ...record,
+        status: 'SUBMITTED',
+        createdBy: OTHER,
+        submittedBy: ME,
+      });
+      await show();
+      expect(getMemberIdentifiers).not.toHaveBeenCalled();
+      expect(screen.queryByRole('link', { name: 'Check identity numbers' })).toBeNull();
+    });
   });
 });

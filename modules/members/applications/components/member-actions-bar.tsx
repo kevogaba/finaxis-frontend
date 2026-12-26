@@ -4,13 +4,19 @@ import { useState } from 'react';
 import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
-import { submitApplication, withdrawApplication } from '../act-actions';
+import { completeChecks, submitApplication, withdrawApplication } from '../act-actions';
 import type { ApplicationAct } from '../acts';
+
+/** The act a stage waits for: the one filled button. */
+const FORWARD: Partial<Record<ApplicationAct, string>> = {
+  submit: 'Submit application',
+  'complete-checks': 'Complete checks',
+};
 
 interface MemberActionsBarProps {
   member: { id: string; rowVersion: number; displayName: string };
   acts: readonly ApplicationAct[];
-  /** The section of a draft its author goes to next. */
+  /** Where the work goes on: a draft's next section, or the numbers to check. */
   next?: { id: string; label: string; href: string };
   dataRequestHref?: string;
   contextOrganisationId?: string;
@@ -24,6 +30,7 @@ export function MemberActionsBar({
   dataRequestHref,
   contextOrganisationId,
 }: MemberActionsBarProps) {
+  const forward = acts.find((act) => FORWARD[act] !== undefined);
   const notify = useToast();
   const [open, setOpen] = useState<ApplicationAct | null>(null);
   const close = () => {
@@ -49,12 +56,12 @@ export function MemberActionsBar({
       <HeaderActions
         subject={member.displayName}
         primary={
-          acts.includes('submit')
+          forward
             ? {
-                id: 'submit',
-                label: 'Submit application',
+                id: forward,
+                label: FORWARD[forward] ?? '',
                 onSelect: () => {
-                  setOpen('submit');
+                  setOpen(forward);
                 },
               }
             : next
@@ -84,6 +91,14 @@ export function MemberActionsBar({
         confirmLabel="Submit application"
         reason="none"
         action={submitApplication}
+      />
+      <ReasonDialog
+        {...dialog('complete-checks', 'Checks completed')}
+        title="Complete the identity checks?"
+        description="Every number that a document proves is verified. The application then waits for somebody to decide on it."
+        confirmLabel="Complete checks"
+        reason="none"
+        action={completeChecks}
       />
       <ReasonDialog
         {...dialog('withdraw', 'Application withdrawn')}

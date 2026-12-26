@@ -664,6 +664,8 @@ export interface FakeMember {
   addresses?: FakeMemberAddress[];
   /** The current identifiers, whole: the route masks them. */
   identifiers?: FakeMemberIdentifier[];
+  /** Oldest first. */
+  identityChecks?: FakeIdentityCheck[];
   /** The current related parties, whole, in the order they were added. */
   relatedParties?: FakeRelatedParty[];
   employments?: FakeEmployment[];
@@ -772,6 +774,16 @@ export interface FakeMemberIdentifier {
   value: string;
   verificationStatus: 'UNVERIFIED' | 'VERIFIED' | 'FAILED';
   expiresOn?: string;
+}
+
+/** One check of an identity number, made by hand: no register is connected. */
+export interface FakeIdentityCheck {
+  id: string;
+  identifierId: string;
+  outcome: 'VERIFIED' | 'NOT_VERIFIED';
+  documentSeen: string;
+  verifiedBy: string;
+  verifiedAt: string;
 }
 
 export interface FakeEmployment {

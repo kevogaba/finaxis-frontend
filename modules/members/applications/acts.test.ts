@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
-import { applicationActs, reasonLabel, transitionLabel } from './acts';
+import { applicationActs, branchNote, canVerify, reasonLabel, transitionLabel } from './acts';
 
 const ME = '0a000000-0000-4000-8000-000000000001';
 const OTHER = '0a000000-0000-4000-8000-000000000002';
@@ -21,6 +21,7 @@ const member = {
   homeBranchId: HEAD_OFFICE,
   displayName: 'Amina Sample',
   createdBy: ME,
+  submittedBy: null as string | null,
 };
 const CAPTURE = ['member.view', 'member.capture'];
 const APPROVE = ['member.view', 'member.approve'];
@@ -66,6 +67,32 @@ describe('withdrawing an application', () => {
     expect(withdraws({}, split)).toBe(true);
     expect(withdraws({ createdBy: OTHER }, split)).toBe(false);
     expect(withdraws({ createdBy: OTHER, homeBranchId: WESTLANDS }, split)).toBe(true);
+  });
+});
+
+describe('checking identity', () => {
+  const VERIFY = ['member.view', 'member_identity.verify'];
+  const submitted = { ...member, status: 'SUBMITTED', createdBy: OTHER, submittedBy: OTHER };
+
+  it('is for a second person, on a submitted application, at its branch', () => {
+    expect(canVerify(submitted, ME, holding(...VERIFY))).toBe(true);
+    expect(canVerify({ ...submitted, createdBy: ME }, ME, holding(...VERIFY))).toBe(false);
+    expect(canVerify({ ...submitted, submittedBy: ME }, ME, holding(...VERIFY))).toBe(false);
+    expect(canVerify({ ...submitted, status: 'UNDER_REVIEW' }, ME, holding(...VERIFY))).toBe(false);
+    expect(canVerify(submitted, ME, holding(...APPROVE))).toBe(false);
+    expect(canVerify(submitted, undefined, holding(...VERIFY))).toBe(false);
+    expect(canVerify(submitted, ME, at(HEAD_OFFICE, false, ...VERIFY))).toBe(false);
+  });
+
+  it('says to choose the branch where that is all that is missing', () => {
+    expect(branchNote(submitted, ME, at(HEAD_OFFICE, false, ...VERIFY))).toMatch(
+      /choose its branch/,
+    );
+    expect(branchNote(submitted, ME, at(HEAD_OFFICE, true, ...VERIFY))).toBeUndefined();
+    expect(branchNote(submitted, ME, at(WESTLANDS, false, ...VERIFY))).toBeUndefined();
+    expect(
+      branchNote({ ...submitted, createdBy: ME }, ME, at(HEAD_OFFICE, false, ...VERIFY)),
+    ).toBeUndefined();
   });
 });
 

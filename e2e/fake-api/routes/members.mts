@@ -147,7 +147,10 @@ const IDENTIFIER_TYPES: readonly FakeMemberIdentifier['type'][] = [
  * cannot be one. A phone number without a `+` is read as a Kenyan one, the tenant's country, with or
  * without its 254, so another country's number written without the `+` is refused.
  */
-function canonicalIdentifier(type: FakeMemberIdentifier['type'], raw: string): string | null {
+export function canonicalIdentifier(
+  type: FakeMemberIdentifier['type'],
+  raw: string,
+): string | null {
   const shaped = (value: string, shape: RegExp) => (shape.test(value) ? value : null);
   const upper = raw.normalize('NFKC').toUpperCase();
   switch (type) {
