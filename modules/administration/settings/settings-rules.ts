@@ -6,11 +6,34 @@ import type { TenantSetting } from './settings-contract';
 /** The platform's groups (TenantSettingCatalog), in page order; the list itself is sorted by key. */
 export const SETTING_GROUP_ORDER = [
   'General',
-  'Approvals',
   'Business date',
   'Audit',
+  'Approvals',
   'Members',
 ] as const;
+
+/** The page's tabs of settings (owner decision, 2026-12-26). */
+export type SettingsSection = 'general' | 'approvals' | 'members';
+
+export const SETTINGS_TABS: readonly { href: string; label: string }[] = [
+  { href: '/admin/settings', label: 'General' },
+  { href: '/admin/settings/approvals', label: 'Approvals' },
+  { href: '/admin/settings/members', label: 'Members' },
+];
+
+/** The groups with a tab of their own. A large group the platform adds later gets one here. */
+const TAB_OF_GROUP: Record<string, SettingsSection> = {
+  Approvals: 'approvals',
+  Members: 'members',
+};
+
+/** One tab's settings. General takes what no other tab does, so a new group is never hidden. */
+export function settingsOf(
+  section: SettingsSection,
+  settings: readonly TenantSetting[],
+): TenantSetting[] {
+  return settings.filter(({ group }) => (TAB_OF_GROUP[group ?? ''] ?? 'general') === section);
+}
 
 /** Platform #379/#416 (ADR 0048): a second person to close a fiscal period. The opposite polarity
  * of the other two maker-checker switches: on only while the stored value is the literal `true`. */

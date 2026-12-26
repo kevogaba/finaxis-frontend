@@ -6,9 +6,10 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
+import { SETTINGS_TABS } from '@/modules/administration/settings/settings-rules';
 import { SWITCH_REQUESTS_PATH } from '@/modules/administration/settings/switch-requests/switch-request-rules';
 
-/** The settings, and the requests to turn a second-person check off. */
+/** The settings by subject, and the requests to turn a second-person check off. */
 export default async function SettingsTabsLayout({ children }: { children: ReactNode }) {
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
@@ -24,10 +25,7 @@ export default async function SettingsTabsLayout({ children }: { children: React
         <>
           <RecordTabs
             label="Settings sections"
-            tabs={[
-              { href: '/admin/settings', label: 'Settings' },
-              { href: SWITCH_REQUESTS_PATH, label: 'Requests' },
-            ]}
+            tabs={[...SETTINGS_TABS, { href: SWITCH_REQUESTS_PATH, label: 'Requests' }]}
           />
           <TabContent>{children}</TabContent>
         </>

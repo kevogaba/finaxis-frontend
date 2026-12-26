@@ -97,7 +97,7 @@ describe('SettingsCatalogue', () => {
 
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(['General', 'Approvals', 'Business date', 'Audit', 'Other stored settings (1)']);
+    ).toEqual(['General', 'Business date', 'Audit', 'Approvals', 'Other stored settings (1)']);
     const general = within(screen.getByRole('region', { name: 'General' })).getAllByRole('group');
     expect(general).toHaveLength(2);
     expect(general[0]).toHaveAccessibleName('Base currency');

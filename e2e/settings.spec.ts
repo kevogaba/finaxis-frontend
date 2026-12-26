@@ -8,7 +8,12 @@ import {
 } from './support/admin';
 import { authenticate } from './support/auth';
 
-const enter = (page: Page) => enterAdmin(page, '/admin/settings', { heading: 'Settings' });
+const enter = (page: Page, path = '/admin/settings') =>
+  enterAdmin(page, path, { heading: 'Settings' });
+const APPROVALS = '/admin/settings/approvals';
+const MEMBERS = '/admin/settings/members';
+const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click();
+const region = (page: Page, name: string) => page.getByRole('main').getByRole('region', { name });
 const row = (page: Page, name: string) => page.getByRole('group', { name });
 const toggle = (page: Page, name: string) => page.getByRole('switch', { name });
 const toast = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
@@ -21,7 +26,7 @@ const ADVANCE_NEEDS_PERMISSION =
   'Turning on automatic advance needs permission to advance the business date.';
 
 test.describe('settings', () => {
-  test("files the platform's catalogue under its groups, with read-only base currency and retention", async ({
+  test('shows the settings by tab, with read-only base currency and retention', async ({
     context,
     page,
   }, testInfo) => {
@@ -33,9 +38,10 @@ test.describe('settings', () => {
         .getByRole('navigation', { name: 'Administration' })
         .getByRole('link', { name: 'Settings' }),
     ).toBeVisible();
-    for (const group of ['General', 'Approvals', 'Business date', 'Audit', 'Members']) {
-      await expect(page.getByRole('main').getByRole('region', { name: group })).toBeVisible();
+    for (const group of ['General', 'Business date', 'Audit']) {
+      await expect(region(page, group)).toBeVisible();
     }
+    await expect(region(page, 'Approvals')).toHaveCount(0);
     await expect(row(page, 'Default time zone')).toContainText('Africa/Nairobi');
     await expect(row(page, 'Base currency')).toContainText('KES · Kenyan Shilling');
     await expect(row(page, 'Base currency')).toContainText(
@@ -45,14 +51,23 @@ test.describe('settings', () => {
     await expect(row(page, 'Base currency').getByRole('button')).toHaveCount(0);
     await expect(row(page, 'Audit retention (days)')).toContainText('Managed by the platform');
     await expect(row(page, 'Audit retention (days)').getByRole('button')).toHaveCount(0);
-    await expect(toggle(page, INVITES)).toBeChecked();
-    await expect(toggle(page, 'Require maker-checker for branch creation')).toBeChecked();
     await expect(toggle(page, ADVANCE)).not.toBeChecked();
     await expect(page.getByText('***REDACTED***')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Other stored settings (1)' }).click();
     await expect(row(page, 'legacy.operational_profile')).toBeVisible();
     await expect(row(page, 'legacy.operational_profile').getByRole('button')).toHaveCount(0);
+
+    await openTab(page, 'Approvals');
+    await expect(region(page, 'Approvals')).toBeVisible();
+    await expect(toggle(page, INVITES)).toBeChecked();
+    await expect(toggle(page, 'Require maker-checker for branch creation')).toBeChecked();
+    await expect(region(page, 'General')).toHaveCount(0);
+
+    await openTab(page, 'Members');
+    await expect(region(page, 'Members')).toBeVisible();
+    await expect(row(page, 'Member number digits')).toContainText('6 digits');
+    await expect(page.getByRole('button', { name: /Other stored settings/ })).toHaveCount(0);
   });
 
   test('chooses the mapping set of the entrance fee by its name', async ({
@@ -60,7 +75,7 @@ test.describe('settings', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'settings-fee-mapping');
-    await enter(page);
+    await enter(page, MEMBERS);
     const setting = row(page, 'Entrance fee mapping set');
     await expect(setting).toContainText('Not set');
     await setting.getByRole('button', { name: 'Edit' }).click();
@@ -116,7 +131,7 @@ test.describe('settings', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo);
-    await enter(page);
+    await enter(page, MEMBERS);
 
     const prefix = row(page, 'Member number prefix');
     await expect(prefix).toContainText('Not set');
@@ -159,7 +174,7 @@ test.describe('settings', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo);
-    await enter(page);
+    await enter(page, APPROVALS);
 
     await toggle(page, INVITES).click();
     const off = page.getByRole('dialog', { name: 'Turn off maker-checker for user invitations?' });
@@ -194,7 +209,7 @@ test.describe('settings', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo);
-    await enter(page);
+    await enter(page, APPROVALS);
 
     await expect(toggle(page, CLOSE)).not.toBeChecked();
     await expect(row(page, CLOSE)).toContainText('Off');
@@ -230,7 +245,7 @@ test.describe('settings', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo);
-    await enter(page);
+    await enter(page, APPROVALS);
 
     await toggle(page, CLOSE).click();
     await page
@@ -261,6 +276,7 @@ test.describe('settings', () => {
     await expect(toggle(page, ADVANCE)).toHaveCount(0);
     await expect(row(page, ADVANCE)).toContainText('Off');
     await expect(row(page, ADVANCE)).toContainText(ADVANCE_NEEDS_PERMISSION);
+    await openTab(page, 'Approvals');
     await expect(toggle(page, INVITES)).toBeEnabled();
   });
 
@@ -273,10 +289,12 @@ test.describe('settings', () => {
       page.getByRole('main').getByRole('button', { name: /^(Edit|Reset to default)$/ }),
     ).toHaveCount(0);
     // The state still shows, as text.
-    await expect(row(page, INVITES).getByText('On', { exact: true })).toBeVisible();
     await expect(row(page, ADVANCE).getByText('Off', { exact: true })).toBeVisible();
     await expect(page.getByRole('switch')).toHaveCount(0);
     await expect(page.getByText(ADVANCE_NEEDS_PERMISSION)).toHaveCount(0);
+    await openTab(page, 'Approvals');
+    await expect(row(page, INVITES).getByText('On', { exact: true })).toBeVisible();
+    await expect(page.getByRole('switch')).toHaveCount(0);
   });
 
   test('shows the forbidden state and no nav entry without settings.view', async ({
@@ -310,6 +328,14 @@ test.describe('settings', () => {
         await expectA11yCaseApplied(page, a11yCase);
         await expectNoSeriousOrCriticalViolations(page);
 
+        await openTab(page, 'Members');
+        await expect(region(page, 'Members')).toBeVisible();
+        await expectA11yCaseApplied(page, a11yCase);
+        await expectNoSeriousOrCriticalViolations(page);
+
+        await openTab(page, 'Approvals');
+        await expect(region(page, 'Approvals')).toBeVisible();
+        await expectA11yCaseApplied(page, a11yCase);
         await toggle(page, INVITES).click();
         const dialog = page.getByRole('dialog', {
           name: 'Turn off maker-checker for user invitations?',
