@@ -21,6 +21,11 @@ interface CursorPaginationBarProps {
    * Previous, and Next sets the cursor without growing a trail.
    */
   withoutTrail?: boolean;
+  /**
+   * A page may hold fewer rows than its size and still have a next one, so how many rows came before
+   * can't be told from the page: the label counts this page alone.
+   */
+  sparse?: boolean;
 }
 
 /** Keyset (cursor) equivalent of `TablePaginationBar`, with the same control: writes `size`, `cursor` and `trail` to the URL. */
@@ -30,6 +35,7 @@ export function CursorPaginationBar({
   defaultSize = PAGE_SIZES[0],
   restart = false,
   withoutTrail = false,
+  sparse = false,
 }: CursorPaginationBarProps) {
   const { size, cursor: urlCursor, trail } = parseCursorPaging(useSearchParams(), defaultSize);
   const cursor = restart ? null : urlCursor;
@@ -48,7 +54,9 @@ export function CursorPaginationBar({
       rowsPerPage={size}
       rowsPerPageOptions={[...PAGE_SIZES]}
       showFirstButton={withoutTrail}
-      labelDisplayedRows={() => rowsLabel(pageIndex, size, shown, nextCursor !== null)}
+      labelDisplayedRows={() =>
+        rowsLabel(sparse ? null : pageIndex, size, shown, nextCursor !== null)
+      }
       onPageChange={(_event, target) => {
         // Ignored rather than disabled while a page loads: a disabled button drops the focus.
         if (pending) return;

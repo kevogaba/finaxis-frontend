@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import Link from '@mui/material/Link';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
@@ -19,6 +19,7 @@ import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { formatBusinessDate, shortId } from '@/lib/format';
 import { readMembers } from '@/modules/members/data-requests/request-service';
+import { MEMBER_VIEW } from '@/modules/members/members-permissions';
 import { ShareMovementTable } from '@/modules/shares/accounts/components/share-movement-table';
 import { DEFAULT_ACCOUNT_PAGE_SIZE } from '@/modules/shares/accounts/share-account-query';
 import { isReversibleBy, reversesPaymentsOf } from '@/modules/shares/accounts/payment-rules';
@@ -32,8 +33,11 @@ import {
   listShareMovements,
   readBylaws,
 } from '@/modules/shares/accounts/share-account-service';
+import { NomineePartsSection } from '@/modules/shares/buildup/components/nominee-parts-section';
+import { readNomineeParts } from '@/modules/shares/buildup/buildup-service';
 import { formatShareAmount } from '@/modules/shares/products/share-product-rules';
 import { getCurrentTerms } from '@/modules/shares/products/share-product-service';
+import { asksTransfers, askTransferPath } from '@/modules/shares/requests/request-rules';
 import { SHARE_PRODUCT_VIEW } from '@/modules/shares/shares-permissions';
 
 interface ShareAccountPageProps {
@@ -67,6 +71,12 @@ export default async function ShareAccountPage({ params, searchParams }: ShareAc
     account.payoutRoute === null ? readBylaws(holder) : null,
   ]);
   const member = members.get(account.memberId);
+  // Only a member who is leaving can have died, so an account known to be somebody else's never asks.
+  // Where the member can't be read the platform is asked: it alone knows who died.
+  const nominees =
+    member === undefined || member.status === 'EXITING'
+      ? await readNomineeParts(account, holder)
+      : null;
   const reversible = reversesPaymentsOf(holder, account, selected.context.branch?.id ?? null)
     ? (movements.ok ? movements.value.items : [])
         .filter((movement) => isReversibleBy(movement, selected.profile.user_id))
@@ -111,6 +121,16 @@ export default async function ShareAccountPage({ params, searchParams }: ShareAc
           ]}
         />
       </SectionCard>
+      {nominees && (
+        <NomineePartsSection
+          nominees={nominees}
+          transferHref={
+            asksTransfers(holder, account) && canAnywhere(holder, MEMBER_VIEW)
+              ? askTransferPath(account.id)
+              : null
+          }
+        />
+      )}
       <ListNavigationProvider>
         <SectionCard title="Movements" description="Everything that changed it, the newest first.">
           <ListNavigationProgress />

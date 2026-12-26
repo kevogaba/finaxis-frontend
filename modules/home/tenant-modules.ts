@@ -69,7 +69,7 @@ export const TENANT_MODULES: readonly TenantModule[] = [
     icon: DonutLargeOutlined,
     root: '/shares',
     navigation: sharesNavigationItems,
-    preferred: ['/shares/accounts', '/shares/requests', '/shares/products'],
+    preferred: ['/shares/accounts', '/shares/requests', '/shares/behind', '/shares/products'],
     opens: holdsSharesAccess,
     landing: sharesLanding,
   },

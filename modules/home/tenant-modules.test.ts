@@ -69,6 +69,7 @@ describe('homeModules', () => {
       links: [
         { href: '/shares/accounts', label: 'Accounts' },
         { href: '/shares/requests', label: 'Requests' },
+        { href: '/shares/behind', label: 'Behind on shares' },
         { href: '/shares/products', label: 'Products' },
       ],
     });
