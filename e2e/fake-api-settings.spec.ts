@@ -60,6 +60,7 @@ test.describe('fake API tenant settings', () => {
       'require_maker_checker_for_period_close',
       'require_maker_checker_for_share_products',
       'require_maker_checker_for_share_reversals',
+      'require_maker_checker_for_share_transfers',
       'require_maker_checker_for_user_invites',
     ]);
     const item = (key: string) => items.find((candidate) => candidate.key === key);

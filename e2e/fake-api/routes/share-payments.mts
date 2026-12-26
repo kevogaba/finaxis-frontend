@@ -13,7 +13,12 @@ import { objectBody, problem, readBody, UUID } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeShareAccount, FakeShareMovement, RunState } from '../state.mts';
+import type {
+  FakeShareAccount,
+  FakeShareMovement,
+  FakeShareReversal,
+  RunState,
+} from '../state.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
 import { invalidParameter } from './members.mts';
 import {
@@ -40,12 +45,12 @@ const ROUTES = ['SAVINGS', 'CASH', 'REINVEST', 'PAYABLE'] as const;
 /** `ShareMemberLocks.mayHoldMore`. */
 const PAYERS = ['ACTIVE', 'DORMANT', 'SUSPENDED'];
 
-const refuse = (status: number, code: string, detail: string) =>
+export const refuse = (status: number, code: string, detail: string) =>
   problem(status, `shares.${code}`, detail);
 const notFound = () => problem(404, 'resource_not_found', 'The requested resource was not found.');
 const invalidBody = () => problem(400, 'validation_failed', 'Validation failed.');
 
-function act(context: RouteContext, code: string) {
+export function act(context: RouteContext, code: string) {
   const access = requireContext(context);
   requireAuthority(access, [code]);
   requireTenantContext(access);
@@ -53,19 +58,19 @@ function act(context: RouteContext, code: string) {
   return { access, visibility, unseen: () => (visibility === 'all' ? notFound() : forbidden()) };
 }
 
-function text(value: unknown, max: number): string {
+export function text(value: unknown, max: number): string {
   if (typeof value !== 'string' || value.trim() === '' || value.length > max) throw invalidBody();
   return value.trim();
 }
 
-function today(state: RunState, access: AccessContext): string {
+export function today(state: RunState, access: AccessContext): string {
   const date = businessDateOf(state, access.organisation.id);
   if (date === null) throw problem(409, 'accounting.business_date_unavailable', 'No date.');
   return date;
 }
 
 /** After every seeded movement, and in the order they are posted. */
-function post(
+export function post(
   state: RunState,
   access: AccessContext,
   movement: Pick<FakeShareMovement, 'accountId' | 'type' | 'amount' | 'sourceReference'> &
@@ -172,6 +177,49 @@ async function contribute(context: RouteContext): Promise<void> {
   );
 }
 
+export const wireReversal = (account: FakeShareAccount, reversal: FakeShareReversal) => ({
+  id: reversal.id,
+  share_movement_id: reversal.movementId,
+  share_account_id: account.id,
+  account_number: account.accountNumber,
+  member_id: account.memberId,
+  branch_id: account.branchId,
+  status: reversal.status,
+  request_reason: reversal.reason,
+  proposed_by: reversal.proposedBy,
+  proposed_at: reversal.proposedAt,
+  decided_by: reversal.decidedBy,
+  decided_at: reversal.decidedAt,
+  decision_reason: reversal.decisionReason,
+  self_approved: reversal.status === 'APPROVED' && reversal.decidedBy === reversal.proposedBy,
+  row_version: 0,
+});
+
+/** The ledger's own checks on a reversal, then the movement that undoes the payment. */
+export function postReversal(
+  state: RunState,
+  access: AccessContext,
+  account: FakeShareAccount,
+  movement: FakeShareMovement,
+  reason: string,
+): void {
+  requirePermission(access, 'journal.reverse');
+  if (movement.createdBy === access.claims.userId) {
+    throw problem(403, 'accounting.journal_self_reversal', 'You posted this journal.');
+  }
+  if (account.branchId !== access.claims.branchId) {
+    throw problem(403, 'accounting.reversal_branch_mismatch', 'Select its branch.');
+  }
+  post(state, access, {
+    accountId: account.id,
+    type: 'REVERSAL',
+    amount: wireAmount(-cents(movement.amount)),
+    sourceReference: `reversal:${movement.id}`,
+    reversesMovementId: movement.id,
+    reason,
+  });
+}
+
 async function askReversal(context: RouteContext): Promise<void> {
   const { access, visibility, unseen } = act(context, REVERSE);
   const id = context.params.movement_id ?? '';
@@ -209,23 +257,7 @@ async function askReversal(context: RouteContext): Promise<void> {
       }
       const waits = state.shareReversalsNeedSecondPerson === true;
       const now = new Date().toISOString();
-      if (!waits) {
-        requirePermission(access, 'journal.reverse');
-        if (movement.createdBy === access.claims.userId) {
-          throw problem(403, 'accounting.journal_self_reversal', 'You posted this journal.');
-        }
-        if (account.branchId !== access.claims.branchId) {
-          throw problem(403, 'accounting.reversal_branch_mismatch', 'Select its branch.');
-        }
-        post(state, access, {
-          accountId: account.id,
-          type: 'REVERSAL',
-          amount: wireAmount(-cents(movement.amount)),
-          sourceReference: `reversal:${movement.id}`,
-          reversesMovementId: movement.id,
-          reason,
-        });
-      }
+      if (!waits) postReversal(state, access, account, movement, reason);
       const reversal = {
         id: randomUUID(),
         movementId: id,
@@ -239,23 +271,7 @@ async function askReversal(context: RouteContext): Promise<void> {
         decisionReason: null,
       };
       reversals.push(reversal);
-      return {
-        id: reversal.id,
-        share_movement_id: id,
-        share_account_id: account.id,
-        account_number: account.accountNumber,
-        member_id: account.memberId,
-        branch_id: account.branchId,
-        status: reversal.status,
-        request_reason: reason,
-        proposed_by: reversal.proposedBy,
-        proposed_at: now,
-        decided_by: reversal.decidedBy,
-        decided_at: reversal.decidedAt,
-        decision_reason: null,
-        self_approved: !waits,
-        row_version: 0,
-      };
+      return wireReversal(account, reversal);
     },
     201,
   );

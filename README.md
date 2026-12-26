@@ -203,7 +203,8 @@ app/
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
 │   │                              # access, Branch assignments and Audit tabs)
 │   ├── shares/                # Shares workspace (tenant contexts): the members' share accounts
-│   │                            # (accounts/, with an account's Overview and Statement) and the share
+│   │                            # (accounts/, with an account's Overview and Statement), what waits for a
+│   │                            # decision (requests/: transfers, reversals, loan offsets) and the share
 │   │                            # products (products/), a product's versions and their terms
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
@@ -326,7 +327,8 @@ modules/
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
 ├── shares/                    # Shares module: access check, navigation, accounts/ (contract, query,
-│                                # rules, service, tables, payments and their reversal), openings/ (members' opening shares) and
+│                                # rules, service, tables, payments and their reversal), requests/ (transfers, reversals and
+│                                # loan offsets), openings/ (members' opening shares) and
 │                                # products/ (contract, schemas, rules, service, Server Actions, forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,

@@ -29,7 +29,10 @@ const STATUSES = ['OPEN', 'CLOSED'];
 export const forbidden = () =>
   problem(403, 'forbidden', 'You are not permitted to perform this action.');
 
-function reader(context: RouteContext): { access: AccessContext; visibility: BranchVisibility } {
+export function reader(context: RouteContext): {
+  access: AccessContext;
+  visibility: BranchVisibility;
+} {
   const access = requireContext(context);
   requireTenantContext(access);
   const visibility = branchVisibility(access, VIEW);

@@ -763,6 +763,44 @@ export interface FakeShareReversal {
   decisionReason: string | null;
 }
 
+/** `share_transfer` (V103): shares one member asked to give to another. */
+export interface FakeShareTransfer {
+  id: string;
+  fromAccountId: string;
+  toMemberId: string;
+  toAccountId: string | null;
+  amount: string;
+  status: FakeShareReversal['status'];
+  reason: string;
+  minuteReference: string | null;
+  /** ISO. */
+  committeeMetOn: string | null;
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
+/** `share_offset` (V105): shares asked to pay a member's loan. */
+export interface FakeShareOffset {
+  id: string;
+  accountId: string;
+  kind: 'DEFAULT_SEIZURE' | 'EXIT_NETTING';
+  loanReference: string;
+  amount: string;
+  /** ISO. */
+  noticeGivenOn: string;
+  approvingOfficers: string[];
+  status: FakeShareReversal['status'];
+  reason: string;
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
 /** `share_product_version` (V101): one version of a product's terms, its dates ISO. */
 export interface FakeShareProductVersion {
   id: string;
@@ -1280,6 +1318,8 @@ export interface RunState {
   /** Oldest first. */
   shareMovements?: FakeShareMovement[];
   shareReversals?: FakeShareReversal[];
+  shareTransfers?: FakeShareTransfer[];
+  shareOffsets?: FakeShareOffset[];
   /** `require_maker_checker_for_share_reversals` stored as `true`. */
   shareReversalsNeedSecondPerson?: boolean;
   /** What the bound pack says about shares: a key left out is in no pack version yet. */
