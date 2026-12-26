@@ -268,8 +268,7 @@ const approve = (context: RouteContext) =>
   );
 
 /** `MemberStandingReader`: what a product would be told of the member today. */
-function standing(context: RouteContext): void {
-  const { access, member } = visibleMember(context);
+function standingOf(context: RouteContext, { access, member }: ReturnType<typeof visibleMember>) {
   const { state } = context;
   const today = businessDateOf(state, access.organisation.id);
   const admitted = ['ACTIVE', 'DORMANT', 'SUSPENDED', 'EXITING', 'EXITED'];
@@ -288,7 +287,7 @@ function standing(context: RouteContext): void {
   ).length;
   const entity = member.memberType !== 'INDIVIDUAL';
   const satisfied = needed !== undefined && counted >= needed;
-  sendJson(context.res, 200, {
+  return {
     member_id: member.id,
     status,
     kyc_current: current,
@@ -307,12 +306,31 @@ function standing(context: RouteContext): void {
           mandate_satisfied: satisfied,
         }
       : null,
+  };
+}
+
+const standing = (context: RouteContext): void => {
+  sendJson(context.res, 200, standingOf(context, visibleMember(context)));
+};
+
+/** `GuarantorEligibilityService` (#550). No product holds anything against a member yet. */
+function guarantorEligibility(context: RouteContext): void {
+  const seen = visibleMember(context);
+  const reasons = [
+    ...standingOf(context, seen).restrictions,
+    ...(seen.member.memberType === 'INDIVIDUAL' ? [] : ['NOT_INDIVIDUAL']),
+  ];
+  sendJson(context.res, 200, {
+    member_id: seen.member.id,
+    eligible: reasons.length === 0,
+    reasons,
   });
 }
 
 export const memberKycRoutes: Route[] = [
   route('GET', '/api/v1/kyc-reviews', queue),
   route('GET', '/api/v1/members/:member_id/standing', standing),
+  route('GET', '/api/v1/members/:member_id/guarantor-eligibility', guarantorEligibility),
   route('GET', PATH, list),
   route('POST', `${PATH}/:review_id/submit`, submit),
   route('POST', `${PATH}/:review_id/withdraw`, withdraw),

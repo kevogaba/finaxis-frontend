@@ -39,6 +39,9 @@ test.describe('KYC reviews', () => {
     // The other tabs keep the record's own actions.
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(main(page).getByRole('heading', { name: 'Standing' })).toBeVisible();
+    await expect(
+      main(page).getByRole('region', { name: 'Standing' }).getByText('Can guarantee a loan'),
+    ).toBeVisible();
     await expect(main(page).getByRole('button', { name: 'Withdraw review' })).toHaveCount(0);
   });
 

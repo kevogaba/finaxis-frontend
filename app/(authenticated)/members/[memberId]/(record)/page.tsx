@@ -1,6 +1,6 @@
 import Button from '@mui/material/Button';
 import { StandingCard } from '@/modules/members/kyc/components/standing-card';
-import { getStanding } from '@/modules/members/kyc/kyc-service';
+import { getGuarantorEligibility, getStanding } from '@/modules/members/kyc/kyc-service';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAllAtBranch, permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
@@ -80,7 +80,10 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
     const when = formatInstant(iso, timeZone);
     return `${when.date} · ${when.time}`;
   };
-  const standing = record.admittedOn === null ? null : await load(getStanding(memberId));
+  const [standing, guarantor] =
+    record.admittedOn === null
+      ? [null, null]
+      : await Promise.all([load(getStanding(memberId)), load(getGuarantorEligibility(memberId))]);
   return (
     <PageStack>
       {record.status === 'DRAFT' && (
@@ -89,7 +92,7 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
           editable={editBlockFor(record, profile) === null}
         />
       )}
-      {standing && <StandingCard standing={standing} />}
+      {standing && <StandingCard standing={standing} guarantor={guarantor} />}
       <SectionCard
         title="Membership"
         actions={
