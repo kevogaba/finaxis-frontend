@@ -13,6 +13,7 @@ import { authenticate } from './support/auth';
 
 const IMPORT = 'Require a second person to decide on a member import';
 const STATUS = "Require a second person to change a member's status";
+const SWITCHES = '/admin/settings/approvals';
 const REQUESTS = '/admin/settings/requests';
 const main = (page: Page) => page.getByRole('main');
 const rowOf = (page: Page, name: string) => main(page).getByRole('group', { name, exact: true });
@@ -20,7 +21,7 @@ const rowOf = (page: Page, name: string) => main(page).getByRole('group', { name
 test.describe('turning a second-person check off', () => {
   test('sends a request, and leaves the check on', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'switch-requests');
-    await enterAdmin(page, '/admin/settings', { heading: 'Settings' });
+    await enterAdmin(page, SWITCHES, { heading: 'Settings' });
     await rowOf(page, IMPORT).getByRole('switch').click();
     const dialog = page.getByRole('dialog', { name: 'Ask to turn this check off?' });
     await dialog.getByRole('textbox', { name: /Reason/ }).fill('One officer does imports.');
@@ -51,7 +52,7 @@ test.describe('turning a second-person check off', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
     await expect(statusChip(page, 'Approved')).toBeVisible();
 
-    await page.goto('/admin/settings');
+    await page.goto(SWITCHES);
     await expect(rowOf(page, STATUS).getByText('Off', { exact: true })).toBeVisible();
     await rowOf(page, STATUS).getByRole('switch').click();
     await page.getByRole('dialog').getByRole('button', { name: 'Turn on' }).click();
@@ -81,7 +82,7 @@ test.describe('turning a second-person check off', () => {
 
   test('is only read without the permission', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'switch-requests-reader');
-    await enterAdmin(page, '/admin/settings', { heading: 'Settings' });
+    await enterAdmin(page, SWITCHES, { heading: 'Settings' });
     await expect(rowOf(page, IMPORT).getByText('On', { exact: true })).toBeVisible();
     await expect(rowOf(page, IMPORT).getByRole('switch')).toHaveCount(0);
     await page.goto(`${REQUESTS}/${SWITCH_REQUEST_IDS.toDecide}`);
@@ -96,8 +97,8 @@ test.describe('turning a second-person check off', () => {
     }, testInfo) => {
       await applyA11yCase(page, a11yCase);
       await authenticate(context, testInfo, 'switch-requests');
-      await enterAdmin(page, '/admin/settings', { heading: 'Settings' });
-      for (const path of ['/admin/settings', REQUESTS, `${REQUESTS}/${SWITCH_REQUEST_IDS.own}`]) {
+      await enterAdmin(page, SWITCHES, { heading: 'Settings' });
+      for (const path of [SWITCHES, REQUESTS, `${REQUESTS}/${SWITCH_REQUEST_IDS.own}`]) {
         await page.goto(path);
         await expect(
           path === REQUESTS

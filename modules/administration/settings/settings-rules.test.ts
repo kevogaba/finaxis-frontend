@@ -9,6 +9,7 @@ import {
   RETENTION_NOTE,
   groupSettings,
   settingActions,
+  settingsOf,
   settingNote,
   settingValueLabel,
   settingValueProblem,
@@ -16,6 +17,7 @@ import {
   resetTurnsOff,
   resetWarning,
   switchChecked,
+  type SettingsSection,
 } from './settings-rules';
 
 function setting(key: string, overrides: Partial<TenantSetting> = {}): TenantSetting {
@@ -74,16 +76,38 @@ describe('settings rules', () => {
       groups.map(({ group, settings }) => [group, settings.map((entry) => entry.key)]),
     ).toEqual([
       ['General', ['base_currency', 'default_timezone']],
+      ['Business date', ['business_date_auto_advance_enabled']],
+      ['Audit', ['audit_retention_days']],
       [
         'Approvals',
         ['require_maker_checker_for_branch_creation', 'require_maker_checker_for_user_invites'],
       ],
-      ['Business date', ['business_date_auto_advance_enabled']],
-      ['Audit', ['audit_retention_days']],
       ['Members', ['member_number_padding']],
       // A group the platform adds later still shows, after the known ones.
       ['Security', ['new_key']],
     ]);
+  });
+
+  it('puts every setting on one tab, and whatever no tab names under General', () => {
+    const all = [
+      setting('audit_retention_days', { group: 'Audit' }),
+      setting('business_date_auto_advance_enabled', { group: 'Business date' }),
+      setting('default_timezone'),
+      setting('legacy.operational_profile', { group: null }),
+      setting('member_number_padding', { group: 'Members' }),
+      setting('new_key', { group: 'Security' }),
+      setting('require_maker_checker_for_user_invites', { group: 'Approvals' }),
+    ];
+    const keys = (section: SettingsSection) => settingsOf(section, all).map(({ key }) => key);
+    expect(keys('general')).toEqual([
+      'audit_retention_days',
+      'business_date_auto_advance_enabled',
+      'default_timezone',
+      'legacy.operational_profile',
+      'new_key',
+    ]);
+    expect(keys('approvals')).toEqual(['require_maker_checker_for_user_invites']);
+    expect(keys('members')).toEqual(['member_number_padding']);
   });
 
   it('changes the time zone, the seven switches, the member-number format and the retention, and nothing else', () => {

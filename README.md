@@ -196,7 +196,7 @@ app/
 │   │   │                          # create (new/), and the record ([roleId]/(record)/: hero + Edit and
 │   │   │                          # Activate/Deactivate; Overview, Permissions, Assignments, and
 │   │   │                          # Audit tabs; edit/ beside it)
-│   │   ├── settings/            # (tabs): the settings catalogue, and the requests to turn a
+│   │   ├── settings/            # (tabs): the settings by subject, and the requests to turn a
 │   │   │                          # second-person check off; requests/[requestId] decides on one
 │   │   └── users/               # Users & access: directory (search, user and membership status
 │   │                              # filters), the Invite user wizard (new/), and the record
@@ -685,9 +685,11 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   - The Audit tab shows the role's own changes. Assignment changes are audited per assignment
     (BG-16).
 - Settings (`/admin/settings`, `modules/administration/settings/`) reads the catalogue and the
-  tenant's stored keys in one bounded read, and files them under the platform's own groups
-  (General, Approvals, Business date, Audit, Members) with its labels and descriptions; keys outside the
-  catalogue stay in a collapsed "Other stored settings". A holder of `settings.update` (and its
+  tenant's stored keys in one bounded read, and files them under the platform's own groups with its
+  labels and descriptions, on a tab for each subject (`SETTINGS_TABS`, `settingsOf`): General
+  (General, Business date, Audit, a group no tab names, and the keys outside the catalogue in a
+  collapsed "Other stored settings"), Approvals (`/admin/settings/approvals`) and Members
+  (`/admin/settings/members`). A holder of `settings.update` (and its
   view) tenant-wide edits the default time zone (an IANA zone) and flips the three maker-checker
   switches and automatic advance, each after a confirmation; turning a maker-checker switch off
   needs a reason, and turning automatic advance on also needs `business_date.advance`, so the
