@@ -14,6 +14,7 @@ const DOCUMENTS = {
   PROOF_OF_PAYMENT: 'Proof of payment',
   REGISTRATION_CERTIFICATE: 'Registration certificate',
   MANDATE: 'Signing mandate',
+  ADMISSION_PERMISSION: 'Permission to join',
 } as const;
 export type DocumentType = keyof typeof DOCUMENTS;
 export const DOCUMENT_TYPES = Object.keys(DOCUMENTS) as DocumentType[];
@@ -41,8 +42,13 @@ export const documentHasDetails = (document: Pick<MemberDocument, 'type' | 'expi
 
 const MAX_OF_A_TYPE = 5;
 
-/** The types an application can take one more of. A person, and the holders of a joint account, have
- * no registration certificate. */
+/** What only a group or a company has: its registration, and the permission it needs to join. */
+const REGISTERED_ONLY: readonly DocumentType[] = [
+  'REGISTRATION_CERTIFICATE',
+  'ADMISSION_PERMISSION',
+];
+
+/** The types an application can take one more of. */
 export function documentTypeOptions(
   memberType: string,
   stored: readonly Pick<MemberDocument, 'type'>[],
@@ -50,7 +56,7 @@ export function documentTypeOptions(
   const registered = !isIndividual(memberType) && memberType !== 'JOINT';
   return DOCUMENT_TYPES.filter(
     (type) =>
-      (type !== 'REGISTRATION_CERTIFICATE' || registered) &&
+      (registered || !REGISTERED_ONLY.includes(type)) &&
       (replacesDocument(type) ||
         stored.filter((document) => document.type === type).length < MAX_OF_A_TYPE),
   ).map((value) => ({ value, label: DOCUMENTS[value] }));

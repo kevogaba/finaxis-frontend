@@ -59,6 +59,12 @@ export function FileField<V extends FieldValues & { file: File | null }>({
   );
 }
 
+const TYPE_HELP: Partial<Record<string, string>> = {
+  PROOF_OF_PAYMENT: 'You can enter the payment reference once the file is saved.',
+  ADMISSION_PERMISSION:
+    'What allows this group or company to join, such as a general meeting resolution or the Registrar’s written permission.',
+};
+
 interface DocumentFormProps {
   draft: DraftRef;
   options: readonly SelectOption[];
@@ -102,11 +108,7 @@ export function DocumentForm({
         label="Document"
         required
         options={[...options]}
-        help={
-          type === 'PROOF_OF_PAYMENT'
-            ? 'You can enter the payment reference once the file is saved.'
-            : 'What the file shows.'
-        }
+        help={TYPE_HELP[type] ?? 'What the file shows.'}
       />
       {replacesDocument(type) && recorded.includes(type) && (
         <Alert severity="warning">
