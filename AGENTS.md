@@ -309,6 +309,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   5,000 findings) is a thirtieth, named exception: it is read once and shown as one row for each kind of finding and
   column, so the platform's closed set of codes bounds it; no licence for an unbounded list. The imports are paginated
   (plan `docs/superpowers/plans/2026-12-26-members-26-imports.md`).
+  A share product's terms form (`modules/shares/products`) reuses the approved mapping sets picker (one page of 100, saying
+  so when there are more), a product's record finds its approved and waiting terms in its newest 100 versions, and the products
+  list reads one version for each of its rows, because the platform's list names no terms (SG-2, SG-3): together a thirty-first,
+  named exception, a picker's option set and lookups; no licence for an unbounded list. The products and a product's versions
+  are paginated (plan `docs/superpowers/plans/2026-12-26-shares-02-products.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -410,6 +415,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (`lib/api/file-proxy.ts`), never previewed.
   Contract: `docs/superpowers/specs/2026-12-24-members-api-contract.md`; the platform's gaps:
   `docs/backend-member-gaps.md`.
+- Shares (`/shares`) is a route-level workspace too, wired as Members is. Share products and their terms are checked
+  tenant-wide: gate them with `canTenantWide` / `canAllTenantWide`. A refund of shares is never offered on any page (platform
+  ADR 0064 S1): a member who leaves transfers them or uses them to pay a loan. Every share act that needs a second person has
+  its own `require_maker_checker_for_share_*` setting: read it for the proposer alone, and let them approve only when it is
+  known to be off or can't be read. The platform's gaps: `docs/backend-share-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

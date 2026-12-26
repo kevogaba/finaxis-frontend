@@ -31,6 +31,13 @@ describe('resolveWorkspace', () => {
     expect(resolveWorkspace('/membersx', administrationModule).id).toBe('administration');
   });
 
+  it('resolves /shares and its pages to the Shares workspace', () => {
+    const shares = { id: 'shares', name: 'Shares' };
+    expect(resolveWorkspace('/shares', administrationModule)).toEqual(shares);
+    expect(resolveWorkspace('/shares/products', administrationModule)).toEqual(shares);
+    expect(resolveWorkspace('/sharesx', administrationModule).id).toBe('administration');
+  });
+
   it('gives Home, and the page that decides on it, to no module', () => {
     const home = { id: 'home', name: 'Home' };
     expect(resolveWorkspace('/home', administrationModule)).toEqual(home);

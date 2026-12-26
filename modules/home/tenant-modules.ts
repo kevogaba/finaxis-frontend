@@ -1,5 +1,6 @@
 import type { ElementType } from 'react';
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import DonutLargeOutlined from '@mui/icons-material/DonutLargeOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import type { PermissionHolder } from '@/auth/permissions';
@@ -16,8 +17,11 @@ import { membersLanding } from '@/modules/members/members-landing';
 import { membersWorkspace } from '@/modules/members/members-module';
 import { membersNavigationItems } from '@/modules/members/members-navigation';
 import { holdsMembersAccess } from '@/modules/members/members-permissions';
+import { sharesWorkspace } from '@/modules/shares/shares-module';
+import { sharesNavigationItems } from '@/modules/shares/shares-navigation';
+import { holdsSharesAccess } from '@/modules/shares/shares-permissions';
 
-export type TenantModuleId = 'members' | 'accounting' | 'administration';
+export type TenantModuleId = 'members' | 'shares' | 'accounting' | 'administration';
 
 interface TenantModule {
   id: TenantModuleId;
@@ -58,6 +62,16 @@ export const TENANT_MODULES: readonly TenantModule[] = [
     preferred: ['/members', '/members/applications', '/members/changes', '/members/find'],
     opens: holdsMembersAccess,
     landing: membersLanding,
+  },
+  {
+    ...sharesWorkspace,
+    description: 'Share products and their terms',
+    icon: DonutLargeOutlined,
+    root: '/shares',
+    navigation: sharesNavigationItems,
+    preferred: ['/shares/products'],
+    opens: holdsSharesAccess,
+    landing: () => '/shares/products',
   },
   {
     ...accountingWorkspace,

@@ -18,6 +18,8 @@ describe('AppLoading', () => {
     // The Members workspace opens on its register, not an overview.
     ['/members', 'list'],
     ['/members/find', 'form'],
+    ['/shares/products', 'list'],
+    ['/shares/products/new', 'form'],
     ['/members/applications', 'list'],
     ['/members/applications/to-verify', 'list'],
     ['/members/changes', 'list'],

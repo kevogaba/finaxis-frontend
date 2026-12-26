@@ -175,7 +175,7 @@ app/
 ├── (public)/login/page.tsx  # Split-screen login page (Better Auth Keycloak sign-in)
 ├── (authenticated)/          # Server-guarded routes: layout.tsx validates session + context
 │   ├── layout.tsx             # Authoritative auth guard for /home, /start, /admin, /accounting,
-│   │                            # /members, /profile, /platform-admin
+│   │                            # /members, /shares, /profile, /platform-admin
 │   ├── home/page.tsx          # Home: the greeting and the modules the person can open
 │   ├── start/page.tsx         # Where sign-in and an organisation switch land: it only redirects
 │   ├── admin/                 # Overview, Approval queue, Users & access, Branches, Roles &
@@ -202,6 +202,8 @@ app/
 │   │                              # filters), the Invite user wizard (new/), and the record
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
 │   │                              # access, Branch assignments and Audit tabs)
+│   ├── shares/                # Shares workspace (tenant contexts): the share products (products/), a
+│   │                            # product with its versions, and the versions of its terms
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
@@ -322,6 +324,8 @@ modules/
 │                                # actions and components (modules/administration/approvals/);
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
+├── shares/                    # Shares module: access check, navigation, and products/ (contract,
+│                                # schemas, rules, service, Server Actions, tables and forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
 │                                # table), find/ (the search's criterion, read-only Server Action
@@ -474,7 +478,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   shell picks its navigation from the pathname (`components/shell/workspace.ts`), and the switcher's
   Accounting tile (shown with any accounting view permission) just navigates to `/accounting`. Members
   (`/members`, shown with `member.view` or `employer.view` held anywhere, or `data_subject_request.view`
-  held tenant-wide) works the same way.
+  held tenant-wide) and Shares (`/shares`, shown with `share_product.view` held tenant-wide) work the
+  same way.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
   (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
   `TablePagination` (`docs/ui-patterns.md`, Pagination).

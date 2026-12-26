@@ -6,6 +6,7 @@ import type { Route } from './router.mts';
 import { accountingRoutes } from './routes/accounting.mts';
 import { authorityLimitRoutes } from './routes/authority-limits.mts';
 import { bylawRoutes } from './routes/bylaws.mts';
+import { shareProductRoutes } from './routes/share-products.mts';
 import { messageTemplateRoutes } from './routes/message-templates.mts';
 import { businessCalendarRoutes } from './routes/business-calendar.mts';
 import { dataRequestRoutes } from './routes/data-requests.mts';
@@ -49,6 +50,7 @@ const routes: Route[] = [
   ...regulatoryBindingRoutes,
   ...authorityLimitRoutes,
   ...bylawRoutes,
+  ...shareProductRoutes,
   ...messageTemplateRoutes,
   ...memberApplicationRoutes,
   ...memberChangeRoutes,

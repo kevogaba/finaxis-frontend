@@ -1,0 +1,35 @@
+# Backend share gaps
+
+What the Shares workspace needs and the platform's share API does not give. The frontend does **not** change the
+backend: each gap is handled in the UI and listed here so that it can be raised in the platform repository.
+
+- **Evidence:** `kevogaba/finaxis-platform` `main` at `b108b93e`, by reading the share product routes. No live probes.
+- Entries are `SG-n`, **Open** until the platform closes them. Priorities: P1 blocks an honest screen, P2 has a
+  workaround, P3 is a convenience.
+- **No issue has been opened for any of these.** The owner decides which are.
+- Each pull request of the module adds the gaps its own pages meet.
+- Companion: [`superpowers/specs/2026-12-26-shares-module-design.md`](superpowers/specs/2026-12-26-shares-module-design.md).
+
+## SG-1 (P2): no list of the terms that wait for approval
+
+`GET /tenant/share-products/{id}/versions` lists one product's versions and takes no status. An approver can't
+be told how many wait across products, so Home's Shares card shows no count.
+**Workaround:** the products list shows each product's newest version and its status.
+
+## SG-2 (P2): the product list carries no terms
+
+`GET /tenant/share-products` answers the code, name, type and currency only.
+**Workaround:** one read of one version for each row, at most the page's size.
+
+## SG-3 (P2): a product doesn't say which terms are approved or waiting
+
+**Workaround:** they are found in the product's newest 100 versions. Approved terms older than those would be missed,
+which takes a hundred later proposals.
+
+## SG-4 (P1): the regulatory packs don't state the share rules yet
+
+`compulsory_shares_seizable` and `share_terms_increase_requires_approval` are in no pack version, so the terms that
+need them are refused with `regulatory.parameter_missing`: compulsory shares that can pay an unpaid loan, and a higher
+price or minimum without the regulator's reference. A platform administrator publishes them
+(`docs/operations/publish-share-keys.md` in the platform repository).
+**Workaround:** the form says who can add them.

@@ -167,6 +167,19 @@ member_status.approve MUTATION TENANT HIGH member  member.view                De
 member_exit.approve MUTATION TENANT HIGH member    member.view                Complete member exits
 member.import MUTATION TENANT HIGH member          member.view                Import legacy members
 member.import_approve MUTATION TENANT HIGH member  member.view                Decide member imports
+share_product.view VIEW TENANT  LOW      shares     -                         View share products
+share_product.propose MUTATION TENANT MEDIUM shares share_product.view        Propose share products
+share_product.approve MUTATION TENANT HIGH shares   share_product.view        Approve share products
+share_account.view VIEW TENANT  LOW      shares     -                         View share accounts
+share_movement.post MUTATION TENANT HIGH shares     share_account.view        Post share movements
+share_movement.reverse MUTATION TENANT HIGH shares  share_account.view        Reverse share movements
+share_transfer.request MUTATION TENANT MEDIUM shares share_account.view       Request share transfers
+share_transfer.approve MUTATION TENANT HIGH shares  share_account.view        Approve share transfers
+share_offset.request MUTATION TENANT HIGH shares    share_account.view        Request share offsets
+share_offset.approve MUTATION TENANT HIGH shares    share_account.view        Approve share offsets
+dividend.view VIEW     TENANT   LOW      shares     -                         View dividends
+dividend.prepare MUTATION TENANT MEDIUM  shares     dividend.view             Prepare dividends
+dividend.approve MUTATION TENANT HIGH    shares     dividend.view             Approve dividends
 `;
 
 export interface CatalogueEntry {

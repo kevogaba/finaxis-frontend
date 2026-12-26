@@ -28,7 +28,8 @@ export async function readMakerCheckerSwitch(
     | 'member_import_verification'
     | 'member_status'
     | 'member_exit_cancellation'
-    | 'member_exit_completion',
+    | 'member_exit_completion'
+    | 'share_products',
   holder: PermissionHolder,
 ): Promise<SwitchState> {
   if (!canTenantWide(holder, 'settings.view')) return 'unknown';
