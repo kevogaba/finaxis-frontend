@@ -35,6 +35,19 @@ describe('the message templates’ addresses', () => {
     expect(isMessageRef({ ...ref, language: 'sw/../en' })).toBe(false);
   });
 
+  it('keeps the platform’s defaults at addresses of their own', () => {
+    const ref = { eventCode: 'member.kyc.due', channel: 'SMS', language: 'sw' };
+    expect(messageHref(ref, 'defaults')).toBe(
+      '/platform-admin/message-templates/member-kyc-due/SMS/sw',
+    );
+    expect(messageApiPath(ref, 'defaults')).toBe(
+      '/api/v1/platform/notification-templates/member.kyc.due/SMS/sw',
+    );
+    expect(messageTemplateListApiPath(parse('language=sw'), 'defaults')).toBe(
+      '/api/v1/platform/notification-templates?language=sw&page=0&size=20',
+    );
+  });
+
   it('gives a message an address that choosing an organisation returns to', () => {
     const href = messageHref({ eventCode: 'member.kyc.due', channel: 'SMS', language: 'sw' });
     expect(safeContextDestination(href)).toBe(href);

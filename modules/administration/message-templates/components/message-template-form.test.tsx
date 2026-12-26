@@ -5,14 +5,18 @@ import type { ActionResult } from '@/lib/api/action-result';
 import { renderWithProviders } from '@/test/test-utils';
 
 type Action = (previous: ActionResult | null, formData: FormData) => Promise<ActionResult>;
-const { saveMessageTemplate } = vi.hoisted(() => ({ saveMessageTemplate: vi.fn<Action>() }));
-vi.mock('../message-template-actions', () => ({ saveMessageTemplate }));
+const { saveDefaultTemplate, saveMessageTemplate } = vi.hoisted(() => ({
+  saveDefaultTemplate: vi.fn<Action>(),
+  saveMessageTemplate: vi.fn<Action>(),
+}));
+vi.mock('../message-template-actions', () => ({ saveDefaultTemplate, saveMessageTemplate }));
 
 const { MessageTemplateForm } = await import('./message-template-form');
 
-const show = (channel: 'SMS' | 'EMAIL', ownVersion: number | null = null) =>
+const show = (channel: 'SMS' | 'EMAIL', ownVersion: number | null = null, set?: 'defaults') =>
   renderWithProviders(
     <MessageTemplateForm
+      set={set}
       message={{ eventCode: 'member.admitted', channel, language: 'en' }}
       defaults={{ subject: 'Welcome', body: 'Welcome, {member_name}.', active: true }}
       ownVersion={ownVersion}
@@ -32,13 +36,29 @@ describe('MessageTemplateForm', () => {
     show('SMS');
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
       '{member_name}: the person’s name',
-      '{society_name}: your institution’s name',
+      '{society_name}: the institution’s name',
       '{member_number}: the member number',
       '{share_balance}',
     ]);
     expect(screen.queryByRole('textbox', { name: /Subject/ })).not.toBeInTheDocument();
     await userEvent.type(text(), '!');
     expect(text()).toHaveAccessibleDescription(/^24 of 480 characters/);
+  });
+
+  it('saves a platform default, which can’t be switched off', async () => {
+    saveDefaultTemplate.mockResolvedValue({ ok: true });
+    show('SMS', 3, 'defaults');
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
+      'href',
+      '/platform-admin/message-templates/member-admitted/SMS/en',
+    );
+    await save();
+    await waitFor(() => {
+      expect(saveDefaultTemplate).toHaveBeenCalledOnce();
+    });
+    expect(saveDefaultTemplate.mock.calls[0]?.[1].get('ownVersion')).toBe('3');
+    expect(saveMessageTemplate).not.toHaveBeenCalled();
   });
 
   it('stops at a placeholder the message can’t fill', async () => {

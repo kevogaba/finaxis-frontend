@@ -563,7 +563,7 @@ export interface FakeAuthorityLimit {
   rowVersion: number;
 }
 
-/** A message's text (platform V80, #536). The platform's own are the route's, not the run's. */
+/** A message's text (platform V80, #536). The platform's own are seeded by the route. */
 export interface FakeMessageTemplate {
   id: string;
   /** `null` for the platform's. */
@@ -1057,6 +1057,8 @@ export interface RunState {
   messageTemplates?: FakeMessageTemplate[];
   /** Absent, as in every seeded pack, the readiness and submission are blocked. */
   memberKyc?: FakeMemberKyc;
+  /** The platform's own texts this run has rewritten, over the seeded ones (#808). */
+  defaultMessageTemplates?: FakeMessageTemplate[];
   /** The society's members (#532, V76). */
   members?: FakeMember[];
   /** #545: the changes proposed to them, the oldest first. */

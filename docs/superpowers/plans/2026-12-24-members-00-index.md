@@ -43,7 +43,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 18b | [Propose a change](2026-12-25-members-18b-propose.md) of branch, language, name, personal details, addresses, signatories and documents                             | now                       |
 | 18c | [Propose a change of hidden values](2026-12-25-members-18c-propose-hidden.md): numbers, employment and related parties, whose hidden values are typed again (MG-21) | now                       |
 | 19  | [KYC reviews and standing](2026-12-25-members-19-kyc-reviews.md)                                                                                                    | now                       |
-| P   | The platform's default message templates (Platform administration)                                                                                                  | after 19                  |
+| P   | [The platform's default message templates](2026-12-25-members-20-default-templates.md) (Platform administration)                                                    | now                       |
 | 20  | Dormancy, suspension and exit                                                                                                                                       | platform issue 547 merges |
 | 21  | Guarantor acknowledgements                                                                                                                                          | platform issue 548 merges |
 | 22  | Member import                                                                                                                                                       | platform issue 549 merges |

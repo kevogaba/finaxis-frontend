@@ -3,6 +3,7 @@ import {
   requireAuthority,
   requireContext,
   requirePermission,
+  requirePlatformContext,
   requireTenantContext,
 } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
@@ -22,7 +23,9 @@ import { supportedLanguages } from './regulatory-profile.mts';
 
 const VIEW = 'notification_template.view';
 const MANAGE = 'notification_template.manage';
+const MANAGE_DEFAULTS = 'notification_default_template.manage';
 const PATH = '/api/v1/tenant/notification-templates';
+const PLATFORM_PATH = '/api/v1/platform/notification-templates';
 const SEEDED_AT = '2026-06-01T08:00:00Z';
 
 /** `V80`'s wording: event, language, email subject and sentence. */
@@ -226,7 +229,13 @@ function platformTemplates(): FakeMessageTemplate[] {
   }));
 }
 
-const PLATFORM = platformTemplates();
+const SEEDED = platformTemplates();
+
+/** The platform's texts, with those this run has rewritten in their place. */
+const defaultsOf = (state: RunState) =>
+  SEEDED.map(
+    (seeded) => state.defaultMessageTemplates?.find(({ id }) => id === seeded.id) ?? seeded,
+  );
 
 const wire = (template: FakeMessageTemplate) => ({
   id: template.id,
@@ -253,25 +262,38 @@ const keyOf = (template: Pick<FakeMessageTemplate, 'eventCode' | 'channel' | 'la
 const inOrder = (templates: readonly FakeMessageTemplate[]) =>
   Array.from(templates).sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
 
-function list(context: RouteContext): void {
-  const access = requireContext(context);
+function filteredBy(context: RouteContext): (template: FakeMessageTemplate) => boolean {
   const event = context.query.get('event_code');
   const channel = context.query.get('channel');
   const language = context.query.get('language');
   if (channel !== null && channel !== 'SMS' && channel !== 'EMAIL') {
     throw problem(400, 'invalid_parameter', "Invalid value for parameter 'channel'.");
   }
+  return (template) =>
+    (event === null || template.eventCode === event) &&
+    (channel === null || template.channel === channel) &&
+    (language === null || template.language === language);
+}
+
+function list(context: RouteContext): void {
+  const access = requireContext(context);
+  const matches = filteredBy(context);
   requireTenantContext(access);
   requirePermission(access, VIEW);
   const rows = [
     ...inOrder(ownOf(access.state, access.organisation.id)),
-    ...inOrder(PLATFORM),
-  ].filter(
-    (template) =>
-      (event === null || template.eventCode === event) &&
-      (channel === null || template.channel === channel) &&
-      (language === null || template.language === language),
-  );
+    ...inOrder(defaultsOf(access.state)),
+  ];
+  sendJson(context.res, 200, pageOf(rows.filter(matches).map(wire), context.query));
+}
+
+/** `GET /platform/notification-templates` (#808): the platform's texts alone. */
+function listDefaults(context: RouteContext): void {
+  const access = requireContext(context);
+  const matches = filteredBy(context);
+  requireAuthority(access, [VIEW]);
+  requirePlatformContext(access);
+  const rows = inOrder(defaultsOf(access.state)).filter(matches);
   sendJson(context.res, 200, pageOf(rows.map(wire), context.query));
 }
 
@@ -323,7 +345,7 @@ async function put(context: RouteContext): Promise<void> {
   requirePermission(access, MANAGE);
   sendIdempotent(context, raw, () => {
     const { event_code: eventCode = '', channel = '', language = '' } = context.params;
-    const known = PLATFORM.find(
+    const known = SEEDED.find(
       (template) => template.eventCode === eventCode && template.channel === channel,
     );
     if (!known) throw problem(404, 'resource_not_found', 'The requested resource was not found.');
@@ -370,7 +392,63 @@ async function put(context: RouteContext): Promise<void> {
   });
 }
 
+/** `PUT /platform/notification-templates/{event_code}/{channel}/{language}`: a default's text, at the
+ * version it was read. One that changes nothing records nothing. */
+async function putDefault(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  const raw = await readBody(context.req);
+  const fields = objectBody(raw, ['subject', 'body', 'row_version']);
+  const subject = stringField(fields, 'subject', { required: false });
+  const version = fields.row_version;
+  const body = stringField(fields, 'body', { required: false }) ?? '';
+  if (
+    !Number.isInteger(version) ||
+    Number(version) < 0 ||
+    body.trim() === '' ||
+    body.length > 4000 ||
+    (subject ?? '').length > 200
+  ) {
+    throw problem(400, 'validation_failed', 'Validation failed.');
+  }
+  requireAuthority(access, [MANAGE_DEFAULTS]);
+  requirePlatformContext(access);
+  requirePermission(access, MANAGE_DEFAULTS);
+  sendIdempotent(context, raw, () => {
+    const { event_code: eventCode = '', channel = '', language = '' } = context.params;
+    const before = defaultsOf(access.state).find(
+      (template) => keyOf(template) === [eventCode, channel, language].join(' '),
+    );
+    if (!before) throw problem(404, 'resource_not_found', 'The requested resource was not found.');
+    if (before.rowVersion !== version) {
+      throw problem(409, 'notification.template_stale', 'The template changed since it was read.');
+    }
+    requireValid(eventCode, before.channel === 'EMAIL', subject, body);
+    if (before.subject === subject && before.body === body) return wire(before);
+    const after: FakeMessageTemplate = {
+      ...before,
+      subject,
+      body,
+      updatedAt: new Date().toISOString(),
+      rowVersion: before.rowVersion + 1,
+    };
+    access.state.defaultMessageTemplates = [
+      ...(access.state.defaultMessageTemplates ?? []).filter(({ id }) => id !== after.id),
+      after,
+    ];
+    recordAuditEvent(access.state, access, {
+      entityType: 'NOTIFICATION_TEMPLATE',
+      entityId: after.id,
+      action: 'notification_default_template.manage',
+      reason: null,
+      severity: 'HIGH',
+    });
+    return wire(after);
+  });
+}
+
 export const messageTemplateRoutes: readonly Route[] = [
   route('GET', PATH, list),
   route('PUT', `${PATH}/:event_code/:channel/:language`, put),
+  route('GET', PLATFORM_PATH, listDefaults),
+  route('PUT', `${PLATFORM_PATH}/:event_code/:channel/:language`, putDefault),
 ];
