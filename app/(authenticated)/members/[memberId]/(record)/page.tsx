@@ -12,7 +12,7 @@ import {
   marketName,
 } from '@/modules/administration/regulatory-profile/profile-rules';
 import { DraftSections } from '@/modules/members/applications/components/draft-sections';
-import { editBlockFor, readDraftSections } from '@/modules/members/applications/draft-access';
+import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
 import type { MemberPerson } from '@/modules/members/record/member-record-contract';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { memberTypeLabel } from '@/modules/members/register/member-rules';
@@ -59,7 +59,7 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
     <PageStack>
       {record.status === 'DRAFT' && (
         <DraftSections
-          sections={await readDraftSections(record)}
+          {...await readDraftProgress(record, profile)}
           editable={editBlockFor(record, profile) === null}
         />
       )}

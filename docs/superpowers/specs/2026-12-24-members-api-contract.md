@@ -222,6 +222,22 @@ Refused first as the draft's `PUT` is (`member.not_author`, `member.not_draft`, 
 | 409 `member.business_date_missing`     | A nominee without a guardian, and no business date to measure their age at                |
 | 409 `data_keys.unavailable`            | The protected values cannot be protected                                                  |
 
+## What an application can be, and what it still lacks
+
+| Route                                 | Permission                               | Answer                                                                                |
+| ------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| `GET /api/v1/members/capture-options` | `member.capture`, anywhere               | `member_types`, `languages`, `default_language` (always `en`), `blocked_by`           |
+| `GET /api/v1/members/{id}/readiness`  | `member.capture`, at the member's branch | `member_id`, `row_version`, `requirements`, `warnings`, `blocked_by`; a `DRAFT` alone |
+
+A requirement is `{code, section, item}`. `code` is the refusal submission would answer, `section` where it is put right (`BRANCH`,
+`BY_LAWS`, `SIGNATORIES`, `PERSONAL_DETAILS`, `ADDRESS`, `IDENTIFIERS`, `DOCUMENTS`, `RELATED_PARTIES`, `CONSENT`), and `item` a document or
+identifier type (`NATIONAL_ID|PASSPORT` for either), never a value. Warnings are `NO_PHONE` and `SIGNATORY_NOT_COUNTING`, and hold nothing up.
+
+`blocked_by` holds the codes of sources without a value: `member.business_date_missing`, `member.bylaw_version_missing`,
+`member.bylaw_parameter_missing`, `regulatory.binding_missing`, `regulatory.parameter_missing`. No seeded pack states the KYC keys yet, so
+every individual's, group's and company's readiness holds the last one and `submit` answers 409 with it. An identity number another member
+holds is found by `submit` alone. Refusals: 409 `member.not_draft`, 409 `member.erased`.
+
 ## The entry a refusal names
 
 A save that replaces a set (`identifiers`, `related_parties`, `employments`, `signatories`) names the one entry it refuses in

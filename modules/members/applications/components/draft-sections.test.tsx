@@ -50,6 +50,63 @@ describe('DraftSections', () => {
     expect(screen.getByText('Not started, optional')).toBeInTheDocument();
   });
 
+  it('says what a section still needs, and what to know about it', () => {
+    renderWithProviders(
+      <DraftSections
+        sections={[
+          {
+            id: 'personal',
+            label: 'Personal details',
+            state: 'to-finish',
+            needs: 'Needs a gender.',
+            href: '/x',
+          },
+          {
+            id: 'identity',
+            label: 'Identity and contacts',
+            state: 'added',
+            note: 'No phone number.',
+            href: '/y',
+          },
+          {
+            id: 'consent',
+            label: 'Consent',
+            state: 'not-started',
+            needs: 'Needs consent.',
+            href: null,
+          },
+        ]}
+        editable
+      />,
+    );
+    const [personal, identity, consent] = screen.getAllByRole('listitem');
+    if (!personal || !identity || !consent) throw new Error('Expected three sections');
+    expect(within(personal).getByText('Needs a gender.')).toBeInTheDocument();
+    expect(within(identity).getByText('No phone number.')).toBeInTheDocument();
+    // Somebody else has to record it.
+    expect(within(consent).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('says when nothing is missing, and when that can’t be told', () => {
+    const { rerender } = renderWithProviders(
+      <DraftSections sections={sections} editable checked={{ complete: true, unknown: null }} />,
+    );
+    expect(screen.getByText('Everything needed is recorded.')).toBeInTheDocument();
+    rerender(
+      <DraftSections
+        sections={sections}
+        editable
+        checked={{ complete: false, unknown: 'no by-laws are in force' }}
+      />,
+    );
+    expect(screen.queryByText('Everything needed is recorded.')).not.toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'More may be needed than is listed here: no by-laws are in force.',
+    );
+    rerender(<DraftSections sections={sections} editable checked="failed" />);
+    expect(screen.getByRole('note')).toHaveTextContent(/couldn't be checked/);
+  });
+
   it('shows everyone else the progress alone', () => {
     renderWithProviders(<DraftSections sections={sections} editable={false} />);
     expect(screen.getByText('Not started')).toBeInTheDocument();

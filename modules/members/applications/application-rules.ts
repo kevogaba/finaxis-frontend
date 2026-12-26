@@ -8,7 +8,6 @@ import { withViews } from '@/auth/permission-views';
 import { withCurrent, type SelectOption } from '@/lib/countries';
 import type { BranchIndexEntry } from '@/lib/api/lookups';
 import { shortId } from '@/lib/format';
-import { MEMBER_TYPES, type MemberType } from '@/modules/administration/bylaws/bylaw-contract';
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
 import type {
   Employment,
@@ -20,7 +19,7 @@ import type { MemberDocument } from '../record/documents-contract';
 import type { MemberSignatories } from '../record/signatories-contract';
 import { registerHref } from '../record/member-record-rules';
 import { REGISTER_STATUSES } from '../register/member-contract';
-import { hasNextOfKin, isIndividual, memberTypeLabel } from '../register/member-rules';
+import { hasNextOfKin, isIndividual } from '../register/member-rules';
 import { MEMBER_CAPTURE } from '../members-permissions';
 import { KIND_WORDS, kindState, noRoomFor, type PartyKind } from './related-parties-schema';
 
@@ -62,45 +61,12 @@ export function captureBranchOptions(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/**
- * The types an application can be for. `bylaws` is the newest approved version, `null` for an
- * institution with none, and `undefined` where this person can't see it: they are then offered every
- * type, and so is anyone while that version has not started, since the one before it still holds, or
- * where no business date says whether it has.
- */
-export function memberTypeOptions(
-  bylaws: { allowedMemberTypes: readonly MemberType[]; effectiveFrom: string } | null | undefined,
-  /** The business date, ISO, or `null` where it can't be read. */
-  day: string | null,
-): SelectOption[] {
-  // Without by-laws the platform takes an individual and nobody else.
-  const admitted =
-    bylaws === null
-      ? ['INDIVIDUAL']
-      : bylaws === undefined || day === null || bylaws.effectiveFrom > day
-        ? MEMBER_TYPES
-        : MEMBER_TYPES.filter((type) => bylaws.allowedMemberTypes.includes(type));
-  return admitted.map((type) => ({ value: type, label: memberTypeLabel(type) }));
-}
-
-/** Offered to a reader without `regulatory_policy.view`, who can't be shown the pack's own list. A
- * language the pack lacks is then refused on save. */
-const LANGUAGES_WITHOUT_A_PACK: readonly string[] = ['en', 'sw'];
-
 /** The languages the society writes to its members in, with the stored one always among them. */
-export function languageOptions(
-  pack: { supportedLanguages: readonly string[] } | null,
-  current?: string,
-): SelectOption[] {
-  const options = (pack?.supportedLanguages ?? LANGUAGES_WITHOUT_A_PACK).map((code) => ({
-    value: code,
-    label: languageName(code),
-  }));
-  return withCurrent(options, current).map((option) => ({
-    ...option,
-    label: languageName(option.value),
-  }));
-}
+export const languageOptions = (languages: readonly string[], current?: string): SelectOption[] =>
+  withCurrent(
+    languages.map((code) => ({ value: code, label: languageName(code) })),
+    current,
+  ).map((option) => ({ ...option, label: languageName(option.value) }));
 
 export type DraftEditBlock = 'erased' | 'not-draft' | 'no-access' | 'not-author' | 'select-branch';
 
@@ -145,19 +111,25 @@ export interface DraftSection {
     | 'documents'
     | 'next-of-kin'
     | 'nominees'
-    | 'beneficiaries';
+    | 'beneficiaries'
+    | 'consent';
   label: string;
   /** `unknown`: its read failed, so the page can't say. */
   state: 'added' | 'to-finish' | 'not-started' | 'unknown';
   /** An application can go without it. */
   optional?: true;
-  href: string;
+  /** What the platform still asks of it, in words. */
+  needs?: string;
+  /** Worth knowing, and nothing the application waits for. */
+  note?: string;
+  /** `null` where this person has nothing to do there. */
+  href: string | null;
 }
 
 /**
- * What an application is made of, as far as this page can tell: the platform publishes no list of
- * what is still missing (MG-1), so a section is "Added" by the design's own rule. Only a person has
- * personal details and an employer, and nobody is a group's or a company's next of kin.
+ * What an application is made of, and what is recorded of it. What the platform still asks for is
+ * `withReadiness`'s to add. Only a person has personal details and an employer, and nobody is a
+ * group's or a company's next of kin.
  */
 export function draftSections(
   member: Pick<MemberRecord, 'id' | 'memberType' | 'person' | 'addresses'>,
@@ -241,27 +213,31 @@ export function draftSections(
       id: 'documents',
       label: 'Documents',
       state: documents === null ? 'unknown' : added(documents.length > 0),
-      // Which ones an institution needs is its regulator's to say, and nothing publishes it yet.
+      // Which ones it needs is the platform's to say (`withReadiness`).
       optional: true,
       href: documents?.length === 0 ? edit('documents/new') : `${record}/documents`,
     },
   ];
 }
 
-/** The section the author's main button opens. Addresses never hold an application up, since we
- * don't know that they are needed, and nominees do only once there is one. */
-export function nextDraftSection(sections: readonly DraftSection[]): DraftSection | null {
+/** The section the author's main button opens: the first the platform asks something of. Where its
+ * answer is missing (`checked` is false), the first of those every application needs. */
+export function nextDraftSection(
+  sections: readonly DraftSection[],
+  checked = sections.some(({ id }) => id === 'consent'),
+): DraftSection | null {
   return (
-    sections.find(
-      ({ id, state, optional }) =>
-        state === 'to-finish' || (state === 'not-started' && !optional && id !== 'addresses'),
-    ) ?? null
+    sections.find(({ id, state, optional, needs, href }) => {
+      if (href === null) return false;
+      if (checked) return needs !== undefined;
+      return state === 'to-finish' || (state === 'not-started' && !optional && id !== 'addresses');
+    }) ?? null
   );
 }
 
-/** What the way into a section says: `Add addresses`, `Edit nominees`. */
-export function sectionAction({ label, state }: Pick<DraftSection, 'label' | 'state'>) {
-  const verb = state === 'not-started' ? 'Add' : 'Edit';
+/** What the way into a section says: `Add addresses`, `Edit nominees`, `Record consent`. */
+export function sectionAction({ id, label, state }: Pick<DraftSection, 'id' | 'label' | 'state'>) {
+  const verb = id === 'consent' ? 'Record' : state === 'not-started' ? 'Add' : 'Edit';
   return { verb, full: `${verb} ${label.toLowerCase()}` };
 }
 

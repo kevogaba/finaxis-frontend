@@ -10,6 +10,7 @@ import {
   memberRelatedPartiesSchema,
 } from './member-record-contract';
 import { memberDocumentsSchema } from './documents-contract';
+import { readinessSchema } from '../applications/readiness-contract';
 import { mandatePageSchema, memberSignatoriesSchema } from './signatories-contract';
 
 const path = (memberId: string) => `/api/v1/members/${uuidSchema.parse(memberId)}`;
@@ -58,4 +59,10 @@ export async function listMandates(
 /** What a member's file holds: at most twenty-two documents, by type and then age. */
 export const getMemberDocuments = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/documents`, memberDocumentsSchema);
+});
+
+/** Everything a draft still lacks (`member.capture` at its branch). Cached for the request: its
+ * header and its Overview both read it. */
+export const getMemberReadiness = cache(async (memberId: string) => {
+  return await apiGet(`${path(memberId)}/readiness`, readinessSchema);
 });

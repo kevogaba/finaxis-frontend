@@ -23,7 +23,7 @@ import {
   sectionAction,
   showsRelatedParties,
 } from '@/modules/members/applications/application-rules';
-import { editBlockFor, readDraftSections } from '@/modules/members/applications/draft-access';
+import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
 import { recordsDataRequests } from '@/modules/members/data-requests/request-rules';
 import { getMember, getMemberRelatedParties } from '@/modules/members/record/member-record-service';
 import {
@@ -69,7 +69,8 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const record = member.value;
   const profile = selected.kind === 'resolved' ? selected.profile : undefined;
   const block = editBlockFor(record, profile);
-  const next = block === null ? nextDraftSection(await readDraftSections(record)) : null;
+  const next =
+    block === null ? nextDraftSection((await readDraftProgress(record, profile)).sections) : null;
   const base = `/members/${memberId}`;
   const records = recordsDataRequests(permissionHolder(profile)) && !isErased(record);
   const individual = isIndividual(record.memberType);
@@ -95,7 +96,11 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           (next !== null || records) && (
             <HeaderActions
               subject={record.displayName}
-              primary={next && { id: next.id, label: sectionAction(next).full, href: next.href }}
+              primary={
+                next?.href
+                  ? { id: next.id, label: sectionAction(next).full, href: next.href }
+                  : null
+              }
               more={
                 records
                   ? [

@@ -1,0 +1,249 @@
+import { mutationVisibility, requireContext, requireTenantContext } from '../access.mts';
+import type { AccessContext } from '../access.mts';
+import { problem, sendJson } from '../http.mts';
+import { route } from '../router.mts';
+import type { Route, RouteContext } from '../router.mts';
+import type { FakeMember, RunState } from '../state.mts';
+import { UUID_PATTERN } from './business-calendar.mts';
+import { isErased } from './data-requests.mts';
+import { businessDateOf } from './fiscal-calendar.mts';
+import {
+  bylawsInForce,
+  CAPTURE,
+  countsForMandate,
+  invalidParameter,
+  isMinor,
+  isoOfWire,
+  mutableMember,
+  requiredSignatories,
+} from './members.mts';
+import { supportedLanguages } from './regulatory-profile.mts';
+
+/**
+ * What an application needs (platform #543, `MemberApplicationController`,
+ * `MemberApplicationRequirements`): what can be captured, and everything a draft still lacks, by the
+ * checks submission makes, in its order.
+ */
+
+const PATH = '/api/v1/members';
+
+export interface FakeRequirement {
+  code: string;
+  section: string;
+  item: string | null;
+}
+const unmet = (code: string, section: string, item: string | null = null): FakeRequirement => ({
+  code: `member.${code}`,
+  section,
+  item,
+});
+
+const BUSINESS_DATE_MISSING = 'member.business_date_missing';
+const BYLAWS_MISSING = 'member.bylaw_version_missing';
+/** No seeded pack states the KYC keys, so a run without `memberKyc` is refused as the platform does. */
+const PARAMETER_MISSING = 'regulatory.parameter_missing';
+
+function requireCapture(access: AccessContext): void {
+  requireTenantContext(access);
+  const visibility = mutationVisibility(access, CAPTURE);
+  if (visibility !== 'all' && visibility.size === 0) {
+    throw problem(403, 'forbidden', `Missing permission: ${CAPTURE}.`);
+  }
+}
+
+function captureOptions(context: RouteContext): void {
+  const access = requireContext(context);
+  requireCapture(access);
+  const { state } = context;
+  const today = businessDateOf(state, access.organisation.id);
+  const bylaws = today === null ? undefined : bylawsInForce(state, access.organisation.id, today);
+  const order = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'];
+  sendJson(context.res, 200, {
+    member_types: bylaws
+      ? order.filter((type) =>
+          bylaws.parameters.allowed_member_types.some((allowed) => allowed === type),
+        )
+      : ['INDIVIDUAL'],
+    languages: today === null ? ['en'] : [...new Set(['en', ...supportedLanguages(state)])],
+    default_language: 'en',
+    blocked_by: today === null ? [BUSINESS_DATE_MISSING] : bylaws ? [] : [BYLAWS_MISSING],
+  });
+}
+
+function signatoryProblems(state: RunState, member: FakeMember): FakeRequirement[] {
+  if (member.memberType === 'INDIVIDUAL') return [];
+  const needed = requiredSignatories(member);
+  if (needed === undefined) return [unmet('mandate_rule_missing', 'SIGNATORIES')];
+  const people = (member.signatories ?? []).map(({ memberId }) =>
+    state.members?.find(({ id }) => id === memberId),
+  );
+  return [
+    ...(people.some((person) => person?.status !== 'ACTIVE')
+      ? [unmet('signatory_not_active', 'SIGNATORIES')]
+      : []),
+    ...(people.length < needed ? [unmet('signatories_insufficient', 'SIGNATORIES')] : []),
+  ];
+}
+
+function personProblems(member: FakeMember, today: string): FakeRequirement[] {
+  if (member.memberType !== 'INDIVIDUAL') return [];
+  const { person } = member;
+  const born = person?.dateOfBirth;
+  const lacking: [boolean, string, string][] = [
+    [!born, 'date_of_birth_required', 'PERSONAL_DETAILS'],
+    [born !== undefined && isMinor(born, today), 'under_age', 'PERSONAL_DETAILS'],
+    [!member.addresses?.some(({ type }) => type === 'PHYSICAL'), 'address_required', 'ADDRESS'],
+    [!person?.gender, 'gender_required', 'PERSONAL_DETAILS'],
+    [!person?.maritalStatus, 'marital_status_required', 'PERSONAL_DETAILS'],
+    [!person?.occupation, 'occupation_required', 'PERSONAL_DETAILS'],
+  ];
+  return lacking.flatMap(([is, code, section]) => (is ? [unmet(code, section)] : []));
+}
+
+function documentProblems(
+  state: RunState,
+  member: FakeMember,
+  today: string,
+  feeDue: boolean,
+): FakeRequirement[] {
+  const held = member.documents ?? [];
+  const holds = (type: string) => held.some((document) => document.type === type);
+  const { memberKyc } = state;
+  const required =
+    member.memberType === 'JOINT'
+      ? ['MANDATE']
+      : member.memberType === 'INDIVIDUAL'
+        ? (memberKyc?.individualDocuments ?? [])
+        : memberKyc
+          ? [...new Set([...memberKyc.entityDocuments, 'MANDATE', 'REGISTRATION_CERTIFICATE'])]
+          : [];
+  const expired = held.filter(
+    ({ expiresOn }) => expiresOn !== null && isoOfWire(expiresOn) < today,
+  );
+  const proofs = held.filter(({ type }) => type === 'PROOF_OF_PAYMENT');
+  return [
+    ...required
+      .filter((type) => type !== 'PROOF_OF_PAYMENT' && !holds(type))
+      .map((type) => unmet('document_required', 'DOCUMENTS', type)),
+    ...[...new Set(expired.map(({ type }) => type))].map((type) =>
+      unmet('document_expired', 'DOCUMENTS', type),
+    ),
+    ...(feeDue && proofs.length === 0 ? [unmet('payment_proof_required', 'DOCUMENTS')] : []),
+    ...(feeDue && proofs.length > 0 && proofs.every(({ paymentReference }) => !paymentReference)
+      ? [unmet('payment_reference_required', 'DOCUMENTS')]
+      : []),
+  ];
+}
+
+function identifierProblems(state: RunState, member: FakeMember, today: string): FakeRequirement[] {
+  const held = member.identifiers ?? [];
+  const { memberKyc } = state;
+  const holds = (type: string) => held.some((identifier) => identifier.type === type);
+  const individual = member.memberType === 'INDIVIDUAL';
+  return [
+    ...(memberKyc && !individual && member.memberType !== 'JOINT'
+      ? memberKyc.entityIdentifiers
+          .filter((type) => !holds(type))
+          .map((type) => unmet('entity_identifiers_missing', 'IDENTIFIERS', type))
+      : []),
+    ...(memberKyc && individual && !memberKyc.identityDocuments.some(holds)
+      ? [
+          unmet(
+            'identity_identifier_required',
+            'IDENTIFIERS',
+            memberKyc.identityDocuments.join('|'),
+          ),
+        ]
+      : []),
+    ...(memberKyc?.taxNumber && individual && !holds('TAX_ID')
+      ? [unmet('tax_identifier_required', 'IDENTIFIERS')]
+      : []),
+    ...held
+      .filter(({ expiresOn }) => expiresOn !== undefined && isoOfWire(expiresOn) < today)
+      .map(({ type }) => unmet('identifier_expired', 'IDENTIFIERS', type)),
+  ];
+}
+
+function relatedPartyProblems(member: FakeMember): FakeRequirement[] {
+  const parties = member.relatedParties ?? [];
+  const nominees = parties.filter(({ kind }) => kind === 'NOMINEE');
+  const hundredths = nominees.reduce(
+    (total, { allocationPercent }) => total + Math.round(Number(allocationPercent ?? 0) * 100),
+    0,
+  );
+  return [
+    ...(member.memberType === 'INDIVIDUAL' && !parties.some(({ kind }) => kind === 'NEXT_OF_KIN')
+      ? [unmet('next_of_kin_required', 'RELATED_PARTIES')]
+      : []),
+    ...(nominees.length > 0 && hundredths !== 10_000
+      ? [unmet('allocation_incomplete', 'RELATED_PARTIES')]
+      : []),
+  ];
+}
+
+/** `MemberApplicationRequirements.checks`, all of them, and the sources that held no value. */
+export function applicationProblems(
+  state: RunState,
+  member: FakeMember,
+): { requirements: FakeRequirement[]; blockedBy: string[] } {
+  const today = businessDateOf(state, member.organisationId);
+  if (today === null) return { requirements: [], blockedBy: [BUSINESS_DATE_MISSING] };
+  const bylaws = bylawsInForce(state, member.organisationId, today);
+  const branch = state.branches.find(({ id }) => id === member.homeBranchId);
+  const agreed = (member.consents ?? []).findLast(({ purpose }) => purpose === 'PROCESSING');
+  return {
+    requirements: [
+      ...(branch?.status === 'ACTIVE' ? [] : [unmet('home_branch_not_active', 'BRANCH')]),
+      ...(bylaws && !bylaws.parameters.allowed_member_types.includes(member.memberType)
+        ? [unmet('member_type_not_allowed', 'BY_LAWS')]
+        : []),
+      ...signatoryProblems(state, member),
+      ...personProblems(member, today),
+      ...identifierProblems(state, member, today),
+      ...documentProblems(
+        state,
+        member,
+        today,
+        Number(bylaws?.parameters.entrance_fee.amount ?? 0) > 0,
+      ),
+      ...relatedPartyProblems(member),
+      ...(agreed?.granted ? [] : [unmet('consent_required', 'CONSENT')]),
+    ],
+    blockedBy: [
+      ...(bylaws ? [] : [BYLAWS_MISSING]),
+      // A joint member's numbers and documents are not the pack's to say.
+      ...(state.memberKyc || member.memberType === 'JOINT' ? [] : [PARAMETER_MISSING]),
+    ],
+  };
+}
+
+function readiness(context: RouteContext): void {
+  const access = requireContext(context);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  requireCapture(access);
+  const member = mutableMember(context, access, CAPTURE);
+  if (isErased(member)) throw problem(409, 'member.erased', 'Erased.');
+  if (member.status !== 'DRAFT') {
+    throw problem(409, 'member.not_draft', 'Only a draft member has requirements to meet.');
+  }
+  const { requirements, blockedBy } = applicationProblems(context.state, member);
+  const notCounting = member.signatories?.some(
+    ({ memberId }) => !countsForMandate(context.state.members?.find(({ id }) => id === memberId)),
+  );
+  sendJson(context.res, 200, {
+    member_id: member.id,
+    row_version: member.rowVersion,
+    requirements,
+    warnings: [
+      ...(member.identifiers?.some(({ type }) => type === 'PHONE') ? [] : ['NO_PHONE']),
+      ...(notCounting ? ['SIGNATORY_NOT_COUNTING'] : []),
+    ],
+    blocked_by: blockedBy,
+  });
+}
+
+/** Before `memberRoutes`, whose `/members/:member_id` would take `capture-options` for an id. */
+export const memberApplicationRoutes: Route[] = [
+  route('GET', `${PATH}/capture-options`, captureOptions),
+  route('GET', `${PATH}/:member_id/readiness`, readiness),
+];

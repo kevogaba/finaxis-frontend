@@ -1,5 +1,5 @@
+import { getOrganisationCountry } from '@/lib/api/lookups';
 import { countryOptions, withCurrent } from '@/lib/countries';
-import { applicationChoices } from '../application-choices';
 import { ADDRESS_TITLES, addressesDefaults, type AddressKind } from '../application-schemas';
 import { AddressesForm } from './addresses-form';
 import { EditDraftPage } from './edit-draft-page';
@@ -12,13 +12,13 @@ export function EditAddressesPage({ memberId, only }: { memberId: string; only?:
       title={only ? `Edit ${ADDRESS_TITLES[only].toLowerCase()}` : 'Add addresses'}
       section={only && ADDRESS_TITLES[only]}
     >
-      {async ({ member, profile, contextOrganisationId }) => {
-        const { marketCode } = await applicationChoices(profile);
+      {async ({ member, contextOrganisationId }) => {
+        const country = await getOrganisationCountry();
         return (
           <AddressesForm
             key={member.rowVersion}
             draft={{ memberId, rowVersion: member.rowVersion }}
-            defaults={addressesDefaults(member, marketCode)}
+            defaults={addressesDefaults(member, country)}
             only={only}
             countries={member.addresses.reduce(
               (options, { countryCode }) => withCurrent(options, countryCode),
