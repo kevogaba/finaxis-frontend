@@ -1691,6 +1691,79 @@ function membersStatusScenario(): RunState {
 }
 
 /** `members-exits`: Jane Doe's work, unless said otherwise. */
+export const IMPORT_IDS = {
+  /** `members-imports`: added last month, with a warning. */
+  applied: '1fb00000-0000-4000-8000-000000000001',
+  /** By the checker, with two kinds of error. */
+  invalid: '1fb00000-0000-4000-8000-000000000002',
+  /** `members-imports-open`: by the checker, waiting for a decision. */
+  pending: '1fb00000-0000-4000-8000-000000000003',
+};
+
+/** `members` with the files its first members came in with. None is open. */
+function membersImportsScenario(): RunState {
+  const state = membersScenario();
+  state.memberImports = [
+    {
+      id: IMPORT_IDS.applied,
+      organisationId: IDS.greenfield,
+      status: 'APPLIED',
+      rowCount: 9,
+      memberCount: 3,
+      highestNumber: 212,
+      findings: [{ line: 6, severity: 'WARNING', code: 'next_of_kin_missing', column: null }],
+      proposedBy: IDS.jane,
+      proposedAt: '2026-08-12T07:20:00Z',
+      decidedBy: IDS.checker,
+      decidedAt: '2026-08-12T09:05:00Z',
+      appliedAt: '2026-08-12T09:06:00Z',
+      rowVersion: 3,
+    },
+    {
+      id: IMPORT_IDS.invalid,
+      organisationId: IDS.greenfield,
+      status: 'INVALID',
+      rowCount: 1240,
+      memberCount: 310,
+      highestNumber: 1310,
+      findings: [
+        ...Array.from({ length: 12 }, (_, index) => ({
+          line: 14 + index * 9,
+          severity: 'ERROR' as const,
+          code: 'branch_unknown',
+          column: 'home_branch_code',
+        })),
+        { line: 402, severity: 'ERROR', code: 'date_in_future', column: 'joined_on' },
+        { line: 3, severity: 'WARNING', code: 'phone_missing', column: null },
+        { line: 51, severity: 'WARNING', code: 'phone_missing', column: null },
+      ],
+      proposedBy: IDS.checker,
+      proposedAt: '2026-09-02T12:41:00Z',
+      rowVersion: 1,
+    },
+  ];
+  return state;
+}
+
+/** `members-imports` with one more, which waits for a decision. */
+function membersImportsOpenScenario(): RunState {
+  const state = membersImportsScenario();
+  state.memberImports?.push({
+    id: IMPORT_IDS.pending,
+    organisationId: IDS.greenfield,
+    status: 'PENDING',
+    rowCount: 4,
+    memberCount: 2,
+    highestNumber: 5002,
+    findings: [{ line: 3, severity: 'WARNING', code: 'phone_missing', column: null }],
+    content: ['MEMBER,5001', 'IDENTIFIER,5001,PHONE,+254700000501', 'MEMBER,5002'].join('\r\n'),
+    proposedBy: IDS.checker,
+    proposedAt: '2026-09-06T08:30:00Z',
+    rowVersion: 1,
+  });
+  return state;
+}
+
 export const EXIT_IDS = {
   /** The joint account's, by choice: the notice runs, and the form is not there yet. */
   notice: '1ee00000-0000-4000-8000-000000000001',
@@ -6300,6 +6373,9 @@ const BUILDERS = {
   'members-kyc': membersKycScenario,
   'members-imported': membersImportedScenario,
   'members-exits': membersExitsScenario,
+  'members-imports': membersImportsScenario,
+  'members-imports-open': membersImportsOpenScenario,
+  'members-imports-checker': () => withoutPermission(membersImportsScenario(), 'member.import'),
   'members-exits-reader': () =>
     withoutPermission(
       membersExitsScenario(),
@@ -6397,7 +6473,7 @@ const BUILDERS = {
       ...['member.view', 'member.capture', 'member.approve'],
       ...['employer.view', 'employer.manage', 'employer.approve'],
       ...['data_subject_request.view', 'data_subject_request.manage'],
-      'data_subject_request.approve',
+      ...['data_subject_request.approve', 'member.import', 'member.import_approve'],
     ),
   // `members` without the employers: Jane still captures applications.
   'members-individuals-only': () => ({

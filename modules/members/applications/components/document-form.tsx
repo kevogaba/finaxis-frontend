@@ -36,8 +36,12 @@ const FILE_HELP = 'A JPEG or PNG image, or a PDF, of at most 5 MB.';
 /** The one file of a form whose values hold it as `file`. */
 export function FileField<V extends FieldValues & { file: File | null }>({
   control,
+  accept = DOCUMENT_FILE_TYPES.join(','),
+  help = FILE_HELP,
 }: {
   control: Control<V>;
+  accept?: string;
+  help?: string;
 }) {
   const { field, fieldState } = useController({ control, name: 'file' as Path<V> });
   return (
@@ -53,8 +57,8 @@ export function FileField<V extends FieldValues & { file: File | null }>({
         field.onChange((event.target as HTMLInputElement).files?.[0] ?? null);
       }}
       error={Boolean(fieldState.error)}
-      helperText={fieldState.error?.message ?? FILE_HELP}
-      slotProps={{ htmlInput: { accept: DOCUMENT_FILE_TYPES.join(',') } }}
+      helperText={fieldState.error?.message ?? help}
+      slotProps={{ htmlInput: { accept } }}
     />
   );
 }

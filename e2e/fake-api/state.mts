@@ -583,6 +583,44 @@ export interface FakeMemberExit {
   rowVersion: number;
 }
 
+export interface FakeImportFinding {
+  /** 0 is the file itself. */
+  line: number;
+  severity: 'ERROR' | 'WARNING';
+  code: string;
+  column: string | null;
+}
+
+/** A file of members from an older system (`member_import_batch`, #549). */
+export interface FakeMemberImport {
+  id: string;
+  organisationId: string;
+  status:
+    | 'VALIDATING'
+    | 'INVALID'
+    | 'PENDING'
+    | 'APPROVED'
+    | 'REJECTED'
+    | 'WITHDRAWN'
+    | 'APPLIED'
+    | 'FAILED';
+  rowCount: number;
+  memberCount: number;
+  highestNumber: number | null;
+  /** The errors first, then by line. */
+  findings: FakeImportFinding[];
+  /** The file, until it is destroyed. */
+  content?: string;
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionReason?: string;
+  appliedAt?: string;
+  failureCode?: string;
+  rowVersion: number;
+}
+
 /** A request to turn a second-person check off (`maker_checker_switch_request`, ADR 0065). */
 export interface FakeSwitchRequest {
   id: string;
@@ -1133,6 +1171,8 @@ export interface RunState {
   statusRequests?: FakeStatusRequest[];
   /** The exits of members, open and closed (#548). */
   memberExits?: FakeMemberExit[];
+  /** Files of members from an older system (#549). */
+  memberImports?: FakeMemberImport[];
   /** Requests to turn a second-person check off (ADR 0065). */
   switchRequests?: FakeSwitchRequest[];
   /** The institutions' own message texts (#536, V80). */

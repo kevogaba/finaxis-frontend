@@ -1171,3 +1171,35 @@ recorded, and what they were before, or `EXITED`, once it is over.
 - **`GET /api/v1/member-exits?status&kind&withdrawal_pending&page&size`** (`member.view`, target-aware): exits in one status, `REQUESTED` when
   omitted, the first to take effect first. A row has `id`, `member_id`, `member_number`, `display_name`, `member_status`, `kind`, `status`,
   `effective_on`, `days_remaining`, `withdrawal_pending`, `requested_by`, `requested_at` and `row_version`.
+
+## Imports from an older system (`/api/v1/member-imports`)
+
+Platform #549. A file names members of any branch, so everything here is checked tenant-wide, with `member.view`. Every read
+takes `member.import` or `member.import_approve`.
+
+| Route                   | Body                                      | Permission                       |
+| ----------------------- | ----------------------------------------- | -------------------------------- |
+| `POST` (201)            | the file itself, `Content-Type: text/csv` | `member.import`                  |
+| `GET ?status&page&size` |                                           | either; newest first             |
+| `GET /template`         |                                           | either; CSV                      |
+| `GET /{id}`             |                                           | either                           |
+| `GET /{id}/report`      |                                           | either; CSV                      |
+| `POST /{id}/withdraw`   | `row_version`                             | `member.import`, only the author |
+| `POST /{id}/approve`    | `row_version`                             | `member.import_approve`          |
+| `POST /{id}/reject`     | `row_version`, `reason` (at most 500)     | `member.import_approve`          |
+
+- **The file** is UTF-8 CSV of at most 5 MiB, 2,000 members and 20,000 lines. Each line's first cell is its kind (`MEMBER`,
+  `IDENTIFIER`, `ADDRESS`, `RELATED_PARTY`, `EMPLOYMENT`, `SIGNATORY`), its second the older system's member number, a whole
+  number. A line that starts with `#` is a note. `GET /template` has one note for each kind, naming its columns.
+- **Upload** is refused 409 `member.business_date_missing`, 422 `document_store.empty` or `document_store.content_mismatch`, 503
+  `document_store.unavailable`, 413 `request_body_too_large`, and 409 `member.import_already_open`: one import is open
+  (`VALIDATING`, `PENDING` or `APPROVED`) at a time.
+- **Statuses:** `VALIDATING` until the check is done, after the answer; then `INVALID` (closed, and the file destroyed) or `PENDING`.
+  `APPROVED` waits to be applied, all or nothing, then `APPLIED` or `FAILED`. `REJECTED` and `WITHDRAWN` destroy the file.
+- **A row** has `id`, `status`, `row_count`, `member_count`, `error_count`, `warning_count`, `flagged_count` (members with a warning, who
+  need a KYC review once added), `proposed_by`, `proposed_at`, `decided_by`, `decided_at`, `decision_reason`, `applied_at`,
+  `failure_code` and `row_version`. The detail is `batch` (a row), `highest_legacy_number` and `next_member_number`. A mutation
+  answers `id`, `status` and `row_version`.
+- **The report** is `line,severity,code,column`, at most 5,000 findings, the errors first, with nothing of the file in it. Line 0 is
+  the file itself. It is 409 `member.import_not_validated` while the status is `VALIDATING`. The codes are the platform's
+  `ImportCode`, in lower case.
