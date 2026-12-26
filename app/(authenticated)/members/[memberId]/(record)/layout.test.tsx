@@ -7,6 +7,7 @@ import { renderWithProviders } from '@/test/test-utils';
 const {
   getAdmissionFee,
   getLatestReview,
+  getLatestStatusRequest,
   getMember,
   getMemberIdentifiers,
   getMemberReadiness,
@@ -17,6 +18,7 @@ const {
 } = vi.hoisted(() => ({
   getAdmissionFee: vi.fn(),
   getLatestReview: vi.fn(),
+  getLatestStatusRequest: vi.fn(),
   getMember: vi.fn(),
   getMemberReadiness: vi.fn(),
   getMemberIdentifiers: vi.fn(),
@@ -54,6 +56,9 @@ vi.mock('@/modules/members/admission/fee-service', () => ({
 }));
 vi.mock('@/modules/members/kyc/kyc-service', () => ({
   getLatestReview: () => getLatestReview() as unknown,
+}));
+vi.mock('@/modules/members/status/status-service', () => ({
+  getLatestStatusRequest: () => getLatestStatusRequest() as unknown,
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
@@ -105,6 +110,7 @@ describe('MemberRecordLayout', () => {
     vi.clearAllMocks();
     pathname.mockReturnValue(`/members/${MEMBER}`);
     getLatestReview.mockResolvedValue(null);
+    getLatestStatusRequest.mockResolvedValue(null);
     getProfile.mockResolvedValue(holding('member.view'));
     getMemberIdentifiers.mockResolvedValue({ masked: true, identifiers: [] });
     getMember.mockResolvedValue(record);
@@ -131,6 +137,7 @@ describe('MemberRecordLayout', () => {
       'Consent',
       'Signs for',
       'Changes',
+      'Status changes',
       'KYC reviews',
       'History',
     ]);
@@ -153,7 +160,7 @@ describe('MemberRecordLayout', () => {
   });
 
   it('puts the open KYC review in the header on its own tab alone', async () => {
-    getProfile.mockResolvedValue(holding('member.view', 'member.capture'));
+    getProfile.mockResolvedValue(holding('member.view', 'member.capture', 'member_status.change'));
     getLatestReview.mockResolvedValue({
       id: 'r-1',
       rowVersion: 0,
@@ -166,6 +173,25 @@ describe('MemberRecordLayout', () => {
     pathname.mockReturnValue(`/members/${MEMBER}/kyc-reviews`);
     await show();
     expect(screen.getByRole('button', { name: 'Submit review' })).toBeInTheDocument();
+    // What can be asked for on every tab is still asked for here.
+    expect(screen.getByRole('button', { name: /^More actions/ })).toBeInTheDocument();
+  });
+
+  it('asks for a status change from any tab, and says once one waits', async () => {
+    getProfile.mockResolvedValue(holding('member.view', 'member_status.change'));
+    const asks = await show();
+    expect(screen.getByRole('button', { name: 'Reactivate member' })).toBeInTheDocument();
+    asks.unmount();
+    const waiting = { id: 's-1', kind: 'REACTIVATE', status: 'PENDING', requestedBy: 'u-9' };
+    getLatestStatusRequest.mockResolvedValue({ ...waiting, rowVersion: 0 });
+    const waits = await show();
+    expect(screen.queryByRole('button', { name: 'Reactivate member' })).not.toBeInTheDocument();
+    expect(screen.getByText(/A request to reactivate this member is waiting/)).toBeInTheDocument();
+    waits.unmount();
+    // A failed read is on the tab, and never "nothing waits".
+    getLatestStatusRequest.mockRejectedValue(new BackendApiError(503, { code: null }));
+    await show();
+    expect(screen.queryByRole('button', { name: 'Reactivate member' })).not.toBeInTheDocument();
   });
 
   it('has a group’s next of kin only where somebody is recorded, and never its employment', async () => {

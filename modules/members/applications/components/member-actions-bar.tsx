@@ -14,6 +14,8 @@ import {
   submitApplication,
   withdrawApplication,
 } from '../act-actions';
+import { useStatusAsk } from '../../status/components/status-ask-dialog';
+import type { StatusKind } from '../../status/status-query';
 import type { ApplicationAct } from '../acts';
 
 interface ActDialog {
@@ -108,6 +110,8 @@ interface MemberActionsBarProps {
   /** Where the work goes on: a draft's next section, or the numbers to check. */
   next?: { id: string; label: string; href: string };
   dataRequestHref?: string;
+  /** The status change this person could ask for. */
+  statusAsk?: StatusKind | null;
   /** What an admission posts, and what to look at before it. */
   admission?: { fee: string; warning: string | null };
   contextOrganisationId?: string;
@@ -119,11 +123,13 @@ export function MemberActionsBar({
   acts,
   next,
   dataRequestHref,
+  statusAsk = null,
   admission,
   contextOrganisationId,
 }: MemberActionsBarProps) {
   const notify = useToast();
   const [open, setOpen] = useState<ApplicationAct | null>(null);
+  const status = useStatusAsk(statusAsk, member, contextOrganisationId);
   const close = () => {
     setOpen(null);
   };
@@ -148,9 +154,11 @@ export function MemberActionsBar({
           ...(dataRequestHref
             ? [{ id: 'data-request', label: 'Record a data request', href: dataRequestHref }]
             : []),
+          ...status.actions,
           ...at('more'),
         ]}
       />
+      {status.dialog}
       {ACTS.map((act) => {
         const { label, danger, title, description, reasonLabel, done, action } = DIALOGS[act];
         return (

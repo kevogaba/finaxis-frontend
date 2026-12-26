@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
 } from './support/admin';
 import { authenticate, selectMuiOption } from './support/auth';
@@ -23,7 +24,7 @@ test.describe('data requests', () => {
   }, testInfo) => {
     await authenticate(context, testInfo, 'members');
     await enterAdmin(page, `/members/${MEMBER_IDS.recorded}`, { heading: 'Achieng Sample' });
-    await main(page).getByRole('link', { name: 'Record a data request' }).click();
+    await headerMenuItem(page, 'Achieng Sample', 'Record a data request');
     await expect(heading(page, 'Record a data request')).toBeVisible();
     await selectMuiOption(page, 'What they ask for', /Correction/);
     await main(page).getByRole('button', { name: 'Record request' }).click();

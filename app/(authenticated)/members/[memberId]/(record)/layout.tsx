@@ -43,6 +43,11 @@ import {
   getMemberRelatedParties,
 } from '@/modules/members/record/member-record-service';
 import { needsCheck } from '@/modules/members/verification/verification-rules';
+import { StatusHeader } from '@/modules/members/status/components/status-header';
+import { statusChangesHref } from '@/modules/members/status/status-query';
+import { statusActs, statusAsk, waitingStatusNote } from '@/modules/members/status/status-rules';
+import { getLatestStatusRequest } from '@/modules/members/status/status-service';
+import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
 import {
   hasNextOfKin,
   isIndividual,
@@ -94,10 +99,11 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   // Offered once nothing is missing, as far as the platform can tell: it would refuse it otherwise.
   const complete = typeof progress?.checked === 'object' && progress.checked?.complete === true;
   const holder = permissionHolder(profile);
-  const verifies = canVerify(record, profile?.user_id, holder);
+  const userId = profile?.user_id;
+  const verifies = canVerify(record, userId, holder);
   const numbers = verifies ? await load(getMemberIdentifiers(memberId)) : null;
   const checked = numbers?.ok === true && !numbers.value.identifiers.some(needsCheck);
-  const decisions = applicationActs(record, profile?.user_id, holder);
+  const decisions = applicationActs(record, userId, holder);
   const feeRead = decisions.includes('admit') ? await load(getAdmissionFee(memberId)) : null;
   // A fee that can't be read doesn't stop anybody: the platform judges it again.
   const fee = feeRead?.ok ? feeRead.value : null;
@@ -116,14 +122,23 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const records = recordsDataRequests(holder) && !isErased(record);
   const contextOrganisationId =
     selected.kind === 'resolved' ? selected.context.organization.id : undefined;
-  // Reviews are for members, never for applicants. A failed read shows on the tab.
-  const latest = record.admittedOn === null ? null : await load(getLatestReview(memberId));
+  // Both are for members, never for applicants. A failed read shows on the tab.
+  const admitted = record.admittedOn !== null;
+  const [latest, latestStatus] = await Promise.all([
+    admitted ? load(getLatestReview(memberId)) : null,
+    admitted ? load(getLatestStatusRequest(memberId)) : null,
+  ]);
   const review = latest?.ok ? latest.value : null;
+  const statusRequest = latestStatus?.ok ? latestStatus.value : null;
+  const ask =
+    latestStatus?.ok && !isErased(record) ? statusAsk(record, statusRequest, holder) : null;
+  const ownRequest = statusRequest?.status === 'PENDING' && statusRequest.requestedBy === userId;
+  const secondPerson = ownRequest ? await readMakerCheckerSwitch('member_status', holder) : 'on';
   const individual = isIndividual(record.memberType);
   const kin = hasNextOfKin(record.memberType)
     ? null
     : await load(getMemberRelatedParties(memberId));
-  const bar = (next !== undefined || acts.length > 0 || records) && (
+  const bar = (next !== undefined || acts.length > 0 || records || ask !== null) && (
     <MemberActionsBar
       member={{
         id: memberId,
@@ -132,24 +147,47 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
       }}
       acts={acts}
       next={next}
+      statusAsk={ask}
       dataRequestHref={records ? `${base}/data-requests/new` : undefined}
       admission={{ fee: feeSentence(fee), warning: fee && feeWarning(fee) }}
       contextOrganisationId={contextOrganisationId}
     />
   );
-  // On its own tab, the open review takes the header.
-  const actions = review ? (
+  const header = {
+    member: { id: memberId, rowVersion: record.rowVersion, displayName: record.displayName },
+    dataRequestHref: records ? `${base}/data-requests/new` : undefined,
+    contextOrganisationId,
+  };
+  // On its own tab, the open review takes the header, and so does the status change that waits.
+  const reviewed = review ? (
     <KycHeader
+      {...header}
       review={{ id: review.id, rowVersion: review.rowVersion }}
-      member={{ id: memberId, displayName: record.displayName }}
-      acts={kycActs(review, record, profile?.user_id, holder)}
-      dataRequestHref={records ? `${base}/data-requests/new` : undefined}
-      contextOrganisationId={contextOrganisationId}
+      acts={kycActs(review, record, userId, holder)}
+      statusAsk={ask}
     >
       {bar}
     </KycHeader>
   ) : (
     bar
+  );
+  const actions = admitted ? (
+    <StatusHeader
+      {...header}
+      request={
+        statusRequest && {
+          id: statusRequest.id,
+          kind: statusRequest.kind,
+          rowVersion: statusRequest.rowVersion,
+        }
+      }
+      acts={statusRequest ? statusActs(statusRequest, record, userId, holder, secondPerson) : []}
+      ask={ask}
+    >
+      {reviewed}
+    </StatusHeader>
+  ) : (
+    reviewed
   );
   return (
     <>
@@ -170,7 +208,8 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
         note={
           (block && DRAFT_NOTE[block]) ??
           blocked ??
-          branchNote(record, profile?.user_id, holder) ??
+          branchNote(record, userId, holder) ??
+          waitingStatusNote(statusRequest) ??
           (record.pendingChangeId === null ? undefined : PENDING_CHANGE)
         }
       />
@@ -191,10 +230,13 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           { href: `${base}/consents`, label: 'Consent' },
           ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
           // Changes are proposed to a member, never to an application.
-          ...(record.admittedOn === null ? [] : [{ href: `${base}/changes`, label: 'Changes' }]),
-          ...(record.admittedOn === null
-            ? []
-            : [{ href: kycReviewsHref(memberId), label: 'KYC reviews' }]),
+          ...(admitted
+            ? [
+                { href: `${base}/changes`, label: 'Changes' },
+                { href: statusChangesHref(memberId), label: 'Status changes' },
+                { href: kycReviewsHref(memberId), label: 'KYC reviews' },
+              ]
+            : []),
           { href: `${base}/history`, label: 'History' },
         ]}
       />

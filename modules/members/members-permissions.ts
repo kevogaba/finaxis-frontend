@@ -15,6 +15,10 @@ export const MEMBER_APPROVE = 'member.approve';
 /** Deciding on a change somebody else proposed to an admitted member. */
 export const MEMBER_CHANGE_APPROVE = 'member_change.approve';
 
+/** Asking to suspend, lift, reactivate or let a member leave, and deciding on the first three. */
+export const MEMBER_STATUS_CHANGE = 'member_status.change';
+export const MEMBER_STATUS_APPROVE = 'member_status.approve';
+
 /** Opening a member's documents, other than a photo and a signature. */
 export const MEMBER_DOCUMENT_VIEW = 'member_document.view';
 
