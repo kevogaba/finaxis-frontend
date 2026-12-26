@@ -518,6 +518,67 @@ const AUTHORITY_LIMIT_IDS = {
   checkerReject: '18500000-0000-4000-8000-000000000005',
 } as const;
 
+export const SWITCH_REQUEST_IDS = {
+  toDecide: '19000000-0000-4000-8000-000000000001',
+  own: '19000000-0000-4000-8000-000000000002',
+  /** Its requester may no longer turn checks off. */
+  stale: '19000000-0000-4000-8000-000000000003',
+  rejected: '19000000-0000-4000-8000-000000000004',
+} as const;
+
+/** Requests to turn a second-person check off (ADR 0065): the checker's, and one of Jane's. */
+function switchRequestsScenario(): RunState {
+  const asked = { organisationId: IDS.greenfield, requestedBy: IDS.checker };
+  const state = greenfieldTenant();
+  return {
+    ...state,
+    users: [...state.users, { ...checker }],
+    memberships: [
+      ...state.memberships,
+      membership(CHECKER_MEMBERSHIP, IDS.greenfield, IDS.checker),
+    ],
+    switchRequests: [
+      {
+        ...asked,
+        id: SWITCH_REQUEST_IDS.toDecide,
+        setting: 'require_maker_checker_for_member_status',
+        status: 'PENDING',
+        reason: 'Only one officer is on duty on Saturdays.',
+        requestedAt: '2026-09-04T08:15:00Z',
+      },
+      {
+        ...asked,
+        id: SWITCH_REQUEST_IDS.own,
+        setting: 'require_maker_checker_for_guarantor_forms',
+        status: 'PENDING',
+        reason: 'The loans officer checks every form already.',
+        requestedAt: '2026-09-03T13:40:00Z',
+        requestedBy: IDS.jane,
+      },
+      {
+        ...asked,
+        id: SWITCH_REQUEST_IDS.stale,
+        setting: 'require_maker_checker_for_member_exit_completion',
+        status: 'PENDING',
+        reason: 'Exits wait too long.',
+        requestedAt: '2026-09-02T09:05:00Z',
+        requesterLostPermission: true,
+      },
+      {
+        ...asked,
+        id: SWITCH_REQUEST_IDS.rejected,
+        setting: 'require_maker_checker_for_member_import',
+        status: 'REJECTED',
+        reason: 'The import is small.',
+        requestedAt: '2026-08-20T10:00:00Z',
+        decidedBy: IDS.jane,
+        decidedAt: '2026-08-21T07:30:00Z',
+        decisionReason: 'Two people have to look at an import.',
+      },
+    ],
+  };
+}
+
 function authorityLimitsSeed(organisationId: string): FakeAuthorityLimit[] {
   return [
     {
@@ -5551,7 +5612,11 @@ const BUILDERS = {
     };
   },
   branches: branchesScenario,
-  'settings-read-only': () => withoutPermission(greenfieldTenant(), 'settings.update'),
+  'switch-requests': switchRequestsScenario,
+  'switch-requests-reader': () =>
+    withoutPermission(switchRequestsScenario(), 'maker_checker_switch.disable'),
+  'settings-read-only': () =>
+    withoutPermission(greenfieldTenant(), 'settings.update', 'maker_checker_switch.disable'),
   'no-settings-permission': () =>
     withoutPermission(greenfieldTenant(), 'settings.view', 'settings.update'),
   // Layer 09 (roles). `roles-limited` is the same data without the update, activate,

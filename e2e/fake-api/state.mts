@@ -532,6 +532,23 @@ export interface FakeCloseEvidence {
   accountsRevalued: number;
 }
 
+/** A request to turn a second-person check off (`maker_checker_switch_request`, ADR 0065). */
+export interface FakeSwitchRequest {
+  id: string;
+  organisationId: string;
+  /** The setting's key. */
+  setting: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionReason?: string | null;
+  /** Whoever asked may no longer turn checks off, so an approval is refused. */
+  requesterLostPermission?: boolean;
+}
+
 export interface FakeTenantSetting {
   organisationId: string;
   key: string;
@@ -1059,6 +1076,8 @@ export interface RunState {
   bylaws?: FakeBylawVersion[];
   /** The market's limits on by-laws (platform pull request 814); absent, there is no limit. */
   bylawLimits?: { max_exit_notice_days?: number; min_dormancy_months?: number };
+  /** Requests to turn a second-person check off (ADR 0065). */
+  switchRequests?: FakeSwitchRequest[];
   /** The institutions' own message texts (#536, V80). */
   messageTemplates?: FakeMessageTemplate[];
   /** Absent, as in every seeded pack, the readiness and submission are blocked. */
