@@ -456,4 +456,57 @@ test.describe('member applications', () => {
       });
     }
   }
+
+  test('withdraws an application with a reason, and keeps its history', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-returned');
+    await enterAdmin(page, OWN, { heading: 'Amina Draftee' });
+    await expect(mainText(page, 'Sent back because')).toBeVisible();
+
+    await main(page).getByRole('button', { name: 'More actions for Amina Draftee' }).click();
+    await page.getByRole('menuitem', { name: 'Withdraw application' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Withdraw this application?' });
+    await dialog.getByRole('textbox', { name: /Reason/ }).fill('The applicant moved away.');
+    await dialog.getByRole('button', { name: 'Withdraw application' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(mainText(page, 'Withdrawn because')).toBeVisible();
+    await expect(main(page).getByRole('link', { name: 'Back to applications' })).toBeVisible();
+    await expect(main(page).getByRole('button', { name: /Withdraw/ })).toHaveCount(0);
+
+    await main(page).getByRole('tab', { name: 'History' }).click();
+    const rows = rowsOf(page, 'History');
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(1)).toContainText('Withdrawn');
+    await expect(rows.nth(1)).toContainText('The applicant moved away.');
+    await expect(rows.nth(1)).toContainText('You');
+    await expect(rows.nth(2)).toContainText('Sent back to be corrected');
+    await expect(rows.nth(2)).toContainText('Second Checker');
+    await expect(rows.nth(2)).toContainText('The photo is too dark');
+    await expect(rows.nth(3)).toContainText('Submitted for checking');
+  });
+
+  test('has no history to show for a draft nobody submitted', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, `${OWN}/history`, { heading: 'Amina Draftee' });
+    await expect(mainText(page, 'Nothing has happened yet')).toBeVisible();
+  });
+
+  for (const a11yCase of A11Y_CASES) {
+    test(`the history has no serious a11y violations (${a11yCase.colorScheme}, ${a11yCase.label})`, async ({
+      context,
+      page,
+    }, testInfo) => {
+      await applyA11yCase(page, a11yCase);
+      await authenticate(context, testInfo, 'members-returned');
+      await enterAdmin(page, `${OWN}/history`, { heading: 'Amina Draftee' });
+      await expect(rowsOf(page, 'History')).toHaveCount(3);
+      await expectA11yCaseApplied(page, a11yCase);
+      await expectNoSeriousOrCriticalViolations(page);
+    });
+  }
 });

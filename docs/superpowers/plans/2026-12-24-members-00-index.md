@@ -32,7 +32,7 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | G2  | [Message templates](2026-12-25-members-gaps-2-templates.md): the platform's placeholders and version (MG-9)             | now                       |
 | G3  | [Refused entries](2026-12-25-members-gaps-3-refused-entry.md): a refusal shown at the entry it names (MG-8)             | now                       |
 | G4  | [Readiness](2026-12-25-members-gaps-4-readiness.md): what an application still needs, and what a new one may be (MG-1)  | now                       |
-| G5  | Withdraw an application; its history (MG-3, MG-4)                                                                       | now                       |
+| G5  | [Withdraw and history](2026-12-25-members-gaps-5-withdraw-history.md) of an application (MG-3, MG-4)                    | now                       |
 | 13b | Submit an application                                                                                                   | after G5                  |
 | 14  | Verify identity                                                                                                         | after 13b                 |
 | 15  | Return, reject, approve and admit; the remaining Applications tabs                                                      | after 13b                 |

@@ -623,6 +623,18 @@ export interface FakeEmployer {
 }
 
 /** A member of the society (platform V76, #532), never a staff membership. */
+/** A step of a member's life (platform `member_transition_log`). */
+export interface FakeMemberTransition {
+  id: string;
+  transition: string;
+  from: FakeMember['status'];
+  to: FakeMember['status'];
+  occurredAt: string;
+  actorId: string;
+  /** Of a return, a rejection and a withdrawal; gone once the member is erased. */
+  reason: string | null;
+}
+
 export interface FakeMember {
   id: string;
   organisationId: string;
@@ -665,6 +677,10 @@ export interface FakeMember {
   closedOn?: string;
   /** When it was last submitted. */
   submittedAt?: string;
+  /** Why it was last sent back, rejected or withdrawn, until its next step. */
+  statusReason?: string;
+  /** What happened to it, the oldest first. */
+  transitions?: FakeMemberTransition[];
   /** The business date of admission, `dd-MM-yyyy`. */
   admittedOn?: string;
   createdAt?: string;

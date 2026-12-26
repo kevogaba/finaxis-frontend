@@ -376,6 +376,8 @@ function erase(access: AccessContext, member: FakeMember): void {
     relatedParties: [],
     employments: [],
     documents: [],
+    statusReason: undefined,
+    transitions: member.transitions?.map((entry) => ({ ...entry, reason: null })),
     rowVersion: member.rowVersion + 1,
   });
   for (const other of access.state.members ?? []) {

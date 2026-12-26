@@ -169,7 +169,7 @@ a real change, and an entry left out is a removal.
 **Gap.** `created_by`, `submitted_by`, `decided_by`, a transition's `actor_id`, a change's `proposed_by` and a review's actors are
 ids. Naming one needs `user.view`, which officers do not hold. The accounting routes answer `{ id, display_name }` without it.
 
-**Frontend handling.** "You" for the reader's own id, and no name for another person. **Ask.** The same `{ id, display_name }` here.
+**Frontend handling.** "You" for the reader's own id, a name where the reader holds `user.view`, and otherwise the start of the id. **Ask.** The same `{ id, display_name }` here.
 
 ## MG-23. A change does not say what it still needs (P2, Open)
 

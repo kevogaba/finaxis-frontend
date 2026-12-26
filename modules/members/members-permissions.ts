@@ -6,6 +6,9 @@ export const MEMBER_VIEW = 'member.view';
 /** Starting an application, and changing a draft its holder started. */
 export const MEMBER_CAPTURE = 'member.capture';
 
+/** Deciding an application, and withdrawing somebody else's. */
+export const MEMBER_APPROVE = 'member.approve';
+
 /** Opening a member's documents, other than a photo and a signature. */
 export const MEMBER_DOCUMENT_VIEW = 'member_document.view';
 

@@ -80,6 +80,7 @@ const refusal = (status: number, code: string) =>
 
 const holding = (...codes: string[]) => ({
   kind: 'resolved',
+  context: { organization: { id: 'org-1' } },
   profile: { user_id: ME, permissions: codes, permission_scopes: permissionScopes(codes) },
 });
 const CAPTURE = ['member.view', 'member.capture'];
@@ -112,6 +113,7 @@ describe('MemberRecordLayout', () => {
       'Documents',
       'Consent',
       'Signs for',
+      'History',
     ]);
     expect(screen.getByText('Open tab')).toBeInTheDocument();
   });
@@ -185,6 +187,7 @@ describe('MemberRecordLayout', () => {
     it('tells its author at All branches to choose the branch', async () => {
       getProfile.mockResolvedValue({
         kind: 'resolved',
+        context: { organization: { id: 'org-1' } },
         profile: {
           user_id: ME,
           permissions: ['member.view'],

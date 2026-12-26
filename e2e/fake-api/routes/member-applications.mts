@@ -1,6 +1,16 @@
-import { mutationVisibility, requireContext, requireTenantContext } from '../access.mts';
+import { randomUUID } from 'node:crypto';
+import {
+  branchVisibility,
+  canSee,
+  mutationVisibility,
+  requireAuthority,
+  requireBranchPermission,
+  requireContext,
+  requireTenantContext,
+} from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { problem, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeMember, RunState } from '../state.mts';
@@ -15,7 +25,12 @@ import {
   isMinor,
   isoOfWire,
   mutableMember,
+  mutationAnswer,
+  recordMemberEvent,
+  required,
   requiredSignatories,
+  versionOf,
+  visibleMember,
 } from './members.mts';
 import { supportedLanguages } from './regulatory-profile.mts';
 
@@ -26,6 +41,7 @@ import { supportedLanguages } from './regulatory-profile.mts';
  */
 
 const PATH = '/api/v1/members';
+const APPROVE = 'member.approve';
 
 export interface FakeRequirement {
   code: string;
@@ -242,8 +258,100 @@ function readiness(context: RouteContext): void {
   });
 }
 
+/** `GET /members/{id}/transitions`: the newest first, each with its own reason (platform `V90`). */
+function transitions(context: RouteContext): void {
+  const { member } = visibleMember(context);
+  const page = pageOf([...(member.transitions ?? [])].reverse(), context.query);
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((entry) => ({
+      id: entry.id,
+      transition: entry.transition,
+      from_status: entry.from,
+      to_status: entry.to,
+      occurred_at: entry.occurredAt,
+      actor_id: entry.actorId,
+      reason: entry.reason,
+    })),
+  });
+}
+
+/** `MemberStateChange.apply`: the member's next step, its log row and its audit row. */
+function move(
+  context: RouteContext,
+  access: AccessContext,
+  member: FakeMember,
+  step: { transition: string; to: FakeMember['status']; action: string; reason: string | null },
+): void {
+  const now = new Date().toISOString();
+  (member.transitions ??= []).push({
+    id: randomUUID(),
+    transition: step.transition,
+    from: member.status,
+    to: step.to,
+    occurredAt: now,
+    actorId: access.membership.userId,
+    reason: step.reason,
+  });
+  Object.assign(member, {
+    status: step.to,
+    statusReason: step.reason ?? undefined,
+    updatedAt: now,
+    rowVersion: member.rowVersion + 1,
+  });
+  recordMemberEvent(context, access, member, step.action);
+}
+
+/** `MemberApplicationLock.requireState`: not erased, then the state, then the version. */
+function requireState(
+  member: FakeMember,
+  rowVersion: number,
+  statuses: readonly FakeMember['status'][],
+  code: string,
+): void {
+  if (isErased(member)) throw problem(409, 'member.erased', 'Erased.');
+  if (!statuses.includes(member.status)) throw problem(409, code, 'Not in this state.');
+  if (member.rowVersion !== rowVersion) {
+    throw problem(409, 'member.stale', 'The member changed since it was read.');
+  }
+}
+
+/** Gives up a draft or an approved application: its author with `member.capture`, anyone else, or an
+ * author who no longer holds it, with `member.approve`. */
+async function withdraw(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE, APPROVE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'reason']);
+  const rowVersion = versionOf(body);
+  const reason = required(body.reason, 500).trim();
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const { member } = visibleMember(context);
+    const own =
+      member.createdBy === access.membership.userId &&
+      canSee(branchVisibility(access, CAPTURE), member.homeBranchId);
+    requireBranchPermission(access, own ? CAPTURE : APPROVE, member.homeBranchId);
+    requireState(member, rowVersion, ['DRAFT', 'APPROVED'], 'member.not_withdrawable');
+    // `MemberRelease.closed`: its numbers are free again, and nobody works or signs through it.
+    member.employments = [];
+    member.signatories = [];
+    member.closedOn = businessDateOf(context.state, access.organisation.id) ?? undefined;
+    move(context, access, member, {
+      transition: member.status === 'DRAFT' ? 'WITHDRAW' : 'WITHDRAW_APPROVED',
+      to: 'WITHDRAWN',
+      action: 'member.withdraw',
+      reason,
+    });
+    return mutationAnswer(member);
+  });
+}
+
 /** Before `memberRoutes`, whose `/members/:member_id` would take `capture-options` for an id. */
 export const memberApplicationRoutes: Route[] = [
   route('GET', `${PATH}/capture-options`, captureOptions),
   route('GET', `${PATH}/:member_id/readiness`, readiness),
+  route('GET', `${PATH}/:member_id/transitions`, transitions),
+  route('POST', `${PATH}/:member_id/withdraw`, withdraw),
 ];

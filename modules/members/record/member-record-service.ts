@@ -8,6 +8,7 @@ import {
   memberIdentifiersSchema,
   memberRecordSchema,
   memberRelatedPartiesSchema,
+  memberTransitionsSchema,
 } from './member-record-contract';
 import { memberDocumentsSchema } from './documents-contract';
 import { readinessSchema } from '../applications/readiness-contract';
@@ -66,3 +67,14 @@ export const getMemberDocuments = cache(async (memberId: string) => {
 export const getMemberReadiness = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/readiness`, readinessSchema);
 });
+
+/** One page of what happened to a member, the newest first. */
+export async function listMemberTransitions(
+  memberId: string,
+  { page, size }: { page: number; size: number },
+) {
+  return await apiGet(
+    `${path(memberId)}/transitions${toQueryString({ page, size })}`,
+    memberTransitionsSchema,
+  );
+}

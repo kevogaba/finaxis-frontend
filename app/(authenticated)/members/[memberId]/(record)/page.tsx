@@ -11,6 +11,7 @@ import {
   languageName,
   marketName,
 } from '@/modules/administration/regulatory-profile/profile-rules';
+import { reasonLabel } from '@/modules/members/applications/acts';
 import { DraftSections } from '@/modules/members/applications/components/draft-sections';
 import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
 import type { MemberPerson } from '@/modules/members/record/member-record-contract';
@@ -68,6 +69,9 @@ export default async function MemberOverviewPage({ params }: MemberOverviewPageP
           items={[
             { label: 'Member number', value: record.memberNumber ?? 'Not issued' },
             { label: 'Status', value: <StatusChip value={record.status} /> },
+            ...(record.statusReason
+              ? [{ label: reasonLabel(record.status), value: record.statusReason }]
+              : []),
             { label: 'Type', value: memberTypeLabel(record.memberType) },
             { label: 'Home branch', value: record.homeBranchName },
             { label: 'Preferred language', value: languageName(record.preferredLanguage) },

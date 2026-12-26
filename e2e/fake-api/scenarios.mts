@@ -5563,6 +5563,36 @@ const BUILDERS = {
     }
     return state;
   },
+  // Jane's draft, sent back once by the checker.
+  'members-returned': () => {
+    const state = membersScenario();
+    const draft = state.members?.find(({ id }) => id === MEMBER_IDS.draft);
+    if (draft) {
+      const reason = 'The photo is too dark to see the applicant. Take another one.';
+      draft.statusReason = reason;
+      draft.transitions = [
+        {
+          id: '1e900000-0000-4000-8000-000000000001',
+          transition: 'SUBMIT',
+          from: 'DRAFT',
+          to: 'SUBMITTED',
+          occurredAt: '2026-09-02T08:15:00Z',
+          actorId: IDS.jane,
+          reason: null,
+        },
+        {
+          id: '1e900000-0000-4000-8000-000000000002',
+          transition: 'RETURN_UNVERIFIED',
+          from: 'SUBMITTED',
+          to: 'DRAFT',
+          occurredAt: '2026-09-03T12:40:00Z',
+          actorId: IDS.checker,
+          reason,
+        },
+      ];
+    }
+    return state;
+  },
   // Jane's draft with everything the platform asks for, and nothing more.
   'members-ready': membersReadyScenario,
   // The regulatory pack and the by-laws don't say what a member needs, as no seeded pack does yet.

@@ -258,7 +258,10 @@ async function search(context: RouteContext): Promise<void> {
 
 /** The member a record read names, after the platform's checks (`unseenMember`): only a tenant-wide
  * reader learns that an id is unknown. */
-function visibleMember(context: RouteContext): { access: AccessContext; member: FakeMember } {
+export function visibleMember(context: RouteContext): {
+  access: AccessContext;
+  member: FakeMember;
+} {
   const access = requireContext(context);
   const memberId = context.params.member_id ?? '';
   if (!UUID_PATTERN.test(memberId)) throw invalidParameter('member_id');
@@ -332,7 +335,7 @@ function detail(context: RouteContext): void {
     created_by: member.createdBy,
     submitted_by: null,
     decided_by: null,
-    status_reason: null,
+    status_reason: member.statusReason ?? null,
     pending_change_id: null,
     // Set exactly for a member who was admitted.
     admitted_on: member.memberNumber === null ? null : (member.admittedOn ?? '14-01-2026'),
@@ -641,7 +644,7 @@ function detailsOf(
   };
 }
 
-const mutationAnswer = (member: FakeMember) => ({
+export const mutationAnswer = (member: FakeMember) => ({
   id: member.id,
   status: member.status,
   row_version: member.rowVersion,
@@ -775,7 +778,7 @@ function lockDraft(context: RouteContext, access: AccessContext, rowVersion: num
   return member;
 }
 
-function versionOf(body: Record<string, unknown>): number {
+export function versionOf(body: Record<string, unknown>): number {
   const version = body.row_version;
   if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) throw invalidBody();
   return version;

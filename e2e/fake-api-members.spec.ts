@@ -1090,3 +1090,70 @@ test.describe('fake API applications (platform #543)', () => {
     expect((await branch.get(`/${MEMBER_IDS.draft}/readiness`)).status()).toBe(403);
   });
 });
+
+test.describe('fake API acts on an application (platform #543)', () => {
+  const REASON = 'The applicant moved away.';
+
+  test('withdraws a draft for its author, once, and logs why', async ({ request }) => {
+    const { get, send } = await reader(request, 'members');
+    const path = `/${MEMBER_IDS.draft}`;
+    const before = (await (await get(path)).json()) as { row_version: number };
+    const body = { row_version: before.row_version, reason: REASON };
+    const stale = await send('POST', `${path}/withdraw`, { ...body, row_version: 99 });
+    expect([stale.status(), await codeOf(stale)]).toEqual([409, 'member.stale']);
+    const blank = await send('POST', `${path}/withdraw`, { ...body, reason: ' ' });
+    expect(blank.status()).toBe(400);
+
+    const key = randomUUID();
+    const done = await send('POST', `${path}/withdraw`, body, key);
+    expect(await done.json()).toEqual({
+      id: MEMBER_IDS.draft,
+      status: 'WITHDRAWN',
+      row_version: before.row_version + 1,
+    });
+    expect((await send('POST', `${path}/withdraw`, body, key)).status()).toBe(200);
+    const again = await send('POST', `${path}/withdraw`, body);
+    expect([again.status(), await codeOf(again)]).toEqual([409, 'member.not_withdrawable']);
+
+    expect(await (await get(path)).json()).toMatchObject({ status_reason: REASON });
+    const log = (await (await get(`${path}/transitions`)).json()) as {
+      items: unknown[];
+      page: { total_items: number };
+    };
+    expect(log.page.total_items).toBe(1);
+    expect(log.items).toEqual([
+      expect.objectContaining({
+        transition: 'WITHDRAW',
+        from_status: 'DRAFT',
+        to_status: 'WITHDRAWN',
+        actor_id: IDS.jane,
+        reason: REASON,
+      }),
+    ]);
+  });
+
+  test('lets an approver withdraw somebody else’s, and nobody else', async ({ request }) => {
+    const body = { row_version: 0, reason: REASON };
+    const path = `/${MEMBER_IDS.checkerDraft}`;
+    const approver = await reader(request, 'members');
+    const { row_version } = (await (await approver.get(path)).json()) as { row_version: number };
+    const done = await approver.send('POST', `${path}/withdraw`, { ...body, row_version });
+    expect(done.status()).toBe(200);
+    const capturer = await reader(request, 'members-branch-capturer', IDS.headOffice);
+    expect((await capturer.send('POST', `${path}/withdraw`, body)).status()).toBe(403);
+    const admitted = await approver.send('POST', `/${MEMBER_IDS.recorded}/withdraw`, body);
+    expect([admitted.status(), await codeOf(admitted)]).toEqual([409, 'member.not_withdrawable']);
+  });
+
+  test('tells a member’s history the newest first', async ({ request }) => {
+    const { get } = await reader(request, 'members-returned');
+    const page = async (query: string) => {
+      const response = await get(`/${MEMBER_IDS.draft}/transitions${query}`);
+      return (await response.json()) as { items: { transition: string; reason: string | null }[] };
+    };
+    const all = await page('');
+    expect(all.items.map(({ transition }) => transition)).toEqual(['RETURN_UNVERIFIED', 'SUBMIT']);
+    expect(all.items.map(({ reason }) => reason === null)).toEqual([false, true]);
+    expect((await page('?page=1&size=1')).items).toEqual([all.items[1]]);
+  });
+});
