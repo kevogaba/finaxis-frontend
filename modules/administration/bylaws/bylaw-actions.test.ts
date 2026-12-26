@@ -51,6 +51,12 @@ const PROPOSAL = {
   exitNoticeDays: '60',
   dormancyMonths: '12',
   allowedMemberTypes: 'INDIVIDUAL',
+  minimumShareCapital: '',
+  shareBuildupMonths: '',
+  dividendBasis: '',
+  dividendEligibility: '',
+  dividendDeductsShareArrears: '',
+  dividendDefaultPayoutRoute: '',
 };
 
 describe('by-law actions', () => {

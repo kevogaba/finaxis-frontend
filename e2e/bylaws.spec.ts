@@ -13,6 +13,13 @@ import { authenticate } from './support/auth';
 
 const PATH = '/admin/bylaws';
 const main = (page: Page) => page.getByRole('main');
+/** From the membership step to the review: the two steps before it are answered. */
+async function toReview(page: Page) {
+  await main(page).getByRole('button', { name: 'Continue' }).click();
+  await expect(main(page).getByRole('heading', { name: 'Shares and dividends' })).toBeVisible();
+  await main(page).getByRole('button', { name: 'Continue' }).click();
+  await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toBeVisible();
+}
 const openDialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
 
 test.describe('by-laws', () => {
@@ -36,6 +43,9 @@ test.describe('by-laws', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Version 2' })).toBeVisible();
     await expect(statusChip(page, 'Approved')).toBeVisible();
     await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    await expect(mainText(page, /^KES\s20,000\.00$/)).toBeVisible();
+    await expect(mainText(page, 'Average shares over the year')).toBeVisible();
+    await expect(mainText(page, 'Not stated (no)')).toBeVisible();
   });
 
   test('says so when no by-laws are recorded, and offers the first version', async ({
@@ -66,6 +76,19 @@ test.describe('by-laws', () => {
       .getByLabel(/Exit notice/)
       .fill('90');
     await main(page).getByRole('checkbox', { name: 'Joint' }).check();
+    await main(page).getByRole('button', { name: 'Continue' }).click();
+
+    // What the approved version states about shares is carried, and can be changed or taken back.
+    await expect(main(page).getByLabel(/Minimum share capital/)).toHaveValue('20000');
+    await main(page)
+      .getByLabel(/Time to pay it in full/)
+      .fill('');
+    await main(page)
+      .getByRole('combobox', { name: /Dividend pays unpaid shares first/ })
+      .click();
+    await page.getByRole('option', { name: 'Yes' }).click();
+    await main(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(mainText(page, '1 Jan 2027')).toBeVisible();
     await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
 
     await expect(page).toHaveURL(/\/admin\/bylaws\/[0-9a-f-]{36}$/);
@@ -73,6 +96,10 @@ test.describe('by-laws', () => {
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
     await expect(mainText(page, '90 days')).toBeVisible();
     await expect(mainText(page, 'Individual, Joint, Group')).toBeVisible();
+    await expect(mainText(page, /^KES\s20,000\.00$/)).toBeVisible();
+    await expect(mainText(page, 'Average shares over the year')).toBeVisible();
+    await expect(mainText(page, 'Yes', { exact: true })).toBeVisible();
+    await expect(mainText(page, '12 months')).toHaveCount(1);
     await expect(
       mainText(page, 'You proposed these by-laws, so someone else must decide them.'),
     ).toBeVisible();
@@ -90,9 +117,11 @@ test.describe('by-laws', () => {
     await main(page)
       .getByLabel(/Exit notice/)
       .fill('90');
+    await toReview(page);
     await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
 
     await expect(mainText(page, /can't be before the business date/)).toBeVisible();
+    await main(page).getByRole('button', { name: 'Edit membership' }).click();
     await expect(main(page).getByLabel(/Exit notice/)).toHaveValue('90');
   });
 
@@ -178,12 +207,15 @@ test.describe('by-laws', () => {
     await main(page)
       .getByLabel(/In force from/)
       .fill('2027-01-01');
+    await toReview(page);
     await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
     await expect(mainText(page, /than the law allows on the start date/)).toBeVisible();
 
+    await main(page).getByRole('button', { name: 'Edit membership' }).click();
     await main(page)
       .getByLabel(/Exit notice/)
       .fill('45');
+    await toReview(page);
     await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Version 4' })).toBeVisible();
     await expect(main(page).getByRole('note')).toHaveCount(0);
@@ -202,8 +234,17 @@ test.describe('by-laws', () => {
         await expectNoSeriousOrCriticalViolations(page);
 
         await page.goto(`${PATH}/new`);
-        await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
+        await main(page).getByRole('button', { name: 'Continue' }).click();
         await expect(mainText(page, 'Choose the start date.')).toBeVisible();
+        await expectNoSeriousOrCriticalViolations(page);
+        await main(page)
+          .getByLabel(/In force from/)
+          .fill('2027-01-01');
+        await main(page).getByRole('button', { name: 'Continue' }).click();
+        await expect(main(page).getByLabel(/Minimum share capital/)).toBeVisible();
+        await expectNoSeriousOrCriticalViolations(page);
+        await main(page).getByRole('button', { name: 'Continue' }).click();
+        await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toBeVisible();
         await expectNoSeriousOrCriticalViolations(page);
 
         await page.goto(`${PATH}/${BYLAW_IDS.rejected}`);

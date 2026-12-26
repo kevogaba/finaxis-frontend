@@ -46,6 +46,9 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
         exit_notice_days: 60,
         dormancy_months: 12,
         allowed_member_types: ['INDIVIDUAL', 'GROUP'],
+        minimum_share_capital: { amount: '20000', currency: 'KES' },
+        share_buildup_months: 12,
+        dividend_basis: 'WEIGHTED_AVERAGE',
       },
       legal_limit_breaches: [],
       proposed_by: IDS.checker,
@@ -80,6 +83,33 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
     const second = await propose('01-11-2026');
     expect(second.status()).toBe(409);
     expect(await codeOf(second)).toBe('member.bylaw_pending_exists');
+  });
+
+  test('takes the optional by-laws about shares, and refuses their wrong values', async ({
+    request,
+  }) => {
+    const { propose } = await client(request, 'bylaws');
+    const shares = {
+      minimum_share_capital: { amount: '0', currency: 'KES' },
+      share_buildup_months: 0,
+      dividend_basis: 'YEAR_END_BALANCE',
+      dividend_eligibility: 'HELD_DURING_YEAR',
+      dividend_deducts_share_arrears: false,
+      dividend_default_payout_route: 'REINVEST',
+    };
+    for (const wrong of [
+      { minimum_share_capital: { amount: '1.001', currency: 'KES' } },
+      { share_buildup_months: 121 },
+      { dividend_basis: 'GUESS' },
+      { dividend_eligibility: '' },
+      { dividend_deducts_share_arrears: 'false' },
+      { dividend_default_payout_route: 'BANK' },
+    ]) {
+      const refused = await propose('01-10-2026', { ...VALUES, ...shares, ...wrong });
+      expect(await codeOf(refused), JSON.stringify(wrong)).toBe('member.bylaw_value_invalid');
+    }
+    const created = await propose('01-10-2026', { ...VALUES, ...shares });
+    expect(await created.json()).toMatchObject({ parameters: shares });
   });
 
   test('refuses each inadmissible proposal by its code', async ({ request }) => {

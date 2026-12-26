@@ -17,10 +17,9 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { formatBusinessDate, formatInstant } from '@/lib/format';
 import {
-  formatFee,
-  memberTypeNames,
+  membershipItems,
   openBylawDecisions,
-  plural,
+  shareItems,
 } from '@/modules/administration/bylaws/bylaw-rules';
 import { getBylawVersion } from '@/modules/administration/bylaws/bylaw-service';
 import { BylawDecisionActions } from '@/modules/administration/bylaws/components/bylaw-decision-actions';
@@ -88,12 +87,6 @@ export default async function BylawVersionPage({ params }: BylawVersionPageProps
   const to = version.effectiveTo === null ? null : formatBusinessDate(version.effectiveTo, 'short');
   const title = `Version ${version.versionNumber}`;
 
-  const values: DescriptionItem[] = [
-    { label: 'Entrance fee', value: formatFee(version.parameters.entranceFee) },
-    { label: 'Exit notice', value: plural(version.parameters.exitNoticeDays, 'day') },
-    { label: 'Dormant after', value: plural(version.parameters.dormancyMonths, 'month') },
-    { label: 'Member types', value: memberTypeNames(version.parameters.allowedMemberTypes) },
-  ];
   const details: DescriptionItem[] = [
     { label: 'In force from', value: from },
     { label: 'In force to', value: to ?? 'Open' },
@@ -141,8 +134,14 @@ export default async function BylawVersionPage({ params }: BylawVersionPageProps
       />
       <PageStack>
         <BylawLegalNotice version={version} />
-        <SectionCard title="By-laws" description="The values this version sets.">
-          <DescriptionList items={values} />
+        <SectionCard title="Membership" description="Who may join, and how they leave.">
+          <DescriptionList items={membershipItems(version.parameters)} />
+        </SectionCard>
+        <SectionCard
+          title="Shares and dividends"
+          description="What members hold, and how a dividend is worked out and paid."
+        >
+          <DescriptionList items={shareItems(version.parameters)} />
         </SectionCard>
         <SectionCard
           title="Details"

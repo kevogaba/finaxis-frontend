@@ -6,6 +6,7 @@ import {
   memberTypeNames,
   openBylawDecisions,
   plural,
+  shareItems,
   type BylawDecisionInput,
 } from './bylaw-rules';
 
@@ -84,6 +85,38 @@ describe('by-law values', () => {
     expect(plural(1, 'day')).toBe('1 day');
     expect(plural(0, 'day')).toBe('0 days');
     expect(plural(12, 'month')).toBe('12 months');
+  });
+
+  it('says what the platform does without a by-law nobody stated', () => {
+    const none = {
+      entranceFee: { amount: '500', currency: 'KES' },
+      exitNoticeDays: 60,
+      dormancyMonths: 12,
+      allowedMemberTypes: ['INDIVIDUAL' as const],
+      minimumShareCapital: null,
+      shareBuildupMonths: null,
+      dividendBasis: null,
+      dividendEligibility: null,
+      dividendDeductsShareArrears: null,
+      dividendDefaultPayoutRoute: null,
+    };
+    expect(shareItems(none).map((item) => item.value)).toEqual([
+      'Not stated',
+      'Not stated',
+      'Not stated',
+      'Not stated',
+      'Not stated (no)',
+      'Not stated (kept until the member asks)',
+    ]);
+    const zero = shareItems({
+      ...none,
+      minimumShareCapital: { amount: '0', currency: 'KES' },
+      shareBuildupMonths: 0,
+      dividendDeductsShareArrears: false,
+    }).map((item) => item.value);
+    expect(zero[0]).toMatch(/^KES\s0\.00$/);
+    expect(zero[1]).toBe('0 months');
+    expect(zero[4]).toBe('No');
   });
 
   it('says how a value goes beyond the law', () => {
