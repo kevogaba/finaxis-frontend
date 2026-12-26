@@ -710,6 +710,45 @@ export interface FakeShareOpeningLine {
   firstPaidOn: string | null;
 }
 
+/** `share_account` (V102). What was paid is the sum of its movements. */
+export interface FakeShareAccount {
+  id: string;
+  organisationId: string;
+  accountNumber: string;
+  memberId: string;
+  productId: string;
+  branchId: string;
+  /** ISO. */
+  openedOn: string;
+  closedOn: string | null;
+  payoutRoute: 'SAVINGS' | 'CASH' | 'REINVEST' | 'PAYABLE' | null;
+}
+
+/** `share_movement` (V102), in the order they were posted. */
+export interface FakeShareMovement {
+  id: string;
+  accountId: string;
+  type:
+    | 'CONTRIBUTION'
+    | 'TRANSFER_IN'
+    | 'TRANSFER_OUT'
+    | 'REFUND'
+    | 'OFFSET'
+    | 'SEIZURE'
+    | 'REINVESTMENT'
+    | 'OPENING'
+    | 'REVERSAL';
+  /** Signed, with two decimals: negative when shares leave. */
+  amount: string;
+  /** ISO. */
+  valueDate: string;
+  sourceReference: string;
+  journalEntryId: string;
+  reversesMovementId: string | null;
+  reason: string | null;
+  createdBy: string | null;
+}
+
 /** `share_product_version` (V101): one version of a product's terms, its dates ISO. */
 export interface FakeShareProductVersion {
   id: string;
@@ -1223,6 +1262,9 @@ export interface RunState {
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */
   shareOpeningLines?: FakeShareOpeningLine[];
+  shareAccounts?: FakeShareAccount[];
+  /** Oldest first. */
+  shareMovements?: FakeShareMovement[];
   /** What the bound pack says about shares: a key left out is in no pack version yet. */
   sharePack?: {
     compulsory_shares_seizable?: boolean;

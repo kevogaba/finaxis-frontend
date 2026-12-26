@@ -327,6 +327,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   for one member offers one page of 100 share products, saying so when there are more: a thirty-second, named exception, a
   lookup and a picker's option set, no licence for an unbounded list. The members' lines are paginated (plan
   `docs/superpowers/plans/2026-12-26-shares-03-openings.md`).
+  The names on a page of share accounts are one member read a row (`readMembers`), at most the page's size, because the
+  platform names none (SG-7), and that list's Branch and Product filters are the option sets described above. The accounts
+  and an account's movements are paginated, and its statement renders `CursorPaginationBar` with `withoutTrail`, as the account
+  ledger does (plan `docs/superpowers/plans/2026-12-26-shares-04-accounts.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -432,7 +436,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   tenant-wide: gate them with `canTenantWide` / `canAllTenantWide`. A refund of shares is never offered on any page (platform
   ADR 0064 S1): a member who leaves transfers them or uses them to pay a loan. Every share act that needs a second person has
   its own `require_maker_checker_for_share_*` setting: read it for the proposer alone, and let them approve only when it is
-  known to be off or can't be read. The platform's gaps: `docs/backend-share-gaps.md`.
+  known to be off or can't be read. `share_account.view` is read target-aware (`viewsShareAccounts`, `canAnywhere`): a
+  branch-scoped reader gets its own branches' accounts, so say so and never add up a member's shares for them. The
+  platform's gaps: `docs/backend-share-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

@@ -55,7 +55,7 @@ describe('homeModules', () => {
   it("opens Members at the first list the holder can read, and the others' overview", () => {
     expect(homeModules(EVERYTHING).map(({ href }) => href)).toEqual([
       '/members',
-      '/shares/products',
+      '/shares/accounts',
       '/accounting',
       '/admin',
     ]);
@@ -65,8 +65,11 @@ describe('homeModules', () => {
   it('lists up to five quick links, or four and how many pages there are', () => {
     const [members, shares, accounting, administration] = homeModules(EVERYTHING);
     expect(shares).toMatchObject({
-      href: '/shares/products',
-      links: [{ href: '/shares/products', label: 'Products' }],
+      href: '/shares/accounts',
+      links: [
+        { href: '/shares/accounts', label: 'Accounts' },
+        { href: '/shares/products', label: 'Products' },
+      ],
     });
     expect(members?.links.map(({ label }) => label)).toEqual([
       'Register',

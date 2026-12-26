@@ -57,6 +57,8 @@ import {
   isIndividual,
   memberTypeLabel,
 } from '@/modules/members/register/member-rules';
+import { memberSharesPath } from '@/modules/shares/accounts/share-account-rules';
+import { viewsShareAccounts } from '@/modules/shares/shares-permissions';
 
 /** Never the member's name: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Member record' };
@@ -283,6 +285,9 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
               { href: `${base}/consents`, label: 'Consent' },
             ],
           },
+          ...(admitted && viewsShareAccounts(holder)
+            ? [{ href: memberSharesPath(memberId), label: 'Shares' }]
+            : []),
           ...(admitted
             ? [
                 {

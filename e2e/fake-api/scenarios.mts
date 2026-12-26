@@ -11,6 +11,8 @@ import type {
   FakeAdoption,
   FakeAuthorityLimit,
   FakeBylawVersion,
+  FakeShareAccount,
+  FakeShareMovement,
   FakeShareProductVersion,
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
@@ -3039,6 +3041,123 @@ function sharesScenario(pendingProposer?: string): RunState {
     ],
     shareProductVersions: versions,
     sharePack: { compulsory_shares_seizable: false, share_terms_increase_requires_approval: true },
+  };
+}
+
+/** `share_account` and `share_movement` (V102), in the 5b block. */
+export const SHARE_ACCOUNT_IDS = {
+  /** The recorded member's two: ordinary shares at Head Office, and savers shares. */
+  recorded: '5b000000-0000-4000-8000-000000000001',
+  recordedSavers: '5b000000-0000-4000-8000-000000000101',
+  daudi: '5b000000-0000-4000-8000-000000000004',
+  westlands: '5b000000-0000-4000-8000-000000000016',
+  /** Closed when its member left. */
+  exited: '5b000000-0000-4000-8000-000000000029',
+} as const;
+
+/** Four members' share accounts. The recorded member's ordinary account has 31 movements: an opening
+ * balance, 28 payments and a reversed one. */
+function shareAccountsSeed(): Pick<RunState, 'shareAccounts' | 'shareMovements'> {
+  const members = membersSeed();
+  const account = (id: string, memberId: string, more: Partial<FakeShareAccount> = {}) => {
+    const holder = members.find((candidate) => candidate.id === memberId);
+    const savers = more.productId === SHARE_IDS.savers;
+    return {
+      id,
+      organisationId: IDS.greenfield,
+      accountNumber: `${holder?.memberNumber ?? ''}-${savers ? 'SAVERS' : 'ORDINARY'}`,
+      memberId,
+      productId: SHARE_IDS.ordinary,
+      branchId: holder?.homeBranchId ?? IDS.headOffice,
+      openedOn: '2026-01-05',
+      closedOn: null,
+      payoutRoute: null,
+      ...more,
+    };
+  };
+  let count = 0;
+  const movement = (
+    accountId: string,
+    type: FakeShareMovement['type'],
+    amount: string,
+    valueDate: string,
+    sourceReference: string,
+    more: Partial<FakeShareMovement> = {},
+  ): FakeShareMovement => {
+    count += 1;
+    const serial = String(count).padStart(12, '0');
+    return {
+      id: `5b100000-0000-4000-8000-${serial}`,
+      accountId,
+      type,
+      amount,
+      valueDate,
+      sourceReference,
+      journalEntryId: `5b200000-0000-4000-8000-${serial}`,
+      reversesMovementId: null,
+      reason: null,
+      createdBy: IDS.checker,
+      ...more,
+    };
+  };
+  const { recorded, recordedSavers, daudi, westlands, exited } = SHARE_ACCOUNT_IDS;
+  const day = (index: number) => String(index + 1).padStart(2, '0');
+  const payments = Array.from({ length: 28 }, (_, index) =>
+    movement(
+      recorded,
+      'CONTRIBUTION',
+      '500.00',
+      `2026-02-${day(index)}`,
+      `officer:RCT-${day(index)}`,
+    ),
+  );
+  const mistaken = movement(
+    recorded,
+    'CONTRIBUTION',
+    '5000.00',
+    '2026-06-02',
+    'officer:RCT-000131',
+  );
+  return {
+    shareAccounts: [
+      account(recorded, MEMBER_IDS.recorded),
+      account(recordedSavers, MEMBER_IDS.recorded, {
+        productId: SHARE_IDS.savers,
+        payoutRoute: 'REINVEST',
+      }),
+      account(daudi, MEMBER_IDS.daudi),
+      account(westlands, MEMBER_IDS.westlands),
+      account(exited, MEMBER_IDS.exited, { closedOn: '2026-05-29' }),
+    ],
+    shareMovements: [
+      movement(recorded, 'OPENING', '10000.00', '2026-01-05', 'opening:GF-000001-ORDINARY'),
+      ...payments,
+      mistaken,
+      movement(recorded, 'REVERSAL', '-5000.00', '2026-06-03', `reversal:${mistaken.id}`, {
+        reversesMovementId: mistaken.id,
+        reason: 'Paid by another member',
+        createdBy: IDS.jane,
+      }),
+      movement(recordedSavers, 'CONTRIBUTION', '1250.00', '2026-03-02', 'officer:RCT-000098'),
+      movement(daudi, 'CONTRIBUTION', '20000.00', '2026-01-05', 'officer:RCT-000012'),
+      movement(westlands, 'CONTRIBUTION', '15000.00', '2026-01-05', 'officer:RCT-000013'),
+      movement(exited, 'CONTRIBUTION', '20000.00', '2026-01-05', 'officer:RCT-000014'),
+      movement(exited, 'TRANSFER_OUT', '-20000.00', '2026-05-28', 'transfer:5b300000'),
+    ],
+  };
+}
+
+/** The members of `members` with share accounts, under the products and by-laws of `shares`. */
+function shareAccountsScenario(...codes: string[]): RunState {
+  const { bylaws, mappingSets, shareProducts, shareProductVersions, sharePack } = sharesScenario();
+  return {
+    ...withAdminPermission(membersScenario(), 'share_product.view', ...codes),
+    bylaws,
+    mappingSets,
+    shareProducts,
+    shareProductVersions,
+    sharePack,
+    ...shareAccountsSeed(),
   };
 }
 
@@ -6495,6 +6614,17 @@ const BUILDERS = {
       ],
     };
   },
+  // #554: the members' share accounts, read tenant-wide, at Head Office only, and with none yet.
+  'share-accounts': () => shareAccountsScenario('share_account.view'),
+  'share-accounts-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario('share_account.view');
+    return { ...shareAccountsScenario(), roles, roleAssignments };
+  },
+  'share-accounts-empty': () => ({
+    ...shareAccountsScenario('share_account.view'),
+    shareAccounts: [],
+    shareMovements: [],
+  }),
   'shares-reader': () =>
     withoutPermission(
       sharesScenario(IDS.checker),
