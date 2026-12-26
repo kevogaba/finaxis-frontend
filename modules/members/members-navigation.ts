@@ -1,5 +1,6 @@
 import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import BusinessCenterOutlined from '@mui/icons-material/BusinessCenterOutlined';
+import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import PublishedWithChangesOutlined from '@mui/icons-material/PublishedWithChangesOutlined';
 import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined';
@@ -29,6 +30,13 @@ export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
     href: '/members/changes',
     label: 'Changes',
     icon: PublishedWithChangesOutlined,
+    requiresAny: [MEMBER_VIEW],
+    anyBranch: true,
+  },
+  {
+    href: '/members/kyc-reviews',
+    label: 'KYC reviews',
+    icon: FactCheckOutlined,
     requiresAny: [MEMBER_VIEW],
     anyBranch: true,
   },
