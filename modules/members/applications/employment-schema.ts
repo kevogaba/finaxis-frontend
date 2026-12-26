@@ -26,6 +26,8 @@ export const employmentFormSchema = z
     toDate: z.string(),
     /** The member's other employments as they were read: the platform replaces them all together. */
     others: z.array(wireSchema).max(MAX_EMPLOYMENTS - 1),
+    /** The hidden values that a change to a member has to state again (`changes/kept.ts`). */
+    kept: z.array(z.string()).optional(),
   })
   .superRefine(({ fromDate, toDate }, context) => {
     const say = (path: string, message: string) => {
@@ -77,5 +79,5 @@ export const employmentsWire = (values: z.output<typeof employmentFormSchema>) =
 
 export const noRoomForEmployment = (stored: readonly Employment[]): string | null =>
   stored.length >= MAX_EMPLOYMENTS
-    ? `An application holds at most ${String(MAX_EMPLOYMENTS)} employments. Remove one to add another.`
+    ? `At most ${String(MAX_EMPLOYMENTS)} employments can be recorded. Remove one to add another.`
     : null;

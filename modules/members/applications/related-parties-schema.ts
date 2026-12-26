@@ -5,7 +5,13 @@ import { contactProblem, withPhoneAsE164 } from '@/lib/phone';
 import type { RelatedParty } from '../record/member-record-contract';
 import { nomineeShareTotal } from '../record/member-record-rules';
 import { birthDateProblem, isoOf, present, requiredText, text } from './application-schemas';
-import { isDocumentNumber, isRegistrationNumber, NOT_A_NUMBER } from './identity-schema';
+import {
+  isDocumentNumber,
+  isMasked,
+  isRegistrationNumber,
+  MASKED,
+  NOT_A_NUMBER,
+} from './identity-schema';
 
 export const PARTY_KINDS = ['NEXT_OF_KIN', 'NOMINEE', 'BENEFICIARY'] as const;
 export type PartyKind = (typeof PARTY_KINDS)[number];
@@ -25,6 +31,7 @@ export const isKnownKind = (kind: string): kind is PartyKind =>
 /** The most people one application holds, of all kinds together (`ReplaceMemberRelatedPartiesRequest`). */
 export const MAX_PARTIES = 20;
 const WHOLE = '100';
+const SHARE = 'Enter a share from 0.01 to 100, with at most two decimals.';
 
 const partyFields = z.object({
   kind: z.enum(PARTY_KINDS),
@@ -41,6 +48,8 @@ const partyFields = z.object({
 export type PartyFormValues = z.infer<typeof partyFields>;
 export interface RelatedPartiesFormValues {
   parties: PartyFormValues[];
+  /** The hidden values that a change to a member has to state again (`changes/kept.ts`). */
+  kept?: string[];
 }
 
 /** A nominee has nine fields, more than one form holds: who they are, then what they receive. A
@@ -99,15 +108,11 @@ function partyProblems(
     }
     return isDocumentNumber(number) ? undefined : NOT_A_NUMBER;
   };
+  const freeText = (contact: string) =>
+    isMasked(contact) ? MASKED : (contactProblem(contact, country) ?? undefined);
   return {
-    contact:
-      nominee && party.contact === ''
-        ? 'Enter a contact.'
-        : (contactProblem(party.contact, country) ?? undefined),
-    share:
-      nominee && !isShare(party.share)
-        ? 'Enter a share from 0.01 to 100, with at most two decimals.'
-        : undefined,
+    contact: nominee && party.contact === '' ? 'Enter a contact.' : freeText(party.contact),
+    share: nominee && !isShare(party.share) ? SHARE : undefined,
     dateOfBirth:
       party.dateOfBirth === ''
         ? nominee
@@ -123,7 +128,7 @@ function partyProblems(
     guardianContact:
       (minor || guarded) && party.guardianContact === ''
         ? "Enter the guardian's contact."
-        : (contactProblem(party.guardianContact, country) ?? undefined),
+        : freeText(party.guardianContact),
     identificationNumber: numberProblem(),
   };
 }
@@ -142,13 +147,15 @@ export function shareTotal(parties: readonly Pick<PartyFormValues, 'kind' | 'sha
  * leaves that to the platform. `own` is the one person a form shows: the others are sent as stored,
  * so a problem of theirs is never one the reader of that form could mend. The same goes for the
  * other `part` of a stored nominee. `country` is the one a contact's local phone number is read in:
- * the form writes it as E.164, which the action then expects.
+ * the form writes it as E.164, which the action then expects. A `whole` set has every nominee's share
+ * on the page, and they come to 100.00 as a member's have to.
  */
 export function relatedPartiesFormSchema(
   today: string | null,
   own?: number,
   country?: string,
   part?: NomineePart,
+  whole = false,
 ) {
   const shown = (index: number) => own === undefined || index === own;
   const shows = (party: PartyFormValues, field: string) =>
@@ -162,6 +169,7 @@ export function relatedPartiesFormSchema(
       parties: z
         .array(partyFields)
         .max(MAX_PARTIES, `At most ${String(MAX_PARTIES)} people can be recorded.`),
+      kept: z.array(z.string()).optional(),
     })
     .superRefine(({ parties }, context) => {
       parties.forEach((party, index) => {
@@ -171,15 +179,32 @@ export function relatedPartiesFormSchema(
             context.addIssue({ code: 'custom', path: ['parties', index, field], message });
         }
       });
+      const last = parties.findLastIndex(({ kind }) => kind === 'NOMINEE');
       const total = shareTotal(parties);
+      if (whole) {
+        const unread = parties.flatMap(({ kind, share }, index) =>
+          kind === 'NOMINEE' && !isShare(share) ? [index] : [],
+        );
+        for (const index of unread.filter((at) => !shown(at))) {
+          context.addIssue({ code: 'custom', path: ['parties', index, 'share'], message: SHARE });
+        }
+        if (last === -1 || unread.length > 0 || compareAmounts(total, WHOLE) === 0) return;
+        context.addIssue({
+          code: 'custom',
+          path: ['parties', last, 'share'],
+          message: `The shares come to ${total}%. Together they have to be 100.00%.`,
+        });
+        return;
+      }
       if (compareAmounts(total, WHOLE) <= 0) return;
       context.addIssue({
         code: 'custom',
-        path: ['parties', own ?? parties.findLastIndex(({ kind }) => kind === 'NOMINEE'), 'share'],
+        path: ['parties', own ?? last, 'share'],
         message: `The shares come to ${total}%. Together they can be at most 100.00%.`,
       });
     })
-    .transform(({ parties }) => ({
+    .transform(({ parties, kept }) => ({
+      ...(kept && { kept }),
       parties: parties.map((party, index) =>
         shown(index)
           ? {
@@ -269,12 +294,17 @@ export function relatedPartiesWire(
 }
 
 /** Why nobody of this kind can be added, or `null` when somebody can. */
-export function noRoomFor(kind: PartyKind, parties: readonly RelatedParty[]): string | null {
+export function noRoomFor(
+  kind: PartyKind,
+  parties: readonly RelatedParty[],
+  /** Whether the other nominees' shares can change with it, as they do in a change to a member. */
+  sharesToo = false,
+): string | null {
   if (parties.length >= MAX_PARTIES) {
-    return `An application holds at most ${String(MAX_PARTIES)} people in all. Remove somebody to add another.`;
+    return `At most ${String(MAX_PARTIES)} people can be recorded in all. Remove somebody to add another.`;
   }
   const nominees = parties.filter((party) => party.kind === 'NOMINEE');
-  return kind === 'NOMINEE' && compareAmounts(nomineeShareTotal(nominees), WHOLE) >= 0
+  return kind === 'NOMINEE' && !sharesToo && compareAmounts(nomineeShareTotal(nominees), WHOLE) >= 0
     ? "The nominees' shares already come to 100.00%. Lower a share to add another nominee."
     : null;
 }

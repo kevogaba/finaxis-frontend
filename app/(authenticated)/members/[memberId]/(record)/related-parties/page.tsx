@@ -6,7 +6,7 @@ import { PageStack } from '@/components/data-display/page-stack';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { RelatedPartyActions } from '@/modules/members/applications/components/related-party-actions';
-import { editBlockFor } from '@/modules/members/applications/draft-access';
+import { editingFor } from '@/modules/members/applications/draft-access';
 import {
   isKnownKind,
   KIND_WORDS,
@@ -37,9 +37,11 @@ export default async function MemberRelatedPartiesPage({ params }: MemberRelated
   }
   const { masked, parties, rowVersion } = set.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
-  const editable = editBlockFor(member.value, resolved?.profile) === null;
+  const editing = editingFor(member.value, resolved?.profile);
+  const editable = editing !== null;
+  const sharesToo = editing?.proposes === true;
   // Either is said once: twenty people, or shares that leave nothing for another nominee.
-  const noRoom = editable ? noRoomFor('NOMINEE', parties) : null;
+  const noRoom = editable ? noRoomFor('NOMINEE', parties, sharesToo) : null;
   const base = `/members/${memberId}/edit/related-parties`;
   return (
     <PageStack>
@@ -58,7 +60,7 @@ export default async function MemberRelatedPartiesPage({ params }: MemberRelated
         cardAction={(kind) =>
           editable &&
           isKnownKind(kind) &&
-          noRoomFor(kind, parties) === null && (
+          noRoomFor(kind, parties, sharesToo) === null && (
             <Button
               component={NextLink}
               href={`${base}/${KIND_WORDS[kind].path}/new`}
@@ -74,7 +76,7 @@ export default async function MemberRelatedPartiesPage({ params }: MemberRelated
             ? ({ id, kind, fullName }) =>
                 isKnownKind(kind) && (
                   <RelatedPartyActions
-                    draft={{ memberId, rowVersion }}
+                    draft={{ memberId, rowVersion, ...editing }}
                     partyId={id}
                     name={fullName}
                     href={`${base}/${KIND_WORDS[kind].path}/${id}`}

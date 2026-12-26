@@ -28,6 +28,7 @@ export function EmploymentActions({
       name={name}
       href={href}
       remove={removeEmployment}
+      removeHref={draft.proposes ? `${href}/remove` : undefined}
       description="This employment is taken off the application. The employer stays registered."
       contextOrganisationId={contextOrganisationId}
     />

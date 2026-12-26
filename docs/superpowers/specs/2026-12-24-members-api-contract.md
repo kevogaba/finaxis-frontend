@@ -309,13 +309,14 @@ limit reached, names none. The `message` beside it is the platform's text and is
 Checked at platform `ab99835` (issue 545 and pull request 808): `MemberChangeController`, `MemberChangeApprovalService`.
 Only an `ACTIVE`, `DORMANT`, `SUSPENDED` or `EXITING` member can be changed, and one change waits at a time (`pending_change_id` on the member).
 
-| Route                                           | Needs                                                                  |
-| ----------------------------------------------- | ---------------------------------------------------------------------- |
-| `GET /member-changes`                           | `member.view`, target-aware                                            |
-| `GET .../changes`, `GET .../changes/{id}`       | `member.view` at the member's branch                                   |
-| `GET .../changes/{id}/documents/{id}/content`   | As the member's own documents; every open but a photo's is audited     |
-| `POST .../changes`, `.../withdraw`, file writes | `member.capture` at the member's branch, and at the new one for a move |
-| `POST .../approve`, `.../reject`                | `member_change.approve` at the same branches; never who proposed it    |
+| Route                                         | Needs                                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `GET /member-changes`                         | `member.view`, target-aware                                                           |
+| `GET .../changes`, `GET .../changes/{id}`     | `member.view` at the member's branch                                                  |
+| `GET .../changes/{id}/documents/{id}/content` | As the member's own documents; every open but a photo's is audited                    |
+| `POST .../changes`, file writes               | `member.capture` at the member's branch, and at the new one for a move                |
+| `POST .../withdraw`                           | `member.capture` at the member's branch alone, a move's too, and only who proposed it |
+| `POST .../approve`, `.../reject`              | `member_change.approve` at the same branches; never who proposed it                   |
 
 - **The queue** takes one `status` (`PENDING` when none is named, any other word 400), `page` and `size` (25), the oldest first. A row has the
   member's number and name. **A member's own list** has every status, the newest first, with `decided_by` and `decided_at`.

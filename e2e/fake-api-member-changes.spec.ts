@@ -185,4 +185,37 @@ test.describe('fake API member changes (platform #545, #808)', () => {
     expect((await post(`${files}/${documentId}/remove`, { row_version: 2 })).status()).toBe(200);
     expect(await read()).toMatchObject({ row_version: 3, documents: [] });
   });
+
+  test('takes a set whole, and hides from its proposer nothing they typed', async ({ request }) => {
+    const headers = await contextFor(request, 'members', null);
+    const post = (data: Record<string, unknown>) =>
+      request.post(api(OF), { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data });
+    const held = [
+      { identifier_type: 'EMAIL', value: 'achieng@example.com' },
+      { identifier_type: 'NATIONAL_ID', value: '11234567' },
+      { identifier_type: 'PASSPORT', value: 'BK012345', expires_on: '30-06-2031' },
+      { identifier_type: 'TAX_ID', value: 'A001234432Z' },
+    ];
+    const of = (phone: string) => ({
+      row_version: 3,
+      identifiers: [...held, { identifier_type: 'PHONE', value: phone }],
+    });
+    expect(await codeOf(await post(of('0700 000 101')))).toEqual([422, 'member.change_empty']);
+    const refused = await post(of('07'));
+    expect(await refused.json()).toMatchObject({
+      code: 'member.identifier_invalid',
+      violations: [{ field: 'identifiers[4]' }],
+    });
+    const { id } = (await (await post(of('0700 000 199'))).json()) as { id: string };
+    const change = (await (await request.get(api(`${OF}/${id}`), { headers })).json()) as {
+      values: { identifiers: { old: unknown[]; new: unknown[]; changed_fields: string[] } };
+    };
+    expect(change.values.identifiers.changed_fields).toEqual(['phone.value']);
+    expect(change.values.identifiers.new).toContainEqual({
+      identifier_type: 'PHONE',
+      value: '+254700000199',
+      expires_on: null,
+      changed: true,
+    });
+  });
 });

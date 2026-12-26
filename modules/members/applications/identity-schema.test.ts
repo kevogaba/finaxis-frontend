@@ -81,6 +81,12 @@ describe('identityFormSchema', () => {
     });
   });
 
+  it('never takes an email address as the platform hides it', () => {
+    expect(problems({ email: 'n***@example.org' })).toEqual({
+      email: 'Part of this is hidden. Type all of it.',
+    });
+  });
+
   it('takes only a whole phone number, as E.164', () => {
     for (const phone of ['0700 000 101', '+25470000010', '+254312000140']) {
       expect(problems({ phone }), phone).toEqual({ phone: PHONE_INVALID });

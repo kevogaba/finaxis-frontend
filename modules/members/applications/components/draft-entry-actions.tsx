@@ -24,6 +24,8 @@ interface DraftEntryActionsProps {
   /** Another way in, between Edit and Remove. */
   more?: ReactNode;
   remove: FormAction;
+  /** The page that takes it off instead, where that needs more than a question. */
+  removeHref?: string;
   /** What a reader is told once it is gone. */
   removed?: string;
   /** What removing it does. */
@@ -40,6 +42,7 @@ export function DraftEntryActions({
   href,
   more,
   remove,
+  removeHref,
   removed: told = 'Removed from the application',
   description,
   contextOrganisationId,
@@ -68,17 +71,30 @@ export function DraftEntryActions({
         </Button>
       )}
       {more}
-      <Button
-        size="small"
-        variant="outlined"
-        color="error"
-        aria-label={`Remove ${name}`}
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        Remove
-      </Button>
+      {removeHref ? (
+        <Button
+          size="small"
+          variant="outlined"
+          color="error"
+          component={NextLink}
+          href={removeHref}
+          aria-label={`Remove ${name}`}
+        >
+          Remove
+        </Button>
+      ) : (
+        <Button
+          size="small"
+          variant="outlined"
+          color="error"
+          aria-label={`Remove ${name}`}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Remove
+        </Button>
+      )}
       <ConfirmDialog
         open={open}
         tone="error"

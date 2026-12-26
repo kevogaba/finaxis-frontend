@@ -68,6 +68,8 @@ interface EditDraftPageProps {
   section?: string;
   /** Whether the page also proposes a change to a member already admitted. */
   proposable?: boolean;
+  /** Whether the form of a change brings its own card, whatever `section` says of a draft's. */
+  framedChange?: boolean;
   children: (draft: {
     member: MemberRecord;
     profile: BackendProfile;
@@ -88,6 +90,7 @@ export async function EditDraftPage({
   description,
   section,
   proposable = false,
+  framedChange = false,
   children,
 }: EditDraftPageProps) {
   if (!UUID_PATTERN.test(memberId)) notFound();
@@ -146,7 +149,11 @@ export async function EditDraftPage({
   return (
     <>
       {header}
-      {section === undefined ? form : <SectionCard title={section}>{form}</SectionCard>}
+      {section === undefined || (proposes && framedChange) ? (
+        form
+      ) : (
+        <SectionCard title={section}>{form}</SectionCard>
+      )}
     </>
   );
 }

@@ -29,6 +29,10 @@ const checked = (accepts: (value: string) => boolean, message: string) =>
     .trim()
     .refine((value) => value === '' || (value.length <= 254 && accepts(value)), message);
 
+/** Free text that is a mask of the platform's, which nobody means to record as the value. */
+export const isMasked = (value: string) => value.includes('*');
+export const MASKED = 'Part of this is hidden. Type all of it.';
+
 const documentNumber = checked(isDocumentNumber, NOT_A_NUMBER);
 
 const expiry = z.string().superRefine((value, context) => {
@@ -51,7 +55,7 @@ export const identityFormSchema = z
     email: checked(
       (value) => /^[^@\s\p{Cc}\p{Cf}]+@[^@\s\p{Cc}\p{Cf}]+$/u.test(value),
       'Enter an email address, like name@example.org.',
-    ),
+    ).refine((value) => !isMasked(value), MASKED),
   })
   .superRefine((values, context) => {
     for (const field of ['nationalId', 'passport'] as const) {
@@ -94,6 +98,45 @@ const FIELDS = [
   { type: 'EMAIL', field: 'email' },
 ] as const;
 
+/** The types a member of this kind may hold, in the form's order. */
+export const identifierTypesFor = (memberType: string): string[] =>
+  FIELDS.filter(({ field }) => identityFieldsFor(memberType).includes(field)).map(
+    ({ type }) => type,
+  );
+
+export const takesExpiry = (type: string): boolean =>
+  FIELDS.some((entry) => entry.type === type && 'expiry' in entry);
+
+const BLANK: IdentityFormValues = {
+  registrationNumber: '',
+  nationalId: '',
+  nationalIdExpiresOn: '',
+  passport: '',
+  passportExpiresOn: '',
+  taxId: '',
+  phone: '',
+  email: '',
+};
+
+/** What is wrong with one number or contact by itself, by the rules of the whole form. */
+export function identifierProblems(
+  type: string,
+  value: string,
+  expiresOn: string,
+): { value?: string; expiresOn?: string } {
+  const entry = FIELDS.find((known) => known.type === type);
+  if (!entry) return { value: 'Choose what this is.' };
+  const dated = 'expiry' in entry ? entry.expiry : null;
+  const checked = identityFormSchema.safeParse({
+    ...BLANK,
+    [entry.field]: value,
+    ...(dated && { [dated]: expiresOn }),
+  });
+  const said = (field: string | null) =>
+    checked.error?.issues.find(({ path }) => path[0] === field)?.message;
+  return { value: said(entry.field), expiresOn: said(dated) };
+}
+
 /** The form's field for a type of identifier, where it has one. */
 export const identityFieldOf = (type: string) =>
   FIELDS.find((entry) => entry.type === type)?.field ?? null;
@@ -112,7 +155,7 @@ export function identityDefaults(identifiers: readonly MemberIdentifier[]): Iden
   };
 }
 
-const identifierWire = (type: string, value: string, expiresOn: string | null) => ({
+export const identifierWire = (type: string, value: string, expiresOn: string | null) => ({
   identifier_type: type,
   value,
   ...(expiresOn ? { expires_on: expiresOn } : {}),

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Table from '@mui/material/Table';
@@ -20,13 +21,19 @@ interface IdentifiersTableProps {
   checksUnder?: string;
   /** Given to a second person on a submitted application, who checks each number. */
   check?: { memberId: string; rowVersion: number; contextOrganisationId?: string };
+  rowActions?: (identifier: MemberIdentifier) => ReactNode;
 }
 
 /** A member's current identifiers, one of each type at most, each value as the platform sent it. */
-export function IdentifiersTable({ identifiers, checksUnder, check }: IdentifiersTableProps) {
+export function IdentifiersTable({
+  identifiers,
+  checksUnder,
+  check,
+  rowActions,
+}: IdentifiersTableProps) {
   return (
     <TableContainer tabIndex={0} role="region" aria-label="Identity and contacts table">
-      <Table aria-label="Identity and contacts" sx={{ minWidth: 560 }}>
+      <Table aria-label="Identity and contacts" sx={{ minWidth: rowActions ? 760 : 560 }}>
         <TableHead>
           <TableRow>
             <TableCell>Type</TableCell>
@@ -34,43 +41,48 @@ export function IdentifiersTable({ identifiers, checksUnder, check }: Identifier
             <TableCell>Checked</TableCell>
             <TableCell>Expires</TableCell>
             {checksUnder && <TableCell align="right">Checks</TableCell>}
+            {rowActions && <TableCell align="right">Actions</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
-          {identifiers.map(({ id, type, value, verificationStatus, expiresOn }) => (
-            <TableRow key={id}>
-              <TableCell>{identifierTypeLabel(type)}</TableCell>
-              <TableCell>
-                <Typography
-                  variant="body2"
-                  sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
-                >
-                  {value}
-                </Typography>
-              </TableCell>
-              <TableCell>{checkLabel(type, verificationStatus) ?? 'Not applicable'}</TableCell>
-              <TableCell>{expiresOn ? formatBusinessDate(expiresOn, 'short') : '—'}</TableCell>
-              {checksUnder && (
-                <TableCell align="right">
-                  {proofOf(type) !== null && (
-                    <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-                      {check && needsCheck({ type, verificationStatus }) && (
-                        <IdentityCheck {...check} identifier={{ id, type }} />
-                      )}
-                      <Button
-                        size="small"
-                        component={NextLink}
-                        href={`${checksUnder}/${id}`}
-                        aria-label={`Checks of ${identifierTypeLabel(type)}`}
-                      >
-                        See checks
-                      </Button>
-                    </Box>
-                  )}
+          {identifiers.map((identifier) => {
+            const { id, type, value, verificationStatus, expiresOn } = identifier;
+            return (
+              <TableRow key={id}>
+                <TableCell>{identifierTypeLabel(type)}</TableCell>
+                <TableCell>
+                  <Typography
+                    variant="body2"
+                    sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}
+                  >
+                    {value}
+                  </Typography>
                 </TableCell>
-              )}
-            </TableRow>
-          ))}
+                <TableCell>{checkLabel(type, verificationStatus) ?? 'Not applicable'}</TableCell>
+                <TableCell>{expiresOn ? formatBusinessDate(expiresOn, 'short') : '—'}</TableCell>
+                {checksUnder && (
+                  <TableCell align="right">
+                    {proofOf(type) !== null && (
+                      <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
+                        {check && needsCheck({ type, verificationStatus }) && (
+                          <IdentityCheck {...check} identifier={{ id, type }} />
+                        )}
+                        <Button
+                          size="small"
+                          component={NextLink}
+                          href={`${checksUnder}/${id}`}
+                          aria-label={`Checks of ${identifierTypeLabel(type)}`}
+                        >
+                          See checks
+                        </Button>
+                      </Box>
+                    )}
+                  </TableCell>
+                )}
+                {rowActions && <TableCell align="right">{rowActions(identifier)}</TableCell>}
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
     </TableContainer>

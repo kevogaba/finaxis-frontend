@@ -11,7 +11,7 @@ import { load } from '@/lib/api/load';
 import { formatBusinessDate } from '@/lib/format';
 import { NEEDS_EMPLOYERS } from '@/modules/members/applications/components/edit-employment-page';
 import { EmploymentActions } from '@/modules/members/applications/components/employment-actions';
-import { editBlockFor } from '@/modules/members/applications/draft-access';
+import { editingFor } from '@/modules/members/applications/draft-access';
 import { noRoomForEmployment } from '@/modules/members/applications/employment-schema';
 import { EMPLOYER_VIEW } from '@/modules/members/members-permissions';
 import { EmploymentsTable } from '@/modules/members/record/components/employments-table';
@@ -41,9 +41,9 @@ export default async function MemberEmploymentPage({ params }: MemberEmploymentP
   const resolved = selected.kind === 'resolved' ? selected : null;
   const holder = permissionHolder(resolved?.profile);
   const seesEmployers = canAnywhere(holder, EMPLOYER_VIEW);
-  const editable =
-    member.value.memberType === 'INDIVIDUAL' &&
-    editBlockFor(member.value, resolved?.profile) === null;
+  const editing =
+    member.value.memberType === 'INDIVIDUAL' ? editingFor(member.value, resolved?.profile) : null;
+  const editable = editing !== null;
   const blocked = editable
     ? (noRoomForEmployment(employments) ?? (seesEmployers ? null : NEEDS_EMPLOYERS))
     : null;
@@ -88,7 +88,7 @@ export default async function MemberEmploymentPage({ params }: MemberEmploymentP
               editable
                 ? ({ id, employerId, employerName, fromDate }) => (
                     <EmploymentActions
-                      draft={{ memberId, rowVersion }}
+                      draft={{ memberId, rowVersion, ...editing }}
                       employmentId={id}
                       name={
                         twice(employerId)
