@@ -1,0 +1,196 @@
+import { can, canAllAtBranch, type PermissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
+import { humanizeEnum } from '@/components/data-display/status-chip';
+import { formatBusinessDate } from '@/lib/format';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
+import { MEMBER_EXIT_APPROVE, MEMBER_STATUS_CHANGE } from '../members-permissions';
+import type { MemberRecord } from '../record/member-record-contract';
+import { isIndividual } from '../register/member-rules';
+import type { MemberExit } from './exit-contract';
+import type { EvidenceItem } from './exit-query';
+
+export const EXIT_KINDS = ['VOLUNTARY', 'DECEASED', 'EXPELLED'] as const;
+export type ExitKind = (typeof EXIT_KINDS)[number];
+
+const KIND_LABELS: Record<ExitKind, string> = {
+  VOLUNTARY: 'Leaving by choice',
+  DECEASED: 'Died',
+  EXPELLED: 'Expelled',
+};
+const kindOf = (kind: string) => EXIT_KINDS.find((known) => known === kind);
+
+export const exitKindLabel = (kind: string): string => {
+  const known = kindOf(kind);
+  return known ? KIND_LABELS[known] : humanizeEnum(kind);
+};
+
+/** Why a member of this type can leave. Only a person dies. */
+export const exitKindOptions = (memberType: string) =>
+  EXIT_KINDS.filter((kind) => kind !== 'DECEASED' || isIndividual(memberType)).map((value) => ({
+    value,
+    label: KIND_LABELS[value],
+  }));
+
+type Leaver = Pick<MemberRecord, 'status' | 'homeBranchId'>;
+const LEAVES_FROM: readonly string[] = ['ACTIVE', 'DORMANT', 'SUSPENDED'];
+
+const holds = (code: string, { homeBranchId }: Leaver, holder: PermissionHolder) =>
+  canAllAtBranch(holder, withViews([code]), homeBranchId);
+const changesStatus = (member: Leaver, holder: PermissionHolder) =>
+  holds(MEMBER_STATUS_CHANGE, member, holder) && can(holder, MEMBER_STATUS_CHANGE);
+
+/** Whether this person can record that the member leaves. A status change that waits is decided
+ * first. */
+export const recordsExits = (member: Leaver, statusWaits: boolean, holder: PermissionHolder) =>
+  !statusWaits && LEAVES_FROM.includes(member.status) && changesStatus(member, holder);
+
+export const EVIDENCE_LABELS: Record<
+  EvidenceItem,
+  { label: string; add: string; replace: string }
+> = {
+  'signed-form': {
+    label: 'Signed exit form',
+    add: 'Add signed form',
+    replace: 'Replace signed form',
+  },
+  'death-record': {
+    label: 'Record of the death',
+    add: 'Add record',
+    replace: 'Replace record',
+  },
+  resolution: {
+    label: 'Resolution reference',
+    add: 'Add reference',
+    replace: 'Change reference',
+  },
+};
+
+interface Evidence {
+  item: EvidenceItem;
+  held: boolean;
+  /** Without it, the exit can't be completed. */
+  needed: boolean;
+}
+
+type Proven = Pick<
+  MemberExit,
+  | 'kind'
+  | 'missingEvidence'
+  | 'deathRecordDocumentId'
+  | 'signedFormDocumentId'
+  | 'resolutionReference'
+>;
+
+/** What proves this exit: one thing for each kind. The society's setting says whether a signed form
+ * is needed, so the platform's own list is what counts. */
+export function evidenceNeeds(exit: Proven): Evidence | null {
+  const needed = (name: string) => exit.missingEvidence.includes(name);
+  switch (kindOf(exit.kind)) {
+    case 'VOLUNTARY':
+      return {
+        item: 'signed-form',
+        held: exit.signedFormDocumentId !== null,
+        needed: needed('SIGNED_FORM'),
+      };
+    case 'DECEASED':
+      return {
+        item: 'death-record',
+        held: exit.deathRecordDocumentId !== null,
+        needed: needed('DEATH_RECORD'),
+      };
+    case 'EXPELLED':
+      return {
+        item: 'resolution',
+        held: exit.resolutionReference !== null,
+        needed: needed('RESOLUTION_REFERENCE'),
+      };
+    case undefined:
+      return null;
+  }
+}
+
+export const mayAddEvidence = (
+  exit: Pick<MemberExit, 'status'>,
+  member: Leaver,
+  holder: PermissionHolder,
+) => exit.status === 'REQUESTED' && changesStatus(member, holder);
+
+export type ExitAct = 'withdraw' | 'approve-withdrawal' | 'reject-withdrawal' | 'take-back';
+const codeOf = (act: ExitAct) =>
+  act === 'withdraw' || act === 'take-back' ? MEMBER_STATUS_CHANGE : MEMBER_EXIT_APPROVE;
+
+type Open = Pick<MemberExit, 'status' | 'withdrawal'>;
+
+/** With the right branch selected, and nothing in the way. */
+function possibleActs(
+  exit: Open,
+  member: Leaver,
+  userId: string | undefined,
+  holder: PermissionHolder,
+  withdrawalSwitch: SwitchState,
+): ExitAct[] {
+  if (exit.status !== 'REQUESTED' || userId === undefined) return [];
+  const changes = holds(MEMBER_STATUS_CHANGE, member, holder);
+  if (exit.withdrawal === null) return changes ? ['withdraw'] : [];
+  const own = exit.withdrawal.requestedBy === userId;
+  // Where the switch can't be read, the platform's refusal explains (MG-26).
+  const decides = (!own || withdrawalSwitch !== 'on') && holds(MEMBER_EXIT_APPROVE, member, holder);
+  return [
+    ...(decides ? (['approve-withdrawal', 'reject-withdrawal'] as const) : []),
+    ...(own && changes ? (['take-back'] as const) : []),
+  ];
+}
+
+/** What this person can do to a member's exit now, beside its evidence. */
+export const exitActs = (
+  exit: Open,
+  member: Leaver,
+  userId: string | undefined,
+  holder: PermissionHolder,
+  withdrawalSwitch: SwitchState,
+): ExitAct[] =>
+  possibleActs(exit, member, userId, holder, withdrawalSwitch).filter((act) =>
+    can(holder, codeOf(act)),
+  );
+
+/** What stands between this person and the exit, where they could act on it. */
+export function exitNote(
+  exit: Open,
+  member: Leaver,
+  userId: string | undefined,
+  holder: PermissionHolder,
+  withdrawalSwitch: SwitchState,
+): string | undefined {
+  const possible = possibleActs(exit, member, userId, holder, withdrawalSwitch);
+  if (possible.length === 0) return undefined;
+  if (!possible.some((act) => can(holder, codeOf(act)))) {
+    return 'To act on this exit, choose the member’s branch at the top of the page.';
+  }
+  return possible.every((act) => act === 'take-back')
+    ? 'You asked to withdraw this exit, so somebody else has to decide.'
+    : undefined;
+}
+
+/** How much of the notice is left, or `null` where there is none to count. */
+export function noticeLeft({
+  kind,
+  daysRemaining,
+}: Pick<MemberExit, 'kind' | 'daysRemaining'>): string | null {
+  if (kind !== 'VOLUNTARY' || daysRemaining === null) return null;
+  if (daysRemaining === 0) return 'the notice has ended';
+  return `in ${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'}`;
+}
+
+/** Said on every tab of the record while the member is leaving. */
+export function leavingNote(
+  exit: Pick<MemberExit, 'kind' | 'status' | 'withdrawal' | 'effectiveOn' | 'daysRemaining'> | null,
+): string | undefined {
+  if (exit?.status !== 'REQUESTED') return undefined;
+  if (exit.withdrawal) {
+    return 'A request to withdraw this member’s exit is waiting for a decision. See it under Exits.';
+  }
+  if (exit.kind !== 'VOLUNTARY') return 'This member is leaving. See it under Exits.';
+  return exit.daysRemaining === 0
+    ? 'This member is leaving, and the notice has ended. See it under Exits.'
+    : `This member is leaving. The exit takes effect on ${formatBusinessDate(exit.effectiveOn, 'short')}. See it under Exits.`;
+}

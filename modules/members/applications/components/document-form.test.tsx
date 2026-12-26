@@ -61,6 +61,18 @@ describe('DocumentForm', () => {
     expect(JSON.parse(sent?.get('values') as string)).toMatchObject({ documentType: 'ID_SCAN' });
   });
 
+  it('takes a refusal to a field that was shown after the page opened', async () => {
+    addDocument.mockResolvedValue({ ...refused, fieldErrors: { expiresOn: 'This has expired.' } });
+    const user = userEvent.setup();
+    renderWithProviders(<DocumentForm {...base} options={options} recorded={[]} />);
+    await choose(user, 'Identity document');
+    const scan = new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' });
+    await user.upload(screen.getByLabelText(/File/), scan);
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    expect(await screen.findByText('This has expired.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Valid until/)).toHaveFocus();
+  });
+
   it('warns before the one on record is replaced, and says where a reference goes', async () => {
     const user = userEvent.setup();
     renderWithProviders(<DocumentForm {...base} options={options} recorded={['PHOTO']} />);

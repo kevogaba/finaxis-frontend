@@ -13,6 +13,7 @@ import { employerRoutes } from './routes/employers.mts';
 import { memberApplicationRoutes } from './routes/member-applications.mts';
 import { memberChangeRoutes } from './routes/member-changes.mts';
 import { memberKycRoutes } from './routes/member-kyc.mts';
+import { memberExitRoutes } from './routes/member-exits.mts';
 import { memberStatusRoutes } from './routes/member-status.mts';
 import { memberRoutes } from './routes/members.mts';
 import { marketHolidayRoutes } from './routes/market-holidays.mts';
@@ -52,6 +53,7 @@ const routes: Route[] = [
   ...memberChangeRoutes,
   ...memberKycRoutes,
   ...memberStatusRoutes,
+  ...memberExitRoutes,
   ...memberRoutes,
   ...employerRoutes,
   ...dataRequestRoutes,
