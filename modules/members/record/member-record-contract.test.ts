@@ -13,6 +13,8 @@ const WIRE = {
   member_type: 'INDIVIDUAL',
   status: 'ACTIVE',
   home_branch_id: BRANCH,
+  home_branch_code: 'HO',
+  home_branch_name: 'Head Office',
   display_name: 'Achieng Sample',
   preferred_language: 'sw',
   person: {
@@ -39,6 +41,13 @@ const WIRE = {
   ],
   created_at: '2026-01-12T08:30:00Z',
   updated_at: '2026-02-03T11:05:00Z',
+  created_by: '0a000000-0000-4000-8000-000000000001',
+  submitted_by: null,
+  submitted_at: null,
+  decided_by: null,
+  status_reason: null,
+  pending_change_id: null,
+  admitted_on: '14-01-2026',
   row_version: 3,
 };
 
@@ -50,6 +59,7 @@ describe('memberRecordSchema', () => {
       memberType: 'INDIVIDUAL',
       status: 'ACTIVE',
       homeBranchId: BRANCH,
+      homeBranchName: 'Head Office',
       displayName: 'Achieng Sample',
       preferredLanguage: 'sw',
       person: {
@@ -76,6 +86,8 @@ describe('memberRecordSchema', () => {
       ],
       createdAt: '2026-01-12T08:30:00Z',
       updatedAt: '2026-02-03T11:05:00Z',
+      createdBy: '0a000000-0000-4000-8000-000000000001',
+      admittedOn: '14-01-2026',
       rowVersion: 3,
     });
   });

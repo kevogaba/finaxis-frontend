@@ -6,19 +6,16 @@ import { contextSelectionRedirectPath } from '@/auth/context-selection-redirect'
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { CONTEXT_CHANGED_MESSAGE } from '@/lib/api/action-result';
 import { redirectIfSessionLost } from '@/lib/api/load';
-import { getBranchIndex } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { describeProblem } from '@/lib/api/problem';
 import { apiSearch } from '@/lib/api/tenant-api';
 import type { PageMetadata } from '@/lib/api/wire';
-import { shortId } from '@/lib/format';
-import type { MemberRow } from '../register/components/member-directory-table';
-import { memberPageSchema } from '../register/member-contract';
+import { memberPageSchema, type MemberSummary } from '../register/member-contract';
 import { DEFAULT_REGISTER_PAGE_SIZE } from '../register/member-query';
 import { searchBody, searchFormSchema, type SearchFormValues } from './search-criterion';
 
 export type SearchOutcome =
-  | { kind: 'found'; rows: MemberRow[]; page: PageMetadata }
+  | { kind: 'found'; members: MemberSummary[]; page: PageMetadata }
   | { kind: 'refused'; message: string; field: 'value' | null };
 
 const IN_A_SENTENCE: Record<SearchFormValues['identifierType'], string> = {
@@ -67,6 +64,8 @@ export async function searchMembers(
   contextOrganisationId: string,
   values: SearchFormValues,
   page: number,
+  /** `people` leaves out joint accounts, groups and companies. */
+  among: 'everyone' | 'people' = 'everyone',
 ): Promise<SearchOutcome> {
   const parsed = searchFormSchema.safeParse(values);
   if (!parsed.success) {
@@ -83,20 +82,18 @@ export async function searchMembers(
     const read = (number: number) =>
       apiSearch(
         '/api/v1/members/search',
-        { ...searchBody(parsed.data), page: number, size: DEFAULT_REGISTER_PAGE_SIZE },
+        {
+          ...searchBody(parsed.data),
+          ...(among === 'people' ? { member_type: 'INDIVIDUAL' } : {}),
+          page: number,
+          size: DEFAULT_REGISTER_PAGE_SIZE,
+        },
         memberPageSchema,
       );
-    const [first, branches] = await Promise.all([read(page), getBranchIndex()]);
+    const first = await read(page);
     const lastPage = lastPageIfPastEnd(first.page);
     const found = lastPage === null ? first : await read(lastPage);
-    return {
-      kind: 'found',
-      rows: found.items.map((member) => ({
-        member,
-        branch: branches.get(member.homeBranchId)?.name ?? `Branch ${shortId(member.homeBranchId)}`,
-      })),
-      page: found.page,
-    };
+    return { kind: 'found', members: found.items, page: found.page };
   } catch (error) {
     unstable_rethrow(error);
     redirectIfSessionLost(error, await headers());

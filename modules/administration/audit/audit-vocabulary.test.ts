@@ -46,6 +46,25 @@ describe('audit vocabulary', () => {
     expect(actionsForEntityType('MEMBER')).toEqual([
       expect.objectContaining({ value: 'member.capture', label: 'Captured member' }),
       expect.objectContaining({ value: 'member.amend', label: 'Amended member' }),
+      ...[
+        ['member.submit', 'Submitted application'],
+        ['member.complete_verification', 'Completed identity checks'],
+        ['member.return', 'Returned application'],
+        ['member.reject', 'Rejected application'],
+        ['member.approve', 'Approved application'],
+        ['member.admit', 'Admitted member'],
+        ['member.withdraw', 'Withdrew application'],
+        ['member.change_propose', 'Proposed member change'],
+        ['member.change_withdraw', 'Withdrew member change'],
+        ['member.change_reject', 'Rejected member change'],
+        ['member.change_approve', 'Approved member change'],
+        ['member.change_document_upload', 'Added document to member change'],
+        ['member.change_document_remove', 'Removed document from member change'],
+        ['member.kyc_review_submit', 'Submitted KYC review'],
+        ['member.kyc_review_withdraw', 'Withdrew KYC review'],
+        ['member.kyc_review_approve', 'Approved KYC review'],
+        ['member.kyc_review_return', 'Returned KYC review'],
+      ].map(([value, label]): unknown => expect.objectContaining({ value, label })),
       expect.objectContaining({
         value: 'member.identifiers_replace',
         label: 'Changed identity numbers and contacts',
@@ -98,6 +117,10 @@ describe('audit vocabulary', () => {
       expect.objectContaining({
         value: 'notification_template.manage',
         label: 'Changed message template',
+      }),
+      expect.objectContaining({
+        value: 'notification_default_template.manage',
+        label: 'Changed default message template',
       }),
     ]);
   });

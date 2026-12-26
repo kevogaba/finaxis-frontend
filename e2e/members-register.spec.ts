@@ -40,7 +40,10 @@ test.describe('members register', () => {
     await expect(page).toHaveURL(/page=1/);
   });
 
-  test('narrows by status and by branch, in the URL', async ({ context, page }, testInfo) => {
+  test('narrows by status, by branch and by type, in the URL', async ({
+    context,
+    page,
+  }, testInfo) => {
     await authenticate(context, testInfo, 'members');
     await enterAdmin(page, PATH, { heading: 'Register' });
 
@@ -53,6 +56,10 @@ test.describe('members register', () => {
     await selectMuiOption(page, 'Branch', /Westlands/);
     await expect(page).toHaveURL(new RegExp(`branch_id=${IDS.westlands}`));
     await expect(rowsOf(page, 'Members').nth(1)).toContainText('Mosi Example');
+
+    await page.goto(`${PATH}?member_type=CORPORATE`);
+    await expect(rowsOf(page, 'Members')).toHaveCount(2);
+    await expect(rowsOf(page, 'Members').nth(1)).toContainText('Umoja Example Traders Ltd');
   });
 
   test('never lists applications, even when the address asks for drafts', async ({

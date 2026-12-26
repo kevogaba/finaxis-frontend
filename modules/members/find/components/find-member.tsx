@@ -264,13 +264,13 @@ export function FindMember({ contextOrganisationId, scoped, country }: FindMembe
               sx={{ position: 'absolute', top: 0, left: 0, right: 0 }}
             />
           )}
-          {results.rows.length === 0 ? (
+          {results.members.length === 0 ? (
             <EmptyState
               title="No member found"
               description="Check the spelling, or search another way."
             />
           ) : (
-            <MemberDirectoryTable rows={results.rows} />
+            <MemberDirectoryTable members={results.members} />
           )}
           <PaginationControls
             ariaLabel="Pagination"

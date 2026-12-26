@@ -16,15 +16,23 @@ import { ListToolbar, type ToolbarField } from '@/components/data-display/list-t
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import { viewableBranchOptions, withAppliedBranch } from '@/lib/api/branch-options';
 import { load } from '@/lib/api/load';
-import { getBranchIndexResult } from '@/lib/api/lookups';
+import { getBranchIndexResult, getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith } from '@/lib/api/query-string';
-import { shortId } from '@/lib/format';
+import { MEMBER_TYPES } from '@/modules/administration/bylaws/bylaw-contract';
 import { MEMBER_VIEW } from '../../members-permissions';
 import type { MemberListQuery } from '../member-query';
-import { countLabel, SCOPED_MEMBERS_NOTE, type MemberNoun } from '../member-rules';
+import { countLabel, memberTypeLabel, SCOPED_MEMBERS_NOTE, type MemberNoun } from '../member-rules';
 import { listMembers } from '../member-service';
 import { MemberDirectoryTable } from './member-directory-table';
+
+const TYPE_FILTER: ToolbarField = {
+  kind: 'select',
+  name: 'member_type',
+  label: 'Type',
+  allLabel: 'All types',
+  options: MEMBER_TYPES.map((value) => ({ value, label: memberTypeLabel(value) })),
+};
 
 interface MemberListProps {
   /** The page's own address, and its search parameters as they came. */
@@ -32,11 +40,11 @@ interface MemberListProps {
   params: URLSearchParams;
   query: MemberListQuery;
   noun: MemberNoun;
-  /** Shown before the Branch filter. */
+  /** Shown before the Type and Branch filters. */
   filters?: readonly ToolbarField[];
   /** What an unfiltered list says when it is empty. */
   empty: { title: string; description: string; scoped: string };
-  /** Whether a filter other than the branch is applied. */
+  /** Whether one of `filters` is applied. */
   filtered?: boolean;
 }
 
@@ -61,7 +69,11 @@ export async function MemberList({
       </Paper>
     );
   }
-  const [members, index] = await Promise.all([load(listMembers(query)), getBranchIndexResult()]);
+  const [members, index, startedIn] = await Promise.all([
+    load(listMembers(query)),
+    getBranchIndexResult(),
+    query.status === 'DRAFT' ? getOrganisationTimeZone() : undefined,
+  ]);
 
   if (members.ok) {
     const redirectPage = lastPageIfPastEnd(members.value.page);
@@ -77,6 +89,7 @@ export async function MemberList({
   );
   const fields: ToolbarField[] = [
     ...filters,
+    TYPE_FILTER,
     ...(branchOptions.length > 0
       ? [
           {
@@ -129,7 +142,7 @@ export async function MemberList({
             <EmptyState
               title={empty.title}
               description={
-                query.branchId !== undefined || filtered
+                query.branchId !== undefined || query.memberType !== undefined || filtered
                   ? `No ${noun.many} match these filters.`
                   : scoped
                     ? empty.scoped
@@ -137,15 +150,7 @@ export async function MemberList({
               }
             />
           ) : (
-            <MemberDirectoryTable
-              applications={query.status === 'DRAFT'}
-              rows={members.value.items.map((member) => ({
-                member,
-                branch:
-                  index.entries.get(member.homeBranchId)?.name ??
-                  `Branch ${shortId(member.homeBranchId)}`,
-              }))}
-            />
+            <MemberDirectoryTable members={members.value.items} startedIn={startedIn} />
           )}
           {members.ok && <TablePaginationBar page={members.value.page} />}
         </ListBusyRegion>

@@ -16,8 +16,7 @@ import { PaginationControls } from '@/components/context/pagination-controls';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import type { PageMetadata } from '@/lib/api/wire';
 import { searchMembers, type SearchOutcome } from '../../find/search-actions';
-import type { MemberRow } from '../../register/components/member-directory-table';
-import { isIndividual } from '../../register/member-rules';
+import type { MemberSummary } from '../../register/member-contract';
 import type { SignatoryFormValues } from '../signatories-schema';
 
 const HELP = 'At least three letters of their name, or their whole member number.';
@@ -29,18 +28,18 @@ const criterion = (value: string) => ({
   value,
 });
 
-const describe = ({ member, branch }: MemberRow) =>
-  [member.memberNumber ?? 'No member number', branch, humanizeEnum(member.status)].join(' · ');
+const describe = ({ memberNumber, homeBranchName, status }: MemberSummary) =>
+  [memberNumber ?? 'No member number', homeBranchName, humanizeEnum(status)].join(' · ');
 
 interface Found {
   /** The search it answers, which its other pages repeat: never in the address. */
   values: ReturnType<typeof criterion>;
-  people: MemberRow[];
+  people: MemberSummary[];
   page: PageMetadata;
 }
 
-/** Finds the person who is to sign and chooses them. Only a person can sign for others, so the
- * accounts, groups and companies among the results are left out. */
+/** Finds the person who is to sign and chooses them. Only a person can sign for others, so only
+ * people are searched. */
 export function SignatoryFinder({
   control,
   contextOrganisationId,
@@ -65,7 +64,7 @@ export function SignatoryFinder({
     startSearch(async () => {
       let outcome: SearchOutcome;
       try {
-        outcome = await searchMembers(contextOrganisationId, values, page);
+        outcome = await searchMembers(contextOrganisationId, values, page, 'people');
       } catch {
         outcome = { kind: 'refused', field: null, message: "We couldn't search. Try again." };
       }
@@ -76,11 +75,7 @@ export function SignatoryFinder({
       }
       // Nobody stays chosen on a page that is no longer shown.
       field.onChange('');
-      setFound({
-        values,
-        people: outcome.rows.filter(({ member }) => isIndividual(member.memberType)),
-        page: outcome.page,
-      });
+      setFound({ values, people: outcome.members, page: outcome.page });
     });
   };
   const search = () => {
@@ -125,9 +120,7 @@ export function SignatoryFinder({
       <Box aria-live="polite">
         {found?.people.length === 0 && (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {found.page.totalPages > 1
-              ? 'Nobody on this page can sign. Look at the other pages.'
-              : 'Nobody found. Only a person in this register, or with an application, can sign.'}
+            Nobody found. Only a person in this register, or with an application, can sign.
           </Typography>
         )}
         {found && found.people.length > 0 && (
@@ -141,23 +134,23 @@ export function SignatoryFinder({
                 field.onChange(value);
               }}
             >
-              {found.people.map((row) => (
+              {found.people.map((person) => (
                 <FormControlLabel
-                  key={row.member.id}
-                  value={row.member.id}
+                  key={person.id}
+                  value={person.id}
                   control={<Radio />}
                   sx={{ my: 1 }}
                   label={
                     <>
                       <Typography component="span" sx={{ display: 'block', fontWeight: 700 }}>
-                        {row.member.displayName}
+                        {person.displayName}
                       </Typography>
                       <Typography
                         component="span"
                         variant="body2"
                         sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
                       >
-                        {describe(row)}
+                        {describe(person)}
                       </Typography>
                     </>
                   }

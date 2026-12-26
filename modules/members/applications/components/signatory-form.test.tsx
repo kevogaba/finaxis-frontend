@@ -26,9 +26,13 @@ const pageOf = (totalItems: number, number = 0) => ({
   hasNext: (number + 1) * 20 < totalItems,
   hasPrevious: number > 0,
 });
-const row = (id: string, displayName: string, memberType = 'INDIVIDUAL') => ({
-  member: { id, displayName, memberType, memberNumber: null, status: 'DRAFT' },
-  branch: 'Head Office',
+const person = (id: string, displayName: string) => ({
+  id,
+  displayName,
+  memberType: 'INDIVIDUAL',
+  memberNumber: null,
+  status: 'DRAFT',
+  homeBranchName: 'Head Office',
 });
 const props = {
   draft: { memberId: 'm-1', rowVersion: 4 },
@@ -51,12 +55,12 @@ beforeEach(() => {
 });
 
 describe('SignatoryForm', () => {
-  it('finds people, leaves out who can’t sign, and sends the one chosen', async () => {
+  it('finds people, who alone can sign, and sends the one chosen', async () => {
     const user = userEvent.setup();
     searchMembers.mockResolvedValue({
       kind: 'found',
-      rows: [row(ACHIENG, 'Achieng Sample'), row('g-1', 'Sample Group', 'GROUP')],
-      page: pageOf(2),
+      members: [person(ACHIENG, 'Achieng Sample')],
+      page: pageOf(1),
     });
     renderWithProviders(<SignatoryForm {...props} defaults={defaults} />);
 
@@ -73,6 +77,7 @@ describe('SignatoryForm', () => {
       'org-1',
       expect.objectContaining({ by: 'name', value: 'sample' }),
       0,
+      'people',
     );
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
@@ -97,7 +102,7 @@ describe('SignatoryForm', () => {
     const user = userEvent.setup();
     searchMembers.mockResolvedValueOnce({
       kind: 'found',
-      rows: [row(ACHIENG, 'Achieng Sample')],
+      members: [person(ACHIENG, 'Achieng Sample')],
       page: pageOf(1),
     });
     renderWithProviders(
@@ -112,6 +117,7 @@ describe('SignatoryForm', () => {
       'org-1',
       expect.objectContaining({ by: 'number' }),
       0,
+      'people',
     );
 
     searchMembers.mockResolvedValueOnce({ kind: 'refused', message: 'Too many.', field: null });
@@ -124,27 +130,37 @@ describe('SignatoryForm', () => {
     expect(saveSignatory).not.toHaveBeenCalled();
   });
 
-  it('pages through the results of the search it ran, and says when a page has nobody', async () => {
+  it('pages through the results of the search it ran, and says when there is nobody', async () => {
     const user = userEvent.setup();
     const next = () => screen.getByRole('button', { name: /next page/i });
     searchMembers.mockResolvedValueOnce({
       kind: 'found',
-      rows: [row('g-1', 'Sample Group', 'GROUP')],
-      page: pageOf(45),
+      members: [],
+      page: pageOf(0),
     });
     renderWithProviders(
       <SignatoryForm {...props} defaults={{ ...defaults, mandateRule: 'ALL' }} />,
     );
     await user.type(finder(), 'sample{Enter}');
     expect(
-      await screen.findByText('Nobody on this page can sign. Look at the other pages.'),
+      await screen.findByText(
+        'Nobody found. Only a person in this register, or with an application, can sign.',
+      ),
     ).toBeInTheDocument();
+
+    searchMembers.mockResolvedValueOnce({
+      kind: 'found',
+      members: [person('m-8', 'Baraka Sample')],
+      page: pageOf(45),
+    });
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    await screen.findByRole('radio', { name: /Baraka Sample/ });
 
     // What is typed next is not searched for until Search: the pages are of the search shown.
     await user.type(finder(), ' other');
     searchMembers.mockResolvedValueOnce({
       kind: 'found',
-      rows: [row(ACHIENG, 'Achieng Sample')],
+      members: [person(ACHIENG, 'Achieng Sample')],
       page: pageOf(45, 1),
     });
     await user.click(next());
@@ -153,6 +169,7 @@ describe('SignatoryForm', () => {
       'org-1',
       expect.objectContaining({ value: 'sample' }),
       1,
+      'people',
     );
 
     // A page that fails leaves the one shown, and the person chosen on it.
@@ -163,7 +180,7 @@ describe('SignatoryForm', () => {
 
     searchMembers.mockResolvedValueOnce({
       kind: 'found',
-      rows: [row('m-9', 'Juma Sample')],
+      members: [person('m-9', 'Juma Sample')],
       page: pageOf(45, 2),
     });
     await user.click(next());

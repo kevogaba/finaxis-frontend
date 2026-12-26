@@ -28,22 +28,27 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 11  | [Joint, group and corporate members](2026-12-24-members-11-member-kinds.md)                                             | now                       |
 | 12  | [Signatories and the signing rule](2026-12-24-members-12-signatories.md)                                                | now                       |
 | 13a | [Documents of an application](2026-12-24-members-13a-documents.md)                                                      | now                       |
-| 13b | Submit an application                                                                                                   | platform issue 543 merges |
-| 14  | Verify identity                                                                                                         | platform issue 543 merges |
-| 15  | Return, reject, approve and admit; the remaining Applications tabs                                                      | platform issue 543 merges |
-| 16  | Entrance fee                                                                                                            | platform issue 544 merges |
+| G1  | [Third catch-up](2026-12-25-members-gaps-1-catch-up.md): authors, filters, branch names, permissions, audit names       | now                       |
+| G2  | Message templates: the platform's placeholders and version (MG-9)                                                       | now                       |
+| G3  | A refusal shown at the entry it names (MG-8)                                                                            | now                       |
+| G4  | What an application still needs, and what a new one may be (MG-1)                                                       | now                       |
+| G5  | Withdraw an application; its history (MG-3, MG-4)                                                                       | now                       |
+| 13b | Submit an application                                                                                                   | after G5                  |
+| 14  | Verify identity                                                                                                         | after 13b                 |
+| 15  | Return, reject, approve and admit; the remaining Applications tabs                                                      | after 13b                 |
+| 16  | Entrance fee                                                                                                            | after 13b                 |
 | 17a | [Consent](2026-12-24-members-17a-consent.md)                                                                            | now                       |
 | 17b | [Data-subject requests](2026-12-24-members-17b-data-requests.md)                                                        | now                       |
-| 18  | Changes to an admitted member, with a second person                                                                     | platform issue 545 merges |
-| 19  | KYC reviews and standing                                                                                                | platform issue 546 merges |
+| 18  | Changes to an admitted member, with a second person                                                                     | after 13b                 |
+| 19  | KYC reviews and standing                                                                                                | after 13b                 |
+| P   | The platform's default message templates (Platform administration)                                                      | after 19                  |
 | 20  | Dormancy, suspension and exit                                                                                           | platform issue 547 merges |
 | 21  | Guarantor acknowledgements                                                                                              | platform issue 548 merges |
 | 22  | Member import                                                                                                           | platform issue 549 merges |
 
-Chunk 14's route is on the platform's `main` already, but a member can only be verified once submitted,
-so it waits for 13b. The same is true of the read-only standing of chunk 19. From 9 on the order follows the platform's merges: a chunk whose change lands first goes
-on top of the stack next. Verification through NIDA or IPRS (platform issue 774) joins chunk 14 if it
-has merged by then, and is its own chunk otherwise.
+The platform's issues 531 to 546 are on its `main` (`a3dd670`), checked on 2026-12-25 with pull request 808, which names branches,
+employers and signatories in a change and belongs to chunk 18. The owner's order: G1 to G5, which take up the gaps the platform closed, then
+13b to P, then a fresh look at the platform. Chunks 20 to 22 stay blocked. Verification through NIDA or IPRS (platform issue 774) is a chunk of its own.
 
 ## How the stack works
 

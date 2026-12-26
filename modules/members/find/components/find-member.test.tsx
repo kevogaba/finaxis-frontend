@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { act, renderWithProviders, screen, waitFor, within } from '@/test/test-utils';
+import type { MemberSummary } from '../../register/member-contract';
 import type { SearchOutcome } from '../search-actions';
 
 const { searchMembers } = vi.hoisted(() => ({ searchMembers: vi.fn() }));
@@ -9,21 +10,20 @@ vi.mock('../search-actions', () => ({ searchMembers }));
 const { FindMember } = await import('./find-member');
 
 const ORG = 'org-1';
-const row = (displayName: string, id = 1) => ({
-  branch: 'Head Office',
-  member: {
-    id: `1e000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
-    memberNumber: null,
-    memberType: 'INDIVIDUAL',
-    status: 'DRAFT',
-    homeBranchId: '22222222-2222-4222-8222-222222222222',
-    displayName,
-    rowVersion: 0,
-  },
+const person = (displayName: string, id = 1): MemberSummary => ({
+  id: `1e000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
+  memberNumber: null,
+  memberType: 'INDIVIDUAL',
+  status: 'DRAFT',
+  homeBranchId: '22222222-2222-4222-8222-222222222222',
+  homeBranchName: 'Head Office',
+  displayName,
+  createdAt: '2026-01-12T08:30:00Z',
+  rowVersion: 0,
 });
 const found = (names: string[], number = 0, totalItems = names.length): SearchOutcome => ({
   kind: 'found',
-  rows: names.map((name, index) => row(name, index + 1)),
+  members: names.map((name, index) => person(name, index + 1)),
   page: {
     number,
     size: 20,

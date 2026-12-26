@@ -21,7 +21,7 @@ export const getMember = cache(async (memberId: string) => {
 });
 
 /** The member's current identifiers, at most one of each type. Cached for the request: a draft's
- * header, its Overview and its Identity tab all read it. */
+ * Overview and header and the Identity tab all read it. */
 export const getMemberIdentifiers = cache(async (memberId: string) => {
   return await apiGet(`${path(memberId)}/identifiers`, memberIdentifiersSchema);
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageSchema, uuidSchema } from '@/lib/api/wire';
+import { instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
 
 /**
  * A row of the society's register (`GET /api/v1/members`, platform #532, ADR 0062). It carries no
@@ -14,7 +14,11 @@ export const memberSummarySchema = z
     member_type: z.string(),
     status: z.string(),
     home_branch_id: uuidSchema,
+    /** The branch's name today, whether or not the reader holds `branch.view`. */
+    home_branch_name: z.string(),
     display_name: z.string(),
+    /** When the application was started. */
+    created_at: instantSchema,
     row_version: z.number().int(),
   })
   .transform((member) => ({
@@ -23,7 +27,9 @@ export const memberSummarySchema = z
     memberType: member.member_type,
     status: member.status,
     homeBranchId: member.home_branch_id,
+    homeBranchName: member.home_branch_name,
     displayName: member.display_name,
+    createdAt: member.created_at,
     rowVersion: member.row_version,
   }));
 

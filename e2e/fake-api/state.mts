@@ -663,6 +663,10 @@ export interface FakeMember {
   consents?: FakeConsent[];
   /** The ISO day an application was refused or withdrawn, or a member left. */
   closedOn?: string;
+  /** When it was last submitted. */
+  submittedAt?: string;
+  /** The business date of admission, `dd-MM-yyyy`. */
+  admittedOn?: string;
   createdAt?: string;
   updatedAt?: string;
 }

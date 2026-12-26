@@ -63,6 +63,10 @@ const detailsSchema = z
     addresses: z.array(addressSchema),
     created_at: instantSchema,
     updated_at: instantSchema,
+    /** Who started the application, and alone may change it. */
+    created_by: uuidSchema.nullable(),
+    /** The business date of admission; `null` before it. */
+    admitted_on: businessDateSchema.nullable(),
   })
   .transform((details) => ({
     preferredLanguage: details.preferred_language,
@@ -70,6 +74,8 @@ const detailsSchema = z
     addresses: details.addresses,
     createdAt: details.created_at,
     updatedAt: details.updated_at,
+    createdBy: details.created_by,
+    admittedOn: details.admitted_on,
   }));
 
 export const memberRecordSchema = z

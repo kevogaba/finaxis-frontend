@@ -83,7 +83,11 @@ test.describe('fake API members (platform #532, V76)', () => {
         member_type: 'INDIVIDUAL',
         status: 'DORMANT',
         home_branch_id: IDS.headOffice,
+        home_branch_code: 'HEAD_OFFICE',
+        home_branch_name: 'Head Office',
         display_name: 'Wanjiru Example',
+        submitted_at: null,
+        created_at: '2026-01-05T09:00:00Z',
         row_version: 3,
       },
     ]);
@@ -97,9 +101,23 @@ test.describe('fake API members (platform #532, V76)', () => {
     expect(drafts.page.total_items).toBe(2);
   });
 
-  test('refuses a status or a branch id it cannot read', async ({ request }) => {
+  test('narrows by type, and to the members the caller started', async ({ request }) => {
+    const { list } = await reader(request, 'members');
+    const joint = await list('?member_type=JOINT');
+    expect(joint.items.map(({ id }) => id)).toEqual([MEMBER_IDS.exiting]);
+    const mine = await list('?status=DRAFT&captured_by_me=true');
+    expect(mine.items.map(({ id }) => id)).toEqual([MEMBER_IDS.draft]);
+    expect((await list('?status=DRAFT&captured_by_me=false')).page.total_items).toBe(2);
+  });
+
+  test('refuses a filter it cannot read', async ({ request }) => {
     const { get } = await reader(request, 'members');
-    for (const query of ['?status=NOPE', '?branch_id=nope']) {
+    for (const query of [
+      '?status=NOPE',
+      '?branch_id=nope',
+      '?member_type=TRUST',
+      '?captured_by_me=mine',
+    ]) {
       const response = await get(query);
       expect(response.status()).toBe(400);
       expect(await codeOf(response)).toBe('invalid_parameter');
@@ -137,7 +155,10 @@ test.describe('fake API members (platform #532, V76)', () => {
       member_type: 'INDIVIDUAL',
       status: 'ACTIVE',
       home_branch_id: IDS.headOffice,
+      home_branch_code: 'HEAD_OFFICE',
+      home_branch_name: 'Head Office',
       display_name: 'Achieng Sample',
+      submitted_at: null,
       preferred_language: 'sw',
       person: {
         first_name: 'Achieng',
@@ -172,6 +193,12 @@ test.describe('fake API members (platform #532, V76)', () => {
       ],
       created_at: '2026-01-12T08:30:00Z',
       updated_at: '2026-02-03T11:05:00Z',
+      created_by: IDS.checker,
+      submitted_by: null,
+      decided_by: null,
+      status_reason: null,
+      pending_change_id: null,
+      admitted_on: '14-01-2026',
       row_version: 3,
     });
   });
@@ -276,6 +303,8 @@ test.describe('fake API members (platform #532, V76)', () => {
     expect(await names({ name: ' DRAFTEE ' })).toEqual(['Amina Draftee', 'Bakari Draftee']);
     expect(await names({ member_number: ' GF-000026 ' })).toEqual(['Wanjiru Example']);
     expect(await names({ member_number: 'GF-00002' })).toEqual([]);
+    expect(await names({ name: 'umoja', member_type: 'CORPORATE' })).toHaveLength(1);
+    expect(await names({ name: 'umoja', member_type: 'INDIVIDUAL' })).toEqual([]);
     const identifier = (identifier_type: string, value: string) =>
       names({ identifier: { identifier_type, value } });
     expect(await identifier('NATIONAL_ID', '1123-45 67')).toEqual(['Achieng Sample']);
@@ -400,8 +429,9 @@ test.describe('fake API members (platform #532, V76)', () => {
       preferred_language: 'sw',
       person: { first_name: 'Neema', middle_name: null, last_name: 'Example', gender: null },
       addresses: [],
+      created_by: IDS.jane,
+      admitted_on: null,
     });
-    // Its author reads its identifiers whole, which is how the app knows them (MG-2).
     expect(await (await get(`/${body.id}/identifiers`)).json()).toMatchObject({ masked: false });
   });
 

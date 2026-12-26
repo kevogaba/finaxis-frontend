@@ -114,36 +114,40 @@ describe('languageOptions', () => {
 });
 
 describe('draftEditBlock', () => {
-  const draft = { status: 'DRAFT', homeBranchId: HEAD_OFFICE, displayName: 'Amina Sample' };
-  const own = { masked: false };
+  const ME = '0a000000-0000-4000-8000-000000000001';
+  const draft = {
+    status: 'DRAFT',
+    homeBranchId: HEAD_OFFICE,
+    displayName: 'Amina Sample',
+    createdBy: ME,
+  };
+  const theirs = { ...draft, createdBy: '0a000000-0000-4000-8000-000000000002' };
+  const block = (member: typeof draft, holder: PermissionHolder, userId: string | undefined = ME) =>
+    draftEditBlock(member, userId, holder);
 
   it('is open to the author of a draft', () => {
-    expect(draftEditBlock(draft, own, tenantWide)).toBeNull();
-    expect(draftEditBlock(draft, own, atHeadOffice(true))).toBeNull();
+    expect(block(draft, tenantWide)).toBeNull();
+    expect(block(draft, atHeadOffice(true))).toBeNull();
   });
 
   it('says what closes it', () => {
-    expect(draftEditBlock({ ...draft, status: 'ACTIVE' }, own, tenantWide)).toBe('not-draft');
-    expect(draftEditBlock(draft, own, viewer)).toBe('no-access');
-    expect(draftEditBlock({ ...draft, homeBranchId: WESTLANDS }, own, atHeadOffice(true))).toBe(
-      'no-access',
-    );
-    expect(draftEditBlock(draft, own, atHeadOffice(false))).toBe('select-branch');
-    expect(draftEditBlock(draft, { masked: true }, tenantWide)).toBe('not-author');
+    expect(block({ ...draft, status: 'ACTIVE' }, tenantWide)).toBe('not-draft');
+    expect(block(draft, viewer)).toBe('no-access');
+    expect(block({ ...draft, homeBranchId: WESTLANDS }, atHeadOffice(true))).toBe('no-access');
+    expect(block(draft, atHeadOffice(false))).toBe('select-branch');
+    expect(block(theirs, tenantWide)).toBe('not-author');
     // Choosing the branch would not open somebody else's.
-    expect(draftEditBlock(draft, { masked: true }, atHeadOffice(false))).toBe('not-author');
+    expect(block(theirs, atHeadOffice(false))).toBe('not-author');
+  });
+
+  it('is nobody’s where the platform names no author', () => {
+    expect(draftEditBlock({ ...draft, createdBy: null }, undefined, tenantWide)).toBe('not-author');
   });
 
   it('offers no change to a draft whose details were erased, to its author either', () => {
     const erased = { ...draft, displayName: '[erased]' };
-    expect(draftEditBlock(erased, own, tenantWide)).toBe('erased');
-    expect(draftEditBlock(erased, null, tenantWide)).toBe('erased');
-    expect(draftEditBlock(erased, own, viewer)).toBe('erased');
-  });
-
-  it('does not call a draft somebody else’s when its identifiers could not be read', () => {
-    expect(draftEditBlock(draft, null, tenantWide)).toBe('unknown');
-    expect(draftEditBlock({ ...draft, status: 'ACTIVE' }, null, tenantWide)).toBe('not-draft');
+    expect(block(erased, tenantWide)).toBe('erased');
+    expect(block(erased, viewer)).toBe('erased');
   });
 });
 

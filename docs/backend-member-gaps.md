@@ -4,8 +4,8 @@ What the Members workspace needs and the platform's member API does not give, fo
 module on 2026-12-24. The frontend does **not** change the backend: each gap is handled in the UI and
 listed here so that it can be raised in the platform repository.
 
-- **Evidence:** `kevogaba/finaxis-platform` `main`, first at `647a9e9` and checked again at `8161a2e` (pull requests 775, 776,
-  781, 782 and 784 merged), by reading every member, employer, signatory, document, consent and message template route,
+- **Evidence:** `kevogaba/finaxis-platform` `main`, first at `647a9e9`, checked again at `8161a2e` and at `a3dd670` with the
+  open pull request 808 (`53216b8`), by reading every member, employer, signatory, document, consent and message template route,
   ADR 0062, and the open issues of the member epic (530). No live probes.
 - Entries are `MG-n`, **Open** until the platform closes them. Priorities: P1 blocks an honest screen,
   P2 has a workaround, P3 is a convenience. Re-verify before each chunk.
@@ -15,67 +15,45 @@ listed here so that it can be raised in the platform repository.
 
 ## What `main` serves today
 
-At `8161a2e`: MG-6, MG-7, MG-11 and MG-12 are **closed**, MG-10 is closed for employers, and MG-13 to MG-20 are new.
+At `a3dd670`: MG-1 to MG-12 are **closed**, MG-13 to MG-20 are still open, and MG-21 to MG-23 are new. Pull request 808 closes none.
 
-| Area                                    | Gaps still open                     |
-| --------------------------------------- | ----------------------------------- |
-| Register and applications               | MG-1, MG-2, MG-3, MG-4, MG-5, MG-10 |
-| Identity numbers and related parties    | MG-8, MG-18, MG-19                  |
-| Employers and employments               | MG-8, MG-17                         |
-| Joint, group and corporate members      | MG-1, MG-5, MG-8                    |
-| Consent, data-subject requests, erasure | MG-13, MG-14, MG-15, MG-16          |
-| Documents                               | MG-1, MG-20                         |
-| By-laws, identity checks                | None of their own                   |
-| Message templates                       | MG-9                                |
+| Area                                    | Gaps still open            |
+| --------------------------------------- | -------------------------- |
+| Identity numbers and related parties    | MG-18, MG-19               |
+| Employments                             | MG-17                      |
+| Changes to an admitted member           | MG-21, MG-22, MG-23        |
+| Applications and history                | MG-22                      |
+| Consent, data-subject requests, erasure | MG-13, MG-14, MG-15, MG-16 |
+| Documents                               | MG-20                      |
 
-**No route moves a member out of `DRAFT`.** Submission, return, rejection, approval and admission are issue 543. Until then
-identity checks, admitted members' screens and everything after them have no member to act on.
+Until an institution's regulatory pack holds the KYC keys (`docs/operations/publish-member-kyc-keys.md` in the platform, 2027-01-02
+at the earliest), no application can be submitted: readiness answers `blocked_by`, and a submission `regulatory.parameter_missing`.
 
-## MG-1. An officer cannot see what an application still needs (P1, Open)
+## MG-1. An officer cannot see what an application still needs (P1, Closed at `a3dd670`)
 
-**Gap.** What must be present depends on the institution's regulatory pack (identity numbers, documents,
-tax number, languages) and its by-laws (member types). Those are readable only under
-`regulatory_policy.view` and `bylaw.view`, which only administrators hold by default. An officer with
-`member.capture` would learn what is missing only when a submission is refused.
+**Resolution.** `GET /members/capture-options` answers the member types and languages under `member.capture`, and
+`GET /members/{id}/readiness` lists each unmet requirement of a draft with its section, from the check a submission runs. What the
+institution's setup lacks is under `blocked_by`. Which identity documents count is the pack's, never the screen's to assume.
 
-**Frontend handling.** The section list says "Added" or "Not started" and claims no requirement beyond
-the platform's fixed rules. A language that is not supported is refused on save and named. The by-laws'
-member types are checked when any member is captured, an individual included, and the refusal is named.
-**Ask.** Two reads under `member.capture`: the choices for a new application (allowed member types and
-supported languages), and a draft's readiness (each unmet requirement as a code, from the same check
-submission runs). Best built with issue 543, which writes that check.
+## MG-2. A member does not say who captured it (P2, Closed at `a3dd670`)
 
-## MG-2. A member does not say who captured it (P2, Open)
+**Resolution.** `created_by`, `submitted_by`, `submitted_at` and `decided_by` on the member. A draft's author is now read from `created_by`, not
+from whether its identifiers are masked. They are ids alone (MG-22).
 
-**Gap.** Only the author may edit a draft, but `GET /members/{id}` has no author.
+## MG-3. A draft cannot be withdrawn (P1, Closed at `a3dd670`)
 
-**Frontend handling.** `GET /members/{id}/identifiers` answers `masked: false` to exactly a draft's
-author, so that is used, at the cost of a second read. **Ask.** `created_by` on the member, as other
-maker-checker records have; later also who submitted and who decided.
+**Resolution.** `POST /members/{id}/withdraw` with a reason, for a draft or an approved application: by its author with
+`member.capture`, or by anybody else with `member.approve`. It ends the application and erases nothing.
 
-## MG-3. A draft cannot be withdrawn (P1, Open)
+## MG-4. No history of a member (P2, Closed at `a3dd670`)
 
-**Gap.** ADR 0062's lifecycle has `DRAFT` to `WITHDRAWN` and `APPROVED` to `WITHDRAWN`, but there is no
-route, and issue 543's scope names submit, return, reject, approve and admit, not withdraw. A mistaken or
-abandoned draft, with its personal data, stays for good. Only its author may change it, so one whose author has left is stranded too.
+**Resolution.** `GET /members/{id}/transitions`, paginated, newest first, with the reason of each. For a move made before `V90` only the
+newest reason was kept.
 
-**Frontend handling.** No action is shown. **Ask.** Add both withdrawals to issue 543.
+## MG-5. The member list has two filters (P3, Closed at `a3dd670`)
 
-## MG-4. No history of a member (P2, Open)
-
-**Gap.** Every transition is logged, but nothing serves the log.
-
-**Frontend handling.** No Activity tab. **Ask.** A paginated read of a member's transitions under
-`member.view`: from, to, when, by whom and the reason.
-
-## MG-5. The member list has two filters (P3, Open)
-
-**Gap.** `GET /members` takes one status and one branch. An officer cannot list their own drafts or one
-member type, and a row has no date, so a queue cannot show what has waited longest. The search has no member type filter, so choosing a signatory, who must be an individual, also returns groups and companies.
-
-**Frontend handling.** One tab per status, ordered by name. **Ask.** `member_type` and
-`captured_by_me` filters, and the captured and submitted dates on the row, with oldest first for the
-queues.
+**Resolution.** `member_type` and `captured_by_me` on the list, `member_type` on the search, `created_at` and `submitted_at` on a row, and the
+submitted, reviewed and approved applications oldest submission first.
 
 ## MG-6. An employer proposal cannot be withdrawn (P2, Closed by platform 775)
 
@@ -86,33 +64,20 @@ code; a withdrawn change leaves the employer as it was.
 
 **Resolution.** `GET /tenant/employers?q=` finds part of a name or of a code.
 
-## MG-8. A refusal about one entry of a set does not say which (P3, Open)
+## MG-8. A refusal about one entry of a set does not say which (P3, Closed at `a3dd670`)
 
-**Gap.** Identity numbers and related parties are saved as whole sets (up to 6 and 20). A refusal such as
-`member.guardian_required` or `member.identifier_invalid` carries a code and a sentence, never the entry,
-because it must not repeat a name or a value. Employments and signatories are refused the same way.
+**Resolution.** A refusal about one entry carries `violations[0].field`: `identifiers[i]`, `related_parties[i]`, `employments[i]` or
+`signatories[i]`, the place in the request. A rule about the whole set names none.
 
-**Frontend handling.** The form checks the same rules first and marks the field; a refusal that still
-comes back is shown for the whole form. **Ask.** The entry's position in the request, or the identifier's
-type, as a structured property. Neither is personal data.
+## MG-9. Message templates publish no placeholders and take no version (P2, Closed at `a3dd670`)
 
-## MG-9. Message templates publish no placeholders and take no version (P2, Open)
+**Resolution.** The read answers `placeholders` and `required_placeholders`, and the save takes `row_version` and refuses a stale one with 409
+`notification.template_stale`. The version is optional: a save without it still replaces whatever is stored, so the screen always sends it
+once a wording exists.
 
-**Gap.** Each message accepts a closed set of `{placeholder}` names, and one requires `{code}`, but no
-route returns them and a wrong one is a 422. The save takes no `row_version`, though the read returns one,
-so the second of two people editing silently replaces the first's text.
+## MG-10. Member rows carry only the branch's id (P3, Closed at `a3dd670`)
 
-**Frontend handling.** A copy of the catalogue pinned by a test, and a re-read before the save that
-refuses a changed template (a small window remains). **Ask.** The placeholders on the read, and an
-optional `row_version` on the save.
-
-## MG-10. Member rows carry only the branch's id (P3, Open for the branch)
-
-**Gap.** The list, search and record return `home_branch_id`. A reader with `member.view` but not
-`branch.view` cannot look its name up.
-
-**Frontend handling.** The profile's own branches are used first, then a short id. **Ask.** The home branch's code and name beside its id. An employment
-carries its employer's since 775.
+**Resolution.** `home_branch_code` and `home_branch_name` on the row, the search and the record.
 
 ## MG-11. Changes to an employer wait unseen (P2, Closed by platform 775)
 
@@ -191,16 +156,33 @@ identity document can't open it to check it without `member_document.view`.
 previewed. The author sees no download they may not make. **Ask.** A flag for what is withheld, the content type and size, and the
 author's own files while the application is a draft.
 
+## MG-21. A change to an admitted member replaces a set whose values are masked (P1, Open)
+
+**Gap.** `POST /members/{id}/changes` replaces a whole section. After admission identity numbers, payroll numbers, contacts and
+related parties' numbers are masked for everybody, so changing one entry means typing every other hidden value again. A slip becomes
+a real change, and an entry left out is a removal.
+
+**Frontend handling.** None yet: the screens of issue 545 decide it. **Ask.** Let an entry name the row it keeps by id, without its value.
+
+## MG-22. A member's people are ids alone (P2, Open)
+
+**Gap.** `created_by`, `submitted_by`, `decided_by`, a transition's `actor_id`, a change's `proposed_by` and a review's actors are
+ids. Naming one needs `user.view`, which officers do not hold. The accounting routes answer `{ id, display_name }` without it.
+
+**Frontend handling.** "You" for the reader's own id, and no name for another person. **Ask.** The same `{ id, display_name }` here.
+
+## MG-23. A change does not say what it still needs (P2, Open)
+
+**Gap.** A change that lacks a document, a tax number or an identity number is refused only when the second person approves it.
+
+**Frontend handling.** None yet. **Ask.** The unmet requirements on the change, as readiness has them for an application.
+
 ## Not built yet: what the open issues do not mention
 
 These are not gaps: the routes do not exist. Each chunk that waits for one checks this list first.
 
 | Platform issue                  | What the screens need                                                             |
 | ------------------------------- | --------------------------------------------------------------------------------- |
-| 543, review and admission       | Withdrawal of a draft (MG-3); what a submission still needs (MG-1)                |
-| 544, entrance fee               | The fee in force, readable by whoever admits, and the journal it posted           |
-| 545, changes to a member        | The waiting change with its old and new values, masked; withdrawal by its author  |
-| 546, KYC refresh                | The next due date (`kyc_due_on` is always null today); a list of reviews due      |
 | 547, dormancy, suspension, exit | An exit's notice end date; a list of suspensions and exits waiting for a decision |
 | 548, guarantors                 | A member's acknowledgements with their expiry; resend and cancel                  |
 | 549, import                     | Download of the dry-run report; withdrawal of a batch by its author               |

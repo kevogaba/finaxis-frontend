@@ -2,12 +2,11 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
 import { PageStack } from '@/components/data-display/page-stack';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { RelatedPartyActions } from '@/modules/members/applications/components/related-party-actions';
-import { readDraftEditBlock } from '@/modules/members/applications/draft-access';
+import { editBlockFor } from '@/modules/members/applications/draft-access';
 import {
   isKnownKind,
   KIND_WORDS,
@@ -38,8 +37,7 @@ export default async function MemberRelatedPartiesPage({ params }: MemberRelated
   }
   const { masked, parties, rowVersion } = set.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
-  const editable =
-    (await readDraftEditBlock(member.value, permissionHolder(resolved?.profile))) === null;
+  const editable = editBlockFor(member.value, resolved?.profile) === null;
   // Either is said once: twenty people, or shares that leave nothing for another nominee.
   const noRoom = editable ? noRoomFor('NOMINEE', parties) : null;
   const base = `/members/${memberId}/edit/related-parties`;

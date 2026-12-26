@@ -284,6 +284,25 @@ test.describe('member applications', () => {
     await expect(field(page, /^National ID$/)).toHaveValue(held);
   });
 
+  test('narrows the drafts to the reader’s own, and by type, in the URL', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, LIST, { heading: 'Applications' });
+    await expect(rowsOf(page, 'Applications')).toHaveCount(3);
+    await selectMuiOption(page, 'Started by', /Me/);
+    await expect(page).toHaveURL(/captured_by_me=true/);
+    await expect(rowsOf(page, 'Applications')).toHaveCount(2);
+    await expect(rowsOf(page, 'Applications').nth(1)).toContainText('Amina Draftee');
+    await expect(rowsOf(page, 'Applications').nth(1)).toContainText('5 Jan 2026');
+
+    await selectMuiOption(page, 'Type', /Joint/);
+    await expect(mainText(page, 'No drafts match these filters.')).toBeVisible();
+    await main(page).getByRole('link', { name: 'Clear filters' }).click();
+    await expect(rowsOf(page, 'Applications')).toHaveCount(3);
+  });
+
   test('keeps another person’s draft closed', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'members');
     const theirs = `/members/${MEMBER_IDS.checkerDraft}`;
@@ -335,6 +354,7 @@ test.describe('member applications', () => {
     await enterAdmin(page, LIST, { heading: 'Applications' });
     await expect(mainText(page, 'Only members of branches you can view are shown.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Start application' })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Started by' })).toHaveCount(0);
     await page.goto(START);
     await expect(mainText(page, "Your role doesn't let you start applications.")).toBeVisible();
   });
