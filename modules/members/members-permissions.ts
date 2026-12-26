@@ -12,6 +12,9 @@ export const MEMBER_IDENTITY_VERIFY = 'member_identity.verify';
 /** Deciding an application, and withdrawing somebody else's. */
 export const MEMBER_APPROVE = 'member.approve';
 
+/** Deciding on a change somebody else proposed to an admitted member. */
+export const MEMBER_CHANGE_APPROVE = 'member_change.approve';
+
 /** Opening a member's documents, other than a photo and a signature. */
 export const MEMBER_DOCUMENT_VIEW = 'member_document.view';
 

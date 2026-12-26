@@ -48,6 +48,9 @@ import {
 /** Never the member's name: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Member record' };
 
+const PENDING_CHANGE =
+  'A change to this record is waiting for a second person. See it under Changes.';
+
 interface MemberRecordLayoutProps {
   children: ReactNode;
   params: Promise<{ memberId: string }>;
@@ -145,7 +148,10 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           )
         }
         note={
-          (block && DRAFT_NOTE[block]) ?? blocked ?? branchNote(record, profile?.user_id, holder)
+          (block && DRAFT_NOTE[block]) ??
+          blocked ??
+          branchNote(record, profile?.user_id, holder) ??
+          (record.pendingChangeId === null ? undefined : PENDING_CHANGE)
         }
       />
       <RecordTabs
@@ -164,6 +170,8 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           { href: `${base}/documents`, label: 'Documents' },
           { href: `${base}/consents`, label: 'Consent' },
           ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
+          // Changes are proposed to a member, never to an application.
+          ...(record.admittedOn === null ? [] : [{ href: `${base}/changes`, label: 'Changes' }]),
           { href: `${base}/history`, label: 'History' },
         ]}
       />

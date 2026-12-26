@@ -11,6 +11,7 @@ import { businessCalendarRoutes } from './routes/business-calendar.mts';
 import { dataRequestRoutes } from './routes/data-requests.mts';
 import { employerRoutes } from './routes/employers.mts';
 import { memberApplicationRoutes } from './routes/member-applications.mts';
+import { memberChangeRoutes } from './routes/member-changes.mts';
 import { memberRoutes } from './routes/members.mts';
 import { marketHolidayRoutes } from './routes/market-holidays.mts';
 import { failedJobRoutes } from './routes/failed-jobs.mts';
@@ -45,6 +46,7 @@ const routes: Route[] = [
   ...bylawRoutes,
   ...messageTemplateRoutes,
   ...memberApplicationRoutes,
+  ...memberChangeRoutes,
   ...memberRoutes,
   ...employerRoutes,
   ...dataRequestRoutes,

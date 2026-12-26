@@ -90,6 +90,7 @@ describe('memberRecordSchema', () => {
       submittedBy: null,
       submittedAt: null,
       statusReason: null,
+      pendingChangeId: null,
       admittedOn: '14-01-2026',
       rowVersion: 3,
     });

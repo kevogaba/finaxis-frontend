@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
+import { membersNavigationItems } from '@/modules/members/members-navigation';
 import { landingPath } from './landing';
 import { homeModules, openableModules, TENANT_MODULES } from './tenant-modules';
 
@@ -65,11 +66,10 @@ describe('homeModules', () => {
     expect(members?.links.map(({ label }) => label)).toEqual([
       'Register',
       'Applications',
+      'Changes',
       'Find a member',
-      'Employers',
-      'Data requests',
     ]);
-    expect(members?.pageCount).toBeUndefined();
+    expect(members?.pageCount).toBe(membersNavigationItems.length);
     expect(accounting?.links.map(({ label }) => label)).toEqual([
       'Manual journals',
       'Posted journals',

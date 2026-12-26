@@ -39,7 +39,9 @@ Everything the platform offers for members has a screen, up to the end of its E2
 | 16  | [Entrance fee](2026-12-25-members-16-entrance-fee.md), and its mapping set                                              | now                       |
 | 17a | [Consent](2026-12-24-members-17a-consent.md)                                                                            | now                       |
 | 17b | [Data-subject requests](2026-12-24-members-17b-data-requests.md)                                                        | now                       |
-| 18  | Changes to an admitted member, with a second person                                                                     | after 13b                 |
+| 18a | [Changes to a member](2026-12-25-members-18a-changes.md): see them, and decide as a second person                       | now                       |
+| 18b | Propose a change of branch, language, name, personal details, addresses, signatories and documents                      | after 18a                 |
+| 18c | Propose a change of numbers, employment and related parties, whose hidden values are typed again (MG-21)                | after 18b                 |
 | 19  | KYC reviews and standing                                                                                                | after 13b                 |
 | P   | The platform's default message templates (Platform administration)                                                      | after 19                  |
 | 20  | Dormancy, suspension and exit                                                                                           | platform issue 547 merges |

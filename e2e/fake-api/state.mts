@@ -734,6 +734,38 @@ export interface FakeMemberDocument {
   content: string;
 }
 
+/** One side of a change to a member: the sections it touches, whole (`MemberChangePayload`). */
+export interface FakeChangeSide {
+  homeBranchId?: string;
+  /** Of an individual, or what any other member is called. */
+  person?: FakeMemberPerson;
+  name?: string;
+  addresses?: FakeMemberAddress[];
+  preferredLanguage?: string;
+  identifiers?: Pick<FakeMemberIdentifier, 'type' | 'value' | 'expiresOn'>[];
+  relatedParties?: Omit<FakeRelatedParty, 'id'>[];
+  employments?: Omit<FakeEmployment, 'id'>[];
+  mandate?: { mandateRule?: FakeMember['mandateRule']; signatories: FakeSignatory[] };
+}
+
+/** A change to an admitted member, which a second person decides (platform #545, V88). */
+export interface FakeMemberChange {
+  id: string;
+  memberId: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionReason?: string;
+  rowVersion: number;
+  before: FakeChangeSide;
+  after: FakeChangeSide;
+  /** Whether files may be attached to it. */
+  declaresDocuments: boolean;
+  documents: (FakeMemberDocument & { replaces: string[] })[];
+}
+
 /** What the pack's KYC keys ask of a member (ADR 0062 P3). */
 export interface FakeMemberKyc {
   /** The identity numbers accepted, of which one is needed. */
@@ -1007,6 +1039,8 @@ export interface RunState {
   memberKyc?: FakeMemberKyc;
   /** The society's members (#532, V76). */
   members?: FakeMember[];
+  /** #545: the changes proposed to them, the oldest first. */
+  memberChanges?: FakeMemberChange[];
   /** #542: what members ask about their own data; absent reads as none. */
   dataRequests?: FakeDataRequest[];
   /** The institution's employers (platform pull request 775, V84). */

@@ -6,6 +6,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { PageSkeleton } from '@/components/data-display/page-skeletons';
 import { shapeFor } from '@/components/data-display/route-skeleton';
+import { MEMBER_LISTS } from './member-lists';
 import { RAIL_EXPANDED_WIDTH } from './workspace-drawer';
 
 /** Home, and the page that decides whether to show it, have no rail. */
@@ -50,7 +51,7 @@ export function AppLoading() {
       ? 'record'
       : workspace === 'members'
         ? // It opens on its register, whose records sit right beneath it.
-          shapeFor(pathname, '/members', 'list', ['/members/applications', '/members/employers'])
+          shapeFor(pathname, '/members', 'list', MEMBER_LISTS)
         : section === undefined
           ? 'overview'
           : shapeFor(pathname, `/${workspace}/${section}`, 'list');
