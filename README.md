@@ -204,7 +204,8 @@ app/
 │   │                              # access, Branch assignments and Audit tabs)
 │   ├── shares/                # Shares workspace (tenant contexts): the members' share accounts
 │   │                            # (accounts/, with an account's Overview and Statement), what waits for a
-│   │                            # decision (requests/: transfers, reversals, loan offsets) and the share
+│   │                            # decision (requests/: transfers, reversals, loan offsets), who is behind with
+│   │                            # their compulsory shares (behind/) and the share
 │   │                            # products (products/), a product's versions and their terms
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
@@ -327,7 +328,8 @@ modules/
 │                                # and cards (modules/administration/overview/)
 ├── shares/                    # Shares module: access check, navigation, accounts/ (contract, query,
 │                                # rules, service, tables, payments and their reversal), requests/ (transfers, reversals and
-│                                # loan offsets), openings/ (members' opening shares) and
+│                                # loan offsets), buildup/ (who is behind, and nominees' parts),
+│                                # openings/ (members' opening shares) and
 │                                # products/ (contract, schemas, rules, service, Server Actions, forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,

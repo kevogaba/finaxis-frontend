@@ -3272,6 +3272,91 @@ const decidesShareRequests = () =>
     'journal.reverse',
   );
 
+/** Three members behind with their compulsory shares, one of them at Westlands. */
+const sharesBehindScenario = (): RunState => ({
+  ...shareAccountsScenario('share_account.view'),
+  shareArrears: [
+    {
+      memberId: MEMBER_IDS.esther,
+      milestone: 'INITIAL',
+      dueOn: '2026-08-01',
+      required: '5000.00',
+      paid: '1250.00',
+    },
+    {
+      memberId: MEMBER_IDS.farida,
+      milestone: 'FULL',
+      dueOn: '2026-07-15',
+      required: '20000.00',
+      paid: '0.00',
+    },
+    {
+      memberId: MEMBER_IDS.westlands,
+      milestone: 'FULL',
+      dueOn: '2026-09-01',
+      required: '20000.00',
+      paid: '15000.00',
+    },
+  ],
+});
+
+/** Daudi has died. Their first nominee already has a part of the shares. */
+function shareNomineesScenario(): RunState {
+  const state = shareAccountsScenario('share_account.view', 'share_transfer.request');
+  const nominee = (serial: number, fullName: string, allocationPercent: string) => ({
+    id: `1e300000-0000-4000-8000-00000000004${String(serial)}`,
+    kind: 'NOMINEE' as const,
+    fullName,
+    relationship: 'Child',
+    contact: '+254700000102',
+    allocationPercent,
+  });
+  return {
+    ...state,
+    members: state.members?.map((member) =>
+      member.id === MEMBER_IDS.daudi
+        ? {
+            ...member,
+            status: 'EXITING',
+            relatedParties: [
+              nominee(1, 'Neema Sample', '40.00'),
+              nominee(2, 'Tumaini Sample', '50.00'),
+            ],
+          }
+        : member,
+    ),
+    memberExits: [
+      {
+        id: '1eb00000-0000-4000-8000-000000000041',
+        memberId: MEMBER_IDS.daudi,
+        kind: 'DECEASED',
+        status: 'REQUESTED',
+        noticeGivenOn: '2026-08-20',
+        effectiveOn: '2026-08-20',
+        previousStatus: 'ACTIVE',
+        requestedBy: IDS.checker,
+        requestedAt: '2026-08-20T08:00:00Z',
+        rowVersion: 0,
+      },
+    ],
+    shareMovements: [
+      ...(state.shareMovements ?? []),
+      {
+        id: '5b100000-0000-4000-8000-000000000901',
+        accountId: SHARE_ACCOUNT_IDS.daudi,
+        type: 'TRANSFER_OUT',
+        amount: '-8000.00',
+        valueDate: '2026-08-28',
+        sourceReference: 'transfer:5b400000-0000-4000-8000-000000000041',
+        journalEntryId: '5b200000-0000-4000-8000-000000000901',
+        reversesMovementId: null,
+        reason: null,
+        createdBy: IDS.checker,
+      },
+    ],
+  };
+}
+
 // Layer 15 (profile) seed IDs — 15000000-… per the lane rules; never reused.
 const PROFILE_IDS = {
   legacyRole: '15000000-0000-4000-8000-000000000001',
@@ -6789,6 +6874,10 @@ const BUILDERS = {
     };
   },
   'share-requests-reader': () => shareRequestsScenario(),
+  'shares-behind': sharesBehindScenario,
+  'share-nominees': shareNomineesScenario,
+  /** The same account for a reader of shares alone, who can't tell that its member is leaving. */
+  'share-nominees-without-members': () => withoutPermission(shareNomineesScenario(), 'member.view'),
   'share-accounts-empty': () => ({
     ...shareAccountsScenario('share_account.view'),
     shareAccounts: [],

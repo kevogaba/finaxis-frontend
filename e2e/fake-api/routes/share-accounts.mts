@@ -115,7 +115,7 @@ function list(context: RouteContext): void {
   });
 }
 
-function visibleAccount(context: RouteContext) {
+export function visibleAccount(context: RouteContext) {
   const { access, visibility } = reader(context);
   const id = context.params.account_id ?? '';
   if (!UUID.test(id)) throw invalidParameter('share_account_id');

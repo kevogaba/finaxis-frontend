@@ -61,3 +61,10 @@ id. `GET /share-transfers`, `/share-reversals` and `/share-offsets` filter by st
 requests can't be listed.
 **Workaround:** the payment is looked for in the account's newest 100 movements. When it isn't there, the page links to
 the account instead of stating an amount.
+
+## SG-9 (P3): a nominee's part names nobody
+
+`GET /share-accounts/{id}/nominee-parts` answers each nominee's `related_party_id`, percentage and amount, with no name, and
+doesn't say which parts have been transferred, only how much in all.
+**Workaround:** the names come from the member's related parties, for a reader who can view members. Whoever asks for the
+transfers keeps track of whose part is done.
