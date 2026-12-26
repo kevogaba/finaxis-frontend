@@ -1094,3 +1094,31 @@ unless stored `false`. The three older ones (user invitations, branch creation, 
   `..._request_pending` (409: one waits for each switch).
 - **`PUT /tenant/settings/{key}`** with `false` on one of the six is 409 `lifecycle.maker_checker_switch_needs_approval`. `true`, and
   `DELETE`, apply at once under `settings.update`.
+
+## Suspend, lift and reactivate
+
+`/api/v1/members/{member_id}/status-requests` and `/api/v1/member-status-requests` (platform #547, `MemberStatusController`,
+`MemberStatusQueueController`). Always a request and a decision: the member does not change until it is approved.
+
+| Route                         | Body                            | Permission, at the home branch                        |
+| ----------------------------- | ------------------------------- | ----------------------------------------------------- |
+| `GET ?page&size`              |                                 | `member.view` (target-aware), newest first            |
+| `POST` (201)                  | `kind`, `reason`, `row_version` | `member_status.change`; the **member's** version      |
+| `POST /{request_id}/approve`  | `row_version`                   | `member_status.approve`; the **request's** version    |
+| `POST /{request_id}/reject`   | `row_version`, `reason`         | `member_status.approve`                               |
+| `POST /{request_id}/withdraw` | `row_version`                   | `member_status.change`, only who asked                |
+| `GET /member-status-requests` | `?status&kind&page&size`        | `member.view` (target-aware), one state, oldest first |
+
+- **Kinds:** `SUSPEND` from `ACTIVE`, `LIFT` from `SUSPENDED`, `REACTIVATE` from `DORMANT`. Any other state is 409
+  `member.status_request_not_allowed`, when asking and when approving.
+- **States:** `PENDING` (the queue's default), `APPROVED`, `REJECTED`, `WITHDRAWN`. One waits for each member: 409
+  `member.status_request_pending`.
+- **Who decides:** not who asked (403 `member.status_checker_is_requester`), unless `require_maker_checker_for_member_status` is
+  `false`. Only who asked withdraws (403 `member.status_request_not_requester`).
+- **Order of a decision:** the member, the request (404), `member.status_request_not_pending`, `member.status_request_stale`, then who
+  may.
+- **A row** has `id`, `member_id`, `kind`, `status`, `reason`, `requested_by`, `requested_at`, `decided_by`, `decided_at`,
+  `decision_reason` and `row_version`. A row of the queue has `member_number`, `display_name` and `member_status` instead of the
+  reasons and the decision. A mutation answers `id`, `member_id`, `status` and `row_version`.
+- **A reason** has 1 to 500 characters. Approving a suspension sends `member.suspended`, which does not say why. The other two send
+  nothing.

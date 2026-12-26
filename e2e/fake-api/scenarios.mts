@@ -1612,6 +1612,66 @@ function membersKycScenario(): RunState {
   };
 }
 
+/** `members-status`: what waits, and what was decided. */
+export const STATUS_REQUEST_IDS = {
+  /** The checker's, to suspend the recorded member. */
+  toDecide: '1ed00000-0000-4000-8000-000000000002',
+  /** Jane's own, to reactivate the dormant member. */
+  own: '1ed00000-0000-4000-8000-000000000003',
+  /** To suspend the recorded member, refused before. */
+  rejected: '1ed00000-0000-4000-8000-000000000001',
+  /** The checker's, to lift the suspension of a member at Westlands. */
+  toLift: '1ed00000-0000-4000-8000-000000000004',
+} as const;
+
+function membersStatusScenario(): RunState {
+  const asked = { kind: 'SUSPEND', status: 'PENDING', requestedBy: IDS.checker } as const;
+  return {
+    ...membersScenario(),
+    statusRequests: [
+      {
+        ...asked,
+        id: STATUS_REQUEST_IDS.rejected,
+        memberId: MEMBER_IDS.recorded,
+        status: 'REJECTED',
+        reason: 'A neighbour complained.',
+        requestedAt: '2026-06-10T09:00:00Z',
+        decidedBy: IDS.jane,
+        decidedAt: '2026-06-11T07:45:00Z',
+        decisionReason: 'A complaint alone is not enough.',
+        rowVersion: 1,
+      },
+      {
+        ...asked,
+        id: STATUS_REQUEST_IDS.toDecide,
+        memberId: MEMBER_IDS.recorded,
+        reason: 'The credit committee found a forged payslip.',
+        requestedAt: '2026-09-03T08:15:00Z',
+        rowVersion: 0,
+      },
+      {
+        ...asked,
+        id: STATUS_REQUEST_IDS.own,
+        memberId: MEMBER_IDS.dormant,
+        kind: 'REACTIVATE',
+        requestedBy: IDS.jane,
+        reason: 'They came to the branch and paid in savings.',
+        requestedAt: '2026-09-04T10:00:00Z',
+        rowVersion: 0,
+      },
+      {
+        ...asked,
+        id: STATUS_REQUEST_IDS.toLift,
+        memberId: MEMBER_IDS.suspended,
+        kind: 'LIFT',
+        reason: 'The dispute was settled.',
+        requestedAt: '2026-09-05T12:30:00Z',
+        rowVersion: 0,
+      },
+    ],
+  };
+}
+
 /** `members-kyc` with two members an import brought in: the second's by the checker, whose tax number
  * was checked since, and the dormant one's by Jane, whose documents nobody has seen yet. */
 function membersImportedScenario(): RunState {
@@ -6053,6 +6113,22 @@ const BUILDERS = {
   'members-changes': membersChangesScenario,
   'members-kyc': membersKycScenario,
   'members-imported': membersImportedScenario,
+  'members-status': membersStatusScenario,
+  'members-status-reader': () =>
+    withoutPermission(membersStatusScenario(), 'member_status.change', 'member_status.approve'),
+  // Whoever asks may decide too.
+  'members-status-alone': () => ({
+    ...membersStatusScenario(),
+    tenantSettings: [
+      {
+        organisationId: IDS.greenfield,
+        key: 'require_maker_checker_for_member_status',
+        value: 'false',
+        valueType: 'BOOLEAN',
+        sensitive: false,
+      },
+    ],
+  }),
   'members-imported-alone': () => ({
     ...membersImportedScenario(),
     tenantSettings: [

@@ -7,6 +7,7 @@ export const MEMBER_LISTS = [
   '/members/applications/rejected',
   '/members/applications/withdrawn',
   '/members/changes',
+  '/members/changes/status',
   '/members/kyc-reviews',
   '/members/data-requests',
   '/members/data-requests/expired',

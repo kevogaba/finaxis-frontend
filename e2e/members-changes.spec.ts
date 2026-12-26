@@ -49,7 +49,7 @@ test.describe('changes to a member', () => {
     await authenticate(context, testInfo, 'members-changes');
     await enterAdmin(page, `/members/${MEMBER_IDS.recorded}`, { heading: 'Achieng Sample' });
     await expect(mainText(page, /waiting for a second person/)).toBeVisible();
-    await page.getByRole('tab', { name: 'Changes' }).click();
+    await page.getByRole('tab', { name: 'Changes', exact: true }).click();
     await expect(table(page, 'Changes').getByRole('row')).toHaveCount(4);
     await table(page, 'Changes')
       .getByRole('row', { name: /Rejected/ })
