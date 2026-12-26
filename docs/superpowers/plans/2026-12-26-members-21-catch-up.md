@@ -20,6 +20,8 @@ guarantor agreements wait for loans, but whether a member may guarantee goes in;
 
 ## The rest of the round, one pull request each
 
-2. Requests to turn a second-person switch off. 3. Suspend, lift and reactivate. 4. Exits: request, evidence, cancelling.
-3. Exits: completion and the queue. 6. Import: upload, trial run, report. 7. Import: decide and withdraw.
-4. Whether a member may guarantee.
+- Requests to turn a second-person switch off.
+- Suspend, lift and reactivate.
+- Exits: request, evidence, cancelling. Then completion and the queue.
+- Import: upload, trial run, report. Then decide and withdraw.
+- Whether a member may guarantee.

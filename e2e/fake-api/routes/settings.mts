@@ -271,6 +271,9 @@ for (const [key, label, description] of GUARDED_SWITCHES) {
   });
 }
 export type GuardedSwitch = (typeof GUARDED_SWITCHES)[number][0];
+/** Turned off only by an approved request (routes/switch-requests.mts). */
+export const isGuardedSwitch = (key: string): key is GuardedSwitch =>
+  GUARDED_SWITCHES.some(([guarded]) => guarded === key);
 
 function tenantAccess(context: RouteContext): AccessContext {
   const access = requireContext(context);
@@ -444,6 +447,13 @@ export const settingsRoutes: Route[] = [
     }
     const definition = writable(access, key);
     const value = canonical(definition, raw);
+    if (isGuardedSwitch(key) && value === 'false') {
+      throw problem(
+        409,
+        'lifecycle.maker_checker_switch_needs_approval',
+        'Turning this switch off needs a request a second person approves.',
+      );
+    }
     // Storing `true` hands the advance to the platform, so it needs the caller's own authority.
     if (key === AUTO_ADVANCE && value === 'true')
       requirePermission(access, 'business_date.advance');

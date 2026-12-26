@@ -119,7 +119,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   bounded form, not a data-listing directory — the fixed catalogue plus the tenant's stored keys,
   read in one request with a bounded page size (`?size=100`, the backend maximum) — so it is no
   licence for an unbounded list (plan
-  `docs/superpowers/plans/2026-09-27-admin-parity-13-settings.md`, Ruling 6). An institution
+  `docs/superpowers/plans/2026-09-27-admin-parity-13-settings.md`, Ruling 6), and so are the requests to turn a second-person
+  check off that wait (one page of 100, at most one for each check; the Requests tab is paginated). An institution
   record's Settings tab (`app/(authenticated)/platform-admin/tenants/[tenantId]/(record)/settings`,
   `listPlatformSettings`) is the same kind of read: the platform returns only its platform-only
   keys (today one), read once with `?size=100` (plan
