@@ -1203,3 +1203,7 @@ takes `member.import` or `member.import_approve`.
 - **The report** is `line,severity,code,column`, at most 5,000 findings, the errors first, with nothing of the file in it. Line 0 is
   the file itself. It is 409 `member.import_not_validated` while the status is `VALIDATING`. The codes are the platform's
   `ImportCode`, in lower case.
+- **An act** is refused in this order: 409 `member.import_not_open` (approve and reject start from `PENDING`, withdraw from any open
+  status), 409 `member.import_stale`, then 403 `member.import_checker_is_author` (unless `require_maker_checker_for_member_import` is
+  `false`) or `member.import_not_author`. Before an approved file is applied it is checked again, and one that no longer passes is
+  `FAILED` with `failure_code` `validation_failed` and a new report.
