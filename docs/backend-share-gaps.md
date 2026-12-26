@@ -40,3 +40,16 @@ price or minimum without the regulator's reference. A platform administrator pub
 reading all of the batch's lines (at most 2,000, in pages of 100). The share capital accounts themselves are found in
 the chart, which not every reader of the batch may open.
 **Workaround:** both reads run on the Members' shares tab, and without the chart the members' totals stand alone.
+
+## SG-6 (P3): a statement's lines carry no reference
+
+`GET /share-accounts/{id}/statement` answers each movement's type, date, amount and balance, but not its
+`source_reference`, so a receipt number can't be matched on a statement.
+**Workaround:** the account's Overview lists the same movements with their references.
+
+## SG-7 (P1): share accounts name their member by id only, and can't be found by number
+
+`GET /share-accounts` answers `member_id`, with no name and no member number, and filters by that id, not by an account
+number or a name.
+**Workaround:** one member read for each row, at most the page's size. A person starts from the member's record, whose
+Shares tab lists their accounts, or narrows the list by product, branch and status.

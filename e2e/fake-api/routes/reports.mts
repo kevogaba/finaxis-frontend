@@ -109,9 +109,9 @@ const accountNotFound = () =>
   problem(404, 'accounting.gl_account_not_found', 'The GL account was not found.');
 const pageSizeInvalid = () =>
   problem(422, 'accounting.report_page_size_invalid', 'The page size must be between 1 and 100.');
-const cursorInvalid = () =>
+export const cursorInvalid = () =>
   problem(422, 'accounting.report_cursor_invalid', 'The cursor is not valid for this report.');
-const cursorStale = () =>
+export const cursorStale = () =>
   problem(
     422,
     'accounting.report_cursor_stale',
@@ -165,7 +165,7 @@ function wireDateParam(query: URLSearchParams, name: string): string | null {
 }
 
 /** A required `dd-MM-yyyy` parameter as ISO. */
-function requiredWireDate(query: URLSearchParams, name: string): string {
+export function requiredWireDate(query: URLSearchParams, name: string): string {
   if (query.get(name) === null) throw missingParameter(name);
   const iso = wireDateParam(query, name);
   if (iso === null) throw missingParameter(name);
@@ -194,7 +194,7 @@ function periodsOf(state: RunState): FakeFiscalPeriod[] {
 }
 
 /** `ReportWindowPolicy`: the window ends on or after it starts, and covers at most 366 days inclusive. */
-function checkWindow(from: string, to: string): void {
+export function checkWindow(from: string, to: string): void {
   if (to < from) throw rangeInvalid();
   const days =
     Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
@@ -639,7 +639,7 @@ const compareRows = (a: Position, b: Position): number => {
 };
 
 /** The page size: default 25; anything outside 1 to 100 is `422 accounting.report_page_size_invalid`. */
-function pageSizeOf(raw: string | null): number {
+export function pageSizeOf(raw: string | null): number {
   if (raw === null) return DEFAULT_PAGE_SIZE;
   const size = Number(raw);
   if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE) throw pageSizeInvalid();
