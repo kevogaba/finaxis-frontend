@@ -11,6 +11,7 @@ import type {
   FakeAdoption,
   FakeAuthorityLimit,
   FakeBylawVersion,
+  FakeShareProductVersion,
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
   FakeReportingLine,
@@ -2898,6 +2899,146 @@ function withAdminPermission(state: RunState, ...codes: string[]): RunState {
         ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
         : candidate,
     ),
+  };
+}
+
+// #553: the share products and their terms (V101), in the 5a block.
+export const SHARE_IDS = {
+  ordinary: '5a000000-0000-4000-8000-000000000001',
+  savers: '5a000000-0000-4000-8000-000000000002',
+  /** Created, with no terms yet. */
+  school: '5a000000-0000-4000-8000-000000000003',
+  ordinaryFirst: '5a000000-0000-4000-8000-000000000011',
+  ordinaryApproved: '5a000000-0000-4000-8000-000000000012',
+  saversApproved: '5a000000-0000-4000-8000-000000000013',
+  /** The pending version of `shares-pending` and its like. */
+  ordinaryPending: '5a000000-0000-4000-8000-000000000014',
+  mappingSet: '5a000000-0000-4000-8000-000000000021',
+  otherMappingSet: '5a000000-0000-4000-8000-000000000022',
+} as const;
+
+function shareTerms(
+  overrides: Partial<FakeShareProductVersion> &
+    Pick<
+      FakeShareProductVersion,
+      'id' | 'productId' | 'versionNumber' | 'status' | 'effectiveFrom' | 'parValue' | 'minimumPaid'
+    >,
+): FakeShareProductVersion {
+  const pending = overrides.status === 'PENDING';
+  return {
+    effectiveTo: null,
+    transferable: true,
+    refundRule: 'NEVER',
+    seizableOnDefault: false,
+    mappingSetId: SHARE_IDS.mappingSet,
+    regulatorApprovalReference: null,
+    proposedBy: IDS.checker,
+    proposedAt: '2026-07-02T09:00:00Z',
+    decidedBy: pending ? null : IDS.jane,
+    decidedAt: pending ? null : '2026-07-03T09:00:00Z',
+    decisionReason: null,
+    rowVersion: pending ? 0 : 1,
+    ...overrides,
+  };
+}
+
+/** The by-laws of `bylaws`, whose least share capital is KES 20,000, and three products: one
+ * compulsory with two versions, one voluntary with one, and one without terms. */
+function sharesScenario(pendingProposer?: string): RunState {
+  const state = withAdminPermission(
+    bylawsScenario(),
+    'account_mapping.view',
+    'share_product.view',
+    'share_product.propose',
+    'share_product.approve',
+  );
+  const product = (id: string, code: string, name: string, compulsory: boolean) => ({
+    id,
+    organisationId: IDS.greenfield,
+    code,
+    name,
+    shareClass: compulsory ? ('COMPULSORY' as const) : ('VOLUNTARY' as const),
+    currencyCode: 'KES',
+    createdAt: '2026-06-01T08:00:00Z',
+  });
+  const mappingSet = (id: string, code: string, name: string) => ({
+    id,
+    code,
+    name,
+    description: null,
+    status: 'APPROVED',
+    statusReason: null,
+    createdBy: IDS.checker,
+    submittedBy: IDS.checker,
+    submittedAt: '2026-06-01T08:00:00Z',
+    decidedBy: IDS.jane,
+    decidedAt: '2026-06-01T09:00:00Z',
+    retiredBy: null,
+    retiredAt: null,
+    rowVersion: 2,
+    mappings: {},
+  });
+  const versions = [
+    shareTerms({
+      id: SHARE_IDS.ordinaryFirst,
+      productId: SHARE_IDS.ordinary,
+      versionNumber: 1,
+      status: 'SUPERSEDED',
+      effectiveFrom: '2025-01-01',
+      effectiveTo: '2025-12-31',
+      parValue: '50',
+      minimumPaid: '10000',
+    }),
+    shareTerms({
+      id: SHARE_IDS.ordinaryApproved,
+      productId: SHARE_IDS.ordinary,
+      versionNumber: 2,
+      status: 'APPROVED',
+      effectiveFrom: '2026-01-01',
+      parValue: '100',
+      minimumPaid: '20000',
+      regulatorApprovalReference: 'REG/2025/114',
+    }),
+    shareTerms({
+      id: SHARE_IDS.saversApproved,
+      productId: SHARE_IDS.savers,
+      versionNumber: 1,
+      status: 'APPROVED',
+      effectiveFrom: '2026-01-01',
+      parValue: '500',
+      minimumPaid: '0',
+      seizableOnDefault: true,
+    }),
+  ];
+  if (pendingProposer !== undefined) {
+    versions.push(
+      shareTerms({
+        id: SHARE_IDS.ordinaryPending,
+        productId: SHARE_IDS.ordinary,
+        versionNumber: 3,
+        status: 'PENDING',
+        effectiveFrom: '2027-01-01',
+        parValue: '100',
+        minimumPaid: '25000',
+        transferable: false,
+        regulatorApprovalReference: 'REG/2026/031',
+        proposedBy: pendingProposer,
+      }),
+    );
+  }
+  return {
+    ...state,
+    mappingSets: [
+      mappingSet(SHARE_IDS.mappingSet, 'SHARES', 'Member shares'),
+      mappingSet(SHARE_IDS.otherMappingSet, 'SHARES-2', 'Member shares, second set'),
+    ],
+    shareProducts: [
+      product(SHARE_IDS.ordinary, 'ORDINARY', 'Ordinary shares', true),
+      product(SHARE_IDS.savers, 'SAVERS', 'Savers shares', false),
+      product(SHARE_IDS.school, 'SCHOOL', 'School shares', false),
+    ],
+    shareProductVersions: versions,
+    sharePack: { compulsory_shares_seizable: false, share_terms_increase_requires_approval: true },
   };
 }
 
@@ -6290,6 +6431,36 @@ const BUILDERS = {
     withoutPermission(authorityLimitsScenario(), 'authority_limit.view'),
   // #534: the by-laws, without a pending version, then with the checker's (Jane decides it) and
   // with Jane's own (she may withdraw it and never decides it).
+  shares: () => sharesScenario(),
+  'shares-pending': () => sharesScenario(IDS.checker),
+  'shares-own-pending': () => sharesScenario(IDS.jane),
+  // The second person switched off: Jane may approve the terms she proposed.
+  'shares-self-approval': () => {
+    const state = sharesScenario(IDS.jane);
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          key: 'require_maker_checker_for_share_products',
+          value: 'false',
+          valueType: 'BOOLEAN',
+          sensitive: false,
+        },
+      ],
+    };
+  },
+  'shares-reader': () =>
+    withoutPermission(
+      sharesScenario(IDS.checker),
+      'share_product.propose',
+      'share_product.approve',
+    ),
+  'shares-empty': () => ({ ...sharesScenario(), shareProducts: [], shareProductVersions: [] }),
+  // No pack version states the share keys yet, as on the platform today.
+  'shares-pack-unset': () => ({ ...sharesScenario(), sharePack: undefined }),
+  'shares-no-mapping-sets': () => ({ ...sharesScenario(), mappingSets: [] }),
   bylaws: () => bylawsScenario(),
   'bylaws-pending': () => bylawsScenario(IDS.checker),
   'bylaws-own-pending': () => bylawsScenario(IDS.jane),

@@ -73,6 +73,8 @@ async function administrationApprovals(holder: PermissionHolder): Promise<Waitin
 
 const READERS: Record<TenantModuleId, (holder: PermissionHolder) => Promise<WaitingWork>> = {
   members: draftsStarted,
+  // No read counts the terms that wait across products (docs/backend-share-gaps.md, SG-1).
+  shares: () => Promise.resolve({ kind: 'none' }),
   accounting: accountingApprovals,
   administration: administrationApprovals,
 };

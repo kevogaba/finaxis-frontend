@@ -259,6 +259,11 @@ const GUARDED_SWITCHES = [
     "Require a second person to change a member's status",
     'When on, whoever asked to suspend, lift or reactivate a member cannot approve or reject it.',
   ],
+  [
+    'require_maker_checker_for_share_products',
+    'Require maker-checker for share products',
+    "When on, the person who proposed a share product's terms cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity.",
+  ],
 ] as const;
 for (const [key, label, description] of GUARDED_SWITCHES) {
   CATALOGUE.set(key, {

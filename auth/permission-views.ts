@@ -124,6 +124,16 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'member_exit.approve': ['member.view'],
   'member.import': ['member.view'],
   'member.import_approve': ['member.view'],
+  'share_product.propose': ['share_product.view'],
+  'share_product.approve': ['share_product.view'],
+  'share_movement.post': ['share_account.view'],
+  'share_movement.reverse': ['share_account.view'],
+  'share_transfer.request': ['share_account.view'],
+  'share_transfer.approve': ['share_account.view'],
+  'share_offset.request': ['share_account.view'],
+  'share_offset.approve': ['share_account.view'],
+  'dividend.prepare': ['dividend.view'],
+  'dividend.approve': ['dividend.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */

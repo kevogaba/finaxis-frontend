@@ -685,6 +685,40 @@ export interface FakeMessageTemplate {
 }
 
 /** A by-law version (platform V77, #534). Dates are ISO here and `dd-MM-yyyy` on the wire. */
+/** `share_product` (V101). */
+export interface FakeShareProduct {
+  id: string;
+  organisationId: string;
+  code: string;
+  name: string;
+  shareClass: 'COMPULSORY' | 'VOLUNTARY';
+  currencyCode: string;
+  createdAt: string;
+}
+
+/** `share_product_version` (V101): one version of a product's terms, its dates ISO. */
+export interface FakeShareProductVersion {
+  id: string;
+  productId: string;
+  versionNumber: number;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  parValue: string;
+  minimumPaid: string;
+  transferable: boolean;
+  refundRule: string;
+  seizableOnDefault: boolean;
+  mappingSetId: string;
+  regulatorApprovalReference: string | null;
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
 export interface FakeBylawVersion {
   id: string;
   organisationId: string;
@@ -1171,6 +1205,13 @@ export interface RunState {
   authorityLimits?: FakeAuthorityLimit[];
   /** The tenant's by-law versions (#534, V77). */
   bylaws?: FakeBylawVersion[];
+  shareProducts?: FakeShareProduct[];
+  shareProductVersions?: FakeShareProductVersion[];
+  /** What the bound pack says about share terms: a key left out is in no pack version yet. */
+  sharePack?: {
+    compulsory_shares_seizable?: boolean;
+    share_terms_increase_requires_approval?: boolean;
+  };
   /** The market's limits on by-laws (platform pull request 814); absent, there is no limit. */
   bylawLimits?: { max_exit_notice_days?: number; min_dormancy_months?: number };
   /** Requests to suspend a member, or to bring them back (#547). */

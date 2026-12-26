@@ -24,7 +24,7 @@ const EVERYTHING = tenantWide(
 
 describe('homeModules', () => {
   it('lists the modules in one order for everyone, and none without permissions', () => {
-    expect(ids(EVERYTHING)).toEqual(['members', 'accounting', 'administration']);
+    expect(ids(EVERYTHING)).toEqual(['members', 'shares', 'accounting', 'administration']);
     expect(ids(tenantWide('auth.select_branch', 'iam.profile.read'))).toEqual([]);
   });
 
@@ -55,6 +55,7 @@ describe('homeModules', () => {
   it("opens Members at the first list the holder can read, and the others' overview", () => {
     expect(homeModules(EVERYTHING).map(({ href }) => href)).toEqual([
       '/members',
+      '/shares/products',
       '/accounting',
       '/admin',
     ]);
@@ -62,7 +63,11 @@ describe('homeModules', () => {
   });
 
   it('lists up to five quick links, or four and how many pages there are', () => {
-    const [members, accounting, administration] = homeModules(EVERYTHING);
+    const [members, shares, accounting, administration] = homeModules(EVERYTHING);
+    expect(shares).toMatchObject({
+      href: '/shares/products',
+      links: [{ href: '/shares/products', label: 'Products' }],
+    });
     expect(members?.links.map(({ label }) => label)).toEqual([
       'Register',
       'Applications',

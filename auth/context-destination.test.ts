@@ -12,6 +12,7 @@ describe('safeContextDestination', () => {
     '/accounting/journals',
     '/members',
     '/members/find',
+    '/shares/products',
     '/profile',
     '/profile/contexts',
   ])('keeps the allowed in-app path %s', (path) => {
