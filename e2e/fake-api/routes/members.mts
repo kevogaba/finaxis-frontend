@@ -10,8 +10,9 @@ import {
 } from '../access.mts';
 import type { AccessContext, BranchVisibility } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, pageOf, problem, readBody, readRawBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, readRawBody } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type {
@@ -127,7 +128,7 @@ function list(context: RouteContext): void {
     )
     .sort(status !== null && WAITING.includes(status) ? bySubmission : byName);
   const page = pageOf(rows, query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((member) => wireSummary(context.state, member)),
   });
@@ -258,7 +259,7 @@ async function search(context: RouteContext): Promise<void> {
       metadata: { identifierType: type, hitCount: String(rows.length) },
     });
   }
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((member) => wireSummary(context.state, member)),
   });
@@ -356,7 +357,7 @@ function detail(context: RouteContext): void {
       ? (member.person ?? { firstName, lastName: rest.join(' ') })
       : null;
   const summary = wireSummary(context.state, member);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...summary,
     preferred_language: member.preferredLanguage ?? 'en',
     person: person && wirePerson(person),
@@ -378,7 +379,7 @@ function detail(context: RouteContext): void {
 function identifiers(context: RouteContext): void {
   const { access, member } = visibleMember(context);
   const whole = seesWhole(access, member);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: member.id,
     row_version: member.rowVersion,
     masked: !whole,
@@ -397,7 +398,7 @@ function identifiers(context: RouteContext): void {
 function relatedParties(context: RouteContext): void {
   const { access, member } = visibleMember(context);
   const whole = seesWhole(access, member);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: member.id,
     row_version: member.rowVersion,
     masked: !whole,
@@ -411,7 +412,7 @@ function relatedParties(context: RouteContext): void {
 function employments(context: RouteContext): void {
   const { access, member } = visibleMember(context);
   const whole = seesWhole(access, member);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: member.id,
     row_version: member.rowVersion,
     masked: !whole,
@@ -468,7 +469,7 @@ function signatories(context: RouteContext): void {
       };
     });
   const counted = listed.filter((each) => each.counts_towards_mandate).length;
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: member.id,
     row_version: member.rowVersion,
     mandate_rule: rule ?? null,
@@ -492,7 +493,7 @@ function mandates(context: RouteContext): void {
     )
     .sort(byName);
   const page = pageOf(signsFor, context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((other) => ({
       member_id: other.id,
@@ -1363,7 +1364,7 @@ function documents(context: RouteContext): void {
     (a, b) =>
       types.indexOf(a.type) - types.indexOf(b.type) || a.uploadedAt.localeCompare(b.uploadedAt),
   );
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: member.id,
     row_version: member.rowVersion,
     documents: listed.map((document) => ({
@@ -1565,7 +1566,7 @@ function consents(context: RouteContext): void {
         (a.channel ?? '').localeCompare(b.channel ?? ''),
     );
   const page = pageOf(newestFirst, context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: member.id,
     current: current.map(wireConsent),
     history: { ...page, items: page.items.map(wireConsent) },

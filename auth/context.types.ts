@@ -56,6 +56,8 @@ export interface BackendProfileOrganisation {
   code: string;
   name: string;
   status: string;
+  /** Where a phone number without a `+` is read; absent on a platform that doesn't say yet. */
+  country_code?: string;
 }
 
 export interface BackendProfileMembership {

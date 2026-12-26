@@ -7,8 +7,9 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, pageOf, problem, readBody, sendJson, UUID } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, UUID } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeAdoption, FakeGlAccount, RunState } from '../state.mts';
@@ -387,7 +388,7 @@ export const chartTemplateRoutes: readonly Route[] = [
     const access = accessFor(context, VIEW);
     requirePermission(access, VIEW);
     const offered = context.state.chartTemplates === undefined ? [] : [CHART_TEMPLATE];
-    sendJson(context.res, 200, historyPage(offered, context.query));
+    sendNamed(context, historyPage(offered, context.query));
   }),
 
   route('GET', `${TEMPLATES}/:id/accounts`, (context) => {
@@ -403,7 +404,7 @@ export const chartTemplateRoutes: readonly Route[] = [
       throw templateNotFound();
     requireLanguage(context.state, language);
     const page = historyPage(templateAccounts([language]), context.query);
-    sendJson(context.res, 200, page);
+    sendNamed(context, page);
   }),
 
   route('GET', ADOPTIONS, (context) => {
@@ -418,7 +419,7 @@ export const chartTemplateRoutes: readonly Route[] = [
       .filter((adoption) => status === null || adoption.status === status)
       .reverse();
     const page = historyPage(adoptions, context.query);
-    sendJson(context.res, 200, { ...page, items: page.items.map(adoptionWire) });
+    sendNamed(context, { ...page, items: page.items.map(adoptionWire) });
   }),
 
   route('GET', `${ADOPTIONS}/:id`, (context) => {
@@ -433,7 +434,7 @@ export const chartTemplateRoutes: readonly Route[] = [
         'The adoption does not exist.',
       );
     }
-    sendJson(context.res, 200, adoptionWire(adoption));
+    sendNamed(context, adoptionWire(adoption));
   }),
 
   route('POST', ADOPTIONS, async (context) => {

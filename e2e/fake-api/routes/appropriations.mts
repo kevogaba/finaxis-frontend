@@ -6,8 +6,9 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson, stringField, UUID } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, stringField, UUID } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import {
   atStorageScale,
   businessDateIsoOf,
@@ -623,14 +624,14 @@ export const appropriationRoutes: readonly Route[] = [
       itemsOf(context.state).filter((item) => status === null || item.status === status),
       context.query,
     );
-    sendJson(context.res, 200, {
+    sendNamed(context, {
       ...page,
       items: page.items.map((item) => itemWire(item, { listed: true })),
     });
   }),
   route('GET', `${BASE}/:appropriation_id`, (context) => {
     access(context, 'appropriation.view');
-    sendJson(context.res, 200, itemWire(itemOr404(context)));
+    sendNamed(context, itemWire(itemOr404(context)));
   }),
   route('POST', BASE, async (context) => {
     const caller = access(context, 'appropriation.prepare');

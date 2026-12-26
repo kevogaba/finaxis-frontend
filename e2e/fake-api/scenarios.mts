@@ -7198,6 +7198,8 @@ const BUILDERS = {
   'members-queue': membersQueueScenario,
   'members-queue-journals': () => withAdminPermission(membersQueueScenario(), 'journal.view'),
   'members-changes': membersChangesScenario,
+  // Without `user.view`, so a name comes from the record or not at all.
+  'members-changes-names': () => withoutPermission(membersChangesScenario(), 'user.view'),
   'members-kyc': membersKycScenario,
   'members-imported': membersImportedScenario,
   'members-exits': membersExitsScenario,

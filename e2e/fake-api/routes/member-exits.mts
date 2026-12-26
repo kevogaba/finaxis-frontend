@@ -7,8 +7,9 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody } from '../http.mts';
 import { sendIdempotent, sendIdempotentWith } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeMember, FakeMemberExit, RunState } from '../state.mts';
@@ -188,7 +189,7 @@ function queue(context: RouteContext): void {
   });
   rows.sort((a, b) => a.exit.effectiveOn.localeCompare(b.exit.effectiveOn));
   const page = pageOf(rows, query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map(({ exit, member, waits }) => ({
       id: exit.id,
@@ -217,7 +218,7 @@ function list(context: RouteContext): void {
     .filter(({ memberId }) => memberId === member.id)
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   const page = pageOf(own, context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((exit) => wireExit(context, access, exit)),
   });

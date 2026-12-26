@@ -6,8 +6,9 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, stringField } from '../http.mts';
 import { sendIdempotentWith } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeBylawVersion, RunState } from '../state.mts';
@@ -159,9 +160,8 @@ function list(context: RouteContext): void {
   const rows = versionsOf(access.state, access.organisation.id)
     .filter((version) => status === '' || version.status === status)
     .sort((a, b) => b.versionNumber - a.versionNumber);
-  sendJson(
-    context.res,
-    200,
+  sendNamed(
+    context,
     pageOf(
       rows.map((version) => read(access, version)),
       context.query,
@@ -404,7 +404,7 @@ export const bylawRoutes: Route[] = [
   route('GET', `${PATH}/:bylaw_version_id`, (context) => {
     const access = requireContext(context);
     requireView(access);
-    sendJson(context.res, 200, read(access, find(access, context.params.bylaw_version_id)));
+    sendNamed(context, read(access, find(access, context.params.bylaw_version_id)));
   }),
   route('POST', `${PATH}/:bylaw_version_id/approve`, decision('approve')),
   route('POST', `${PATH}/:bylaw_version_id/reject`, decision('reject')),

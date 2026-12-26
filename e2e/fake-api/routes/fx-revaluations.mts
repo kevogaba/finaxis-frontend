@@ -12,8 +12,9 @@ import {
   previewLineWire,
   revaluationPlan,
 } from '../fx-revaluation.mts';
-import { objectBody, pageOf, problem, readBody, sendJson, stringField, UUID } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, stringField, UUID } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { businessDateIsoOf, wireOfIso } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -107,7 +108,7 @@ export const fxRevaluationRoutes: readonly Route[] = [
     const period = periodOr404(context.state, periodId);
     const functional = access.organisation.baseCurrencyCode;
     const plan = revaluationPlan(context.state, period, functional);
-    sendJson(context.res, 200, {
+    sendNamed(context, {
       fiscal_period_id: period.id,
       revaluation_date: wireOfIso(period.endDate),
       functional_currency_code: functional,
@@ -128,7 +129,7 @@ export const fxRevaluationRoutes: readonly Route[] = [
     const runs = [...(context.state.revaluationRuns ?? [])]
       .reverse()
       .filter((run) => periodId === null || run.fiscalPeriodId === periodId);
-    sendJson(context.res, 200, pageOf(runs.map(runWire), context.query));
+    sendNamed(context, pageOf(runs.map(runWire), context.query));
   }),
 
   route('GET', '/api/v1/accounting/fx-revaluations/:run_id', (context) => {
@@ -142,7 +143,7 @@ export const fxRevaluationRoutes: readonly Route[] = [
     }
     const number = (name: string, fallback: number) =>
       Number(context.query.get(name) ?? String(fallback));
-    sendJson(context.res, 200, detailWire(run, number('page', 0), number('size', 25)));
+    sendNamed(context, detailWire(run, number('page', 0), number('size', 25)));
   }),
 
   route('POST', '/api/v1/accounting/fx-revaluations', async (context) => {

@@ -6,18 +6,10 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import {
-  instantKey,
-  objectBody,
-  pageOf,
-  problem,
-  readBody,
-  sendJson,
-  stringField,
-  UUID,
-} from '../http.mts';
+import { instantKey, objectBody, pageOf, problem, readBody, stringField, UUID } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeExchangeRate } from '../state.mts';
@@ -162,9 +154,8 @@ function listRates(context: RouteContext): void {
       (from === null || rate.rateDate >= from) &&
       (to === null || rate.rateDate <= to),
   );
-  sendJson(
-    context.res,
-    200,
+  sendNamed(
+    context,
     pageOf(
       newestFirst(matching).map((rate) => rateWire(rate, access.organisation.baseCurrencyCode)),
       query,
@@ -364,11 +355,7 @@ export const exchangeRateRoutes: readonly Route[] = [
     const access = ratesAccess(context);
     const id = pathId(context, 'exchange_rate_id');
     authorise(access, 'exchange_rate.view');
-    sendJson(
-      context.res,
-      200,
-      rateWire(rateOr404(context, id), access.organisation.baseCurrencyCode),
-    );
+    sendNamed(context, rateWire(rateOr404(context, id), access.organisation.baseCurrencyCode));
   }),
   decideRate('approve'),
   decideRate('reject'),

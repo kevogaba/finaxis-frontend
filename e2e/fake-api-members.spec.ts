@@ -203,6 +203,7 @@ test.describe('fake API members (platform #532, V76)', () => {
       pending_change_id: null,
       admitted_on: '14-01-2026',
       row_version: 3,
+      people: [{ id: IDS.checker, display_name: 'Second Checker' }],
     });
   });
 

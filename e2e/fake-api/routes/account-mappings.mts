@@ -7,9 +7,10 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, pageOf, problem, readBody, sendJson, UUID } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, UUID } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS } from '../scenarios.mts';
@@ -367,14 +368,14 @@ export const accountMappingRoutes: readonly Route[] = [
       .filter((set) => status === null || set.status === status)
       .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : a.id < b.id ? -1 : 1));
     const page = historyPage(sets, context.query);
-    sendJson(context.res, 200, { ...page, items: page.items.map(setWire) });
+    sendNamed(context, { ...page, items: page.items.map(setWire) });
   }),
 
   route('GET', `${BASE}/:set_id`, (context) => {
     const access = mappingAccess(context, [VIEW]);
     const id = idParam(context);
     requirePermission(access, VIEW);
-    sendJson(context.res, 200, setWire(setOr404(context.state, id)));
+    sendNamed(context, setWire(setOr404(context.state, id)));
   }),
 
   route('GET', `${BASE}/:set_id/mappings`, (context) => {
@@ -386,7 +387,7 @@ export const accountMappingRoutes: readonly Route[] = [
     const items = ACCOUNT_ROLE_NAMES.flatMap((role) =>
       mappings[role] === undefined ? [] : [{ account_role: role, account_id: mappings[role] }],
     );
-    sendJson(context.res, 200, historyPage(items, context.query));
+    sendNamed(context, historyPage(items, context.query));
   }),
 
   route('POST', BASE, async (context) => {

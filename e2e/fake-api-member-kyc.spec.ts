@@ -50,6 +50,7 @@ test.describe('fake API KYC reviews (platform #546)', () => {
         submitted_by: null,
         submitted_at: null,
         row_version: 2,
+        people: [],
       },
     ]);
     expect(await idsOf(await get('/kyc-reviews?status=PENDING_APPROVAL'))).toEqual([

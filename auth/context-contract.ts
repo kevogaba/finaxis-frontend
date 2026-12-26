@@ -84,7 +84,7 @@ export const profileSchema: z.ZodType<BackendProfile> = z.object({
   keycloak_subject: z.string(),
   email: z.string().nullable(),
   full_name: z.string().nullable(),
-  organisation: profileBranch.nullable(),
+  organisation: profileBranch.extend({ country_code: z.string().optional() }).nullable(),
   membership: z.object({ id: z.string(), status: z.string() }),
   selected_branch: profileBranch.nullable(),
   branches: z.array(profileBranch),

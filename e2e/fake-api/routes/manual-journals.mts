@@ -6,9 +6,10 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, problem, readBody, sendJson, stringField, UUID } from '../http.mts';
+import { objectBody, problem, readBody, stringField, UUID } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS, IDS } from '../scenarios.mts';
@@ -1220,7 +1221,7 @@ export const manualJournalRoutes: readonly Route[] = [
       cursor === null ? matching : matching.filter((journal) => journal.id < cursor.toLowerCase());
     const items = after.slice(0, size);
     const last = items[items.length - 1];
-    sendJson(context.res, 200, {
+    sendNamed(context, {
       items: items.map((journal) => summaryWire(access, journal)),
       next_cursor: items.length === size && last !== undefined ? last.id : null,
       page_size: size,
@@ -1231,7 +1232,7 @@ export const manualJournalRoutes: readonly Route[] = [
     const access = manualJournalAccess(context);
     requireAuthority(access, ['journal.view']);
     requirePermission(access, 'journal.view');
-    sendJson(context.res, 200, journalWire(access, journalOr404(context.state, idParam(context))));
+    sendNamed(context, journalWire(access, journalOr404(context.state, idParam(context))));
   }),
 
   route('GET', '/api/v1/accounting/manual-journals/:journal_id/revisions', (context) => {
@@ -1246,7 +1247,7 @@ export const manualJournalRoutes: readonly Route[] = [
       .filter((revision) => revision.journalId === journal.id)
       .sort((a, b) => a.revisionNumber - b.revisionNumber);
     const start = number * size;
-    sendJson(context.res, 200, {
+    sendNamed(context, {
       items: all
         .slice(start, start + size)
         .map((revision) => revisionWire(context.state, revision)),

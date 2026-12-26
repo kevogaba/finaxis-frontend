@@ -6,9 +6,10 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson, stringField, UUID } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, stringField, UUID } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import {
   atStorageScale,
   businessDateIsoOf,
@@ -934,7 +935,7 @@ export const openingBalanceRoutes: readonly Route[] = [
       batchesOf(context.state).filter((batch) => status === null || batch.status === status),
       context.query,
     );
-    sendJson(context.res, 200, {
+    sendNamed(context, {
       ...page,
       items: page.items.map((batch) => batchWire(caller, batch)),
     });
@@ -942,7 +943,7 @@ export const openingBalanceRoutes: readonly Route[] = [
   route('GET', `${BASE}/:batch_id`, (context) => {
     const caller = access(context, 'opening_balance.view');
     const batch = batchOr404(context.state, idParam(context));
-    sendJson(context.res, 200, batchWire(caller, batch, { totals: true }));
+    sendNamed(context, batchWire(caller, batch, { totals: true }));
   }),
   route('GET', `${BASE}/:batch_id/lines`, (context) => {
     access(context, 'opening_balance.view');
@@ -953,7 +954,7 @@ export const openingBalanceRoutes: readonly Route[] = [
       context.state.openingMovesOnLinesRead = false;
       batch.rowVersion += 1;
     }
-    sendJson(context.res, 200, pageOf(batch.lines.map(lineWire), context.query));
+    sendNamed(context, pageOf(batch.lines.map(lineWire), context.query));
   }),
   route('POST', BASE, async (context) => {
     const caller = access(context, 'opening_balance.prepare');

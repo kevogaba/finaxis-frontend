@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, stringField } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeExchangeRateTolerance, RunState } from '../state.mts';
@@ -72,7 +73,7 @@ function listTolerances(context: RouteContext): void {
   const matching = (context.state.exchangeRateTolerances ?? []).filter(
     (row) => status === null || row.status === status,
   );
-  sendJson(context.res, 200, pageOf(newestFirst(matching).map(toleranceWire), context.query));
+  sendNamed(context, pageOf(newestFirst(matching).map(toleranceWire), context.query));
 }
 
 /** A whole number as Jackson binds it; null when it is absent or null. */
@@ -192,7 +193,7 @@ export const exchangeRateToleranceRoutes: readonly Route[] = [
     const access = ratesAccess(context);
     const id = pathId(context, 'tolerance_id');
     authorise(access, 'exchange_rate.view');
-    sendJson(context.res, 200, toleranceWire(toleranceOr404(context, id)));
+    sendNamed(context, toleranceWire(toleranceOr404(context, id)));
   }),
   decideTolerance('approve'),
   decideTolerance('reject'),

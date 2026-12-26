@@ -9,6 +9,7 @@ import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
 import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeDataRequest, FakeMember } from '../state.mts';
@@ -112,9 +113,8 @@ function list(context: RouteContext): void {
     .sort(
       (a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || a.id.localeCompare(b.id),
     );
-  sendJson(
-    context.res,
-    200,
+  sendNamed(
+    context,
     pageOf(
       found.map((request) => wire(request, day)),
       query,
@@ -126,7 +126,7 @@ function get(context: RouteContext): void {
   const access = requireAct(context, VIEW);
   const request = requestOf(access, requestId(context));
   const member = request.kind === 'ERASURE' ? memberOf(access, request.memberId) : undefined;
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...wire(request, today(access)),
     subject: member
       ? {
@@ -175,7 +175,7 @@ function expired(context: RouteContext): void {
       member_status: member.status,
       closed_on: wireOfIso(member.closedOn ?? ''),
     }));
-  sendJson(context.res, 200, pageOf(records, context.query));
+  sendNamed(context, pageOf(records, context.query));
 }
 
 function audit(access: AccessContext, memberId: string, action: string, refusal?: string): void {

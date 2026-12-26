@@ -6,8 +6,9 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, stringField } from '../http.mts';
 import { sendIdempotentWith } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeSwitchRequest } from '../state.mts';
@@ -158,10 +159,10 @@ export const switchRequestRoutes: Route[] = [
       .filter(({ organisationId }) => organisationId === access.organisation.id)
       .filter((request) => status === null || request.status === status)
       .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
-    sendJson(context.res, 200, pageOf(items.map(wire), context.query));
+    sendNamed(context, pageOf(items.map(wire), context.query));
   }),
   route('GET', `${PATH}/:request_id`, (context) => {
-    sendJson(context.res, 200, wire(find(context, reader(context))));
+    sendNamed(context, wire(find(context, reader(context))));
   }),
   route('POST', PATH, async (context) => {
     const body = objectBody(await readBody(context.req), ['setting', 'reason']);
