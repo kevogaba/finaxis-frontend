@@ -9,6 +9,7 @@ import { useStatusAsk } from '../../status/components/status-ask-dialog';
 import type { StatusKind } from '../../status/status-query';
 import {
   approveWithdrawal,
+  completeExit,
   rejectWithdrawal,
   takeBackWithdrawal,
   withdrawExit,
@@ -17,6 +18,7 @@ import { exitsHref } from '../exit-query';
 import type { ExitAct } from '../exit-rules';
 
 const LABELS: Record<ExitAct, string> = {
+  complete: 'Complete exit',
   withdraw: 'Withdraw exit',
   'approve-withdrawal': 'Approve withdrawal',
   'reject-withdrawal': 'Reject withdrawal',
@@ -25,6 +27,7 @@ const LABELS: Record<ExitAct, string> = {
 
 interface OpenExit {
   id: string;
+  kind: string;
   rowVersion: number;
   daysRemaining: number | null;
   /** What the member is again if the exit is withdrawn. */
@@ -111,6 +114,7 @@ export function ExitHeader({
         subject={member.displayName}
         primary={
           button('approve-withdrawal') ??
+          button('complete') ??
           (recordHref ? { id: 'record', label: 'Record an exit', href: recordHref } : undefined)
         }
         secondary={reject ?? button('withdraw') ?? takeBack}
@@ -119,6 +123,18 @@ export function ExitHeader({
       {status.dialog}
       {exit && (
         <>
+          <ReasonDialog
+            {...dialog('complete', 'Exit completed')}
+            title="Complete this exit?"
+            description={`The member leaves for good. Their employment ends, and an open KYC review is cancelled.${
+              exit.kind === 'DECEASED'
+                ? ' Their nominees are asked to contact your office, where a message can reach them.'
+                : ''
+            } This can’t be undone.`}
+            reason="none"
+            tone="error"
+            action={completeExit}
+          />
           <ReasonDialog
             {...dialog(
               'withdraw',

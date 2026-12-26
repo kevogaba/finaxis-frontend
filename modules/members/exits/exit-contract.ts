@@ -98,3 +98,38 @@ const exitSchema = z
 export type MemberExit = z.output<typeof exitSchema>;
 
 export const exitPageSchema = pageSchema(exitSchema);
+
+/** An exit in the society's list, without anybody's words. */
+const queuedExitSchema = z
+  .object({
+    id: uuidSchema,
+    member_id: uuidSchema,
+    member_number: z.string().nullable(),
+    display_name: z.string(),
+    member_status: z.string(),
+    kind: z.string(),
+    status: z.string(),
+    effective_on: businessDateSchema,
+    days_remaining: z.number().int().nullable(),
+    withdrawal_pending: z.boolean(),
+    requested_by: uuidSchema,
+    requested_at: instantSchema,
+    row_version: z.number().int(),
+  })
+  .transform((exit) => ({
+    id: exit.id,
+    memberId: exit.member_id,
+    memberNumber: exit.member_number,
+    displayName: exit.display_name,
+    kind: exit.kind,
+    status: exit.status,
+    effectiveOn: exit.effective_on,
+    daysRemaining: exit.days_remaining,
+    withdrawalPending: exit.withdrawal_pending,
+    requestedBy: exit.requested_by,
+    requestedAt: exit.requested_at,
+  }));
+
+export type QueuedExit = z.output<typeof queuedExitSchema>;
+
+export const queuedExitPageSchema = pageSchema(queuedExitSchema);

@@ -22,6 +22,7 @@ vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }))
 const {
   addExitDocument,
   approveWithdrawal,
+  completeExit,
   withdrawExit,
   recordExit,
   rejectWithdrawal,
@@ -150,6 +151,28 @@ describe('a withdrawal', () => {
     apiPost.mockRejectedValue(refusal(403, 'member.exit_checker_is_requester'));
     expect(await approveWithdrawal(null, sent({ exitId: EXIT }))).toMatchObject({
       formError: expect.stringMatching(/somebody else/) as string,
+    });
+  });
+});
+
+describe('completeExit', () => {
+  it('names the version of the exit it completes', async () => {
+    expect(await completeExit(null, sent({ exitId: EXIT }))).toMatchObject({ ok: true });
+    expect(apiPost).toHaveBeenCalledWith(`${EXITS}/${EXIT}/complete`, { row_version: 4 }, KEY);
+  });
+
+  it.each([
+    [403, 'member.exit_checker_is_requester', /recorded this exit or its evidence/],
+    [409, 'member.exit_withdrawal_pending', /has to be decided first/],
+    [409, 'member.exit_notice_not_ended', /notice has not ended/],
+    [409, 'member.exit_evidence_missing', /without its evidence/],
+    [409, 'member.exit_not_cleared', /still has something open/],
+    [409, 'member.change_pending', /See it under Changes/],
+  ])('says what %s %s means here', async (status, code, message) => {
+    apiPost.mockRejectedValue(refusal(status, code));
+    expect(await completeExit(null, sent({ exitId: EXIT }))).toMatchObject({
+      ok: false,
+      formError: expect.stringMatching(message) as string,
     });
   });
 });

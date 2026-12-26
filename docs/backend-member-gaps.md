@@ -16,7 +16,7 @@ listed here so that it can be raised in the platform repository.
 ## What `main` serves today
 
 At `a3dd670`: MG-1 to MG-12 are **closed**, MG-13 to MG-20 are still open, and MG-21 to MG-23 are new. Pull request 808 closes none.
-At `69e98b8`: none of those is closed, and MG-24 to MG-26 are new.
+At `69e98b8`: none of those is closed, and MG-24 to MG-27 are new.
 
 | Area                                    | Gaps still open            |
 | --------------------------------------- | -------------------------- |
@@ -27,7 +27,7 @@ At `69e98b8`: none of those is closed, and MG-24 to MG-26 are new.
 | Consent, data-subject requests, erasure | MG-13, MG-14, MG-15, MG-16 |
 | Documents                               | MG-20                      |
 | Imported members                        | MG-24                      |
-| Suspension, exits, second-person rules  | MG-22, MG-25, MG-26        |
+| Suspension, exits, second-person rules  | MG-22, MG-25 to MG-27      |
 
 Until an institution's regulatory pack holds the KYC keys (`docs/operations/publish-member-kyc-keys.md` in the platform, 2027-01-02
 at the earliest), no application can be submitted: readiness answers `blocked_by`, and a submission `regulatory.parameter_missing`.
@@ -208,6 +208,14 @@ before they act whether they may decide on what they asked for.
 
 **Frontend handling.** Where the switch can't be read the action is offered, and the refusal explains. **Ask.** Whether this person
 may decide, on each request.
+
+## MG-27. An exit does not say who added its evidence (P3, Open)
+
+**Gap.** Whoever recorded an exit, stated its resolution or added its evidence may not complete it. The exit names only who recorded it, so
+the others learn it from the refusal.
+
+**Frontend handling.** Complete is left out for who recorded the exit, and the refusal explains for the others. **Ask.** Whether this person
+may complete it, as in MG-26.
 
 ## Built since: what the open issues did not mention
 

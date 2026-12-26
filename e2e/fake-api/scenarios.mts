@@ -926,6 +926,10 @@ export const EMPLOYER_IDS = {
 export const MEMBER_IDS = {
   /** Active, with every detail recorded. */
   recorded: '1e000000-0000-4000-8000-000000000001',
+  /** Active, but leaving in `members-exits`. */
+  daudi: '1e000000-0000-4000-8000-000000000004',
+  esther: '1e000000-0000-4000-8000-000000000005',
+  farida: '1e000000-0000-4000-8000-000000000006',
   /** Active, at Westlands. */
   westlands: '1e000000-0000-4000-8000-000000000016',
   dormant: '1e000000-0000-4000-8000-000000000026',
@@ -1694,9 +1698,17 @@ export const EXIT_IDS = {
   toDecide: '1ee00000-0000-4000-8000-000000000002',
   /** A death without its record. Jane's request to withdraw it waits. */
   own: '1ee00000-0000-4000-8000-000000000003',
+  /** `members-exits`: Daudi's expulsion, by the checker. Nothing stands in the way. */
+  ready: '1ee00000-0000-4000-8000-000000000005',
+  /** Esther's, as `ready`, but by Jane. */
+  ownReady: '1ee00000-0000-4000-8000-000000000006',
+  /** Farida's death, by the checker, with its record. One nominee has a postal address alone. */
+  death: '1ee00000-0000-4000-8000-000000000007',
   /** The recorded member's, withdrawn before. */
   withdrawn: '1ee00000-0000-4000-8000-000000000004',
 } as const;
+
+const DEATH_RECORD_ID = '1e600000-0000-4000-8000-000000000021';
 
 function membersExitsScenario(): RunState {
   const state = membersScenario();
@@ -1704,12 +1716,44 @@ function membersExitsScenario(): RunState {
     MEMBER_IDS.exiting,
     MEMBER_IDS.dormant,
     '1e000000-0000-4000-8000-000000000003',
+    MEMBER_IDS.daudi,
+    MEMBER_IDS.esther,
+    MEMBER_IDS.farida,
   ];
   const base = { status: 'REQUESTED', previousStatus: 'ACTIVE', rowVersion: 0 } as const;
   return {
     ...state,
     members: state.members?.map((each) =>
-      leaving.includes(each.id) ? { ...each, status: 'EXITING' } : each,
+      leaving.includes(each.id)
+        ? {
+            ...each,
+            status: 'EXITING',
+            ...(each.id === MEMBER_IDS.farida && {
+              documents: [
+                {
+                  id: DEATH_RECORD_ID,
+                  type: 'DEATH_RECORD',
+                  paymentReference: null,
+                  expiresOn: null,
+                  uploadedAt: '2026-09-02T09:00:00Z',
+                  uploadedBy: IDS.checker,
+                  contentType: 'image/png',
+                  content: ONE_PIXEL_PNG,
+                },
+              ],
+              relatedParties: [
+                {
+                  id: '1e300000-0000-4000-8000-000000000021',
+                  kind: 'NOMINEE',
+                  fullName: 'Juma Sample',
+                  relationship: 'Brother',
+                  contact: 'P.O. Box 12, Kisumu',
+                  allocationPercent: '100.00',
+                },
+              ],
+            }),
+          }
+        : each,
     ),
     tenantSettings: [
       {
@@ -1741,6 +1785,30 @@ function membersExitsScenario(): RunState {
         rowVersion: 1,
       },
       ...(state.memberExits ?? []),
+      ...[MEMBER_IDS.daudi, MEMBER_IDS.esther].map((memberId, index) => ({
+        ...base,
+        id: index === 0 ? EXIT_IDS.ready : EXIT_IDS.ownReady,
+        memberId,
+        kind: 'EXPELLED' as const,
+        noticeGivenOn: '2026-09-04',
+        effectiveOn: '2026-09-04',
+        resolutionReference: 'BR/2026/15',
+        resolutionBy: index === 0 ? IDS.checker : IDS.jane,
+        requestedBy: index === 0 ? IDS.checker : IDS.jane,
+        requestedAt: `2026-09-04T0${String(index + 7)}:00:00Z`,
+      })),
+      {
+        ...base,
+        id: EXIT_IDS.death,
+        memberId: MEMBER_IDS.farida,
+        kind: 'DECEASED',
+        noticeGivenOn: '2026-09-02',
+        effectiveOn: '2026-09-02',
+        deathRecordId: DEATH_RECORD_ID,
+        requestedBy: IDS.checker,
+        requestedAt: '2026-09-02T08:50:00Z',
+        rowVersion: 1,
+      },
       {
         ...base,
         id: EXIT_IDS.toDecide,
