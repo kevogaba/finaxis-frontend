@@ -1069,3 +1069,28 @@ needs a request and an approval. Refusals: 400 `invalid_parameter`, 403 `forbidd
   only by a request.
 - **Permissions:** `member_status.change` (medium), `member_status.approve`, `member_exit.approve`, `member.import` and
   `member.import_approve` (high), each with `member.view`; `maker_checker_switch.disable` (high) with `settings.view`.
+
+## Requests to turn a second-person check off
+
+`/api/v1/tenant/maker-checker-switch-requests` (platform ADR 0065, `MakerCheckerSwitchController`). For the six switches above, which are on
+unless stored `false`. The three older ones (user invitations, branch creation, period close) are refused here and change by `PUT`.
+
+| Route                         | Body                | Permission                                 |
+| ----------------------------- | ------------------- | ------------------------------------------ |
+| `GET ?status&page&size`       |                     | `settings.view`, newest first              |
+| `GET /{request_id}`           |                     | `settings.view`, 404 for an unknown one    |
+| `POST` (201)                  | `setting`, `reason` | `maker_checker_switch.disable` tenant-wide |
+| `POST /{request_id}/approve`  |                     | the same, not who asked                    |
+| `POST /{request_id}/reject`   | `reason`            | the same, not who asked                    |
+| `POST /{request_id}/withdraw` |                     | the same, only who asked                   |
+
+- **A request:** `id`, `setting` (the key), `status` (`PENDING`, `APPROVED`, `REJECTED`, `WITHDRAWN`), `request_reason`, `requested_by`,
+  `requested_at`, `decided_by`, `decided_at`, `decision_reason`. There is no `row_version`.
+- **A reason** has 1 to 500 characters: 422 `invalid_operation`.
+- **Order of a decision:** the permission, 404, `lifecycle.maker_checker_switch_request_not_pending` (409), who may
+  (`..._self_decision` or `..._not_requester`, 403), then for an approval `..._request_stale` (409, who asked no longer holds the
+  permission) and `..._already_off` (409).
+- **Asking** is refused with `lifecycle.not_a_maker_checker_switch` (422), `lifecycle.maker_checker_switch_already_off` (409) or
+  `..._request_pending` (409: one waits for each switch).
+- **`PUT /tenant/settings/{key}`** with `false` on one of the six is 409 `lifecycle.maker_checker_switch_needs_approval`. `true`, and
+  `DELETE`, apply at once under `settings.update`.

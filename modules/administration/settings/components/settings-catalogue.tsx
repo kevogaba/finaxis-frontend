@@ -6,7 +6,8 @@ import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined';
-import type { PermissionHolder } from '@/auth/permissions';
+import { withViews } from '@/auth/permission-views';
+import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { TruncatedText } from '@/components/data-display/truncated-text';
@@ -22,6 +23,9 @@ import {
   switchChecked,
   type MappingSetChoices,
 } from '../settings-rules';
+import { GuardedSwitch } from '../switch-requests/components/guarded-switch';
+import type { SwitchRequest } from '../switch-requests/switch-request-contract';
+import { isGuardedSwitch, mayAskSwitchOff } from '../switch-requests/switch-request-rules';
 import { SettingActions, SettingSwitch } from './setting-actions';
 
 interface SettingsCatalogueProps {
@@ -31,6 +35,8 @@ interface SettingsCatalogueProps {
   holder: PermissionHolder;
   /** The approved mapping sets, or `null` for a reader who can't see them. */
   mappingSets?: MappingSetChoices | null;
+  /** The requests to turn a check off that wait, or `null` where they can't be read. */
+  pendingRequests?: readonly Pick<SwitchRequest, 'id' | 'setting'>[] | null;
   /** I2: the organisation the page rendered for, passed through to every row's actions. */
   contextOrganisationId?: string;
 }
@@ -95,10 +101,11 @@ function CatalogueRow({
   setting,
   holder,
   mappingSets = null,
+  pendingRequests = null,
   contextOrganisationId,
 }: { setting: TenantSetting } & Pick<
   SettingsCatalogueProps,
-  'holder' | 'mappingSets' | 'contextOrganisationId'
+  'holder' | 'mappingSets' | 'pendingRequests' | 'contextOrganisationId'
 >) {
   const label = setting.label ?? setting.key;
   const allowed = settingActions(setting, holder);
@@ -124,6 +131,29 @@ function CatalogueRow({
         variant="body1"
       />
     );
+  if (isGuardedSwitch(setting.key) && !setting.redacted) {
+    return (
+      <SettingRow
+        label={label}
+        note={settingNote(setting)}
+        value={
+          <GuardedSwitch
+            settingKey={setting.key}
+            label={label}
+            checked={switchChecked(setting)}
+            mayTurnOn={canAllTenantWide(holder, withViews(['settings.update']))}
+            mayAskOff={mayAskSwitchOff(holder)}
+            pendingId={
+              pendingRequests === null
+                ? undefined
+                : (pendingRequests.find((request) => request.setting === setting.key)?.id ?? null)
+            }
+            contextOrganisationId={contextOrganisationId}
+          />
+        }
+      />
+    );
+  }
   let actions: ReactNode = null;
   if (setting.key === 'base_currency') {
     actions = <Chip size="small" label="Read-only" />;
@@ -147,6 +177,7 @@ export function SettingsCatalogue({
   truncated,
   holder,
   mappingSets,
+  pendingRequests,
   contextOrganisationId,
 }: SettingsCatalogueProps) {
   const others = settings.filter((setting) => setting.group === null);
@@ -161,6 +192,7 @@ export function SettingsCatalogue({
               setting={setting}
               holder={holder}
               mappingSets={mappingSets}
+              pendingRequests={pendingRequests}
               contextOrganisationId={contextOrganisationId}
             />
           ))}

@@ -305,6 +305,32 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     title: CHECKER,
     message: 'This institution now has its own approvers. The platform can no longer approve here.',
   },
+  'lifecycle.maker_checker_switch_already_off': {
+    title: 'Already off',
+    message: 'This check is already off. Close this and reload the page.',
+  },
+  'lifecycle.maker_checker_switch_request_pending': {
+    title: 'Already asked',
+    message:
+      'Somebody already asked to turn this check off, and it waits for a second person. Close this and reload the page.',
+  },
+  'lifecycle.maker_checker_switch_request_not_pending': {
+    title: 'Already decided',
+    message: 'This request was already decided or withdrawn. Close this and reload the page.',
+  },
+  'lifecycle.maker_checker_switch_request_stale': {
+    title: 'Ask again',
+    message:
+      'Whoever asked may no longer turn checks off, so this can’t be approved. Reject it, and have it asked for again.',
+  },
+  'lifecycle.maker_checker_switch_self_decision': {
+    title: CHECKER,
+    message: 'You asked for this, so somebody else has to decide.',
+  },
+  'lifecycle.maker_checker_switch_not_requester': {
+    title: 'Not your request',
+    message: 'Only the person who asked can withdraw this.',
+  },
   'lifecycle.self_membership_change': {
     title: OWN_ACCESS,
     message: "You can't suspend or revoke your own membership.",

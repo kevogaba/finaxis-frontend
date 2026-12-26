@@ -196,7 +196,8 @@ app/
 │   │   │                          # create (new/), and the record ([roleId]/(record)/: hero + Edit and
 │   │   │                          # Activate/Deactivate; Overview, Permissions, Assignments, and
 │   │   │                          # Audit tabs; edit/ beside it)
-│   │   ├── settings/page.tsx    # Settings catalogue: read-only controls, reset to default
+│   │   ├── settings/            # (tabs): the settings catalogue, and the requests to turn a
+│   │   │                          # second-person check off; requests/[requestId] decides on one
 │   │   └── users/               # Users & access: directory (search, user and membership status
 │   │                              # filters), the Invite user wizard (new/), and the record
 │   │                              # ([userId]/: hero membership lifecycle; Overview, Roles &
@@ -694,6 +695,9 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   (platform #379, #416), has the opposite polarity: it starts Off and is on only for a stored
   `true`. Reset to default is offered once a value is stored (`is_default`); for a switch whose
   default is off (that one) Reset turns the control off, so it needs the same reason and says so.
+  The six second-person checks of the members' decisions (platform ADR 0065) are turned on at once and off
+  only by a request that somebody else approves: a holder of `maker_checker_switch.disable` asks from the
+  switch, and the Requests tab (`/admin/settings/requests`) lists the requests and opens each for its decision.
   The Members group sets how a new member number is written (platform #532): a prefix of up to six
   capital letters, digits, `/` or `-`, the number of digits (1 to 12), and whether the home branch's
   code is in it. It also sets how many years (7 to 100) a former member's personal data is kept before an
