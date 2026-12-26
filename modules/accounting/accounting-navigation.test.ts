@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { visibleNavigationItems } from '@/components/shell/navigation-items';
 import { permissionScopes } from '@/test/permission-scopes';
 import { permissionHolder } from '@/auth/permissions';
+import { APPROVAL_KINDS } from './approvals/approvals-rules';
 import { accountingNavigationItems } from './accounting-navigation';
 
 function holder(codes: string[], branchOnly: string[] = []) {
@@ -81,21 +82,17 @@ describe('accountingNavigationItems', () => {
     const approvals = accountingNavigationItems.find(
       (item) => item.href === '/accounting/approvals',
     );
-    expect(approvals).toMatchObject({
-      label: 'Approvals',
-      requiresAny: [
-        'journal.approve',
-        'gl_account.approve',
-        'chart_template.approve',
-        'fiscal_period.close',
-        'opening_balance.approve',
-        'appropriation.approve',
-        'exchange_rate.approve',
-        'exchange_rate_tolerance.approve',
-      ],
-      tenantWide: true,
-    });
+    expect(approvals).toMatchObject({ label: 'Approvals', tenantWide: true });
   });
+
+  it.each(Object.values(APPROVAL_KINDS).map(({ code }) => code))(
+    'shows Approvals to whoever may only decide on %s',
+    (code) => {
+      expect(
+        visibleNavigationItems(accountingNavigationItems, holder([code])).map((item) => item.label),
+      ).toEqual(['Overview', 'Approvals']);
+    },
+  );
 
   it('gates Exchange rates on exchange_rate.view, checked tenant-wide', () => {
     const labels = (branchOnly: string[]) =>

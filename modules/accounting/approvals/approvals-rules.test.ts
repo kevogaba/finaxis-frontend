@@ -1,145 +1,79 @@
 import { describe, expect, it } from 'vitest';
+import { withViews } from '@/auth/permission-views';
 import {
-  accountingApprovalsAccess,
+  APPROVAL_KINDS,
+  approvableKinds,
   approvalBranchHint,
-  hasAccountingApprovals,
+  describeApproval,
+  type ApprovalKindId,
 } from './approvals-rules';
+import { parseApprovalsQuery } from './approvals-query';
 
-/** Every code held tenant-wide (with its views, which `withViews` adds where needed). */
-const wide = (permissions: readonly string[]) => ({ permissions, tenantPermissions: permissions });
+const wide = (codes: readonly string[]) => ({
+  permissions: [...codes],
+  tenantPermissions: codes,
+});
+const KINDS = Object.keys(APPROVAL_KINDS) as ApprovalKindId[];
+const RECORD = '11111111-1111-4111-8111-111111111111';
+const PARENT = '22222222-2222-4222-8222-222222222222';
+const HEAD_OFFICE = 'b-head';
+const NORTH = 'b-north';
 
-describe('accountingApprovalsAccess', () => {
-  it('journal.approve without journal.view gives no journals section', () => {
-    const access = accountingApprovalsAccess(wide(['journal.approve']));
-    expect(access.journals).toBe(false);
+describe('approvableKinds', () => {
+  it.each(KINDS)('needs the approve code of %s with its views', (id) => {
+    const codes = withViews([APPROVAL_KINDS[id].code]);
+    expect(approvableKinds(wide(codes))).toEqual([id]);
+    expect(approvableKinds(wide([APPROVAL_KINDS[id].code]))).toEqual([]);
+  });
+});
+
+describe('describeApproval', () => {
+  it.each([
+    ['MANUAL_JOURNAL', `/accounting/manual-journals/${RECORD}`],
+    ['GL_ACCOUNT', `/accounting/accounts/${RECORD}`],
+    ['FISCAL_PERIOD_CLOSE', `/accounting/fiscal/periods/${PARENT}`],
+    ['OPENING_BALANCE', `/accounting/opening-balances/${RECORD}`],
+    ['SURPLUS_APPROPRIATION', `/accounting/appropriations/${RECORD}`],
+    ['POSTING_RULE_VERSION', `/accounting/posting-rules/${PARENT}/versions/${RECORD}`],
+    ['ACCOUNT_MAPPING_SET', `/accounting/mapping-sets/${RECORD}`],
+    ['CHART_TEMPLATE_ADOPTION', `/accounting/accounts/templates/requests/${RECORD}`],
+    ['EXCHANGE_RATE', `/accounting/exchange-rates/${RECORD}`],
+    ['EXCHANGE_RATE_TOLERANCE', `/accounting/exchange-rates/tolerances/${RECORD}`],
+    ['BALANCE_WATCH_THRESHOLD', `/accounting/accounts/balance-watch/${RECORD}`],
+  ])('opens the record of %s', (type, href) => {
+    expect(describeApproval({ type, recordId: RECORD, parentId: PARENT }).href).toBe(href);
   });
 
-  it('a branch-only grant counts for nothing', () => {
-    const holder = {
-      permissions: ['journal.approve', 'journal.view', 'gl_account.approve', 'gl_account.view'],
-      tenantPermissions: [],
-      branchPermissions: { 'journal.approve': ['b-1'], 'gl_account.approve': ['b-1'] },
-    };
-    expect(accountingApprovalsAccess(holder)).toEqual({
-      journals: false,
-      accounts: false,
-      periods: false,
-      openingBalances: false,
-      appropriations: false,
-      chartTemplates: false,
-      rates: false,
-      tolerances: false,
-    });
+  it('opens the list when the platform does not say which period or rule holds it', () => {
+    const at = (type: string) => describeApproval({ type, recordId: RECORD, parentId: null }).href;
+    expect(at('FISCAL_PERIOD_CLOSE')).toBe('/accounting/fiscal');
+    expect(at('POSTING_RULE_VERSION')).toBe('/accounting/posting-rules');
   });
 
-  it('each flag follows its code', () => {
-    expect(accountingApprovalsAccess(wide(['journal.approve', 'journal.view']))).toEqual({
-      journals: true,
-      accounts: false,
-      periods: false,
-      openingBalances: false,
-      appropriations: false,
-      chartTemplates: false,
-      rates: false,
-      tolerances: false,
-    });
-    expect(accountingApprovalsAccess(wide(['gl_account.approve', 'gl_account.view']))).toEqual({
-      journals: false,
-      accounts: true,
-      periods: false,
-      openingBalances: false,
-      appropriations: false,
-      chartTemplates: false,
-      rates: false,
-      tolerances: false,
-    });
-    expect(accountingApprovalsAccess(wide(['fiscal_period.close', 'fiscal_period.view']))).toEqual({
-      journals: false,
-      accounts: false,
-      periods: true,
-      openingBalances: false,
-      appropriations: false,
-      chartTemplates: false,
-      rates: false,
-      tolerances: false,
+  it('shows a kind it does not know, with no link', () => {
+    expect(describeApproval({ type: 'NEW_KIND', recordId: RECORD, parentId: null })).toEqual({
+      kind: 'Other',
+      href: null,
     });
   });
 });
 
-describe('opening balances access', () => {
-  it('needs the approve code with both of its views', () => {
-    const codes = ['opening_balance.approve', 'opening_balance.view', 'journal.view'];
-    expect(accountingApprovalsAccess(wide(codes)).openingBalances).toBe(true);
-    expect(accountingApprovalsAccess(wide(codes.slice(0, 2))).openingBalances).toBe(false);
-  });
-});
-
-describe('appropriations access', () => {
-  it('needs the approve code with both of its views', () => {
-    const codes = ['appropriation.approve', 'appropriation.view', 'journal.view'];
-    expect(accountingApprovalsAccess(wide(codes)).appropriations).toBe(true);
-    expect(accountingApprovalsAccess(wide(codes.slice(0, 2))).appropriations).toBe(false);
-  });
-});
-
-describe('tolerances access', () => {
-  it('follows exchange_rate_tolerance.approve with the rates view', () => {
-    const codes = ['exchange_rate_tolerance.approve', 'exchange_rate.view'];
-    expect(accountingApprovalsAccess(wide(codes)).tolerances).toBe(true);
-    expect(accountingApprovalsAccess(wide(codes)).rates).toBe(false);
-    expect(accountingApprovalsAccess(wide(codes.slice(0, 1))).tolerances).toBe(false);
-  });
-});
-
-describe('chart templates access', () => {
-  it('follows chart_template.approve with its view', () => {
-    const codes = ['chart_template.approve', 'gl_account.view'];
-    expect(accountingApprovalsAccess(wide(codes)).chartTemplates).toBe(true);
-    expect(accountingApprovalsAccess(wide(codes.slice(0, 1))).chartTemplates).toBe(false);
-  });
-});
-
-describe('rates access', () => {
-  it('follows exchange_rate.approve with its view', () => {
-    expect(
-      accountingApprovalsAccess(wide(['exchange_rate.approve', 'exchange_rate.view'])).rates,
-    ).toBe(true);
-    expect(accountingApprovalsAccess(wide(['exchange_rate.approve'])).rates).toBe(false);
-  });
-});
-
-describe('hasAccountingApprovals', () => {
-  const NONE = {
-    journals: false,
-    accounts: false,
-    periods: false,
-    openingBalances: false,
-    appropriations: false,
-    chartTemplates: false,
-    rates: false,
-    tolerances: false,
-  };
-  it('is false when no flag is set and true when any is', () => {
-    expect(hasAccountingApprovals(NONE)).toBe(false);
-    for (const flag of [
-      'journals',
-      'accounts',
-      'periods',
-      'openingBalances',
-      'chartTemplates',
-      'rates',
-      'tolerances',
-    ] as const) {
-      expect(hasAccountingApprovals({ ...NONE, [flag]: true })).toBe(true);
-    }
+describe('parseApprovalsQuery', () => {
+  it('keeps a kind the reader may approve and drops any other', () => {
+    const read = (query: string) =>
+      parseApprovalsQuery(new URLSearchParams(query), ['GL_ACCOUNT', 'MANUAL_JOURNAL']);
+    expect(read('type=GL_ACCOUNT&page=1&size=50')).toEqual({
+      kind: 'GL_ACCOUNT',
+      page: 1,
+      size: 50,
+    });
+    expect(read('type=EXCHANGE_RATE').kind).toBeNull();
+    expect(read('type=nonsense').kind).toBeNull();
   });
 });
 
 describe('approvalBranchHint', () => {
-  const HEAD_OFFICE = 'b-head';
-  const NORTH = 'b-north';
-
-  it('names the journal branch when the session is elsewhere', () => {
+  it('names the branch to select when the journal belongs to another branch', () => {
     expect(approvalBranchHint(HEAD_OFFICE, null, 'Head Office')).toBe(
       'Select Head Office to approve.',
     );
@@ -148,7 +82,7 @@ describe('approvalBranchHint', () => {
     );
   });
 
-  it('gives no hint on a row of the selected branch, or a tenant-level journal', () => {
+  it("gives no hint for the selected branch's journals or those with no branch", () => {
     expect(approvalBranchHint(HEAD_OFFICE, HEAD_OFFICE, 'Head Office')).toBeUndefined();
     expect(approvalBranchHint(null, NORTH, 'Head Office')).toBeUndefined();
   });

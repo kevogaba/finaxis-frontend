@@ -74,9 +74,7 @@ test('an approver finds the request in Approvals and creates the chart', async (
 }, testInfo) => {
   await authenticate(context, testInfo, 'chart-template-as-approver');
   await enter(page, '/accounting/approvals', 'Approvals');
-  await table(page, 'Chart template waiting for approval')
-    .getByRole('link', { name: NAME })
-    .click();
+  await table(page, 'Waiting for approval').getByRole('link', { name: 'SACCO-GENERIC v1' }).click();
   await expect(table(page, ACCOUNTS)).toBeVisible();
   await button(page, 'Approve').click();
   await expect(dialog(page)).toContainText(`creates ${CHART_TEMPLATE_SIZE} accounts`);

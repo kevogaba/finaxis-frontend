@@ -26,13 +26,6 @@ export interface JournalsQuery {
   rangeInverted: boolean;
 }
 
-export interface ApprovalsQuery {
-  cursor: string | null;
-  trail: readonly string[];
-  size: number;
-  malformed: boolean;
-}
-
 export interface RevisionsQuery {
   page: number;
   size: number;
@@ -79,17 +72,6 @@ export function parseJournalsQuery(params: URLSearchParams): JournalsQuery {
     to: rangeInverted ? null : to,
     malformed: paging.malformed,
     rangeInverted,
-  };
-}
-
-/** URL → the approvals list query: pending journals only, so no status or date filter. */
-export function parseApprovalsQuery(params: URLSearchParams): ApprovalsQuery {
-  const paging = uuidCursorPaging(params, DEFAULT_JOURNAL_PAGE_SIZE);
-  return {
-    cursor: paging.cursor,
-    trail: paging.trail,
-    size: paging.size,
-    malformed: paging.malformed,
   };
 }
 

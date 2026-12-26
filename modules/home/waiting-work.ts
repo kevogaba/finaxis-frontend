@@ -3,11 +3,8 @@ import { cache } from 'react';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder, type PermissionHolder } from '@/auth/permissions';
 import { load } from '@/lib/api/load';
-import {
-  accountingApprovalsAccess,
-  hasAccountingApprovals,
-} from '@/modules/accounting/approvals/approvals-rules';
-import { countAccountingApprovals } from '@/modules/accounting/approvals/pending-count';
+import { approvableKinds } from '@/modules/accounting/approvals/approvals-rules';
+import { countAccountingApprovals } from '@/modules/accounting/approvals/approvals-service';
 import { bellNotifications } from '@/modules/administration/approvals/approval-notifications';
 import {
   APPROVALS_HREF,
@@ -50,7 +47,7 @@ async function draftsStarted(holder: PermissionHolder): Promise<WaitingWork> {
 }
 
 async function accountingApprovals(holder: PermissionHolder): Promise<WaitingWork> {
-  if (!hasAccountingApprovals(accountingApprovalsAccess(holder))) return { kind: 'none' };
+  if (approvableKinds(holder).length === 0) return { kind: 'none' };
   const count = await load(countAccountingApprovals());
   return waiting(count.ok ? count.value : null, approvals, {
     href: '/accounting/approvals',

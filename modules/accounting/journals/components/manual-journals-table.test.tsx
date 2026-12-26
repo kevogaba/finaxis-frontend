@@ -79,16 +79,4 @@ describe('ManualJournalsTable', () => {
     expect(within(table).getByText('Branch 0196c8a4')).toBeInTheDocument();
     expect(within(table).getByText('JV-9')).toBeInTheDocument();
   });
-
-  it('shows a hint under the branch name when one is given', () => {
-    renderWithProviders(
-      <ManualJournalsTable
-        journals={[journal({ branchId: BRANCH_ID })]}
-        branchNames={new Map([[BRANCH_ID, 'Westlands']])}
-        hints={new Map([[DRAFT_ID, 'Approve it from this branch']])}
-      />,
-    );
-
-    expect(screen.getByText('Approve it from this branch')).toBeInTheDocument();
-  });
 });

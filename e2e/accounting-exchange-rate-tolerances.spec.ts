@@ -19,7 +19,7 @@ import { authenticate, selectMuiOption } from './support/auth';
 const TOLERANCES = '/accounting/exchange-rates/tolerances';
 const HEADING = 'Exchange rates';
 const NEW_HEADING = 'Propose an exchange rate tolerance';
-const PENDING_TABLE = 'Exchange rate tolerances waiting for approval';
+const PENDING_TABLE = 'Waiting for approval';
 const DEFAULT_PENDING = `${TOLERANCES}/${RATE_TOLERANCE_IDS.defaultPending}`;
 
 const enter = (page: Page, pathname: string, heading: string) =>
@@ -144,10 +144,11 @@ test('whoever approved the one in force sees why they cannot approve its replace
 test('pending tolerances join the accounting approvals', async ({ context, page }, testInfo) => {
   await authenticate(context, testInfo, 'rate-tolerances-as-approver');
   await enter(page, '/accounting/approvals', 'Approvals');
+  await selectMuiOption(page, 'Kind', /^Exchange rate tolerance$/);
   await expect(rowsOf(page, PENDING_TABLE)).toHaveCount(3);
   await main(page)
     .getByRole('table', { name: PENDING_TABLE })
-    .getByRole('link', { name: 'USD tolerance' })
+    .getByRole('link', { name: 'USD', exact: true })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'USD tolerance' })).toBeVisible();
 });
