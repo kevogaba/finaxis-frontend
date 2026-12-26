@@ -6,7 +6,6 @@ import { ErrorState } from '@/components/data-display/error-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import { load } from '@/lib/api/load';
 import { EmploymentChangeForm } from '../../changes/components/employment-change-form';
-import { keptEmployments } from '../../changes/kept';
 import { activeEmployerOptions } from '../../employers/employer-service';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
 import { getMemberEmployments } from '../../record/member-record-service';
@@ -46,7 +45,6 @@ export function EditEmploymentPage({
         const change = {
           ...form,
           entryId: employmentId,
-          kept: keptEmployments(employments, employmentId),
         };
 
         if (employmentId) {

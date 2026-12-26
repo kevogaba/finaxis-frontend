@@ -47,6 +47,7 @@ const PARTY_REFUSED: Partial<Record<string, readonly [field: string, message: st
     'identificationNumber',
     'Check this number and enter it again.',
   ],
+  'member.related_party_contact_invalid': ['contact', 'Check this contact and enter it again.'],
   'member.allocation_invalid': [
     'share',
     'Use a share from 0.01 to 100, with at most two decimals.',
@@ -60,6 +61,8 @@ export function explainParty(
   names: readonly string[],
   own: number | undefined,
   undo: string,
+  /** The person's place on the page, where the platform was told of them in another order. */
+  shownAt = own,
 ): ActionResult {
   const place = refusedEntry(result, 'related_parties');
   const name = names[place ?? -1];
@@ -81,7 +84,7 @@ export function explainParty(
         "This nominee is under 18, so a guardian is needed. Nothing was saved. Add the guardian's name and contact.",
     }),
     fieldErrors: refused
-      ? { ...result.fieldErrors, [`parties.${String(place)}.${refused[0]}`]: refused[1] }
+      ? { ...result.fieldErrors, [`parties.${String(shownAt)}.${refused[0]}`]: refused[1] }
       : result.fieldErrors,
   };
 }

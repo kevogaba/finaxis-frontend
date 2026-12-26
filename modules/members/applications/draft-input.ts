@@ -144,6 +144,10 @@ export const explainDraft = (result: ActionResult): ActionResult => explainAll(r
 
 const PROPOSAL_EXPLAINED: readonly Explained[] = [
   ['member.stale', 'This record changed after you opened this page. Nothing was proposed.'],
+  [
+    'member.kept_entry_unknown',
+    'This record changed after you opened this page. Nothing was proposed.',
+  ],
   ['member.change_empty', 'Nothing here differs from the record, so there is nothing to propose.'],
   [
     'member.change_pending',

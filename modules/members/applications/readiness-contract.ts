@@ -33,17 +33,23 @@ export const REQUIREMENT_SECTIONS = [
   'CONSENT',
 ] as const;
 
+const requirementSchema = z.object({
+  code: z.string(),
+  section: z.enum(REQUIREMENT_SECTIONS),
+  /** A document or identifier type, never a value. */
+  item: z.string().nullable(),
+});
+
+/** `UpkeepReadinessResponse`: what keeps a change or a KYC review of a member from being done. */
+export const upkeepReadinessSchema = z
+  .object({ requirements: z.array(requirementSchema), blocked_by: z.array(z.string()) })
+  .transform(({ requirements, blocked_by: blockedBy }) => ({ requirements, blockedBy }));
+export type UpkeepReadiness = z.output<typeof upkeepReadinessSchema>;
+
 /** `MemberReadinessResponse`: everything a draft still lacks, by the checks submission makes. */
 export const readinessSchema = z
   .object({
-    requirements: z.array(
-      z.object({
-        code: z.string(),
-        section: z.enum(REQUIREMENT_SECTIONS),
-        /** A document or identifier type, never a value. */
-        item: z.string().nullable(),
-      }),
-    ),
+    requirements: z.array(requirementSchema),
     warnings: z.array(z.string()),
     /** Why the list can be short: the sources with nothing to check against. */
     blocked_by: z.array(z.string()),

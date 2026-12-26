@@ -6,18 +6,18 @@ import { load } from '@/lib/api/load';
 import { getOrganisationCountry, getOrganisationTimeZone } from '@/lib/api/lookups';
 import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 import { PartyChangeForm } from '../../changes/components/party-change-form';
-import { keptParties, PARTY_HIDDEN_FIELDS, partyMasks } from '../../changes/kept';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
 import { getMemberRelatedParties } from '../../record/member-record-service';
 import { isoOf } from '../application-schemas';
 import {
   blankParty,
+  heldParty,
   isKnownKind,
   KIND_WORDS,
   kindAt,
   noRoomFor,
-  NOMINEE_PARTS,
   relatedPartiesDefaults,
+  withoutHidden,
 } from '../related-parties-schema';
 import { EditDraftPage } from './edit-draft-page';
 import { RelatedPartyForm } from './related-party-form';
@@ -26,9 +26,6 @@ const DESCRIPTIONS: Partial<Record<string, string>> = {
   NOMINEE: 'A nominee receives a share of what the member leaves.',
   BENEFICIARY: 'A beneficiary is somebody the member provides for.',
 };
-
-/** A mask is never a value: the form of a change starts without what is hidden. */
-const HIDDEN = { contact: '', guardianContact: '', identificationNumber: '' };
 
 interface EditRelatedPartyPageProps {
   memberId: string;
@@ -105,10 +102,7 @@ export function EditRelatedPartyPage({
         if (proposes) {
           const own = known[index];
           const part = partyId && kind === 'NOMINEE' ? (share ? 'share' : 'person') : undefined;
-          const staying = remove
-            ? set.value.parties.filter(({ id }) => id !== partyId)
-            : set.value.parties;
-          const everybody = parties.map((party) => ({ ...party, ...HIDDEN }));
+          const everybody = parties.map(withoutHidden);
           return (
             <PartyChangeForm
               key={draft.rowVersion}
@@ -124,13 +118,8 @@ export function EditRelatedPartyPage({
               }}
               index={remove ? -1 : index}
               part={remove ? undefined : part}
-              masks={own && partyMasks(own)}
+              held={own && !remove ? heldParty(own) : undefined}
               name={own?.fullName}
-              kept={keptParties(
-                staying,
-                remove ? undefined : partyId,
-                part ? NOMINEE_PARTS[part] : PARTY_HIDDEN_FIELDS,
-              )}
               today={today}
               country={country}
               contextOrganisationId={contextOrganisationId}

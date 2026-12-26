@@ -19,16 +19,7 @@ At `a3dd670`: MG-1 to MG-12 are **closed**, MG-13 to MG-20 are still open, and M
 At `69e98b8`: none of those is closed, and MG-24 to MG-27 are new.
 At `b3ff124`: MG-26 and MG-27 are answered by an open platform pull request, and the others are being closed there too.
 
-| Area                                    | Gaps still open            |
-| --------------------------------------- | -------------------------- |
-| Identity numbers and related parties    | MG-18, MG-19               |
-| Employments                             | MG-17                      |
-| Changes to an admitted member           | MG-21, MG-22, MG-23        |
-| Applications and history                | MG-22                      |
-| Consent, data-subject requests, erasure | MG-13, MG-14, MG-15, MG-16 |
-| Documents                               | MG-20                      |
-| Imported members                        | MG-24                      |
-| Suspension, exits, second-person rules  | MG-22, MG-25 to MG-27      |
+None is open once those pull requests are in, but for one question under MG-14.
 
 Until an institution's regulatory pack holds the KYC keys (`docs/operations/publish-member-kyc-keys.md` in the platform, 2027-01-02
 at the earliest), no application can be submitted: readiness answers `blocked_by`, and a submission `regulatory.parameter_missing`.
@@ -148,13 +139,15 @@ country, under `tenant.view`, which nothing pairs with `member.capture`. `/auth/
 country code, and nothing is guessed. **Resolution.** `/auth/me` answers the organisation's `country_code`, in the platform's member reads
 pull request, and the phone field starts on it for everybody.
 
-## MG-19. A related party's phone number is not checked or normalised (P2, Open)
+## MG-19. A related party's phone number is not checked or normalised (P2, Answered)
 
 **Gap.** A next of kin's, nominee's or guardian's contact is one free text (a phone number, an email address or a postal address), stored
-as sent. A member's own phone number is checked and stored as E.164; these are not.
+as sent. A member's own phone number is checked and stored as E.164; these were not.
 
-**Frontend handling.** Text that looks like a phone number must be a valid one and is sent as E.164. **Ask.** Do the same on the platform, or
-split the contact by type.
+**Frontend handling.** Text that looks like a phone number must be a valid one and is sent as E.164, so the person sees it at once.
+
+**Resolution.** The platform reads the same text in the same way and refuses `member.related_party_contact_invalid`, naming the person, in its
+member changes pull request.
 
 ## MG-20. A document says too little about itself (P2, Answered)
 
@@ -166,15 +159,18 @@ identity document can't open it to check it without `member_document.view`.
 
 **Resolution.** `payment_reference_withheld`, `content_type`, `size_bytes`, `uploaded_by` and `may_open`, in the platform's member changes pull request. An application's author may open its files while it is a draft.
 
-## MG-21. A change to an admitted member replaces a set whose values are masked (P1, Open)
+## MG-21. A change to an admitted member replaces a set whose values are masked (P1, Answered)
 
 **Gap.** `POST /members/{id}/changes` replaces a whole section. After admission identity numbers, payroll numbers, contacts and
-related parties' numbers are masked for everybody, so changing one entry means typing every other hidden value again. A slip becomes
-a real change, and an entry left out is a removal.
+related parties' numbers are masked for everybody, so changing one entry meant typing every other hidden value again. A slip became
+a real change, and an entry left out was a removal.
 
-**Frontend handling.** The change's page shows what it does entry by entry, so a slip or a removal is seen before it is approved. The forms
-that propose one ask for each hidden value again, and refuse one whose length or end differs from its mask, so a slip in the hidden part
-alone still gets through. **Ask.** Let an entry name the row it keeps by id, without its value.
+**Frontend handling.** A form asks only for the entry it changes. The others are kept by their ids, and what is hidden of a next of kin,
+nominee or beneficiary stays while its field is left blank. So a contact that is optional can be replaced here but not taken off alone:
+the person is taken off and added again.
+
+**Resolution.** `kept_identifier_ids`, `kept_related_party_ids`, `kept_employment_ids` and `amended_related_parties` on the proposal, in the
+platform's member changes pull request.
 
 ## MG-22. A member's people are ids alone (P2, Answered)
 
@@ -188,14 +184,15 @@ Status requests, exits, imports and the requests to turn a switch off are the sa
 pull request. `apiGet` keeps those names for the request, and `resolveUserNames` uses them before it looks anybody up. Until it is served,
 a name needs `user.view`, and the start of the id is shown without it.
 
-## MG-23. A change does not say what it still needs (P2, Open)
+## MG-23. A change does not say what it still needs (P2, Answered)
 
-**Gap.** A change that lacks a document, a tax number or an identity number is refused only when the second person approves it. A KYC review
-(#546) is the same: what stops it is said one thing at a time, and only when somebody submits or approves it.
+**Gap.** A change that lacks a document, a tax number or an identity number was refused only when the second person approved it. A KYC review
+(#546) was the same: what stopped it was said one thing at a time, and only when somebody submitted or approved it.
 
-**Frontend handling.** The change's page works out which files are missing from the platform's rules, says so, and leaves Approve out. What the
-regulations ask is still learned from the refusal. **Ask.** The unmet requirements on the change, and on an open
-review, as readiness has them for an application.
+**Frontend handling.** The change's page and the KYC reviews tab say everything that is missing, and leave Approve or Submit out until then.
+
+**Resolution.** `readiness` on a pending change, and `GET /members/{id}/kyc-reviews/readiness` for an open review, in the platform's member
+changes pull request.
 
 ## MG-24. A record does not say that an import brought the member in (P2, Answered)
 

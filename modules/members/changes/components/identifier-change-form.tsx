@@ -12,7 +12,6 @@ import {
 } from '../../applications/components/draft-form-parts';
 import { takesExpiry } from '../../applications/identity-schema';
 import { identifierTypeLabel } from '../../record/member-record-rules';
-import { withKept } from '../kept';
 import { proposeIdentifier } from '../set-change-actions';
 import {
   identifierChangeSchema,
@@ -44,15 +43,9 @@ export function IdentifierChangeForm({
 }: IdentifierChangeFormProps) {
   const form = useForm<IdentifierChangeValues>({
     resolver: zodResolver(
-      withKept(
-        removes
-          ? (identifierRemovalSchema as typeof identifierChangeSchema)
-          : identifierChangeSchema,
-        set.kept,
-        country,
-      ),
+      removes ? (identifierRemovalSchema as typeof identifierChangeSchema) : identifierChangeSchema,
     ),
-    defaultValues: { type: type ?? '', value: '', expiresOn, kept: set.kept.map(() => '') },
+    defaultValues: { type: type ?? '', value: '', expiresOn },
   });
   const { control, setValue } = form;
   useUnsavedForm(control);
@@ -82,7 +75,6 @@ export function IdentifierChangeForm({
       action={proposeIdentifier}
       removes={removes ? what : undefined}
       tab={`/members/${set.draft.memberId}/identity`}
-      country={country}
       steps={
         removes
           ? []

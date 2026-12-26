@@ -24,10 +24,8 @@ test.describe('members an import brought in', () => {
     await authenticate(context, testInfo, 'members-imported');
     await enterAdmin(page, `${IMPORTED}/kyc-reviews`, { heading: 'baraka Sample' });
     const dialog = page.getByRole('dialog');
-    await main(page).getByRole('button', { name: 'Approve review' }).click();
-    await dialog.getByRole('button', { name: 'Approve review' }).click();
-    await expect(dialog.getByText(/The national ID is not verified yet/i)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(mainText(page, /Every number a document proves has to be verified/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve review' })).toHaveCount(0);
 
     await openSection(page, 'Profile', 'Identity and contacts');
     await expect(mainText(page, /This member was imported/)).toBeVisible();

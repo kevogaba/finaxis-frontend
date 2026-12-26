@@ -65,7 +65,7 @@ test.describe('changes to a member', () => {
     await authenticate(context, testInfo, 'members-changes');
     await enterAdmin(page, QUEUE, { heading: 'Changes' });
     await table(page, 'Changes').getByRole('row').nth(3).getByRole('link').click();
-    await expect(mainText(page, /has no signing mandate/)).toBeVisible();
+    await expect(mainText(page, /Needs a signing mandate/)).toBeVisible();
     await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await main(page).getByRole('button', { name: 'Reject' }).click();
     const dialog = page.getByRole('alertdialog', { name: 'Reject this change?' });

@@ -24,13 +24,12 @@ import {
   changeActs,
   changeNote,
   changeViews,
-  missingEvidence,
-  missingEvidenceNote,
   numbersToType,
   sectionList,
   takesFiles,
 } from '@/modules/members/changes/change-rules';
 import { getMemberChange } from '@/modules/members/changes/change-service';
+import { inTheWay } from '@/modules/members/applications/readiness-rules';
 import { ChangeActionsBar } from '@/modules/members/changes/components/change-actions-bar';
 import { ChangeFilesTable } from '@/modules/members/changes/components/change-files-table';
 import { ChangeSection } from '@/modules/members/changes/components/change-section';
@@ -81,13 +80,7 @@ export default async function MemberChangePage({
   const { displayName, memberNumber, homeBranchId } = member.value;
   const { profile } = selected;
   const holder = permissionHolder(profile);
-  const lacking =
-    change.status === 'PENDING'
-      ? missingEvidence(
-          change.values,
-          change.documents.map(({ type }) => type),
-        )
-      : [];
+  const lacking = change.readiness && inTheWay(change.readiness);
   const own = change.status === 'PENDING' && change.proposedBy === profile.user_id;
   const [changes, verification] = await Promise.all([
     switchForOwn(own, 'member_changes', holder),
@@ -95,8 +88,7 @@ export default async function MemberChangePage({
   ]);
   const switches = { changes, verification };
   const possible = changeActs(change, homeBranchId, profile.user_id, holder, switches);
-  // The platform would refuse it, and only then say why (MG-23).
-  const acts = possible.filter((act) => act !== 'approve' || lacking.length === 0);
+  const acts = possible.filter((act) => act !== 'approve' || lacking === null);
   const person = await readPeople([change.proposedBy, change.decidedBy], profile);
   const at = (iso: string) => {
     const when = formatInstant(iso, timeZone);
@@ -128,9 +120,11 @@ export default async function MemberChangePage({
         note={changeNote(change, homeBranchId, profile.user_id, holder, switches)}
       />
       <PageStack>
-        {lacking.length > 0 && (
+        {lacking !== null && (
           <Alert severity="warning">
-            {missingEvidenceNote(lacking, change.proposedBy === profile.user_id)}
+            This change can’t be approved yet. {lacking}
+            {change.readiness?.requirements.some(({ section }) => section === 'DOCUMENTS') &&
+              (own ? ' Add the files below.' : ' Who proposed it can add the files.')}
           </Alert>
         )}
         <SectionCard title="Change">

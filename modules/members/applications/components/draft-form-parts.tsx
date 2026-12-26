@@ -14,7 +14,11 @@ import { PhoneField } from '@/components/data-display/phone-field';
 import type { SelectOption } from '@/lib/countries';
 import type { DraftFormState } from './use-draft-form';
 
-/** What a field says when its value on record is hidden. */
+/** What a field says when its value on record is hidden, and stays while it is left blank. */
+export const staysOnRecord = (mask: string | undefined) =>
+  mask === undefined ? undefined : `On record: ${mask}. Leave it blank to keep it.`;
+
+/** What a field says when its value on record is hidden, and has to be typed again to stay. */
 export const onRecord = (mask: string | null | undefined, optional: boolean) =>
   mask
     ? `On record: ${mask}. Type it again to keep it${optional ? '; left blank, it is taken off' : ''}.`

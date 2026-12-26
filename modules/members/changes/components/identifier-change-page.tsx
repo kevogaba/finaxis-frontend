@@ -10,7 +10,6 @@ import { MemberReadProblem } from '../../record/components/member-read-problem';
 import { identifierTypeLabel } from '../../record/member-record-rules';
 import { getMemberIdentifiers } from '../../record/member-record-service';
 import { identifierAt } from '../change-query';
-import { keptIdentifiers } from '../kept';
 import { IdentifierChangeForm } from './identifier-change-form';
 
 interface IdentifierChangePageProps {
@@ -74,7 +73,6 @@ export function IdentifierChangePage({
             mask={own?.value}
             expiresOn={isoOf(own?.expiresOn ?? null)}
             removes={remove}
-            kept={keptIdentifiers(identifiers, type ?? '')}
             country={country}
             contextOrganisationId={contextOrganisationId}
           />

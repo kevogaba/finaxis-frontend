@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { upkeepReadinessSchema } from '../applications/readiness-contract';
 import {
   guarantorSchema,
   kycReviewPageSchema,
@@ -29,6 +30,12 @@ export const getLatestReview = cache(async (memberId: string) => {
   const { items } = await listMemberReviews(memberId, { page: 0, size: 1 });
   return items[0] ?? null;
 });
+
+/** What the member's open review still needs (`member.view` at the home branch). Read once for the
+ * header and the tab, and only where one is open: there is no other to read. */
+export const getReviewReadiness = cache((memberId: string) =>
+  apiGet(`${path(memberId)}/kyc-reviews/readiness`, upkeepReadinessSchema),
+);
 
 /** What a member can do now, and until when (`member.view` at the home branch). */
 export const getStanding = (memberId: string) =>

@@ -5,7 +5,6 @@ import type { ActionResult } from '@/lib/api/action-result';
 import { renderWithProviders } from '@/test/test-utils';
 import { employmentDefaults } from '../../applications/employment-schema';
 import { blankParty, type PartyFormValues } from '../../applications/related-parties-schema';
-import type { KeptValue } from '../kept';
 
 type Action = (previous: ActionResult | null, formData: FormData) => Promise<ActionResult>;
 const actions = vi.hoisted(() => ({
@@ -31,15 +30,6 @@ const sent = async (action: { mock: { calls: Parameters<Action>[] } }) => {
   const { values, ...rest } = Object.fromEntries(formData) as Record<string, string>;
   return { ...rest, values: JSON.parse(values ?? '{}') as Record<string, unknown> };
 };
-const hidden = (over: Partial<KeptValue>): KeptValue => ({
-  entry: 'e',
-  field: 'value',
-  label: 'Passport',
-  mask: '****2345',
-  as: 'number',
-  ...over,
-});
-
 beforeEach(() => {
   vi.resetAllMocks();
   for (const action of Object.values(actions)) {
@@ -61,43 +51,30 @@ describe('IdentifierChangeForm', () => {
         type="TAX_ID"
         mask="*******432Z"
         removes={removes}
-        kept={[
-          hidden({}),
-          hidden({ entry: 'f', label: 'Phone', mask: '*********0101', as: 'phone' }),
-        ]}
         country="KE"
       />,
     );
 
-  it('asks for the new number, then for every other one again', async () => {
+  it('asks for the new number alone', async () => {
     show();
     expect(screen.getByText(/On record: \*+432Z/)).toBeInTheDocument();
-    await press('Continue');
-    expect(await screen.findByText('Enter the number or contact.')).toBeInTheDocument();
-    await userEvent.type(box(/Tax number/), 'A009999432Z');
-    await press('Continue');
-    await userEvent.type(await screen.findByRole('textbox', { name: /Passport/ }), 'BK099999');
     await press('Propose change');
-    expect(await screen.findByText('This is not the one on record, ****2345.')).toBeInTheDocument();
-    expect(actions.proposeIdentifier).not.toHaveBeenCalled();
-    await userEvent.clear(box(/Passport/));
-    await userEvent.type(box(/Passport/), 'bk 012345');
-    await userEvent.type(box(/Phone/), '700000101');
+    expect(await screen.findByText('Enter the number or contact.')).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    await userEvent.type(box(/Tax number/), 'A009999432Z');
     await press('Propose change');
     expect(await sent(actions.proposeIdentifier)).toMatchObject({
       memberId: 'm-1',
       rowVersion: '4',
       proposes: '1',
-      values: { type: 'TAX_ID', value: 'A009999432Z', kept: ['BK012345', '+254700000101'] },
+      values: { type: 'TAX_ID', value: 'A009999432Z' },
     });
   });
 
-  it('asks only for the others when one is taken off', async () => {
+  it('asks for nothing when it is taken off', async () => {
     show(true);
-    expect(screen.queryByRole('textbox', { name: /Tax number/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByText(/taken off the record once a second person approves/)).toBeVisible();
-    await userEvent.type(box(/Passport/), 'BK012345');
-    await userEvent.type(box(/Phone/), '700000101');
     await press('Propose change');
     expect(await sent(actions.proposeIdentifier)).toMatchObject({
       removes: '1',
@@ -114,7 +91,6 @@ describe('EmploymentChangeForm', () => {
         entryId="e-1"
         removes
         defaults={employmentDefaults([])}
-        kept={[]}
       />,
     );
     await press('Propose change');
@@ -128,7 +104,6 @@ describe('EmploymentChangeForm', () => {
         entryId="e-1"
         mask="****0417"
         defaults={employmentDefaults([])}
-        kept={[]}
       />,
     );
     expect(box('Payroll number')).toHaveValue('');
@@ -151,7 +126,6 @@ describe('PartyChangeForm', () => {
         kind="NOMINEE"
         defaults={{ parties: [nominee('Otieno', '60.00'), nominee('Adhiambo', '40.00')] }}
         index={0}
-        kept={[]}
         today="2026-09-07"
         country="KE"
         {...props}
@@ -159,9 +133,13 @@ describe('PartyChangeForm', () => {
     );
 
   it('changes every nominee’s share with one of them, to exactly 100', async () => {
-    show({ part: 'share', entryId: 'a', masks: { contact: '*********0102' } });
-    expect(screen.getByText(/On record: \*+0102/)).toBeVisible();
-    await userEvent.type(box(/^Contact/), '0700000102');
+    show({
+      part: 'share',
+      entryId: 'a',
+      held: { masks: { contact: '*********0102' }, identificationType: '' },
+    });
+    // Left blank, the contact stays as it is on record.
+    expect(screen.getByText(/On record: \*+0102. Leave it blank to keep it/)).toBeVisible();
     await userEvent.clear(box(/Share of Otieno/));
     await userEvent.type(box(/Share of Otieno/), '50');
     await press('Propose change');
@@ -177,9 +155,21 @@ describe('PartyChangeForm', () => {
       shares: '1',
       entryId: 'a',
       values: {
-        parties: [{ share: '50', contact: '+254700000102' }, { share: '50' }],
+        parties: [{ share: '50', contact: '' }, { share: '50' }],
       },
     });
+  });
+
+  it('needs a number again once the document it is of changes', async () => {
+    const held = { masks: { identificationNumber: '****5678' }, identificationType: 'NATIONAL_ID' };
+    const recorded = { ...nominee('Otieno', '100.00'), identificationType: 'NATIONAL_ID' as const };
+    show({ part: 'person', entryId: 'a', held, defaults: { parties: [recorded] } });
+    expect(screen.getByText(/On record: \*+5678. Leave it blank/)).toBeVisible();
+    await userEvent.click(screen.getByRole('combobox', { name: /document/i }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Passport' }));
+    await press('Propose change');
+    expect(box(/Identification number/)).toHaveAccessibleDescription(/Enter|both/i);
+    expect(actions.proposeParty).not.toHaveBeenCalled();
   });
 
   it('adds a nominee in steps, and leaves the shares out for anybody else', async () => {

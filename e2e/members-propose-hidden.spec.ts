@@ -22,7 +22,7 @@ const isProposed = (page: Page) =>
   expect(mainText(page, /somebody else has to approve it/)).toBeVisible();
 
 test.describe('proposing a change to values a record hides (MG-21)', () => {
-  test('changes a phone number, with every other number typed again', async ({
+  test('changes a phone number, and no other is typed again', async ({
     context,
     page,
   }, testInfo) => {
@@ -30,21 +30,16 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
     await enterAdmin(page, `${RECORD}/identity`, { heading: 'Achieng Sample' });
     await expect(main(page).getByRole('link', { name: 'Add number or contact' })).toHaveCount(0);
     await follow(page, 'Change Phone');
+    await expect(main(page).getByRole('textbox')).toHaveCount(1);
     await box(page, 'Phone').fill('700000199');
-    await press(page, 'Continue');
-    await box(page, 'Email').fill('achieng@example.com');
-    await box(page, 'National ID').fill('99999999');
-    await box(page, 'Passport').fill('bk 012345');
-    await box(page, 'Tax number').fill('A001234432Z');
-    await press(page, 'Propose change');
-    await expect(mainText(page, /This is not the one on record/)).toBeVisible();
-    await box(page, 'National ID').fill('1123-4567');
     await press(page, 'Propose change');
 
     await isProposed(page);
     // The others are as they were, so only the phone number is a change.
     await expect(table(page, 'Identity and contacts').getByRole('row')).toHaveCount(2);
     await expect(table(page, 'Identity and contacts')).toContainText('Phone');
+    // The platform says what the change still needs.
+    await expect(mainText(page, /can’t be approved yet. Needs a signed form/)).toBeVisible();
   });
 
   test('takes a number off the record', async ({ context, page }, testInfo) => {
@@ -52,18 +47,11 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
     await enterAdmin(page, `${RECORD}/identity`, { heading: 'Achieng Sample' });
     await follow(page, 'Remove Passport');
     await expect(mainText(page, /Passport is taken off the record once/)).toBeVisible();
-    await box(page, 'Email').fill('achieng@example.com');
-    await box(page, 'National ID').fill('11234567');
-    await box(page, 'Phone').fill('700000101');
-    await box(page, 'Tax number').fill('A001234432Z');
     await press(page, 'Propose change');
     await isProposed(page);
   });
 
-  test('ends an employment, and says when a payroll number was typed wrong', async ({
-    context,
-    page,
-  }, testInfo) => {
+  test('ends an employment, and leaves the others alone', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'members');
     await enterAdmin(page, `${RECORD}/employment`, { heading: 'Achieng Sample' });
     await main(page)
@@ -72,11 +60,6 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
     await expect(box(page, 'Payroll number')).toHaveValue('');
     await box(page, 'Payroll number').fill('TF/00417');
     await main(page).getByLabel('Last day').fill('2026-06-30');
-    await press(page, 'Continue');
-    await box(page, /^Payroll number at/).fill('H-22');
-    await press(page, 'Propose change');
-    await expect(mainText(page, /This is not the one on record/)).toBeVisible();
-    await box(page, /^Payroll number at/).fill('h-220');
     await press(page, 'Propose change');
     await isProposed(page);
   });
@@ -89,15 +72,22 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
     await enterAdmin(page, `${RECORD}/related-parties`, { heading: 'Achieng Sample' });
     await main(page).getByRole('link', { name: 'Remove Adhiambo Sample' }).first().click();
     await expect(mainText(page, /Adhiambo Sample is taken off the record once/)).toBeVisible();
-    await press(page, 'Continue');
-    await expect(mainText(page, /Together they have to be 100.00%/)).toBeVisible();
+    await expect(mainText(page, /All the shares come to 100/)).toBeVisible();
     await box(page, /Share of Otieno Sample/).fill('100');
-    await press(page, 'Continue');
-    await box(page, 'Contact of Otieno Sample (next of kin)').fill('0700000102');
-    await box(page, 'Contact of Otieno Sample (nominee)').fill('0700000102');
-    await box(page, 'Identification number of Otieno Sample (nominee)').fill('22345678');
     await press(page, 'Propose change');
     await isProposed(page);
+  });
+
+  test('changes a nominee and keeps their hidden contact', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, RECORD, { heading: 'Achieng Sample' });
+    await page.goto(`${RECORD}/edit/related-parties/nominee/${PARTY}2`);
+    await box(page, 'Full name').fill('Otieno Renamed');
+    await press(page, 'Propose change');
+    await isProposed(page);
+    // Whoever proposed it didn't type the contact, so it stays hidden from them.
+    await expect(mainText(page, 'Otieno Renamed').first()).toBeVisible();
+    await expect(mainText(page, /0700000102|\+254700000102/)).toHaveCount(0);
   });
 
   for (const a11yCase of A11Y_CASES) {

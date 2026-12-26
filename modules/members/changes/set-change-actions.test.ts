@@ -79,42 +79,35 @@ describe('proposeIdentifier', () => {
     });
   });
 
-  it('states the others as they were typed again, with the dates on record', async () => {
-    await expect(proposeIdentifier(null, sent({ ...phone, kept: ['BK012345'] }))).rejects.toThrow(
-      '/changes/',
-    );
+  it('states the one that changes, and keeps the others by their id', async () => {
+    await expect(proposeIdentifier(null, sent(phone))).rejects.toThrow('/changes/');
     expect(proposed()).toEqual({
       row_version: 4,
-      identifiers: [
-        { identifier_type: 'PASSPORT', value: 'BK012345', expires_on: '30-06-2031' },
-        { identifier_type: 'PHONE', value: '+254700000199' },
-      ],
+      identifiers: [{ identifier_type: 'PHONE', value: '+254700000199' }],
+      kept_identifier_ids: ['PASSPORT'],
       documents: true,
     });
   });
 
   it('takes one off, and says what it leaves', async () => {
-    const form = sent({ ...phone, value: '', kept: ['BK012345'] }, { removes: '1' });
+    const form = sent({ type: 'PHONE' }, { removes: '1' });
     await expect(proposeIdentifier(null, form)).rejects.toThrow('/changes/');
-    expect(proposed().identifiers).toHaveLength(1);
+    expect(proposed()).toMatchObject({ identifiers: [], kept_identifier_ids: ['PASSPORT'] });
   });
 
-  it('never states a value that is hidden or missing', async () => {
-    for (const kept of [['****2345'], [''], []]) {
-      expect(await proposeIdentifier(null, sent({ ...phone, kept }))).toMatchObject({
-        ok: false,
-        formError: expect.stringMatching(/has to be typed again/) as string,
-      });
-    }
+  it('proposes nothing against a record that changed since', async () => {
     getMemberIdentifiers.mockResolvedValue({ rowVersion: 5, identifiers: [] });
-    expect(await proposeIdentifier(null, sent({ ...phone, kept: ['BK012345'] }))).toMatchObject({
-      code: 'member.stale',
-    });
+    expect(await proposeIdentifier(null, sent(phone))).toMatchObject({ code: 'member.stale' });
     expect(apiPost).not.toHaveBeenCalled();
+    getMemberIdentifiers.mockResolvedValue({ rowVersion: 4, identifiers: [] });
+    refuse('member.kept_entry_unknown', 'kept_identifier_ids[0]');
+    expect(await proposeIdentifier(null, sent(phone))).toMatchObject({
+      formError: expect.stringMatching(/^This record changed/) as string,
+    });
   });
 
   it('checks the value by its type, and takes a refusal to it', async () => {
-    const form = (value: string) => sent({ ...phone, type: 'TAX_ID', value, kept: [] });
+    const form = (value: string) => sent({ ...phone, type: 'TAX_ID', value });
     expect(await proposeIdentifier(null, form('a'))).toMatchObject({
       fieldErrors: { value: 'Use 4 to 30 letters and digits.' },
     });
@@ -151,30 +144,30 @@ describe('proposeEmployment', () => {
     });
   });
 
-  it('adds one beside the others, one of which has no number', async () => {
-    const form = sent({ ...values, kept: ['TF/00417'] });
-    await expect(proposeEmployment(null, form)).rejects.toThrow('/changes/');
-    expect(proposed().employments).toEqual([
-      { employer_id: EMPLOYER, from_date: '01-01-2020', payroll_number: 'TF/00417' },
-      { employer_id: EMPLOYER, from_date: '01-01-2020' },
-      {
-        employer_id: EMPLOYER,
-        payroll_number: 'H-1',
-        from_date: '01-03-2015',
-        to_date: '31-12-2019',
-      },
-    ]);
+  it('adds one, and keeps the others by their id', async () => {
+    await expect(proposeEmployment(null, sent(values))).rejects.toThrow('/changes/');
+    expect(proposed()).toMatchObject({
+      employments: [
+        {
+          employer_id: EMPLOYER,
+          payroll_number: 'H-1',
+          from_date: '01-03-2015',
+          to_date: '31-12-2019',
+        },
+      ],
+      kept_employment_ids: [E1, E2],
+    });
   });
 
   it('takes one off', async () => {
-    const form = sent({ ...values, kept: [] }, { entryId: E1, removes: '1' });
+    const form = sent(values, { entryId: E1, removes: '1' });
     await expect(proposeEmployment(null, form)).rejects.toThrow('/changes/');
-    expect(proposed().employments).toEqual([{ employer_id: EMPLOYER, from_date: '01-01-2020' }]);
+    expect(proposed()).toMatchObject({ employments: [], kept_employment_ids: [E2] });
   });
 
   it('takes a refusal to its field', async () => {
-    refuse('member.employment_periods_overlap', 'employments[2]');
-    expect(await proposeEmployment(null, sent({ ...values, kept: ['TF/00417'] }))).toMatchObject({
+    refuse('member.employment_periods_overlap', 'employments[0]');
+    expect(await proposeEmployment(null, sent(values))).toMatchObject({
       fieldErrors: { fromDate: expect.any(String) as string },
     });
   });
@@ -211,47 +204,60 @@ describe('proposeParty', () => {
     });
   });
 
-  it('changes one share and the others with it', async () => {
-    const values = {
-      parties: [{ ...shown(A, '70'), contact: PHONE }, shown(B, '30')],
-      kept: [PHONE],
-    };
+  it('changes one share and the others with it, and leaves what is hidden out', async () => {
+    const values = { parties: [shown(A, '70'), shown(B, '30')] };
     const form = sent(values, { entryId: A, own: '0', part: 'share', shares: '1' });
     await expect(proposeParty(null, form)).rejects.toThrow('/changes/');
-    expect(proposed().related_parties).toMatchObject([
-      { full_name: `Person ${A}`, allocation_percent: '70', contact: PHONE },
-      { full_name: `Person ${B}`, allocation_percent: '30', contact: PHONE },
-    ]);
+    expect(proposed()).toMatchObject({
+      related_parties: [],
+      amended_related_parties: [
+        { related_party_id: A, party: { full_name: `Person ${A}`, allocation_percent: '70' } },
+        { related_party_id: B, party: { full_name: `Person ${B}`, allocation_percent: '30' } },
+      ],
+      kept_related_party_ids: [],
+    });
+    expect(JSON.stringify(proposed())).not.toContain('"contact"');
   });
 
   it('leaves what the form doesn’t show of somebody as it is on record', async () => {
-    const values = {
-      parties: [
-        { ...shown(A, '40'), fullName: 'New name' },
-        { ...shown(B), fullName: 'X' },
-      ],
-      kept: [PHONE, PHONE],
-    };
-    const form = sent(values, { entryId: A, own: '0', part: 'person' });
+    const values = { parties: [shown(A), { ...shown(B, '40'), fullName: 'New name' }] };
+    const form = sent(values, { entryId: B, own: '1', part: 'person' });
     await expect(proposeParty(null, form)).rejects.toThrow('/changes/');
-    expect(proposed().related_parties).toMatchObject([
-      { full_name: 'New name', allocation_percent: '50.00', contact: PHONE },
-      { full_name: `Person ${B}` },
-    ]);
+    expect(proposed()).toMatchObject({
+      amended_related_parties: [
+        { related_party_id: B, party: { full_name: 'New name', allocation_percent: '50.00' } },
+      ],
+      kept_related_party_ids: [A],
+    });
   });
 
   it('adds somebody, or takes them off', async () => {
     const kin = { ...blankParty('NEXT_OF_KIN'), fullName: 'Kin', relationship: 'Son' };
-    const adding = sent({ parties: [shown(A), shown(B), kin], kept: [PHONE, PHONE] }, { own: '2' });
+    const adding = sent({ parties: [shown(A), shown(B), kin] }, { own: '2' });
     await expect(proposeParty(null, adding)).rejects.toThrow('/changes/');
-    expect(proposed().related_parties).toHaveLength(3);
+    expect(proposed()).toMatchObject({
+      related_parties: [{ full_name: 'Kin' }],
+      amended_related_parties: [],
+      kept_related_party_ids: [A, B],
+    });
     const removing = sent(
-      { parties: [shown(B, '100')], kept: [PHONE] },
-      { entryId: A, removes: '1', shares: '1' },
+      { parties: [shown(B, '100')] },
+      { entryId: A, own: '-1', removes: '1', shares: '1' },
     );
     await expect(proposeParty(null, removing)).rejects.toThrow('/changes/');
-    expect(proposed().related_parties).toMatchObject([
-      { full_name: `Person ${B}`, allocation_percent: '100', contact: PHONE },
-    ]);
+    expect(proposed()).toMatchObject({
+      related_parties: [],
+      amended_related_parties: [{ related_party_id: B, party: { allocation_percent: '100' } }],
+      kept_related_party_ids: [],
+    });
+  });
+
+  it('takes a refusal to the person on the page, wherever they are in it', async () => {
+    refuse('member.related_party_contact_invalid', 'related_parties[0]');
+    const values = { parties: [shown(A), { ...shown(B), contact: PHONE }] };
+    const form = sent(values, { entryId: B, own: '1', part: 'share' });
+    expect(await proposeParty(null, form)).toMatchObject({
+      fieldErrors: { 'parties.1.contact': expect.any(String) as string },
+    });
   });
 });

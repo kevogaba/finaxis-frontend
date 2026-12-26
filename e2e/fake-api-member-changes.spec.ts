@@ -219,4 +219,35 @@ test.describe('fake API member changes (platform #545, #808)', () => {
       changed: true,
     });
   });
+
+  test('keeps the entries a proposal names, and says what an approval still needs', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, 'members', null);
+    const post = (data: Record<string, unknown>) =>
+      request.post(api(OF), { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data });
+    const listed = (await (
+      await request.get(api(`/members/${MEMBER_IDS.recorded}/identifiers`), { headers })
+    ).json()) as { identifiers: { id: string; identifier_type: string }[] };
+    const kept = listed.identifiers
+      .filter(({ identifier_type: type }) => type !== 'PHONE')
+      .map(({ id }) => id);
+    const body = { row_version: 3, identifiers: phone('0700 000 199') };
+    const unknown = await post({ ...body, kept_identifier_ids: [randomUUID()] });
+    expect(await unknown.json()).toMatchObject({
+      code: 'member.kept_entry_unknown',
+      violations: [{ field: 'kept_identifier_ids[0]' }],
+    });
+    const proposed = (await (await post({ ...body, kept_identifier_ids: kept })).json()) as {
+      id: string;
+    };
+    const change = (await (await request.get(api(`${OF}/${proposed.id}`), { headers })).json()) as {
+      values: { identifiers: { changed_fields: string[]; new: unknown[] } };
+      readiness: { requirements: { item: string }[]; blocked_by: string[] };
+    };
+    expect(change.values.identifiers.changed_fields).toEqual(['phone.value']);
+    expect(change.values.identifiers.new).toHaveLength(kept.length + 1);
+    expect(change.readiness.requirements.map(({ item }) => item)).toEqual(['SIGNED_FORM']);
+    expect(change.readiness.blocked_by).toEqual([]);
+  });
 });

@@ -16,7 +16,8 @@ import type { Route, RouteContext } from '../router.mts';
 import type { FakeChangeSide, FakeMember, FakeMemberChange, RunState } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
-import { requireNotImporter } from './member-applications.mts';
+import { requireNotImporter, setProblems, unmet } from './member-applications.mts';
+import type { FakeRequirement } from './member-applications.mts';
 import {
   canonicalIdentifier,
   CAPTURE,
@@ -142,6 +143,11 @@ function keyedFields<T extends object>(
   });
 }
 
+/** What a hidden value shows on the new side: whole to its proposer, but for one the record already
+ * has, which they may not have typed. */
+const shownTo = (whole: boolean, heldBefore: readonly (string | undefined)[], value?: string) =>
+  whole && !heldBefore.includes(value);
+
 /** `MemberChangeDiff`: the old side always masked, the new one whole for its proposer alone. */
 function wireValues(
   { branches, employers, members }: RunState,
@@ -224,7 +230,13 @@ function wireValues(
       (side, own, other) =>
         entries(side, other).map(({ entry, changed }) => ({
           identifier_type: entry.type,
-          value: own ? entry.value : maskIdentifier(entry),
+          value: shownTo(
+            own,
+            other.map(({ value }) => value),
+            entry.value,
+          )
+            ? entry.value
+            : maskIdentifier(entry),
           expires_on: entry.expiresOn ?? null,
           changed,
         })),
@@ -236,7 +248,27 @@ function wireValues(
       ),
     ),
     related_parties: both(before.relatedParties, after.relatedParties, (side, own, other) =>
-      entries(side, other).map(({ entry, changed }) => ({ ...wireParty(entry, own), changed })),
+      entries(side, other).map(({ entry, changed }) => {
+        const [typed, masked] = [wireParty(entry, true), wireParty(entry, false)];
+        const shown = (
+          field: 'contact' | 'guardianContact' | 'identificationNumber',
+          name: 'contact' | 'guardian_contact' | 'identification_number',
+        ) =>
+          shownTo(
+            own,
+            other.map((held) => held[field]),
+            entry[field],
+          )
+            ? typed[name]
+            : masked[name];
+        return {
+          ...masked,
+          contact: shown('contact', 'contact'),
+          guardian_contact: shown('guardianContact', 'guardian_contact'),
+          identification_number: shown('identificationNumber', 'identification_number'),
+          changed,
+        };
+      }),
     ),
     employments: both(before.employments, after.employments, (side, own, other) =>
       entries(side, other).map(({ entry, changed }) => {
@@ -246,7 +278,16 @@ function wireValues(
           employer_id: entry.employerId,
           employer_code: employer?.code ?? null,
           employer_name: employer?.name ?? null,
-          payroll_number: number === undefined ? null : own ? number : maskTail(number),
+          payroll_number:
+            number === undefined
+              ? null
+              : shownTo(
+                    own,
+                    other.map(({ payrollNumber }) => payrollNumber),
+                    number,
+                  )
+                ? number
+                : maskTail(number),
           from_date: entry.fromDate,
           to_date: entry.toDate ?? null,
           changed,
@@ -344,6 +385,7 @@ function detail(context: RouteContext): void {
     ...wireSummary(change),
     decision_reason: change.decisionReason ?? null,
     values: wireValues(context.state, change, own, requireView(access)),
+    readiness: change.status === 'PENDING' ? readinessOf(context.state, member, change) : null,
     documents: change.documents.map((file) => ({
       ...wireFile(file),
       replaces: replacedBy(member, file).map((old) => wireFile({ ...old, replaces: [] })),
@@ -451,11 +493,10 @@ function requireConfirmations(change: FakeMemberChange, stated: unknown): void {
 }
 
 /** `MemberChangeChecks.requireEvidence`: what the change's own files have to show. */
-function requireEvidence(change: FakeMemberChange, today: string): void {
-  const expired = change.documents.find(
+function evidenceProblems(change: FakeMemberChange, today: string): FakeRequirement[] {
+  const expired = change.documents.filter(
     ({ expiresOn }) => expiresOn !== null && isoOfWire(expiresOn) < today,
   );
-  if (expired) throw refuse(422, 'member.document_expired', expired.type);
   const differs = <T extends object>(before?: readonly T[], after?: readonly T[]) =>
     [...entries(before, after), ...entries(after, before)].flatMap(({ entry, changed }) =>
       changed ? [entry] : [],
@@ -469,15 +510,45 @@ function requireEvidence(change: FakeMemberChange, today: string): void {
   const payee = differs(change.before.relatedParties, change.after.relatedParties).some(
     ({ kind }) => kind !== 'NEXT_OF_KIN',
   );
-  const missing = (
-    [
-      ['ID_SCAN', written.includes('NATIONAL_ID') || written.includes('PASSPORT')],
-      ['REGISTRATION_CERTIFICATE', written.includes('REGISTRATION_NUMBER')],
-      ['MANDATE', change.after.mandate !== undefined],
-      ['SIGNED_FORM', phone || payee],
-    ] as const
-  ).find(([type, needed]) => needed && !change.documents.some((file) => file.type === type));
-  if (missing) throw refuse(422, 'member.document_required', missing[0]);
+  const asked = [
+    ['ID_SCAN', written.includes('NATIONAL_ID') || written.includes('PASSPORT')],
+    ['REGISTRATION_CERTIFICATE', written.includes('REGISTRATION_NUMBER')],
+    ['MANDATE', change.after.mandate !== undefined],
+    ['SIGNED_FORM', phone || payee],
+  ] as const;
+  return [
+    ...expired.map(({ type }) => unmet('document_expired', 'DOCUMENTS', type)),
+    ...asked
+      .filter(([type, needed]) => needed && !change.documents.some((file) => file.type === type))
+      .map(([type]) => unmet('document_required', 'DOCUMENTS', type)),
+  ];
+}
+
+/** The member as the change would leave them, for the rules on whole sets. */
+const problemsOf = (
+  state: RunState,
+  member: FakeMember,
+  change: FakeMemberChange,
+  today: string,
+) => [...evidenceProblems(change, today), ...setProblems(state, member, change.after, today)];
+
+const drifted = (member: FakeMember, change: FakeMemberChange) =>
+  JSON.stringify(sideOf(member, change.after)) !== JSON.stringify(change.before);
+const isEmpty = (change: FakeMemberChange) =>
+  SECTIONS.every(([, of]) => of(change.after) === undefined) && change.documents.length === 0;
+
+/** `MemberChangeReadiness`: what keeps the change from being approved now. */
+function readinessOf(state: RunState, member: FakeMember, change: FakeMemberChange) {
+  const today = businessDateOf(state, member.organisationId);
+  return {
+    requirements: today === null ? [] : problemsOf(state, member, change, today),
+    blocked_by: [
+      ...(CHANGEABLE.includes(member.status) ? [] : ['member.change_not_allowed']),
+      ...(drifted(member, change) ? ['member.change_stale'] : []),
+      ...(isEmpty(change) ? ['member.change_empty'] : []),
+      ...(today === null ? ['member.business_date_missing'] : []),
+    ],
+  };
 }
 
 function applyTo(member: FakeMember, change: FakeMemberChange): void {
@@ -543,10 +614,10 @@ const approve = (context: RouteContext) =>
     const today = businessDateOf(context.state, access.organisation.id);
     if (today === null) throw refuse(409, 'member.business_date_missing');
     // What it was proposed against is no longer what the member has.
-    if (JSON.stringify(sideOf(member, change.after)) !== JSON.stringify(change.before)) {
+    if (drifted(member, change)) {
       throw refuse(409, 'member.change_stale');
     }
-    if (SECTIONS.every(([, of]) => of(change.after) === undefined) && !change.documents.length) {
+    if (isEmpty(change)) {
       throw refuse(422, 'member.change_empty');
     }
     const provable = entries(change.after.identifiers, change.before.identifiers).some(
@@ -566,7 +637,8 @@ const approve = (context: RouteContext) =>
       throw refuse(403, 'member.verifier_is_maker');
     }
     requireConfirmations(change, body.confirmations);
-    requireEvidence(change, today);
+    const [first] = problemsOf(context.state, member, change, today);
+    if (first) throw refuse(422, first.code, first.item ?? undefined);
     applyTo(member, change);
     touch(context, access, member, 'member.change_approve');
     return { status: 'APPROVED' };
@@ -581,7 +653,50 @@ const PROPOSAL_KEYS = [
   'related_parties',
   'employments',
   'signatories',
+  'kept_identifier_ids',
+  'kept_related_party_ids',
+  'amended_related_parties',
+  'kept_employment_ids',
 ];
+
+/** The ids a section keeps as they are. */
+function keptIds(listed: unknown): string[] {
+  if (listed === undefined || listed === null) return [];
+  if (!Array.isArray(listed) || listed.length > 20) throw invalidBody();
+  return listed.map((id: unknown) => {
+    if (typeof id !== 'string' || !UUID_PATTERN.test(id)) throw invalidBody();
+    return id;
+  });
+}
+
+function amendedParties(listed: unknown) {
+  if (listed === undefined || listed === null) return [];
+  if (!Array.isArray(listed) || listed.length > 20) throw invalidBody();
+  const items = listed.map((item: unknown) => objectBody(item, ['related_party_id', 'party']));
+  const ids = keptIds(items.map((item) => item.related_party_id));
+  return statedParties(items.map((item) => item.party)).map((entry, at) => ({
+    id: ids[at] ?? '',
+    ...entry,
+  }));
+}
+
+/** `MemberChangeKeptEntries`: each entry named by id, once, as the member holds it. */
+function heldEntry<T extends { id: string }>(
+  held: readonly T[] | undefined,
+  ids: readonly string[],
+  at: number,
+  field: string,
+): T {
+  const entry = held?.find(({ id }) => id === ids[at]);
+  if (!entry || ids.indexOf(entry.id) !== at) {
+    throw refuse(422, 'member.kept_entry_unknown', `${field}[${String(at)}]`);
+  }
+  return entry;
+}
+
+/** What a request states of a set, then what it keeps, or `null` when it says nothing of it. */
+const withKept = <T,>(stated: T[] | null, kept: T[]): T[] | null =>
+  kept.length === 0 ? stated : [...(stated ?? []), ...kept];
 
 /** The request's own validation, and the sections it states. */
 function statedSide(body: Record<string, unknown>): FakeChangeSide {
@@ -628,6 +743,12 @@ async function propose(context: RouteContext): Promise<void> {
     parties: body.related_parties === undefined ? null : statedParties(body.related_parties),
     employments: body.employments === undefined ? null : statedEmployments(body.employments),
   };
+  const kept = {
+    identifiers: keptIds(body.kept_identifier_ids),
+    parties: keptIds(body.kept_related_party_ids),
+    amended: amendedParties(body.amended_related_parties),
+    employments: keptIds(body.kept_employment_ids),
+  };
   requireTenantContext(access);
   sendIdempotent(
     context,
@@ -659,15 +780,64 @@ async function propose(context: RouteContext): Promise<void> {
         requireSignatories(context, access, member, after.mandate.signatories, set);
       }
       const bare = <T extends { id: string }>({ id: _id, ...rest }: T) => rest;
+      const identifiers = withKept(
+        sets.identifiers,
+        kept.identifiers.map((_id, at, ids) => {
+          const held = heldEntry(member.identifiers, ids, at, 'kept_identifier_ids');
+          return { type: held.type, value: held.value, expiresOn: held.expiresOn };
+        }),
+      );
+      const amendedIds = kept.amended.map(({ id }) => id);
+      const parties = withKept(sets.parties, [
+        ...kept.amended.map(({ party, share }, at) => {
+          const held = heldEntry(member.relatedParties, amendedIds, at, 'amended_related_parties');
+          return {
+            share,
+            party: {
+              ...party,
+              contact: party.contact ?? held.contact,
+              guardianContact:
+                party.guardianContact ?? (party.guardianName ? held.guardianContact : undefined),
+              identificationNumber:
+                party.identificationNumber ??
+                (party.identificationType === held.identificationType
+                  ? held.identificationNumber
+                  : undefined),
+            },
+          };
+        }),
+        ...kept.parties.map((_id, at, ids) => {
+          const others = member.relatedParties?.filter(({ id }) => !amendedIds.includes(id));
+          const { allocationPercent, ...party } = heldEntry(
+            others,
+            ids,
+            at,
+            'kept_related_party_ids',
+          );
+          return { share: allocationPercent, party };
+        }),
+      ]);
+      const employments = withKept(
+        sets.employments,
+        kept.employments.map((_id, at, ids) => {
+          const held = heldEntry(member.employments, ids, at, 'kept_employment_ids');
+          return {
+            employerId: held.employerId,
+            payrollNumber: held.payrollNumber,
+            fromDate: held.fromDate,
+            toDate: held.toDate,
+          };
+        }),
+      );
       Object.assign(after, {
-        ...(sets.identifiers && {
-          identifiers: plannedIdentifiers(context, access, member, sets.identifiers),
+        ...(identifiers && {
+          identifiers: plannedIdentifiers(context, access, member, identifiers),
         }),
-        ...(sets.parties && {
-          relatedParties: plannedParties(context, access, member, sets.parties).map(bare),
+        ...(parties && {
+          relatedParties: plannedParties(context, access, member, parties).map(bare),
         }),
-        ...(sets.employments && {
-          employments: plannedEmployments(context, access, member, sets.employments),
+        ...(employments && {
+          employments: plannedEmployments(context, access, member, employments),
         }),
       });
       const before = sideOf(member, after);

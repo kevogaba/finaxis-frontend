@@ -324,11 +324,14 @@ Only an `ACTIVE`, `DORMANT`, `SUSPENDED` or `EXITING` member can be changed, and
 - **One change** adds `decision_reason`, `values` and `documents`. `values` has `{ old, new, changed_fields }` for each section stated, `null` for
   the others, and is `null` whole once the member is erased. The old side is always masked, the new one too but for its proposer while it
   waits. A set's entries carry `changed`. `home_branch` has the codes and names of both branches, `null` where the reader can't see one.
+- `readiness` is what a pending change still needs, `null` once it is decided: `requirements` (`{ code, section, item }`, as an application's)
+  and `blocked_by`, the codes of what else stops an approval, such as `member.change_stale`.
+- What the proposer sees of the new side leaves out any hidden value the record already had: it stays masked.
 - A **document** lists what it `replaces`: the files it names, and the current photo or signature for a new one.
 - `row_version` is the **change's** on every act. Withdraw and approve take nothing else but `confirmations`; reject takes a `reason` (at most 500).
 - `confirmations`: `{ identifier_type, value }` for each number the change writes but an email, typed again.
 
-Approval refuses in this order. A refusal of what the change still needs comes only here (MG-23).
+Approval refuses in this order. What the change still needs is on its `readiness` before that.
 
 | Refusal                                                                          | When                                                          |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -350,7 +353,13 @@ Withdraw is its proposer's (403 `member.change_not_proposer`).
 **Proposing one** is `POST .../changes` with the member's `row_version` and the sections that change: `home_branch_id`, `identity`
 (`{ person }` or `{ name }`), `addresses` (2), `preferred_language`, `identifiers` (6), `related_parties` (20), `employments` (20), `signatories`
 (`{ mandate_rule, signatories }`, 50) and `documents: true` for room for files. At most 30 a minute. It answers 201 with the change's `id` and
-`row_version`. A set is stated whole. It refuses in this order:
+`row_version`. It refuses in the order of the table below.
+
+A set is stated whole, but nobody has to know a hidden value to keep it. `kept_identifier_ids`, `kept_related_party_ids` and
+`kept_employment_ids` name entries that stay as they are, by their `id`. `amended_related_parties` (`{ related_party_id, party }`) changes a person in
+place: a `contact`, `guardian_contact` or `identification_number` left out stays as it is held, the last only while `identification_type` does.
+The set is what is stated, then what is amended, then what is kept, and a refusal names a place in that order. 422
+`member.kept_entry_unknown` is an id the member doesn't hold or one named twice; 422 `member.too_many_entries` counts them all.
 
 | Refusal                                                                       | When                                                       |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -368,6 +377,9 @@ as the whole body; `replaces` names a current document of the type, up to 5 time
 `member.document_replacement_invalid`. Files can't be declared later, so every proposal here has room for them.
 
 ## Standing and KYC reviews (#546)
+
+`GET /api/v1/members/{member_id}/kyc-reviews/readiness` (`member.view`, target-aware) is what the open review still needs, in the shape of a
+change's `readiness`, and 404 where none is open. `member.identifier_not_verified` in `blocked_by` stops the approval alone.
 
 `GET /api/v1/members/{member_id}/standing` (`member.view`, target-aware) answers `member_id`, `status` (`NOT_ADMITTED`, `ACTIVE`,
 `DORMANT`, `SUSPENDED`, `EXITING`, `EXITED`), `kyc_current`, `kyc_due_on` (`dd-MM-yyyy`, the open review's date, or `null`),

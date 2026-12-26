@@ -17,11 +17,11 @@ import {
   KIND_WORDS,
   NOMINEE_PARTS,
   relatedPartiesFormSchema,
+  type HeldParty,
   type NomineePart,
   type PartyKind,
   type RelatedPartiesFormValues,
 } from '../../applications/related-parties-schema';
-import { withKept } from '../kept';
 import { proposeParty } from '../set-change-actions';
 import { SetChangeFrame, type SetChangeForm } from './set-change-frame';
 
@@ -36,8 +36,8 @@ interface PartyChangeFormProps extends SetChangeForm {
   index: number;
   /** A recorded nominee is changed one part at a time. */
   part?: NomineePart;
-  /** What is hidden of that person, as the record shows it. */
-  masks?: Partial<Record<FieldPart, string>>;
+  /** That person as the record has them. */
+  held?: HeldParty;
   /** Who is taken off. */
   name?: string;
   /** The business date as `yyyy-mm-dd`, or today where it can't be read. */
@@ -52,7 +52,7 @@ export function PartyChangeForm({
   defaults,
   index,
   part,
-  masks,
+  held,
   name = 'This person',
   today,
   country,
@@ -61,10 +61,8 @@ export function PartyChangeForm({
   const removes = index === -1;
   const shares = kind === 'NOMINEE' && part !== 'person';
   const form = useForm<RelatedPartiesFormValues>({
-    resolver: zodResolver(
-      withKept(relatedPartiesFormSchema(today, index, country, part, shares), set.kept, country),
-    ),
-    defaultValues: { ...defaults, kept: set.kept.map(() => '') },
+    resolver: zodResolver(relatedPartiesFormSchema(today, index, country, part, shares, held)),
+    defaultValues: defaults,
   });
   const { control } = form;
   useUnsavedForm(control);
@@ -89,7 +87,7 @@ export function PartyChangeForm({
         parts={parts}
         today={today}
         askGuardian={askGuardian}
-        masks={masks}
+        masks={held?.masks}
       />
     ),
   });
@@ -150,7 +148,6 @@ export function PartyChangeForm({
         ...(shares && { shares: '1' }),
       }}
       tab={`/members/${set.draft.memberId}/related-parties`}
-      country={country}
       steps={steps}
     />
   );
