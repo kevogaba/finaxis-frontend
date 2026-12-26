@@ -27,7 +27,7 @@ const input = z
     error: 'Type the number as it is on the document.',
   });
 
-const MISMATCH = 'This is not the number recorded on the application.';
+const MISMATCH = 'This is not the number recorded.';
 const RELOAD = 'Close this and reload the page.';
 const EXPLAINED: readonly Explained[] = [
   [
@@ -37,15 +37,20 @@ const EXPLAINED: readonly Explained[] = [
   ],
   [
     'member.verifier_is_maker',
-    'You started or submitted this application, so somebody else has to check it.',
+    'These are details you brought in or submitted, so somebody else has to check them.',
   ],
   [
     'member.not_submitted',
     `This application is no longer waiting for its identity checks. ${RELOAD}`,
   ],
   [
+    'member.verification_not_open',
+    `This member is no longer in the society, so their numbers are not checked. ${RELOAD}`,
+  ],
+  ['member.identifier_already_verified', `This number was already verified. ${RELOAD}`],
+  [
     'member.stale',
-    `This application changed after you opened this page. Nothing was recorded. ${RELOAD}`,
+    `This record changed after you opened this page. Nothing was recorded. ${RELOAD}`,
   ],
   ['member.erased', "This person's details were erased, so nothing more can be done here."],
   ['resource_not_found', `This number was changed or removed. ${RELOAD}`],

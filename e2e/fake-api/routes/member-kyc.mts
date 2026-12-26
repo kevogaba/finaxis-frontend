@@ -8,7 +8,7 @@ import type { Route, RouteContext } from '../router.mts';
 import type { FakeKycReview, FakeMember, RunState } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
-import { reviewProblems } from './member-applications.mts';
+import { requireVerified, reviewProblems } from './member-applications.mts';
 import {
   CAPTURE,
   countsForMandate,
@@ -238,6 +238,8 @@ const approve = (context: RouteContext) =>
     ({ access, member }) => {
       const { state } = context;
       const today = requireReviewable(state, member);
+      // Nobody saw an imported member's documents; an application's numbers were checked.
+      if (member.importedBy) requireVerified(member);
       const last = reviewsOf(state, member).findLast(({ status }) => status === 'COMPLETED');
       const changed = state.memberChanges?.some(
         ({ memberId, status, decidedAt }) =>

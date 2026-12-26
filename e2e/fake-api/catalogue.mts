@@ -161,6 +161,12 @@ data_subject_request.approve MUTATION TENANT HIGH member data_subject_request.vi
 member_document.view VIEW TENANT MEDIUM  member     -                         View member documents
 member_change.approve MUTATION TENANT HIGH member   member.view               Decide member changes
 notification_default_template.manage MUTATION PLATFORM HIGH member notification_template.view Change default message templates
+maker_checker_switch.disable MUTATION TENANT HIGH lifecycle settings.view         Turn maker-checker off
+member_status.change MUTATION TENANT MEDIUM member member.view                Change member status
+member_status.approve MUTATION TENANT HIGH member  member.view                Decide member status changes
+member_exit.approve MUTATION TENANT HIGH member    member.view                Complete member exits
+member.import MUTATION TENANT HIGH member          member.view                Import legacy members
+member.import_approve MUTATION TENANT HIGH member  member.view                Decide member imports
 `;
 
 export interface CatalogueEntry {

@@ -118,6 +118,12 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'data_subject_request.approve': ['data_subject_request.view'],
   'member_change.approve': ['member.view'],
   'notification_default_template.manage': ['notification_template.view'],
+  'maker_checker_switch.disable': ['settings.view'],
+  'member_status.change': ['member.view'],
+  'member_status.approve': ['member.view'],
+  'member_exit.approve': ['member.view'],
+  'member.import': ['member.view'],
+  'member.import_approve': ['member.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */

@@ -559,9 +559,7 @@ test.describe('member applications', () => {
       await dialog.getByRole('button', { name: 'Record check' }).click();
     };
     await check('National ID', '30000041');
-    await expect(
-      dialog.getByText('This is not the number recorded on the application.'),
-    ).toBeVisible();
+    await expect(dialog.getByText('This is not the number recorded.')).toBeVisible();
     // What was typed stays, to be read again.
     await expect(dialog.getByRole('textbox')).toHaveValue('30000041');
     await dialog.getByRole('textbox').fill('30000040');
@@ -578,7 +576,7 @@ test.describe('member applications', () => {
     await check('Tax number', 'A003000040C');
     await expect(dialog).toBeHidden();
 
-    await main(page).getByRole('link', { name: 'Checks of Tax number' }).click();
+    await main(page).getByRole('link', { name: 'See checks of Tax number' }).click();
     const checks = rowsOf(page, 'Checks');
     await expect(checks).toHaveCount(3);
     await expect(checks.nth(1)).toContainText('Verified');
@@ -768,7 +766,7 @@ test.describe('member applications', () => {
       await expectA11yCaseApplied(page, a11yCase);
       await expectNoSeriousOrCriticalViolations(page);
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-      await main(page).getByRole('link', { name: 'Checks of National ID' }).click();
+      await main(page).getByRole('link', { name: 'See checks of National ID' }).click();
       await expect(mainText(page, 'Not checked yet')).toBeVisible();
       await expectA11yCaseApplied(page, a11yCase);
       await expectNoSeriousOrCriticalViolations(page);

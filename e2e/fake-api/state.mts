@@ -656,6 +656,8 @@ export interface FakeMember {
   homeBranchId: string;
   displayName: string;
   createdBy: string;
+  /** Who uploaded and who approved the import that brought them in: `createdBy` is who uploaded. */
+  importedBy?: readonly string[];
   rowVersion: number;
   /** Absent = English, the platform's default. */
   preferredLanguage?: string;
@@ -720,6 +722,8 @@ export interface FakeConsent {
   wordingVersion: string;
   recordedAt: string;
   recordedBy: string;
+  /** `dd-MM-yyyy`, where an import states it. */
+  givenOn?: string;
 }
 
 export interface FakeMemberDocument {

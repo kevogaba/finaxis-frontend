@@ -30,6 +30,7 @@ export const EDITABLE_KEYS = [
   'member_exited_retention_years',
   'member_contact_change_notice_enabled',
   'member_fee_mapping_set_id',
+  'member_exit_signed_request_required',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
 
@@ -99,6 +100,7 @@ const SWITCH_DEFAULTS: Record<string, boolean> = {
   business_date_auto_advance_enabled: false,
   member_number_includes_branch_code: false,
   member_contact_change_notice_enabled: true,
+  member_exit_signed_request_required: false,
 };
 
 /** Whether Reset to default leaves a maker-checker control off, which is turning it off: the same
@@ -265,6 +267,11 @@ const SWITCHES: Record<string, { name: string; on: string; off: string }> = {
     name: 'the notice of a changed phone number',
     on: 'A member whose phone number is changed will be told by SMS at the number they held before.',
     off: "A member won't be told when their phone number is changed, so a change they didn't ask for can go unnoticed.",
+  },
+  member_exit_signed_request_required: {
+    name: 'the signed request to leave',
+    on: "A member who asks to leave won't leave before their signed request is on record.",
+    off: 'A member who asks to leave can leave without a signed request on record.',
   },
 };
 

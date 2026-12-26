@@ -7,7 +7,9 @@ import { EmptyState } from '@/components/data-display/empty-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
-import { canVerify } from '@/modules/members/applications/acts';
+import { isSameUser } from '@/modules/administration/approvals/maker-checker';
+import { canVerify, verifiesImported } from '@/modules/members/applications/acts';
+import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
 import { editingFor } from '@/modules/members/applications/draft-access';
 import { identifierTypesFor } from '@/modules/members/applications/identity-schema';
 import { identifierPath } from '@/modules/members/changes/change-query';
@@ -46,13 +48,24 @@ export default async function MemberIdentityPage({ params }: MemberIdentityPageP
     identifierTypesFor(member.value.memberType).some(
       (type) => !identifiers.some((held) => held.type === type),
     );
-  const checks = canVerify(member.value, profile?.user_id, permissionHolder(profile));
-  const failed = checks && identifiers.some(({ verificationStatus: found }) => found === 'FAILED');
+  const holder = permissionHolder(profile);
+  const open = identifiers.some(needsCheck);
+  const imported = open && verifiesImported(member.value, holder);
+  // Whoever uploaded the import is who the platform says created the member.
+  const ownImport = imported && isSameUser(member.value.createdBy, profile?.user_id);
+  const ownBlocked =
+    ownImport && (await readMakerCheckerSwitch('member_import_verification', holder)) === 'on';
+  const checks = canVerify(member.value, profile?.user_id, holder) || (imported && !ownBlocked);
+  const failed =
+    checks && !imported && identifiers.some(({ verificationStatus: found }) => found === 'FAILED');
   const description = [
     masked && identifiers.length > 0 ? 'Only part of each value is shown.' : null,
-    checks && identifiers.some(needsCheck)
-      ? 'Check each number against its document, then complete the checks.'
+    checks && open
+      ? imported
+        ? 'This member was imported, so check each number against its document.'
+        : 'Check each number against its document, then complete the checks.'
       : null,
+    ownBlocked ? 'You imported this member, so somebody else has to check their numbers.' : null,
     failed
       ? 'An application with a number that isn’t verified can’t go on: somebody who decides on applications can send it back to be corrected.'
       : null,
@@ -110,8 +123,14 @@ export default async function MemberIdentityPage({ params }: MemberIdentityPageP
                 }
               : undefined
           }
-          // A draft was never checked, unless it was sent back: History says so.
-          checksUnder={member.value.submittedAt ? `/members/${memberId}/identity` : undefined}
+          // A draft was never checked, unless it was sent back: History says so. An import wasn't either.
+          checksUnder={
+            checks ||
+            member.value.submittedAt ||
+            identifiers.some(({ verificationStatus }) => verificationStatus !== 'UNVERIFIED')
+              ? `/members/${memberId}/identity`
+              : undefined
+          }
           check={
             checks
               ? {

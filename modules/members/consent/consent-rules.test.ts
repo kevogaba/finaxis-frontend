@@ -15,6 +15,7 @@ const entry = (
   method: 'IN_PERSON',
   wording: 'v1',
   recordedAt,
+  givenOn: null,
 });
 const EARLIER = '2026-09-01T08:00:00Z';
 // The same day, with a fraction of a second: later, though it sorts before as text.

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
-import { applicationActs, branchNote, canVerify, reasonLabel, transitionLabel } from './acts';
+import {
+  applicationActs,
+  branchNote,
+  canVerify,
+  reasonLabel,
+  transitionLabel,
+  verifiesImported,
+} from './acts';
 
 const ME = '0a000000-0000-4000-8000-000000000001';
 const OTHER = '0a000000-0000-4000-8000-000000000002';
@@ -96,6 +103,29 @@ describe('checking identity', () => {
   });
 });
 
+describe('checking an imported member', () => {
+  const VERIFY = ['member.view', 'member_identity.verify'];
+  const checks = (over: Partial<typeof member>, holder: PermissionHolder) =>
+    verifiesImported({ ...member, status: 'ACTIVE', ...over }, holder);
+
+  it('is for a member still in the society, with their details there', () => {
+    for (const status of ['ACTIVE', 'DORMANT', 'SUSPENDED']) {
+      expect(checks({ status }, holding(...VERIFY))).toBe(true);
+    }
+    for (const status of ['DRAFT', 'SUBMITTED', 'APPROVED', 'EXITING', 'EXITED']) {
+      expect(checks({ status }, holding(...VERIFY))).toBe(false);
+    }
+    expect(checks({ displayName: '[erased]' }, holding(...VERIFY))).toBe(false);
+  });
+
+  it('needs the code at their branch, and in the session', () => {
+    expect(checks({}, at(HEAD_OFFICE, true, ...VERIFY))).toBe(true);
+    expect(checks({}, at(HEAD_OFFICE, false, ...VERIFY))).toBe(false);
+    expect(checks({}, at(WESTLANDS, true, ...VERIFY))).toBe(false);
+    expect(checks({}, holding('member.view'))).toBe(false);
+  });
+});
+
 describe('deciding', () => {
   const acts = (
     over: Partial<typeof member>,
@@ -126,6 +156,14 @@ describe('deciding', () => {
     expect(
       branchNote({ ...other, status: 'ACTIVE' }, ME, at(HEAD_OFFICE, false, ...APPROVE)),
     ).toBeUndefined();
+  });
+});
+
+describe('transitionLabel of an import', () => {
+  it('says the member was brought in, and as what', () => {
+    expect(transitionLabel('IMPORT_ACTIVE')).toBe('Imported');
+    expect(transitionLabel('IMPORT_DORMANT')).toBe('Imported');
+    expect(transitionLabel('IMPORT_EXITED')).toBe('Imported');
   });
 });
 

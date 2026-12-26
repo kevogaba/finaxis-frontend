@@ -15,6 +15,7 @@ describe('the message catalogue', () => {
       'member.dormant',
       'member.exit.requested',
       'member.exited',
+      'member.deceased.nominee',
       'member.acknowledgement.requested',
     ]);
   });

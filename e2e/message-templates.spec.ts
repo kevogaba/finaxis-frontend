@@ -22,7 +22,7 @@ test.describe('message templates', () => {
   }, testInfo) => {
     await authenticate(context, testInfo, 'message-templates');
     await enterAdmin(page, PATH, { heading: 'Message templates' });
-    await expect(mainText(page, '49 templates')).toBeVisible();
+    await expect(mainText(page, '53 templates')).toBeVisible();
     const rows = main(page).getByRole('row');
     await expect(rows.nth(1)).toContainText('Member admittedSMSEnglishYour institution');
     await expect(rows.nth(2)).toContainText("Your institution's, off");
@@ -30,7 +30,7 @@ test.describe('message templates', () => {
     await expect(rows.nth(4)).toContainText("Platform's");
 
     await selectMuiOption(page, 'Language', /Swahili/);
-    await expect(mainText(page, '24 templates')).toBeVisible();
+    await expect(mainText(page, '26 templates')).toBeVisible();
     await expect(page).toHaveURL(/language=sw/);
   });
 
