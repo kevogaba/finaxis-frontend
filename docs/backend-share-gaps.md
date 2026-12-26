@@ -53,3 +53,11 @@ the chart, which not every reader of the batch may open.
 number or a name.
 **Workaround:** one member read for each row, at most the page's size. A person starts from the member's record, whose
 Shares tab lists their accounts, or narrows the list by product, branch and status.
+
+## SG-8 (P2): a request says little about what it is about
+
+A reversal answers its `share_movement_id` with no amount, date or receipt number, and no route reads one movement by its
+id. `GET /share-transfers`, `/share-reversals` and `/share-offsets` filter by status only, so a branch's or a member's own
+requests can't be listed.
+**Workaround:** the payment is looked for in the account's newest 100 movements. When it isn't there, the page links to
+the account instead of stating an amount.

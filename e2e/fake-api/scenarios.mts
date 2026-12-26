@@ -13,6 +13,7 @@ import type {
   FakeBylawVersion,
   FakeShareAccount,
   FakeShareMovement,
+  FakeShareTransfer,
   FakeShareProductVersion,
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
@@ -3166,6 +3167,107 @@ const sharePaymentsScenario = () =>
     'share_account.view',
     'share_movement.post',
     'share_movement.reverse',
+    'journal.view',
+    'journal.reverse',
+  );
+
+/** `share_transfer`, `share_reversal` and `share_offset` (V102, V103 and V105), in the 5b block. */
+export const SHARE_REQUEST_IDS = {
+  /** The recorded member's to Daudi, asked by the checker. */
+  transfer: '5b400000-0000-4000-8000-000000000001',
+  /** Jane's own. */
+  ownTransfer: '5b400000-0000-4000-8000-000000000002',
+  /** To a member of Westlands, so between two branches. */
+  toWestlands: '5b400000-0000-4000-8000-000000000003',
+  /** To somebody who is still an applicant. */
+  toApplicant: '5b400000-0000-4000-8000-000000000004',
+  rejected: '5b400000-0000-4000-8000-000000000005',
+  /** Of the recorded member's payment RCT-05, recorded by the checker and asked by somebody else. */
+  reversal: '5b500000-0000-4000-8000-000000000001',
+  offset: '5b600000-0000-4000-8000-000000000001',
+} as const;
+
+function shareRequestsScenario(...codes: string[]): RunState {
+  const { recorded, daudi } = SHARE_ACCOUNT_IDS;
+  const state = shareAccountsScenario('share_account.view', ...codes);
+  const open = {
+    status: 'PENDING' as const,
+    proposedBy: IDS.checker,
+    decidedBy: null,
+    decidedAt: null,
+    decisionReason: null,
+  };
+  const transfer = (
+    id: string,
+    toMemberId: string,
+    day: string,
+    more: Partial<FakeShareTransfer> = {},
+  ): FakeShareTransfer => ({
+    ...open,
+    id,
+    fromAccountId: recorded,
+    toMemberId,
+    toAccountId: null,
+    amount: '4000.00',
+    reason: 'The member asked in writing',
+    minuteReference: null,
+    committeeMetOn: null,
+    proposedAt: `2026-09-${day}T08:00:00Z`,
+    ...more,
+  });
+  return {
+    ...state,
+    shareTransfers: [
+      transfer(SHARE_REQUEST_IDS.transfer, MEMBER_IDS.daudi, '06'),
+      transfer(SHARE_REQUEST_IDS.ownTransfer, MEMBER_IDS.esther, '05', {
+        proposedBy: IDS.jane,
+      }),
+      transfer(SHARE_REQUEST_IDS.toWestlands, MEMBER_IDS.westlands, '04'),
+      transfer(SHARE_REQUEST_IDS.toApplicant, MEMBER_IDS.draft, '03'),
+      transfer(SHARE_REQUEST_IDS.rejected, MEMBER_IDS.farida, '01', {
+        status: 'REJECTED',
+        decidedBy: IDS.jane,
+        decidedAt: '2026-09-02T08:00:00Z',
+        decisionReason: 'The committee did not agree',
+      }),
+    ],
+    shareReversals: [
+      {
+        ...open,
+        id: SHARE_REQUEST_IDS.reversal,
+        movementId:
+          state.shareMovements?.find(({ sourceReference }) => sourceReference === 'officer:RCT-05')
+            ?.id ?? '',
+        accountId: recorded,
+        reason: 'Posted to the wrong member',
+        proposedAt: '2026-09-06T09:00:00Z',
+      },
+    ],
+    shareReversalsNeedSecondPerson: true,
+    shareOffsets: [
+      {
+        ...open,
+        id: SHARE_REQUEST_IDS.offset,
+        accountId: daudi,
+        kind: 'DEFAULT_SEIZURE',
+        loanReference: 'LN-000045',
+        amount: '20000.00',
+        noticeGivenOn: '2026-07-01',
+        approvingOfficers: [IDS.checker],
+        reason: 'Ninety days without a payment',
+        proposedAt: '2026-09-06T10:00:00Z',
+      },
+    ],
+  };
+}
+
+const decidesShareRequests = () =>
+  shareRequestsScenario(
+    'share_movement.reverse',
+    'share_transfer.request',
+    'share_transfer.approve',
+    'share_offset.request',
+    'share_offset.approve',
     'journal.view',
     'journal.reverse',
   );
@@ -6651,6 +6753,42 @@ const BUILDERS = {
     ...sharePaymentsScenario(),
     shareReversalsNeedSecondPerson: true,
   }),
+  // #556, #554 and #558: requests about shares, for someone who decides them, with the second person
+  // for transfers switched off, and for a reader.
+  'share-requests': () => decidesShareRequests(),
+  // Decides transfers at Head Office alone. Daudi's account stayed at Westlands when he moved here.
+  'share-requests-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario(
+      'share_account.view',
+      'share_transfer.approve',
+    );
+    const state = shareRequestsScenario();
+    return {
+      ...state,
+      roles,
+      roleAssignments,
+      shareAccounts: state.shareAccounts?.map((account) =>
+        account.id === SHARE_ACCOUNT_IDS.daudi ? { ...account, branchId: IDS.westlands } : account,
+      ),
+    };
+  },
+  'share-requests-self-approval': () => {
+    const state = decidesShareRequests();
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          key: 'require_maker_checker_for_share_transfers',
+          value: 'false',
+          valueType: 'BOOLEAN',
+          sensitive: false,
+        },
+      ],
+    };
+  },
+  'share-requests-reader': () => shareRequestsScenario(),
   'share-accounts-empty': () => ({
     ...shareAccountsScenario('share_account.view'),
     shareAccounts: [],

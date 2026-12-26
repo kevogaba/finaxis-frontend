@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { PageSkeleton } from '@/components/data-display/page-skeletons';
 import { shapeFor } from '@/components/data-display/route-skeleton';
 import { MEMBER_LISTS } from './member-lists';
+import { SHARE_LISTS } from './share-lists';
 import { RAIL_EXPANDED_WIDTH } from './workspace-drawer';
 
 /** Home, and the page that decides whether to show it, have no rail. */
@@ -55,7 +56,12 @@ export function AppLoading() {
           shapeFor(pathname, '/members', 'list', MEMBER_LISTS)
         : section === undefined
           ? 'overview'
-          : shapeFor(pathname, `/${workspace}/${section}`, 'list');
+          : shapeFor(
+              pathname,
+              `/${workspace}/${section}`,
+              'list',
+              workspace === 'shares' ? SHARE_LISTS : [],
+            );
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
       {!WITHOUT_RAIL.includes(workspace) && (

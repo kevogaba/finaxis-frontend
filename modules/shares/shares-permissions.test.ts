@@ -19,8 +19,8 @@ describe('access to Shares', () => {
       expect(holdsSharesAccess(holder)).toBe(true);
       expect(sharesLanding(holder)).toBe('/shares/accounts');
     }
-    expect(labels(wide(ACCOUNTS, PRODUCTS))).toEqual(['Accounts', 'Products']);
-    expect(labels(atOneBranch(ACCOUNTS))).toEqual(['Accounts']);
+    expect(labels(wide(ACCOUNTS, PRODUCTS))).toEqual(['Accounts', 'Requests', 'Products']);
+    expect(labels(atOneBranch(ACCOUNTS))).toEqual(['Accounts', 'Requests']);
   });
 
   it('opens on the products for a holder of their view alone, tenant-wide only', () => {

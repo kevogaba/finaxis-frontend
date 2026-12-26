@@ -264,6 +264,11 @@ const GUARDED_SWITCHES = [
     'Require maker-checker for share products',
     "When on, the person who proposed a share product's terms cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity.",
   ],
+  [
+    'require_maker_checker_for_share_transfers',
+    'Require a second person to approve a share transfer',
+    "When on, the person who asked for a transfer cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity. Either way the approval names the committee's minute.",
+  ],
 ] as const;
 for (const [key, label, description] of GUARDED_SWITCHES) {
   CATALOGUE.set(key, {

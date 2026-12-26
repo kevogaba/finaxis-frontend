@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
+import { canAnywhere, permissionHolder } from '@/auth/permissions';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -13,6 +13,7 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
+import { MEMBER_VIEW } from '@/modules/members/members-permissions';
 import { ShareAccountActions } from '@/modules/shares/accounts/components/share-account-actions';
 import { ShareAccountProblem } from '@/modules/shares/accounts/components/share-account-problem';
 import {
@@ -26,6 +27,7 @@ import {
   shareStatementPath,
 } from '@/modules/shares/accounts/share-account-rules';
 import { getShareAccount } from '@/modules/shares/accounts/share-account-service';
+import { asksTransfers, askTransferPath } from '@/modules/shares/requests/request-rules';
 
 /** Never the member's name or number: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Share account' };
@@ -64,6 +66,7 @@ export default async function ShareAccountLayout({ children, params }: ShareAcco
       ? paymentAt(holder, selected.context.branch?.id ?? null, account.branchId)
       : 'none';
   const choosesRoute = choosesPayoutRoute(holder, account);
+  const transfers = asksTransfers(holder, account) && canAnywhere(holder, MEMBER_VIEW);
   return (
     <>
       <RecordHero
@@ -74,13 +77,14 @@ export default async function ShareAccountLayout({ children, params }: ShareAcco
         subtitle={`${account.productName} · ${branchName}`}
         status={<StatusChip value={account.status} />}
         actions={
-          (payment === 'ready' || choosesRoute) && (
+          (payment === 'ready' || choosesRoute || transfers) && (
             <ShareAccountActions
               accountId={account.id}
               accountNumber={account.accountNumber}
               payHref={
                 payment === 'ready' ? sharePaymentPath(account.memberId, account.productId) : null
               }
+              transferHref={transfers ? askTransferPath(account.id) : null}
               choosesRoute={choosesRoute}
               payoutRoute={account.payoutRoute}
               contextOrganisationId={selected.context.organization.id}

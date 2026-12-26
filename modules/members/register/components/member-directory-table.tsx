@@ -29,10 +29,13 @@ function day(
 export function MemberDirectoryTable({
   members,
   applications,
+  hrefBase = '/members/',
 }: {
   members: readonly MemberSummary[];
   /** For a list of applications: the day shown, in the institution's time zone. */
   applications?: { since: 'started' | 'submitted'; timeZone: string };
+  /** What a member's id is added to: their record, unless choosing one opens something else. */
+  hrefBase?: string;
 }) {
   return (
     // Keyboard-scrollable at 375 px, where the 760 px table overflows, as the other directories.
@@ -62,7 +65,7 @@ export function MemberDirectoryTable({
               <TableCell>
                 <Link
                   component={NextLink}
-                  href={`/members/${member.id}`}
+                  href={`${hrefBase}${member.id}`}
                   variant="body2"
                   noWrap
                   title={member.displayName}

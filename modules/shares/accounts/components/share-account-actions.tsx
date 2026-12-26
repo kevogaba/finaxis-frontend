@@ -16,16 +16,20 @@ interface ShareAccountActionsProps {
   accountNumber: string;
   /** `null` where this person can't record a payment on it now. */
   payHref: string | null;
+  /** `null` where this person can't ask for a transfer out of it. */
+  transferHref: string | null;
   choosesRoute: boolean;
   payoutRoute: ShareAccount['payoutRoute'];
   contextOrganisationId: string;
 }
 
-/** What can be done to an account: record a payment, and choose where its dividends go. */
+/** What can be done to an account: record a payment, ask for a transfer, and choose where
+ * its dividends go. */
 export function ShareAccountActions({
   accountId,
   accountNumber,
   payHref,
+  transferHref,
   choosesRoute,
   payoutRoute,
   contextOrganisationId,
@@ -37,6 +41,11 @@ export function ShareAccountActions({
       <HeaderActions
         subject={`account ${accountNumber}`}
         primary={payHref === null ? null : { id: 'pay', label: 'Record payment', href: payHref }}
+        secondary={
+          transferHref === null
+            ? null
+            : { id: 'transfer', label: 'Transfer shares', href: transferHref }
+        }
         more={
           choosesRoute
             ? [

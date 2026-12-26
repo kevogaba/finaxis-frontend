@@ -64,13 +64,15 @@ interface FindMemberProps {
   scoped: boolean;
   /** The institution's country, or `''`: a local phone number is read in it. */
   country: string;
+  /** Where a result leads instead of to the member's record: an address their id is added to. */
+  hrefBase?: string;
 }
 
 /**
  * Finds a member by one criterion. What is typed stays in this component: never in the URL, the
  * browser's history or its saved entries (design D3), so a reload starts again.
  */
-export function FindMember({ contextOrganisationId, scoped, country }: FindMemberProps) {
+export function FindMember({ contextOrganisationId, scoped, country, hrefBase }: FindMemberProps) {
   const { control, handleSubmit, setError, setValue, clearErrors } = useForm<SearchFormValues>({
     resolver: zodResolver(searchFormSchema),
     defaultValues: { by: 'name', identifierType: 'NATIONAL_ID', value: '' },
@@ -270,7 +272,7 @@ export function FindMember({ contextOrganisationId, scoped, country }: FindMembe
               description="Check the spelling, or search another way."
             />
           ) : (
-            <MemberDirectoryTable members={results.members} />
+            <MemberDirectoryTable members={results.members} hrefBase={hrefBase} />
           )}
           <PaginationControls
             ariaLabel="Pagination"
