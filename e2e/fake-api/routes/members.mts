@@ -1540,6 +1540,7 @@ const wireConsent = (entry: FakeConsent) => ({
   wording_version: entry.wordingVersion,
   recorded_at: entry.recordedAt,
   recorded_by: entry.recordedBy,
+  given_on: entry.givenOn ?? null,
 });
 
 /** `MemberConsentQueryService`: the newest per purpose and channel, and every entry, newest first. */

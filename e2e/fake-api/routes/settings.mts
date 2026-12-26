@@ -164,6 +164,18 @@ const CATALOGUE = new Map<string, Definition>([
     },
   ],
   [
+    'member_exit_signed_request_required',
+    {
+      valueType: 'BOOLEAN',
+      platformAdminOnly: false,
+      defaultValue: 'false',
+      label: 'Require a signed request to leave',
+      description:
+        "When on, a voluntary exit is completed only once the member's signed request is attached.",
+      group: 'Members',
+    },
+  ],
+  [
     'member_exited_retention_years',
     {
       valueType: 'INT',
@@ -215,6 +227,51 @@ const CATALOGUE = new Map<string, Definition>([
   ],
 ]);
 
+/** Each flow's own switch (ADR 0065, `MakerCheckerSwitch`): the catalogue adds them in one shape. */
+const GUARDED_SWITCHES = [
+  [
+    'require_maker_checker_for_guarantor_forms',
+    'Second person for guarantor forms',
+    'A signed guarantor form counts only once someone else confirms it.',
+  ],
+  [
+    'require_maker_checker_for_member_exit_cancellation',
+    'Require a second person to cancel an exit that has taken effect',
+    "When on, whoever asked to cancel a member's exit on or after its effective date cannot approve or reject that cancellation.",
+  ],
+  [
+    'require_maker_checker_for_member_exit_completion',
+    "Require a second person to complete a member's exit",
+    "When on, whoever recorded a member's exit or its evidence cannot complete it.",
+  ],
+  [
+    'require_maker_checker_for_member_import',
+    'Require a second person to decide on a member import',
+    'When on, whoever uploaded a legacy member file cannot approve or reject it.',
+  ],
+  [
+    'require_maker_checker_for_member_import_verification',
+    'Require a second person to verify imported members',
+    'When on, whoever uploaded or approved a legacy member import cannot verify the identity numbers of the members it brought in.',
+  ],
+  [
+    'require_maker_checker_for_member_status',
+    "Require a second person to change a member's status",
+    'When on, whoever asked to suspend, lift or reactivate a member cannot approve or reject it.',
+  ],
+] as const;
+for (const [key, label, description] of GUARDED_SWITCHES) {
+  CATALOGUE.set(key, {
+    valueType: 'BOOLEAN',
+    platformAdminOnly: false,
+    defaultValue: 'true',
+    label,
+    description,
+    group: 'Approvals',
+  });
+}
+export type GuardedSwitch = (typeof GUARDED_SWITCHES)[number][0];
+
 function tenantAccess(context: RouteContext): AccessContext {
   const access = requireContext(context);
   requireTenantContext(access);
@@ -259,7 +316,10 @@ function toWire(access: AccessContext, key: string, row: FakeTenantSetting | und
 export function makerCheckerRequired(
   state: RunState,
   organisationId: string,
-  key: 'require_maker_checker_for_user_invites' | 'require_maker_checker_for_branch_creation',
+  key:
+    | 'require_maker_checker_for_user_invites'
+    | 'require_maker_checker_for_branch_creation'
+    | GuardedSwitch,
 ): boolean {
   const row = state.tenantSettings.find(
     (candidate) => candidate.organisationId === organisationId && candidate.key === key,

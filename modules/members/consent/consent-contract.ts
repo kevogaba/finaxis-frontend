@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageSchema, uuidSchema } from '@/lib/api/wire';
+import { businessDateSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
 
 /** What a member agreed to or refused (platform #780). Entries are added and never changed. */
 const consentSchema = z
@@ -11,6 +11,7 @@ const consentSchema = z
     method: z.string(),
     wording_version: z.string(),
     recorded_at: z.string(),
+    given_on: businessDateSchema.nullable(),
   })
   .transform((entry) => ({
     id: entry.id,
@@ -21,6 +22,8 @@ const consentSchema = z
     method: entry.method,
     wording: entry.wording_version,
     recordedAt: entry.recorded_at,
+    /** The day on the paper form, where an import states it. */
+    givenOn: entry.given_on,
   }));
 
 export type Consent = z.output<typeof consentSchema>;

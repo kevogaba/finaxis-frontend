@@ -15,6 +15,7 @@ import type { Route, RouteContext } from '../router.mts';
 import type { FakeChangeSide, FakeMember, FakeMemberChange, RunState } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
+import { requireNotImporter } from './member-applications.mts';
 import {
   canonicalIdentifier,
   CAPTURE,
@@ -541,6 +542,10 @@ const approve = (context: RouteContext) =>
     if (SECTIONS.every(([, of]) => of(change.after) === undefined) && !change.documents.length) {
       throw refuse(422, 'member.change_empty');
     }
+    const provable = entries(change.after.identifiers, change.before.identifiers).some(
+      ({ entry, changed }) => changed && entry.type !== 'PHONE' && entry.type !== 'EMAIL',
+    );
+    if (provable) requireNotImporter(context.state, access, member);
     requireConfirmations(change, body.confirmations);
     requireEvidence(change, today);
     applyTo(member, change);

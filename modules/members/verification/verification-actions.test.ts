@@ -76,8 +76,10 @@ describe('recordIdentityCheck', () => {
 
   it.each([
     [422, 'member.identifier_mismatch', 'documentNumber', /not the number recorded/],
-    [403, 'member.verifier_is_maker', 'formError', /started or submitted this application/],
+    [403, 'member.verifier_is_maker', 'formError', /brought in or submitted, so somebody else/],
     [409, 'member.not_submitted', 'formError', /no longer waiting for its identity checks/],
+    [409, 'member.verification_not_open', 'formError', /no longer in the society/],
+    [409, 'member.identifier_already_verified', 'formError', /already verified/],
     [409, 'member.stale', 'formError', /changed after you opened this page/],
     [404, 'resource_not_found', 'formError', /number was changed or removed/],
   ])('explains a refusal (%i %s)', async (status, code, at, message) => {

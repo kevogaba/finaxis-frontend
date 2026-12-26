@@ -106,6 +106,14 @@ describe('approveChange', () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
+  it('says who else has to approve a new number of a member you imported', async () => {
+    refused(403, 'member.verifier_is_maker');
+    await expect(approveChange(null, sent({ types: '' }))).resolves.toMatchObject({
+      ok: false,
+      formError: expect.stringMatching(/import.*somebody else/) as string,
+    });
+  });
+
   it('takes a number that doesn’t match back to its field when only one was typed', async () => {
     refused(422, 'member.confirmation_mismatch');
     await expect(

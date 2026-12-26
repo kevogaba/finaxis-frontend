@@ -110,6 +110,13 @@ export const TENANT_ADMIN_PERMISSIONS = [
   'data_subject_request.manage',
   'data_subject_request.approve',
   'member_document.view',
+  // V92, V93, V96 and V97: and these.
+  'maker_checker_switch.disable',
+  'member_status.change',
+  'member_status.approve',
+  'member_exit.approve',
+  'member.import',
+  'member.import_approve',
 ];
 
 export const PLATFORM_ADMIN_PERMISSIONS = [
@@ -1542,6 +1549,51 @@ function membersKycScenario(): RunState {
       review(KYC_IDS.company, company, '2026-10-02'),
     ],
   };
+}
+
+/** `members-kyc` with two members an import brought in: the second's by the checker, whose tax number
+ * was checked since, and the dormant one's by Jane, whose documents nobody has seen yet. */
+function membersImportedScenario(): RunState {
+  const state = membersKycScenario();
+  const imported = (id: string, by: string, transition: string, to: FakeMember['status']) => {
+    const found = state.members?.find((each) => each.id === id);
+    if (!found) throw new Error(`No member ${id}`);
+    Object.assign(found, {
+      createdBy: by,
+      importedBy: [by],
+      identifiers: found.identifiers?.map((held) => ({
+        ...held,
+        verificationStatus: held.type === 'TAX_ID' && by !== IDS.jane ? 'VERIFIED' : 'UNVERIFIED',
+      })),
+      consents: [
+        {
+          id: `1e7100${id.slice(-2)}-0000-4000-8000-000000000001`,
+          purpose: 'PROCESSING',
+          channel: null,
+          granted: true,
+          method: 'SIGNED_FORM',
+          wordingVersion: 'legacy-import',
+          recordedAt: '2026-08-20T09:00:00Z',
+          recordedBy: by,
+          givenOn: '03-02-2019',
+        },
+      ],
+      transitions: [
+        {
+          id: `1e9100${id.slice(-2)}-0000-4000-8000-000000000001`,
+          transition,
+          from: 'DRAFT',
+          to,
+          occurredAt: '2026-08-20T09:00:00Z',
+          actorId: by,
+          reason: null,
+        },
+      ],
+    } satisfies Partial<FakeMember>);
+  };
+  imported('1e000000-0000-4000-8000-000000000002', IDS.checker, 'IMPORT_ACTIVE', 'ACTIVE');
+  imported(MEMBER_IDS.dormant, IDS.jane, 'IMPORT_DORMANT', 'DORMANT');
+  return state;
 }
 
 function membersReadyScenario(): RunState {
@@ -5935,6 +5987,19 @@ const BUILDERS = {
   'members-queue-journals': () => withAdminPermission(membersQueueScenario(), 'journal.view'),
   'members-changes': membersChangesScenario,
   'members-kyc': membersKycScenario,
+  'members-imported': membersImportedScenario,
+  'members-imported-alone': () => ({
+    ...membersImportedScenario(),
+    tenantSettings: [
+      {
+        organisationId: IDS.greenfield,
+        key: 'require_maker_checker_for_member_import_verification',
+        value: 'false',
+        valueType: 'BOOLEAN',
+        sensitive: false,
+      },
+    ],
+  }),
   'members-queue-no-fee-rule': () => ({
     ...membersQueueScenario(),
     entranceFeeRefusal: 'accounting.posting_rule_not_found',

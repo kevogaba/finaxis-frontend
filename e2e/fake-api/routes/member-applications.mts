@@ -36,6 +36,7 @@ import {
   visibleMember,
 } from './members.mts';
 import { supportedLanguages } from './regulatory-profile.mts';
+import { makerCheckerRequired } from './settings.mts';
 
 /**
  * What an application needs (platform #543, `MemberApplicationController`,
@@ -415,6 +416,24 @@ function requireSecondPerson(access: AccessContext, member: FakeMember, code: st
   }
 }
 
+/** `MemberImporterExclusion`: who uploaded or approved an import verifies none of it. */
+export function requireNotImporter(
+  state: RunState,
+  access: AccessContext,
+  member: FakeMember,
+): void {
+  if (
+    member.importedBy?.includes(access.membership.userId) &&
+    makerCheckerRequired(
+      state,
+      access.organisation.id,
+      'require_maker_checker_for_member_import_verification',
+    )
+  ) {
+    throw problem(403, 'member.verifier_is_maker', 'Somebody else verifies these.');
+  }
+}
+
 /** `POST …/verifications`: a number typed from its document is compared with the one recorded. */
 async function verifyIdentifier(context: RouteContext): Promise<void> {
   const access = requireContext(context);
@@ -438,13 +457,22 @@ async function verifyIdentifier(context: RouteContext): Promise<void> {
     raw,
     () => {
       const member = mutableMember(context, access, VERIFY);
-      requireSecondPerson(access, member, 'member.verifier_is_maker');
-      requireState(member, rowVersion, ['SUBMITTED'], 'member.not_submitted');
+      if (member.importedBy) {
+        requireNotImporter(context.state, access, member);
+        const open: FakeMember['status'][] = ['ACTIVE', 'DORMANT', 'SUSPENDED'];
+        requireState(member, rowVersion, open, 'member.verification_not_open');
+      } else {
+        requireSecondPerson(access, member, 'member.verifier_is_maker');
+        requireState(member, rowVersion, ['SUBMITTED'], 'member.not_submitted');
+      }
       const held = member.identifiers?.find(({ id }) => id === context.params.identifier_id);
       if (!held) throw problem(404, 'resource_not_found', 'The requested resource was not found.');
       const proof = PROOFS[held.type];
       if (proof === undefined) {
         throw problem(422, 'member.identifier_not_verifiable', 'No document to check.');
+      }
+      if (member.importedBy && held.verificationStatus === 'VERIFIED') {
+        throw problem(409, 'member.identifier_already_verified', 'Already verified.');
       }
       if (proof !== documentSeen) {
         throw problem(422, 'member.document_not_matching', `Checked against a ${proof} only.`);
@@ -498,7 +526,7 @@ function verifications(context: RouteContext): void {
 }
 
 /** `MemberReviewGate.requireVerified`: every number that a document proves. */
-function requireVerified(member: FakeMember): void {
+export function requireVerified(member: FakeMember): void {
   const open = member.identifiers?.find(
     ({ type, verificationStatus }) =>
       PROOFS[type] !== undefined && verificationStatus !== 'VERIFIED',

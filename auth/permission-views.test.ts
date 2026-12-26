@@ -23,6 +23,19 @@ describe('permission view pairs (ADR 0030, V22)', () => {
     expect(requiredViews('member_document.view')).toEqual([]);
   });
 
+  it('pairs the status, exit, import and switch-off mutations with their views', () => {
+    for (const code of [
+      'member_status.change',
+      'member_status.approve',
+      'member_exit.approve',
+      'member.import',
+      'member.import_approve',
+    ]) {
+      expect(requiredViews(code)).toEqual(['member.view']);
+    }
+    expect(requiredViews('maker_checker_switch.disable')).toEqual(['settings.view']);
+  });
+
   it('needs nothing for a view or an unknown code', () => {
     expect(requiredViews('user.view')).toEqual([]);
     expect(requiredViews('auth.select_branch')).toEqual([]);

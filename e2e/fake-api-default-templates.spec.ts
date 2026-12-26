@@ -26,11 +26,11 @@ const refusal = async (response: { status: () => number; json: () => Promise<unk
   `${response.status()} ${((await response.json()) as { code: string }).code}`;
 
 test.describe('fake API default message templates (platform #808, V91)', () => {
-  test('lists the platform’s 46, and rewrites one at the version it was read', async ({
+  test('lists the platform’s 50, and rewrites one at the version it was read', async ({
     request,
   }) => {
     const { get, put } = await client(request, 'default-templates');
-    expect(await (await get()).json()).toMatchObject({ page: { total_items: 46 } });
+    expect(await (await get()).json()).toMatchObject({ page: { total_items: 50 } });
     const body = 'Welcome, {member_name}.';
     expect(await (await put(ADMITTED, { body, row_version: 0 })).json()).toMatchObject({
       scope: 'PLATFORM',

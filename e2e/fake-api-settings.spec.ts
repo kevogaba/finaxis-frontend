@@ -44,12 +44,19 @@ test.describe('fake API tenant settings', () => {
       'default_timezone',
       'legacy.operational_profile',
       'member_contact_change_notice_enabled',
+      'member_exit_signed_request_required',
       'member_exited_retention_years',
       'member_fee_mapping_set_id',
       'member_number_includes_branch_code',
       'member_number_padding',
       'member_number_prefix',
       'require_maker_checker_for_branch_creation',
+      'require_maker_checker_for_guarantor_forms',
+      'require_maker_checker_for_member_exit_cancellation',
+      'require_maker_checker_for_member_exit_completion',
+      'require_maker_checker_for_member_import',
+      'require_maker_checker_for_member_import_verification',
+      'require_maker_checker_for_member_status',
       'require_maker_checker_for_period_close',
       'require_maker_checker_for_user_invites',
     ]);
@@ -209,6 +216,7 @@ test.describe('fake API tenant settings', () => {
     const items = await list(request, headers);
     expect(items.filter((item) => item.group === 'Members').map((item) => item.value)).toEqual([
       'true',
+      'false',
       null,
       null,
       'false',

@@ -163,6 +163,18 @@ const WORDING: readonly (readonly [string, string, string | null, string])[] = [
     'Uanachama namba {member_number} umekoma. Ukiwa na swali, tafadhali wasiliana na ofisi yetu.',
   ],
   [
+    'member.deceased.nominee',
+    'en',
+    'About the membership of {member_name}',
+    'We are sorry for your loss. Our records at {society_name} name you in connection with the membership of {member_name}. Please contact our office.',
+  ],
+  [
+    'member.deceased.nominee',
+    'sw',
+    'Kuhusu uanachama wa {member_name}',
+    'Pole kwa msiba. Kumbukumbu zetu katika {society_name} zinakutaja kuhusiana na uanachama wa {member_name}. Tafadhali wasiliana na ofisi yetu.',
+  ],
+  [
     'member.acknowledgement.requested',
     'en',
     null,

@@ -26,6 +26,10 @@ const EXPLAINED: readonly Explained[] = [
     'This member can no longer be changed: they have left. Reject the change instead.',
   ],
   ['member.change_empty', 'This change has nothing in it: no file was added. Reject it instead.'],
+  [
+    'member.verifier_is_maker',
+    'Approving this change also verifies the new number, and you uploaded or approved the import that brought this member in. So somebody else has to approve it.',
+  ],
   ['member.erased', "This person's details were erased, so nothing more can be done here."],
   [
     'member.identifier_duplicate',
