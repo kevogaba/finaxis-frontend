@@ -775,6 +775,12 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   lands on the list filtered to the new holiday. Known limit: the end-to-end fake pins its "today" to a
   fixed day (`e2e/fake-api/routes/market-holidays.mts`), so its refusals agree with the platform only for
   the dates its fixtures use.
+- Message templates (`/platform-admin/message-templates`) are the platform's own wording of the messages to
+  applicants and members, which every institution without its own sends
+  (`/api/v1/platform/notification-templates`, platform #808). They share
+  `modules/administration/message-templates/` with the institution's screens, told apart by its
+  `MessageSet`. `notification_template.view` reads, `notification_default_template.manage` rewrites one at
+  the version it was read, and none can be added or switched off.
 - Failed jobs (`/platform-admin/failed-jobs`, `modules/platform-administration/failed-jobs/`) lists the
   background jobs whose retries have ended, across all institutions, the latest failure first, in UTC
   (`GET /api/v1/platform/failed-jobs`, platform ADR 0063 decision 13). `background_job.view` reads;

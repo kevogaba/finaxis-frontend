@@ -18,14 +18,14 @@ import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
 import { placeholderMeaning } from '../message-catalogue';
-import { saveMessageTemplate } from '../message-template-actions';
+import { saveDefaultTemplate, saveMessageTemplate } from '../message-template-actions';
 import {
   bodyLength,
   bodyLimit,
   messageFormSchema,
   type MessageFormValues,
 } from '../message-template-form-rules';
-import { messageHref, type MessageRef } from '../message-template-query';
+import { messageHref, type MessageRef, type MessageSet } from '../message-template-query';
 
 const LABELS = { subject: 'Subject', body: 'Message' } as const;
 const FIELDS = ['subject', 'body'] as const;
@@ -33,10 +33,13 @@ const FIELDS = ['subject', 'body'] as const;
 const SUBMIT_FAILED =
   "We couldn't confirm this change. Try again; it's safe to retry. If it keeps failing, reload the page.";
 
+const SAVE = { own: saveMessageTemplate, defaults: saveDefaultTemplate } as const;
+
 interface MessageTemplateFormProps {
+  set?: MessageSet;
   message: MessageRef;
   defaults: MessageFormValues;
-  /** The version of the institution's wording the page read, or `null` when it has none. */
+  /** The version of the wording the page read, or `null` when the institution has none. */
   ownVersion: number | null;
   /** What the message's texts may hold, and what its body can't leave out, as the platform says. */
   placeholders: readonly string[];
@@ -45,9 +48,10 @@ interface MessageTemplateFormProps {
   contextOrganisationId?: string;
 }
 
-/** The institution's wording of one message. One idempotency key per mount, so a retry after a
+/** One message's wording: the institution's, or the platform's default. One idempotency key per mount, so a retry after a
  * failure replays. A success opens the message. */
 export function MessageTemplateForm({
+  set = 'own',
   message,
   defaults,
   ownVersion,
@@ -75,7 +79,7 @@ export function MessageTemplateForm({
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     async (previous, formData) => {
       try {
-        return await saveMessageTemplate(previous, formData);
+        return await SAVE[set](previous, formData);
       } catch (caught) {
         // The success path is a redirect(), which must keep propagating (AGENTS.md, I1).
         unstable_rethrow(caught);
@@ -137,7 +141,7 @@ export function MessageTemplateForm({
           {failure.code === 'notification.template_stale' && (
             <>
               {' '}
-              <NextLink href={`${messageHref(message)}/edit`} dropsChanges>
+              <NextLink href={`${messageHref(message, set)}/edit`} dropsChanges>
                 Reload without saving
               </NextLink>
             </>
@@ -192,27 +196,31 @@ export function MessageTemplateForm({
         helperText={errors.body?.message ?? count}
         slotProps={{ htmlInput: { lang: message.language } }}
       />
-      <FormControl>
-        <FormControlLabel
-          label="Send this wording"
-          control={
-            <Checkbox
-              name={active.name}
-              checked={active.value}
-              onChange={active.onChange}
-              onBlur={active.onBlur}
-              slotProps={{ input: { ref: active.ref, 'aria-describedby': 'message-active-help' } }}
-            />
-          }
-        />
-        <FormHelperText id="message-active-help">
-          Clear it to keep this wording and send the platform&apos;s instead.
-        </FormHelperText>
-      </FormControl>
+      {set === 'own' && (
+        <FormControl>
+          <FormControlLabel
+            label="Send this wording"
+            control={
+              <Checkbox
+                name={active.name}
+                checked={active.value}
+                onChange={active.onChange}
+                onBlur={active.onBlur}
+                slotProps={{
+                  input: { ref: active.ref, 'aria-describedby': 'message-active-help' },
+                }}
+              />
+            }
+          />
+          <FormHelperText id="message-active-help">
+            Clear it to keep this wording and send the platform&apos;s instead.
+          </FormHelperText>
+        </FormControl>
+      )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 2 }}>
         <Button
           component={NextLink}
-          href={messageHref(message)}
+          href={messageHref(message, set)}
           variant="outlined"
           disabled={pending}
         >

@@ -11,7 +11,7 @@ import { MessagePage } from '@/modules/administration/message-templates/componen
 import { MessageText } from '@/modules/administration/message-templates/components/message-text';
 import { messageEvent } from '@/modules/administration/message-templates/message-catalogue';
 import {
-  MESSAGE_TEMPLATES_PATH,
+  MESSAGE_PATHS,
   messageFromPath,
   messageHref,
   type MessageRef,
@@ -34,7 +34,7 @@ export default async function MessageTemplatePage({ params }: { params: Promise<
         return (
           <>
             <RecordHero
-              back={{ href: MESSAGE_TEMPLATES_PATH, label: 'Back to message templates' }}
+              back={{ href: MESSAGE_PATHS.own, label: 'Back to message templates' }}
               avatar={{ kind: 'icon', icon: <SmsOutlined /> }}
               eyebrow="Administration · Message templates"
               title={title}

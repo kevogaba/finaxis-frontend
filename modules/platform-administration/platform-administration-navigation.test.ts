@@ -15,6 +15,7 @@ describe('platformAdministrationNavigationItems', () => {
       '/platform-admin/audit',
       '/platform-admin/market-holidays',
       '/platform-admin/regulatory-packs',
+      '/platform-admin/message-templates',
       '/platform-admin/encryption-keys',
       '/platform-admin/failed-jobs',
     ]);
@@ -50,8 +51,8 @@ describe('platformAdministrationNavigationItems', () => {
     expect(labels(['market_holiday.manage'])).toEqual(['Overview']);
   });
 
-  it('lists Regulatory packs before Encryption keys, gated on regulatory_pack.view, with a label that fits the sidebar', () => {
-    expect(platformAdministrationNavigationItems.at(-3)).toMatchObject({
+  it('lists Regulatory packs before Message templates, gated on regulatory_pack.view, with a label that fits the sidebar', () => {
+    expect(platformAdministrationNavigationItems.at(-4)).toMatchObject({
       href: '/platform-admin/regulatory-packs',
       label: 'Regulatory packs',
       requiresAny: ['regulatory_pack.view'],
@@ -88,6 +89,15 @@ describe('platformAdministrationNavigationItems', () => {
       );
     expect(labels(['tenant_data_key.rotate'])).toEqual(['Overview', 'Encryption keys']);
     expect(labels(['tenant_data_key.view'])).toEqual(['Overview']);
+  });
+
+  it('lists Message templates only to a holder of notification_template.view', () => {
+    const labels = (permissions: string[]) =>
+      visibleNavigationItems(platformAdministrationNavigationItems, { permissions }).map(
+        (item) => item.label,
+      );
+    expect(labels(['notification_template.view'])).toEqual(['Overview', 'Message templates']);
+    expect(labels(['notification_default_template.manage'])).toEqual(['Overview']);
   });
 
   it('lists Failed jobs last, gated on background_job.view', () => {

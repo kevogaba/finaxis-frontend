@@ -424,6 +424,14 @@ together return at most the institution's text and the platform's.
 | 422 `notification.template_body_invalid`         | Too long, or a control character other than a line feed                        |
 | 422 `notification.template_placeholder_invalid`  | An unknown placeholder, a stray brace, or a confirmation code without `{code}` |
 
+### The platform's defaults: `/api/v1/platform/notification-templates`
+
+In the platform organisation alone (`403 platform_context_required`). `GET` lists the platform's 46 texts, with the same filters and rows,
+under `notification_template.view`. `PUT /{event_code}/{channel}/{language}` rewrites one under `notification_default_template.manage`
+(platform super administrators only), and takes `subject`, `body` and `row_version`, which is required. A default is neither created nor
+switched off: a key without one is `404 resource_not_found`, and a version that has moved `409 notification.template_stale`. The text rules
+and their `422`s are those above. The change applies at once to every institution without its own text.
+
 ## Employers: `/api/v1/tenant/employers`
 
 Read at `8161a2e` (platform pull request 775, `777d781`: `EmployerController`, `EmployerService`, `EmployerDecisions`,

@@ -3,9 +3,18 @@ import { toQueryString } from '@/lib/api/query-string';
 import { MESSAGE_CHANNELS, MESSAGE_EVENTS, PLATFORM_LANGUAGES } from './message-catalogue';
 
 const DEFAULT_PAGE_SIZE = 20;
-const API_PATH = '/api/v1/tenant/notification-templates';
 
-export const MESSAGE_TEMPLATES_PATH = '/admin/message-templates';
+/** Whose wording a page is about: the institution's own, or the platform's defaults for them all. */
+export type MessageSet = 'own' | 'defaults';
+
+export const MESSAGE_PATHS: Record<MessageSet, string> = {
+  own: '/admin/message-templates',
+  defaults: '/platform-admin/message-templates',
+};
+const API_PATHS: Record<MessageSet, string> = {
+  own: '/api/v1/tenant/notification-templates',
+  defaults: '/api/v1/platform/notification-templates',
+};
 
 export interface MessageTemplateQuery {
   event?: string;
@@ -30,8 +39,11 @@ export function parseMessageTemplateQuery(params: URLSearchParams): MessageTempl
   };
 }
 
-export function messageTemplateListApiPath(query: MessageTemplateQuery): string {
-  return `${API_PATH}${toQueryString({
+export function messageTemplateListApiPath(
+  query: MessageTemplateQuery,
+  set: MessageSet = 'own',
+): string {
+  return `${API_PATHS[set]}${toQueryString({
     event_code: query.event,
     channel: query.channel,
     language: query.language,
@@ -59,11 +71,12 @@ const pathOf = (base: string, { eventCode, channel, language }: MessageRef) =>
  * An address writes the event with hyphens, `member-kyc-due`: context selection returns to no address
  * holding a dot (`safeContextDestination`). No event code has a hyphen of its own.
  */
-export const messageHref = (ref: MessageRef) =>
-  pathOf(MESSAGE_TEMPLATES_PATH, { ...ref, eventCode: ref.eventCode.replaceAll('.', '-') });
+export const messageHref = (ref: MessageRef, set: MessageSet = 'own') =>
+  pathOf(MESSAGE_PATHS[set], { ...ref, eventCode: ref.eventCode.replaceAll('.', '-') });
 /** The message a page's address names. */
 export const messageFromPath = (params: MessageRef): MessageRef => ({
   ...params,
   eventCode: params.eventCode.replaceAll('-', '.'),
 });
-export const messageApiPath = (ref: MessageRef) => pathOf(API_PATH, ref);
+export const messageApiPath = (ref: MessageRef, set: MessageSet = 'own') =>
+  pathOf(API_PATHS[set], ref);

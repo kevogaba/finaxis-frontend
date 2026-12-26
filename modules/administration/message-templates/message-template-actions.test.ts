@@ -24,7 +24,7 @@ vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }))
 vi.mock('@/lib/api/tenant-api', () => ({ apiPut }));
 vi.mock('./message-template-service', () => ({ readMessageWordings }));
 
-const { saveMessageTemplate } = await import('./message-template-actions');
+const { saveDefaultTemplate, saveMessageTemplate } = await import('./message-template-actions');
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 const STALE = 'notification.template_stale';
@@ -57,6 +57,34 @@ beforeEach(() => {
   vi.clearAllMocks();
   apiPut.mockResolvedValue({});
   readMessageWordings.mockResolvedValue({ own: null, platform: null });
+});
+
+describe('saveDefaultTemplate', () => {
+  const DEFAULT = '/api/v1/platform/notification-templates/member.admitted/EMAIL/en';
+  const saveDefault = (over?: Record<string, string>) =>
+    saveDefaultTemplate(null, form({ ownVersion: '2', ...over }));
+
+  it('rewrites the default at the version it was read, with nothing to switch off', async () => {
+    await expect(saveDefault()).rejects.toThrow(
+      'NEXT_REDIRECT:/platform-admin/message-templates/member-admitted/EMAIL/en',
+    );
+    expect(apiPut).toHaveBeenCalledWith(
+      DEFAULT,
+      { subject: BODY.subject, body: BODY.body, row_version: 2 },
+      KEY,
+    );
+    expect(readMessageWordings).not.toHaveBeenCalled();
+  });
+
+  it('is refused without a version, and explains one that has moved', async () => {
+    expect(await saveDefault({ ownVersion: '' })).toMatchObject({ ok: false });
+    expect(apiPut).not.toHaveBeenCalled();
+    apiPut.mockRejectedValue(new BackendApiError(409, { code: STALE }));
+    expect(await saveDefault()).toMatchObject({
+      code: STALE,
+      formError: expect.stringMatching(/changed after you opened this page/) as string,
+    });
+  });
 });
 
 describe('saveMessageTemplate', () => {

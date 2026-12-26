@@ -5,6 +5,7 @@ import GavelOutlined from '@mui/icons-material/GavelOutlined';
 import HomeOutlined from '@mui/icons-material/HomeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
+import SmsOutlined from '@mui/icons-material/SmsOutlined';
 import VpnKeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 
@@ -39,6 +40,12 @@ export const platformAdministrationNavigationItems: readonly WorkspaceNavigation
     label: 'Regulatory packs',
     icon: GavelOutlined,
     requiresAny: ['regulatory_pack.view'],
+  },
+  {
+    href: '/platform-admin/message-templates',
+    label: 'Message templates',
+    icon: SmsOutlined,
+    requiresAny: ['notification_template.view'],
   },
   {
     href: '/platform-admin/encryption-keys',

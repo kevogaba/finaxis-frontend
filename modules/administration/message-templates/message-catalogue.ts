@@ -11,7 +11,7 @@ export const PLATFORM_LANGUAGES = ['en', 'sw'] as const;
 
 const PLACEHOLDER_MEANINGS: Partial<Record<string, string>> = {
   member_name: 'the person’s name',
-  society_name: 'your institution’s name',
+  society_name: 'the institution’s name',
   member_number: 'the member number',
   due_date: 'the date the records are due',
   code: 'the confirmation code',

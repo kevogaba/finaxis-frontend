@@ -2049,6 +2049,19 @@ function platformHolidaySeed(): FakeMarketHoliday[] {
  * Acme, a Kenyan institution whose business date is 08-09-2026: the market's reached date for the
  * fake's future-date rule. The rule reads only this fixed date, never the wall clock.
  */
+/** #808: a platform operator who holds these message template codes. */
+function defaultTemplatesScenario(codes: readonly string[]): RunState {
+  const state = platformOperator();
+  return {
+    ...state,
+    roles: state.roles.map((candidate) =>
+      candidate.id === IDS.platformAdminRole
+        ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
+        : candidate,
+    ),
+  };
+}
+
 function marketHolidaysScenario(holidayCodes: readonly string[]): RunState {
   const state = platformOperator();
   return {
@@ -5846,6 +5859,12 @@ const BUILDERS = {
       'notification_template.view',
       'notification_template.manage',
     ),
+  'default-templates': () =>
+    defaultTemplatesScenario([
+      'notification_template.view',
+      'notification_default_template.manage',
+    ]),
+  'default-templates-read-only': () => defaultTemplatesScenario(['notification_template.view']),
   // #532: the society's members, read tenant-wide, at one branch only, with none, and not at all.
   members: membersScenario,
   'members-branch-scoped': () => membersBranchScopedScenario(),
