@@ -5355,6 +5355,8 @@ function accountingAllRolesWithPriorPeriod(): RunState {
   return withBaselineGrants(accountingActingAs('allRoles')(), ['journal.post_prior_period']);
 }
 
+/** The run's open batch (`openingBatchSeedId(1)`, which this file can't import). */
+const OPENING_SHARES_BATCH = 'ed000000-0000-4000-8000-000000000001';
 const OPENING_READS = ['opening_balance.view', 'branch.view', 'business_date.view', 'user.view'];
 
 /**
@@ -5373,6 +5375,48 @@ function openingActingAs(
     manualJournals: [],
     manualJournalRevisions: [],
   });
+}
+
+/**
+ * An opening batch with share capital at two branches. The Head Office members are 5,000.00 short of
+ * their line while it is a draft (`shares`); once it is submitted (`sharesPending`) all agree.
+ */
+function openingSharesActingAs(
+  member: AccountingMemberKey,
+  seed: 'shares' | 'sharesPending',
+  codes: readonly string[],
+): () => RunState {
+  return () => {
+    const { shareProducts, shareProductVersions } = sharesScenario();
+    const members = membersSeed();
+    const line = (
+      memberId: string,
+      branchId: string,
+      amount: string,
+      firstPaidOn: string | null,
+    ) => ({
+      batchId: OPENING_SHARES_BATCH,
+      accountId: `5b${memberId.slice(2)}`,
+      accountNumber: `${members.find(({ id }) => id === memberId)?.memberNumber ?? ''}-ORDINARY`,
+      memberId,
+      productId: SHARE_IDS.ordinary,
+      branchId,
+      amount: `${amount}.000000`,
+      firstPaidOn,
+    });
+    return {
+      ...openingActingAs(member, seed, codes)(),
+      members,
+      shareProducts,
+      shareProductVersions,
+      sharePack: { max_share_ownership_percent: 30 },
+      shareOpeningLines: [
+        line(MEMBER_IDS.recorded, IDS.headOffice, '20000', '2019-02-14'),
+        line(MEMBER_IDS.daudi, IDS.headOffice, seed === 'shares' ? '5000' : '10000', null),
+        line(MEMBER_IDS.westlands, IDS.westlands, '15000', '2020-06-01'),
+      ],
+    };
+  };
 }
 
 /** A member of the tenant with one surplus appropriation, its journals left as they are. */
@@ -6821,6 +6865,20 @@ const BUILDERS = {
     'opening_balance.reverse',
   ]),
   'opening-after-trading-as-preparer': openingAfterTrading,
+  // Members' opening shares (#557, #563): their preparer, one who reads neither members nor
+  // products, and their approver.
+  'opening-shares-as-preparer': openingSharesActingAs('accountant', 'shares', [
+    'opening_balance.prepare',
+    'member.view',
+    'share_product.view',
+  ]),
+  'opening-shares-as-plain-preparer': openingSharesActingAs('accountant', 'shares', [
+    'opening_balance.prepare',
+  ]),
+  'opening-shares-as-approver': openingSharesActingAs('approver', 'sharesPending', [
+    'opening_balance.approve',
+    'member.view',
+  ]),
   // Surplus appropriation, by who acts and where the one appropriation stands.
   'appropriation-draft-as-preparer': appropriationActingAs('accountant', 'draft', [
     'appropriation.prepare',

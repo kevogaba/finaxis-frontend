@@ -696,6 +696,20 @@ export interface FakeShareProduct {
   createdAt: string;
 }
 
+/** `share_opening_line` (V104) with the account it opens: what a member had paid by the opening. */
+export interface FakeShareOpeningLine {
+  batchId: string;
+  accountId: string;
+  accountNumber: string;
+  memberId: string;
+  productId: string;
+  branchId: string;
+  /** At storage scale. */
+  amount: string;
+  /** ISO. */
+  firstPaidOn: string | null;
+}
+
 /** `share_product_version` (V101): one version of a product's terms, its dates ISO. */
 export interface FakeShareProductVersion {
   id: string;
@@ -1207,10 +1221,13 @@ export interface RunState {
   bylaws?: FakeBylawVersion[];
   shareProducts?: FakeShareProduct[];
   shareProductVersions?: FakeShareProductVersion[];
-  /** What the bound pack says about share terms: a key left out is in no pack version yet. */
+  /** The members' shares of the opening batches (routes/share-openings.mts). */
+  shareOpeningLines?: FakeShareOpeningLine[];
+  /** What the bound pack says about shares: a key left out is in no pack version yet. */
   sharePack?: {
     compulsory_shares_seizable?: boolean;
     share_terms_increase_requires_approval?: boolean;
+    max_share_ownership_percent?: number;
   };
   /** The market's limits on by-laws (platform pull request 814); absent, there is no limit. */
   bylawLimits?: { max_exit_notice_days?: number; min_dormancy_months?: number };
@@ -1300,7 +1317,7 @@ export interface RunState {
   journalEntries?: FakeJournalEntry[];
   /** Which opening-balance batches the run starts with, and that its ledger is empty (opening
    * balances come before any other journal). Absent: no batch, and the ordinary seeded ledger. */
-  openingSeed?: 'empty' | 'draft' | 'pending' | 'posted';
+  openingSeed?: 'empty' | 'draft' | 'pending' | 'posted' | 'shares' | 'sharesPending';
   /** Someone saves the batch while its lines are first read, so its version moves once, mid-read. */
   openingMovesOnLinesRead?: boolean;
   /** The opening-balance batches (routes/opening-balances.mts), seeded on its first route call. */

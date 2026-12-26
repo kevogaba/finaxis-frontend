@@ -218,6 +218,8 @@ function seedChart(): FakeGlAccount[] {
 /** How many plain accounts an opening-balance run adds, so that its draft spans several pages. */
 export const OPENING_EXTRA_ACCOUNTS = 130;
 export const OPENING_INTER_BRANCH_ID = 'e4000000-0000-4000-8000-000000000999';
+/** The share capital control account, which only an opening-balance run has. */
+export const OPENING_SHARE_CAPITAL_ID = 'e4000000-0000-4000-8000-000000000998';
 export const openingExtraAccountId = (n: number): string => glAccountSeedId(1000 + n);
 
 /** The reserve accounts only a surplus-appropriation run has. */
@@ -280,6 +282,18 @@ function openingChartAccounts(): FakeGlAccount[] {
       accountClass: 'LIABILITY',
       designation: 'INTER_BRANCH',
     }),
+    {
+      ...specialAccount({
+        id: OPENING_SHARE_CAPITAL_ID,
+        code: '3000-9.1',
+        name: "Members' share capital",
+        accountClass: 'EQUITY',
+        designation: null,
+      }),
+      manualPostingAllowed: false,
+      isControlAccount: true,
+      controlSubledgerKind: 'SHARE_CAPITAL',
+    },
     ...Array.from({ length: OPENING_EXTRA_ACCOUNTS }, (_, index) => {
       const n = String(index + 1).padStart(3, '0');
       return specialAccount({

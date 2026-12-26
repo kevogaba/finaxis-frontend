@@ -5,8 +5,8 @@ export interface OpeningAccountOption {
   code: string;
   name: string;
   currencyCode: string;
-  /** Needs sub-ledger detail that nothing provides yet, so submit refuses it: warned about early. */
-  isControl: boolean;
+  /** The sub-ledger a control account must agree with; `null` for any other account. */
+  controlKind: string | null;
   /** `false` for an account a saved line names that a line may no longer use. */
   available: boolean;
 }

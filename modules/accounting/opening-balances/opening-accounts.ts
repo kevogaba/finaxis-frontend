@@ -37,7 +37,7 @@ export async function openingAccountOptions(
     code: account.code,
     name: account.name,
     currencyCode: account.currencyCode,
-    isControl: account.isControlAccount,
+    controlKind: account.controlSubledgerKind,
     available: isOpeningAccount(account),
   });
   const accounts = new Map(

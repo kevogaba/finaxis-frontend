@@ -11,23 +11,23 @@ const { replaceOpeningLinesAction } = vi.hoisted(() => ({
 }));
 vi.mock('../opening-actions', () => ({ replaceOpeningLinesAction }));
 
-const option = (id: string, code: string, isControl = false) => ({
+const option = (id: string, code: string, controlKind: string | null = null) => ({
   id,
   code,
   name: `Account ${code}`,
   currencyCode: 'KES',
-  isControl,
+  controlKind,
   available: true,
 });
 
-function show(lines: OpeningLine[]) {
+function show(lines: OpeningLine[], controlKind: string | null = null) {
   renderWithProviders(
     <OpeningLinesEditor
       batchId={BATCH_ID}
       rowVersion={3}
       functionalCurrency="KES"
       initialLines={lines}
-      accounts={[option(CASH, '1000'), option(EQUITY, '3000', true)]}
+      accounts={[option(CASH, '1000'), option(EQUITY, '3000', controlKind)]}
       accountsTruncated={false}
       branches={[]}
     />,
@@ -80,12 +80,19 @@ describe('OpeningLinesEditor', () => {
   });
 
   it('keeps the totals up to date, and warns about a control account', () => {
-    show(TWO);
+    show(TWO, 'TELLER_CASH');
     const totals = screen.getByRole('status', { name: 'Totals' });
     expect(totals).toHaveTextContent('Debits and credits are equal.');
     fireEvent.change(amount(2), { target: { value: '90.50' } });
     expect(totals).toHaveTextContent(/Debits are higher by KES\s9\.50\./);
-    expect(screen.getByText(/A control account needs detail/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Nothing gives the detail of this control account/),
+    ).toBeInTheDocument();
+  });
+
+  it("points a share capital line at the members' shares", () => {
+    show(TWO, 'SHARE_CAPITAL');
+    expect(screen.getByText(/Must equal the branch's members' shares/)).toBeInTheDocument();
   });
 
   it('does not send a set it can see is wrong, and takes focus to the list', () => {
