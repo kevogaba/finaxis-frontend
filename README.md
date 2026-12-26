@@ -205,8 +205,9 @@ app/
 │   ├── shares/                # Shares workspace (tenant contexts): the members' share accounts
 │   │                            # (accounts/, with an account's Overview and Statement), what waits for a
 │   │                            # decision (requests/: transfers, reversals, loan offsets), who is behind with
-│   │                            # their compulsory shares (behind/) and the share
-│   │                            # products (products/), a product's versions and their terms
+│   │                            # their compulsory shares (behind/), the dividends
+│   │                            # (dividends/) and the share products (products/), a product's versions
+│   │                            # and their terms
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
@@ -330,6 +331,7 @@ modules/
 ├── shares/                    # Shares module: access check, navigation, accounts/ (contract, query,
 │                                # rules, service, tables, payments and their reversal), requests/ (transfers, reversals and
 │                                # loan offsets), buildup/ (who is behind, and nominees' parts),
+│                                # dividends/ (from the declaration to the payout),
 │                                # openings/ (members' opening shares) and
 │                                # products/ (contract, schemas, rules, service, Server Actions, forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
@@ -484,9 +486,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   shell picks its navigation from the pathname (`components/shell/workspace.ts`), and the switcher's
   Accounting tile (shown with any accounting view permission) just navigates to `/accounting`. Members
   (`/members`, shown with `member.view` or `employer.view` held anywhere, or `data_subject_request.view`
-  held tenant-wide) and Shares (`/shares`, shown with `share_account.view` held at any branch or
-  `share_product.view` held tenant-wide) work the
-  same way.
+  held tenant-wide) and Shares (`/shares`, shown with `share_account.view` held at any branch, or
+  `dividend.view` or `share_product.view` held tenant-wide) work the same way.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
   (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
   `TablePagination` (`docs/ui-patterns.md`, Pagination).

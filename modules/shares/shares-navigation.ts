@@ -1,9 +1,10 @@
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
+import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
 import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
-import { SHARE_ACCOUNT_VIEW, SHARE_PRODUCT_VIEW } from './shares-permissions';
+import { DIVIDEND_VIEW, SHARE_ACCOUNT_VIEW, SHARE_PRODUCT_VIEW } from './shares-permissions';
 
 /** Shares navigation. */
 export const sharesNavigationItems: readonly WorkspaceNavigationItem[] = [
@@ -27,6 +28,13 @@ export const sharesNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: PendingActionsOutlined,
     requiresAny: [SHARE_ACCOUNT_VIEW],
     anyBranch: true,
+  },
+  {
+    href: '/shares/dividends',
+    label: 'Dividends',
+    icon: PaymentsOutlined,
+    requiresAny: [DIVIDEND_VIEW],
+    tenantWide: true,
   },
   {
     href: '/shares/products',

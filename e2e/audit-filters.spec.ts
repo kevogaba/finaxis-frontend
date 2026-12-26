@@ -36,6 +36,8 @@ test.describe('audit filters', () => {
     await expect(page.getByRole('main').getByText('1 event')).toBeVisible();
     await expect(table(page).getByText('Suspended branch')).toBeVisible();
     await page.getByRole('link', { name: 'Clear filters' }).click();
+    // The next filter builds on the address, so the cleared one has to be there first.
+    await expect(page).not.toHaveURL(/branchId/);
     await selectMuiOption(page, 'Done by', /^System$/);
     await expect(page).toHaveURL(/actorType=SYSTEM/);
     await expect(table(page).getByRole('row').nth(1)).toContainText('System');

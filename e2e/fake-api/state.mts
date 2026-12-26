@@ -792,6 +792,34 @@ export interface FakeShareTransfer {
   decisionReason: string | null;
 }
 
+/** `dividend_declaration` (V106, V108): a dividend on members' shares, its figures worked out when
+ * asked. */
+export interface FakeDividend {
+  id: string;
+  appropriationId: string;
+  status: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'POSTED' | 'CANCELLED' | 'REVERSED';
+  rates: { productId: string; percent: string }[];
+  /** Whether the figures are worked out: the read after a change does it. */
+  worked: boolean;
+  /** Base64. */
+  evidence: { contentType: string; content: string } | null;
+  regulatorReference: string | null;
+  /** Fixed by the approval. */
+  taxPercent: string | null;
+  returnReason: string | null;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  reversedBy: string | null;
+  reversedAt: string | null;
+  reversalReason: string | null;
+  /** The route of each account paid, by its id. */
+  paid: Record<string, string>;
+  createdBy: string;
+  createdAt: string;
+}
+
 /** `share_offset` (V105): shares asked to pay a member's loan. */
 export interface FakeShareOffset {
   id: string;
@@ -1330,6 +1358,11 @@ export interface RunState {
   shareReversals?: FakeShareReversal[];
   shareTransfers?: FakeShareTransfer[];
   shareOffsets?: FakeShareOffset[];
+  dividends?: FakeDividend[];
+  /** What the bound pack says about dividends: the tax is `null` where it states none yet. */
+  dividendPack?: { taxPercent: string | null; regulatorRequired: boolean };
+  /** What accounts are behind with, by their id, where the by-laws take it from a dividend. */
+  dividendArrears?: Record<string, string>;
   /** Who is behind with their compulsory shares, which the platform works out when it is asked. */
   shareArrears?: FakeShareArrears[];
   /** `require_maker_checker_for_share_reversals` stored as `true`. */

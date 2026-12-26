@@ -260,6 +260,11 @@ const GUARDED_SWITCHES = [
     'When on, whoever asked to suspend, lift or reactivate a member cannot approve or reject it.',
   ],
   [
+    'require_maker_checker_for_dividends',
+    'Require a second person to approve a dividend',
+    'When on, a person who declared or submitted a dividend cannot approve or reverse it. When off, they may approve it if they hold the approval permission, and the approval is audited as high severity.',
+  ],
+  [
     'require_maker_checker_for_share_products',
     'Require maker-checker for share products',
     "When on, the person who proposed a share product's terms cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity.",

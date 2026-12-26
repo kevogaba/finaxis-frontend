@@ -5,6 +5,7 @@ import { holdsSharesAccess, sharesLanding } from './shares-permissions';
 
 const PRODUCTS = 'share_product.view';
 const ACCOUNTS = 'share_account.view';
+const DIVIDENDS = 'dividend.view';
 const wide = (...codes: string[]) => ({ permissions: codes, tenantPermissions: codes });
 const atOneBranch = (code: string) => ({
   permissions: [],
@@ -19,13 +20,21 @@ describe('access to Shares', () => {
       expect(holdsSharesAccess(holder)).toBe(true);
       expect(sharesLanding(holder)).toBe('/shares/accounts');
     }
-    expect(labels(wide(ACCOUNTS, PRODUCTS))).toEqual([
+    expect(labels(wide(ACCOUNTS, DIVIDENDS, PRODUCTS))).toEqual([
       'Accounts',
       'Requests',
       'Behind on shares',
+      'Dividends',
       'Products',
     ]);
     expect(labels(atOneBranch(ACCOUNTS))).toEqual(['Accounts', 'Requests', 'Behind on shares']);
+  });
+
+  it('opens on the dividends for a tenant-wide holder of their view without the accounts', () => {
+    expect(holdsSharesAccess(wide(DIVIDENDS, PRODUCTS))).toBe(true);
+    expect(sharesLanding(wide(DIVIDENDS, PRODUCTS))).toBe('/shares/dividends');
+    expect(holdsSharesAccess(atOneBranch(DIVIDENDS))).toBe(false);
+    expect(labels(atOneBranch(DIVIDENDS))).toEqual([]);
   });
 
   it('opens on the products for a holder of their view alone, tenant-wide only', () => {

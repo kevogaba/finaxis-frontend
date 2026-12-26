@@ -11,6 +11,8 @@ import type {
   FakeAdoption,
   FakeAuthorityLimit,
   FakeBylawVersion,
+  FakeAppropriation,
+  FakeDividend,
   FakeShareAccount,
   FakeShareMovement,
   FakeShareTransfer,
@@ -3271,6 +3273,134 @@ const decidesShareRequests = () =>
     'journal.view',
     'journal.reverse',
   );
+
+/** `dividend_declaration` (V106), in the 5c block, on appropriations of the 5d block. */
+export const DIVIDEND_IDS = {
+  /** Of the surplus of 2025, whatever the scenario makes of it. */
+  current: '5c000000-0000-4000-8000-000000000001',
+  /** Of 2024: posted, and paid where members chose shares. */
+  paid: '5c000000-0000-4000-8000-000000000002',
+  surplus2025: '5d000000-0000-4000-8000-000000000001',
+  surplus2024: '5d000000-0000-4000-8000-000000000002',
+} as const;
+
+/** Two surpluses with an amount set aside for a dividend. The dividend of 2024 is paid; `current` says
+ * what there is of the one of 2025, and nothing is declared from it without. */
+function dividendsScenario(current: Partial<FakeDividend> | null, ...codes: string[]): RunState {
+  const surplus = (id: string, year: number): FakeAppropriation => ({
+    id,
+    yearEndDate: `${String(year)}-12-31`,
+    agmDate: `${String(year + 1)}-08-28`,
+    postingDate: `${String(year + 1)}-09-07`,
+    surplusSource: 'LEDGER',
+    netSurplus: '500000.000000',
+    minimumPercent: '20.0000',
+    narrative: null,
+    status: 'POSTED',
+    statusReason: null,
+    createdBy: IDS.checker,
+    submittedBy: IDS.checker,
+    submittedAt: `${String(year + 1)}-09-07T07:00:00Z`,
+    decidedBy: IDS.jane,
+    decidedAt: `${String(year + 1)}-09-07T07:30:00Z`,
+    postingRequestId: null,
+    reversedBy: null,
+    reversedAt: null,
+    reversalPostingRequestId: null,
+    rowVersion: 2,
+    lines: [
+      {
+        kind: 'STATUTORY_RESERVE',
+        accountId: '5d100000-0000-4000-8000-000000000001',
+        amount: '100000.000000',
+      },
+      {
+        kind: 'DIVIDEND',
+        accountId: '5d100000-0000-4000-8000-000000000002',
+        amount: '10000.000000',
+      },
+    ],
+  });
+  const declared = (
+    id: string,
+    appropriationId: string,
+    more: Partial<FakeDividend>,
+  ): FakeDividend => ({
+    id,
+    appropriationId,
+    status: 'DRAFT',
+    rates: [
+      { productId: SHARE_IDS.ordinary, percent: '12.5' },
+      { productId: SHARE_IDS.savers, percent: '8' },
+    ],
+    worked: true,
+    evidence: null,
+    regulatorReference: null,
+    taxPercent: null,
+    returnReason: null,
+    submittedBy: null,
+    submittedAt: null,
+    approvedBy: null,
+    approvedAt: null,
+    reversedBy: null,
+    reversedAt: null,
+    reversalReason: null,
+    paid: {},
+    createdBy: IDS.checker,
+    createdAt: '2026-09-07T08:00:00Z',
+    ...more,
+  });
+  return {
+    ...shareAccountsScenario('share_account.view', 'dividend.view', ...codes),
+    appropriations: [
+      surplus(DIVIDEND_IDS.surplus2025, 2025),
+      surplus(DIVIDEND_IDS.surplus2024, 2024),
+    ],
+    dividendPack: { taxPercent: '5.0000', regulatorRequired: true },
+    dividends: [
+      declared(DIVIDEND_IDS.paid, DIVIDEND_IDS.surplus2024, {
+        ...DIVIDEND_PENDING,
+        status: 'POSTED',
+        taxPercent: '5.0000',
+        approvedBy: IDS.jane,
+        approvedAt: '2025-09-08T09:00:00Z',
+        createdAt: '2025-09-07T08:00:00Z',
+        submittedAt: '2025-09-07T09:00:00Z',
+        paid: { [SHARE_ACCOUNT_IDS.recordedSavers]: 'REINVEST' },
+      }),
+      ...(current === null
+        ? []
+        : [declared(DIVIDEND_IDS.current, DIVIDEND_IDS.surplus2025, current)]),
+    ],
+  };
+}
+
+/** `%PDF-1.4`, enough of a file for the fake document store. */
+const DIVIDEND_EVIDENCE = { contentType: 'application/pdf', content: 'JVBERi0xLjQ=' };
+const DIVIDEND_PENDING = {
+  status: 'PENDING_APPROVAL',
+  evidence: DIVIDEND_EVIDENCE,
+  regulatorReference: 'SASRA/DIV/2026/014',
+  submittedBy: IDS.checker,
+  submittedAt: '2026-09-07T09:00:00Z',
+} satisfies Partial<FakeDividend>;
+const PREPARES_DIVIDENDS = ['dividend.prepare', 'appropriation.view'];
+const DECIDES_DIVIDENDS = ['dividend.approve', 'journal.view', 'journal.reverse'];
+
+/** Turns off the second person for dividends. */
+const withOwnDividendsApproved = (state: RunState): RunState => ({
+  ...state,
+  tenantSettings: [
+    ...state.tenantSettings,
+    {
+      organisationId: IDS.greenfield,
+      key: 'require_maker_checker_for_dividends',
+      value: 'false',
+      valueType: 'BOOLEAN',
+      sensitive: false,
+    },
+  ],
+});
 
 /** Three members behind with their compulsory shares, one of them at Westlands. */
 const sharesBehindScenario = (): RunState => ({
@@ -6895,6 +7025,60 @@ const BUILDERS = {
   'share-nominees': shareNomineesScenario,
   /** The same account for a reader of shares alone, who can't tell that its member is leaving. */
   'share-nominees-without-members': () => withoutPermission(shareNomineesScenario(), 'member.view'),
+  // #559, #562 and #564: dividends, for who prepares them (one to declare, a draft, their own waiting)
+  // and for who decides them (waiting, without the tax in the pack, posted).
+  'dividends-to-declare': () => dividendsScenario(null, ...PREPARES_DIVIDENDS),
+  // More share products than one form holds: their rates are asked in steps.
+  'dividends-many-products': () => {
+    const state = dividendsScenario(null, ...PREPARES_DIVIDENDS);
+    const savers = state.shareProducts?.find(({ id }) => id === SHARE_IDS.savers);
+    const more = Array.from({ length: 9 }, (_, index) => ({
+      id: `5a900000-0000-4000-8000-00000000000${String(index + 1)}`,
+      code: `XTRA-${String(index + 1)}`,
+      name: `Extra shares ${String(index + 1)}`,
+    }));
+    return {
+      ...state,
+      shareProducts: [
+        ...(state.shareProducts ?? []),
+        ...(savers ? more.map((each) => ({ ...savers, ...each })) : []),
+      ],
+    };
+  },
+  'dividends-draft': () => dividendsScenario({}, ...PREPARES_DIVIDENDS),
+  'dividends-own': () =>
+    dividendsScenario(
+      { ...DIVIDEND_PENDING, createdBy: IDS.jane, submittedBy: IDS.jane },
+      ...PREPARES_DIVIDENDS,
+      ...DECIDES_DIVIDENDS,
+    ),
+  'dividends-own-approval': () =>
+    withOwnDividendsApproved(
+      dividendsScenario(
+        { ...DIVIDEND_PENDING, createdBy: IDS.jane, submittedBy: IDS.jane },
+        ...PREPARES_DIVIDENDS,
+        ...DECIDES_DIVIDENDS,
+      ),
+    ),
+  'dividends-pending': () => dividendsScenario(DIVIDEND_PENDING, ...DECIDES_DIVIDENDS),
+  'dividends-no-tax': () => ({
+    ...dividendsScenario(DIVIDEND_PENDING, ...DECIDES_DIVIDENDS),
+    dividendPack: { taxPercent: null, regulatorRequired: true },
+  }),
+  'dividends-posted': () => ({
+    ...dividendsScenario(
+      {
+        ...DIVIDEND_PENDING,
+        status: 'POSTED',
+        taxPercent: '5.0000',
+        approvedBy: ACCOUNTING_SCENARIO_IDS.members.approver.user,
+        approvedAt: '2026-09-07T10:00:00Z',
+      },
+      ...DECIDES_DIVIDENDS,
+    ),
+    dividendArrears: { [SHARE_ACCOUNT_IDS.westlands]: '500.00' },
+  }),
+  'dividends-reader': () => dividendsScenario(DIVIDEND_PENDING),
   'share-accounts-empty': () => ({
     ...shareAccountsScenario('share_account.view'),
     shareAccounts: [],

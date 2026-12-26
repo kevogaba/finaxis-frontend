@@ -1341,7 +1341,7 @@ export const DOCUMENT_LIMITS: Record<string, number> = {
   SIGNED_FORM: 0,
 };
 /** The first bytes each kind of file starts with. */
-const FILE_STARTS: Record<string, readonly number[]> = {
+export const FILE_STARTS: Record<string, readonly number[]> = {
   'image/jpeg': [0xff, 0xd8, 0xff],
   'image/png': [0x89, 0x50, 0x4e, 0x47],
   'application/pdf': [0x25, 0x50, 0x44, 0x46],
@@ -1520,7 +1520,10 @@ function documentContent(context: RouteContext): void {
   sendFile(context, document);
 }
 
-export function sendFile(context: RouteContext, document: FakeMemberDocument): void {
+export function sendFile(
+  context: RouteContext,
+  document: Pick<FakeMemberDocument, 'contentType' | 'content'>,
+): void {
   context.res.writeHead(200, {
     'Content-Type': document.contentType,
     'Content-Disposition': 'attachment',
