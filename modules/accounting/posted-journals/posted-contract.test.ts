@@ -18,6 +18,8 @@ function line(overrides: Record<string, unknown> = {}) {
   return {
     line_number: 1,
     account_id: ACCOUNT,
+    account_code: '1000',
+    account_name: 'Cash',
     side: 'DEBIT',
     amount: '1000.000000',
     currency_code: 'KES',

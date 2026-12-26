@@ -13,6 +13,8 @@ const USER = '0e000000-0000-4000-8000-000000000001';
 const line = (overrides: Record<string, unknown> = {}) => ({
   line_number: 1,
   account_id: ACCOUNT,
+  account_code: '1000',
+  account_name: 'Cash',
   side: 'DEBIT',
   amount: '100.00',
   currency_code: 'KES',

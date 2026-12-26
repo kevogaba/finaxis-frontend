@@ -8,7 +8,14 @@ vi.mock('@/lib/api/tenant-api', () => ({
 const service = await import('./chart-service');
 
 const ID = '0c000000-0000-4000-8000-000000000001';
-const base = { cursor: null, trail: [], size: 20, control: null, malformed: false } as const;
+const base = {
+  cursor: null,
+  trail: [],
+  size: 20,
+  control: null,
+  search: null,
+  malformed: false,
+} as const;
 
 describe('chart service', () => {
   beforeEach(() => {
@@ -29,6 +36,15 @@ describe('chart service', () => {
     await service.listGlAccounts({ ...base, cursor: '1000.01', size: 50, control: true });
     expect(apiGet).toHaveBeenCalledWith(
       '/api/v1/accounting/gl-accounts?cursor=1000.01&size=50&control=true',
+      expect.anything(),
+    );
+  });
+
+  it('sends the search with its spaces', async () => {
+    apiGet.mockResolvedValueOnce({ items: [], nextCursor: null, pageSize: 20 });
+    await service.listGlAccounts({ ...base, search: 'petty cash' });
+    expect(apiGet).toHaveBeenLastCalledWith(
+      '/api/v1/accounting/gl-accounts?size=20&q=petty+cash',
       expect.anything(),
     );
   });

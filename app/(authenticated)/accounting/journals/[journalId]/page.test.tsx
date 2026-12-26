@@ -8,7 +8,6 @@ import type {
   PostedJournal,
   PostedJournalLine,
 } from '@/modules/accounting/posted-journals/posted-contract';
-import type { GlAccount } from '@/modules/accounting/chart/chart-contract';
 
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -37,13 +36,6 @@ vi.mock('@/modules/accounting/journals/journal-service', async (importOriginal) 
   ...(await importOriginal<typeof import('@/modules/accounting/journals/journal-service')>()),
   getManualJournal: (id: string) => getManualJournal(id) as unknown,
   resolveBranchNames: () => Promise.resolve(new Map()),
-}));
-
-const listGlAccounts = vi.fn();
-const getGlAccount = vi.fn();
-vi.mock('@/modules/accounting/chart/chart-service', () => ({
-  listGlAccounts: (query: unknown) => listGlAccounts(query) as unknown,
-  getGlAccount: (id: string) => getGlAccount(id) as unknown,
 }));
 
 vi.mock('@/modules/administration/business-date/business-date-service', () => ({
@@ -78,32 +70,12 @@ const REVERSAL_ID = '55555555-5555-4555-8555-555555555555';
 const MANUAL_ID = '66666666-6666-4666-8666-666666666666';
 const PERIOD_ID = '77777777-7777-4777-8777-777777777777';
 
-const CHART_ROW = {
-  id: CASH_ID,
-  code: '1000',
-  name: 'Cash',
-  accountClass: 'ASSET',
-  usage: 'POSTABLE',
-  status: 'ACTIVE',
-  normalBalance: 'DEBIT',
-  parentAccountId: null,
-  description: null,
-  isContraAccount: false,
-  manualPostingAllowed: true,
-  isControlAccount: false,
-  controlSubledgerKind: null,
-  currencyCode: 'KES',
-  designation: null,
-  balanceWatch: null,
-  isMonetary: true,
-  statusReason: null,
-  rowVersion: 1,
-} as unknown as GlAccount;
-
 function line(overrides: Partial<PostedJournalLine>): PostedJournalLine {
   return {
     lineNumber: 1,
     accountId: CASH_ID,
+    accountCode: '1000',
+    accountName: 'Cash',
     side: 'DEBIT',
     amount: '50.00',
     currencyCode: 'KES',
@@ -140,6 +112,8 @@ function journal(overrides: Partial<PostedJournal>): PostedJournal {
         lineNumber: 2,
         side: 'CREDIT',
         accountId: RENT_ID,
+        accountCode: '5100',
+        accountName: 'Rent',
       }),
     ],
     ...overrides,
@@ -200,13 +174,9 @@ describe('posted journal record page', () => {
     getJournalLineage.mockReset();
     resolveJournalNumbers.mockReset();
     getManualJournal.mockReset();
-    listGlAccounts.mockReset();
-    getGlAccount.mockReset();
     getJournalLineage.mockResolvedValue(lineage());
     resolveJournalNumbers.mockResolvedValue(new Map());
     getManualJournal.mockResolvedValue({ title: 'Rent accrual' });
-    listGlAccounts.mockResolvedValue({ items: [CHART_ROW], nextCursor: null });
-    getGlAccount.mockResolvedValue(CHART_ROW);
   });
 
   it('notFound for a non-UUID and for journal_not_found', async () => {
@@ -286,17 +256,12 @@ describe('posted journal record page', () => {
     expect(screen.queryByText(note)).toBeNull();
   });
 
-  it('reads no chart without gl_account.view and shows the note', async () => {
+  it('names the accounts for a reader who may not open the chart', async () => {
     resolved(['journal.view']);
     getPostedJournal.mockResolvedValue(journal({}));
     await render();
 
-    expect(screen.getByText(`Account ${CASH_ID.slice(0, 8)}`)).toBeInTheDocument();
-    expect(
-      screen.getByText('Account names need access to the chart of accounts.'),
-    ).toBeInTheDocument();
-    expect(listGlAccounts).not.toHaveBeenCalled();
-    expect(getGlAccount).not.toHaveBeenCalled();
+    expect(screen.getByText('1000 · Cash')).toBeInTheDocument();
   });
 
   it('renders the page when the lineage read fails, with the warning', async () => {

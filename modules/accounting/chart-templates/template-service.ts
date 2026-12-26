@@ -61,7 +61,14 @@ export async function readRequestState(): Promise<RequestState> {
   const [pending, approved, chart] = await Promise.all([
     listAdoptions({ ...first, status: 'PENDING_APPROVAL' }),
     listAdoptions({ ...first, status: 'APPROVED' }),
-    listGlAccounts({ cursor: null, trail: [], size: 1, control: null, malformed: false }),
+    listGlAccounts({
+      cursor: null,
+      trail: [],
+      size: 1,
+      control: null,
+      search: null,
+      malformed: false,
+    }),
   ]);
   return {
     pending: pending.items[0] ?? null,

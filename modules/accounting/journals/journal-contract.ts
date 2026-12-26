@@ -17,6 +17,8 @@ const decimalSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
 const lineWireSchema = z.object({
   line_number: z.number().int(),
   account_id: uuidSchema,
+  account_code: z.string(),
+  account_name: z.string(),
   side: z.string(),
   amount: decimalSchema,
   currency_code: z.string(),
@@ -30,6 +32,8 @@ const lineWireSchema = z.object({
 export const manualJournalLineSchema = lineWireSchema.transform((line) => ({
   lineNumber: line.line_number,
   accountId: line.account_id,
+  accountCode: line.account_code,
+  accountName: line.account_name,
   side: line.side,
   // The platform returns amounts at storage scale (`100.000000`); the zeros past the minor unit
   // carry no value, so every screen and the edit form see `100.00`.

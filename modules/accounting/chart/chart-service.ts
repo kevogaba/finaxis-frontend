@@ -8,13 +8,14 @@ import type { ChartQuery } from './chart-query';
 
 const CHART_PATH = '/api/v1/accounting/gl-accounts';
 
-/** One page of the chart in code order. The cursor and the control filter are sent only when set. */
+/** One page of the chart in code order. The cursor, the control filter and the search are sent only when set. */
 export function listGlAccounts(query: ChartQuery) {
   return apiGet(
     `${CHART_PATH}${toQueryString({
       cursor: query.cursor ?? undefined,
       size: query.size,
       control: query.control === null ? undefined : String(query.control),
+      q: query.search ?? undefined,
     })}`,
     glAccountPageSchema,
   );

@@ -55,6 +55,8 @@ const PATH = `/api/v1/accounting/journals/${ID}/reversal`;
 const WIRE_LINE = (side: string, accountId: string) => ({
   line_number: side === 'DEBIT' ? 1 : 2,
   account_id: accountId,
+  account_code: '1000',
+  account_name: 'Cash',
   side,
   amount: '100.00',
   currency_code: 'KES',

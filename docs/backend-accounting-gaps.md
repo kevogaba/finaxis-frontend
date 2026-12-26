@@ -142,7 +142,9 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 
 ## Slice 2 notes (chart of accounts)
 
-- **AG-8: no search or lookup of accounts by code.** The chart list filters only by `control` (AG-2), so the
+- **AG-8: no search or lookup of accounts by code. Closed:** `q` on `GET /gl-accounts` keeps the accounts whose code
+  starts with it or whose name contains it, and the chart searches by it. The pickers still read the chart once and
+  filter in the browser, because that shows every account at once. How it was: the chart list filtered only by `control` (AG-2), so the
   create form takes the parent account as a pasted ID rather than a picker (a picker would be an unbounded
   option set). Ask: a `code` or `q` filter on `GET /gl-accounts`.
 - **AG-9: the record carries no author or approver.** The UI cannot know that the current member authored a
@@ -173,7 +175,9 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 - **AG-14: a manual journal carries no maker or submitter.** `ManualJournalSummaryResponse` has no `created_by`
   or `submitted_by`, so the maker-only rules (`manual_journal_not_the_maker`) and self-approval
   (`manual_journal_self_approval`) are known only from the refusal, which the UI names. Ask: expose both.
-- **AG-15: journal lines carry `account_id` only.** The record names accounts from the chart index (up to 500
+- **AG-15: journal lines carry `account_id` only. Closed:** each line of a manual journal, a revision and a posted
+  journal has `account_code` and `account_name`, for every reader of the journal, and the records show them without
+  reading the chart. How it was: the record names accounts from the chart index (up to 500
   accounts, then single reads for up to 20 more); a reader without `gl_account.view` sees short ids. Ask:
   `account_code` and `account_name` on the line.
 - **AG-16: no accounting read of the functional currency.** The UI reads `base_currency` with `settings.view`,

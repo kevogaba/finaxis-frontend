@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { fiscalPeriodCovering } from './routes/fiscal-calendar.mts';
-import { glAccountIdForCode } from './routes/gl-accounts.mts';
+import { glAccountIdForCode, lineAccountWire } from './routes/gl-accounts.mts';
 import { ACCOUNTING_SCENARIO_IDS, IDS } from './scenarios.mts';
 import type {
   FakeJournalEntry,
@@ -461,9 +461,15 @@ export const summaryWire = (entry: FakeJournalEntry) => ({
 });
 
 /** `JournalLineResponse`. */
-const lineWire = (entry: FakeJournalEntry, line: FakeJournalLine, index: number) => ({
+const lineWire = (
+  state: RunState,
+  entry: FakeJournalEntry,
+  line: FakeJournalLine,
+  index: number,
+) => ({
   line_number: index + 1,
   account_id: line.accountId,
+  ...lineAccountWire(state, line.accountId),
   side: line.side,
   amount: line.amount,
   currency_code: line.currencyCode,
@@ -480,7 +486,7 @@ export function entryWire(state: RunState, entry: FakeJournalEntry) {
   return {
     ...summaryWire(entry),
     reversed_by_journal_entry_id: reversedByOf(state, entry),
-    lines: entry.lines.map((line, index) => lineWire(entry, line, index)),
+    lines: entry.lines.map((line, index) => lineWire(state, entry, line, index)),
   };
 }
 

@@ -12,11 +12,11 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import {
   DRAFT_ACCOUNT_CEILING,
+  draftLineAccounts,
   getChartIndex,
   journalAccountOptions,
   readFunctionalCurrency,
   resolveJournalAccounts,
-  unindexedAccountIds,
 } from '@/modules/accounting/journals/account-options';
 import { JournalWizard } from '@/modules/accounting/journals/components/journal-wizard';
 import { getManualJournal, isJournalNotFound } from '@/modules/accounting/journals/journal-service';
@@ -117,14 +117,13 @@ export default async function EditManualJournalPage({ params }: EditManualJourna
     );
   }
   // R6: a line whose account the picker does not offer still shows, marked unavailable. Every
-  // account the draft names is looked up (up to the line maximum), so an edit never shows a blank.
+  // account the draft names is looked up (up to the line maximum); one that can't be read is named
+  // from its line, so an edit never shows a blank.
   const lineIds = journal.lines.map((line) => line.accountId);
   const [functionalCurrency, lineAccounts] = await Promise.all([
     readFunctionalCurrency(holder, index.value),
     resolveJournalAccounts(lineIds, index.value, DRAFT_ACCOUNT_CEILING),
   ]);
-  // Said so when a line's account is still unknown (a failed read), as the chart's own truncation is.
-  const notListed = unindexedAccountIds(lineIds, index.value).some((id) => !lineAccounts.has(id));
 
   return (
     <>
@@ -138,8 +137,11 @@ export default async function EditManualJournalPage({ params }: EditManualJourna
           journalId={journalId}
           rowVersion={journal.rowVersion}
           defaults={formValuesFromJournal(journal, functionalCurrency)}
-          options={journalAccountOptions(index.value, [...lineAccounts.values()])}
-          truncated={index.value.truncated || notListed}
+          options={journalAccountOptions(
+            index.value,
+            draftLineAccounts(journal.lines, lineAccounts),
+          )}
+          truncated={index.value.truncated}
           functionalCurrency={functionalCurrency}
           cancelHref={back}
           contextOrganisationId={resolved?.context.organization.id}
