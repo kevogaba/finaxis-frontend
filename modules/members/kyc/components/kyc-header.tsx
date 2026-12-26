@@ -6,6 +6,8 @@ import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { FormAction } from '@/lib/api/action-result';
+import { useStatusAsk } from '../../status/components/status-ask-dialog';
+import type { StatusKind } from '../../status/status-query';
 import { approveReview, returnReview, submitReview, withdrawReview } from '../kyc-actions';
 import { kycReviewsHref } from '../kyc-query';
 import type { KycAct } from '../kyc-rules';
@@ -59,9 +61,11 @@ const ACTS = Object.keys(DIALOGS) as KycAct[];
 
 interface KycHeaderProps {
   review: { id: string; rowVersion: number };
-  member: { id: string; displayName: string };
+  member: { id: string; rowVersion: number; displayName: string };
   acts: readonly KycAct[];
   dataRequestHref?: string;
+  /** The status change this person could ask for: it is on every tab. */
+  statusAsk?: StatusKind | null;
   contextOrganisationId?: string;
   /** The record's own actions, for every other tab. */
   children?: ReactNode;
@@ -73,12 +77,14 @@ export function KycHeader({
   member,
   acts,
   dataRequestHref,
+  statusAsk = null,
   contextOrganisationId,
   children,
 }: KycHeaderProps) {
   const here = usePathname() === kycReviewsHref(member.id);
   const notify = useToast();
   const [open, setOpen] = useState<KycAct | null>(null);
+  const status = useStatusAsk(statusAsk, member, contextOrganisationId);
   if (!here) return children;
   const close = () => {
     setOpen(null);
@@ -99,12 +105,14 @@ export function KycHeader({
         subject={member.displayName}
         primary={button('submit') ?? button('approve')}
         secondary={button('return') ?? button('withdraw')}
-        more={
-          dataRequestHref
+        more={[
+          ...(dataRequestHref
             ? [{ id: 'data-request', label: 'Record a data request', href: dataRequestHref }]
-            : []
-        }
+            : []),
+          ...status.actions,
+        ]}
       />
+      {status.dialog}
       {ACTS.map((act) => {
         const { label, title, description, reasonLabel, danger, done, action } = DIALOGS[act];
         return (

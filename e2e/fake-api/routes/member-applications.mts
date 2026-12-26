@@ -298,7 +298,7 @@ function transitions(context: RouteContext): void {
 }
 
 /** `MemberStateChange.apply`: the member's next step, its log row and its audit row. */
-function move(
+export function move(
   context: RouteContext,
   access: AccessContext,
   member: FakeMember,
@@ -324,7 +324,7 @@ function move(
 }
 
 /** `MemberApplicationLock.requireState`: not erased, then the state, then the version. */
-function requireState(
+export function requireState(
   member: FakeMember,
   rowVersion: number,
   statuses: readonly FakeMember['status'][],

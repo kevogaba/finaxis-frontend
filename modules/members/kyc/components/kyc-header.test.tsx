@@ -21,7 +21,7 @@ const { KycHeader } = await import('./kyc-header');
 
 const props = {
   review: { id: 'r-1', rowVersion: 4 },
-  member: { id: 'm-1', displayName: 'Achieng Sample' },
+  member: { id: 'm-1', rowVersion: 7, displayName: 'Achieng Sample' },
   dataRequestHref: '/members/m-1/data-requests/new',
   contextOrganisationId: 'org-1',
 };
@@ -64,6 +64,14 @@ describe('KycHeader', () => {
     });
     expect(sent(submitReview)).toMatchObject({ memberId: 'm-1', reviewId: 'r-1', rowVersion: '4' });
     expect(await screen.findByText('Review submitted for approval')).toBeInTheDocument();
+  });
+
+  it('still offers the status change this person could ask for', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<KycHeader {...props} acts={['approve']} statusAsk="SUSPEND" />);
+    await user.click(screen.getByRole('button', { name: 'More actions for Achieng Sample' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Suspend member' }));
+    expect(screen.getByRole('dialog', { name: 'Ask to suspend this member?' })).toBeInTheDocument();
   });
 
   it('approves or returns with a reason', async () => {

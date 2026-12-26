@@ -7,7 +7,6 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { canAnywhere, canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
-import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -15,7 +14,6 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
@@ -29,7 +27,6 @@ import {
 import { CHANGE_STATUS_LABELS } from '@/modules/members/changes/change-rules';
 import { listQueuedChanges } from '@/modules/members/changes/change-service';
 import { ChangeQueueTable } from '@/modules/members/changes/components/change-tables';
-import { membersWorkspace } from '@/modules/members/members-module';
 import { MEMBER_VIEW } from '@/modules/members/members-permissions';
 import { countLabel, SCOPED_MEMBERS_NOTE } from '@/modules/members/register/member-rules';
 
@@ -53,23 +50,8 @@ export default async function MemberChangesPage({
   const selected = await getCurrentContextProfile();
   const profile = selected.kind === 'resolved' ? selected.profile : undefined;
   const holder = permissionHolder(profile);
-  const header = (
-    <PageHeader
-      eyebrow={membersWorkspace.name}
-      title="Changes"
-      description="What was proposed to change on a member's record. Somebody other than who proposed it approves it."
-    />
-  );
-  if (!canAnywhere(holder, MEMBER_VIEW)) {
-    return (
-      <>
-        {header}
-        <Paper>
-          <ForbiddenState />
-        </Paper>
-      </>
-    );
-  }
+  // The layout says so; this keeps the page from calling the platform.
+  if (!canAnywhere(holder, MEMBER_VIEW)) return null;
   const [changes, timeZone] = await Promise.all([
     load(listQueuedChanges(query)),
     getOrganisationTimeZone(),
@@ -87,52 +69,49 @@ export default async function MemberChangesPage({
   );
   const scoped = !canTenantWide(holder, MEMBER_VIEW);
   return (
-    <>
-      {header}
-      <ListNavigationProvider>
-        <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
-          <ListToolbar
-            timeZone={timeZone}
-            resultLabel={
-              changes.ok
-                ? countLabel(
-                    changes.value.page.totalItems,
-                    { one: 'change', many: 'changes' },
-                    scoped,
-                  )
-                : ''
-            }
-            fields={[
-              {
-                kind: 'select',
-                name: 'status',
-                label: 'Status',
-                allLabel: CHANGE_STATUS_LABELS.PENDING,
-                options: CHANGE_STATUSES.filter((status) => status !== 'PENDING').map((status) => ({
-                  value: status,
-                  label: CHANGE_STATUS_LABELS[status],
-                })),
-              },
-            ]}
-          />
-          <ListNavigationProgress />
-          {scoped && (
-            <Box sx={{ px: 4, pt: 3 }}>
-              <Alert severity="info">{SCOPED_MEMBERS_NOTE}</Alert>
-            </Box>
+    <ListNavigationProvider>
+      <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
+        <ListToolbar
+          timeZone={timeZone}
+          resultLabel={
+            changes.ok
+              ? countLabel(
+                  changes.value.page.totalItems,
+                  { one: 'change', many: 'changes' },
+                  scoped,
+                )
+              : ''
+          }
+          fields={[
+            {
+              kind: 'select',
+              name: 'status',
+              label: 'Status',
+              allLabel: CHANGE_STATUS_LABELS.PENDING,
+              options: CHANGE_STATUSES.filter((status) => status !== 'PENDING').map((status) => ({
+                value: status,
+                label: CHANGE_STATUS_LABELS[status],
+              })),
+            },
+          ]}
+        />
+        <ListNavigationProgress />
+        {scoped && (
+          <Box sx={{ px: 4, pt: 3 }}>
+            <Alert severity="info">{SCOPED_MEMBERS_NOTE}</Alert>
+          </Box>
+        )}
+        <ListBusyRegion>
+          {!changes.ok ? (
+            <ErrorState problem={changes.problem} />
+          ) : items.length === 0 ? (
+            <EmptyState title="No changes" description={EMPTY[query.status]} />
+          ) : (
+            <ChangeQueueTable changes={items} person={person} timeZone={timeZone} />
           )}
-          <ListBusyRegion>
-            {!changes.ok ? (
-              <ErrorState problem={changes.problem} />
-            ) : items.length === 0 ? (
-              <EmptyState title="No changes" description={EMPTY[query.status]} />
-            ) : (
-              <ChangeQueueTable changes={items} person={person} timeZone={timeZone} />
-            )}
-            {changes.ok && <TablePaginationBar page={changes.value.page} />}
-          </ListBusyRegion>
-        </Paper>
-      </ListNavigationProvider>
-    </>
+          {changes.ok && <TablePaginationBar page={changes.value.page} />}
+        </ListBusyRegion>
+      </Paper>
+    </ListNavigationProvider>
   );
 }
