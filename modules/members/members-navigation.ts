@@ -6,8 +6,15 @@ import PublishedWithChangesOutlined from '@mui/icons-material/PublishedWithChang
 import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import PersonSearchOutlined from '@mui/icons-material/PersonSearchOutlined';
 import PrivacyTipOutlined from '@mui/icons-material/PrivacyTipOutlined';
+import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
-import { DATA_REQUEST_VIEW, EMPLOYER_VIEW, MEMBER_VIEW } from './members-permissions';
+import {
+  DATA_REQUEST_VIEW,
+  EMPLOYER_VIEW,
+  MEMBER_IMPORT,
+  MEMBER_IMPORT_APPROVE,
+  MEMBER_VIEW,
+} from './members-permissions';
 
 /** Members navigation. The Register is the workspace's landing page: there is no overview. */
 export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
@@ -67,6 +74,13 @@ export const membersNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Data requests',
     icon: PrivacyTipOutlined,
     requiresAny: [DATA_REQUEST_VIEW],
+    tenantWide: true,
+  },
+  {
+    href: '/members/imports',
+    label: 'Imports',
+    icon: UploadFileOutlined,
+    requiresAny: [MEMBER_IMPORT, MEMBER_IMPORT_APPROVE],
     tenantWide: true,
   },
 ];

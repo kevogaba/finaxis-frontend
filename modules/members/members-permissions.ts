@@ -35,6 +35,11 @@ export const DATA_REQUEST_APPROVE = 'data_subject_request.approve';
 /** The read of the employers list and its records. An employer has no branch. */
 export const EMPLOYER_VIEW = 'employer.view';
 
+/** Uploading members from an older system, and deciding on such a file. Either one reads the
+ * imports. The platform checks both with `member.view`, tenant-wide. */
+export const MEMBER_IMPORT = 'member.import';
+export const MEMBER_IMPORT_APPROVE = 'member.import_approve';
+
 /** The reads that open the workspace. A BRANCH grant at any branch counts (BG-03). */
 export const MEMBERS_ANY_BRANCH_CODES: readonly string[] = [MEMBER_VIEW, EMPLOYER_VIEW];
 

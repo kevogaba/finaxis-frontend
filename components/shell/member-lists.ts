@@ -13,4 +13,5 @@ export const MEMBER_LISTS = [
   '/members/data-requests',
   '/members/data-requests/expired',
   '/members/employers',
+  '/members/imports',
 ];
