@@ -7,6 +7,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  openSection,
 } from './support/admin';
 import { authenticate } from './support/auth';
 
@@ -28,7 +29,7 @@ test.describe('members an import brought in', () => {
     await expect(dialog.getByText(/The national ID is not verified yet/i)).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-    await page.getByRole('tab', { name: 'Identity and contacts' }).click();
+    await openSection(page, 'Profile', 'Identity and contacts');
     await expect(mainText(page, /This member was imported/)).toBeVisible();
     await main(page).getByRole('button', { name: 'Check National ID' }).click();
     await dialog.getByRole('textbox', { name: 'Number on the document' }).fill('11234562');
@@ -37,14 +38,14 @@ test.describe('members an import brought in', () => {
     await expect(rowOf(page, 'Identity and contacts', 'National ID')).toContainText('Verified');
     await expect(mainText(page, /This member was imported/)).toHaveCount(0);
 
-    await page.getByRole('tab', { name: 'KYC reviews' }).click();
+    await openSection(page, 'KYC', 'KYC reviews');
     await main(page).getByRole('button', { name: 'Approve review' }).click();
     await dialog.getByRole('button', { name: 'Approve review' }).click();
     await expect(dialog).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'History' }).click();
     await expect(rowOf(page, 'History', 'Imported')).toHaveCount(1);
-    await page.getByRole('tab', { name: 'Consent' }).click();
+    await openSection(page, 'KYC', 'Consent');
     await expect(rowOf(page, 'Consent now', 'Given on 3 Feb 2019')).toHaveCount(1);
   });
 

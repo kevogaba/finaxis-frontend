@@ -7,6 +7,7 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  openSection,
   rowsOf,
 } from './support/admin';
 import { authenticate, clickMuiOption, selectMuiOption } from './support/auth';
@@ -117,7 +118,7 @@ test.describe('member applications', () => {
     await expect(heading(page, 'Neema Asha Example')).toBeVisible();
     await expect(mainText(page, 'Not started')).toHaveCount(6);
     await expect(mainText(page, 'Needs a tax number.')).toBeVisible();
-    await main(page).getByRole('tab', { name: 'Identity and contacts' }).click();
+    await openSection(page, 'Profile', 'Identity and contacts');
     await expect(rowsOf(page, 'Identity and contacts')).toHaveCount(3);
     await expect(mainText(page, '98765432')).toBeVisible();
     await expect(mainText(page, '+254700000199')).toBeVisible();

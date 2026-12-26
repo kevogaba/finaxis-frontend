@@ -55,6 +55,12 @@ editor's add-row or remove-row button at its limit.
   leaves them in place and replaces only the content.
 - The layout renders its pages in `<TabContent>` (`components/data-display/tab-content.tsx`), which
   shows the `section` skeleton below the tabs while the next tab loads.
+- A record with more tabs than fit in one row puts them in groups (owner decision, 2026-12-26): give
+  `RecordTabs` a tab with `sections` and it shows them as a second, lighter row of link tabs, and as
+  a "Section" list on a phone. Each section keeps an address of its own, the tab opens on its first,
+  and a tab with one section has no second row. `waiting` counts what in it needs a decision. The
+  member record is the example: Overview, Profile, KYC, Changes and History. In e2e, use
+  `openSection` (`e2e/support/admin.ts`).
 - **Never put a `loading.tsx` beside such a layout.** Next would then prefetch the layout as a
   finished piece and keep it after `refresh()`, so the header would show the old status and actions.
 - Tabs that must stay on one URL (a search parameter) keep the header outside a `<Suspense>` whose

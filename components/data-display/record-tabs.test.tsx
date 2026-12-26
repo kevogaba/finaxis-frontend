@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { tabsClasses } from '@mui/material/Tabs';
 import { renderWithProviders } from '@/test/test-utils';
 import { RecordTabs } from './record-tabs';
 
 let pathname = '/admin/branches/b1/users';
+const push = vi.fn();
 vi.mock('next/navigation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/navigation')>();
-  return { ...actual, usePathname: () => pathname };
+  return { ...actual, usePathname: () => pathname, useRouter: () => ({ push }) };
 });
 
 const TABS = [
@@ -58,6 +60,73 @@ describe('RecordTabs', () => {
     for (const tab of screen.getAllByRole('tab')) {
       expect(tab).toHaveAttribute('aria-selected', 'false');
     }
+  });
+
+  describe('with sections in a tab', () => {
+    const GROUPED = [
+      { href: '/members/m1', label: 'Overview' },
+      {
+        label: 'Profile',
+        sections: [
+          { href: '/members/m1/addresses', label: 'Addresses' },
+          { href: '/members/m1/identity', label: 'Identity' },
+        ],
+      },
+      {
+        label: 'Changes',
+        waiting: 2,
+        sections: [{ href: '/members/m1/changes', label: 'Details' }],
+      },
+    ];
+    const open = (path: string) => {
+      pathname = path;
+      return renderWithProviders(<RecordTabs label="Member record sections" tabs={GROUPED} />);
+    };
+
+    it('selects the tab that holds the open section, and links each to its first', () => {
+      open('/members/m1/identity/i-1');
+      const tabs = within(screen.getByRole('navigation', { name: 'Member record sections' }));
+      const profile = tabs.getByRole('tab', { name: 'Profile' });
+      expect(profile).toHaveAttribute('aria-selected', 'true');
+      expect(profile).toHaveAttribute('href', '/members/m1/addresses');
+      // The page itself is the section: the tab above only holds it.
+      expect(profile).toHaveAttribute('aria-current', 'true');
+      const sections = within(screen.getByRole('navigation', { name: 'Profile' }));
+      expect(sections.getAllByRole('tab').map(({ textContent }) => textContent)).toEqual([
+        'Addresses',
+        'Identity',
+      ]);
+      expect(sections.getByRole('tab', { name: 'Identity' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      expect(sections.getByRole('tab', { name: 'Addresses' })).not.toHaveAttribute('aria-current');
+    });
+
+    it('has no second row where a tab is one page', () => {
+      open('/members/m1');
+      expect(screen.getAllByRole('navigation')).toHaveLength(1);
+      expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-current', 'page');
+    });
+
+    it('says how many things wait in a tab', () => {
+      open('/members/m1/changes');
+      expect(screen.getByRole('tab', { name: 'Changes 2 waiting' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      expect(screen.getAllByRole('navigation')).toHaveLength(1);
+    });
+
+    it('offers the sections as a list on a phone', async () => {
+      const user = userEvent.setup();
+      open('/members/m1/addresses');
+      const section = screen.getByRole('combobox', { name: 'Section', hidden: true });
+      expect(section).toHaveTextContent('Addresses');
+      await user.click(section);
+      await user.click(await screen.findByRole('option', { name: 'Identity' }));
+      expect(push).toHaveBeenCalledWith('/members/m1/identity');
+    });
   });
 
   it("nudges the selected tab back into view once the scroller's own size settles", () => {

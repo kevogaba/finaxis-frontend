@@ -259,25 +259,45 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
         label="Member record sections"
         tabs={[
           { href: base, label: 'Overview' },
-          { href: `${base}/addresses`, label: 'Addresses' },
-          { href: `${base}/identity`, label: 'Identity and contacts' },
-          // Only a person has an employer, and signs for themselves.
-          individual
-            ? { href: `${base}/employment`, label: 'Employment' }
-            : { href: `${base}/signatories`, label: 'Signatories' },
-          ...(showsRelatedParties(kin)
-            ? [{ href: `${base}/related-parties`, label: 'Next of kin and nominees' }]
-            : []),
-          { href: `${base}/documents`, label: 'Documents' },
-          { href: `${base}/consents`, label: 'Consent' },
-          ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
-          // Changes are proposed to a member, never to an application.
+          {
+            label: 'Profile',
+            sections: [
+              { href: `${base}/addresses`, label: 'Addresses' },
+              { href: `${base}/identity`, label: 'Identity and contacts' },
+              // Only a person has an employer, and signs for themselves.
+              individual
+                ? { href: `${base}/employment`, label: 'Employment' }
+                : { href: `${base}/signatories`, label: 'Signatories' },
+              ...(showsRelatedParties(kin)
+                ? [{ href: `${base}/related-parties`, label: 'Next of kin and nominees' }]
+                : []),
+              ...(individual ? [{ href: `${base}/signs-for`, label: 'Signs for' }] : []),
+            ],
+          },
+          {
+            label: 'KYC',
+            sections: [
+              { href: `${base}/documents`, label: 'Documents' },
+              // Reviews and changes are a member's, never an applicant's.
+              ...(admitted ? [{ href: kycReviewsHref(memberId), label: 'KYC reviews' }] : []),
+              { href: `${base}/consents`, label: 'Consent' },
+            ],
+          },
           ...(admitted
             ? [
-                { href: `${base}/changes`, label: 'Changes' },
-                { href: statusChangesHref(memberId), label: 'Status changes' },
-                { href: exitsHref(memberId), label: 'Exits' },
-                { href: kycReviewsHref(memberId), label: 'KYC reviews' },
+                {
+                  label: 'Changes',
+                  waiting: [
+                    record.pendingChangeId !== null,
+                    statusRequest?.status === 'PENDING',
+                    exit !== null,
+                  ].filter(Boolean).length,
+                  sections: [
+                    { href: `${base}/changes`, label: 'Details' },
+                    { href: statusChangesHref(memberId), label: 'Status changes' },
+                    { href: exitsHref(memberId), label: 'Exits' },
+                  ],
+                },
               ]
             : []),
           { href: `${base}/history`, label: 'History' },

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApiError } from '@/auth/backend-api';
 import { permissionScopes } from '@/test/permission-scopes';
@@ -102,6 +102,11 @@ async function show(memberId = MEMBER) {
   );
 }
 
+const tabNames = (nav = 'Member record sections') =>
+  within(screen.getByRole('navigation', { name: nav }))
+    .getAllByRole('tab')
+    .map(({ textContent }) => textContent);
+
 const refusal = (status: number, code: string) =>
   new BackendApiError(status, { code, requestId: 'req-1' });
 
@@ -135,22 +140,44 @@ describe('MemberRecordLayout', () => {
       'href',
       '/members?status=DORMANT',
     );
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Overview',
-      'Addresses',
-      'Identity and contacts',
-      'Employment',
-      'Next of kin and nominees',
-      'Documents',
-      'Consent',
-      'Signs for',
-      'Changes',
-      'Status changes',
-      'Exits',
-      'KYC reviews',
-      'History',
-    ]);
+    expect(tabNames()).toEqual(['Overview', 'Profile', 'KYC', 'Changes', 'History']);
     expect(screen.getByText('Open tab')).toBeInTheDocument();
+  });
+
+  it('groups the sections of a member', async () => {
+    for (const [path, nav, sections] of [
+      [
+        'signs-for',
+        'Profile',
+        [
+          'Addresses',
+          'Identity and contacts',
+          'Employment',
+          'Next of kin and nominees',
+          'Signs for',
+        ],
+      ],
+      ['consents', 'KYC', ['Documents', 'KYC reviews', 'Consent']],
+      ['exits', 'Changes', ['Details', 'Status changes', 'Exits']],
+    ] as const) {
+      pathname.mockReturnValue(`/members/${MEMBER}/${path}`);
+      const { unmount } = await show();
+      expect(tabNames(nav)).toEqual(sections);
+      unmount();
+    }
+  });
+
+  it('counts what waits for a decision on its Changes tab', async () => {
+    getMember.mockResolvedValue({ ...record, pendingChangeId: 'c-1' });
+    getLatestStatusRequest.mockResolvedValue({
+      id: 's-1',
+      kind: 'REACTIVATE',
+      status: 'PENDING',
+      requestedBy: 'u-9',
+      rowVersion: 0,
+    });
+    await show();
+    expect(screen.getByRole('tab', { name: 'Changes 2 waiting' })).toBeInTheDocument();
   });
 
   it('says that a change waits, and has no changes before admission', async () => {
@@ -162,9 +189,10 @@ describe('MemberRecordLayout', () => {
     expect(screen.getByText(/waiting for a second person/)).toBeInTheDocument();
     pending.unmount();
     getMember.mockResolvedValue({ ...record, status: 'REJECTED', admittedOn: null });
+    pathname.mockReturnValue(`/members/${MEMBER}/documents`);
     await show();
-    expect(screen.queryByRole('tab', { name: 'Changes' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'KYC reviews' })).not.toBeInTheDocument();
+    expect(tabNames()).toEqual(['Overview', 'Profile', 'KYC', 'History']);
+    expect(tabNames('KYC')).toEqual(['Documents', 'Consent']);
     expect(getLatestReview).toHaveBeenCalledTimes(2);
   });
 
@@ -228,6 +256,7 @@ describe('MemberRecordLayout', () => {
   });
 
   it('has a group’s next of kin only where somebody is recorded, and never its employment', async () => {
+    pathname.mockReturnValue(`/members/${MEMBER}/addresses`);
     getMember.mockResolvedValue({ ...record, memberType: 'GROUP', person: null });
     getMemberRelatedParties.mockResolvedValue({ parties: [{ kind: 'NOMINEE' }] });
     await show();
@@ -236,6 +265,7 @@ describe('MemberRecordLayout', () => {
   });
 
   it('has no employment or next of kin for a company', async () => {
+    pathname.mockReturnValue(`/members/${MEMBER}/addresses`);
     getMember.mockResolvedValue({ ...record, memberType: 'CORPORATE', person: null });
     getMemberRelatedParties.mockResolvedValue({ parties: [] });
     await show();

@@ -7,9 +7,10 @@ import {
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
   mainText,
+  openSection,
   rowsOf,
 } from './support/admin';
-import { authenticate } from './support/auth';
+import { authenticate, selectMuiOption } from './support/auth';
 
 const RECORD = `/members/${MEMBER_IDS.recorded}`;
 const TABS = [
@@ -35,10 +36,10 @@ test.describe('member record', () => {
     await expect(mainText(page, '14 Feb 1988')).toBeVisible();
     await expect(mainText(page, 'Swahili')).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Addresses' }).click();
+    await openSection(page, 'Profile', 'Addresses');
     await expect(mainText(page, '12 Example Road')).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Identity and contacts' }).click();
+    await openSection(page, 'Profile', 'Identity and contacts');
     await expect(mainText(page, 'Only part of each value is shown.')).toBeVisible();
     const identifiers = rowsOf(page, 'Identity and contacts');
     await expect(identifiers).toHaveCount(6);
@@ -46,7 +47,7 @@ test.describe('member record', () => {
     await expect(identifiers.nth(2)).toContainText('****4567');
     await expect(identifiers.nth(2)).toContainText('Verified');
 
-    await page.getByRole('tab', { name: 'Next of kin and nominees' }).click();
+    await openSection(page, 'Profile', 'Next of kin and nominees');
     await expect(mainText(page, 'Shares come to 100.00%.')).toBeVisible();
     await expect(
       mainText(page, 'Only part of each contact and identification number is shown.'),
@@ -57,6 +58,29 @@ test.describe('member record', () => {
     );
     await expect(rowsOf(page, 'Nominees').nth(2)).toContainText('Adhiambo Sample');
     await expect(rowsOf(page, 'Nominees').nth(2)).toContainText('40.00%');
+  });
+
+  test('groups its sections, as a list on a phone', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, RECORD, { heading: 'Achieng Sample' });
+    const sections = (tab: string) => page.getByRole('navigation', { name: tab, exact: true });
+    await page.getByRole('tab', { name: 'KYC', exact: true }).click();
+    await expect(page).toHaveURL(`${RECORD}/documents`);
+    await expect(sections('KYC').getByRole('tab')).toHaveText([
+      'Documents',
+      'KYC reviews',
+      'Consent',
+    ]);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(sections('KYC')).toBeHidden();
+    // Every tab fits, with nothing behind a scroll.
+    for (const tab of ['Overview', 'Profile', 'KYC', 'Changes', 'History']) {
+      await expect(page.getByRole('tab', { name: tab, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    await selectMuiOption(page, 'Section', /Consent/);
+    await expect(page).toHaveURL(`${RECORD}/consents`);
+    await expect(page.getByRole('tab', { name: 'KYC', selected: true })).toBeVisible();
+    await expect(main(page).getByRole('combobox', { name: 'Section' })).toHaveText('Consent');
   });
 
   test('goes back to the register at the member’s own status', async ({
@@ -73,11 +97,11 @@ test.describe('member record', () => {
   test('says so where nothing is recorded', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'members');
     await enterAdmin(page, `/members/${MEMBER_IDS.dormant}`, { heading: 'Wanjiru Example' });
-    await page.getByRole('tab', { name: 'Addresses' }).click();
+    await openSection(page, 'Profile', 'Addresses');
     await expect(mainText(page, 'None recorded.')).toHaveCount(2);
-    await page.getByRole('tab', { name: 'Identity and contacts' }).click();
+    await openSection(page, 'Profile', 'Identity and contacts');
     await expect(mainText(page, 'No identity number or contact recorded')).toBeVisible();
-    await page.getByRole('tab', { name: 'Next of kin and nominees' }).click();
+    await openSection(page, 'Profile', 'Next of kin and nominees');
     await expect(mainText(page, 'None recorded.')).toHaveCount(3);
   });
 

@@ -65,6 +65,19 @@ export const rowsOf = (page: Page, table: string) =>
 export const notFoundHeading = (page: Page) =>
   page.getByRole('heading', { level: 1, name: "We couldn't find that page" });
 
+/** Opens a section of a record whose tabs hold several (`RecordTabs`): the tab, then the section. */
+export async function openSection(page: Page, tab: string, section: string): Promise<void> {
+  const sections = page.getByRole('navigation', { name: tab, exact: true });
+  if (!(await sections.isVisible())) {
+    await page.getByRole('main').getByRole('tab', { name: tab, exact: true }).click();
+  }
+  await sections.getByRole('tab', { name: section, exact: true }).click();
+  await expect(sections.getByRole('tab', { name: section, exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+}
+
 /** Opens a record from its directory: the exact link in the named table, then its `h1`. */
 export async function openRecord(page: Page, table: string, name: string): Promise<void> {
   await page.getByRole('table', { name: table }).getByRole('link', { name, exact: true }).click();
