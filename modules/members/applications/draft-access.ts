@@ -3,6 +3,7 @@ import type { BackendProfile } from '@/auth/context.types';
 import { canAllAtBranch, permissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { load } from '@/lib/api/load';
+import { proposalBlock } from '../changes/propose';
 import { consentBlock } from '../consent/consent-access';
 import { MEMBER_CAPTURE } from '../members-permissions';
 import type { MemberRecord } from '../record/member-record-contract';
@@ -29,6 +30,16 @@ export const editBlockFor = (
   member: MemberRecord,
   profile: BackendProfile | undefined,
 ): DraftEditBlock | null => draftEditBlock(member, profile?.user_id, permissionHolder(profile));
+
+/** How this person changes the member's record, or `null` when they can't: a draft at once, by its
+ * author, and somebody admitted by a change that a second person approves. */
+export function editingFor(
+  member: MemberRecord,
+  profile: BackendProfile | undefined,
+): { proposes: boolean } | null {
+  if (editBlockFor(member, profile) === null) return { proposes: false };
+  return proposalBlock(member, permissionHolder(profile)) === null ? { proposes: true } : null;
+}
 
 /** What the platform's own check of a draft found: `failed` when it couldn't be read, and `null`
  * for a reader it isn't open to. */

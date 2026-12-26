@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import type { BackendProfile } from '@/auth/context.types';
+import { permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
@@ -11,10 +12,15 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
 import type { MemberRecord } from '../../record/member-record-contract';
 import { getMember } from '../../record/member-record-service';
+import { proposalBlock, type ProposalBlock } from '../../changes/propose';
 import { ERASED, NOT_AUTHOR, type DraftEditBlock } from '../application-rules';
 import { editBlockFor } from '../draft-access';
 
-const BLOCKED: Record<DraftEditBlock, { title?: string; description: string }> = {
+interface Blocked {
+  title?: string;
+  description: string;
+}
+const BLOCKED: Record<DraftEditBlock, Blocked> = {
   'not-draft': {
     title: "This application can't be changed",
     description: 'Only a draft can be changed.',
@@ -29,6 +35,30 @@ const BLOCKED: Record<DraftEditBlock, { title?: string; description: string }> =
   'not-author': { title: "This application isn't yours to change", description: NOT_AUTHOR },
 };
 
+const PROPOSAL_BLOCKED: Record<ProposalBlock, Blocked> = {
+  'not-changeable': {
+    title: "This record can't be changed",
+    description: 'They are no longer a member.',
+  },
+  erased: {
+    title: "This record can't be changed",
+    description: "This person's details were erased on request.",
+  },
+  pending: {
+    title: 'Another change is waiting',
+    description:
+      'A member has one change at a time. See it under Changes on their record, and propose this one once it is decided.',
+  },
+  'no-access': { description: "Your role doesn't let you propose changes to this member." },
+  'select-branch': {
+    title: 'Choose your branch first',
+    description:
+      "You propose changes at the member's branch. Choose it beside the institution's name at the top, then open this page again.",
+  },
+};
+
+const SECOND_PERSON = 'Nothing changes on the record until a second person approves it.';
+
 interface EditDraftPageProps {
   memberId: string;
   /** What the page edits, e.g. "Edit personal details". */
@@ -36,22 +66,28 @@ interface EditDraftPageProps {
   description?: string;
   /** The form's card; none for a form in steps, which brings its own. */
   section?: string;
+  /** Whether the page also proposes a change to a member already admitted. */
+  proposable?: boolean;
   children: (draft: {
     member: MemberRecord;
     profile: BackendProfile;
     contextOrganisationId: string;
+    /** Whether what is saved is a change for a second person to approve. */
+    proposes: boolean;
   }) => ReactNode | Promise<ReactNode>;
 }
 
 /**
- * One section of a draft on a page of its own, for its author. Anyone else who opens the address is
- * told why they can't change it, and is never shown the form.
+ * One section of a record on a page of its own: a draft for its author, or a member already admitted
+ * for whoever can propose a change. Anyone else who opens the address is told why they can't change
+ * it, and is never shown the form.
  */
 export async function EditDraftPage({
   memberId,
   title,
   description,
   section,
+  proposable = false,
   children,
 }: EditDraftPageProps) {
   if (!UUID_PATTERN.test(memberId)) notFound();
@@ -77,20 +113,25 @@ export async function EditDraftPage({
     );
   }
 
+  const proposes = proposable && member.value.admittedOn !== null;
   const header = (
     <PageHeader
-      eyebrow={`Members · Applications · ${member.value.displayName}`}
+      eyebrow={`Members · ${proposes ? 'Change' : 'Applications'} · ${member.value.displayName}`}
       title={title}
-      description={description}
+      description={proposes ? SECOND_PERSON : description}
     />
   );
-  const block = editBlockFor(member.value, selected.profile);
+  const proposal = proposes
+    ? proposalBlock(member.value, permissionHolder(selected.profile))
+    : null;
+  const draft = proposes ? null : editBlockFor(member.value, selected.profile);
+  const block = proposal ? PROPOSAL_BLOCKED[proposal] : draft && BLOCKED[draft];
   if (block !== null) {
     return (
       <>
         {header}
         <Paper>
-          <ForbiddenState {...BLOCKED[block]} />
+          <ForbiddenState {...block} />
         </Paper>
       </>
     );
@@ -100,6 +141,7 @@ export async function EditDraftPage({
     member: member.value,
     profile: selected.profile,
     contextOrganisationId: selected.context.organization.id,
+    proposes,
   });
   return (
     <>

@@ -26,6 +26,7 @@ import {
   missingEvidenceNote,
   numbersToType,
   sectionList,
+  takesFiles,
 } from '@/modules/members/changes/change-rules';
 import { getMemberChange } from '@/modules/members/changes/change-service';
 import { ChangeActionsBar } from '@/modules/members/changes/components/change-actions-bar';
@@ -160,6 +161,16 @@ export default async function MemberChangePage({
             files={change.documents}
             opensAll={holdsDocumentView(holder, homeBranchId)}
             addedOn={(iso) => formatInstant(iso, timeZone).date}
+            edits={
+              takesFiles(change, homeBranchId, profile.user_id, holder)
+                ? {
+                    memberId,
+                    changeId: change.id,
+                    rowVersion: change.rowVersion,
+                    contextOrganisationId: selected.context.organization.id,
+                  }
+                : undefined
+            }
           />
         )}
       </PageStack>

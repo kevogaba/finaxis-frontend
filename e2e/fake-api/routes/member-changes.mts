@@ -18,17 +18,27 @@ import { businessDateOf } from './fiscal-calendar.mts';
 import {
   canonicalIdentifier,
   CAPTURE,
+  detailsOf,
   DOCUMENT_LIMITS,
+  invalidBody,
   invalidParameter,
   isoOfWire,
   maskIdentifier,
   maskTail,
   mayOpen,
   mutableMember,
+  readUpload,
   recordMemberEvent,
   required,
+  requireActiveBranch,
+  requireSignatories,
   requireView,
   sendFile,
+  statedAddresses,
+  statedLanguage,
+  statedMandate,
+  statedName,
+  statedPerson,
   statementOf,
   touch,
   versionOf,
@@ -346,6 +356,13 @@ function fileContent(context: RouteContext): void {
   sendFile(context, file);
 }
 
+const answer = (change: FakeMemberChange) => ({
+  id: change.id,
+  member_id: change.memberId,
+  status: change.status,
+  row_version: change.rowVersion,
+});
+
 /** One act on a pending change (`MemberChangeLock`): the member, then the change. */
 async function act(
   context: RouteContext,
@@ -383,12 +400,7 @@ async function act(
       decisionReason: reason,
       rowVersion: change.rowVersion + 1,
     });
-    return {
-      id: change.id,
-      member_id: member.id,
-      status: change.status,
-      row_version: change.rowVersion,
-    };
+    return answer(change);
   });
 }
 
@@ -530,12 +542,181 @@ const approve = (context: RouteContext) =>
     return { status: 'APPROVED' };
   });
 
+const PROPOSAL_KEYS = [
+  'home_branch_id',
+  'identity',
+  'addresses',
+  'preferred_language',
+  'signatories',
+];
+
+/** The request's own validation, and the sections it states. */
+function statedSide(body: Record<string, unknown>): FakeChangeSide {
+  const branch = body.home_branch_id;
+  if (branch !== undefined && (typeof branch !== 'string' || !UUID_PATTERN.test(branch))) {
+    throw invalidBody();
+  }
+  const identity =
+    body.identity === undefined ? undefined : objectBody(body.identity, ['person', 'name']);
+  return {
+    ...(branch !== undefined && { homeBranchId: branch }),
+    ...(identity?.person !== undefined && { person: statedPerson(identity.person) }),
+    ...(identity?.name !== undefined && { name: statedName(identity.name) }),
+    ...(body.addresses !== undefined && { addresses: statedAddresses(body.addresses) }),
+    ...(body.preferred_language !== undefined && {
+      preferredLanguage: statedLanguage(body.preferred_language),
+    }),
+    ...(body.signatories !== undefined && {
+      mandate: statedMandate(objectBody(body.signatories, ['mandate_rule', 'signatories'])),
+    }),
+  };
+}
+
+/** `POST /members/{id}/changes`, in `MemberChangeService.propose`'s order of checks. */
+async function propose(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  if (!UUID_PATTERN.test(context.params.member_id ?? '')) throw invalidParameter('member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version', 'documents', ...PROPOSAL_KEYS]);
+  const rowVersion = versionOf(body);
+  const after = statedSide(body);
+  requireTenantContext(access);
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      const member = mutableMember(context, access, CAPTURE);
+      if (!CHANGEABLE.includes(member.status)) throw refuse(409, 'member.change_not_allowed');
+      if (member.rowVersion !== rowVersion) throw refuse(409, 'member.stale');
+      if (changesOf(context.state, member).some(({ status }) => status === 'PENDING')) {
+        throw refuse(409, 'member.change_pending');
+      }
+      if (after.homeBranchId !== undefined && after.homeBranchId !== member.homeBranchId) {
+        requireBranchPermission(access, CAPTURE, after.homeBranchId);
+        requireActiveBranch(context, access, after.homeBranchId);
+      }
+      // What a draft's details are held to; a section that isn't stated stays as it is.
+      detailsOf(context.state, access, member.memberType, {
+        homeBranchId: member.homeBranchId,
+        preferredLanguage: after.preferredLanguage,
+        addresses: after.addresses ?? [],
+        ...(after.person || after.name !== undefined
+          ? { person: after.person, name: after.name }
+          : member.memberType === 'INDIVIDUAL'
+            ? { person: member.person ?? { firstName: '-', lastName: '-' }, name: undefined }
+            : { person: undefined, name: member.displayName }),
+      });
+      if (after.mandate) {
+        const set = 'signatories.signatories';
+        requireSignatories(context, access, member, after.mandate.signatories, set);
+      }
+      const before = sideOf(member, after);
+      const stated = SECTIONS.filter(([, of]) => of(after) !== undefined);
+      if (
+        (stated.length === 0 && body.documents !== true) ||
+        stated.some(([, of]) => statementOf([of(before)]) === statementOf([of(after)]))
+      ) {
+        throw refuse(422, 'member.change_empty');
+      }
+      const change: FakeMemberChange = {
+        id: randomUUID(),
+        memberId: member.id,
+        status: 'PENDING',
+        proposedBy: access.membership.userId,
+        proposedAt: new Date().toISOString(),
+        rowVersion: 1,
+        before,
+        after,
+        declaresDocuments: body.documents === true,
+        documents: [],
+      };
+      context.state.memberChanges = [...(context.state.memberChanges ?? []), change];
+      recordMemberEvent(context, access, member, 'member.change_propose');
+      return answer(change);
+    },
+    201,
+  );
+}
+
+/** The proposer's own pending change, for its files (`MemberChangeDocumentService`). */
+function ownPending(context: RouteContext, access: AccessContext, rowVersion: number) {
+  const member = mutableMember(context, access, CAPTURE);
+  const change = changeOf(context, member);
+  if (change.status !== 'PENDING') throw refuse(409, 'member.change_not_pending');
+  if (change.rowVersion !== rowVersion) throw refuse(409, 'member.change_stale');
+  if (change.proposedBy !== access.membership.userId) {
+    throw refuse(403, 'member.change_not_proposer');
+  }
+  return { member, change };
+}
+
+async function uploadFile(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  const { type, rowVersion, fingerprint, store } = await readUpload(context, access);
+  const replaces = context.query.getAll('replaces');
+  if (replaces.length > 5 || !replaces.every((id) => UUID_PATTERN.test(id))) throw invalidBody();
+  sendIdempotent(
+    context,
+    [...fingerprint, ...replaces],
+    () => {
+      const { member, change } = ownPending(context, access, rowVersion);
+      if (!change.declaresDocuments) throw refuse(409, 'member.change_documents_not_declared');
+      if (!CHANGEABLE.includes(member.status)) throw refuse(409, 'member.change_not_allowed');
+      if (type === 'PROOF_OF_PAYMENT' || type === 'DEATH_RECORD') {
+        throw refuse(422, 'member.document_type_not_allowed');
+      }
+      const single = DOCUMENT_LIMITS[type] === 1;
+      const current = (member.documents ?? []).filter((held) => held.type === type);
+      if (!replaces.every((id) => current.some((held) => held.id === id))) {
+        throw refuse(422, 'member.document_replacement_invalid');
+      }
+      const proposed = change.documents.filter((held) => held.type === type);
+      const replaced = [...replaces, ...proposed.flatMap((held) => held.replaces)];
+      const kept = current.filter(({ id }) => !replaced.includes(id));
+      if (!single && kept.length + proposed.length + 1 > 5) {
+        throw refuse(409, 'member.document_limit_reached');
+      }
+      const file = store();
+      change.documents = [
+        ...change.documents.filter((held) => !single || held.type !== type),
+        { ...file, replaces },
+      ];
+      change.rowVersion += 1;
+      recordMemberEvent(context, access, member, 'member.change_document_upload');
+      return { ...answer(change), document_id: file.id };
+    },
+    201,
+  );
+}
+
+async function removeFile(context: RouteContext): Promise<void> {
+  const access = requireContext(context);
+  requireAuthority(access, [CAPTURE]);
+  const raw = await readBody(context.req);
+  const rowVersion = versionOf(objectBody(raw, ['row_version']));
+  requireTenantContext(access);
+  sendIdempotent(context, raw, () => {
+    const { member, change } = ownPending(context, access, rowVersion);
+    const file = change.documents.find(({ id }) => id === context.params.document_id);
+    if (!file) throw notFound();
+    change.documents = change.documents.filter((held) => held !== file);
+    change.rowVersion += 1;
+    recordMemberEvent(context, access, member, 'member.change_document_remove');
+    return { ...answer(change), document_id: file.id };
+  });
+}
+
 export const memberChangeRoutes: Route[] = [
   route('GET', '/api/v1/member-changes', queue),
   route('GET', PATH, list),
+  route('POST', PATH, propose),
   route('GET', `${PATH}/:change_id`, detail),
   route('POST', `${PATH}/:change_id/withdraw`, withdraw),
   route('POST', `${PATH}/:change_id/reject`, reject),
   route('POST', `${PATH}/:change_id/approve`, approve),
+  route('POST', `${PATH}/:change_id/documents/:document_type`, uploadFile),
+  route('POST', `${PATH}/:change_id/documents/:document_id/remove`, removeFile),
   route('GET', `${PATH}/:change_id/documents/:document_id/content`, fileContent),
 ];

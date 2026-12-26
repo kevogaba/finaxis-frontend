@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation';
 import Paper from '@mui/material/Paper';
 import { SectionCard } from '@/components/data-display/section-card';
 import { load } from '@/lib/api/load';
+import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { changeFileTypes } from '../../changes/change-files';
+import { ChangeFileForm } from '../../changes/components/change-file-form';
 import { MemberReadProblem } from '../../record/components/member-read-problem';
 import {
   documentHasDetails,
@@ -25,8 +28,9 @@ export function EditDocumentPage({ memberId, documentId }: EditDocumentPageProps
     <EditDraftPage
       memberId={memberId}
       title={documentId ? 'Edit document details' : 'Add document'}
+      proposable={documentId === undefined}
     >
-      {async ({ member, contextOrganisationId }) => {
+      {async ({ member, contextOrganisationId, proposes }) => {
         const read = await load(getMemberDocuments(memberId));
         if (!read.ok) {
           return (
@@ -36,6 +40,22 @@ export function EditDocumentPage({ memberId, documentId }: EditDocumentPageProps
           );
         }
         const { documents, rowVersion } = read.value;
+        if (proposes) {
+          return (
+            <SectionCard title="Document">
+              <ChangeFileForm
+                key={rowVersion}
+                memberId={memberId}
+                rowVersion={rowVersion}
+                options={changeFileTypes(member.memberType)}
+                held={documents}
+                timeZone={await getOrganisationTimeZone()}
+                backHref={`/members/${memberId}/documents`}
+                contextOrganisationId={contextOrganisationId}
+              />
+            </SectionCard>
+          );
+        }
         const form = { draft: { memberId, rowVersion }, contextOrganisationId };
         if (documentId === undefined) {
           return (

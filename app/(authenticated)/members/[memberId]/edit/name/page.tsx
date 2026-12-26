@@ -25,15 +25,16 @@ export default async function EditNameAndMembershipPage({
       memberId={memberId}
       title="Edit name and membership"
       section="Name and membership"
+      proposable
     >
-      {async ({ member, profile, contextOrganisationId }) => {
+      {async ({ member, profile, contextOrganisationId, proposes }) => {
         const { branches, branchesNote, languages } = await applicationChoices(profile, {
           language: member.preferredLanguage,
         });
         // The stored branch stays a choice even when it is closed or out of this person's list.
         const stored = { value: member.homeBranchId, label: member.homeBranchName };
         const form = {
-          draft: { memberId, rowVersion: member.rowVersion },
+          draft: { memberId, rowVersion: member.rowVersion, proposes },
           branches: branches.some(({ value }) => value === stored.value)
             ? branches
             : [stored, ...branches],

@@ -39,7 +39,12 @@ const SECTIONS: Readonly<Record<string, string>> = {
 export const sectionLabel = (section: string) => SECTIONS[section] ?? humanizeEnum(section);
 
 /** What a change touches, as a list row says it. */
-export const sectionList = (sections: readonly string[]) => sections.map(sectionLabel).join(', ');
+export const sectionList = (sections: readonly string[]) =>
+  sections
+    // Every change has room for files, so they are its subject only when they are all of it.
+    .filter((section) => section !== 'DOCUMENTS' || sections.length === 1)
+    .map(sectionLabel)
+    .join(', ');
 
 /** One thing that changes: its lines before and after, `null` where it wasn't, or won't be. */
 export interface ChangeRow {
@@ -339,6 +344,17 @@ export function changeActs(
   const possible = possibleActs(change, homeBranchId, userId, holder);
   return possible && can(holder, possible.code) ? possible.acts : [];
 }
+
+/** Whether this person can add files to the change, or take them off: who proposed it, while it
+ * waits, where it was proposed with room for files. */
+export const takesFiles = (
+  change: Decided & Pick<MemberChange, 'sections'>,
+  homeBranchId: string,
+  userId: string | undefined,
+  holder: PermissionHolder,
+): boolean =>
+  change.sections.includes('DOCUMENTS') &&
+  changeActs(change, homeBranchId, userId, holder).includes('withdraw');
 
 /** What stands between this person and the change, where they can act on it. */
 export function changeNote(

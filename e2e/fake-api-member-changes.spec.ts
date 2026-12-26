@@ -129,4 +129,60 @@ test.describe('fake API member changes (platform #545, #808)', () => {
       ).json(),
     ).toMatchObject({ status: 'REJECTED' });
   });
+
+  test('proposes only what differs, one change at a time', async ({ request }) => {
+    const headers = await contextFor(request, 'members', null);
+    const post = (path: string, data: Record<string, unknown>) =>
+      request.post(api(path), { headers: { ...headers, 'Idempotency-Key': randomUUID() }, data });
+    const body = { row_version: 3, preferred_language: 'en', documents: true };
+    expect(await codeOf(await post(OF, { ...body, row_version: 9 }))).toEqual([
+      409,
+      'member.stale',
+    ]);
+    // One section that is what the record has refuses the rest with it.
+    expect(await codeOf(await post(OF, { ...body, home_branch_id: IDS.headOffice }))).toEqual([
+      422,
+      'member.change_empty',
+    ]);
+    const proposed = await post(OF, body);
+    expect(proposed.status()).toBe(201);
+    const { id } = (await proposed.json()) as { id: string };
+    expect(await codeOf(await post(OF, body))).toEqual([409, 'member.change_pending']);
+    expect(
+      await codeOf(
+        await post(`/members/${MEMBER_IDS.exited}/changes`, { ...body, row_version: 3 }),
+      ),
+    ).toEqual([409, 'member.change_not_allowed']);
+
+    const files = `${OF}/${id}/documents`;
+    const upload = (path: string) =>
+      request.post(api(`${files}/${path}`), {
+        headers: { ...headers, 'Idempotency-Key': randomUUID(), 'Content-Type': 'application/pdf' },
+        data: Buffer.from('%PDF-1.7'),
+      });
+    const scan = '1e600000-0000-4000-8000-000000000002';
+    expect(await codeOf(await upload('PROOF_OF_PAYMENT?row_version=1'))).toEqual([
+      422,
+      'member.document_type_not_allowed',
+    ]);
+    expect(await codeOf(await upload(`MANDATE?row_version=1&replaces=${scan}`))).toEqual([
+      422,
+      'member.document_replacement_invalid',
+    ]);
+    const added = await upload(`ID_SCAN?row_version=1&expires_on=31-01-2032&replaces=${scan}`);
+    expect(added.status()).toBe(201);
+    const { document_id: documentId } = (await added.json()) as { document_id: string };
+    const read = async () =>
+      (await (await request.get(api(`${OF}/${id}`), { headers })).json()) as Record<
+        string,
+        unknown
+      >;
+    expect(await read()).toMatchObject({
+      sections: ['LANGUAGE', 'DOCUMENTS'],
+      row_version: 2,
+      documents: [{ id: documentId, expires_on: '31-01-2032', replaces: [{ id: scan }] }],
+    });
+    expect((await post(`${files}/${documentId}/remove`, { row_version: 2 })).status()).toBe(200);
+    expect(await read()).toMatchObject({ row_version: 3, documents: [] });
+  });
 });

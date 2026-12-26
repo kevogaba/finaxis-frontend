@@ -54,7 +54,7 @@ const party = (kind: string, fullName: string, changed: boolean, share: string |
 describe('sectionList', () => {
   it('names what a change touches, in words', () => {
     expect(sectionList(['HOME_BRANCH', 'IDENTIFIERS', 'DOCUMENTS'])).toBe(
-      'Home branch, Identity and contacts, Documents',
+      'Home branch, Identity and contacts',
     );
     expect(sectionList(['DOCUMENTS'])).toBe('Documents');
     expect(sectionList(['NEW_SECTION'])).toBe('New section');
