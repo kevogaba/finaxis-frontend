@@ -55,9 +55,18 @@ test.describe('bringing members in from an older system', () => {
     await expect(warnings.getByRole('cell', { name: 'No phone number.' })).toBeVisible();
     await expect(main(page).getByRole('table', { name: 'Errors' })).toHaveCount(0);
 
+    await expect(mainText(page, /You uploaded this file, so somebody else/)).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
+
     await page.goto(`${IMPORTS}/new`);
     await expect(mainText(page, 'Another import is still open')).toBeVisible();
     await expect(main(page).locator('input[type=file]')).toHaveCount(0);
+    await main(page).getByRole('link', { name: 'See the open import' }).click();
+    await main(page).getByRole('button', { name: 'Withdraw' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Withdraw this import?' });
+    await dialog.getByRole('button', { name: 'Withdraw' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(statusChip(page, 'Withdrawn')).toBeVisible();
   });
 
   test('groups the errors of a file, and gives the whole report', async ({
@@ -91,6 +100,34 @@ test.describe('bringing members in from an older system', () => {
     await expect(main(page).getByRole('link', { name: 'Import members' })).toHaveCount(0);
     await page.goto(`${IMPORTS}/new`);
     await expect(mainText(page, /doesn't let you import members/)).toBeVisible();
+  });
+
+  test('is approved by somebody else, and its members are added', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-imports-open');
+    await enterAdmin(page, `${IMPORTS}/${IMPORT_IDS.pending}`, { heading: 'Import of 6 Sep 2026' });
+    await expect(main(page).getByRole('button', { name: 'Withdraw' })).toHaveCount(0);
+    await main(page).getByRole('button', { name: 'Approve' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add these members?' });
+    await expect(dialog.getByText(/All 2 members in the file/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Approve' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(mainText(page, /2 members were added to the register/)).toBeVisible();
+    await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  });
+
+  test('is rejected with a reason, which the import keeps', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'members-imports-open');
+    await enterAdmin(page, `${IMPORTS}/${IMPORT_IDS.pending}`, { heading: 'Import of 6 Sep 2026' });
+    await main(page).getByRole('button', { name: 'Reject' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Reject this import?' });
+    await dialog.getByRole('textbox', { name: /Reason/ }).fill('This is last year’s file.');
+    await dialog.getByRole('button', { name: 'Reject' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(statusChip(page, 'Rejected')).toBeVisible();
+    await expect(mainText(page, 'This is last year’s file.')).toBeVisible();
   });
 
   for (const a11yCase of A11Y_CASES) {

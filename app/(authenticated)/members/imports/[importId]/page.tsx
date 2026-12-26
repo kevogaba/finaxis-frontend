@@ -18,6 +18,7 @@ import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatInstant } from '@/lib/format';
 import { readPeople } from '@/modules/members/changes/change-people';
+import { ImportHeaderActions } from '@/modules/members/imports/components/import-header-actions';
 import {
   FindingsTable,
   ImportStatusChip,
@@ -25,8 +26,18 @@ import {
 import { KeepCurrent } from '@/modules/members/imports/components/keep-current';
 import { IMPORTS_PATH } from '@/modules/members/imports/import-query';
 import { MAX_FINDINGS } from '@/modules/members/imports/import-report';
-import { importNote, isWorking, seesImports } from '@/modules/members/imports/import-rules';
-import { getImport, getImportReport } from '@/modules/members/imports/import-service';
+import {
+  decisionNote,
+  importActs,
+  importNote,
+  isWorking,
+  seesImports,
+} from '@/modules/members/imports/import-rules';
+import {
+  getImport,
+  getImportReport,
+  readImportSwitch,
+} from '@/modules/members/imports/import-service';
 import { FileDownload } from '@/modules/members/record/components/file-download';
 
 export const metadata: Metadata = { title: 'Member import' };
@@ -44,7 +55,9 @@ export default async function MemberImportPage({
   if (!UUID_PATTERN.test(importId)) notFound();
   const selected = await getCurrentContextProfile();
   if (selected.kind !== 'resolved') return null;
-  const sees = seesImports(permissionHolder(selected.profile));
+  const holder = permissionHolder(selected.profile);
+  const userId = selected.profile.user_id;
+  const sees = seesImports(holder);
   const [read, timeZone] = await Promise.all([
     sees ? load(getImport(importId)) : null,
     getOrganisationTimeZone(),
@@ -60,15 +73,17 @@ export default async function MemberImportPage({
   }
   const batch = read.value;
   const checked = batch.status !== 'VALIDATING';
-  const [report, person] = await Promise.all([
+  const [report, person, secondPerson] = await Promise.all([
     checked ? load(getImportReport(importId)) : null,
     readPeople([batch.proposedBy, batch.decidedBy], selected.profile),
+    readImportSwitch(batch, userId, holder),
   ]);
   const on = (iso: string) => {
     const { date, time } = formatInstant(iso, timeZone);
     return `${date} · ${time}`;
   };
   const note = importNote(batch);
+  const acts = importActs(batch, userId, holder, secondPerson);
   const { errors, warnings } = report?.ok ? report.value : { errors: [], warnings: [] };
   return (
     <>
@@ -79,6 +94,21 @@ export default async function MemberImportPage({
         title={`Import of ${formatInstant(batch.proposedAt, timeZone).date}`}
         subtitle={`Uploaded by ${person(batch.proposedBy)}`}
         status={<ImportStatusChip status={batch.status} />}
+        note={decisionNote(batch, userId, holder, secondPerson)}
+        actions={
+          acts.length > 0 ? (
+            <ImportHeaderActions
+              batch={{
+                id: batch.id,
+                rowVersion: batch.rowVersion,
+                memberCount: batch.memberCount,
+                flaggedCount: batch.flaggedCount,
+              }}
+              acts={acts}
+              contextOrganisationId={selected.context.organization.id}
+            />
+          ) : undefined
+        }
       />
       <PageStack>
         <Alert severity={note.severity} role="status">

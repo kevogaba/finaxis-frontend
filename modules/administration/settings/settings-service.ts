@@ -24,6 +24,7 @@ export async function readMakerCheckerSwitch(
   kind:
     | 'user_invites'
     | 'branch_creation'
+    | 'member_import'
     | 'member_import_verification'
     | 'member_status'
     | 'member_exit_cancellation'

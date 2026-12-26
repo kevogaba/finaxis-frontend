@@ -1,6 +1,7 @@
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { humanizeEnum, type StatusTone } from '@/components/data-display/status-chip';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import { MEMBER_IMPORT, MEMBER_IMPORT_APPROVE } from '../members-permissions';
 import type { MemberImport } from './import-contract';
 import { IMPORT_STATUSES, type ImportStatus } from './import-query';
@@ -100,3 +101,38 @@ export function importNote({
       return { severity: 'info', text: humanizeEnum(status) };
   }
 }
+
+export type ImportAct = 'approve' | 'reject' | 'withdraw';
+
+/** What this person can do to the import now. */
+export function importActs(
+  batch: Pick<MemberImport, 'status' | 'proposedBy'>,
+  userId: string | undefined,
+  holder: PermissionHolder,
+  secondPerson: SwitchState,
+): ImportAct[] {
+  if (userId === undefined) return [];
+  const own = batch.proposedBy === userId;
+  // Where the switch can't be read, the platform's refusal explains (MG-26).
+  const decides =
+    batch.status === 'PENDING' &&
+    (!own || secondPerson !== 'on') &&
+    canAllTenantWide(holder, withViews([MEMBER_IMPORT_APPROVE]));
+  return [
+    ...(decides ? (['approve', 'reject'] as const) : []),
+    ...(own && isOpenImport(batch.status) && uploadsImports(holder) ? (['withdraw'] as const) : []),
+  ];
+}
+
+/** Why who could otherwise decide can't. */
+export const decisionNote = (
+  batch: Pick<MemberImport, 'status' | 'proposedBy'>,
+  userId: string | undefined,
+  holder: PermissionHolder,
+  secondPerson: SwitchState,
+): string | undefined =>
+  batch.status === 'PENDING' &&
+  batch.proposedBy === userId &&
+  !importActs(batch, userId, holder, secondPerson).includes('approve')
+    ? 'You uploaded this file, so somebody else has to decide.'
+    : undefined;

@@ -6,18 +6,20 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { pageOf, problem, readRawBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, readRawBody, sendJson } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeImportFinding, FakeMemberImport } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
-import { invalidParameter } from './members.mts';
+import { invalidParameter, required, versionOf } from './members.mts';
+import { makerCheckerRequired } from './settings.mts';
 
 /**
  * Members brought in from an older system (platform #549, `MemberImportController`). The check of a
- * file runs after the answer there; here it is done once the import was read while it is VALIDATING.
+ * file runs after the answer there; here it is done once the import was read while it is VALIDATING,
+ * and an APPROVED one is applied the same way, but the fake register doesn't get its members.
  * It makes a few of the platform's checks, enough for a file to pass, to warn and to fail.
  */
 
@@ -113,8 +115,8 @@ const mutationOf = ({ id, status, rowVersion }: FakeMemberImport) => ({
   row_version: rowVersion,
 });
 
-/** The check of an uploaded file, with a few of the platform's rules. */
-function check(context: RouteContext, batch: FakeMemberImport): void {
+/** What a check of the file finds, with a few of the platform's rules. */
+function review(context: RouteContext, batch: FakeMemberImport): boolean {
   const findings: FakeImportFinding[] = [];
   const add = (line: number, code: string, column: string | null = null) =>
     findings.push({
@@ -162,10 +164,71 @@ function check(context: RouteContext, batch: FakeMemberImport): void {
   batch.rowCount = rows.length;
   batch.memberCount = members.size;
   batch.highestNumber = members.size > 0 ? Math.max(...[...members.keys()].map(Number)) : null;
-  batch.status = countOf(batch, 'ERROR') > 0 ? 'INVALID' : 'PENDING';
+  return countOf(batch, 'ERROR') === 0;
+}
+
+/** What the platform's jobs do after the answer. The file is destroyed once nothing needs it. */
+function work(context: RouteContext, batch: FakeMemberImport): void {
+  const passes = review(context, batch);
+  if (batch.status === 'VALIDATING') {
+    batch.status = passes ? 'PENDING' : 'INVALID';
+  } else if (passes) {
+    batch.status = 'APPLIED';
+    batch.appliedAt = new Date().toISOString();
+  } else {
+    batch.status = 'FAILED';
+    batch.failureCode = 'validation_failed';
+  }
   batch.rowVersion += 1;
-  // A file that can't be applied is destroyed.
-  if (batch.status === 'INVALID') delete batch.content;
+  if (batch.status !== 'PENDING') delete batch.content;
+}
+
+const ACTS = {
+  approve: { code: APPROVE, from: ['PENDING'], to: 'APPROVED' },
+  reject: { code: APPROVE, from: ['PENDING'], to: 'REJECTED' },
+  withdraw: { code: IMPORT, from: OPEN, to: 'WITHDRAWN' },
+} as const;
+
+function act(verb: keyof typeof ACTS) {
+  return async (context: RouteContext): Promise<void> => {
+    const { code, from, to } = ACTS[verb];
+    const access = requireContext(context);
+    requireAuthority(access, [code]);
+    if (!UUID_PATTERN.test(context.params.import_id ?? '')) throw invalidParameter('import_id');
+    const raw = await readBody(context.req);
+    const body = objectBody(raw, ['row_version', ...(verb === 'reject' ? ['reason'] : [])]);
+    const rowVersion = versionOf(body);
+    const reason = verb === 'reject' ? required(body.reason, 500) : null;
+    requireTenantContext(access);
+    sendIdempotent(context, raw, () => {
+      requirePermission(access, code);
+      const batch = found(context, access);
+      if (!from.some((status) => status === batch.status)) {
+        throw refuse(409, 'member.import_not_open');
+      }
+      if (batch.rowVersion !== rowVersion) throw refuse(409, 'member.import_stale');
+      const own = batch.proposedBy === access.membership.userId;
+      if (verb === 'withdraw') {
+        if (!own) throw refuse(403, 'member.import_not_author');
+      } else if (
+        own &&
+        makerCheckerRequired(
+          context.state,
+          access.organisation.id,
+          'require_maker_checker_for_member_import',
+        )
+      ) {
+        throw refuse(403, 'member.import_checker_is_author');
+      }
+      batch.status = to;
+      batch.decidedBy = access.membership.userId;
+      batch.decidedAt = new Date().toISOString();
+      if (reason !== null) batch.decisionReason = reason;
+      batch.rowVersion += 1;
+      if (to !== 'APPROVED') delete batch.content;
+      return mutationOf(batch);
+    });
+  };
 }
 
 function sendCsv({ res }: RouteContext, name: string, lines: readonly string[]): void {
@@ -256,7 +319,7 @@ export const memberImportRoutes: Route[] = [
       highest_legacy_number: batch.highestNumber,
       next_member_number: Math.max(0, ...numbers) + 1,
     });
-    if (batch.status === 'VALIDATING') check(context, batch);
+    if (batch.status === 'VALIDATING' || batch.status === 'APPROVED') work(context, batch);
   }),
 
   route('GET', `${PATH}/:import_id/report`, (context) => {
@@ -270,4 +333,8 @@ export const memberImportRoutes: Route[] = [
         .map(({ line, severity, code, column }) => [line, severity, code, column ?? ''].join(',')),
     ]);
   }),
+
+  route('POST', `${PATH}/:import_id/approve`, act('approve')),
+  route('POST', `${PATH}/:import_id/reject`, act('reject')),
+  route('POST', `${PATH}/:import_id/withdraw`, act('withdraw')),
 ];

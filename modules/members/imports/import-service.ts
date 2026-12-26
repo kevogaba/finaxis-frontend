@@ -1,7 +1,10 @@
 import 'server-only';
 import { apiGet, apiGetStream } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
-import { importDetailSchema, importPageSchema } from './import-contract';
+import type { PermissionHolder } from '@/auth/permissions';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
+import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
+import { importDetailSchema, importPageSchema, type MemberImport } from './import-contract';
 import { importsPath, type ImportQuery } from './import-query';
 import { readReport } from './import-report';
 
@@ -22,4 +25,16 @@ export const getImport = (importId: string) => apiGet(pathOf(importId), importDe
 export async function getImportReport(importId: string) {
   const response = await apiGetStream(`${pathOf(importId)}/report`);
   return readReport(await response.text());
+}
+
+/** Whether the decision needs somebody other than this person. Only who uploaded the file has to
+ * know, so nobody else's page reads the setting. */
+export async function readImportSwitch(
+  batch: Pick<MemberImport, 'status' | 'proposedBy'>,
+  userId: string | undefined,
+  holder: PermissionHolder,
+): Promise<SwitchState> {
+  return batch.status === 'PENDING' && batch.proposedBy === userId
+    ? readMakerCheckerSwitch('member_import', holder)
+    : 'on';
 }
