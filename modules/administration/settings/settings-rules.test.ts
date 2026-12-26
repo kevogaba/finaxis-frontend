@@ -98,6 +98,7 @@ describe('settings rules', () => {
       'member_number_includes_branch_code',
       'member_exited_retention_years',
       'member_contact_change_notice_enabled',
+      'member_fee_mapping_set_id',
     ]);
   });
 

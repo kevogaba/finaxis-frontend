@@ -680,12 +680,16 @@ export interface FakeMember {
   /** When it was last submitted, and by whom. */
   submittedAt?: string;
   submittedBy?: string;
+  /** The by-laws it was last submitted under, whose fee it is charged. */
+  submittedBylawId?: string;
   /** Why it was last sent back, rejected or withdrawn, until its next step. */
   statusReason?: string;
   /** What happened to it, the oldest first. */
   transitions?: FakeMemberTransition[];
   /** The business date of admission, `dd-MM-yyyy`. */
   admittedOn?: string;
+  /** What its admission posted, if it charged anything. */
+  feeJournal?: { id: string; reference: string };
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1009,6 +1013,8 @@ export interface RunState {
   employers?: FakeEmployer[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
+  /** What accounting refuses to post an entrance fee with (`accounting.*`). */
+  entranceFeeRefusal?: string;
   /** When this person searched the members, for the 30 a minute; the limit unless a scenario sets it. */
   memberSearchTimes?: number[];
   memberSearchesPerMinute?: number;

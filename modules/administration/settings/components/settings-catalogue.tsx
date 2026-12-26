@@ -12,12 +12,15 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { TruncatedText } from '@/components/data-display/truncated-text';
 import type { TenantSetting } from '../settings-contract';
 import {
+  FEE_MAPPING_KEY,
   groupSettings,
   isEditableKey,
+  mappingSetLabel,
   settingActions,
   settingNote,
   settingValueLabel,
   switchChecked,
+  type MappingSetChoices,
 } from '../settings-rules';
 import { SettingActions, SettingSwitch } from './setting-actions';
 
@@ -26,6 +29,8 @@ interface SettingsCatalogueProps {
   /** More than one page came back (see settings-service). */
   truncated: boolean;
   holder: PermissionHolder;
+  /** The approved mapping sets, or `null` for a reader who can't see them. */
+  mappingSets?: MappingSetChoices | null;
   /** I2: the organisation the page rendered for, passed through to every row's actions. */
   contextOrganisationId?: string;
 }
@@ -89,8 +94,12 @@ export function SettingRow({ label, note, value, actions }: SettingRowProps) {
 function CatalogueRow({
   setting,
   holder,
+  mappingSets = null,
   contextOrganisationId,
-}: { setting: TenantSetting } & Pick<SettingsCatalogueProps, 'holder' | 'contextOrganisationId'>) {
+}: { setting: TenantSetting } & Pick<
+  SettingsCatalogueProps,
+  'holder' | 'mappingSets' | 'contextOrganisationId'
+>) {
   const label = setting.label ?? setting.key;
   const allowed = settingActions(setting, holder);
   // A redacted switch has no state to show: it reads Hidden, never Off.
@@ -105,7 +114,15 @@ function CatalogueRow({
         contextOrganisationId={contextOrganisationId}
       />
     ) : (
-      <TruncatedText value={settingValueLabel(setting)} maxWidth="100%" variant="body1" />
+      <TruncatedText
+        value={
+          setting.key === FEE_MAPPING_KEY && setting.value !== null && !setting.redacted
+            ? mappingSetLabel(setting.value, mappingSets)
+            : settingValueLabel(setting)
+        }
+        maxWidth="100%"
+        variant="body1"
+      />
     );
   let actions: ReactNode = null;
   if (setting.key === 'base_currency') {
@@ -116,6 +133,7 @@ function CatalogueRow({
         settingKey={setting.key}
         label={label}
         value={setting.value}
+        mappingSets={mappingSets}
         reset={allowed.reset}
         contextOrganisationId={contextOrganisationId}
       />
@@ -128,6 +146,7 @@ export function SettingsCatalogue({
   settings,
   truncated,
   holder,
+  mappingSets,
   contextOrganisationId,
 }: SettingsCatalogueProps) {
   const others = settings.filter((setting) => setting.group === null);
@@ -141,6 +160,7 @@ export function SettingsCatalogue({
               key={setting.key}
               setting={setting}
               holder={holder}
+              mappingSets={mappingSets}
               contextOrganisationId={contextOrganisationId}
             />
           ))}

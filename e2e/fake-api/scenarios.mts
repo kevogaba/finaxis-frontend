@@ -1417,12 +1417,16 @@ function membersQueueScenario(): RunState {
       status,
       submittedAt,
       submittedBy: by,
+      submittedBylawId: BYLAW_IDS.approved,
       rowVersion: 2,
       person: person && { ...person, firstName, lastName: 'Applicant' },
       addresses,
       documents: documents?.map((document) => ({
         ...document,
         id: document.id.replace('1e600000', `1e6200${number}`),
+        // The approved applicant's is Amina's too: a payment used twice only warns.
+        ...(document.paymentReference &&
+          status !== 'APPROVED' && { paymentReference: `RCPT-01${number}` }),
       })),
       relatedParties: relatedParties?.map((party) => ({
         ...party,
@@ -2225,6 +2229,18 @@ function withoutPermission(state: RunState, ...codes: string[]): RunState {
       ...candidate,
       permissions: candidate.permissions.filter((permission) => !codes.includes(permission)),
     })),
+  };
+}
+
+/** Adds `codes` to the tenant administrator's role, which Jane holds. */
+function withAdminPermission(state: RunState, ...codes: string[]): RunState {
+  return {
+    ...state,
+    roles: state.roles.map((candidate) =>
+      candidate.id === IDS.tenantAdminRole
+        ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
+        : candidate,
+    ),
   };
 }
 
@@ -5688,6 +5704,59 @@ const BUILDERS = {
   // Jane's draft with everything the platform asks for, and nothing more.
   'members-ready': membersReadyScenario,
   'members-queue': membersQueueScenario,
+  'members-queue-journals': () => withAdminPermission(membersQueueScenario(), 'journal.view'),
+  'members-queue-no-fee-rule': () => ({
+    ...membersQueueScenario(),
+    entranceFeeRefusal: 'accounting.posting_rule_not_found',
+  }),
+  'members-queue-no-fee': () => {
+    const state = membersQueueScenario();
+    for (const { parameters } of state.bylaws ?? []) {
+      parameters.entrance_fee = { ...parameters.entrance_fee, amount: '0' };
+    }
+    return state;
+  },
+  // The society raised its fee after these applications were submitted.
+  'members-queue-fee-raised': () => {
+    const state = membersQueueScenario();
+    const [first] = state.bylaws ?? [];
+    if (!first) return state;
+    return {
+      ...state,
+      bylaws: [
+        { ...first, status: 'SUPERSEDED', effectiveTo: '2026-09-04' },
+        {
+          ...first,
+          id: BYLAW_IDS.pending,
+          versionNumber: 2,
+          effectiveFrom: '2026-09-05',
+          parameters: { ...first.parameters, entrance_fee: { amount: '750', currency: 'KES' } },
+        },
+      ],
+    };
+  },
+  'settings-fee-mapping': () => ({
+    ...withAdminPermission(membersScenario(), 'account_mapping.view'),
+    mappingSets: [
+      {
+        id: '4b000000-0000-4000-8000-000000000001',
+        code: 'MEMBER-FEES',
+        name: 'Member fees',
+        description: null,
+        status: 'APPROVED',
+        statusReason: null,
+        createdBy: IDS.checker,
+        submittedBy: IDS.checker,
+        submittedAt: '2026-07-01T08:00:00Z',
+        decidedBy: IDS.jane,
+        decidedAt: '2026-07-01T09:00:00Z',
+        retiredBy: null,
+        retiredAt: null,
+        rowVersion: 2,
+        mappings: {},
+      },
+    ],
+  }),
   // The regulatory pack and the by-laws don't say what a member needs, as no seeded pack does yet.
   'members-kyc-unset': () => ({ ...membersScenario(), memberKyc: undefined, bylaws: [] }),
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),

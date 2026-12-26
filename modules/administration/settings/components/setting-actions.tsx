@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import MenuItem from '@mui/material/MenuItem';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -16,7 +17,10 @@ import {
   resetWarning,
   switchChange,
   TYPED_SETTINGS,
+  FEE_MAPPING_KEY,
+  mappingSetLabel,
   type EditableKey,
+  type MappingSetChoices,
 } from '../settings-rules';
 
 const RESET_DESCRIPTION = "The stored value is removed, so the platform's default applies again.";
@@ -54,11 +58,48 @@ function TimeZoneField({ current, error }: TimeZoneFieldProps) {
   );
 }
 
+/** The approved mapping sets by name, posted as the id the platform stores. */
+function MappingSetField({
+  current,
+  choices: { sets, truncated },
+  error,
+}: {
+  current: string | null;
+  choices: MappingSetChoices;
+  error?: string;
+}) {
+  const known = sets.some(({ id }) => id === current);
+  return (
+    <TextField
+      select
+      name="value"
+      label="Mapping set"
+      required
+      defaultValue={known ? current : ''}
+      error={Boolean(error)}
+      helperText={
+        error ??
+        (truncated
+          ? 'Only the first 100 approved sets are listed.'
+          : 'An approved set with an account for Settlement and one for Fees.')
+      }
+    >
+      {sets.map(({ id }) => (
+        <MenuItem key={id} value={id}>
+          {mappingSetLabel(id, { sets, truncated })}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
 interface SettingActionsProps {
   settingKey: EditableKey;
   /** The platform's label, e.g. "Default time zone". */
   label: string;
   value: string | null;
+  /** The approved mapping sets, for the setting that names one; `null` when they can't be read. */
+  mappingSets?: MappingSetChoices | null;
   reset: boolean;
   /**
    * I2: the organisation the page rendered for, carried to both dialogs as a hidden input so a
@@ -72,6 +113,7 @@ export function SettingActions({
   settingKey,
   label,
   value,
+  mappingSets = null,
   reset,
   contextOrganisationId,
 }: SettingActionsProps) {
@@ -84,7 +126,11 @@ export function SettingActions({
   const editRef = useRef<HTMLButtonElement | null>(null);
   const previousReset = useRef<boolean | null>(null);
   const typed = TYPED_SETTINGS[settingKey];
-  const editsValue = settingKey === 'default_timezone' || typed !== undefined;
+  const choices = settingKey === FEE_MAPPING_KEY ? mappingSets : null;
+  const editsValue =
+    settingKey === 'default_timezone' ||
+    typed !== undefined ||
+    (choices !== null && choices.sets.length > 0);
 
   // I3 (07's pattern, business-date-actions.tsx): a successful Reset flips `reset` to false, which
   // unmounts the Reset button and its dialog, so focus would fall to <body>. Comparing against the
@@ -152,6 +198,8 @@ export function SettingActions({
                   error={Boolean(fieldErrors.value)}
                   helperText={fieldErrors.value ?? typed.problem}
                 />
+              ) : choices ? (
+                <MappingSetField current={value} choices={choices} error={fieldErrors.value} />
               ) : (
                 <TimeZoneField current={value} error={fieldErrors.value} />
               )}

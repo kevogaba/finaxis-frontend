@@ -629,6 +629,41 @@ test.describe('member applications', () => {
     await expect(rowsOf(page, 'History').nth(1)).toContainText('Admitted');
   });
 
+  test('says what an admission posts, and shows it on the record', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue-journals');
+    await enterAdmin(page, `/members/${MEMBER_IDS.approved}`, { heading: 'Ismail Applicant' });
+    await expect(mainText(page, /500\.00, posted to the accounts at admission/)).toBeVisible();
+    await main(page).getByRole('button', { name: 'Admit as a member' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(/The entrance fee of KES.500\.00 is posted/)).toBeVisible();
+    await expect(dialog.getByText(/has the same payment reference/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Admit as a member' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(main(page).getByRole('link', { name: 'JE-000030' })).toHaveAttribute(
+      'href',
+      /^\/accounting\/journals\/[0-9a-f-]{36}$/,
+    );
+  });
+
+  test('admits nobody while the entrance fee can’t be posted', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-queue-no-fee-rule');
+    await enterAdmin(page, `/members/${MEMBER_IDS.approved}`, { heading: 'Ismail Applicant' });
+    await main(page).getByRole('button', { name: 'Admit as a member' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Admit as a member' }).click();
+    await expect(
+      dialog.getByText(/^Nobody was admitted: the entrance fee can't be posted/),
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(main(page).getByRole('button', { name: 'Admit as a member' })).toBeVisible();
+  });
+
   test('sends an application back with what has to be corrected', async ({
     context,
     page,

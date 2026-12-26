@@ -270,6 +270,15 @@ approved may admit.
 
 `admit` gives the member number and `admitted_on`, the business date: read the member for them.
 
+`GET /api/v1/members/{id}/admission-fee` (`member.view`, target-aware) is what a member is, or was, charged: `state`, `amount` (a decimal
+string), `currency_code`, `bylaw_version_number`, `payment_reference_recorded`, `problems`, `warnings`, `other_members_with_reference` and
+`journal` (`{id, reference}`). `DUE` is posted by `admit`; `POSTED` has its journal, which `journal.view` opens; `NONE` charges nothing; and
+`UNKNOWN` can't be read, `problems` saying why (no business date, no by-laws). `problems` of a `DUE` fee are what `admit` would refuse:
+`member.admission_branch_not_selected`, `member.payment_reference_missing`, `member.admission_fee_currency`. A missing posting rule, account
+or period shows at `admit` alone, as an `accounting.*` 409. `PAYMENT_REFERENCE_ALREADY_USED` only warns. The fee is that of the by-laws the
+application was submitted under. A rule whose legs name roles is posted with the approved mapping set whose id is in the setting
+`member_fee_mapping_set_id`.
+
 `POST /api/v1/members/{id}/withdraw` with `{row_version, reason}` (a reason of 1 to 500 characters; the screen asks for 3) and an
 `Idempotency-Key` gives up a `DRAFT` or an `APPROVED` application, and answers `{id, status, row_version}`. Its author needs
 `member.capture` at the member's branch, and anybody else, or an author without it, `member.approve`. The identity numbers are free again and

@@ -1278,6 +1278,64 @@ test.describe('fake API acts on an application (platform #543)', () => {
     });
   });
 
+  test('says what a member is charged, and posts it with the admission', async ({ request }) => {
+    const { get, send } = await reader(request, 'members-queue', IDS.headOffice);
+    const fee = async (id: string) =>
+      (await (await get(`/${id}/admission-fee`)).json()) as Record<string, unknown>;
+    expect(await fee(MEMBER_IDS.approved)).toEqual({
+      state: 'DUE',
+      amount: '500',
+      currency_code: 'KES',
+      bylaw_version_number: 1,
+      payment_reference_recorded: true,
+      problems: [],
+      warnings: ['PAYMENT_REFERENCE_ALREADY_USED'],
+      other_members_with_reference: 1,
+      journal: null,
+    });
+    expect(await fee(MEMBER_IDS.rejected)).toMatchObject({ state: 'NONE', amount: null });
+    await send('POST', `/${MEMBER_IDS.approved}/admit`, { row_version: 2 });
+    expect(await fee(MEMBER_IDS.approved)).toMatchObject({
+      state: 'POSTED',
+      journal: { reference: 'JE-000030' },
+    });
+
+    // By-laws that charge nothing.
+    const free = await reader(request, 'members-queue-no-fee', IDS.headOffice);
+    expect(await (await free.get(`/${MEMBER_IDS.approved}/admission-fee`)).json()).toMatchObject({
+      state: 'NONE',
+      warnings: [],
+      other_members_with_reference: 0,
+    });
+
+    // The fee is that of the by-laws the application was submitted under, whatever they say since.
+    const raised = await reader(request, 'members-queue-fee-raised', IDS.headOffice);
+    const charged = async (id: string) =>
+      (await (await raised.get(`/${id}/admission-fee`)).json()) as Record<string, unknown>;
+    const agreed = { amount: '500', bylaw_version_number: 1 };
+    expect(await charged(MEMBER_IDS.draft)).toMatchObject({
+      state: 'DUE',
+      amount: '750',
+      bylaw_version_number: 2,
+    });
+    expect(await charged(MEMBER_IDS.approved)).toMatchObject({ state: 'DUE', ...agreed });
+    await raised.send('POST', `/${MEMBER_IDS.approved}/admit`, { row_version: 2 });
+    expect(await charged(MEMBER_IDS.approved)).toMatchObject({ state: 'POSTED', ...agreed });
+
+    const refused = await reader(request, 'members-queue-no-fee-rule', IDS.headOffice);
+    const response = await refused.send('POST', `/${MEMBER_IDS.approved}/admit`, {
+      row_version: 2,
+    });
+    expect([response.status(), await codeOf(response)]).toEqual([
+      409,
+      'accounting.posting_rule_not_found',
+    ]);
+    expect(await (await refused.get(`/${MEMBER_IDS.approved}`)).json()).toMatchObject({
+      status: 'APPROVED',
+      member_number: null,
+    });
+  });
+
   test('approves a checked application, and rejects one for good', async ({ request }) => {
     for (const [act, status] of [
       ['approve', 'APPROVED'],
