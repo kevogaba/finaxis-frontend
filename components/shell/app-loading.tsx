@@ -17,6 +17,7 @@ const WORKSPACES: readonly (string | undefined)[] = [
   'admin',
   'accounting',
   'members',
+  'shares',
   'platform-admin',
   'profile',
   ...WITHOUT_RAIL,

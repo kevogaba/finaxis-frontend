@@ -14,6 +14,7 @@ import { administrationNavigationItems } from '@/modules/administration/administ
 import { HOME_PATH } from '@/modules/home/landing';
 import type { TenantModuleId } from '@/modules/home/tenant-modules';
 import { membersNavigationItems } from '@/modules/members/members-navigation';
+import { sharesNavigationItems } from '@/modules/shares/shares-navigation';
 import { platformAdministrationNavigationItems } from '@/modules/platform-administration/platform-administration-navigation';
 import { UnsavedChangesProvider } from '@/components/navigation/unsaved-changes';
 import { AppFooter } from './app-footer';
@@ -30,6 +31,7 @@ const NAVIGATION: Record<WorkspaceId, readonly WorkspaceNavigationItem[]> = {
   'platform-administration': platformAdministrationNavigationItems,
   accounting: accountingNavigationItems,
   members: membersNavigationItems,
+  shares: sharesNavigationItems,
   home: [],
 };
 
