@@ -6,7 +6,15 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, problem, readBody, stringField, UUID } from '../http.mts';
+import {
+  objectBody,
+  problem,
+  ProblemError,
+  readBody,
+  sendJson,
+  stringField,
+  UUID,
+} from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { sendNamed } from '../named.mts';
@@ -55,8 +63,9 @@ import { requireRatesWithinTolerance } from './exchange-rate-tolerances.mts';
  * approve (`requireRatesWithinTolerance`); no ordinary accounting scenario has one.
  *
  * Not modelled (the fake's limits): the FX rounding line, control-account references, a settlement's
- * restatement at its carried value on approval, and the close-readiness link to pending journals
- * (slice 3's fake close stays as it is).
+ * restatement at its carried value on approval (the preview shows one, every balance being carried at
+ * `CARRYING_RATE`), and the close-readiness link to pending journals (slice 3's fake close stays as
+ * it is).
  */
 
 const STATUSES: readonly string[] = ['DRAFT', 'PENDING_APPROVAL', 'POSTED', 'CANCELLED'];
@@ -1163,6 +1172,129 @@ function businessDateOf(state: RunState, organisationId: string): string | null 
 
 // --- Routes -----------------------------------------------------------------------------------
 
+/** The rate this fake carries every foreign balance at, so that a settlement realises something. */
+const CARRYING_RATE = decOf('130');
+
+/** Runs a check, or answers what it refused with. */
+function refusalOf(check: () => void): { code: string; detail: string }[] {
+  try {
+    check();
+    return [];
+  } catch (error) {
+    if (!(error instanceof ProblemError)) throw error;
+    return [{ code: error.problem.code, detail: error.problem.detail }];
+  }
+}
+
+/** Where the journal would post: its date, then the period (`ManualJournalPreviewService`). */
+function requirePlace(state: RunState, access: AccessContext, journal: FakeManualJournal): void {
+  const today = businessDateOf(state, access.organisation.id);
+  if (today === null) throw businessDateUnavailable();
+  const posting = journal.postingDate ?? today;
+  if (posting > today) throw postingDateInFuture();
+  const period = fiscalPeriodCovering(state, posting);
+  if (period === undefined) throw fiscalPeriodNotFound();
+  if (period.status === 'FUTURE') throw fiscalPeriodNotYetOpen();
+  if (period.status === 'CLOSED') throw fiscalPeriodClosed();
+  if (period.status === 'LOCKED') throw fiscalPeriodLocked();
+}
+
+function requireSettled(state: RunState, access: AccessContext, journal: FakeManualJournal): void {
+  requireConverted(journal.lines);
+  const currency = access.organisation.baseCurrencyCode;
+  requireRatesWithinTolerance(
+    state,
+    currency,
+    journal.lines.map((line) => ({
+      currencyCode: line.currencyCode,
+      rate: line.functionalPerUnitRate,
+    })),
+    journal.postingDate ?? businessDateOf(state, access.organisation.id) ?? '',
+  );
+  requireBalanced(journal.lines);
+}
+
+const decText = (value: Dec): string => {
+  const digits = String(value.units).padStart(value.scale + 1, '0');
+  return atStorageScale(
+    value.scale === 0 ? digits : `${digits.slice(0, -value.scale)}.${digits.slice(-value.scale)}`,
+  );
+};
+
+/** The journal's lines as posting would write them: a settlement at its carried value, and its gain. */
+function previewWire(state: RunState, access: AccessContext, journal: FakeManualJournal) {
+  const currency = access.organisation.baseCurrencyCode;
+  const minor = minorOf(currency);
+  const problems = [
+    ...refusalOf(() => {
+      requirePlace(state, access, journal);
+    }),
+    ...refusalOf(() => {
+      requireSettled(state, access, journal);
+    }),
+  ];
+  const settled = problems.length === 0;
+  const plain = journal.lines.map(lineWire(state));
+  const realised = chartOf(state).find((account) => account.designation === 'FX_REALISED');
+  type PreviewLine = (typeof plain)[number] & {
+    market_functional_amount: string | null;
+    added_on_posting: boolean;
+  };
+  const lines = plain.flatMap((line): PreviewLine[] => {
+    const base = { ...line, market_functional_amount: null, added_on_posting: false };
+    if (!settled || !line.settles_at_carrying || line.functional_amount === null || !realised) {
+      return [base];
+    }
+    const market = decOf(line.functional_amount);
+    const carried = roundHalfEven(multiplyDec(decOf(line.amount), CARRYING_RATE), minor);
+    const gap = compareDec(market, carried);
+    const restated = {
+      ...base,
+      functional_amount: decText(carried),
+      market_functional_amount: line.functional_amount,
+    };
+    if (gap === 0) return [restated];
+    const at = roundHalfEven(market, minor).units - carried.units;
+    const difference = decText({ units: at < ZERO ? -at : at, scale: minor });
+    return [
+      restated,
+      {
+        ...base,
+        account_id: realised.id,
+        ...lineAccountWire(state, realised.id),
+        // What balances the line once it is restated.
+        side: gap > 0 ? line.side : line.side === 'DEBIT' ? 'CREDIT' : 'DEBIT',
+        amount: difference,
+        currency_code: currency,
+        narrative: null,
+        functional_per_unit_rate: '1.0000000000',
+        functional_amount: difference,
+        settles_at_carrying: false,
+        added_on_posting: true,
+      },
+    ];
+  });
+  // The platform appends what posting adds after the entered lines.
+  lines.sort((a, b) => Number(a.added_on_posting) - Number(b.added_on_posting));
+  const total = (side: string) =>
+    settled
+      ? decText(
+          sumOf(
+            lines
+              .filter((line) => line.side === side)
+              .map((line) => decOf(line.functional_amount ?? '0')),
+          ),
+        )
+      : null;
+  return {
+    functional_currency_code: currency,
+    lines: lines.map((line, index) => ({ ...line, line_number: index + 1 })),
+    total_debit_functional: total('DEBIT'),
+    total_credit_functional: total('CREDIT'),
+    problems,
+  };
+}
+
 /** The list's `size` (default 25, 1 to 100; anything else is `invalid_parameter`). */
 function listSizeOf(query: URLSearchParams): number {
   const raw = query.get('size');
@@ -1249,6 +1381,15 @@ export const manualJournalRoutes: readonly Route[] = [
     requireAuthority(access, ['journal.view']);
     requirePermission(access, 'journal.view');
     sendNamed(context, journalWire(access, journalOr404(context.state, idParam(context))));
+  }),
+
+  route('GET', '/api/v1/accounting/manual-journals/:journal_id/preview', (context) => {
+    const access = manualJournalAccess(context);
+    requireAuthority(access, ['journal.view']);
+    requirePermission(access, 'journal.view');
+    const journal = journalOr404(context.state, idParam(context));
+    if (!['DRAFT', 'PENDING_APPROVAL'].includes(journal.status)) throw transitionNotAllowed();
+    sendJson(context.res, 200, previewWire(context.state, access, journal));
   }),
 
   route('GET', '/api/v1/accounting/manual-journals/:journal_id/revisions', (context) => {

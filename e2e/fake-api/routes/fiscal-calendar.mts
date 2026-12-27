@@ -11,6 +11,7 @@ import { recordAuditEvent } from '../audit-log.mts';
 import {
   objectBody,
   problem,
+  type ProblemError,
   readBody,
   sendJson,
   sendNoContent,
@@ -825,9 +826,35 @@ function requireReopenOrder(cal: Calendar, period: FakeFiscalPeriod): void {
 }
 
 /**
- * The readiness of a direct close or an approval (`FiscalPeriodCloseReadinessPolicy`), in its
- * order: the business date, the period's end, then every earlier period closed. Returns the date.
+ * Everything that would refuse a direct close or an approval (`FiscalPeriodCloseReadinessPolicy`),
+ * in its order: the period's end, every earlier period closed, then the year's own account.
  */
+function closeProblems(
+  cal: Calendar,
+  state: RunState,
+  access: AccessContext,
+  period: FakeFiscalPeriod,
+  closeBeforeEnd: boolean,
+): ProblemError[] {
+  const today = businessDateOf(state, access.organisation.id);
+  if (today === null) return [businessDateUnavailable()];
+  const year = finalOf(cal, period);
+  const earlierOpen = cal.periods.some(
+    (candidate) =>
+      candidate.startDate < period.startDate &&
+      candidate.status !== 'CLOSED' &&
+      candidate.status !== 'LOCKED',
+  );
+  return [
+    ...(today <= period.endDate && (!closeBeforeEnd || year !== undefined) ? [notEnded()] : []),
+    ...(earlierOpen ? [previousNotClosed()] : []),
+    ...(year !== undefined && retainedEarningsOf(state) === undefined
+      ? [retainedEarningsMissing()]
+      : []),
+  ];
+}
+
+/** The first of them refuses the close. Returns the business date. */
 function requireReady(
   cal: Calendar,
   state: RunState,
@@ -835,20 +862,10 @@ function requireReady(
   period: FakeFiscalPeriod,
   closeBeforeEnd: boolean,
 ): string {
+  const [first] = closeProblems(cal, state, access, period, closeBeforeEnd);
+  if (first !== undefined) throw first;
   const today = businessDateOf(state, access.organisation.id);
   if (today === null) throw businessDateUnavailable();
-  const ended = today > period.endDate;
-  const year = finalOf(cal, period);
-  if (!ended && (!closeBeforeEnd || year !== undefined)) throw notEnded();
-  const earlierOpen = cal.periods.some(
-    (candidate) =>
-      candidate.startDate < period.startDate &&
-      candidate.status !== 'CLOSED' &&
-      candidate.status !== 'LOCKED',
-  );
-  if (earlierOpen) throw previousNotClosed();
-  if (year !== undefined && retainedEarningsOf(state) === undefined)
-    throw retainedEarningsMissing();
   return today;
 }
 
@@ -1064,6 +1081,22 @@ export const fiscalCalendarRoutes: readonly Route[] = [
       return;
     }
     sendNamed(context, evidenceWire(evidence));
+  }),
+
+  route('GET', '/api/v1/accounting/fiscal-periods/:period_id/close-readiness', (context) => {
+    const access = calendarAccess(context);
+    requireAuthority(access, ['fiscal_period.view']);
+    const cal = calendarOf(context.state);
+    const period = periodOr404(cal, idParam(context, 'period_id'));
+    const early = context.query.get('before_period_end') ?? 'false';
+    if (early !== 'true' && early !== 'false') {
+      throw problem(400, 'invalid_parameter', 'The before_period_end parameter is not a boolean.');
+    }
+    requireOpen(period);
+    const problems = closeProblems(cal, context.state, access, period, early === 'true').map(
+      ({ problem: { code, detail } }) => ({ code, detail }),
+    );
+    sendJson(context.res, 200, { ready: problems.length === 0, problems });
   }),
 
   route('POST', '/api/v1/accounting/fiscal-periods/:period_id/open', async (context) => {

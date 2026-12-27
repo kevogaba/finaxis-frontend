@@ -111,6 +111,36 @@ export const manualJournalSchema = summaryWireSchema
 
 export type ManualJournal = z.output<typeof manualJournalSchema>;
 
+/**
+ * `ManualJournalPreviewResponse`: the lines as the journal would post them now, or as entered when
+ * they can't be settled, and the code of everything that would refuse the posting.
+ */
+export const journalPreviewSchema = z
+  .object({
+    functional_currency_code: z.string(),
+    lines: z.array(
+      lineWireSchema.extend({
+        market_functional_amount: decimalSchema.nullable(),
+        added_on_posting: z.boolean(),
+      }),
+    ),
+    problems: z.array(z.object({ code: z.string() })),
+  })
+  .transform((wire) => ({
+    functionalCurrencyCode: wire.functional_currency_code,
+    lines: wire.lines.map((line) => ({
+      ...manualJournalLineSchema.parse(line),
+      marketFunctionalAmount:
+        line.market_functional_amount === null
+          ? null
+          : trimToMinorUnit(line.market_functional_amount, wire.functional_currency_code),
+      addedOnPosting: line.added_on_posting,
+    })),
+    problems: wire.problems.map((problem) => problem.code),
+  }));
+
+export type JournalPreviewResult = z.output<typeof journalPreviewSchema>;
+
 /** A keyset page of summaries, newest first; `next_cursor` is the last id returned on a full page. */
 export const manualJournalPageSchema = keysetPageSchema(manualJournalSummarySchema);
 

@@ -50,9 +50,22 @@ function heldBy(state: RunState, accountId: string): FakeReportingLine[] {
     );
 }
 
+const EXPECTED = 'expected_reporting_line_ids';
+
+/** The lines the caller read the account with, or null when it doesn't say. */
+function expectedLines(raw: unknown): string[] | null {
+  const ids = objectBody(raw, ['classifications', EXPECTED])[EXPECTED] ?? null;
+  if (ids === null) return null;
+  if (!Array.isArray(ids)) throw invalidJson();
+  return ids.map((id: unknown) => {
+    if (typeof id !== 'string' || !UUID.test(id)) throw invalidJson();
+    return id.toLowerCase();
+  });
+}
+
 /** The body's line ids, after its shape and each line's own checks. */
 function wantedLines(raw: unknown): { scheme: string; statementCode: string; lineId: string }[] {
-  const list = objectBody(raw, ['classifications']).classifications;
+  const list = objectBody(raw, ['classifications', EXPECTED]).classifications;
   if (list !== undefined && list !== null && !Array.isArray(list)) throw invalidJson();
   const items: unknown[] | null = list ?? null;
   if (items === null || items.length > 50) {
@@ -108,6 +121,7 @@ async function replaceClassifications(context: RouteContext): Promise<void> {
   const id = pathId(context, 'account_id');
   const raw = await readBody(context.req);
   const wanted = wantedLines(raw);
+  const expected = expectedLines(raw);
   authorise(access, 'gl_account.update');
   sendIdempotent(context, raw, () => {
     const { state } = context;
@@ -115,6 +129,13 @@ async function replaceClassifications(context: RouteContext): Promise<void> {
     if (!['DRAFT', 'ACTIVE', 'INACTIVE'].includes(account.status)) throw notAmendable();
     if (account.status === 'DRAFT' && account.createdBy !== access.claims.userId) {
       throw notTheMaker();
+    }
+    const held = heldBy(state, id).map((line) => line.id);
+    if (
+      expected !== null &&
+      (new Set(expected).size !== held.length || held.some((line) => !expected.includes(line)))
+    ) {
+      throw problem(409, 'accounting.gl_account_classifications_changed', 'The lines changed.');
     }
     const keys = new Set(wanted.map((item) => `${item.scheme}|${item.statementCode}`));
     if (keys.size !== wanted.length) throw refused('classification_invalid');

@@ -33,6 +33,9 @@ export type JournalTableLine = Pick<
   subledgerReference?: string | null;
   /** A manual line's flag; a posted line has none. */
   settlesAtCarrying?: boolean;
+  /** Two of a preview's facts: what the line is worth at its rate, and that posting adds it. */
+  marketFunctionalAmount?: string | null;
+  addedOnPosting?: boolean;
 };
 
 /** A plain decimal (no grouping) when the currency is unknown: the amount is shown as stored. */
@@ -44,19 +47,24 @@ interface JournalLinesTableProps {
   lines: readonly JournalTableLine[];
   /** The organisation's functional currency, or `null` when it could not be read. */
   functionalCurrency: string | null;
+  label?: string;
 }
 
 /**
  * A journal's lines with exact totals. Server Component. Each amount sits in its side's column in
  * the line's own currency; the totals row and the balance line are in the functional currency.
  */
-export function JournalLinesTable({ lines, functionalCurrency }: JournalLinesTableProps) {
+export function JournalLinesTable({
+  lines,
+  functionalCurrency,
+  label = 'Journal lines',
+}: JournalLinesTableProps) {
   const totals = journalTotals(lines, functionalCurrency);
   const difference = totals.difference;
   return (
     <Box sx={{ display: 'grid', gap: 2 }}>
-      <TableContainer tabIndex={0} role="region" aria-label="Journal lines table">
-        <Table aria-label="Journal lines" sx={{ minWidth: 880 }}>
+      <TableContainer tabIndex={0} role="region" aria-label={`${label} table`}>
+        <Table aria-label={label} sx={{ minWidth: 880 }}>
           <TableHead>
             <TableRow>
               <TableCell>No.</TableCell>
@@ -89,6 +97,17 @@ export function JournalLinesTable({ lines, functionalCurrency }: JournalLinesTab
                     {line.settlesAtCarrying && (
                       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                         Settles at the carrying value
+                      </Typography>
+                    )}
+                    {line.marketFunctionalAmount && (
+                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                        Worth {money(line.marketFunctionalAmount, functionalCurrency)} at the rate
+                        given
+                      </Typography>
+                    )}
+                    {line.addedOnPosting && (
+                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                        Added on posting: the realised {isDebit ? 'loss' : 'gain'}
                       </Typography>
                     )}
                   </TableCell>

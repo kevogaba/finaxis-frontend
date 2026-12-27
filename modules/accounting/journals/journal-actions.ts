@@ -12,6 +12,13 @@ import { uuidSchema } from '@/lib/api/wire';
 import { toWireDate } from '@/lib/accounting/wire-date';
 import { canReadRates } from '../exchange-rates/rate-rules';
 import { manualJournalSummarySchema } from './journal-contract';
+import {
+  APPROVE_LINE_CAUSES,
+  LINE_CAUSES,
+  onField,
+  type Failures,
+  type Named,
+} from './journal-failures';
 import { journalFormSchemaFor, journalFromForm } from './journal-form-schema';
 import { REASON_REQUIRED, type JournalAction } from './journal-rules';
 
@@ -31,24 +38,10 @@ const reasonRequired = z
   .min(3, REASON_MIN)
   .max(500, REASON_TOO_LONG);
 
-const CHECK_FIELDS = 'Check the highlighted fields and try again.';
 const CONCURRENT = 'This journal changed while you were working. Refresh and try again.';
 const NOT_IN_STATE =
   "This journal can't take this change in its current status. Refresh and check.";
 const UNEXPECTED = 'Something went wrong. Try again in a moment.';
-
-/** A named failure: a sentence for the form, and the field a cause belongs to, when there is one. */
-interface Named {
-  formError: string;
-  fieldErrors?: Partial<Record<string, string>>;
-}
-/** Keyed by the problem code without its `accounting.` prefix. */
-type Failures = Partial<Record<string, Named>>;
-
-const onField = (field: string, message: string): Named => ({
-  formError: CHECK_FIELDS,
-  fieldErrors: { [field]: message },
-});
 
 /**
  * Replaces the generic status message with the named one for a known problem code. The backend
@@ -67,62 +60,6 @@ function namedFailure(result: ActionResult, failures: Failures): ActionResult {
     fieldErrors: { ...result.fieldErrors, ...named.fieldErrors },
   };
 }
-
-/** The causes a create, an amend, a submit and an approve share (D.6, E.4), on the lines. */
-const LINE_CAUSES: Failures = {
-  manual_journal_lines_invalid: onField(
-    'lines',
-    'A journal needs 2 to 200 lines, each with an amount above zero.',
-  ),
-  unbalanced_posting: onField('lines', 'Debits and credits must be equal.'),
-  account_not_postable: onField(
-    'lines',
-    "A line's account can't take manual entries (a header, inactive or control account, or one closed to manual posting). Choose another account.",
-  ),
-  leg_currency_not_account_currency: onField(
-    'lines',
-    "A line's currency must be its account's currency.",
-  ),
-  exchange_rate_invalid: onField(
-    'lines',
-    'A rate must be positive, and exactly 1 for a line in the functional currency.',
-  ),
-  functional_amount_mismatch: onField(
-    'lines',
-    "A line's functional amount doesn't match its amount times its rate. Check the rate.",
-  ),
-  functional_amount_rounds_to_zero: onField(
-    'lines',
-    "A line's amount converts to less than the smallest unit of the functional currency.",
-  ),
-  amount_not_positive: onField('lines', 'Every amount must be above zero.'),
-  amount_precision_exceeded: onField(
-    'lines',
-    'An amount has more decimal places than its currency allows.',
-  ),
-  amount_too_large: onField('lines', 'An amount is too large: at most 17 digits before the point.'),
-  currency_invalid: onField('lines', "A line's currency isn't supported."),
-  settlement_not_reducing: onField(
-    'lines',
-    'A line that settles at the carrying value must be on a foreign-currency monetary account, and reduce its balance by no more than what is there.',
-  ),
-  settlement_lines_not_combined: onField(
-    'lines',
-    'Only one line per account can settle at the carrying value. Combine them into one.',
-  ),
-  fx_realised_account_missing: onField(
-    'lines',
-    'Settling at the carrying value needs an account with the Realised FX gain or loss designation. Set one up in the chart of accounts first.',
-  ),
-  retained_earnings_account_restricted: onField(
-    'lines',
-    'A line is on the retained earnings account, which only the year-end close and a surplus appropriation post to. Choose another account.',
-  ),
-  statutory_reserve_account_restricted: onField(
-    'lines',
-    'A line is on the statutory reserve account, which only a surplus appropriation posts to. Choose another account.',
-  ),
-};
 
 const CREATE_FAILURES: Failures = {
   ...LINE_CAUSES,
@@ -200,18 +137,6 @@ function journalVerb(
       return null;
   }
 }
-
-const APPROVE_LINE_CAUSES: Failures = {
-  ...LINE_CAUSES,
-  exchange_rate_required: onField(
-    'lines',
-    'Every foreign-currency line needs its exchange rate before the journal can be submitted. Edit the draft to add them.',
-  ),
-  settlement_carrying_value_zero: onField(
-    'lines',
-    "A line can't settle at the carrying value, because the balance it settles is carried at zero. Clear that option on the line.",
-  ),
-};
 
 const TRANSITION_FAILURES: Record<JournalTransition, Failures> = {
   submit: {

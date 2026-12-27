@@ -32,6 +32,7 @@ import {
 } from '@/modules/accounting/fiscal/fiscal-query';
 import {
   getCloseEvidence,
+  getCloseReadiness,
   getFiscalPeriod,
   getFiscalYear,
   getPendingCloseRequest,
@@ -165,6 +166,13 @@ export default async function FiscalPeriodRecordPage({
 
   const actions = availablePeriodActions(holder, record, pendingRequest, switchState, callerId);
   const decisions = availableRequestDecisions(holder, pendingRequest, callerId);
+  // Read only for someone the dialogs will show it to. When it fails they say so, and still work.
+  const mayAct =
+    decisions.includes('approve') ||
+    actions.some((action) => action === 'close' || action === 'requestClose');
+  const readiness = mayAct
+    ? await load(getCloseReadiness(periodId, pendingRequest?.closeBeforePeriodEnd ?? false))
+    : null;
   // Unknown when the year read failed: the dialogs then say only what holds for any period.
   const closesYear = year.ok && closesFiscalYear(record, year.value) ? year.value.name : null;
   // R21: the reports a period can be read over, for a holder who reads reports.
@@ -224,6 +232,7 @@ export default async function FiscalPeriodRecordPage({
             request={pendingRequest === null ? null : { id: pendingRequest.id, decisions }}
             links={links}
             closesYear={closesYear}
+            closeProblems={readiness === null ? [] : readiness.ok ? readiness.value : null}
             contextOrganisationId={contextOrganisationId}
           />
         }

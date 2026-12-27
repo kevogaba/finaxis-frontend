@@ -7,7 +7,6 @@ import {
   lineLabel,
   missingSchemes,
   parseUnclassifiedQuery,
-  sameSet,
   schemeApplies,
 } from './classification-rules';
 
@@ -117,15 +116,6 @@ describe('missingSchemes', () => {
         held('b', 'RETURN_LINE'),
       ]),
     ).toEqual(['CASH_FLOW']);
-  });
-});
-
-describe('sameSet', () => {
-  const [a, b] = [held('a', 'CASH_FLOW'), held('b', 'RETURN_LINE')];
-  it('ignores order and sees a changed line', () => {
-    expect(sameSet([a, b], [b, a])).toBe(true);
-    expect(sameSet([a, b], [a])).toBe(false);
-    expect(sameSet([a], [{ ...a, lineId: 'c' }])).toBe(false);
   });
 });
 

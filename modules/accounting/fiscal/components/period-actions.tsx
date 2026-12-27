@@ -5,11 +5,14 @@ import Checkbox from '@mui/material/Checkbox';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
+import Alert from '@mui/material/Alert';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
 import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
+import { ProblemList } from '@/components/data-display/problem-list';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import type { ActionResult } from '@/lib/api/action-result';
+import { closeProblemMessage } from '../close-problems';
 import { closeRequestDecisionAction, periodTransitionAction } from '../fiscal-actions';
 import type { PeriodAction, RequestDecision } from '../fiscal-rules';
 
@@ -25,6 +28,8 @@ interface PeriodActionsProps {
   links?: readonly HeaderAction[];
   /** The fiscal year this period's close also closes, or `null` for an ordinary period. */
   closesYear?: string | null;
+  /** The code of everything that would refuse the close as the books stand; `null` when unread. */
+  closeProblems?: readonly string[] | null;
   /** The organisation the page rendered for (sent with each submit). */
   contextOrganisationId?: string;
 }
@@ -168,6 +173,41 @@ function CloseBeforeEndField({ message }: { message: string | undefined }) {
   );
 }
 
+const STANDING: Record<'close' | 'requestClose' | 'approve', string> = {
+  close: 'Closing now would be refused.',
+  requestClose:
+    'You can send the request now, but the period closes only when these are put right.',
+  approve: 'Approving now would be refused.',
+};
+
+/** What would refuse the close as the page was read. It stops nobody: the platform judges again. */
+function CloseProblems({
+  act,
+  codes,
+  closesYear,
+}: {
+  act: 'close' | 'requestClose' | 'approve';
+  codes: readonly string[] | null;
+  closesYear: boolean;
+}) {
+  if (codes === null) {
+    return (
+      <Alert severity="info" role="note">
+        What stands in the way of the close couldn&apos;t be checked just now. The close itself
+        checks it again.
+      </Alert>
+    );
+  }
+  if (codes.length === 0) return null;
+  const reader = act === 'approve' ? 'approve' : 'ask';
+  return (
+    <Alert severity="warning" role="note">
+      {STANDING[act]}
+      <ProblemList messages={codes.map((code) => closeProblemMessage(code, reader, closesYear))} />
+    </Alert>
+  );
+}
+
 /** The next step, its counterpart, and the rest: the first of each that is open goes to a button. */
 const PRIMARY: readonly PeriodAction[] = ['open', 'close'];
 const SECONDARY: readonly PeriodAction[] = ['requestClose', 'reopen'];
@@ -184,6 +224,7 @@ export function PeriodActions({
   request = null,
   links = [],
   closesYear = null,
+  closeProblems = [],
   contextOrganisationId,
 }: PeriodActionsProps) {
   const notify = useToast();
@@ -248,7 +289,11 @@ export function PeriodActions({
         return decision === 'reject' ? (
           <ReasonDialog key={decision} {...shared} reason="required" />
         ) : (
-          <ConfirmDialog key={decision} {...shared} />
+          <ConfirmDialog key={decision} {...shared}>
+            {decision === 'approve' && (
+              <CloseProblems act="approve" codes={closeProblems} closesYear={closesYear !== null} />
+            )}
+          </ConfirmDialog>
         );
       })}
       {actions.map((action) => {
@@ -279,8 +324,7 @@ export function PeriodActions({
           );
         }
         // The platform ignores an early close on a year's last period, so it isn't offered there.
-        const hasCheckbox =
-          closesYear === null && (action === 'close' || action === 'requestClose');
+        const closing = action === 'close' || action === 'requestClose' ? action : null;
         return (
           <ReasonDialog
             key={action}
@@ -292,11 +336,20 @@ export function PeriodActions({
             action={bound}
             tone={copy.tone === 'error' ? 'error' : 'default'}
             fields={
-              hasCheckbox
-                ? (fieldErrors) => (
-                    <CloseBeforeEndField message={fieldErrors.closeBeforePeriodEnd} />
+              closing === null
+                ? undefined
+                : (fieldErrors) => (
+                    <>
+                      <CloseProblems
+                        act={closing}
+                        codes={closeProblems}
+                        closesYear={closesYear !== null}
+                      />
+                      {closesYear === null && (
+                        <CloseBeforeEndField message={fieldErrors.closeBeforePeriodEnd} />
+                      )}
+                    </>
                   )
-                : undefined
             }
             onClose={onClose}
             onSuccess={onSuccess}

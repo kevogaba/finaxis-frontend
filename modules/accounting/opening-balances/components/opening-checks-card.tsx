@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { ProblemList } from '@/components/data-display/problem-list';
 import { SectionCard } from '@/components/data-display/section-card';
 import type { OpeningProblem } from '../opening-contract';
 import { openingProblemMessage } from '../opening-failures';
@@ -39,17 +40,7 @@ export function OpeningChecksCard({ status, problems }: OpeningChecksCardProps) 
           {problems.length === 0 ? sentences.ready : sentences.not}
         </Typography>
         {ofBatch.length > 0 && (
-          <Box
-            component="ul"
-            aria-label="What stands in the way"
-            sx={{ listStyle: 'disc', m: 0, pl: 5, display: 'grid', gap: 1 }}
-          >
-            {ofBatch.map(({ code }) => (
-              <Typography key={code} component="li" variant="body2">
-                {openingProblemMessage(code)}
-              </Typography>
-            ))}
-          </Box>
+          <ProblemList messages={ofBatch.map(({ code }) => openingProblemMessage(code))} />
         )}
         {ofLines.length > 0 && (
           <RowProblemsTable

@@ -58,6 +58,11 @@ test.describe('fake API account classification', () => {
         headers: { ...headers, 'Idempotency-Key': randomUUID() },
         data: { classifications },
       });
+    const stale = await request.put(api(LINES), {
+      headers: { ...headers, 'Idempotency-Key': randomUUID() },
+      data: { classifications: [CASH], expected_reporting_line_ids: [] },
+    });
+    expect(await outcome(stale)).toEqual([409, 'accounting.gl_account_classifications_changed']);
     const saved = await put([CASH, wanted('RETURN_LINE', 'MSP2_05', 6)]);
     expect(saved.status()).toBe(200);
     expect(await saved.json()).toEqual([CASH, wanted('RETURN_LINE', 'MSP2_05', 6)]);

@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 import type { ActionResult } from '@/lib/api/action-result';
 
-const { apiPut, readClassifications } = vi.hoisted(() => ({
+const { apiPut } = vi.hoisted(() => ({
   apiPut: vi.fn((_path: string, _body: unknown, _key: string) => Promise.resolve<unknown>([])),
-  readClassifications: vi.fn((_id: string) => Promise.resolve<unknown>([])),
 }));
 
 vi.mock('next/cache', () => ({ refresh: vi.fn() }));
@@ -18,7 +17,6 @@ vi.mock('@/lib/api/tenant-api', () => ({
 }));
 vi.mock('./classification-service', () => ({
   classificationsPath: (id: string) => `/lines/${id}`,
-  readClassifications: (id: string) => readClassifications(id),
 }));
 
 /** The code the backend refuses with on the next call, or null to accept. */
@@ -65,8 +63,6 @@ function form(opened: unknown, items: unknown): FormData {
 beforeEach(() => {
   refusal = null;
   apiPut.mockClear();
-  readClassifications.mockReset();
-  readClassifications.mockResolvedValue([item(1)]);
 });
 
 describe('classifyAccountAction', () => {
@@ -84,24 +80,10 @@ describe('classifyAccountAction', () => {
             reporting_line_id: item(2).lineId,
           },
         ],
+        expected_reporting_line_ids: [item(1).lineId],
       },
       KEY,
     );
-  });
-
-  it('sends nothing when the set changed after the page opened', async () => {
-    readClassifications.mockResolvedValue([item(3)]);
-    const result = await classifyAccountAction(null, form([item(1)], [item(2)]));
-    expect(result).toMatchObject({ ok: false, code: 'classification_changed' });
-    expect(apiPut).not.toHaveBeenCalled();
-  });
-
-  it('replays a save that already landed', async () => {
-    readClassifications.mockResolvedValue([item(2)]);
-    await expect(classifyAccountAction(null, form([item(1)], [item(2)]))).rejects.toThrow(
-      'NEXT_REDIRECT',
-    );
-    expect(apiPut).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a list it cannot read', async () => {
@@ -112,6 +94,7 @@ describe('classifyAccountAction', () => {
   });
 
   it.each([
+    ['accounting.gl_account_classifications_changed', /after you opened this page/],
     ['accounting.gl_account_unclassified', /marked as required/],
     ['accounting.classification_line_invalid', /no longer in force/],
     ['accounting.gl_account_not_the_maker', /Only the author/],

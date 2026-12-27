@@ -160,11 +160,13 @@ ledger's is, and make the keyset cursors share one envelope and one error status
   period cannot reopen it (and the same for lock) is known to the UI only from the refusal, so Reopen and
   Lock are shown enabled and the named refusal appears in the dialog. Ask: `closed_by` on
   `FiscalPeriodResponse`.
-- **AG-11: close requests name people by user id only.** No user read is open to every `fiscal_period.view`
+- **AG-11: close requests name people by user id only. Answered:** `people` on the request, which `apiGet` keeps and
+  `resolveUserNames` reads. How it was: No user read is open to every `fiscal_period.view`
   holder, so the UI shows "You" or "Another member" with a short id. Ask: `requested_by_name` and
   `decided_by_name`, or actor references.
 - **AG-12: the `201` of a close request sets `Location` to `/fiscal-period-close-requests/{id}`, which has no
-  `GET` route**, although the service has a `get`. Ask: expose it, so a request can be opened by id.
+  `GET` route. Answered:** the route exists, under `fiscal_period.view`. No page needs it: a request is shown on its
+  period. How it was: No route, although the service has a `get`. Ask: expose it, so a request can be opened by id.
 - **AG-13: a missing fiscal year answers `accounting.fiscal_period_not_found`, and `GET /fiscal-years` has no
   `code` or status filter.** The years list therefore has no filters; the year's periods list does filter by
   status. Ask: a year-specific not-found code and a `code` filter.
@@ -259,15 +261,14 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 
 ## Accounting completion notes (platform `643be2c`)
 
-- **AG-28: a manual journal has no preview.** A settlement line's realised gain or loss, an over-settlement and
-  a rate outside the tolerance only show on submit or approve. Ask: a preview route like the posting rules' one,
-  answering the lines as they would post and the first refusal.
+- **AG-28: a manual journal has no preview. Answered:** `GET /accounting/manual-journals/{id}/preview`, for a draft and
+  one waiting for approval. The record shows it as Checks, with the lines a settlement will post.
 - **AG-29: a close doesn't name its closing journals. Answered:** the search filters by `entry_type`, in the platform's list filters pull request. A closed year links to its closing journals. How it was: Neither the close response nor the close evidence lists
   them, and the journal search has no entry-type filter. The year record links to every journal dated the year's
   last day instead. Ask: the closing journal ids on the close evidence, or an `entry_type` filter on the search.
-- **AG-30: a close request isn't checked until it is approved.** A year-end request with no retained earnings
-  account is accepted, then refused to the second person. Ask: run the readiness checks on the request too, or a
-  read that answers them.
+- **AG-30: a close request isn't checked until it is approved. Answered:**
+  `GET /accounting/fiscal-periods/{id}/close-readiness` lists what would refuse the close. The dialogs show it, and
+  the request can still be sent.
 - **AG-31: an opening batch doesn't return its journals after approval. Answered:** the batch's `journals`, in the platform's record facts pull request. They are its approval's; each one's own page shows its reversal. How it was: `journals` is set only in the answer
   to approve and reverse, although the operations guide says `GET /{id}` has them, and the journal search has no
   entry-type or posting-request filter. The record looks through the journals of the opening date and compares
@@ -289,16 +290,18 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-37: a maker can't withdraw a pending batch. Answered:** `POST /accounting/opening-balances/{id}/withdraw`. How it
   was: Only a checker's rejection frees it. Ask: a withdraw act for
   the maker.
-- **AG-38: `accounting_draft.cancel` doesn't imply `opening_balance.view`.** A custom role can hold the right to
+- **AG-38: `accounting_draft.cancel` doesn't imply `opening_balance.view`. Answered:** cancelling an abandoned batch
+  asks for the view too, in the platform's opening-cancel-view pull request. How it was: A custom role can hold the right to
   cancel an abandoned batch without being able to see it. Ask: pair the view.
-- **AG-39: control accounts can't be opened.** No module answers for sub-ledger detail yet, so submit refuses
+- **AG-39: control accounts can't be opened. Answered:** shares and tills now answer for their own accounts
+  (`SHARE_CAPITAL` and `TELLER_CASH`); a class no module answers for is still refused. How it was: No module answers for sub-ledger detail yet, so submit refuses
   every such line. Ask: the first sub-ledger module's opening detail.
 - **AG-40: opening balances have no template or export route.** The frontend writes the template from the header
   in the contract, so a new column would break it silently, and a batch's lines can't be downloaded to correct in
   a spreadsheet. Ask: a template route, and a CSV export of a batch's lines in the import's format.
 - **AG-41: a refused batch of rates doesn't say which one was wrong. Answered:** `rates[n]` in `violations`, in the platform's decide-what-was-read pull request. The form says it on that row. How it was: Beyond field validation, `POST
 /exchange-rates` answers one code and no violations. Ask: a violation naming `rates[n]`.
-- **AG-42: a rate names people by id only.** `proposed_by` and `decided_by` need a user read to become names, so
+- **AG-42: a rate names people by id only. Answered:** `people` on the rate and on the tolerance. How it was: `proposed_by` and `decided_by` need a user read to become names, so
   a reader without one sees "Another member". Ask: names beside the ids.
 - **AG-43: rates can only be decided one by one. Answered:** `POST /exchange-rates/approve` and `/reject`, up to 100,
   all or none. The list has checkboxes.
@@ -336,9 +339,8 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   be corrected or archived. Submit, approve, reject, cancel and retire take no `row_version` (as AG-54). Ask: the people
   and times on a version, a list of versions by status, a catalogue from the product modules, an archive act, and an
   optional `row_version`.
-- **AG-56: saving an account's reporting lines takes no `row_version`.** It replaces the whole set, so two people can
-  overwrite each other. The frontend reads the set again first, which narrows the window without closing it. Ask: a
-  version on the read and the save.
+- **AG-56: saving an account's reporting lines takes no `row_version`. Answered:** `expected_reporting_line_ids` on the
+  `PUT`, and 409 `accounting.gl_account_classifications_changed`.
 - **AG-57 (resolved by the platform at `d157449`, V75): no regulatory pack has reporting lines yet** (platform #525). Until one does, the pages say there is nothing
   to choose. Ask: the first pack's lines.
 - **AG-58: a refused submit or approve doesn't say which statement or return lacks a line.** Ask: the missing schemes on

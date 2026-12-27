@@ -12,6 +12,7 @@ import {
   fiscalYearFromForm,
   type FiscalYearFormValues,
 } from './fiscal-form-schema';
+import { APPROVE_READINESS, CLOSE_READINESS } from './close-problems';
 import { REASON_REQUIRED, type PeriodAction, type RequestDecision } from './fiscal-rules';
 
 const FISCAL_YEARS = '/api/v1/accounting/fiscal-years';
@@ -96,64 +97,6 @@ const UNEXPECTED_RESULT: ActionResult = {
 };
 
 // --- Readiness (C.5) and state (C.6) causes ---------------------------------------------------
-
-/** The causes a close and a close approval share (C.5); the not-ended sentence differs per action. */
-const READINESS_COMMON: Failures = {
-  fiscal_period_previous_not_closed: {
-    formError: 'An earlier period is still open. Close it first.',
-  },
-  fiscal_period_pending_manual_journals: {
-    formError:
-      'Manual journals in this period are still drafts or awaiting approval. Post or cancel them first.',
-  },
-  // No screen resolves a break until a product module brings a sub-ledger, so none is promised.
-  fiscal_period_reconciliation_break: {
-    formError:
-      "A control account doesn't agree with its sub-ledger, so this period can't be closed. The app can't clear the difference yet. Contact support.",
-  },
-  fiscal_period_trial_balance_unbalanced: {
-    formError: "This period's trial balance doesn't balance. Correct it before closing.",
-  },
-  business_date_unavailable: {
-    formError: "The organisation's business date can't be read right now. Try again in a moment.",
-  },
-  fx_revaluation_not_current: {
-    formError:
-      "This period's FX revaluation is missing or out of date. Open FX revaluation on the period and run it first.",
-  },
-  fx_revaluation_closing_rate_missing: {
-    formError:
-      'An approved closing exchange rate for the last day of this period is missing. FX revaluation on the period shows which currencies need one.',
-  },
-  // The year's final period closes the year (platform ADR 0059).
-  fiscal_year_has_open_period: {
-    formError:
-      'This is the last period of the fiscal year, and another period of the year is still open. Close every other period first.',
-  },
-  retained_earnings_account_missing: {
-    formError:
-      'This is the last period of the fiscal year, and closing it needs an active account with the Retained earnings designation. Set one up in the chart of accounts first.',
-  },
-  year_end_close_scope_too_large: {
-    formError:
-      'More than 2,000 income and expense accounts in one branch need closing, which is more than the platform allows. Contact support.',
-  },
-};
-
-const CLOSE_READINESS: Failures = {
-  ...READINESS_COMMON,
-  fiscal_period_not_ended: {
-    formError:
-      "This period hasn't ended yet. Tick “Close before the period ends” to close it early.",
-  },
-};
-
-const APPROVE_READINESS: Failures = {
-  ...READINESS_COMMON,
-  fiscal_period_not_ended: {
-    formError: "This period hasn't ended, and the request didn't ask to close it early.",
-  },
-};
 
 /** The causes every period transition shares (C.6), the reason's among them. */
 const STATE_COMMON: Failures = {

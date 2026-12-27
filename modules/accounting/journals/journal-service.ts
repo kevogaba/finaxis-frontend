@@ -7,6 +7,7 @@ import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import {
+  journalPreviewSchema,
   manualJournalPageSchema,
   manualJournalRevisionPageSchema,
   manualJournalSchema,
@@ -47,6 +48,12 @@ export const getManualJournal = cache(async (journalId: string) => {
   const id = uuidSchema.parse(journalId);
   return await apiGet(`${MANUAL_JOURNALS}/${id}`, manualJournalSchema);
 });
+
+/** What a draft, or a journal waiting for approval, would post as the books stand. Posts nothing. */
+export async function getJournalPreview(journalId: string) {
+  const id = uuidSchema.parse(journalId);
+  return await apiGet(`${MANUAL_JOURNALS}/${id}/preview`, journalPreviewSchema);
+}
 
 /** One offset page of a journal's revisions, oldest first. */
 export async function listManualJournalRevisions(

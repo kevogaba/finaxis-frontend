@@ -9,6 +9,7 @@ import type { SwitchState } from '@/modules/administration/approvals/maker-check
 import { settingSchema } from '@/modules/administration/settings/settings-contract';
 import {
   closeEvidenceSchema,
+  closeReadinessSchema,
   closePreviewSchema,
   closeRequestPageSchema,
   fiscalPeriodPageSchema,
@@ -73,6 +74,15 @@ export async function getCloseEvidence(periodId: string) {
     closeEvidenceSchema.optional(),
   );
   return evidence ?? null;
+}
+
+/** Everything that would refuse the close of an open period as the books stand. */
+export async function getCloseReadiness(periodId: string, beforePeriodEnd: boolean) {
+  const id = uuidSchema.parse(periodId);
+  return await apiGet(
+    `${FISCAL_PERIODS}/${id}/close-readiness${toQueryString({ before_period_end: String(beforePeriodEnd) })}`,
+    closeReadinessSchema,
+  );
 }
 
 /** One page of a period's close requests, newest first (the history table's own page). */

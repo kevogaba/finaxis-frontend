@@ -192,3 +192,8 @@ export type CloseRequest = z.output<typeof closeRequestSchema>;
 
 /** An offset page of a period's close requests, newest first. */
 export const closeRequestPageSchema = pageSchema(closeRequestSchema);
+
+/** `FiscalPeriodCloseReadinessResponse`: the code of everything that would refuse the close now. */
+export const closeReadinessSchema = z
+  .object({ ready: z.boolean(), problems: z.array(z.object({ code: z.string() })) })
+  .transform((wire) => wire.problems.map((problem) => problem.code));
