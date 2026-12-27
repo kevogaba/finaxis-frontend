@@ -25,6 +25,7 @@ describe('AppLoading', () => {
     ['/shares/requests', 'list'],
     ['/shares/requests/reversals', 'list'],
     ['/shares/requests/transfers/1', 'record'],
+    ['/shares/behind', 'list'],
     ['/shares/products', 'list'],
     ['/shares/products/new', 'form'],
     ['/members/applications', 'list'],

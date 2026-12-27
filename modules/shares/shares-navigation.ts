@@ -1,5 +1,6 @@
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
+import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 import { SHARE_ACCOUNT_VIEW, SHARE_PRODUCT_VIEW } from './shares-permissions';
@@ -17,6 +18,13 @@ export const sharesNavigationItems: readonly WorkspaceNavigationItem[] = [
     href: '/shares/requests',
     label: 'Requests',
     icon: SwapHorizOutlined,
+    requiresAny: [SHARE_ACCOUNT_VIEW],
+    anyBranch: true,
+  },
+  {
+    href: '/shares/behind',
+    label: 'Behind on shares',
+    icon: PendingActionsOutlined,
     requiresAny: [SHARE_ACCOUNT_VIEW],
     anyBranch: true,
   },

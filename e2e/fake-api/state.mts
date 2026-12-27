@@ -711,6 +711,16 @@ export interface FakeShareOpeningLine {
 }
 
 /** `share_account` (V102). What was paid is the sum of its movements. */
+/** A row of `GET /share-buildup-arrears`. */
+export interface FakeShareArrears {
+  memberId: string;
+  milestone: 'INITIAL' | 'FULL';
+  /** ISO. */
+  dueOn: string;
+  required: string;
+  paid: string;
+}
+
 export interface FakeShareAccount {
   id: string;
   organisationId: string;
@@ -1320,6 +1330,8 @@ export interface RunState {
   shareReversals?: FakeShareReversal[];
   shareTransfers?: FakeShareTransfer[];
   shareOffsets?: FakeShareOffset[];
+  /** Who is behind with their compulsory shares, which the platform works out when it is asked. */
+  shareArrears?: FakeShareArrears[];
   /** `require_maker_checker_for_share_reversals` stored as `true`. */
   shareReversalsNeedSecondPerson?: boolean;
   /** What the bound pack says about shares: a key left out is in no pack version yet. */

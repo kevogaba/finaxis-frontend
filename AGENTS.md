@@ -333,6 +333,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   read a row like the accounts'. A reversal's record finds the payment it undoes among the account's newest 100 movements
   (`reversedPayment`, SG-8), saying so when it isn't there: a thirty-fourth, named exception, a lookup, no licence for an
   unbounded list (plan `docs/superpowers/plans/2026-12-26-shares-06-requests.md`).
+  What each nominee of a member who died receives (`modules/shares/buildup`, `readNomineeParts`, on the share account's record)
+  is a thirty-fifth, named exception: one member's own nominees, at most 20, which the platform answers whole; no licence for
+  an unbounded list. Behind on shares (`/shares/behind`) is a keyset list whose page may be empty and still have a next one:
+  say that there are more to check, never that nobody is behind, and pass `CursorPaginationBar` `sparse` (plan
+  `docs/superpowers/plans/2026-12-26-shares-07-behind.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

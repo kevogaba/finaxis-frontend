@@ -108,6 +108,13 @@ describe('CursorPaginationBar', () => {
     expect(within(nav).getByText(label)).toBeInTheDocument();
   });
 
+  it('counts this page alone where the pages before may have been short', () => {
+    search.value = 'cursor=c1&trail=%5B%22%22%5D';
+    renderWithProviders(<CursorPaginationBar nextCursor={null} shown={1} sparse />);
+    expect(screen.getByText('Showing 1')).toBeInTheDocument();
+    expect(screen.queryByText(/ of /)).toBeNull();
+  });
+
   it('changes rows per page and returns to the first page', async () => {
     search.value = 'entityType=USER&cursor=c2&trail=%5B%22%22%2C%22c1%22%5D&size=10';
     const user = userEvent.setup();
