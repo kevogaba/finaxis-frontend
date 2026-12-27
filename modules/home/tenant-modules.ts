@@ -19,7 +19,7 @@ import { membersNavigationItems } from '@/modules/members/members-navigation';
 import { holdsMembersAccess } from '@/modules/members/members-permissions';
 import { sharesWorkspace } from '@/modules/shares/shares-module';
 import { sharesNavigationItems } from '@/modules/shares/shares-navigation';
-import { holdsSharesAccess } from '@/modules/shares/shares-permissions';
+import { holdsSharesAccess, sharesLanding } from '@/modules/shares/shares-permissions';
 
 export type TenantModuleId = 'members' | 'shares' | 'accounting' | 'administration';
 
@@ -65,13 +65,13 @@ export const TENANT_MODULES: readonly TenantModule[] = [
   },
   {
     ...sharesWorkspace,
-    description: 'Share products and their terms',
+    description: 'Share accounts and products',
     icon: DonutLargeOutlined,
     root: '/shares',
     navigation: sharesNavigationItems,
-    preferred: ['/shares/products'],
+    preferred: ['/shares/accounts', '/shares/products'],
     opens: holdsSharesAccess,
-    landing: () => '/shares/products',
+    landing: sharesLanding,
   },
   {
     ...accountingWorkspace,

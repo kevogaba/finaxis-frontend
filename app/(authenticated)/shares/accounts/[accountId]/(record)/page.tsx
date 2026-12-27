@@ -1,0 +1,130 @@
+import { redirect } from 'next/navigation';
+import Link from '@mui/material/Link';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { DescriptionList } from '@/components/data-display/description-list';
+import { EmptyState } from '@/components/data-display/empty-state';
+import { ErrorState } from '@/components/data-display/error-state';
+import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
+import {
+  ListBusyRegion,
+  ListNavigationProgress,
+} from '@/components/data-display/list-pending-indicator';
+import { PageStack } from '@/components/data-display/page-stack';
+import { SectionCard } from '@/components/data-display/section-card';
+import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
+import NextLink from '@/components/navigation/next-link';
+import { load } from '@/lib/api/load';
+import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
+import { hrefWith, toSearchParams } from '@/lib/api/query-string';
+import { formatBusinessDate, shortId } from '@/lib/format';
+import { readMembers } from '@/modules/members/data-requests/request-service';
+import { ShareMovementTable } from '@/modules/shares/accounts/components/share-movement-table';
+import { DEFAULT_ACCOUNT_PAGE_SIZE } from '@/modules/shares/accounts/share-account-query';
+import {
+  memberSharesPath,
+  payoutText,
+  shareAccountPath,
+} from '@/modules/shares/accounts/share-account-rules';
+import {
+  getShareAccount,
+  listShareMovements,
+  readBylaws,
+} from '@/modules/shares/accounts/share-account-service';
+import { formatShareAmount } from '@/modules/shares/products/share-product-rules';
+import { getCurrentTerms } from '@/modules/shares/products/share-product-service';
+import { SHARE_PRODUCT_VIEW } from '@/modules/shares/shares-permissions';
+
+interface ShareAccountPageProps {
+  params: Promise<{ accountId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** What the member holds, and everything that moved it. */
+export default async function ShareAccountPage({ params, searchParams }: ShareAccountPageProps) {
+  const { accountId } = await params;
+  const query = toSearchParams(await searchParams);
+  const [read, movements, selected] = await Promise.all([
+    load(getShareAccount(accountId)), // cached: the layout's read
+    load(listShareMovements(accountId, parsePaging(query, DEFAULT_ACCOUNT_PAGE_SIZE))),
+    getCurrentContextProfile(),
+  ]);
+  if (!read.ok || selected.kind !== 'resolved') return null; // the layout renders the failure
+  const account = read.value;
+  const lastPage = movements.ok ? lastPageIfPastEnd(movements.value.page) : null;
+  if (lastPage !== null) {
+    redirect(
+      hrefWith(shareAccountPath(accountId), query, {
+        page: lastPage === 0 ? null : String(lastPage),
+      }),
+    );
+  }
+  const holder = permissionHolder(selected.profile);
+  const [members, terms, bylaws] = await Promise.all([
+    readMembers([account.memberId], holder),
+    canTenantWide(holder, SHARE_PRODUCT_VIEW) ? load(getCurrentTerms(account.productId)) : null,
+    account.payoutRoute === null ? readBylaws(holder) : null,
+  ]);
+  const member = members.get(account.memberId);
+  const price = terms?.ok ? terms.value.approved?.parValue : undefined;
+  return (
+    <PageStack>
+      <SectionCard title="Details">
+        <DescriptionList
+          items={[
+            {
+              label: 'Member',
+              value: member ? (
+                <Link component={NextLink} href={memberSharesPath(account.memberId)}>
+                  {member.displayName}
+                </Link>
+              ) : (
+                `Member ${shortId(account.memberId)}`
+              ),
+            },
+            {
+              label: 'Paid for shares',
+              value: formatShareAmount(account.paidAmount, account.currencyCode),
+            },
+            {
+              label: 'Whole shares',
+              value:
+                account.fullShares === null
+                  ? "Can't be counted until the product has approved terms"
+                  : `${new Intl.NumberFormat('en-GB').format(account.fullShares)}${
+                      price === undefined
+                        ? ''
+                        : ` (${formatShareAmount(price, account.currencyCode)} each)`
+                    }`,
+            },
+            { label: 'Dividends go to', value: payoutText(account.payoutRoute, bylaws) },
+            { label: 'Opened', value: formatBusinessDate(account.openedOn, 'short') },
+            ...(account.closedOn === null
+              ? []
+              : [{ label: 'Closed', value: formatBusinessDate(account.closedOn, 'short') }]),
+          ]}
+        />
+      </SectionCard>
+      <ListNavigationProvider>
+        <SectionCard title="Movements" description="Everything that changed it, the newest first.">
+          <ListNavigationProgress />
+          <ListBusyRegion>
+            {!movements.ok ? (
+              <ErrorState problem={movements.problem} />
+            ) : movements.value.items.length === 0 ? (
+              <EmptyState
+                title="No movements yet"
+                description="Payments, transfers and dividends show here."
+              />
+            ) : (
+              <>
+                <ShareMovementTable movements={movements.value.items} />
+                <TablePaginationBar page={movements.value.page} />
+              </>
+            )}
+          </ListBusyRegion>
+        </SectionCard>
+      </ListNavigationProvider>
+    </PageStack>
+  );
+}

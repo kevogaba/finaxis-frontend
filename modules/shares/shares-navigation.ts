@@ -1,9 +1,17 @@
+import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
-import { SHARE_PRODUCT_VIEW } from './shares-permissions';
+import { SHARE_ACCOUNT_VIEW, SHARE_PRODUCT_VIEW } from './shares-permissions';
 
 /** Shares navigation. */
 export const sharesNavigationItems: readonly WorkspaceNavigationItem[] = [
+  {
+    href: '/shares/accounts',
+    label: 'Accounts',
+    icon: AccountBalanceWalletOutlined,
+    requiresAny: [SHARE_ACCOUNT_VIEW],
+    anyBranch: true,
+  },
   {
     href: '/shares/products',
     label: 'Products',

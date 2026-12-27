@@ -1,4 +1,4 @@
-import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
+import { canAnywhere, canTenantWide, type PermissionHolder } from '@/auth/permissions';
 
 /** The share products, their terms, and who proposes and decides them. All three are checked
  * tenant-wide: a product has no branch. */
@@ -6,6 +6,19 @@ export const SHARE_PRODUCT_VIEW = 'share_product.view';
 export const SHARE_PRODUCT_PROPOSE = 'share_product.propose';
 export const SHARE_PRODUCT_APPROVE = 'share_product.approve';
 
+/** Members' share accounts, read at the account's branch. */
+export const SHARE_ACCOUNT_VIEW = 'share_account.view';
+
+/** The reads a BRANCH grant at any branch opens (BG-03). */
+export const SHARES_ANY_BRANCH_CODES: readonly string[] = [SHARE_ACCOUNT_VIEW];
+
+export const viewsShareAccounts = (holder: PermissionHolder): boolean =>
+  canAnywhere(holder, SHARE_ACCOUNT_VIEW);
+
 /** Whether the holder sees the Shares workspace: a read of one of its pages. */
 export const holdsSharesAccess = (holder: PermissionHolder): boolean =>
-  canTenantWide(holder, SHARE_PRODUCT_VIEW);
+  viewsShareAccounts(holder) || canTenantWide(holder, SHARE_PRODUCT_VIEW);
+
+/** Where the workspace opens. For a holder `holdsSharesAccess` admits, so the last needs no check. */
+export const sharesLanding = (holder: PermissionHolder): string =>
+  viewsShareAccounts(holder) ? '/shares/accounts' : '/shares/products';
