@@ -305,8 +305,8 @@ export function keepReceipt(
   return receipt;
 }
 
-/** What each branch holds for a member: what was left over, less what was used since. */
-function heldFor(access: AccessContext, memberId: string): Map<string, number> {
+/** What each branch holds for a member: what was left over, less what was used or paid back since. */
+export function heldFor(access: AccessContext, memberId: string): Map<string, number> {
   const held = new Map<string, number>();
   const add = (branchId: string, amount: number) => {
     held.set(branchId, (held.get(branchId) ?? 0) + amount);
@@ -317,6 +317,11 @@ function heldFor(access: AccessContext, memberId: string): Map<string, number> {
     for (const part of receipt.parts) {
       if (part.type === 'HELD') add(part.branchId, Number(part.amount));
     }
+  }
+  for (const payout of access.state.payouts ?? []) {
+    const { memberId: paid, sourceModule, status } = payout;
+    if (paid !== memberId || sourceModule !== 'payments') continue;
+    if (status !== 'FAILED' && status !== 'CANCELLED') add(payout.branchId, -Number(payout.amount));
   }
   return new Map([...held].filter(([, amount]) => amount > 0));
 }

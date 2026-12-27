@@ -39,6 +39,7 @@ import { paymentFileProfileRoutes } from './routes/payment-file-profiles.mts';
 import { settlementAccountRoutes } from './routes/settlement-accounts.mts';
 import { cashTransferRoutes } from './routes/cash-transfers.mts';
 import { tellerApprovalRoutes } from './routes/teller-approvals.mts';
+import { payoutRoutes } from './routes/payouts.mts';
 import { payoutAccountRoutes } from './routes/payout-accounts.mts';
 import { undoRequestRoutes } from './routes/undo-requests.mts';
 import { chequeRoutes } from './routes/cheques.mts';
@@ -92,6 +93,7 @@ const routes: Route[] = [
   ...tellerApprovalRoutes,
   ...undoRequestRoutes,
   ...payoutAccountRoutes,
+  ...payoutRoutes,
   ...dataRequestRoutes,
   ...businessCalendarRoutes,
   ...marketHolidayRoutes,

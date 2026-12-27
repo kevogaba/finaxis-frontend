@@ -27,9 +27,11 @@ export const RECEIPT_RECORD = 'receipt.record';
 export const RECEIPT_REQUEST_REVERSAL = 'receipt.request_reversal';
 export const RECEIPT_APPROVE_REVERSAL = 'receipt.approve_reversal';
 
-/** Money on its way to members. Where a member is paid is read and changed at their home branch, and
- * every member's together only tenant-wide. */
+/** Money on its way to members, read at its own branch. Where a member is paid is read and changed at
+ * their home branch, and every member's together only tenant-wide. */
 export const PAYOUT_VIEW = 'payout.view';
+export const PAYOUT_PREPARE = 'payout.prepare';
+export const PAYOUT_APPROVE = 'payout.approve';
 export const MEMBER_PAYOUT_ACCOUNT_PROPOSE = 'member_payout_account.propose';
 export const MEMBER_PAYOUT_ACCOUNT_APPROVE = 'member_payout_account.approve';
 
@@ -38,6 +40,7 @@ export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [
   TILL_VIEW,
   TILL_SESSION_OPERATE,
   RECEIPT_VIEW,
+  PAYOUT_VIEW,
 ];
 
 export const viewsTills = (holder: PermissionHolder): boolean => canAnywhere(holder, TILL_VIEW);
@@ -57,7 +60,7 @@ export const viewsSettlementAccounts = (holder: PermissionHolder): boolean =>
 export const holdsPaymentsAccess = (holder: PermissionHolder): boolean =>
   viewsTills(holder) ||
   viewsReceipts(holder) ||
-  viewsAllPayoutAccounts(holder) ||
+  viewsPayouts(holder) ||
   viewsSettlementAccounts(holder);
 
 /** Where the workspace opens, for a holder `holdsPaymentsAccess` admits: a teller's own till, unless
@@ -67,5 +70,5 @@ export const paymentsLanding = (holder: PermissionHolder): string => {
     return '/payments/till';
   if (viewsTills(holder)) return '/payments/tills';
   if (viewsReceipts(holder)) return '/payments/receipts';
-  return viewsAllPayoutAccounts(holder) ? '/payments/payout-accounts' : '/payments/accounts';
+  return viewsPayouts(holder) ? '/payments/payouts' : '/payments/accounts';
 };

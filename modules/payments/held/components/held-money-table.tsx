@@ -11,15 +11,17 @@ import type { HeldMoney } from '../held-contract';
 
 const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const;
 
-/** What each branch holds for a member. `hrefFor` is `null` where the reader can't use it. */
+/** What each branch holds for a member. An address is `null` where the reader can't go there. */
 export function HeldMoneyTable({
   held: { branches, currencyCode },
   branchLabel,
   hrefFor,
+  payBackHref,
 }: {
   held: HeldMoney;
   branchLabel: (id: string) => string;
   hrefFor: (branchId: string) => string | null;
+  payBackHref: (branchId: string) => string | null;
 }) {
   return (
     <TableContainer tabIndex={0} role="region" aria-label="Money held table">
@@ -33,7 +35,10 @@ export function HeldMoneyTable({
         </TableHead>
         <TableBody>
           {branches.map(({ branchId, amount }) => {
-            const href = hrefFor(branchId);
+            const acts = [
+              { label: 'Pay what is owed', href: hrefFor(branchId) },
+              { label: 'Pay it back', href: payBackHref(branchId) },
+            ].filter((act): act is { label: string; href: string } => act.href !== null);
             return (
               <TableRow key={branchId}>
                 <TableCell component="th" scope="row">
@@ -41,18 +46,19 @@ export function HeldMoneyTable({
                 </TableCell>
                 <TableCell sx={NUMERIC}>{formatCash(amount, currencyCode)}</TableCell>
                 <TableCell sx={{ textAlign: 'right' }}>
-                  {href === null ? (
-                    '—'
-                  ) : (
-                    <Button
-                      component={NextLink}
-                      href={href}
-                      size="small"
-                      aria-label={`Pay what is owed from ${branchLabel(branchId)}`}
-                    >
-                      Pay what is owed
-                    </Button>
-                  )}
+                  {acts.length === 0
+                    ? '—'
+                    : acts.map(({ label, href }) => (
+                        <Button
+                          key={label}
+                          component={NextLink}
+                          href={href}
+                          size="small"
+                          aria-label={`${label} from ${branchLabel(branchId)}`}
+                        >
+                          {label}
+                        </Button>
+                      ))}
                 </TableCell>
               </TableRow>
             );
