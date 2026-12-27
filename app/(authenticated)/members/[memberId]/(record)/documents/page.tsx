@@ -9,6 +9,7 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { formatInstant } from '@/lib/format';
 import { DocumentActions } from '@/modules/members/applications/components/document-actions';
+import { readPeople } from '@/modules/members/changes/change-people';
 import { editingFor } from '@/modules/members/applications/draft-access';
 import { FileDownload } from '@/modules/members/record/components/file-download';
 import { DocumentsTable } from '@/modules/members/record/components/documents-table';
@@ -20,12 +21,12 @@ import {
   documentLabel,
   documentName,
   holdsDocumentView,
-  replacesDocument,
+  opensDocument,
 } from '@/modules/members/record/documents-rules';
 import { getMember, getMemberDocuments } from '@/modules/members/record/member-record-service';
 
 const NEEDS_ACCESS =
-  "You can download the photo and the signature. The other documents need access your role doesn't include.";
+  "You can't download some of these documents: they need access your role doesn't include.";
 
 export default async function MemberDocumentsPage({
   params,
@@ -54,18 +55,21 @@ export default async function MemberDocumentsPage({
   // A member's documents are changed by adding to them: a new one takes the place of the old.
   const editable = editing?.proposes === false;
   const opensAll = holdsDocumentView(holder, member.value.homeBranchId);
+  const person = await readPeople(
+    documents.map(({ uploadedBy }) => uploadedBy),
+    resolved?.profile,
+  );
   const addedOn = ({ uploadedAt }: MemberDocument) => formatInstant(uploadedAt, timeZone).date;
   const rowActions = (document: MemberDocument) => {
     const name = documentName(document, documents, addedOn(document));
-    const download =
-      opensAll || replacesDocument(document.type) ? (
-        <FileDownload
-          refusals={DOCUMENT_REFUSALS}
-          path={`/api/tenant/members/${memberId}/documents/${document.id}`}
-          name={name}
-          fileName={documentLabel(document.type).toLowerCase().replaceAll(' ', '-')}
-        />
-      ) : null;
+    const download = opensDocument(document, opensAll) ? (
+      <FileDownload
+        refusals={DOCUMENT_REFUSALS}
+        path={`/api/tenant/members/${memberId}/documents/${document.id}`}
+        name={name}
+        fileName={documentLabel(document.type).toLowerCase().replaceAll(' ', '-')}
+      />
+    ) : null;
     return editable ? (
       <DocumentActions
         draft={{ memberId, rowVersion }}
@@ -83,7 +87,7 @@ export default async function MemberDocumentsPage({
     <SectionCard
       title="Documents"
       description={
-        opensAll || documents.every(({ type }) => replacesDocument(type)) ? undefined : NEEDS_ACCESS
+        documents.every((document) => opensDocument(document, opensAll)) ? undefined : NEEDS_ACCESS
       }
       actions={
         editing && (
@@ -107,7 +111,7 @@ export default async function MemberDocumentsPage({
         <DocumentsTable
           documents={documents}
           addedOn={addedOn}
-          seesReferences={editable || opensAll}
+          addedBy={({ uploadedBy }) => (uploadedBy === null ? null : `by ${person(uploadedBy)}`)}
           rowActions={rowActions}
         />
       )}

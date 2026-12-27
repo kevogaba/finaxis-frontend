@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Alert from '@mui/material/Alert';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
@@ -45,11 +46,18 @@ interface ConsentFormProps {
   memberId: string;
   /** What they agree to now, to say what a "no" ends. */
   standing: readonly ConsentStanding[];
+  /** The version of the wording in use now, by what is asked, where the settings hold one. */
+  wordings: Readonly<Record<string, string>>;
   contextOrganisationId: string;
 }
 
 /** One answer of a member's. It can't be changed afterwards, only followed by another. */
-export function ConsentForm({ memberId, standing, contextOrganisationId }: ConsentFormProps) {
+export function ConsentForm({
+  memberId,
+  standing,
+  wordings,
+  contextOrganisationId,
+}: ConsentFormProps) {
   const form = useForm<ConsentFormValues>({
     resolver: zodResolver(consentFormSchema),
     defaultValues: {
@@ -60,9 +68,18 @@ export function ConsentForm({ memberId, standing, contextOrganisationId }: Conse
       wording: '',
     },
   });
-  const { control } = form;
+  const { control, getValues, setValue } = form;
   useUnsavedForm(control);
   const [purpose, channel, answer] = useWatch({ control, name: ['purpose', 'channel', 'answer'] });
+  const inUse = wordings[purpose];
+  // The version in use now, until somebody types the one on an older form. The form's own dirty flag
+  // can't tell the two apart: it also marks a value filled in here.
+  const filled = useRef('');
+  useEffect(() => {
+    if (getValues('wording') !== filled.current) return;
+    filled.current = inUse ?? '';
+    setValue('wording', filled.current);
+  }, [inUse, getValues, setValue]);
   const marketing = purpose === 'MARKETING';
   const ends =
     answer === 'NO' &&
@@ -126,7 +143,11 @@ export function ConsentForm({ memberId, standing, contextOrganisationId }: Conse
         label="Version of the wording"
         required
         maxLength={WORDING_MAX}
-        help="The version printed on the form, or the one read to them, such as 2026-01."
+        help={
+          inUse === undefined
+            ? 'The version printed on the form, or the one read to them, such as 2026-01.'
+            : 'The version in use now. Change it if the form they signed has another.'
+        }
       />
     </DraftForm>
   );

@@ -84,6 +84,7 @@ test.describe('documents of a member', () => {
     await authenticate(context, testInfo, 'members');
     await enterAdmin(page, '/members', { heading: 'Register' });
     await page.goto(`/members/${MEMBER_IDS.recorded}/documents`);
+    await expect(mainText(page, /^PNG image, \d+ KB$/).first()).toBeVisible();
     const saving = page.waitForEvent('download');
     await press(page, 'Download Identity document');
     const saved = await saving;

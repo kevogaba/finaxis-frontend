@@ -28,8 +28,12 @@ const consentSchema = z
 
 export type Consent = z.output<typeof consentSchema>;
 
-export const memberConsentsSchema = z.object({
-  /** The newest entry per purpose and channel: it doesn't say which of two decides (MG-16). */
-  current: z.array(consentSchema),
-  history: pageSchema(consentSchema),
-});
+export const memberConsentsSchema = z
+  .object({
+    /** The newest entry per purpose and channel, so two of one purpose can disagree: the later wins. */
+    current: z.array(consentSchema),
+    history: pageSchema(consentSchema),
+    /** The version of the wording the society uses now, by purpose, where its settings hold one. */
+    current_wordings: z.record(z.string(), z.string()).default({}),
+  })
+  .transform(({ current_wordings: wordings, ...consents }) => ({ ...consents, wordings }));

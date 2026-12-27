@@ -91,6 +91,7 @@ test.describe('fake API members (platform #532, V76)', () => {
         display_name: 'Wanjiru Example',
         submitted_at: null,
         created_at: '2026-01-05T09:00:00Z',
+        erased_at: null,
         row_version: 3,
       },
     ]);
@@ -201,6 +202,10 @@ test.describe('fake API members (platform #532, V76)', () => {
       decided_by: null,
       status_reason: null,
       pending_change_id: null,
+      pending_status_request_id: null,
+      open_exit_id: null,
+      import_batch_id: null,
+      erased_at: null,
       admitted_on: '14-01-2026',
       row_version: 3,
       people: [{ id: IDS.checker, display_name: 'Second Checker' }],

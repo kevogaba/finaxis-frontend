@@ -43,6 +43,9 @@ test.describe('fake API tenant settings', () => {
       'business_date_auto_advance_enabled',
       'default_timezone',
       'legacy.operational_profile',
+      'member_consent_wording_credit_bureau',
+      'member_consent_wording_marketing',
+      'member_consent_wording_processing',
       'member_contact_change_notice_enabled',
       'member_exit_signed_request_required',
       'member_exited_retention_years',
@@ -245,6 +248,9 @@ test.describe('fake API tenant settings', () => {
       });
     const items = await list(request, headers);
     expect(items.filter((item) => item.group === 'Members').map((item) => item.value)).toEqual([
+      null,
+      null,
+      null,
       'true',
       'false',
       null,

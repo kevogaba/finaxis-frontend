@@ -5,27 +5,43 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
+import Typography from '@mui/material/Typography';
 import { formatBusinessDate } from '@/lib/format';
 import type { MemberDocument } from '../documents-contract';
-import { documentLabel } from '../documents-rules';
+import { documentLabel, fileSummary } from '../documents-rules';
 
-/** A member's documents. A payment reference the reader may not see is said to be withheld where
- * one could be, because the platform answers the same for one that was never recorded. */
+function Beneath({ text, children }: { text: string | null; children: ReactNode }) {
+  return (
+    <>
+      {children}
+      {text !== null && (
+        <Typography
+          component="span"
+          variant="body2"
+          sx={{ display: 'block', color: 'text.secondary' }}
+        >
+          {text}
+        </Typography>
+      )}
+    </>
+  );
+}
+
+/** A member's documents. A payment reference the reader may not see is said to be withheld. */
 export function DocumentsTable({
   documents,
   addedOn,
-  seesReferences,
+  addedBy,
   rowActions,
 }: {
   documents: readonly MemberDocument[];
   addedOn: (document: MemberDocument) => string;
-  seesReferences: boolean;
+  /** Who added it, where the platform says. */
+  addedBy: (document: MemberDocument) => string | null;
   rowActions: (document: MemberDocument) => ReactNode;
 }) {
-  const reference = ({ type, paymentReference }: MemberDocument) => {
-    if (paymentReference !== null) return paymentReference;
-    return type === 'PROOF_OF_PAYMENT' && !seesReferences ? 'Not shown to you' : '—';
-  };
+  const reference = ({ paymentReference, referenceWithheld }: MemberDocument) =>
+    paymentReference ?? (referenceWithheld ? 'Not shown to you' : '—');
   return (
     <TableContainer tabIndex={0} role="region" aria-label="Documents table">
       <Table aria-label="Documents" sx={{ minWidth: 860 }}>
@@ -41,8 +57,12 @@ export function DocumentsTable({
         <TableBody>
           {documents.map((document) => (
             <TableRow key={document.id}>
-              <TableCell>{documentLabel(document.type)}</TableCell>
-              <TableCell>{addedOn(document)}</TableCell>
+              <TableCell>
+                <Beneath text={fileSummary(document)}>{documentLabel(document.type)}</Beneath>
+              </TableCell>
+              <TableCell>
+                <Beneath text={addedBy(document)}>{addedOn(document)}</Beneath>
+              </TableCell>
               <TableCell>
                 {document.expiresOn ? formatBusinessDate(document.expiresOn, 'short') : '—'}
               </TableCell>

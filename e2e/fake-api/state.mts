@@ -944,7 +944,9 @@ export interface FakeMember {
   homeBranchId: string;
   displayName: string;
   createdBy: string;
-  /** Who uploaded and who approved the import that brought them in: `createdBy` is who uploaded. */
+  /** The import that brought the member in. */
+  importBatchId?: string;
+  /** Who uploaded and who approved it: `createdBy` is who uploaded. */
   importedBy?: readonly string[];
   rowVersion: number;
   /** Absent = English, the platform's default. */
@@ -1021,7 +1023,7 @@ export interface FakeMemberDocument {
   /** The wire's `dd-MM-yyyy`. */
   expiresOn: string | null;
   uploadedAt: string;
-  /** Who added it, which the wire never says. Known only for an exit's evidence. */
+  /** Who added it; the member's author for one seeded without it. */
   uploadedBy?: string;
   contentType: string;
   /** The file, in base64. */
@@ -1396,6 +1398,8 @@ export interface RunState {
   kycReviews?: FakeKycReview[];
   /** #542: what members ask about their own data; absent reads as none. */
   dataRequests?: FakeDataRequest[];
+  /** The days the pack gives to answer a request; absent = none. */
+  dataRequestDays?: number;
   /** The institution's employers (platform pull request 775, V84). */
   employers?: FakeEmployer[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */

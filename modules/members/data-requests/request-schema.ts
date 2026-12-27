@@ -25,6 +25,12 @@ export const requestFormSchema = z
   });
 export type RequestFormValues = z.input<typeof requestFormSchema>;
 
+/** Where the regulations give no period, the officer states the date. */
+export const datedRequestFormSchema = requestFormSchema.refine(({ dueOn }) => dueOn !== '', {
+  path: ['dueOn'],
+  error: 'Enter the last day to answer.',
+});
+
 /** A date left out is the platform's to set: today's, or the one the regulations give. */
 export const requestWire = (values: z.output<typeof requestFormSchema>) => ({
   kind: values.kind,

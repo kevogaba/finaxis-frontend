@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { canAnywhere, type PermissionHolder } from '@/auth/permissions';
+import { canAnywhere, canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { load } from '@/lib/api/load';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
@@ -12,6 +12,7 @@ import {
   dataRequestPageSchema,
   dataRequestSchema,
   expiredRecordPageSchema,
+  responsePeriodSchema,
 } from './request-contract';
 import { dataRequestListPath, PATH, type DataRequestQuery } from './request-query';
 
@@ -27,8 +28,14 @@ export const getDataRequest = cache(async (requestId: string) => {
 export const listExpiredRecords = ({ page, size }: { page: number; size: number }) =>
   apiGet(`${PATH}/expired-records${toQueryString({ page, size })}`, expiredRecordPageSchema);
 
-/** The members on one page, by id: the platform names none (MG-14). One the reader can't view, or
- * whose read failed, is left out. */
+/** The days the regulations give to answer, `null` for none, or `undefined` when it can't be read. */
+export async function readResponseDays(): Promise<number | null | undefined> {
+  const read = await load(apiGet(`${PATH}/response-period`, responsePeriodSchema));
+  return read.ok ? read.value : undefined;
+}
+
+/** The members on one page of shares, by id: the platform names none there. One the reader can't view,
+ * or whose read failed, is left out. */
 export async function readMembers(
   ids: readonly string[],
   holder: PermissionHolder,
@@ -41,4 +48,14 @@ export async function readMembers(
     }),
   );
   return new Map(members.flat());
+}
+
+/** Which of these members' records the reader can open. The platform names them all here and gives no
+ * branch, so only a branch-scoped view has to read them. */
+export async function openableMembers(
+  ids: readonly string[],
+  holder: PermissionHolder,
+): Promise<ReadonlySet<string>> {
+  if (canTenantWide(holder, MEMBER_VIEW)) return new Set(ids);
+  return new Set((await readMembers(ids, holder)).keys());
 }

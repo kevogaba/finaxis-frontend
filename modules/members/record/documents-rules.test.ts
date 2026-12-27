@@ -5,6 +5,8 @@ import {
   documentName,
   documentTypeOptions,
   holdsDocumentView,
+  fileSummary,
+  opensDocument,
 } from './documents-rules';
 
 const of = (type: string) => ({ type });
@@ -59,5 +61,26 @@ describe('the documents of a member', () => {
     };
     expect(holdsDocumentView(holder, 'b-1')).toBe(true);
     expect(holdsDocumentView(holder, 'b-2')).toBe(false);
+  });
+});
+
+describe('a stored file', () => {
+  it('is opened as the platform says, and by the role where it does not', () => {
+    const scan = { type: 'ID_SCAN', mayOpen: undefined };
+    expect(opensDocument({ ...scan, mayOpen: true }, false)).toBe(true);
+    expect(opensDocument({ ...scan, mayOpen: false }, true)).toBe(false);
+    expect(opensDocument(scan, false)).toBe(false);
+    expect(opensDocument(scan, true)).toBe(true);
+    expect(opensDocument({ type: 'PHOTO', mayOpen: undefined }, false)).toBe(true);
+  });
+
+  it.each([
+    ['application/pdf', 348_160, 'PDF, 340 KB'],
+    ['image/jpeg', 12, 'JPEG image, 1 KB'],
+    ['image/png', 1_572_864, 'PNG image, 1.5 MB'],
+    ['image/heic', 2048, '2 KB'],
+    [null, null, null],
+  ])('says what %s of %s bytes will be', (contentType, sizeBytes, said) => {
+    expect(fileSummary({ contentType, sizeBytes })).toBe(said);
   });
 });

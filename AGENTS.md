@@ -304,7 +304,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   the holder has `member.capture`) is a twenty-eighth, named exception: a picker's option set, no licence for an
   unbounded list. The applications list is paginated (plan `docs/superpowers/plans/2026-12-24-members-05-start.md`).
   The Add employment form's Employer picker (`activeEmployerOptions` in `modules/members/employers/employer-service.ts`:
-  the ACTIVE employers, at most 500, saying so when there are more, read only where the holder has `employer.view`) is
+  the ACTIVE employers, at most 500, saying so when there are more, from the platform's `capture-options`) is
   a twenty-ninth, named exception: a picker's option set, no licence for an unbounded list. The employers list is
   paginated (plan `docs/superpowers/plans/2026-12-24-members-10-employment.md`).
   What the check of an import found (`modules/members/imports`, `getImportReport`: the platform's whole report, at most
@@ -438,8 +438,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   branches is a 403, not an empty page. The Register always sends one admitted status, because the platform
   lists drafts too when none is named. No name, identity number or date of birth goes into a URL or a log line.
   Data requests (`/members/data-requests`) are checked tenant-wide on every route: gate them with `canTenantWide` /
-  `canAllTenantWide`, and note that their view opens the workspace without `member.view`. The names on a page of
-  them are one member read a row (`readMembers`), at most the page's size, because the platform names none (MG-14).
+  `canAllTenantWide`, and note that their view opens the workspace without `member.view`.
   An application's document goes through a Server Action (`addDocument`), and `next.config.ts`'s
   `serverActions.bodySizeLimit` (5.5 MB, for the largest file the platform takes) is the whole app's: check a
   file's size on the page too. A file is downloaded through a same-origin route on `proxyFile`

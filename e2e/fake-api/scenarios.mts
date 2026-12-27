@@ -1971,6 +1971,7 @@ function membersImportedScenario(): RunState {
     Object.assign(found, {
       createdBy: by,
       importedBy: [by],
+      importBatchId: IMPORT_IDS.applied,
       identifiers: found.identifiers?.map((held) => ({
         ...held,
         verificationStatus: held.type === 'TAX_ID' && by !== IDS.jane ? 'VERIFIED' : 'UNVERIFIED',
@@ -7238,6 +7239,8 @@ const BUILDERS = {
   'employers-alone': () =>
     withoutPermission(decidesAlone(membersScenario(), 'employers'), 'settings.view'),
   'bylaws-alone': () => decidesAlone(bylawsScenario(IDS.jane), 'bylaws'),
+  /** A pack that gives 30 days to answer a data request. */
+  'members-requests-dated': () => ({ ...membersScenario(), dataRequestDays: 30 }),
   'members-imported-alone': () => ({
     ...membersImportedScenario(),
     tenantSettings: [

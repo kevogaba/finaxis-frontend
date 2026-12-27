@@ -88,6 +88,7 @@ const record = {
   createdBy: ME,
   submittedBy: null,
   pendingChangeId: null,
+  erasedAt: null,
   admittedOn: '12-01-2026',
   displayName: 'Achieng Sample',
   preferredLanguage: 'en',

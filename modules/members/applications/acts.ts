@@ -12,7 +12,7 @@ export type ApplicationAct =
 
 type Application = Pick<
   MemberRecord,
-  'status' | 'homeBranchId' | 'displayName' | 'createdBy' | 'submittedBy'
+  'status' | 'homeBranchId' | 'erasedAt' | 'createdBy' | 'submittedBy'
 >;
 
 const holdsAtHome = (holder: PermissionHolder, code: string, { homeBranchId }: Application) =>
@@ -80,15 +80,16 @@ export const canVerify = (
 const IN_SOCIETY: readonly string[] = ['ACTIVE', 'DORMANT', 'SUSPENDED'];
 
 /**
- * Whether this person can check the numbers of a member an import brought in. The record doesn't
- * say it was one (MG-24), but no other member in the society has a number still to be checked: an
- * application's are before it is approved, and a change's when it is. The platform refuses whoever
- * uploaded or approved the import (`MemberImporterExclusion`).
+ * Whether this person can check the numbers of a member an import brought in. Nobody else in the
+ * society has one still to be checked: an application's are before it is approved, and a change's
+ * when it is. The platform refuses whoever uploaded or approved the import
+ * (`MemberImporterExclusion`).
  */
 export const verifiesImported = (
-  member: Omit<Application, 'createdBy' | 'submittedBy'>,
+  member: Omit<Application, 'createdBy' | 'submittedBy'> & Pick<MemberRecord, 'importBatchId'>,
   holder: PermissionHolder,
 ) =>
+  member.importBatchId !== null &&
   IN_SOCIETY.includes(member.status) &&
   !isErased(member) &&
   canAllAtBranch(holder, withViews([MEMBER_IDENTITY_VERIFY]), member.homeBranchId) &&

@@ -14,7 +14,10 @@ import {
   DATA_REQUESTS_PATH,
   recordsDataRequests,
 } from '@/modules/members/data-requests/request-rules';
-import { listExpiredRecords, readMembers } from '@/modules/members/data-requests/request-service';
+import {
+  listExpiredRecords,
+  openableMembers,
+} from '@/modules/members/data-requests/request-service';
 import { DATA_REQUEST_VIEW } from '@/modules/members/members-permissions';
 
 export const metadata: Metadata = { title: 'Records to erase' };
@@ -40,7 +43,7 @@ export default async function ExpiredRecordsPage({
     }
   }
   const items = records.ok ? records.value.items : [];
-  const members = await readMembers(
+  const opens = await openableMembers(
     items.map(({ memberId }) => memberId),
     holder,
   );
@@ -57,11 +60,7 @@ export default async function ExpiredRecordsPage({
           description="Former members are listed only once the institution's settings say how long to keep them."
         />
       ) : (
-        <ExpiredRecordTable
-          records={items}
-          members={members}
-          canRecord={recordsDataRequests(holder)}
-        />
+        <ExpiredRecordTable records={items} opens={opens} canRecord={recordsDataRequests(holder)} />
       )}
       {records.ok && <TablePaginationBar page={records.value.page} />}
     </SectionCard>

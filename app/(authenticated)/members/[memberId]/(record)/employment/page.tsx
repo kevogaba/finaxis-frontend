@@ -9,7 +9,6 @@ import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { formatBusinessDate } from '@/lib/format';
-import { NEEDS_EMPLOYERS } from '@/modules/members/applications/components/edit-employment-page';
 import { EmploymentActions } from '@/modules/members/applications/components/employment-actions';
 import { editingFor } from '@/modules/members/applications/draft-access';
 import { noRoomForEmployment } from '@/modules/members/applications/employment-schema';
@@ -39,14 +38,11 @@ export default async function MemberEmploymentPage({ params }: MemberEmploymentP
   }
   const { employments, masked, rowVersion } = set.value;
   const resolved = selected.kind === 'resolved' ? selected : null;
-  const holder = permissionHolder(resolved?.profile);
-  const seesEmployers = canAnywhere(holder, EMPLOYER_VIEW);
+  const seesEmployers = canAnywhere(permissionHolder(resolved?.profile), EMPLOYER_VIEW);
   const editing =
     member.value.memberType === 'INDIVIDUAL' ? editingFor(member.value, resolved?.profile) : null;
   const editable = editing !== null;
-  const blocked = editable
-    ? (noRoomForEmployment(employments) ?? (seesEmployers ? null : NEEDS_EMPLOYERS))
-    : null;
+  const blocked = editable ? noRoomForEmployment(employments) : null;
   const base = `/members/${memberId}/edit/employment`;
   const twice = (employerId: string) =>
     employments.filter((other) => other.employerId === employerId).length > 1;

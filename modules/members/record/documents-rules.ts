@@ -69,8 +69,7 @@ export const DOCUMENT_REFUSALS = {
   'document_store.integrity_failed': 'The stored file is damaged. Ask your administrator.',
 };
 
-/** Whether this person holds what opening anything but a photo or a signature needs. The platform
- * makes no exception for whoever added the file. */
+/** Whether this person holds what opening anything but a photo or a signature needs. */
 export const holdsDocumentView = (holder: PermissionHolder, homeBranchId: string) =>
   canAllAtBranch(holder, [MEMBER_DOCUMENT_VIEW], homeBranchId);
 
@@ -85,3 +84,32 @@ export const documentName = (
     ? `${label} added ${added}`
     : label;
 };
+
+/** Whether this person may open a file: what the platform says of it, or what their role gives. */
+export const opensDocument = (
+  { type, mayOpen }: Pick<MemberDocument, 'type' | 'mayOpen'>,
+  opensAll: boolean,
+) => mayOpen ?? (opensAll || replacesDocument(type));
+
+const KINDS: Record<string, string> = {
+  'application/pdf': 'PDF',
+  'image/jpeg': 'JPEG image',
+  'image/png': 'PNG image',
+};
+const KILOBYTE = 1024;
+
+/** What a download will be, such as "PDF, 340 KB"; `null` where the platform doesn't say. */
+export function fileSummary({
+  contentType,
+  sizeBytes,
+}: Pick<MemberDocument, 'contentType' | 'sizeBytes'>): string | null {
+  const kind = contentType === null ? null : (KINDS[contentType] ?? null);
+  const kilobytes = sizeBytes === null ? 0 : Math.max(1, Math.round(sizeBytes / KILOBYTE));
+  const size =
+    sizeBytes === null
+      ? null
+      : kilobytes < KILOBYTE
+        ? `${kilobytes} KB`
+        : `${(sizeBytes / KILOBYTE / KILOBYTE).toFixed(1)} MB`;
+  return [kind, size].filter(Boolean).join(', ') || null;
+}

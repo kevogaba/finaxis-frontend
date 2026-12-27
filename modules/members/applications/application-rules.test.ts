@@ -108,7 +108,7 @@ describe('draftEditBlock', () => {
   const draft = {
     status: 'DRAFT',
     homeBranchId: HEAD_OFFICE,
-    displayName: 'Amina Sample',
+    erasedAt: null as string | null,
     createdBy: ME,
   };
   const theirs = { ...draft, createdBy: '0a000000-0000-4000-8000-000000000002' };
@@ -135,7 +135,7 @@ describe('draftEditBlock', () => {
   });
 
   it('offers no change to a draft whose details were erased, to its author either', () => {
-    const erased = { ...draft, displayName: '[erased]' };
+    const erased = { ...draft, erasedAt: '2026-09-08T09:00:00Z' };
     expect(block(erased, tenantWide)).toBe('erased');
     expect(block(erased, viewer)).toBe('erased');
   });

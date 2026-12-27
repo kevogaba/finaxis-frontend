@@ -6,7 +6,8 @@ vi.mock('@/lib/api/tenant-api', () => ({
 }));
 
 const { activeEmployerOptions, getEmployer, listEmployers } = await import('./employer-service');
-const { employerPageSchema, employerSchema } = await import('./employer-contract');
+const { employerOptionPageSchema, employerPageSchema, employerSchema } =
+  await import('./employer-contract');
 
 const ID = '2a000000-0000-4000-8000-000000000001';
 
@@ -42,8 +43,8 @@ describe('employer service', () => {
       capped: false,
     });
     expect(apiGet).toHaveBeenCalledWith(
-      '/api/v1/tenant/employers?status=ACTIVE&page=0&size=100',
-      employerPageSchema,
+      '/api/v1/tenant/employers/capture-options?page=0&size=100',
+      employerOptionPageSchema,
     );
     apiGet.mockReset().mockResolvedValue(page(['Tea'], true));
     await expect(activeEmployerOptions()).resolves.toMatchObject({ capped: true });

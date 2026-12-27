@@ -56,3 +56,8 @@ export const employerSchema = z
 export type Employer = z.output<typeof employerSchema>;
 
 export const employerPageSchema = pageSchema(employerSchema);
+
+/** An active employer, as a choice. */
+export const employerOptionPageSchema = pageSchema(
+  z.object({ id: uuidSchema, code: z.string(), name: z.string() }),
+);

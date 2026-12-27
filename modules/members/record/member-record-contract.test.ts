@@ -55,6 +55,7 @@ describe('memberRecordSchema', () => {
   it('reads a member in full', () => {
     expect(memberRecordSchema.parse(WIRE)).toEqual({
       id: ID,
+      erasedAt: null,
       memberNumber: 'GF-000001',
       memberType: 'INDIVIDUAL',
       status: 'ACTIVE',

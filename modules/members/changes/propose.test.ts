@@ -10,6 +10,7 @@ const member = {
   homeBranchId: HEAD_OFFICE,
   preferredLanguage: 'en',
   displayName: 'Achieng Sample',
+  erasedAt: null as string | null,
   status: 'ACTIVE',
   pendingChangeId: null,
   person: {
@@ -107,7 +108,7 @@ describe('proposalBlock', () => {
   it.each([
     [{ status: 'EXITED' }, 'not-changeable'],
     [{ status: 'DRAFT' }, 'not-changeable'],
-    [{ displayName: '[erased]' }, 'erased'],
+    [{ erasedAt: '2026-09-08T09:00:00Z' }, 'erased'],
     [{ pendingChangeId: 'c-1' }, 'pending'],
   ])('refuses %o', (over, block) => {
     expect(proposalBlock({ ...member, ...over }, holding(null, ...codes))).toBe(block);

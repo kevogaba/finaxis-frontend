@@ -7,8 +7,9 @@ vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }
 vi.mock('@/lib/api/tenant-api', () => ({ apiGet }));
 vi.mock('../record/member-record-service', () => ({ getMember }));
 
-const { dataRequestSchema } = await import('./request-contract');
-const { getDataRequest, listExpiredRecords, readMembers } = await import('./request-service');
+const { dataRequestSchema, expiredRecordPageSchema } = await import('./request-contract');
+const { getDataRequest, listExpiredRecords, openableMembers, readMembers, readResponseDays } =
+  await import('./request-service');
 
 const ID = '1e800000-0000-4000-8000-000000000001';
 const reader = { permissions: ['member.view'], tenantPermissions: ['member.view'] };
@@ -51,6 +52,35 @@ describe('data requests', () => {
     });
   });
 
+  it('says whose a request is, and leaves it out where the platform does', () => {
+    const record = { member_id: ID, member_status: 'EXITED', closed_on: '01-09-2019' };
+    const read = (more: object) =>
+      expiredRecordPageSchema.parse({
+        items: [{ ...record, ...more }],
+        page: {
+          number: 0,
+          size: 20,
+          total_items: 1,
+          total_pages: 1,
+          has_next: false,
+          has_previous: false,
+        },
+      }).items[0];
+    expect(read({ member_number: 'M-7', display_name: 'Omari Example' })).toMatchObject({
+      memberNumber: 'M-7',
+      memberName: 'Omari Example',
+    });
+    expect(read({})).toMatchObject({ memberNumber: null, memberName: null });
+  });
+
+  it('reads the days the regulations give, and tells none from not knowing', async () => {
+    apiGet.mockResolvedValueOnce(30).mockResolvedValueOnce(null);
+    expect(await readResponseDays()).toBe(30);
+    expect(await readResponseDays()).toBeNull();
+    apiGet.mockRejectedValueOnce(new BackendApiError(403, { code: 'forbidden' }));
+    expect(await readResponseDays()).toBeUndefined();
+  });
+
   it('names each member once, and leaves out those it can’t read', async () => {
     getMember.mockImplementation((id: string) =>
       id === 'a'
@@ -65,5 +95,18 @@ describe('data requests', () => {
   it('asks for no member without the code to view them', async () => {
     expect((await readMembers(['a'], { permissions: [], tenantPermissions: [] })).size).toBe(0);
     expect(getMember).not.toHaveBeenCalled();
+  });
+
+  it('leads to the members the reader can open, reading them only for a branch-scoped view', async () => {
+    expect([...(await openableMembers(['a', 'b'], reader))]).toEqual(['a', 'b']);
+    expect(getMember).not.toHaveBeenCalled();
+    getMember.mockImplementation((id: string) =>
+      id === 'a'
+        ? Promise.resolve({ id })
+        : Promise.reject(new BackendApiError(403, { code: 'forbidden' })),
+    );
+    const branchScoped = { permissions: ['member.view'], tenantPermissions: [] };
+    expect([...(await openableMembers(['a', 'b'], branchScoped))]).toEqual(['a']);
+    expect((await openableMembers(['a'], { permissions: [], tenantPermissions: [] })).size).toBe(0);
   });
 });

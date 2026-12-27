@@ -9,7 +9,7 @@ export type ConsentBlock = 'erased' | 'no-access' | 'select-branch';
 /** Why this person can't record this member's answer, or `null` when they can. The platform checks
  * the code at the home branch, and the route in the selected context too (BG-03). */
 export function consentBlock(
-  member: Pick<MemberRecord, 'displayName' | 'homeBranchId'>,
+  member: Pick<MemberRecord, 'erasedAt' | 'homeBranchId'>,
   holder: PermissionHolder,
 ): ConsentBlock | null {
   if (!canAllAtBranch(holder, withViews([CONSENT_RECORD]), member.homeBranchId)) return 'no-access';

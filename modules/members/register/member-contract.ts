@@ -21,6 +21,8 @@ export const memberSummarySchema = z
     created_at: instantSchema,
     /** When it was last submitted; `null` for one that never was. */
     submitted_at: instantSchema.nullable(),
+    /** When their details were erased on request; the name then reads `[erased]`. */
+    erased_at: instantSchema.nullish(),
     row_version: z.number().int(),
   })
   .transform((member) => ({
@@ -33,6 +35,7 @@ export const memberSummarySchema = z
     displayName: member.display_name,
     createdAt: member.created_at,
     submittedAt: member.submitted_at,
+    erasedAt: member.erased_at ?? null,
     rowVersion: member.row_version,
   }));
 

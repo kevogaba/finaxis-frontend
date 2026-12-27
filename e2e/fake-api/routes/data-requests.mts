@@ -71,9 +71,10 @@ function requestOf(access: AccessContext, id: string): FakeDataRequest {
 const isOverdue = (request: FakeDataRequest, day: string) =>
   request.status === 'OPEN' && request.dueOn !== null && request.dueOn < day;
 
-const wire = (request: FakeDataRequest, day: string) => ({
+const wire = (access: AccessContext, request: FakeDataRequest, day: string) => ({
   id: request.id,
   member_id: request.memberId,
+  ...whose(memberOf(access, request.memberId)),
   kind: request.kind,
   status: request.status,
   received_on: wireOfIso(request.receivedOn),
@@ -84,6 +85,11 @@ const wire = (request: FakeDataRequest, day: string) => ({
   recorded_by: request.recordedBy,
   completed_by: request.completedBy,
   completed_at: request.completedAt,
+});
+
+const whose = (member: FakeMember | undefined) => ({
+  member_number: member?.memberNumber ?? null,
+  display_name: member?.displayName ?? null,
 });
 
 const receipt = ({ id, status, rowVersion }: FakeDataRequest) => ({
@@ -116,7 +122,7 @@ function list(context: RouteContext): void {
   sendNamed(
     context,
     pageOf(
-      found.map((request) => wire(request, day)),
+      found.map((request) => wire(access, request, day)),
       query,
     ),
   );
@@ -127,7 +133,7 @@ function get(context: RouteContext): void {
   const request = requestOf(access, requestId(context));
   const member = request.kind === 'ERASURE' ? memberOf(access, request.memberId) : undefined;
   sendNamed(context, {
-    ...wire(request, today(access)),
+    ...wire(access, request, today(access)),
     subject: member
       ? {
           member_number: member.memberNumber,
@@ -161,6 +167,15 @@ function isExpired(access: AccessContext, member: FakeMember, day: string): bool
   );
 }
 
+const daysAfter = (iso: string, days: number) =>
+  new Date(Date.parse(iso) + days * 86_400_000).toISOString().slice(0, 10);
+
+/** The days the pack gives; the seeded packs give none. */
+function responsePeriod(context: RouteContext): void {
+  const access = requireAct(context, MANAGE);
+  sendJson(context.res, 200, { response_days: access.state.dataRequestDays ?? null });
+}
+
 function expired(context: RouteContext): void {
   const access = requireAct(context, VIEW);
   const day = today(access);
@@ -172,6 +187,7 @@ function expired(context: RouteContext): void {
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((member) => ({
       member_id: member.id,
+      ...whose(member),
       member_status: member.status,
       closed_on: wireOfIso(member.closedOn ?? ''),
     }));
@@ -223,10 +239,16 @@ async function open(context: RouteContext): Promise<void> {
       if (received > day) {
         throw problem(422, 'data_subject_request.received_on_invalid', 'After the business date.');
       }
-      if (dueOn === null) {
+      const { dataRequestDays } = access.state;
+      const given = dataRequestDays === undefined ? null : daysAfter(received, dataRequestDays);
+      if (given !== null && dueOn !== null && dueOn !== given) {
+        throw problem(422, 'data_subject_request.due_date_set_by_pack', 'Another date.');
+      }
+      const due = given ?? dueOn;
+      if (due === null) {
         throw problem(422, 'data_subject_request.due_date_required', 'State the due date.');
       }
-      if (dueOn < received) {
+      if (due < received) {
         throw problem(422, 'data_subject_request.due_date_invalid', 'Before the receipt.');
       }
       const request: FakeDataRequest = {
@@ -236,7 +258,7 @@ async function open(context: RouteContext): Promise<void> {
         kind,
         status: 'OPEN',
         receivedOn: received,
-        dueOn,
+        dueOn: due,
         outcomeCode: null,
         refusalReason: null,
         recordedBy: access.membership.userId,
@@ -432,6 +454,7 @@ export const dataRequestRoutes: Route[] = [
   route('GET', PATH, list),
   route('POST', PATH, open),
   route('GET', `${PATH}/expired-records`, expired),
+  route('GET', `${PATH}/response-period`, responsePeriod),
   route('GET', `${PATH}/:request_id`, get),
   route('GET', `${PATH}/:request_id/export`, exportData),
   route('POST', `${PATH}/:request_id/complete`, complete),

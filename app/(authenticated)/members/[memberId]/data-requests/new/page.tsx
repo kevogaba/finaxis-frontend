@@ -4,6 +4,7 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { isErased } from '@/modules/members/applications/application-rules';
 import { RequestForm } from '@/modules/members/data-requests/components/request-form';
 import { recordsDataRequests, REQUEST_KINDS } from '@/modules/members/data-requests/request-rules';
+import { readResponseDays } from '@/modules/members/data-requests/request-service';
 import { MemberFormPage } from '@/modules/members/record/components/member-form-page';
 
 export const metadata: Metadata = { title: 'Record a data request' };
@@ -32,9 +33,10 @@ export default async function RecordDataRequestPage({
         ) : null
       }
     >
-      {({ contextOrganisationId }) => (
+      {async ({ contextOrganisationId }) => (
         <RequestForm
           memberId={memberId}
+          responseDays={await readResponseDays()}
           kind={REQUEST_KINDS.find((known) => known === kind) ?? ''}
           contextOrganisationId={contextOrganisationId}
         />
