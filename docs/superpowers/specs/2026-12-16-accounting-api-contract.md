@@ -1473,3 +1473,16 @@ a malformed parameter are `invalid_parameter` (400) and for a body with a missin
 | `accounting.transaction_date_in_future`                      | 422     | PostingDatePolicy:114                                                                                                                                                                                                                                                                                                                                                           |
 | `accounting.trial_balance_unbalanced`                        | 409     | LedgerReportingService:518                                                                                                                                                                                                                                                                                                                                                      |
 | `accounting.unbalanced_posting`                              | 422     | ManualJournalPolicy:166, PostingLegsPolicy:257, PostingLegsPolicy:362                                                                                                                                                                                                                                                                                                           |
+
+## People, accounts and journals on a record
+
+Every record that names people by a bare id (`created_by`, `decided_by` and the like) also has `people`:
+`[{"id", "display_name"}]`, on every read and `null` on the answer of a write. `lib/api/people.ts` collects them, so
+`resolveUserNames` names them for a reader without `user.view`.
+
+- A fiscal period's own read has `closed_by` (`{"id", "display_name"}` or null), who may neither reopen nor lock it.
+- A manual journal has `functional_currency_code`.
+- A posted journal has `posting_journals` (`[{"journal_entry_id", "entry_number", "branch_id"}]`, the first one first; only
+  those the reader may see) and `reversed_only_by` (a module's name or null). Both are null on the answer of a reversal.
+- An opening batch's own read has `journals`, and an appropriation's has `journal`, both of the same shape.
+- An opening line, an appropriation line, a mapping and a revaluation line have `account_code` and `account_name`.

@@ -88,6 +88,7 @@ const CREATED = {
   reversed_at: null,
   reversal_posting_request_id: null,
   row_version: 0,
+  journals: null,
   total_debit: null,
   total_credit: null,
   line_count: null,

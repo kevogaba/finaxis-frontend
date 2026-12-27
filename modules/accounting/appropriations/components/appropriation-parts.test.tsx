@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
-import { appropriation, CHECKER, DIVIDENDS, MAKER, STATUTORY } from '../appropriation-fixtures';
+import { appropriation, CHECKER, DIVIDENDS, MAKER } from '../appropriation-fixtures';
 import { AppropriationFacts } from './appropriation-facts';
 import { AppropriationLinesTable } from './appropriation-lines-table';
 import { AppropriationsTable } from './appropriations-table';
@@ -32,9 +32,15 @@ describe('appropriation parts', () => {
       <AppropriationLinesTable
         lines={[
           ...(appropriation().lines ?? []),
-          { lineNumber: 3, kind: 'DIVIDEND', accountId: DIVIDENDS, amount: '250.00' },
+          {
+            lineNumber: 3,
+            kind: 'DIVIDEND',
+            accountId: DIVIDENDS,
+            accountCode: null,
+            accountName: null,
+            amount: '250.00',
+          },
         ]}
-        accounts={{ [STATUTORY]: { code: '3100', name: 'Statutory reserve' } }}
         currency="KES"
       />,
     );

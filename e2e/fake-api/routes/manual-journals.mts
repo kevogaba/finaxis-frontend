@@ -526,6 +526,7 @@ const summaryWire = (access: AccessContext, journal: FakeManualJournal) => ({
 /** `ManualJournalResponse`: the summary with its lines. */
 const journalWire = (access: AccessContext, journal: FakeManualJournal) => ({
   ...summaryWire(access, journal),
+  functional_currency_code: access.organisation.baseCurrencyCode,
   lines: journal.lines.map(lineWire(access.state)),
 });
 

@@ -15,7 +15,6 @@ import {
   draftLineAccounts,
   getChartIndex,
   journalAccountOptions,
-  readFunctionalCurrency,
   resolveJournalAccounts,
 } from '@/modules/accounting/journals/account-options';
 import { JournalWizard } from '@/modules/accounting/journals/components/journal-wizard';
@@ -124,10 +123,8 @@ export default async function EditManualJournalPage({ params }: EditManualJourna
   // account the draft names is looked up (up to the line maximum); one that can't be read is named
   // from its line, so an edit never shows a blank.
   const lineIds = journal.lines.map((line) => line.accountId);
-  const [functionalCurrency, lineAccounts] = await Promise.all([
-    readFunctionalCurrency(holder, index.value),
-    resolveJournalAccounts(lineIds, index.value, DRAFT_ACCOUNT_CEILING),
-  ]);
+  const { functionalCurrencyCode: functionalCurrency } = journal;
+  const lineAccounts = await resolveJournalAccounts(lineIds, index.value, DRAFT_ACCOUNT_CEILING);
 
   return (
     <>

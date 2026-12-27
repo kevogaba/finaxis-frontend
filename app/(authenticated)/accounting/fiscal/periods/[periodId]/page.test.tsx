@@ -38,6 +38,7 @@ vi.mock('@/auth/context-service', () => ({
 }));
 vi.mock('@/lib/api/lookups', () => ({
   getOrganisationTimeZone: () => Promise.resolve('Africa/Nairobi'),
+  resolveUserNames: () => Promise.resolve(new Map()),
 }));
 
 const reads = vi.hoisted(
@@ -86,6 +87,7 @@ const PERIOD: FiscalPeriod = {
   startDate: '01-03-2026',
   endDate: '31-03-2026',
   status: 'OPEN',
+  closedBy: null,
 };
 const YEAR: FiscalYear = {
   id: YEAR_ID,

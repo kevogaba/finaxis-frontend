@@ -16,8 +16,6 @@ interface RevaluationLinesTableProps {
   caption: string;
   lines: readonly RevaluationLine[];
   functionalCurrency: string;
-  /** Account id to code and name. The preview's lines carry their own code. */
-  accounts: Readonly<Record<string, { code: string; name: string }>>;
   branchNames: ReadonlyMap<string, string>;
   canOpenAccounts: boolean;
   /** Set for a run whose reader may open the posted journals: adds the Journal column. */
@@ -31,7 +29,6 @@ export function RevaluationLinesTable({
   caption,
   lines,
   functionalCurrency,
-  accounts,
   branchNames,
   canOpenAccounts,
   showJournals = false,
@@ -55,8 +52,7 @@ export function RevaluationLinesTable({
         </TableHead>
         <TableBody>
           {lines.map((line) => {
-            const account = accounts[line.accountId];
-            const code = line.accountCode ?? account?.code ?? `Account ${shortId(line.accountId)}`;
+            const { accountCode: code } = line;
             return (
               <TableRow key={`${line.accountId}:${line.branchId ?? 'none'}`}>
                 <TableCell component="th" scope="row">
@@ -74,14 +70,9 @@ export function RevaluationLinesTable({
                       {code}
                     </Typography>
                   )}
-                  {account && (
-                    <Typography
-                      variant="caption"
-                      sx={{ display: 'block', color: 'text.secondary' }}
-                    >
-                      {account.name}
-                    </Typography>
-                  )}
+                  <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
+                    {line.accountName}
+                  </Typography>
                 </TableCell>
                 <TableCell>
                   {line.branchId === null

@@ -30,7 +30,6 @@ const NOTE_ON = "Your organisation closes periods by request and a second person
 const REQUESTER_WAITS = 'You asked for this close, so someone else must approve or reject it.';
 const NOT_ENDED = "This period hasn't ended yet.";
 const PREVIOUS_OPEN = 'An earlier period is still open.';
-const REOPEN_SELF = 'You closed this period, so a different person must reopen it.';
 const CODE_TAKEN = 'That fiscal year code is already in use.';
 const NEVER_CLOSED = 'This period has never been closed.';
 const JULY_TOTAL = '98,765,432,109,876,543.21';
@@ -284,7 +283,7 @@ test.describe('fiscal calendar: the all-roles member', () => {
     await expect(historyTable(page).getByText('Withdrawn', { exact: true })).toBeVisible();
   });
 
-  test('reopens June with a reason, and is refused reopening July, which it closed, with the named message', async ({
+  test('reopens June with a reason, and is told someone else must reopen July, which it closed', async ({
     context,
     page,
   }, testInfo) => {
@@ -297,11 +296,12 @@ test.describe('fiscal calendar: the all-roles member', () => {
     await expect(statusChip(page, 'Open')).toBeVisible();
 
     await visit(page, periodPath(JULY), 'July 2026');
-    await mainButton(page, 'Reopen period').click();
-    await reasonBox(page).fill('July needs a correction');
-    await confirm(page, 'Reopen period').click();
-    await expect(dialogAlert(page, REOPEN_SELF)).toBeVisible();
-    await expect(reasonBox(page)).toHaveValue('July needs a correction');
+    await expect(
+      mainText(page, 'You closed this period, so someone else must reopen or lock it.'),
+    ).toBeVisible();
+    for (const name of PERIOD_ACTION_NAMES) {
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
   });
 
   test('locks June with a reason, after which no action is left', async ({

@@ -19,6 +19,8 @@ export interface ReverseJournalButtonProps {
   journalId: string;
   /** Named in the dialog's title. */
   entryNumber: string;
+  /** How many journals its posting wrote, all reversed together. */
+  postingJournals: number;
   /** The posting-date rule (R7): the field's bounds, or the business-date sentence. */
   date: ReversalDateRule;
   /** The organisation the page rendered for, sent with the submit. */
@@ -33,6 +35,7 @@ export interface ReverseJournalButtonProps {
 export function ReverseJournalButton({
   journalId,
   entryNumber,
+  postingJournals,
   date,
   contextOrganisationId,
 }: ReverseJournalButtonProps) {
@@ -45,7 +48,11 @@ export function ReverseJournalButton({
     businessDate === null
       ? "It is dated today's business date."
       : `It is dated today's business date (${businessDate}).`;
-  const description = date.field ? BASE_DESCRIPTION : `${BASE_DESCRIPTION} ${dateSentence}`;
+  const base =
+    postingJournals > 1
+      ? `This posting covers more than one branch, so its ${String(postingJournals)} journals are reversed together, each by an equal and opposite journal in its own branch. A journal is reversed only once.`
+      : BASE_DESCRIPTION;
+  const description = date.field ? base : `${base} ${dateSentence}`;
 
   return (
     <>

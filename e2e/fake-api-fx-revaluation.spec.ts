@@ -58,7 +58,7 @@ test.describe('fake API FX revaluation', () => {
     };
     expect(detail).toMatchObject({
       run: { run_number: 1, lines_considered: 1, lines_adjusted: 1, journals_posted: 1 },
-      lines: [{ account_code: null, target_functional: '129100.000000' }],
+      lines: [{ account_code: '1000-3.2', target_functional: '129100.000000' }],
       page: 0,
       page_size: 1,
       total_lines: 1,

@@ -127,6 +127,7 @@ function journalOf(overrides: Partial<ManualJournal> = {}): ManualJournal {
     createdBy: { id: 'me-1', displayName: 'Amina Otieno' },
     submittedBy: null,
     approvedBy: null,
+    functionalCurrencyCode: 'KES',
     lines: [
       {
         lineNumber: 1,

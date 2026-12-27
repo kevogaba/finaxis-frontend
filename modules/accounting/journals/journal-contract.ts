@@ -102,9 +102,10 @@ export type ManualJournalSummary = z.output<typeof manualJournalSummarySchema>;
 
 /** `ManualJournalResponse`: the summary plus its lines. */
 export const manualJournalSchema = summaryWireSchema
-  .extend({ lines: z.array(lineWireSchema) })
+  .extend({ functional_currency_code: z.string(), lines: z.array(lineWireSchema) })
   .transform((wire) => ({
     ...summaryFrom(wire),
+    functionalCurrencyCode: wire.functional_currency_code,
     lines: wire.lines.map((line) => manualJournalLineSchema.parse(line)),
   }));
 

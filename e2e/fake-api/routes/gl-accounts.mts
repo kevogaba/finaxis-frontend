@@ -338,6 +338,12 @@ export function chartOf(state: RunState): FakeGlAccount[] {
   return state.glAccounts;
 }
 
+/** The code and present name a record gives beside an account's id. */
+export function accountName(state: RunState, accountId: string) {
+  const account = chartOf(state).find(({ id }) => id === accountId);
+  return { account_code: account?.code ?? '', account_name: account?.name ?? '' };
+}
+
 /** The seeded id of the account with `code` (the seed's ids are fixed by code order, so this is the
  * same in every run). Throws for a code the seed does not hold: a fake-only helper for the specs. */
 let seedIdsByCode: Map<string, string> | undefined;

@@ -3,14 +3,12 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
-import { readFunctionalCurrency } from '@/modules/accounting/journals/account-options';
 import { JournalHeaderFacts } from '@/modules/accounting/journals/components/journal-header-facts';
 import { JournalLinesTable } from '@/modules/accounting/journals/components/journal-lines-table';
 import {
@@ -33,7 +31,6 @@ export default async function ManualJournalDetailsPage({ params }: ManualJournal
   const selected = await getCurrentContextProfile();
   // The layout has already gated the record for a resolved holder.
   if (selected.kind !== 'resolved') return null;
-  const holder = permissionHolder(selected.profile);
 
   const journal = await load(getManualJournal(journalId));
   if (!journal.ok) {
@@ -45,10 +42,11 @@ export default async function ManualJournalDetailsPage({ params }: ManualJournal
   }
   const record = journal.value;
 
-  const [functionalCurrency, branchNames] = await Promise.all([
-    readFunctionalCurrency(holder, 'when needed'),
-    resolveBranchNames(record.branchId === null ? [] : [record.branchId], selected.profile),
-  ]);
+  const { functionalCurrencyCode: functionalCurrency } = record;
+  const branchNames = await resolveBranchNames(
+    record.branchId === null ? [] : [record.branchId],
+    selected.profile,
+  );
   const branchLabel =
     record.branchId === null
       ? 'All branches'

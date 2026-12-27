@@ -40,6 +40,7 @@ const wirePeriod = {
   start_date: '01-03-2027',
   end_date: '31-03-2027',
   status: 'OPEN',
+  closed_by: { id: '5a5a5a5a-0000-4000-8000-000000000001', display_name: 'Amina Otieno' },
 };
 
 const wireRequest = {
@@ -101,6 +102,7 @@ describe('fiscal calendar contract (C.3)', () => {
       startDate: '01-03-2027',
       endDate: '31-03-2027',
       status: 'OPEN',
+      closedBy: { id: '5a5a5a5a-0000-4000-8000-000000000001', displayName: 'Amina Otieno' },
     });
     expect(fiscalPeriodSchema.parse({ ...wirePeriod, status: 'FROZEN' }).status).toBe('FROZEN');
     expect(fiscalPeriodPageSchema).toBeDefined();

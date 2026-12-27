@@ -4,9 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '@/test/test-utils';
 import { JournalRevisions, type RevisionView } from './journal-revisions';
 
-const CALLER = '0196c8a2-7d2f-7b1e-8a55-000000000001';
-const OTHER = '0196c8a2-7d2f-7b1e-8a55-0000000000ff';
-
 function revision(number: number, amendedBy: string): RevisionView {
   return {
     key: `rev-${number}`,
@@ -19,33 +16,18 @@ function revision(number: number, amendedBy: string): RevisionView {
 }
 
 describe('JournalRevisions', () => {
-  it('names the caller as You and another member by short id', () => {
+  it('says when and by whom each was made', () => {
     renderWithProviders(
-      <JournalRevisions
-        callerUserId={CALLER}
-        revisions={[revision(1, CALLER), revision(2, OTHER)]}
-      />,
+      <JournalRevisions revisions={[revision(1, 'You'), revision(2, 'Brian Mwangi')]} />,
     );
 
     expect(screen.getByText('Revision 1 · 08-09-2026 10:15 · You')).toBeInTheDocument();
-    expect(
-      screen.getByText(`Revision 2 · 08-09-2026 10:15 · Another member (${OTHER.slice(0, 8)})`),
-    ).toBeInTheDocument();
-  });
-
-  it('is case-insensitive about the caller id', () => {
-    renderWithProviders(
-      <JournalRevisions callerUserId={CALLER.toUpperCase()} revisions={[revision(1, CALLER)]} />,
-    );
-
-    expect(screen.getByText('Revision 1 · 08-09-2026 10:15 · You')).toBeInTheDocument();
+    expect(screen.getByText('Revision 2 · 08-09-2026 10:15 · Brian Mwangi')).toBeInTheDocument();
   });
 
   it('renders each revision header and lines inside its accordion', async () => {
     const user = userEvent.setup();
-    renderWithProviders(
-      <JournalRevisions callerUserId={CALLER} revisions={[revision(1, OTHER)]} />,
-    );
+    renderWithProviders(<JournalRevisions revisions={[revision(1, 'You')]} />);
 
     await user.click(screen.getByRole('button', { name: /Revision 1/ }));
 

@@ -8,7 +8,6 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
-import { shortId } from '@/lib/format';
 import type { GlAccount } from '../../chart/chart-contract';
 import {
   ACCOUNT_ROLES,
@@ -21,7 +20,7 @@ import type { Mapping } from '../mapping-contract';
 
 interface MappedAccountsTableProps {
   mappings: readonly Mapping[];
-  /** The accounts by id; one that could not be read is missing and shows its short id. */
+  /** The accounts by id, for their currency and whether each still fits; one not read is missing. */
   accounts: ReadonlyMap<string, GlAccount>;
   /** Whether the reader may open an account's record. */
   linkAccounts: boolean;
@@ -37,7 +36,7 @@ export function MappedAccountsTable({
   linkAccounts,
 }: MappedAccountsTableProps) {
   const roles: readonly AccountRole[] = ACCOUNT_ROLES;
-  const byRole = new Map(mappings.map((mapping) => [mapping.role, mapping.accountId]));
+  const byRole = new Map(mappings.map((mapping) => [mapping.role, mapping]));
   const rows = [
     ...roles.map((role) => ({ value: role.value, label: role.label, help: role.help, role })),
     ...mappings
@@ -61,13 +60,13 @@ export function MappedAccountsTable({
         </TableHead>
         <TableBody>
           {rows.map((row) => {
-            const accountId = byRole.get(row.value);
-            const account = accountId === undefined ? undefined : accounts.get(accountId);
+            const mapping = byRole.get(row.value);
+            const account = mapping && accounts.get(mapping.accountId);
             const unusable =
               account !== undefined &&
               row.role !== null &&
               !canHoldRole(toMappableAccount(account), row.role);
-            const name = account && `${account.code} · ${account.name}`;
+            const name = mapping && `${mapping.accountCode} · ${mapping.accountName}`;
             return (
               <TableRow key={row.value}>
                 <TableCell component="th" scope="row" sx={{ verticalAlign: 'top' }}>
@@ -83,16 +82,14 @@ export function MappedAccountsTable({
                   </Typography>
                 </TableCell>
                 <TableCell sx={{ verticalAlign: 'top' }}>
-                  {accountId === undefined ? (
+                  {mapping === undefined ? (
                     <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                       No account
                     </Typography>
-                  ) : name === undefined ? (
-                    <Typography variant="body2">Account {shortId(accountId)}</Typography>
                   ) : linkAccounts ? (
                     <Link
                       component={NextLink}
-                      href={`/accounting/accounts/${accountId}`}
+                      href={`/accounting/accounts/${mapping.accountId}`}
                       variant="body2"
                     >
                       {name}

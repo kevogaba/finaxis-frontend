@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { trimToMinorUnit } from '@/lib/accounting/money';
 import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+import { journalOfPostingSchema } from '../posted-journals/posted-contract';
 
 /**
  * Surplus appropriations (platform `SurplusAppropriationController`, ADR 0061 D11). Amounts stay
@@ -12,6 +13,9 @@ const lineWire = z.object({
   line_number: z.number().int().min(1),
   kind: z.string(),
   gl_account_id: uuidSchema,
+  // `null` only on the answer of a write.
+  account_code: z.string().nullable(),
+  account_name: z.string().nullable(),
   amount: decimalSchema,
 });
 
@@ -40,7 +44,8 @@ export const appropriationSchema = z
     reversed_by: uuidSchema.nullable(),
     reversed_at: instantSchema.nullable(),
     row_version: z.number().int().min(0),
-    // The list sends null.
+    // The list sends null for both. The journal is its approval's.
+    journal: journalOfPostingSchema.nullable(),
     lines: z.array(lineWire).nullable(),
   })
   .transform((wire) => ({
@@ -65,11 +70,14 @@ export const appropriationSchema = z
     reversedBy: wire.reversed_by,
     reversedAt: wire.reversed_at,
     rowVersion: wire.row_version,
+    journal: wire.journal,
     lines:
       wire.lines?.map((line) => ({
         lineNumber: line.line_number,
         kind: line.kind,
         accountId: line.gl_account_id,
+        accountCode: line.account_code,
+        accountName: line.account_name,
         amount: trimToMinorUnit(line.amount, wire.functional_currency_code),
       })) ?? null,
   }));

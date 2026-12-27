@@ -961,6 +961,11 @@ test.describe('fake API fiscal calendar (slice 3, contract C)', () => {
         }),
       ),
     ).toMatchObject({ status: 403, body: { code: 'accounting.fiscal_period_self_approval' } });
+    // Its own read says who that was, so nobody has to try.
+    const july = await request.get(`${FISCAL_PERIODS}/${fiscalPeriodSeedId(2026, 7)}`, { headers });
+    expect(await july.json()).toMatchObject({
+      closed_by: { display_name: expect.any(String) as unknown },
+    });
   });
 
   test('the approver lacks fiscal_period.lock: 403 forbidden', async ({ request }) => {

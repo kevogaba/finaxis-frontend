@@ -13,8 +13,6 @@ const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as co
 
 interface OpeningLinesTableProps {
   lines: readonly OpeningLine[];
-  /** The account of each line by id; a missing one shows a short id. */
-  accounts: Readonly<Record<string, { code: string; name: string } | undefined>>;
   /** Branch names by id; a missing one shows a short id. */
   branchNames: ReadonlyMap<string, string>;
   functionalCurrency: string;
@@ -23,7 +21,6 @@ interface OpeningLinesTableProps {
 /** One page of a batch's lines. Each amount sits on its side, in the line's own currency. */
 export function OpeningLinesTable({
   lines,
-  accounts,
   branchNames,
   functionalCurrency,
 }: OpeningLinesTableProps) {
@@ -43,15 +40,12 @@ export function OpeningLinesTable({
         </TableHead>
         <TableBody>
           {lines.map((line) => {
-            const account = accounts[line.accountId];
             const amount = formatAmount(line.amount, line.currency);
             return (
               <TableRow key={line.lineNumber}>
                 <TableCell>{line.lineNumber}</TableCell>
                 <TableCell>
-                  {account
-                    ? `${account.code} · ${account.name}`
-                    : `Account ${shortId(line.accountId)}`}
+                  {`${line.accountCode} · ${line.accountName}`}
                   {line.subledgerItemCount !== null && (
                     <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                       {`Sub-ledger items: ${String(line.subledgerItemCount)}`}

@@ -6,7 +6,6 @@ import {
   APPROPRIATION_ID,
   CHECKER,
   MAKER,
-  REQUEST_ID,
   THIRD,
 } from '@/modules/accounting/appropriations/appropriation-fixtures';
 import { permissionScopes } from '@/test/permission-scopes';
@@ -25,17 +24,12 @@ vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getCurrentContextProfile() as unknown,
 }));
 const getAppropriation = vi.fn();
-const findAppropriationJournal = vi.fn();
 vi.mock('@/modules/accounting/appropriations/appropriation-service', () => ({
   getAppropriation: (id: string) => getAppropriation(id) as unknown,
-  findAppropriationJournal: (value: unknown) => findAppropriationJournal(value) as unknown,
   isAppropriationNotFound: (code: string) => code === 'accounting.appropriation_not_found',
 }));
 vi.mock('@/modules/accounting/appropriations/appropriation-actions', () => ({
   appropriationTransitionAction: vi.fn(),
-}));
-vi.mock('@/modules/accounting/journals/account-options', () => ({
-  journalLineAccountNames: () => Promise.resolve({ accounts: {}, index: null }),
 }));
 vi.mock('@/modules/administration/business-date/business-date-service', () => ({
   getBusinessDate: () => Promise.resolve({ date: '07-09-2026' }),
@@ -76,7 +70,6 @@ async function show(codes: readonly string[] = READS, userId = THIRD, id = APPRO
 describe('surplus appropriation page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    findAppropriationJournal.mockResolvedValue(null);
   });
 
   it('shows a rejected draft with its reason, and no journal', async () => {
@@ -118,26 +111,16 @@ describe('surplus appropriation page', () => {
     expect(screen.getByRole('note')).toHaveTextContent(sentence);
   });
 
-  it('links to the journal it posted, or says it was not found', async () => {
-    const posted = appropriation({ status: 'POSTED', postingRequestId: REQUEST_ID });
-    getAppropriation.mockResolvedValue(posted);
-    findAppropriationJournal.mockResolvedValueOnce({ id: 'j-1', entryNumber: '1050' });
+  it('links to the journal it posted, for a reader of journals', async () => {
+    const journal = { id: 'j-1', entryNumber: '1050', branchId: null };
+    getAppropriation.mockResolvedValue(appropriation({ status: 'POSTED', journal }));
     const { unmount } = await show();
     expect(screen.getByRole('link', { name: 'Journal 1050' })).toHaveAttribute(
       'href',
       '/accounting/journals/j-1',
     );
     unmount();
-    await show();
-    expect(screen.getByText("The journal couldn't be found from here.")).toBeVisible();
-  });
-
-  it('does not look for the journal without the journals view', async () => {
-    getAppropriation.mockResolvedValue(
-      appropriation({ status: 'POSTED', postingRequestId: REQUEST_ID }),
-    );
     await show(['appropriation.view']);
-    expect(findAppropriationJournal).not.toHaveBeenCalled();
     expect(screen.queryByText('Posted journal')).not.toBeInTheDocument();
   });
 

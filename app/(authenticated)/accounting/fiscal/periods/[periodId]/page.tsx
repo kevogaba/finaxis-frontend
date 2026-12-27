@@ -17,7 +17,7 @@ import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
-import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate } from '@/lib/format';
@@ -43,6 +43,7 @@ import {
 import {
   availablePeriodActions,
   availableRequestDecisions,
+  closerNote,
   closesFiscalYear,
   periodActionPermitted,
   REQUESTER_WAITS,
@@ -156,8 +157,13 @@ export default async function FiscalPeriodRecordPage({
     );
   }
   const pendingRequest = pending.value;
+  const names = await resolveUserNames(
+    [pendingRequest, ...(history.ok ? history.value.items : [])]
+      .flatMap((request) => [request?.requestedBy, request?.decidedBy])
+      .filter((id) => typeof id === 'string'),
+  );
 
-  const actions = availablePeriodActions(holder, record, pendingRequest, switchState);
+  const actions = availablePeriodActions(holder, record, pendingRequest, switchState, callerId);
   const decisions = availableRequestDecisions(holder, pendingRequest, callerId);
   // Unknown when the year read failed: the dialogs then say only what holds for any period.
   const closesYear = year.ok && closesFiscalYear(record, year.value) ? year.value.name : null;
@@ -221,7 +227,9 @@ export default async function FiscalPeriodRecordPage({
             contextOrganisationId={contextOrganisationId}
           />
         }
-        note={decisions.includes('withdraw') ? REQUESTER_WAITS : undefined}
+        note={
+          decisions.includes('withdraw') ? REQUESTER_WAITS : closerNote(holder, record, callerId)
+        }
       />
       <PageStack>
         {switchState === 'on' && <Alert severity="info">{NOTE_ON}</Alert>}
@@ -238,7 +246,12 @@ export default async function FiscalPeriodRecordPage({
           </Alert>
         )}
         {pendingRequest !== null && (
-          <CloseRequestCard request={pendingRequest} callerId={callerId} timeZone={timeZone} />
+          <CloseRequestCard
+            request={pendingRequest}
+            callerId={callerId}
+            timeZone={timeZone}
+            names={names}
+          />
         )}
         {evidence.ok ? (
           <CloseEvidenceCard evidence={evidence.value} />
@@ -253,6 +266,7 @@ export default async function FiscalPeriodRecordPage({
             page={history.value.page}
             callerId={callerId}
             timeZone={timeZone}
+            names={names}
           />
         ) : (
           <SectionCard title="Close requests">

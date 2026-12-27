@@ -26,6 +26,7 @@ import { canReadManualJournals } from '@/modules/accounting/journals/journal-rul
 import { canReadAppropriations } from '@/modules/accounting/appropriations/appropriation-rules';
 import { canReadOpeningBalances } from '@/modules/accounting/opening-balances/opening-rules';
 import { JournalLineageCard } from '@/modules/accounting/posted-journals/components/journal-lineage-card';
+import { JournalsOfPosting } from '@/modules/accounting/posted-journals/components/journals-of-posting';
 import { JournalTypeChip } from '@/modules/accounting/posted-journals/components/journal-type-chip';
 import { PostedJournalFacts } from '@/modules/accounting/posted-journals/components/posted-journal-facts';
 import { ReverseJournalButton } from '@/modules/accounting/posted-journals/components/reverse-journal-button';
@@ -37,9 +38,11 @@ import {
   resolveJournalNumbers,
 } from '@/modules/accounting/posted-journals/posted-service';
 import {
+  canPostBetweenBranches,
   canPostPriorPeriod,
   canReadPostedJournals,
   canReverseJournals,
+  reversalBranchId,
   reversalDateRule,
   reversalState,
 } from '@/modules/accounting/posted-journals/posted-rules';
@@ -112,7 +115,12 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
     load(getJournalLineage(record.id)),
     load(getBusinessDate()),
     getOrganisationTimeZone(),
-    resolveBranchNames(record.branchId === null ? [] : [record.branchId], resolved.profile),
+    resolveBranchNames(
+      [record.branchId, ...record.postingJournals.map((journal) => journal.branchId)].filter(
+        (id): id is string => id !== null,
+      ),
+      resolved.profile,
+    ),
   ]);
   const lineage = lineageRead.ok ? lineageRead.value : null;
 
@@ -168,8 +176,9 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
   const reversal = canReverseJournals(holder)
     ? reversalState(record, {
         selectedBranchId,
-        branchName,
+        branchName: branchNames.get(reversalBranchId(record) ?? '') ?? null,
         callerId: resolved.profile.user_id,
+        interBranch: canPostBetweenBranches(holder, selectedBranchId),
       })
     : null;
   const dateRule = reversalDateRule(
@@ -199,6 +208,7 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
             <ReverseJournalButton
               journalId={record.id}
               entryNumber={record.entryNumber}
+              postingJournals={record.postingJournals.length}
               date={dateRule}
               contextOrganisationId={resolved.context.organization.id}
             />
@@ -228,6 +238,21 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
             />
           </Box>
         </SectionCard>
+        {record.postingJournals.length > 1 && (
+          <SectionCard
+            title="Posted together"
+            description="This posting covers more than one branch, so it has a journal for each. They are reversed together."
+          >
+            <Box sx={{ p: 4 }}>
+              <JournalsOfPosting
+                label="Journals posted together"
+                journals={record.postingJournals}
+                branchNames={branchNames}
+                current={record.id}
+              />
+            </Box>
+          </SectionCard>
+        )}
         <JournalLineageCard
           lineage={lineage}
           links={{ manualJournal, openingBatchHref, appropriationHref, numbers }}

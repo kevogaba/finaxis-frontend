@@ -55,6 +55,8 @@ describe('opening balance contract', () => {
       line_number: 1,
       branch_id: null,
       account_id: CASH,
+      account_code: '1010',
+      account_name: 'Cash',
       currency: 'USD',
       side: 'DEBIT',
       amount: '12345678901234567.890000',

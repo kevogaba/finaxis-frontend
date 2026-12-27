@@ -95,8 +95,7 @@ test('approves with one journal, which only the appropriation reverses', async (
     entry_type: 'APPROPRIATION',
     total_functional_amount: '150000.000000',
   });
-  // Read again, it no longer names the journal.
-  expect((await itemOf(await caller.get(SEEDED))).journal).toBeNull();
+  expect((await itemOf(await caller.get(SEEDED))).journal).toEqual(posted.journal);
 });
 
 test('keeps the decider when a rejected draft is submitted again', async ({ request }) => {

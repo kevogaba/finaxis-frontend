@@ -156,7 +156,7 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 
 ## Slice 3 notes (fiscal calendar and period close)
 
-- **AG-10: a fiscal period carries no closer, reopener or locker.** The rule that the person who closed a
+- **AG-10: a fiscal period carries no closer, reopener or locker. Answered:** `closed_by` on the period's own read, in the platform's record facts pull request. Reopen and Lock are left out for whoever closed it, with a note that says so. How it was: The rule that the person who closed a
   period cannot reopen it (and the same for lock) is known to the UI only from the refusal, so Reopen and
   Lock are shown enabled and the named refusal appears in the dialog. Ask: `closed_by` on
   `FiscalPeriodResponse`.
@@ -184,7 +184,7 @@ ledger's is, and make the keyset cursors share one envelope and one error status
   reading the chart. How it was: the record names accounts from the chart index (up to 500
   accounts, then single reads for up to 20 more); a reader without `gl_account.view` sees short ids. Ask:
   `account_code` and `account_name` on the line.
-- **AG-16: no accounting read of the functional currency.** The UI reads `base_currency` with `settings.view`,
+- **AG-16: no accounting read of the functional currency. Answered:** `functional_currency_code` on a manual journal, in the platform's record facts pull request. The New form, the thresholds and the by-laws still read the setting. How it was: The UI reads `base_currency` with `settings.view`,
   else derives it from a profit-and-loss account, else treats it as unknown and leaves balance to the server.
   Ask: `functional_currency_code` on the journal, or an accounting settings read.
 - **AG-17: the manual-journal list has no total, branch filter or text search. Answered:** `branch_id` and `q` (a part of the title, or the start of the external reference), in the platform's list filters pull request. The list is still without a total; the approvals count is AG-3's. How it was: The approvals area therefore
@@ -268,11 +268,11 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-30: a close request isn't checked until it is approved.** A year-end request with no retained earnings
   account is accepted, then refused to the second person. Ask: run the readiness checks on the request too, or a
   read that answers them.
-- **AG-31: an opening batch doesn't return its journals after approval.** `journals` is set only in the answer
+- **AG-31: an opening batch doesn't return its journals after approval. Answered:** the batch's `journals`, in the platform's record facts pull request. They are its approval's; each one's own page shows its reversal. How it was: `journals` is set only in the answer
   to approve and reverse, although the operations guide says `GET /{id}` has them, and the journal search has no
   entry-type or posting-request filter. The record looks through the journals of the opening date and compares
   their posting request. Ask: `journals` on `GET /{id}`, or a `posting_request_id` filter on the search.
-- **AG-32: opening lines carry ids only and are replaced as a whole.** Editing 2,000 lines takes 20 reads and
+- **AG-32: opening lines carry ids only and are replaced as a whole. Partly answered:** each line has `account_code` and `account_name`, in the platform's record facts pull request. A save still replaces the whole set. How it was: Editing 2,000 lines takes 20 reads and
   one save of everything, a changed line can't be sent alone, and lines can't be cleared. Ask: account and
   branch codes and names on a line, and a way to change, add or remove one.
 - **AG-33: row problems are text.** `opening_lines_invalid` and `opening_import_invalid` put at most 20 row numbers and codes in `detail`,
@@ -311,7 +311,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   the approved rate and its date in the refusal.
 - **AG-49: the revaluation preview doesn't report every refusal.** It names missing rates, but not a missing
   `FX_REVALUATION` account, a closed period or one that hasn't ended. Ask: the first refusal on the preview.
-- **AG-50: a run's lines don't name their accounts.** `account_code` is always null there, though the preview sets
+- **AG-50: a run's lines don't name their accounts. Answered:** every line has `account_code` and `account_name`, in the platform's record facts pull request. How it was: `account_code` is always null there, though the preview sets
   it, so the record joins the chart and shows a short id without `gl_account.view`. Ask: set it on runs too.
 - **AG-51: nothing lists the accounts over their balance-watch threshold.** Only the scheduled sweep measures it, as
   counts in metrics. The chart has no `balance_watch` filter either. Ask: a paged read of watched accounts with
@@ -355,7 +355,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   `statement_accounts_unclassified` and `classification_not_applicable` name the accounts only in their prose, which the
   frontend doesn't show; the first links to the unclassified list, the second has no list to link to. Ask: the account
   ids and amounts behind a line, and the account ids on both refusals.
-- **AG-62: a surplus appropriation doesn't name its journal, and its minimum isn't known until it posts.** Only the
+- **AG-62: a surplus appropriation doesn't name its journal, and its minimum isn't known until it posts. Partly answered:** the record's `journal` and each line's account, in the platform's record facts pull request. Its limits, `row_version` and the stranded draft's cancellation follow with the platform's appropriation limits pull request. How it was: Only the
   approve and reverse answers carry `journal`; read again it is null, so the record looks for the posting request among
   the posting date's journals and may not find it. The minimum reserve transfer (`minimum_percent`) is null until the
   appropriation posts, and no tenant route gives the pack's value or the balance of retained earnings the check uses, so
@@ -363,14 +363,14 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   can cancel a draft whose maker has left, as `accounting_draft.cancel` can for a manual journal. Ask: the journal ids
   on the record, the minimum and the available balance on a draft, an optional `row_version`, and the stranded-draft
   cancellation.
-- **AG-63: a journal doesn't say that it belongs to a posting across branches.** Such a posting writes one journal per
+- **AG-63: a journal doesn't say that it belongs to a posting across branches. Answered:** `posting_journals`, the first one first, in the platform's record facts pull request. The record lists them, the dialog says they are reversed together, and Reverse is offered only from the first journal's branch and with the permission. How it was: Such a posting writes one journal per
   branch and reverses as a whole, from its first journal's branch, with `journal.post_inter_branch` as well. The record
   and its lineage name neither the other journals nor the first one, so the page can't warn before the reversal. The
   refusal for the permission is the shared `403 forbidden` (as AG-21), which the frontend names from what the caller
   holds; reversing a later journal of the posting from its own branch answers `reversal_branch_mismatch`, whose message
   can't name the right branch. Ask: the posting's journals on the record or its lineage, and a named code for the
   permission.
-- **AG-64: a journal doesn't say that only its own module reverses it.** The platform refuses
+- **AG-64: a journal doesn't say that only its own module reverses it. Answered:** `reversed_only_by`, in the platform's record facts pull request. How it was: The platform refuses
   `module_journal_not_reversible` for a module that declares itself (`JournalReversalOwner`; today `shares`), and no
   answer names those modules, so the frontend keeps the list (`posted-rules.ts`) and names the refusal for a newer one.
   Ask: whether a journal can be reversed here, on the record.

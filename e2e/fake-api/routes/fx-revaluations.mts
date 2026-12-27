@@ -21,7 +21,7 @@ import type { Route, RouteContext } from '../router.mts';
 import type { FakeFiscalPeriod, FakeRevaluationRun, RunState } from '../state.mts';
 import { pathId, requirePageBounds } from './exchange-rates.mts';
 import { findFiscalPeriod } from './fiscal-calendar.mts';
-import { chartOf } from './gl-accounts.mts';
+import { accountName, chartOf } from './gl-accounts.mts';
 
 /**
  * Period-end FX revaluation (`FxRevaluationController`, completion contract). Four routes, all
@@ -69,12 +69,12 @@ const runWire = (run: FakeRevaluationRun) => ({
   created_by: run.createdBy,
 });
 
-function detailWire(run: FakeRevaluationRun, page: number, size: number) {
+function detailWire(state: RunState, run: FakeRevaluationRun, page: number, size: number) {
   return {
     run: runWire(run),
     lines: run.lines.slice(page * size, (page + 1) * size).map((line) => ({
       account_id: line.accountId,
-      account_code: null,
+      ...accountName(state, line.accountId),
       branch_id: line.branchId,
       currency_code: line.currencyCode,
       foreign_balance: line.foreignBalance,
@@ -116,7 +116,10 @@ export const fxRevaluationRoutes: readonly Route[] = [
       missing_rate_currencies: missingCurrencies(plan),
       lines_considered: plan.length,
       lines_adjusted: plan.filter((line) => (adjustmentOf(line) ?? BigInt(0)) !== BigInt(0)).length,
-      lines: plan.map(previewLineWire),
+      lines: plan.map((line) => ({
+        ...previewLineWire(line),
+        ...accountName(context.state, line.accountId),
+      })),
     });
   }),
 
@@ -143,7 +146,7 @@ export const fxRevaluationRoutes: readonly Route[] = [
     }
     const number = (name: string, fallback: number) =>
       Number(context.query.get(name) ?? String(fallback));
-    sendNamed(context, detailWire(run, number('page', 0), number('size', 25)));
+    sendNamed(context, detailWire(context.state, run, number('page', 0), number('size', 25)));
   }),
 
   route('POST', '/api/v1/accounting/fx-revaluations', async (context) => {
@@ -204,7 +207,7 @@ export const fxRevaluationRoutes: readonly Route[] = [
           access.claims.userId,
           today,
         );
-        return detailWire(run, 0, run.lines.length);
+        return detailWire(context.state, run, 0, run.lines.length);
       },
       201,
     );

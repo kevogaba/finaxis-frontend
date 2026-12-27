@@ -1,6 +1,7 @@
 import { withViews } from '@/auth/permission-views';
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { isSameUser, type SwitchState } from '@/modules/administration/approvals/maker-checker';
+import { isActor } from '../people';
 import type { CloseRequest, FiscalPeriod, FiscalYear } from './fiscal-contract';
 
 /** The actions a period record offers (contract C.1). */
@@ -46,14 +47,15 @@ export function periodActionPermitted(holder: PermissionHolder, action: PeriodAc
 /**
  * The actions the holder can take on the period now, and so the only ones shown
  * (docs/ui-patterns.md): permitted, in the right status, not ruled out by the tenant's switch (`on`
- * leaves only Request close, `off` only Close period, `unknown` both) and, for a close, with no
- * request already pending.
+ * leaves only Request close, `off` only Close period, `unknown` both), for a close with no request
+ * already pending, and for a reopen or a lock by someone other than who closed it.
  */
 export function availablePeriodActions(
   holder: PermissionHolder,
-  period: Pick<FiscalPeriod, 'status'>,
+  period: Pick<FiscalPeriod, 'status' | 'closedBy'>,
   pending: Pick<CloseRequest, 'status'> | null,
   switchState: SwitchState,
+  callerId: string | null,
 ): PeriodAction[] {
   const requested = pending?.status === 'PENDING';
   return PERIOD_ACTIONS.filter((action) => {
@@ -62,8 +64,26 @@ export function availablePeriodActions(
     }
     if (action === 'close') return switchState !== 'on' && !requested;
     if (action === 'requestClose') return switchState !== 'off' && !requested;
-    return true;
+    if (action === 'open') return true;
+    return !closedByCaller(period, callerId);
   });
+}
+
+const closedByCaller = (period: Pick<FiscalPeriod, 'closedBy'>, callerId: string | null): boolean =>
+  callerId !== null && isActor(callerId, period.closedBy);
+
+/** The header note for the closer, who could otherwise reopen or lock the period. */
+export function closerNote(
+  holder: PermissionHolder,
+  period: Pick<FiscalPeriod, 'status' | 'closedBy'>,
+  callerId: string | null,
+): string | undefined {
+  if (period.status !== 'CLOSED' || !closedByCaller(period, callerId)) return undefined;
+  const reopens = periodActionPermitted(holder, 'reopen');
+  const locks = periodActionPermitted(holder, 'lock');
+  if (!reopens && !locks) return undefined;
+  const acts = reopens && locks ? 'reopen or lock' : reopens ? 'reopen' : 'lock';
+  return `You closed this period, so someone else must ${acts} it.`;
 }
 
 /**
