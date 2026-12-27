@@ -151,6 +151,15 @@ const CONTENT: Readonly<Record<string, string>> = {
   organisation_not_postable: "Your organisation can't take postings right now.",
 };
 
+/** What a check found, in our words; a check this page doesn't know yet is still told. */
+export function openingProblemMessage(code: string): string {
+  const bare = code.startsWith(PREFIX) ? code.slice(PREFIX.length) : code;
+  return (
+    (Object.hasOwn(CONTENT, bare) ? CONTENT[bare] : undefined) ??
+    'Another check fails. Ask an administrator to look at the batch.'
+  );
+}
+
 /** Faults of the ledger itself; nobody fixes the batch for them. */
 const ENGINE: Failures = {
   journal_sequence_missing: say(
@@ -181,7 +190,7 @@ const NOT_PENDING = say(
 const SELF_APPROVAL = say('You prepared these opening balances, so someone else must decide.');
 
 export type OpeningTransition =
-  'submit' | 'approve' | 'reject' | 'cancel' | 'cancelStranded' | 'reverse';
+  'submit' | 'withdraw' | 'approve' | 'reject' | 'cancel' | 'cancelStranded' | 'reverse';
 
 const CHANGED_BEFORE_DECIDING = say(
   'These opening balances changed after you opened this page. Refresh and check them before you decide.',
@@ -198,6 +207,16 @@ export const TRANSITION_FAILURES: Readonly<Record<OpeningTransition, Failures>> 
     ),
     opening_batch_stale: say(
       'These opening balances changed after you opened this page. Refresh, check them, then submit again.',
+    ),
+  },
+  withdraw: {
+    ...COMMON,
+    opening_batch_not_the_maker: say(
+      'Only the person who prepared these opening balances can withdraw them.',
+    ),
+    opening_batch_transition_not_allowed: NOT_PENDING,
+    opening_batch_stale: say(
+      'These opening balances changed after you opened this page. Refresh, then withdraw them again.',
     ),
   },
   approve: {

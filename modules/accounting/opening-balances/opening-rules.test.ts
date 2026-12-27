@@ -87,9 +87,19 @@ describe('opening balance rules', () => {
     expect(openingNextSteps(approver, pending, CHECKER)).toEqual({
       actions: ['approve', 'reject'],
     });
-    expect(openingNextSteps(administrator, pending, MAKER)).toEqual(refused);
     const sentByAnother = openingBatch({ status: 'PENDING_APPROVAL', submittedBy: CHECKER });
     expect(openingNextSteps(approver, sentByAnother, CHECKER)).toEqual(refused);
+  });
+
+  it('lets the maker take back what waits, whoever sent it, while they can still prepare', () => {
+    const pending = openingBatch({ status: 'PENDING_APPROVAL', submittedBy: MAKER });
+    const steps = openingNextSteps(administrator, pending, MAKER);
+    expect(steps.actions).toEqual(['withdraw']);
+    expect(steps.note).toContain('someone else must approve them');
+    expect(steps.note).toContain('Withdraw them');
+    const former = openingNextSteps(approver, pending, MAKER);
+    expect(former.actions).toEqual([]);
+    expect(former.note).toContain('ask an approver to reject them');
   });
 
   it('keeps the approver from reversing; the maker may', () => {

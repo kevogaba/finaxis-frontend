@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openingBatchSchema, openingLineSchema } from './opening-contract';
+import { openingBatchSchema, openingLineSchema, openingReadinessSchema } from './opening-contract';
 import { BATCH_ID, CASH, MAKER } from './opening-fixtures';
 
 const WIRE = {
@@ -48,6 +48,21 @@ describe('opening balance contract', () => {
   it('refuses a body with a field missing', () => {
     const { row_version: _dropped, ...rest } = WIRE;
     expect(openingBatchSchema.safeParse(rest).success).toBe(false);
+  });
+
+  it('reads what stands in the way, without the platform sentences', () => {
+    expect(
+      openingReadinessSchema.parse({
+        ready: false,
+        problems: [
+          { code: 'accounting.fiscal_period_closed', detail: 'Internal words.', line_number: null },
+          { code: 'account_unknown', detail: 'Internal words.', line_number: 3 },
+        ],
+      }),
+    ).toEqual([
+      { code: 'accounting.fiscal_period_closed', lineNumber: null },
+      { code: 'account_unknown', lineNumber: 3 },
+    ]);
   });
 
   it('reads a foreign line with its amount and rate as text', () => {

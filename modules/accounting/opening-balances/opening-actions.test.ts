@@ -225,11 +225,13 @@ describe('opening balance actions', () => {
       { row_version: 3, reason: 'Check the cash' },
       KEY,
     );
+    await act('withdraw', 'ignored');
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/withdraw`, { row_version: 3 }, KEY);
     await act('cancel', 'No longer needed');
     expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/cancel`, { reason: 'No longer needed' }, KEY);
   });
 
-  it.each(['submit', 'approve', 'reject'] as const)(
+  it.each(['submit', 'withdraw', 'approve', 'reject'] as const)(
     'says a stale %s was refused',
     async (action) => {
       apiPost.mockRejectedValueOnce(refuse('opening_batch_stale'));
@@ -261,6 +263,8 @@ describe('opening balance actions', () => {
     ['submit', 'opening_batch_unbalanced', /must be equal/],
     ['submit', 'inter_branch_account_missing', /inter-branch designation/],
     ['submit', 'opening_subledger_detail_unavailable', /control account/],
+    ['withdraw', 'opening_batch_transition_not_allowed', /no longer waiting for approval/],
+    ['withdraw', 'opening_batch_not_the_maker', /prepared these/],
     ['approve', 'opening_batch_unbalanced', /You can reject the batch/],
     ['approve', 'opening_batch_self_approval', /someone else must decide/],
     ['reverse', 'opening_batch_self_reversal', /someone else must reverse/],

@@ -277,7 +277,8 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   branch codes and names on a line, and a way to change, add or remove one.
 - **AG-33: row problems are text.** `opening_lines_invalid` and `opening_import_invalid` put at most 20 row numbers and codes in `detail`,
   one per row. The frontend parses them strictly. Ask: a structured list (`row`, `code`), all rows included.
-- **AG-34: nothing can be checked before submit.** Balance, the period, control accounts and the inter-branch
+- **AG-34: nothing can be checked before submit. Answered:** `GET /accounting/opening-balances/{id}/readiness`, shown as
+  Checks on the batch. Whether a batch may be created at all is still told only by trying. How it was: Balance, the period, control accounts and the inter-branch
   account are only judged there, and nothing says whether an organisation can still open. Ask: a dry run, and a
   read that says whether a batch may be created.
 - **AG-35: submit, approve and reject take no `row_version`. Answered:** an optional `row_version` on the three, in the platform's decide-what-was-read pull request. The page sends what it read. How it was: A checker could approve lines newer than the ones
@@ -285,7 +286,8 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   optional `row_version` on the three.
 - **AG-36: a batch's history is thin.** No names, no created time, no totals per branch, no reversal reason and
   no history route. Ask: the actors' names, `created_at`, the reversal reason and the transition log.
-- **AG-37: a maker can't withdraw a pending batch.** Only a checker's rejection frees it. Ask: a withdraw act for
+- **AG-37: a maker can't withdraw a pending batch. Answered:** `POST /accounting/opening-balances/{id}/withdraw`. How it
+  was: Only a checker's rejection frees it. Ask: a withdraw act for
   the maker.
 - **AG-38: `accounting_draft.cancel` doesn't imply `opening_balance.view`.** A custom role can hold the right to
   cancel an abandoned batch without being able to see it. Ask: pair the view.

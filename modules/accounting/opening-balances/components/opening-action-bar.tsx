@@ -1,8 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
 import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
@@ -18,6 +16,7 @@ const LABELS: Readonly<Record<OpeningAction, string>> = {
   importLines: 'Import lines',
   editDetails: 'Edit details',
   submit: 'Submit for approval',
+  withdraw: 'Withdraw',
   cancel: 'Cancel draft',
   cancelStranded: 'Cancel abandoned draft',
   approve: 'Approve and post',
@@ -26,15 +25,6 @@ const LABELS: Readonly<Record<OpeningAction, string>> = {
 };
 
 const DESTRUCTIVE: readonly OpeningAction[] = ['cancel', 'cancelStranded', 'reverse'];
-
-/** What the platform checks at submit and not before, so nobody is surprised by it (contract 6). */
-const SUBMIT_CHECKS = [
-  'Debits and credits are equal in the functional currency.',
-  "The opening date is before the business date, in a fiscal period that's open.",
-  'If the lines cover more than one branch, there is an active inter-branch account.',
-  "Each branch's share capital equals its members' shares. No other control account has a line, because nothing gives its detail yet.",
-  'No other journal has been posted. Opening balances come first.',
-];
 
 const APPROVE_NOTICE =
   'Approving posts the journals straight away, one for each branch. The only way to undo it is to reverse the whole batch, and only until another journal is posted.';
@@ -106,7 +96,9 @@ export function OpeningActionBar({
       <HeaderActions
         subject="opening balances"
         primary={button('submit') ?? button('approve')}
-        secondary={link('editLines', 'lines') ?? button('reject') ?? button('reverse')}
+        secondary={
+          link('editLines', 'lines') ?? button('withdraw') ?? button('reject') ?? button('reverse')
+        }
         more={[
           link('importLines', 'import'),
           button('editDetails'),
@@ -134,23 +126,19 @@ export function OpeningActionBar({
         <ConfirmDialog
           {...shared('submit', 'Submitted for approval')}
           title="Submit for approval?"
-          description="Someone else then approves or rejects it. You can't change or withdraw it while it waits."
+          description="Someone else then approves or rejects it. You can't change it while it waits, but you can withdraw it."
           confirmLabel="Submit for approval"
           action={transition('submit')}
-        >
-          <Box>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              These are checked now:
-            </Typography>
-            <Box component="ul" sx={{ m: 0, mt: 1, pl: 4, display: 'grid', gap: 1 }}>
-              {SUBMIT_CHECKS.map((check) => (
-                <Typography key={check} component="li" variant="body2">
-                  {check}
-                </Typography>
-              ))}
-            </Box>
-          </Box>
-        </ConfirmDialog>
+        />
+      )}
+      {has('withdraw') && (
+        <ConfirmDialog
+          {...shared('withdraw', 'Withdrawn')}
+          title="Withdraw these opening balances?"
+          description="They become a draft again, with the same lines, so you can correct them and submit them again."
+          confirmLabel="Withdraw"
+          action={transition('withdraw')}
+        />
       )}
       {has('approve') && (
         <ReasonDialog

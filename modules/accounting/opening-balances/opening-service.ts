@@ -7,6 +7,7 @@ import {
   openingBatchPageSchema,
   openingBatchSchema,
   openingLinePageSchema,
+  openingReadinessSchema,
   OPENING_MAX_LINES,
   type OpeningBatch,
   type OpeningLine,
@@ -39,6 +40,12 @@ export async function listOpeningLines(batchId: string, query: { page: number; s
     `${OPENING_BALANCES}/${id}/lines${toQueryString({ page: query.page, size: query.size })}`,
     openingLinePageSchema,
   );
+}
+
+/** What would refuse a draft's submission, or a waiting batch's approval, as things stand now. */
+export async function getOpeningProblems(batchId: string) {
+  const id = uuidSchema.parse(batchId);
+  return await apiGet(`${OPENING_BALANCES}/${id}/readiness`, openingReadinessSchema);
 }
 
 export type OpeningLinesRead =

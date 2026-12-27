@@ -171,6 +171,8 @@ Base path `/api/v1/accounting/opening-balances`. Codes have the `accounting.` pr
 | `PUT /{id}/lines`            | `opening_balance.prepare` | `{row_version, lines}`                       | batch                              |
 | `POST /{id}/import`          | `opening_balance.prepare` | `{row_version, csv}`                         | batch                              |
 | `POST /{id}/submit`          | `opening_balance.prepare` | none                                         | batch, `PENDING_APPROVAL`          |
+| `POST /{id}/withdraw`        | `opening_balance.prepare` | `{row_version?}`                             | batch, `DRAFT`                     |
+| `GET /{id}/readiness`        | `opening_balance.view`    |                                              | `{ready, problems}`, see 4.4       |
 | `POST /{id}/approve`         | `opening_balance.approve` | `{reason?}`                                  | batch, `POSTED`, with `journals`   |
 | `POST /{id}/reject`          | `opening_balance.approve` | `{reason}`                                   | batch, `DRAFT`                     |
 | `POST /{id}/cancel`          | `opening_balance.prepare` | `{reason?}`                                  | batch, `CANCELLED`                 |
@@ -210,7 +212,8 @@ Line: `line_number`, `branch_id`? (null is head office), `account_id`, `currency
   `branch_id`?, `account_id`, `currency`, `side`, `amount` (`^\d{1,17}(\.\d{1,6})?$`), `exchange_rate`?
   (`^\d{1,10}(\.\d{1,10})?$`, needed for a foreign line) and `subledger_item_count`? (at least 1).
 - `row_version` is compared only by `PATCH`, `PUT lines` and `import`; the other acts refuse the field.
-- Only the maker (`created_by`) changes, submits or cancels a draft. Neither the maker nor the submitter
+- Only the maker (`created_by`) changes, submits or cancels a draft, and only the maker withdraws a batch that waits (403
+  `opening_batch_not_the_maker`; 409 `opening_batch_transition_not_allowed` when it doesn't wait). Neither the maker nor the submitter
   approves or rejects. The approver doesn't reverse; the maker may.
 
 Line rules, the first failure of each line, in this order: `account_unknown`, `account_not_postable`,
@@ -231,6 +234,11 @@ In order: 409 `opening_currency_changed`; 409 `business_date_unavailable`; 422
 `opening_batch_unbalanced` (the whole batch, not each branch); 422 `journal_total_too_large`; 409
 `inter_branch_account_missing` (lines on more than one branch); 422 `opening_subledger_detail_unavailable`;
 422 `opening_subledger_detail_mismatch`.
+
+`GET /{id}/readiness` answers all of these that fail now, for a `DRAFT` or a `PENDING_APPROVAL` batch (409
+`opening_batch_transition_not_allowed` for any other): `problems` is `[{code, detail, line_number}]`. A line's problem has
+its number and one of the line codes above, without the `accounting.` prefix. The checks from `branch_not_postable` on are
+left out while a line has a problem or there are fewer than two.
 
 No module answers for sub-ledger detail at this commit, so **every line on a control account is refused at
 submit**, although it saves.

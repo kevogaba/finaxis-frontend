@@ -90,7 +90,6 @@ test('creates a draft, enters lines with a foreign one, and submits it', async (
   await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
   await expect(bodyRows(page, LINES_TABLE)).toHaveCount(2);
   await button(page, 'Submit for approval').click();
-  await expect(dialog(page)).toContainText('No other journal has been posted.');
   await confirm(page, 'Submit for approval').click();
   await expect(statusChip(page, 'Pending approval')).toBeVisible();
   await expect(mainText(page, /someone else must approve them/)).toBeVisible();
@@ -101,6 +100,32 @@ test('creates a draft, enters lines with a foreign one, and submits it', async (
   await expect(dialog(page).getByRole('alert')).toContainText(
     'Your organisation already has opening balances',
   );
+});
+
+test('says what would be refused before submitting, and takes back what waits', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'opening-draft-as-preparer');
+  await enter(page, RECORD, RECORD_HEADING);
+  await expect(mainText(page, 'These can be submitted for approval as they are.')).toBeVisible();
+  await headerMenuItem(page, 'opening balances', 'Edit details');
+  await dialog(page).getByLabel('Opening date').fill('2026-06-30');
+  await confirm(page, 'Save details').click();
+  const wrong = main(page).getByRole('list', { name: 'What stands in the way' });
+  await expect(wrong).toContainText("The opening date's fiscal period is closed.");
+  await headerMenuItem(page, 'opening balances', 'Edit details');
+  await dialog(page).getByLabel('Opening date').fill('2026-08-31');
+  await confirm(page, 'Save details').click();
+  await expect(wrong).toHaveCount(0);
+
+  await button(page, 'Submit for approval').click();
+  await confirm(page, 'Submit for approval').click();
+  await expect(statusChip(page, 'Pending approval')).toBeVisible();
+  await button(page, 'Withdraw').click();
+  await confirm(page, 'Withdraw').click();
+  await expect(statusChip(page, 'Draft')).toBeVisible();
+  await expect(main(page).getByRole('link', { name: 'Edit lines' })).toBeVisible();
 });
 
 test('says why opening balances cannot start once journals are posted', async ({

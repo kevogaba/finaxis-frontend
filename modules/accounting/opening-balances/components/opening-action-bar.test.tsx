@@ -45,13 +45,18 @@ describe('OpeningActionBar', () => {
     ]);
   });
 
-  it('says what submit checks before it is sent', async () => {
+  it('takes back what waits, naming the version the page showed', async () => {
     const user = userEvent.setup();
-    show(['submit']);
-    await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getAllByRole('listitem')).toHaveLength(5);
-    expect(dialog).toHaveTextContent("Each branch's share capital equals its members' shares.");
+    show(['withdraw']);
+    await user.click(screen.getByRole('button', { name: 'Withdraw' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('They become a draft again');
+    await user.click(within(dialog).getByRole('button', { name: 'Withdraw' }));
+    await waitFor(() => {
+      expect(openingTransitionAction).toHaveBeenCalled();
+    });
+    const [id, action, , formData] = openingTransitionAction.mock.calls[0] ?? [];
+    expect([id, action, formData?.get('rowVersion')]).toEqual([BATCH_ID, 'withdraw', '7']);
   });
 
   it('warns that approving posts, and sends the version the page showed', async () => {
