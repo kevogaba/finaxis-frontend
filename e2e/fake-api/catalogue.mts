@@ -180,6 +180,23 @@ share_offset.approve MUTATION TENANT HIGH shares    share_account.view        Ap
 dividend.view VIEW     TENANT   LOW      shares     -                         View dividends
 dividend.prepare MUTATION TENANT MEDIUM  shares     dividend.view             Prepare dividends
 dividend.approve MUTATION TENANT HIGH    shares     dividend.view             Approve dividends
+settlement_account.view VIEW TENANT LOW  payments   -                         View settlement accounts
+settlement_account.propose MUTATION TENANT MEDIUM payments settlement_account.view Propose settlement accounts
+settlement_account.approve MUTATION TENANT HIGH payments settlement_account.view Approve settlement accounts
+file_profile.manage MUTATION TENANT MEDIUM payments settlement_account.view   Manage file profiles
+till.view VIEW         TENANT   LOW      payments   -                         View tills
+till.manage MUTATION   TENANT   MEDIUM   payments   till.view                 Manage tills
+till_session.operate MUTATION TENANT MEDIUM payments till.view                Operate a till
+till_session.supervise MUTATION TENANT HIGH payments till.view                Supervise till sessions
+cash_transfer.request MUTATION TENANT MEDIUM payments till.view               Request cash transfers
+cash_transfer.approve MUTATION TENANT HIGH payments till.view                 Approve cash transfers
+statement.view VIEW    TENANT   MEDIUM   payments   -                         View statements
+statement.import MUTATION TENANT MEDIUM  payments   statement.view            Import statements
+payout.view VIEW       TENANT   LOW      payments   -                         View payouts
+payout.prepare MUTATION TENANT  MEDIUM   payments   payout.view               Prepare payouts
+payout.approve MUTATION TENANT  HIGH     payments   payout.view               Approve payouts
+member_payout_account.propose MUTATION TENANT MEDIUM payments member.view,payout.view Propose payout details
+member_payout_account.approve MUTATION TENANT HIGH payments member.view,payout.view Approve payout details
 `;
 
 export interface CatalogueEntry {

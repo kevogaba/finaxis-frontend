@@ -134,6 +134,19 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'share_offset.approve': ['share_account.view'],
   'dividend.prepare': ['dividend.view'],
   'dividend.approve': ['dividend.view'],
+  'settlement_account.propose': ['settlement_account.view'],
+  'settlement_account.approve': ['settlement_account.view'],
+  'file_profile.manage': ['settlement_account.view'],
+  'till.manage': ['till.view'],
+  'till_session.operate': ['till.view'],
+  'till_session.supervise': ['till.view'],
+  'cash_transfer.request': ['till.view'],
+  'cash_transfer.approve': ['till.view'],
+  'statement.import': ['statement.view'],
+  'payout.prepare': ['payout.view'],
+  'payout.approve': ['payout.view'],
+  'member_payout_account.propose': ['member.view', 'payout.view'],
+  'member_payout_account.approve': ['member.view', 'payout.view'],
 };
 
 /** The views `code` needs; none for a view, a context code or an unknown code. */

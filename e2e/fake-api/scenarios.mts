@@ -22,6 +22,8 @@ import type {
   FakeReportingLine,
   FakeDataRequest,
   FakeEmployer,
+  FakeFileLayout,
+  FakeFileProfile,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeChangeSide,
@@ -2922,6 +2924,144 @@ function withAdminPermission(state: RunState, ...codes: string[]): RunState {
         ? { ...candidate, permissions: [...candidate.permissions, ...codes] }
         : candidate,
     ),
+  };
+}
+
+// #568: the layouts of payment files (V113), in the 5e block.
+export const FILE_LAYOUT_IDS = {
+  statement: '5e000000-0000-4000-8000-000000000001',
+  standard: '5e000000-0000-4000-8000-000000000002',
+  payouts: '5e000000-0000-4000-8000-000000000003',
+  schedule: '5e000000-0000-4000-8000-000000000004',
+  remittance: '5e000000-0000-4000-8000-000000000005',
+  retired: '5e000000-0000-4000-8000-000000000006',
+} as const;
+
+const fileLayout = (
+  columns: Record<string, string>,
+  over: Partial<FakeFileLayout> = {},
+): FakeFileLayout => ({
+  columns: Object.entries(columns).map(([header, meaning]) => ({
+    meaning,
+    header,
+    position: null,
+    text: null,
+  })),
+  delimiter: 'COMMA',
+  encoding: 'UTF_8',
+  has_header: true,
+  skip_lines: 0,
+  footer_lines: 0,
+  date_format: null,
+  decimal_separator: '.',
+  group_separator: null,
+  direction: null,
+  in_codes: [],
+  out_codes: [],
+  accepted_statuses: [],
+  ...over,
+});
+
+function fileProfilesSeed(): FakeFileProfile[] {
+  const profile = (
+    over: Pick<FakeFileProfile, 'id' | 'code' | 'name' | 'kind'> & Partial<FakeFileProfile>,
+  ): FakeFileProfile => ({
+    organisationId: IDS.greenfield,
+    format: 'CSV',
+    layout: null,
+    status: 'ACTIVE',
+    createdAt: '2026-06-01T08:00:00Z',
+    rowVersion: 0,
+    ...over,
+  });
+  return [
+    profile({
+      id: FILE_LAYOUT_IDS.statement,
+      code: 'SAMPLE_BANK_CSV',
+      name: 'Sample Bank statement',
+      kind: 'STATEMENT',
+      layout: fileLayout(
+        {
+          Date: 'BOOKED_DATE',
+          'Ref No': 'REFERENCE',
+          Description: 'DETAILS',
+          Credit: 'MONEY_IN',
+          Debit: 'MONEY_OUT',
+          Balance: 'BALANCE',
+        },
+        {
+          skip_lines: 3,
+          footer_lines: 1,
+          date_format: 'dd/MM/yyyy',
+          group_separator: ',',
+          direction: 'TWO_COLUMNS',
+        },
+      ),
+    }),
+    profile({
+      id: FILE_LAYOUT_IDS.standard,
+      code: 'SAMPLE_BANK_CAMT',
+      name: 'Sample Bank standard statement',
+      kind: 'STATEMENT',
+      format: 'CAMT_053',
+    }),
+    profile({
+      id: FILE_LAYOUT_IDS.payouts,
+      code: 'SAMPLE_BANK_PAYMENTS',
+      name: 'Sample Bank payment file',
+      kind: 'PAYOUT_BATCH',
+      layout: fileLayout({
+        Account: 'ACCOUNT',
+        Name: 'BENEFICIARY_NAME',
+        'Bank code': 'BANK_CODE',
+        Amount: 'AMOUNT',
+        Reference: 'REFERENCE',
+      }),
+    }),
+    profile({
+      id: FILE_LAYOUT_IDS.schedule,
+      code: 'DEDUCTION_LIST',
+      name: 'Deduction list',
+      kind: 'CHECKOFF_SCHEDULE',
+      layout: fileLayout({
+        'Payroll no': 'PAYROLL_NUMBER',
+        Name: 'MEMBER_NAME',
+        Amount: 'AMOUNT',
+        Month: 'PERIOD',
+      }),
+    }),
+    profile({
+      id: FILE_LAYOUT_IDS.remittance,
+      code: 'DEDUCTIONS_MADE',
+      name: 'Deductions made',
+      kind: 'CHECKOFF_REMITTANCE',
+      layout: fileLayout({ 'Payroll no': 'PAYROLL_NUMBER', Deducted: 'AMOUNT', Remark: 'REASON' }),
+    }),
+    profile({
+      id: FILE_LAYOUT_IDS.retired,
+      code: 'OLD_BANK_CSV',
+      name: 'Sample Bank statement before 2026',
+      kind: 'STATEMENT',
+      layout: fileLayout(
+        { Date: 'BOOKED_DATE', Ref: 'REFERENCE', Amount: 'AMOUNT', 'D/C': 'DIRECTION' },
+        {
+          delimiter: 'SEMICOLON',
+          date_format: 'dd-MM-yyyy',
+          direction: 'CODE',
+          in_codes: ['C'],
+          out_codes: ['D'],
+        },
+      ),
+      status: 'RETIRED',
+    }),
+  ];
+}
+
+function paymentsScenario(): RunState {
+  return {
+    ...withAdminPermission(bylawsScenario(), 'settlement_account.view', 'file_profile.manage'),
+    fileProfiles: fileProfilesSeed(),
+    fileProfilesInUse: [FILE_LAYOUT_IDS.statement],
   };
 }
 
@@ -6954,6 +7094,9 @@ const BUILDERS = {
     withoutPermission(authorityLimitsScenario(), 'authority_limit.view'),
   // #534: the by-laws, without a pending version, then with the checker's (Jane decides it) and
   // with Jane's own (she may withdraw it and never decides it).
+  payments: paymentsScenario,
+  'payments-reader': () => withoutPermission(paymentsScenario(), 'file_profile.manage'),
+  'payments-empty': () => ({ ...paymentsScenario(), fileProfiles: [], fileProfilesInUse: [] }),
   shares: () => sharesScenario(),
   'shares-pending': () => sharesScenario(IDS.checker),
   'shares-own-pending': () => sharesScenario(IDS.jane),

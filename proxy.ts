@@ -10,6 +10,7 @@ const PROTECTED_PREFIXES = [
   '/accounting',
   '/members',
   '/shares',
+  '/payments',
   '/platform-admin',
   '/profile',
 ];
@@ -42,6 +43,7 @@ export const config = {
     '/accounting/:path*',
     '/members/:path*',
     '/shares/:path*',
+    '/payments/:path*',
     '/platform-admin/:path*',
     '/profile/:path*',
   ],

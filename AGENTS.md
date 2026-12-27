@@ -454,6 +454,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   tenant-wide on every route. Work the platform does in a job (the figures, the posting) is followed with `KeepCurrent`, and an
   approver always sees the tax and what members get first (`getDividendTotals`): never offer Approve without them. The
   platform's gaps: `docs/backend-share-gaps.md`.
+- Payments (`/payments`) is a route-level workspace too, wired as Shares is. File layouts are checked tenant-wide
+  (`settlement_account.view`, `file_profile.manage`). A sample of a file is read in the browser and never sent, because it may
+  name people: `modules/payments/file-layouts/file-layout-sample.ts` reads it by the platform's own rules, so a change to
+  those (`DelimitedText`, `CsvStatementReader`, `FileLayoutRules`) is made in both. No bank or provider is named in code or in
+  help text. The platform's gaps: `docs/backend-payment-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

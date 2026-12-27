@@ -125,8 +125,14 @@ export function DraftPhoneField<V extends FieldValues>({
 export function DraftSelect<V extends FieldValues>({
   options,
   emptyLabel = 'Not recorded',
+  onChosen,
   ...props
-}: FieldProps<V> & { options: readonly SelectOption[]; emptyLabel?: string }) {
+}: FieldProps<V> & {
+  options: readonly SelectOption[];
+  emptyLabel?: string;
+  /** What else changes with the choice, before the step is checked. */
+  onChosen?: (value: string) => void;
+}) {
   const { field, error, helperText } = useDraftField(props);
   return (
     <TextField
@@ -135,7 +141,10 @@ export function DraftSelect<V extends FieldValues>({
       required={props.required}
       name={field.name}
       value={field.value}
-      onChange={field.onChange}
+      onChange={(event) => {
+        field.onChange(event);
+        onChosen?.(event.target.value);
+      }}
       onBlur={field.onBlur}
       inputRef={field.ref}
       error={error}

@@ -14,6 +14,10 @@ export interface DraftStep<V extends FieldValues> {
   /** The step's fields by their labels, at most eight. */
   labels: Partial<Record<Path<V>, string>>;
   content: ReactNode;
+  /** Takes the card's whole width, for rows that hold several fields. */
+  wide?: boolean;
+  /** Prepares the next step from this one, once its fields are right. */
+  onContinue?: () => void;
 }
 
 interface DraftWizardProps<V extends FieldValues> {
@@ -78,7 +82,9 @@ export function DraftWizard<V extends FieldValues>({
           return;
         }
         void trigger(fieldsOf(current), { shouldFocus: true }).then((valid) => {
-          if (valid) setActive(active + 1);
+          if (!valid) return;
+          current.onContinue?.();
+          setActive(active + 1);
         });
       }}
       onBack={() => {
@@ -100,7 +106,9 @@ export function DraftWizard<V extends FieldValues>({
         ) : undefined
       }
     >
-      <Box sx={{ maxWidth: 640, display: 'grid', gap: 4 }}>{current.content}</Box>
+      <Box sx={{ maxWidth: current.wide ? undefined : 640, display: 'grid', gap: 4 }}>
+        {current.content}
+      </Box>
     </WizardForm>
   );
 }

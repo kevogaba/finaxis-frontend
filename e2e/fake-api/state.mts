@@ -913,6 +913,42 @@ export interface FakeEmployer {
   rowVersion: number;
 }
 
+/** `payment-file-profiles` as sent and answered (platform #568, V113): kept in its wire shape. */
+export interface FakeFileLayout {
+  columns: {
+    meaning: string;
+    header: string | null;
+    position: number | null;
+    text: string | null;
+  }[];
+  delimiter: 'COMMA' | 'SEMICOLON' | 'TAB';
+  encoding: 'UTF_8' | 'WINDOWS_1252';
+  has_header: boolean;
+  skip_lines: number;
+  footer_lines: number;
+  date_format: string | null;
+  decimal_separator: string;
+  group_separator: string | null;
+  direction: 'TWO_COLUMNS' | 'SIGNED' | 'CODE' | null;
+  in_codes: string[];
+  out_codes: string[];
+  accepted_statuses: string[];
+}
+
+export interface FakeFileProfile {
+  id: string;
+  organisationId: string;
+  code: string;
+  name: string;
+  kind: 'STATEMENT' | 'PAYOUT_BATCH' | 'CHECKOFF_SCHEDULE' | 'CHECKOFF_REMITTANCE';
+  format: 'CSV' | 'CAMT_053' | 'MT940';
+  /** Null for a published format. */
+  layout: FakeFileLayout | null;
+  status: 'ACTIVE' | 'RETIRED';
+  createdAt: string;
+  rowVersion: number;
+}
+
 /** A member of the society (platform V76, #532), never a staff membership. */
 /** A step of a member's life (platform `member_transition_log`). */
 export interface FakeMemberTransition {
@@ -1408,6 +1444,10 @@ export interface RunState {
   dataRequestDays?: number;
   /** The institution's employers (platform pull request 775, V84). */
   employers?: FakeEmployer[];
+  /** How the files of banks and employers are laid out (#568, V113). */
+  fileProfiles?: FakeFileProfile[];
+  /** The ones a settlement account still uses, which can't be retired. */
+  fileProfilesInUse?: string[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
   /** What accounting refuses to post an entrance fee with (`accounting.*`). */
