@@ -352,6 +352,11 @@ const GUARDED_SWITCHES = [
     "When on, cash above a teller's own limit is approved by another person whose limit covers it. When off, a teller who holds the approval permission may approve their own, and the approval is audited as high severity. Turning it off departs from the separation of duties that SASRA guideline 12.a asks for.",
   ],
   [
+    'require_maker_checker_for_member_payout_accounts',
+    'Require a second person to approve where a member is paid',
+    'When on, the person who proposed the bank or mobile-money account of a member cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
+  ],
+  [
     'require_maker_checker_for_receipt_reversals',
     'Require a second person to undo a receipt',
     'When on, the person who asked to undo a receipt cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity. Nobody ever undoes a receipt they recorded themselves.',

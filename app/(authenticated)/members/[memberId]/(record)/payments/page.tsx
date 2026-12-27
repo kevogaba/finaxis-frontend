@@ -12,10 +12,11 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
-import { getBranchIndex } from '@/lib/api/lookups';
+import { getBranchIndex, getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { shortId } from '@/lib/format';
+import { readPeople } from '@/modules/members/changes/change-people';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { HeldMoneyTable } from '@/modules/payments/held/components/held-money-table';
 import {
@@ -25,12 +26,19 @@ import {
   usesHeldMoney,
 } from '@/modules/payments/held/held-rules';
 import { getHeldMoney } from '@/modules/payments/held/held-service';
-import { RECEIPT_VIEW, viewsReceipts } from '@/modules/payments/payments-permissions';
+import { RECEIPT_VIEW, viewsPayouts, viewsReceipts } from '@/modules/payments/payments-permissions';
+import { PayoutAccountTable } from '@/modules/payments/payout-accounts/components/payout-account-table';
+import {
+  newPayoutAccountPath,
+  proposesPayoutAccount,
+} from '@/modules/payments/payout-accounts/payout-account-rules';
+import { getMemberPayoutAccounts } from '@/modules/payments/payout-accounts/payout-account-service';
 import { ReceiptTable } from '@/modules/payments/receipts/components/receipt-table';
 import { SCOPED_RECEIPTS_NOTE, takeCashPath } from '@/modules/payments/receipts/receipt-rules';
 import { listReceipts } from '@/modules/payments/receipts/receipt-service';
 
-/** What the institution holds for a member, and every payment it received from them. */
+/** What the institution holds for a member, where it pays them, and every payment it received from
+ * them. Each part has its own permission. */
 export default async function MemberPaymentsPage({
   params,
   searchParams,
@@ -46,19 +54,24 @@ export default async function MemberPaymentsPage({
   ]);
   if (!member.ok || selected.kind !== 'resolved') return null; // the layout renders the failure
   const holder = permissionHolder(selected.profile);
-  if (!viewsReceipts(holder)) {
+  const receives = viewsReceipts(holder);
+  // An applicant is paid nothing yet.
+  const pays = viewsPayouts(holder) && member.value.admittedOn !== null;
+  if (!receives && !pays) {
     return (
       <Paper>
         <ForbiddenState />
       </Paper>
     );
   }
-  const [held, receipts, branches] = await Promise.all([
-    load(getHeldMoney(memberId)),
-    load(listReceipts({ memberId, ...parsePaging(query, 20) })),
+  const [held, receipts, accounts, branches, timeZone] = await Promise.all([
+    receives ? load(getHeldMoney(memberId)) : null,
+    receives ? load(listReceipts({ memberId, ...parsePaging(query, 20) })) : null,
+    pays ? load(getMemberPayoutAccounts(memberId)) : null,
     getBranchIndex(),
+    getOrganisationTimeZone(),
   ]);
-  if (receipts.ok) {
+  if (receipts?.ok) {
     const lastPage = lastPageIfPastEnd(receipts.value.page);
     if (lastPage !== null) {
       redirect(
@@ -69,57 +82,100 @@ export default async function MemberPaymentsPage({
     }
   }
   const { status } = member.value;
+  const current = accounts?.ok
+    ? accounts.value.filter((one) => one.status === 'PENDING' || one.status === 'APPROVED')
+    : [];
+  const person = await readPeople(
+    current.map(({ proposedBy }) => proposedBy),
+    selected.profile,
+  );
   return (
     <PageStack>
-      {!canTenantWide(holder, RECEIPT_VIEW) && (
+      {receives && !canTenantWide(holder, RECEIPT_VIEW) && (
         <Alert severity="info" role="note">
           {SCOPED_RECEIPTS_NOTE}
         </Alert>
       )}
-      <SectionCard title="Money held" description="What was left over from the member's payments.">
-        {!held.ok ? (
-          <ErrorState problem={held.problem} />
-        ) : held.value.branches.length === 0 ? (
-          <EmptyState
-            title="Nothing is held"
-            description="Money left over from a payment shows here."
-          />
-        ) : (
-          <HeldMoneyTable
-            held={held.value}
-            branchLabel={(id) => branches.get(id)?.name ?? `Branch ${shortId(id)}`}
-            hrefFor={(id) =>
-              usesHeldMoney(holder, status, id) ? heldMoneyPath(memberId, id) : null
-            }
-          />
-        )}
-      </SectionCard>
-      <SectionCard
-        title="Receipts"
-        actions={
-          takesCashFrom(holder, status) && (
-            <Button
-              component={NextLink}
-              href={takeCashPath(memberId)}
-              variant="outlined"
-              size="small"
-            >
-              Take cash
-            </Button>
-          )
-        }
-      >
-        {!receipts.ok ? (
-          <ErrorState problem={receipts.problem} />
-        ) : receipts.value.items.length === 0 ? (
-          <EmptyState title="No receipts" description="The member hasn't paid anything yet." />
-        ) : (
-          <>
-            <ReceiptTable receipts={receipts.value.items} />
-            <TablePaginationBar page={receipts.value.page} />
-          </>
-        )}
-      </SectionCard>
+      {held && (
+        <SectionCard
+          title="Money held"
+          description="What was left over from the member's payments."
+        >
+          {!held.ok ? (
+            <ErrorState problem={held.problem} />
+          ) : held.value.branches.length === 0 ? (
+            <EmptyState
+              title="Nothing is held"
+              description="Money left over from a payment shows here."
+            />
+          ) : (
+            <HeldMoneyTable
+              held={held.value}
+              branchLabel={(id) => branches.get(id)?.name ?? `Branch ${shortId(id)}`}
+              hrefFor={(id) =>
+                usesHeldMoney(holder, status, id) ? heldMoneyPath(memberId, id) : null
+              }
+            />
+          )}
+        </SectionCard>
+      )}
+      {accounts && (
+        <SectionCard
+          title="Where the member is paid"
+          description="Money goes to an account only after a second person approves it."
+          actions={
+            proposesPayoutAccount(member.value, holder) && (
+              <Button
+                component={NextLink}
+                href={newPayoutAccountPath(memberId)}
+                variant="outlined"
+                size="small"
+              >
+                Add an account
+              </Button>
+            )
+          }
+        >
+          {!accounts.ok ? (
+            <ErrorState problem={accounts.problem} />
+          ) : current.length === 0 ? (
+            <EmptyState
+              title="No account yet"
+              description="Until there is one, the member is paid in cash or by cheque."
+            />
+          ) : (
+            <PayoutAccountTable accounts={current} person={person} timeZone={timeZone} />
+          )}
+        </SectionCard>
+      )}
+      {receipts && (
+        <SectionCard
+          title="Receipts"
+          actions={
+            takesCashFrom(holder, status) && (
+              <Button
+                component={NextLink}
+                href={takeCashPath(memberId)}
+                variant="outlined"
+                size="small"
+              >
+                Take cash
+              </Button>
+            )
+          }
+        >
+          {!receipts.ok ? (
+            <ErrorState problem={receipts.problem} />
+          ) : receipts.value.items.length === 0 ? (
+            <EmptyState title="No receipts" description="The member hasn't paid anything yet." />
+          ) : (
+            <>
+              <ReceiptTable receipts={receipts.value.items} />
+              <TablePaginationBar page={receipts.value.page} />
+            </>
+          )}
+        </SectionCard>
+      )}
     </PageStack>
   );
 }

@@ -55,4 +55,13 @@ describe('access to Payments', () => {
     expect(paymentsLanding(holder)).toBe('/payments/receipts');
     expect(pagesOf(holder, ['receipt.view'])).toEqual(['/payments/receipts']);
   });
+
+  it('opens on where members are paid for a tenant-wide reader of payouts alone', () => {
+    const holder = tenantWide('payout.view');
+    expect(holdsPaymentsAccess(holder)).toBe(true);
+    expect(paymentsLanding(holder)).toBe('/payments/payout-accounts');
+    expect(pagesOf(holder, ['payout.view'])).toEqual(['/payments/payout-accounts']);
+    const atBranch = { permissions: [], branchPermissions: { 'payout.view': ['branch-1'] } };
+    expect(holdsPaymentsAccess(atBranch)).toBe(false);
+  });
 });

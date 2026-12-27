@@ -1,9 +1,11 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import CountertopsOutlined from '@mui/icons-material/CountertopsOutlined';
 import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
+import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 import {
+  PAYOUT_VIEW,
   RECEIPT_VIEW,
   SETTLEMENT_ACCOUNT_VIEW,
   TILL_SESSION_OPERATE,
@@ -27,6 +29,13 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     anyBranch: true,
     // The page's other tabs, with their records.
     ownPages: /^\/payments\/(cheques|undo-requests)(\/|$)/,
+  },
+  {
+    href: '/payments/payout-accounts',
+    label: 'Paying members',
+    icon: PaymentsOutlined,
+    requiresAny: [PAYOUT_VIEW],
+    tenantWide: true,
   },
   {
     href: '/payments/tills',

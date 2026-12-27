@@ -27,6 +27,12 @@ export const RECEIPT_RECORD = 'receipt.record';
 export const RECEIPT_REQUEST_REVERSAL = 'receipt.request_reversal';
 export const RECEIPT_APPROVE_REVERSAL = 'receipt.approve_reversal';
 
+/** Money on its way to members. Where a member is paid is read and changed at their home branch, and
+ * every member's together only tenant-wide. */
+export const PAYOUT_VIEW = 'payout.view';
+export const MEMBER_PAYOUT_ACCOUNT_PROPOSE = 'member_payout_account.propose';
+export const MEMBER_PAYOUT_ACCOUNT_APPROVE = 'member_payout_account.approve';
+
 /** The Payments reads a grant at one branch opens too. */
 export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [
   TILL_VIEW,
@@ -40,12 +46,19 @@ export const operatesTills = (holder: PermissionHolder): boolean =>
   viewsTills(holder) && canAnywhere(holder, TILL_SESSION_OPERATE);
 export const viewsReceipts = (holder: PermissionHolder): boolean =>
   canAnywhere(holder, RECEIPT_VIEW);
+export const viewsPayouts = (holder: PermissionHolder): boolean => canAnywhere(holder, PAYOUT_VIEW);
+/** Whether the holder sees where every member is paid. */
+export const viewsAllPayoutAccounts = (holder: PermissionHolder): boolean =>
+  canTenantWide(holder, PAYOUT_VIEW);
 export const viewsSettlementAccounts = (holder: PermissionHolder): boolean =>
   canTenantWide(holder, SETTLEMENT_ACCOUNT_VIEW);
 
 /** Whether the holder sees the Payments workspace: a read of one of its pages. */
 export const holdsPaymentsAccess = (holder: PermissionHolder): boolean =>
-  viewsTills(holder) || viewsReceipts(holder) || viewsSettlementAccounts(holder);
+  viewsTills(holder) ||
+  viewsReceipts(holder) ||
+  viewsAllPayoutAccounts(holder) ||
+  viewsSettlementAccounts(holder);
 
 /** Where the workspace opens, for a holder `holdsPaymentsAccess` admits: a teller's own till, unless
  * they look after everybody's. */
@@ -53,5 +66,6 @@ export const paymentsLanding = (holder: PermissionHolder): string => {
   if (operatesTills(holder) && !canAnywhere(holder, TILL_SESSION_SUPERVISE))
     return '/payments/till';
   if (viewsTills(holder)) return '/payments/tills';
-  return viewsReceipts(holder) ? '/payments/receipts' : '/payments/accounts';
+  if (viewsReceipts(holder)) return '/payments/receipts';
+  return viewsAllPayoutAccounts(holder) ? '/payments/payout-accounts' : '/payments/accounts';
 };

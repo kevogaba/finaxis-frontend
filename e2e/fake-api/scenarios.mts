@@ -28,6 +28,7 @@ import type {
   FakeCashTransfer,
   FakeCheque,
   FakeTellerApproval,
+  FakePayoutAccount,
   FakeUndoRequest,
   FakeTill,
   FakeObligation,
@@ -3590,6 +3591,63 @@ function tellerLimitScenario(
         {
           organisationId: IDS.greenfield,
           ...{ key: 'require_maker_checker_for_teller_limits', value: 'false' },
+          ...{ valueType: 'BOOLEAN', sensitive: false },
+        },
+      ],
+    }),
+  };
+}
+
+export const PAYOUT_ACCOUNT_IDS = {
+  /** Daudi's bank account, in use. */
+  daudi: '5f000000-0000-4000-8000-000000001001',
+  /** Another bank account for him, which waits; who proposed it is the scenario's. */
+  asked: '5f000000-0000-4000-8000-000000001002',
+  esther: '5f000000-0000-4000-8000-000000001003',
+  rejected: '5f000000-0000-4000-8000-000000001004',
+} as const;
+
+const PAYOUT_ACCOUNT_CODES = [
+  ...['payout.view', 'member_payout_account.propose', 'member_payout_account.approve'],
+] as const;
+
+function payoutAccountsScenario(proposedBy: string = IDS.checker, secondPerson = true): RunState {
+  const state = withAdminPermission(receiptsScenario(), ...PAYOUT_ACCOUNT_CODES);
+  const account = (
+    over: Partial<FakePayoutAccount> & Pick<FakePayoutAccount, 'id' | 'memberId' | 'account'>,
+  ): FakePayoutAccount => ({
+    ...{ organisationId: IDS.greenfield, channel: 'BANK', status: 'APPROVED', preferred: true },
+    ...{ holderName: 'Daudi Sample', bankCode: '01', branchCode: '094', selfApproved: false },
+    ...{ proposedBy: IDS.jane, proposedAt: '2026-08-10T07:00:00Z', endedAt: null },
+    ...{ decidedBy: IDS.checker, decidedAt: '2026-08-10T09:00:00Z', decisionReason: null },
+    ...over,
+  });
+  return {
+    ...state,
+    payoutAccounts: [
+      account({ id: PAYOUT_ACCOUNT_IDS.daudi, memberId: MEMBER_IDS.daudi, account: '0110234567' }),
+      account({
+        ...{ id: PAYOUT_ACCOUNT_IDS.asked, memberId: MEMBER_IDS.daudi, account: '0550001122' },
+        ...{ status: 'PENDING', proposedBy, proposedAt: '2026-09-07T07:20:00Z' },
+        ...{ decidedBy: null, decidedAt: null, bankCode: '11' },
+      }),
+      account({
+        ...{ id: PAYOUT_ACCOUNT_IDS.esther, memberId: MEMBER_IDS.esther, account: '+254712000188' },
+        ...{ channel: 'MOBILE_MONEY', holderName: 'Esther Sample' },
+        ...{ bankCode: null, branchCode: null, proposedAt: '2026-08-12T07:00:00Z' },
+      }),
+      account({
+        ...{ id: PAYOUT_ACCOUNT_IDS.rejected, memberId: MEMBER_IDS.esther, account: '0220009901' },
+        ...{ status: 'REJECTED', holderName: 'E Sample', proposedAt: '2026-09-02T07:00:00Z' },
+        decisionReason: 'The name is not on the bank card.',
+      }),
+    ],
+    ...(!secondPerson && {
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          ...{ key: 'require_maker_checker_for_member_payout_accounts', value: 'false' },
           ...{ valueType: 'BOOLEAN', sensitive: false },
         },
       ],
@@ -8021,6 +8079,14 @@ const BUILDERS = {
   'teller-limits-view-only': () =>
     withoutPermission(tellerLimitScenario(), 'teller_transaction.approve'),
   'teller-limits-empty': () => receiptsScenario(),
+  'payout-accounts': () => payoutAccountsScenario(),
+  'payout-accounts-own': () => payoutAccountsScenario(IDS.jane),
+  'payout-accounts-self-approval': () => payoutAccountsScenario(IDS.jane, false),
+  'payout-accounts-view-only': () =>
+    withoutPermission(
+      withoutPermission(payoutAccountsScenario(), 'member_payout_account.approve'),
+      'member_payout_account.propose',
+    ),
   'undo-requests': () => undoScenario(),
   'undo-requests-own': () => undoScenario(IDS.jane),
   'undo-requests-self-approval': () => undoScenario(IDS.jane, false),
