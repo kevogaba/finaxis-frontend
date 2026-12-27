@@ -14,7 +14,7 @@ vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: mocks.getCurrentContextProfile,
 }));
 vi.mock('@/modules/members/register/member-service', () => ({ listMembers: mocks.listMembers }));
-vi.mock('@/modules/accounting/approvals/pending-count', () => ({
+vi.mock('@/modules/accounting/approvals/approvals-service', () => ({
   countAccountingApprovals: mocks.countAccountingApprovals,
 }));
 vi.mock('@/modules/administration/approvals/approval-service', () => ({

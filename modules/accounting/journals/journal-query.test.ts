@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_JOURNAL_PAGE_SIZE,
   DEFAULT_REVISION_PAGE_SIZE,
-  parseApprovalsQuery,
   parseJournalsQuery,
   parseRevisionsQuery,
 } from './journal-query';
@@ -76,21 +75,6 @@ describe('parseJournalsQuery', () => {
       from: '2026-08-01',
       to: null,
       rangeInverted: false,
-    });
-  });
-});
-
-describe('parseApprovalsQuery', () => {
-  it('reads cursor, trail and size with the journal rules and no status or dates', () => {
-    expect(parseApprovalsQuery(new URLSearchParams(`cursor=${ID}&size=30`))).toEqual({
-      cursor: ID,
-      trail: [],
-      size: 30,
-      malformed: false,
-    });
-    expect(parseApprovalsQuery(new URLSearchParams('cursor=abc'))).toMatchObject({
-      cursor: null,
-      malformed: true,
     });
   });
 });

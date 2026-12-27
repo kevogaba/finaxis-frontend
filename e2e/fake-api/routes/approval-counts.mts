@@ -1,4 +1,5 @@
 import {
+  actorRef,
   PLATFORM_ORGANISATION_ID,
   requireContext,
   requirePermission,
@@ -6,12 +7,14 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { problem, ProblemError, sendJson } from '../http.mts';
+import { instantKey, pageOf, problem, ProblemError, sendJson } from '../http.mts';
+import { wireOfIso } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route } from '../router.mts';
 import type { RunState } from '../state.mts';
 import { mappingSetsOf } from './account-mappings.mts';
 import { itemsOf as appropriationsOf } from './appropriations.mts';
+import { CHART_TEMPLATE } from './chart-templates.mts';
 import { calendarOf } from './fiscal-calendar.mts';
 import { chartOf } from './gl-accounts.mts';
 import { journalsOf } from './manual-journals.mts';
@@ -39,24 +42,68 @@ function refusal(check: () => void): ProblemError | null {
 }
 
 interface Awaiting {
+  id: string;
+  /** What the platform calls the record: never an amount. */
+  label: string;
   status: string;
   /** Who made it, and who last submitted it. */
   makers: readonly (string | null | undefined)[];
+  submittedAt: string;
+  /** The period of a close request, the rule of a version. */
+  parentId?: string;
+  branchId?: string | null;
 }
 
 interface SubmittedRecord {
+  id: string;
   status: string;
   createdBy?: string;
   submittedBy?: string | null;
+  submittedAt?: string | null;
+  updatedAt?: string;
 }
-const submitted = ({ status, createdBy, submittedBy }: SubmittedRecord): Awaiting => ({
-  status,
-  makers: [createdBy, submittedBy],
+/** A record without its own submission time answers its last change, the submission itself. */
+const submitted = (row: SubmittedRecord, label: string): Awaiting => ({
+  id: row.id,
+  label,
+  status: row.status,
+  makers: [row.createdBy, row.submittedBy],
+  submittedAt: row.submittedAt ?? row.updatedAt ?? '2026-09-01T06:00:00Z',
 });
-const proposed = (row: { status: string; proposedBy: string }): Awaiting => ({
+const proposed = (
+  row: { id: string; status: string; proposedBy: string; proposedAt: string },
+  label: string,
+): Awaiting => ({
+  id: row.id,
+  label,
   status: row.status,
   makers: [row.proposedBy],
+  submittedAt: row.proposedAt,
 });
+
+function closeRequestsOf(state: RunState): Awaiting[] {
+  const { requests, periods, years } = calendarOf(state);
+  return requests.map((row) => {
+    const period = periods.find(({ id }) => id === row.fiscalPeriodId);
+    const year = years.find(({ id }) => id === period?.fiscalYearId);
+    return {
+      id: row.id,
+      label: `${year?.code ?? ''} ${period?.name ?? ''}`,
+      status: row.status,
+      makers: [row.requestedBy],
+      submittedAt: row.requestedAt,
+      parentId: row.fiscalPeriodId,
+    };
+  });
+}
+
+function ruleVersionsOf(state: RunState): Awaiting[] {
+  const { rules, versions } = rulesOf(state);
+  return versions.map((row) => ({
+    ...submitted(row, `${rules.find(({ id }) => id === row.ruleId)?.code ?? ''} v${row.number}`),
+    parentId: row.ruleId,
+  }));
+}
 
 /** `AccountingApprovalType`: each type's approve code and the run's records of it. */
 const ACCOUNTING_APPROVALS: readonly [
@@ -64,47 +111,91 @@ const ACCOUNTING_APPROVALS: readonly [
   code: string,
   records: (state: RunState) => Awaiting[],
 ][] = [
-  ['GL_ACCOUNT', 'gl_account.approve', (state) => chartOf(state).map(submitted)],
-  ['MANUAL_JOURNAL', 'journal.approve', (state) => journalsOf(state).map(submitted)],
   [
-    'FISCAL_PERIOD_CLOSE',
-    'fiscal_period.close',
+    'GL_ACCOUNT',
+    'gl_account.approve',
+    (state) => chartOf(state).map((row) => submitted(row, `${row.code} ${row.name}`)),
+  ],
+  [
+    'MANUAL_JOURNAL',
+    'journal.approve',
     (state) =>
-      calendarOf(state).requests.map((row) => ({ status: row.status, makers: [row.requestedBy] })),
+      journalsOf(state).map((row) => ({ ...submitted(row, row.title), branchId: row.branchId })),
   ],
+  ['FISCAL_PERIOD_CLOSE', 'fiscal_period.close', closeRequestsOf],
+  ['POSTING_RULE_VERSION', 'posting_rule.approve', ruleVersionsOf],
   [
-    'POSTING_RULE_VERSION',
-    'posting_rule.approve',
-    (state) => rulesOf(state).versions.map(submitted),
+    'EXCHANGE_RATE',
+    'exchange_rate.approve',
+    (state) =>
+      (state.exchangeRates ?? []).map((row) =>
+        proposed(row, `${row.currencyCode} ${row.rateType} ${wireOfIso(row.rateDate)}`),
+      ),
   ],
-  ['EXCHANGE_RATE', 'exchange_rate.approve', (state) => (state.exchangeRates ?? []).map(proposed)],
   [
     'EXCHANGE_RATE_TOLERANCE',
     'exchange_rate_tolerance.approve',
-    (state) => (state.exchangeRateTolerances ?? []).map(proposed),
+    (state) =>
+      (state.exchangeRateTolerances ?? []).map((row) =>
+        proposed(row, row.currencyCode ?? 'Default'),
+      ),
   ],
   [
     'ACCOUNT_MAPPING_SET',
     'account_mapping.approve',
-    (state) => mappingSetsOf(state).map(submitted),
+    (state) => mappingSetsOf(state).map((row) => submitted(row, `${row.code} ${row.name}`)),
   ],
-  ['OPENING_BALANCE', 'opening_balance.approve', (state) => openingBatchesOf(state).map(submitted)],
+  [
+    'OPENING_BALANCE',
+    'opening_balance.approve',
+    (state) => openingBatchesOf(state).map((row) => submitted(row, wireOfIso(row.openingDate))),
+  ],
   [
     'CHART_TEMPLATE_ADOPTION',
     'chart_template.approve',
-    (state) => (state.chartTemplates?.adoptions ?? []).map(submitted),
+    (state) =>
+      (state.chartTemplates?.adoptions ?? []).map((row) =>
+        submitted(
+          { ...row, submittedAt: row.createdAt },
+          `${CHART_TEMPLATE.code} v${CHART_TEMPLATE.version_number}`,
+        ),
+      ),
   ],
   [
     'SURPLUS_APPROPRIATION',
     'appropriation.approve',
-    (state) => appropriationsOf(state).map(submitted),
+    (state) => appropriationsOf(state).map((row) => submitted(row, wireOfIso(row.yearEndDate))),
   ],
   [
     'BALANCE_WATCH_THRESHOLD',
     'balance_watch_threshold.approve',
-    (state) => (state.balanceWatchThresholds ?? []).map(proposed),
+    (state) =>
+      (state.balanceWatchThresholds ?? []).map((row) =>
+        proposed(row, row.watchKind === 'SUSPENSE' ? 'Suspense' : 'Clearing'),
+      ),
   ],
 ];
+
+/** The types the caller may approve (`AccountingApprovalQueryService.held`), or the first type's
+ * named 403 when there is none. */
+function heldApprovals(access: AccessContext) {
+  const held = ACCOUNTING_APPROVALS.filter(
+    ([, code]) =>
+      refusal(() => {
+        requirePermission(access, code);
+      }) === null,
+  );
+  if (held.length === 0) requirePermission(access, 'gl_account.approve');
+  return held;
+}
+
+/** The records of a type that wait for someone other than their maker and their last submitter. */
+const waitingFor = (access: AccessContext, records: (state: RunState) => Awaiting[]) =>
+  records(access.state).filter(
+    ({ status, makers }) =>
+      (status === 'PENDING_APPROVAL' || status === 'PENDING') &&
+      !makers.includes(access.claims.userId),
+  );
 
 /** Pending approval counts (BG-22, platform #169, ADR 0038): one count per kind, never an inbox. */
 export const approvalCountRoutes: Route[] = [
@@ -169,27 +260,51 @@ export const approvalCountRoutes: Route[] = [
   route('GET', '/api/v1/accounting/approvals/pending-count', (context) => {
     const access = requireContext(context);
     requireTenantContext(access);
-    const held = ACCOUNTING_APPROVALS.filter(
-      ([, code]) =>
-        refusal(() => {
-          requirePermission(access, code);
-        }) === null,
-    );
-    // A caller who may approve none gets the first type's named 403.
-    if (held.length === 0) requirePermission(access, 'gl_account.approve');
-    const me = access.claims.userId;
     const byType = Object.fromEntries(
-      held.map(([type, , records]) => [
-        type,
-        records(access.state).filter(
-          ({ status, makers }) =>
-            (status === 'PENDING_APPROVAL' || status === 'PENDING') && !makers.includes(me),
-        ).length,
-      ]),
+      heldApprovals(access).map(([type, , records]) => [type, waitingFor(access, records).length]),
     );
     sendJson(context.res, 200, {
       total: Object.values(byType).reduce((sum, value) => sum + value, 0),
       by_type: byType,
+    });
+  }),
+
+  // AccountingApprovalController + AccountingApprovalQueryService.list: the oldest first.
+  route('GET', '/api/v1/accounting/approvals', (context) => {
+    const access = requireContext(context);
+    requireTenantContext(access);
+    const wanted = context.query.get('type');
+    const asked = ACCOUNTING_APPROVALS.filter(([type]) => type === wanted);
+    if (wanted !== null && asked.length === 0) {
+      throw problem(400, 'invalid_parameter', 'Invalid type.');
+    }
+    asked.forEach(([, code]) => {
+      requirePermission(access, code);
+    });
+    const rows = (wanted === null ? heldApprovals(access) : asked)
+      .flatMap(([type, , records]) => waitingFor(access, records).map((row) => ({ type, row })))
+      .sort(
+        (a, b) =>
+          instantKey(a.row.submittedAt).localeCompare(instantKey(b.row.submittedAt)) ||
+          a.type.localeCompare(b.type) ||
+          a.row.id.localeCompare(b.row.id),
+      );
+    const { items, page } = pageOf(rows, context.query);
+    sendJson(context.res, 200, {
+      items: items.map(({ type, row }) => ({
+        type,
+        record_id: row.id,
+        parent_record_id: row.parentId ?? null,
+        label: row.label,
+        submitted_by: actorRef(
+          access,
+          access.organisation.id,
+          row.makers.findLast((maker) => typeof maker === 'string') ?? undefined,
+        ),
+        submitted_at: row.submittedAt,
+        branch_id: row.branchId ?? null,
+      })),
+      page,
     });
   }),
 

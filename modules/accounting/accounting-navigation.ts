@@ -12,6 +12,10 @@ import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import SwapVertOutlined from '@mui/icons-material/SwapVertOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
+import { APPROVAL_KINDS } from './approvals/approvals-rules';
+
+/** Every kind the Approvals page lists, so that whoever may decide on one of them finds it. */
+const approvalCodes = Object.values(APPROVAL_KINDS).map(({ code }) => code);
 
 /**
  * Accounting navigation. Overview is open to every holder of an accounting view code (the module
@@ -102,16 +106,7 @@ export const accountingNavigationItems: readonly WorkspaceNavigationItem[] = [
     href: '/accounting/approvals',
     label: 'Approvals',
     icon: FactCheckOutlined,
-    requiresAny: [
-      'journal.approve',
-      'gl_account.approve',
-      'chart_template.approve',
-      'fiscal_period.close',
-      'opening_balance.approve',
-      'appropriation.approve',
-      'exchange_rate.approve',
-      'exchange_rate_tolerance.approve',
-    ],
+    requiresAny: approvalCodes,
     tenantWide: true,
   },
 ];

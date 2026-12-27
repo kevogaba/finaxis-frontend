@@ -21,7 +21,7 @@ const RATES = '/accounting/exchange-rates';
 const HEADING = 'Exchange rates';
 const TABLE = 'Exchange rates';
 const NEW_HEADING = 'Propose exchange rates';
-const PENDING_TABLE = 'Exchange rates waiting for approval';
+const PENDING_TABLE = 'Waiting for approval';
 
 const USD_APPROVED = `${RATES}/${EXCHANGE_RATE_IDS.usdApproved}`;
 const USD_CORRECTION = `${RATES}/${EXCHANGE_RATE_IDS.usdCorrection}`;
@@ -267,9 +267,9 @@ test.describe('exchange rates: deciding', () => {
 test('pending rates join the accounting approvals', async ({ context, page }, testInfo) => {
   await authenticate(context, testInfo, 'exchange-rates-as-approver');
   await enter(page, '/accounting/approvals', 'Approvals');
+  await selectMuiOption(page, 'Kind', /^Exchange rate$/);
   await expect(rowsOf(page, PENDING_TABLE)).toHaveCount(4);
-  await expect(table(page, 'Manual journals waiting for approval')).toBeVisible();
-  await table(page, PENDING_TABLE).getByRole('link', { name: SEPT_7 }).click();
+  await table(page, PENDING_TABLE).getByRole('link', { name: 'USD DAILY 07-09-2026' }).click();
   await expect(page.getByRole('heading', { level: 1, name: SEPT_7 })).toBeVisible();
   await expect(button(page, 'Approve')).toBeEnabled();
 });

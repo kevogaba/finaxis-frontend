@@ -257,22 +257,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `row_version`; the editor pages them in the browser, 25 at a time. Its pickers are option sets: the
   chart up to 2,000 accounts, saying so when there are more, and the branch index. The record's Posted
   journals are the opening date's first page of journals, at most 20 openings compared, with a link to
-  the paginated search. The approvals
-  page's opening balances are the batches with status `PENDING_APPROVAL`, at most one per organisation.
+  the paginated search.
   None is a data-listing directory, so no licence for an unbounded list. The
   batch list and the record's lines are paginated like any directory (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-03a-opening-balances.md`).
-  The Accounting approvals page's pending exchange rates
-  (`modules/accounting/exchange-rates/components/pending-rates-section.tsx`: the five newest, with a
-  link to the paginated, filtered list when there are more) are a twentieth, named exception: a bounded
-  preview, because the page's URL cursor belongs to the manual journals; no licence for an unbounded list
-  (plan `docs/superpowers/plans/2026-12-23-accounting-completion-04a-exchange-rates.md`, Task 5).
-  The same page's pending exchange rate tolerances
-  (`modules/accounting/exchange-rates/components/pending-tolerances-section.tsx`: the five newest, with
-  a link to the paginated, filtered list) and the approved tolerances behind the tolerance pages' "is
+  The twentieth is retired: the Accounting approvals page is one paginated list of every kind now
+  (`modules/accounting/approvals`, `GET /accounting/approvals`), so it holds no previews. **A new kind of
+  accounting approval joins `APPROVAL_KINDS`** in `approvals-rules.ts`.
+  The approved tolerances behind the tolerance pages' "is
   the check on" text and their disabled reasons (`readApprovedTolerances`: one page of 100
   `status=APPROVED`, at most one per currency and the default; more than that, or a failed read, counts
-  as unknown) are a twenty-first, named exception: a bounded preview and a lookup, not a data-listing
+  as unknown) are a twenty-first, named exception: a lookup, not a data-listing
   directory, so no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-04b-tolerances.md`, Tasks 2, 4 and 5).
   The FX revaluation preview (`/accounting/fx-revaluations/periods/[periodId]`, `getRevaluationPreview`:
@@ -289,10 +284,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   when there are more) are a twenty-fourth, named exception: a regulatory pack's few templates beside the requests,
   which own the page's URL; no licence for an unbounded list. A template's accounts and the requests are paginated
   (plan `docs/superpowers/plans/2026-12-24-platform-drift-02a-chart-templates.md`).
-  The Accounting approvals page's surplus appropriations waiting for approval (the ten newest, with a link to the
-  paginated, filtered list when there are more) and a posted appropriation's journal (`findAppropriationJournal`: the
-  posting date's first page of 100 journals, at most 20 appropriations compared) are a twenty-fifth, named exception:
-  a bounded preview and a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
+  A posted appropriation's journal (`findAppropriationJournal`: the
+  posting date's first page of 100 journals, at most 20 appropriations compared) is a twenty-fifth, named exception:
+  a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
   `docs/superpowers/plans/2026-12-24-platform-drift-04a-appropriations.md`).
   A member's identifiers (at most one of each type), employments (at most 20), signatories (at most 50), documents (at most 22) and next of kin,
   nominees and beneficiaries (at most 20 in one save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded

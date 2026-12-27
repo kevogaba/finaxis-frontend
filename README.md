@@ -217,8 +217,8 @@ app/
 │   │                            # close preview, period record
 │   │                            # with close requests and evidence, create year, add period),
 │   │                            # manual journals (manual-journals/: keyset list, record with
-│   │                            # revisions, create and edit-draft wizard) and the approvals area
-│   │                            # (approvals/), and posted journals: the keyset search inside a required
+│   │                            # revisions, create and edit-draft wizard) and the approvals list
+│   │                            # (approvals/: every kind in one, filtered by kind), and posted journals: the keyset search inside a required
 │   │                            # date window (journals/), the entry-number jump (journals/find/) and the
 │   │                            # record with its lines, lineage and Reverse ([journalId]/), and opening
 │   │                            # balances (opening-balances/: list, record, and lines/, the table editor

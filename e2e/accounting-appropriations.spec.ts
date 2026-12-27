@@ -113,7 +113,9 @@ test('an approver finds it under Approvals, posts it, and follows its journal ba
 }, testInfo) => {
   await authenticate(context, testInfo, 'appropriation-pending-as-approver');
   await enter(page, '/accounting/approvals', 'Approvals');
-  await rows(page, 'Surplus appropriations waiting for approval').getByRole('link').click();
+  await selectMuiOption(page, 'Kind', /^Surplus appropriation$/);
+  await expect(rows(page, 'Waiting for approval')).toHaveCount(1);
+  await rows(page, 'Waiting for approval').getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
   await button(page, 'Approve and post').click();
   await expect(dialog(page)).toContainText('posts the journal straight away');

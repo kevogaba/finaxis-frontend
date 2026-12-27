@@ -26,30 +26,21 @@ interface ManualJournalsTableProps {
   journals: readonly ManualJournalSummary[];
   /** Branch names by id (`resolveBranchNames`); an id not in it shows a short id. */
   branchNames: ReadonlyMap<string, string>;
-  /** Plain text under a journal's Branch cell, keyed by journal id. */
-  hints?: ReadonlyMap<string, string>;
-  /** Names the table for assistive technology. */
-  caption?: string;
 }
 
 /**
  * The manual journal list, one cursor page at a time, newest first. Server Component: the title
  * links to the record and nothing here needs the browser. The region scrolls sideways at 375 px.
  */
-export function ManualJournalsTable({
-  journals,
-  branchNames,
-  hints,
-  caption = 'Manual journals',
-}: ManualJournalsTableProps) {
+export function ManualJournalsTable({ journals, branchNames }: ManualJournalsTableProps) {
   return (
     <TableContainer
       tabIndex={0}
       role="region"
-      aria-label={`${caption} table`}
+      aria-label="Manual journals table"
       sx={{ maxHeight: { md: 'calc(100dvh - 300px)' }, minHeight: 240 }}
     >
-      <Table stickyHeader aria-label={caption} sx={{ minWidth: 880 }}>
+      <Table stickyHeader aria-label="Manual journals" sx={{ minWidth: 880 }}>
         <TableHead>
           <TableRow>
             <TableCell>Title</TableCell>
@@ -61,7 +52,6 @@ export function ManualJournalsTable({
         </TableHead>
         <TableBody>
           {journals.map((journal) => {
-            const hint = hints?.get(journal.id);
             return (
               <TableRow key={journal.id}>
                 <TableCell>
@@ -89,14 +79,6 @@ export function ManualJournalsTable({
                   <Typography variant="body2" component="span" sx={{ display: 'block' }}>
                     {branchLabel(journal.branchId, branchNames)}
                   </Typography>
-                  {hint && (
-                    <Typography
-                      variant="caption"
-                      sx={{ color: 'text.secondary', display: 'block' }}
-                    >
-                      {hint}
-                    </Typography>
-                  )}
                 </TableCell>
                 <TableCell>
                   {journal.externalReference === null ? (

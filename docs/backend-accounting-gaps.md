@@ -37,7 +37,11 @@ or name, and no filter by class, usage, status, parent or currency.
 browsed by cursor, which is slow to navigate. **Ask.** `code`/`name` search and `status`, `class`,
 `parent_account_id` filters.
 
-## AG-3. No cross-resource accounting approval queue or count (P1, Open)
+## AG-3. No cross-resource accounting approval queue or count (P1, Closed)
+
+**Closed.** `GET /accounting/approvals` lists all 11 kinds that wait for the caller, the oldest first, by `type`, and
+`/pending-count` counts the same records. The Approvals page is that one list, and Home shows its total. What follows,
+and the two "AG-3 (extended)" notes below, is how it was.
 
 **Gap.** `GET /tenant/approvals/pending-count` states that accounting approvals are not included.
 Accounts have no status filter (AG-2); period close requests are listed only per period
@@ -361,3 +365,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   `module_journal_not_reversible` for a module that declares itself (`JournalReversalOwner`; today `shares`), and no
   answer names those modules, so the frontend keeps the list (`posted-rules.ts`) and names the refusal for a newer one.
   Ask: whether a journal can be reversed here, on the record.
+- **AG-65: the approvals list doesn't say which period or rule holds its record.** A period close request is decided on
+  its period and a posting rule version is opened under its rule, but the list gives `record_id` alone. The frontend
+  reads `parent_record_id` where the platform sends it, and else opens the fiscal calendar or the posting rules. Ask:
+  the parent's id on the row.

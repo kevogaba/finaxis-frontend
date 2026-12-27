@@ -23,7 +23,7 @@ const NEW_JOURNAL_HEADING = 'New journal';
 const APPROVALS = '/accounting/approvals';
 const APPROVALS_HEADING = 'Approvals';
 const LIST_TABLE = 'Manual journals';
-const APPROVALS_TABLE = 'Manual journals waiting for approval';
+const APPROVALS_TABLE = 'Waiting for approval';
 
 const NOTE_INVALID_CURSOR = 'That page link is no longer valid, so the first page is shown.';
 const NOTE_INVERTED = 'The end date is before the start date, so the dates are ignored.';
@@ -670,7 +670,7 @@ test.describe('manual journals: access', () => {
 });
 
 test.describe('accounting approvals', () => {
-  test('an approver sees the five pending journals with the Head Office and Westlands hints, and a link to the chart of accounts', async ({
+  test('an approver finds every kind in one list, filters it and opens the record', async ({
     context,
     page,
   }, testInfo) => {
@@ -678,27 +678,29 @@ test.describe('accounting approvals', () => {
     await enter(page, APPROVALS, APPROVALS_HEADING);
 
     await expect(accountingNav(page).getByRole('link', { name: 'Approvals' })).toBeVisible();
-    await expectTitles(page, PENDING, APPROVALS_TABLE);
+    const waiting = page.getByRole('main').getByRole('table', { name: APPROVALS_TABLE });
+    await expect(waiting.getByRole('cell', { name: 'Account', exact: true }).first()).toBeVisible();
+
+    await selectMuiOption(page, 'Kind', /^Manual journal$/);
+    await expect(page).toHaveURL(/type=MANUAL_JOURNAL/);
+    await expect(waiting.getByRole('link')).toHaveCount(PENDING.length);
     await expect(mainText(page, 'Select Head Office to approve.')).toBeVisible();
     await expect(mainText(page, 'Select Westlands Branch to approve.')).toBeVisible();
-    await expect(mainLink(page, 'Open the chart of accounts')).toHaveAttribute(
-      'href',
-      '/accounting/accounts',
-    );
+    await waiting.getByRole('link', { name: 'Office supplies' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Office supplies' })).toBeVisible();
   });
 
-  test('a controller sees only the fiscal calendar link', async ({ context, page }, testInfo) => {
-    await authenticate(context, testInfo, 'accounting-as-controller');
+  test('someone else opens a close request at its period', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-close-approval-as-all-roles');
     await enter(page, APPROVALS, APPROVALS_HEADING);
+    await selectMuiOption(page, 'Kind', /^Period close$/);
+    await expect(page).toHaveURL(/type=FISCAL_PERIOD_CLOSE/);
 
-    await expect(mainLink(page, 'Open the fiscal calendar')).toHaveAttribute(
-      'href',
-      '/accounting/fiscal',
-    );
-    await expect(
-      page.getByRole('link', { name: 'Open the chart of accounts', exact: true }),
-    ).toHaveCount(0);
-    await expect(page.getByText(APPROVALS_TABLE)).toHaveCount(0);
+    const waiting = page.getByRole('main').getByRole('table', { name: APPROVALS_TABLE });
+    await expect(waiting.getByRole('link')).toHaveCount(1);
+    await waiting.getByRole('link', { name: /August/ }).click();
+    await expect(page).toHaveURL(/\/accounting\/fiscal\/periods\//);
+    await expect(mainButton(page, 'Approve and close')).toBeVisible();
   });
 
   test('an accountant has no Approvals nav item', async ({ context, page }, testInfo) => {

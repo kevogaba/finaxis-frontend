@@ -301,7 +301,8 @@ test('imports a CSV file, correcting the rows that are refused', async ({
 test('the approvals page lists the batch that is waiting', async ({ page, context }, testInfo) => {
   await authenticate(context, testInfo, 'opening-pending-as-approver');
   await enter(page, '/accounting/approvals', 'Approvals');
-  const waiting = bodyRows(page, 'Opening balances waiting for approval');
+  await selectMuiOption(page, 'Kind', /^Opening balances$/);
+  const waiting = bodyRows(page, 'Waiting for approval');
   await expect(waiting).toHaveCount(1);
   await waiting.first().getByRole('link').click();
   await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
