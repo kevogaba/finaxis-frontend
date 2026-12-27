@@ -1,16 +1,26 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import CountertopsOutlined from '@mui/icons-material/CountertopsOutlined';
 import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
-import { SETTLEMENT_ACCOUNT_VIEW, TILL_VIEW } from './payments-permissions';
+import { SETTLEMENT_ACCOUNT_VIEW, TILL_SESSION_OPERATE, TILL_VIEW } from './payments-permissions';
 
 /** Payments navigation. */
 export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
+  {
+    href: '/payments/till',
+    label: 'My till',
+    icon: CountertopsOutlined,
+    requiresAny: [TILL_SESSION_OPERATE],
+    anyBranch: true,
+  },
   {
     href: '/payments/tills',
     label: 'Tills and cash',
     icon: PointOfSaleOutlined,
     requiresAny: [TILL_VIEW],
     anyBranch: true,
+    // The page's other tab, with its records.
+    ownPages: /^\/payments\/cash-transfers(\/|$)/,
   },
   {
     href: '/payments/accounts',

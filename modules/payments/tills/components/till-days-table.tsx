@@ -1,3 +1,4 @@
+import Link from '@mui/material/Link';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -5,9 +6,10 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import { StatusChip } from '@/components/data-display/status-chip';
+import NextLink from '@/components/navigation/next-link';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import type { TillSession } from '../till-contract';
-import { dayState, differenceText } from '../till-rules';
+import { dayPath, dayState, differenceText } from '../till-rules';
 
 /** One page of a till's days, the newest first. */
 export function TillDaysTable({
@@ -42,7 +44,9 @@ export function TillDaysTable({
             return (
               <TableRow key={session.id}>
                 <TableCell component="th" scope="row">
-                  {formatBusinessDate(session.businessDate, 'short')}
+                  <Link component={NextLink} href={dayPath(session.tillId, session.id)}>
+                    {formatBusinessDate(session.businessDate, 'short')}
+                  </Link>
                 </TableCell>
                 <TableCell>{people.get(session.tellerId) ?? shortId(session.tellerId)}</TableCell>
                 <TableCell>{time(session.openedAt)}</TableCell>

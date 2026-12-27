@@ -42,3 +42,19 @@ digits, enough to tell two accounts apart.
 
 `GET /tills` answers neither the open session nor its holder. **Workaround:** the list reads the newest day of each till on the
 page, one read a row. A `holder` and the session's status on each row would replace them.
+
+## PG-7 (P2): cash between tills carries ids only
+
+`GET /cash-transfers` answers the ids of both tills and of the people. **Workaround:** the pages read each till once, at most two a
+row, and name the people as every other record does. A till at a branch the reader can't view shows as "A till you can't view".
+
+## PG-8 (P3): a movement doesn't say what the till held after it
+
+The design's "In the till" column needs a running balance, which `GET /till-sessions/{id}/movements` doesn't answer, and a page
+can't work it out without every movement before it. **Workaround:** the column is left out, and the figures above the table say what
+the till holds now.
+
+## PG-9 (P3): no list of the tills somebody can open
+
+`GET /tills` can't be filtered to the tills nobody has open. **Workaround:** the form looks at the first 50 tills in use, of the
+selected branch where there is one, and reads the newest day of each. A till taken meanwhile is refused at the field.

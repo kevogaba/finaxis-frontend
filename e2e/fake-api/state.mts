@@ -1019,6 +1019,52 @@ export interface FakeTillSession {
   rowVersion: number;
 }
 
+/** Cash in or out of a till during a day at it, signed (platform #570, V114). */
+export interface FakeTillMovement {
+  id: string;
+  sessionId: string;
+  type:
+    | 'RECEIPT'
+    | 'PAYOUT'
+    | 'TRANSFER_IN'
+    | 'TRANSFER_OUT'
+    | 'OVER'
+    | 'SHORT'
+    | 'OPENING'
+    | 'REVERSAL';
+  amount: string;
+  origin: {
+    type: 'RECEIPT' | 'PAYOUT' | 'CASH_TRANSFER' | 'TREASURY_TRANSFER';
+    id: string;
+    number: string | null;
+    memberId: string | null;
+  } | null;
+  at: string;
+}
+
+/** Cash between two tills (platform #570, V114). */
+export interface FakeCashTransfer {
+  id: string;
+  organisationId: string;
+  fromTillId: string;
+  toTillId: string;
+  amount: string;
+  status: 'PENDING' | 'APPROVED' | 'RECEIVED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';
+  requestReason: string | null;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  selfApproved: boolean;
+  receivedBy: string | null;
+  receivedAt: string | null;
+  journalEntryId: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+}
+
 /** A member of the society (platform V76, #532), never a staff membership. */
 /** A step of a member's life (platform `member_transition_log`). */
 export interface FakeMemberTransition {
@@ -1521,6 +1567,8 @@ export interface RunState {
   /** The branches' tills and vaults, and each person's day at one (#570, V114). */
   tills?: FakeTill[];
   tillSessions?: FakeTillSession[];
+  tillMovements?: FakeTillMovement[];
+  cashTransfers?: FakeCashTransfer[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
   /** What accounting refuses to post an entrance fee with (`accounting.*`). */

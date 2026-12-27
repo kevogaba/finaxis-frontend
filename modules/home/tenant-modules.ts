@@ -89,7 +89,7 @@ export const TENANT_MODULES: readonly TenantModule[] = [
     icon: PaymentsOutlined,
     root: '/payments',
     navigation: paymentsNavigationItems,
-    preferred: ['/payments/tills', '/payments/accounts'],
+    preferred: ['/payments/till', '/payments/tills', '/payments/accounts'],
     opens: holdsPaymentsAccess,
     landing: paymentsLanding,
   },

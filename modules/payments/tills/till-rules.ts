@@ -12,6 +12,8 @@ import type { Till, TillKind, TillSession, TillStatus } from './till-contract';
 
 export const TILLS_PATH = '/payments/tills';
 export const tillPath = (tillId: string) => `${TILLS_PATH}/${tillId}`;
+export const dayPath = (tillId: string, sessionId: string) =>
+  `${tillPath(tillId)}/days/${sessionId}`;
 
 export const KIND_LABELS: Record<TillKind, string> = { TILL: 'Till', VAULT: 'Vault' };
 export const TILL_STATUS_LABELS: Record<TillStatus, string> = {
