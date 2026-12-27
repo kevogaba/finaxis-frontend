@@ -65,11 +65,11 @@ export const TENANT_MODULES: readonly TenantModule[] = [
   },
   {
     ...sharesWorkspace,
-    description: 'Share accounts and products',
+    description: 'Share accounts, requests and products',
     icon: DonutLargeOutlined,
     root: '/shares',
     navigation: sharesNavigationItems,
-    preferred: ['/shares/accounts', '/shares/products'],
+    preferred: ['/shares/accounts', '/shares/requests', '/shares/products'],
     opens: holdsSharesAccess,
     landing: sharesLanding,
   },

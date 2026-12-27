@@ -329,6 +329,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   each, saying so when there are more, or the products of the member's own accounts without `share_product.view`) is a
   thirty-third, named exception: a picker's option set, no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-12-26-shares-05-payments.md`).
+  The Requests lists (`/shares/requests`: transfers, reversals and loan offsets) are paginated, and their names are one member
+  read a row like the accounts'. A reversal's record finds the payment it undoes among the account's newest 100 movements
+  (`reversedPayment`, SG-8), saying so when it isn't there: a thirty-fourth, named exception, a lookup, no licence for an
+  unbounded list (plan `docs/superpowers/plans/2026-12-26-shares-06-requests.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -438,7 +442,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   branch-scoped reader gets its own branches' accounts, so say so and never add up a member's shares for them. A
   share payment and its reversal post to the ledger, only into the account's own branch: offer them with `paymentAt` and
   `reversesPaymentsOf` (`modules/shares/accounts/payment-rules.ts`), and say which branch to select otherwise. The payer is
-  found by number through the member search, and only their id goes in the address. The platform's gaps:
+  found by number through the member search, and only their id goes in the address. Asking for a transfer posts nothing;
+  approving one posts, so it needs the account's branch selected (`modules/shares/requests/request-rules.ts`). A loan offset
+  is never approved here: the module that lends approves it with the loan. The platform's gaps:
   `docs/backend-share-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
