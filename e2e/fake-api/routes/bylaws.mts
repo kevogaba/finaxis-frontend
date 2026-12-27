@@ -22,7 +22,21 @@ import { businessDateOf } from './fiscal-calendar.mts';
 
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'];
 const MEMBER_TYPES = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'];
-const KEYS = ['entrance_fee', 'exit_notice_days', 'dormancy_months', 'allowed_member_types'];
+const CHOICES = {
+  dividend_basis: ['YEAR_END_BALANCE', 'WEIGHTED_AVERAGE'],
+  dividend_eligibility: ['HOLDER_AT_YEAR_END', 'HELD_DURING_YEAR'],
+  dividend_default_payout_route: ['SAVINGS', 'CASH', 'REINVEST', 'PAYABLE'],
+} as const;
+const KEYS = [
+  'entrance_fee',
+  'exit_notice_days',
+  'dormancy_months',
+  'allowed_member_types',
+  'minimum_share_capital',
+  'share_buildup_months',
+  'dividend_deducts_share_arrears',
+  ...Object.keys(CHOICES),
+];
 
 type Parameters = FakeBylawVersion['parameters'];
 interface Input {
@@ -156,16 +170,16 @@ function list(context: RouteContext): void {
 
 const refuse = (code: string, detail: string) => problem(422, `member.bylaw_${code}`, detail);
 
-function money(value: unknown, currencyCode: string): Parameters['entrance_fee'] {
+function money(key: string, value: unknown, currencyCode: string): Parameters['entrance_fee'] {
   const fields = (typeof value === 'object' && value !== null ? value : {}) as {
     amount?: unknown;
     currency?: unknown;
   };
   if (typeof fields.amount !== 'string' || typeof fields.currency !== 'string') {
-    throw refuse('value_invalid', 'entrance_fee is an object of an amount string and a currency.');
+    throw refuse('value_invalid', `${key} is an object of an amount string and a currency.`);
   }
   if (fields.currency !== currencyCode) {
-    throw refuse('currency_not_functional', 'entrance_fee is in the functional currency only.');
+    throw refuse('currency_not_functional', `${key} is in the functional currency only.`);
   }
   const digits =
     new Intl.NumberFormat('en', { style: 'currency', currency: currencyCode }).resolvedOptions()
@@ -173,7 +187,7 @@ function money(value: unknown, currencyCode: string): Parameters['entrance_fee']
   const match = /^0*(\d{1,17})(?:\.(\d*?)0*)?$/.exec(fields.amount);
   const fraction = match?.[2] ?? '';
   if (!match || fraction.length > digits) {
-    throw refuse('value_invalid', 'entrance_fee.amount is not an amount of the currency.');
+    throw refuse('value_invalid', `${key}.amount is not an amount of the currency.`);
   }
   return {
     amount: fraction === '' ? (match[1] ?? '0') : `${match[1] ?? '0'}.${fraction}`,
@@ -197,7 +211,33 @@ function memberTypes(value: unknown): string[] {
   return known;
 }
 
-/** `BylawParameterCatalog.check`: every key once, then each value in key order. */
+/** The optional keys about shares and dividends (#551): only those stated are answered. */
+function shareValues(stated: Map<string, unknown>, currencyCode: string): Partial<Parameters> {
+  const values: Partial<Parameters> = {};
+  const minimum = 'minimum_share_capital';
+  if (stated.has(minimum)) values[minimum] = money(minimum, stated.get(minimum), currencyCode);
+  const months = 'share_buildup_months';
+  if (stated.has(months)) values[months] = whole(months, stated.get(months), 0, 120);
+  for (const key of [
+    'dividend_basis',
+    'dividend_eligibility',
+    'dividend_default_payout_route',
+  ] as const) {
+    if (!stated.has(key)) continue;
+    const choice = (CHOICES[key] as readonly unknown[]).includes(stated.get(key));
+    if (!choice) throw refuse('value_invalid', `${key} is one of ${CHOICES[key].join(', ')}.`);
+    values[key] = stated.get(key) as string;
+  }
+  const deducts = 'dividend_deducts_share_arrears';
+  if (stated.has(deducts)) {
+    const flag = stated.get(deducts);
+    if (typeof flag !== 'boolean') throw refuse('value_invalid', `${deducts} is true or false.`);
+    values[deducts] = flag;
+  }
+  return values;
+}
+
+/** `BylawParameterCatalog.check`: the required keys, each once, then each value in key order. */
 function canonical(inputs: readonly Input[], currencyCode: string): Parameters {
   const stated = new Map<string, unknown>();
   for (const { key, value } of inputs) {
@@ -210,10 +250,11 @@ function canonical(inputs: readonly Input[], currencyCode: string): Parameters {
     return stated.get(key);
   };
   return {
-    entrance_fee: money(valueOf('entrance_fee'), currencyCode),
+    entrance_fee: money('entrance_fee', valueOf('entrance_fee'), currencyCode),
     exit_notice_days: whole('exit_notice_days', valueOf('exit_notice_days'), 0, 365),
     dormancy_months: whole('dormancy_months', valueOf('dormancy_months'), 1, 120),
     allowed_member_types: memberTypes(valueOf('allowed_member_types')),
+    ...shareValues(stated, currencyCode),
   };
 }
 

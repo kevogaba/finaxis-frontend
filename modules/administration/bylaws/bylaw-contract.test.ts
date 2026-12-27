@@ -22,7 +22,7 @@ const wire = {
 };
 
 describe('by-law version contract', () => {
-  it('reads a version into camelCase, its four values included', () => {
+  it('reads a version into camelCase, with null for what it does not state', () => {
     expect(bylawVersionSchema.parse(wire)).toEqual({
       id: wire.id,
       versionNumber: 2,
@@ -34,6 +34,12 @@ describe('by-law version contract', () => {
         exitNoticeDays: 60,
         dormancyMonths: 12,
         allowedMemberTypes: ['INDIVIDUAL', 'GROUP'],
+        minimumShareCapital: null,
+        shareBuildupMonths: null,
+        dividendBasis: null,
+        dividendEligibility: null,
+        dividendDeductsShareArrears: null,
+        dividendDefaultPayoutRoute: null,
       },
       legalLimitBreaches: [],
       proposedBy: wire.proposed_by,
@@ -42,6 +48,26 @@ describe('by-law version contract', () => {
       decidedAt: wire.decided_at,
       decisionReason: null,
       rowVersion: 1,
+    });
+  });
+
+  it('reads the stated by-laws about shares and dividends, false and zero included', () => {
+    const parameters = {
+      ...wire.parameters,
+      minimum_share_capital: { amount: '20000', currency: 'KES' },
+      share_buildup_months: 0,
+      dividend_basis: 'WEIGHTED_AVERAGE',
+      dividend_eligibility: 'HELD_DURING_YEAR',
+      dividend_deducts_share_arrears: false,
+      dividend_default_payout_route: 'REINVEST',
+    };
+    expect(bylawVersionSchema.parse({ ...wire, parameters }).parameters).toMatchObject({
+      minimumShareCapital: { amount: '20000', currency: 'KES' },
+      shareBuildupMonths: 0,
+      dividendBasis: 'WEIGHTED_AVERAGE',
+      dividendEligibility: 'HELD_DURING_YEAR',
+      dividendDeductsShareArrears: false,
+      dividendDefaultPayoutRoute: 'REINVEST',
     });
   });
 

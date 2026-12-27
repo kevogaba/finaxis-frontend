@@ -1,7 +1,15 @@
 import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { formatAmount, trimToMinorUnit } from '@/lib/accounting/money';
-import type { BylawLimitBreach, BylawParameters, BylawStatus, MemberType } from './bylaw-contract';
+import type {
+  BylawLimitBreach,
+  BylawParameters,
+  BylawStatus,
+  DIVIDEND_BASES,
+  DIVIDEND_ELIGIBILITIES,
+  MemberType,
+  PAYOUT_ROUTES,
+} from './bylaw-contract';
 
 export const MEMBER_TYPE_LABELS: Record<MemberType, string> = {
   INDIVIDUAL: 'Individual',
@@ -10,17 +18,100 @@ export const MEMBER_TYPE_LABELS: Record<MemberType, string> = {
   CORPORATE: 'Corporate',
 };
 
+export const DIVIDEND_BASIS_LABELS: Record<(typeof DIVIDEND_BASES)[number], string> = {
+  YEAR_END_BALANCE: 'Shares held at the year end',
+  WEIGHTED_AVERAGE: 'Average shares over the year',
+};
+
+export const DIVIDEND_ELIGIBILITY_LABELS: Record<(typeof DIVIDEND_ELIGIBILITIES)[number], string> =
+  {
+    HOLDER_AT_YEAR_END: 'Members who hold shares at the year end',
+    HELD_DURING_YEAR: 'Everyone who held shares during the year',
+  };
+
+export const PAYOUT_ROUTE_LABELS: Record<(typeof PAYOUT_ROUTES)[number], string> = {
+  SAVINGS: "The member's savings",
+  CASH: 'Cash',
+  REINVEST: 'More shares',
+  PAYABLE: 'Kept until the member asks',
+};
+
+/** The by-laws' names, one wording for the form, its review and a version's record. */
+export const BYLAW_LABELS = {
+  effectiveFrom: 'In force from',
+  entranceFee: 'Entrance fee',
+  exitNoticeDays: 'Exit notice',
+  dormancyMonths: 'Dormant after',
+  allowedMemberTypes: 'Member types',
+  minimumShareCapital: 'Minimum share capital',
+  shareBuildupMonths: 'Time to pay it in full',
+  dividendBasis: 'Dividend worked out on',
+  dividendEligibility: 'Who earns a dividend',
+  dividendDeductsShareArrears: 'Dividend pays unpaid shares first',
+  dividendDefaultPayoutRoute: 'Where a dividend goes',
+} as const;
+
 export function memberTypeNames(types: readonly MemberType[]): string {
   return types.map((type) => MEMBER_TYPE_LABELS[type]).join(', ');
 }
 
-/** `KES 500.00`: the fee in its currency's minor units, never rounded. */
+/** `KES 500.00`: an amount in its currency's minor units, never rounded. */
 export function formatFee(fee: BylawParameters['entranceFee']): string {
   return formatAmount(trimToMinorUnit(fee.amount, fee.currency), fee.currency, 'en-GB', 'code');
 }
 
 export function plural(count: number, unit: 'day' | 'month'): string {
   return `${count} ${unit}${count === 1 ? '' : 's'}`;
+}
+
+interface BylawItem {
+  label: string;
+  value: string;
+}
+
+export function membershipItems(values: BylawParameters): BylawItem[] {
+  return [
+    { label: BYLAW_LABELS.entranceFee, value: formatFee(values.entranceFee) },
+    { label: BYLAW_LABELS.exitNoticeDays, value: plural(values.exitNoticeDays, 'day') },
+    { label: BYLAW_LABELS.dormancyMonths, value: plural(values.dormancyMonths, 'month') },
+    { label: BYLAW_LABELS.allowedMemberTypes, value: memberTypeNames(values.allowedMemberTypes) },
+  ];
+}
+
+const NOT_STATED = 'Not stated';
+
+/** The by-laws about shares and dividends. One not stated says what the platform does without it. */
+export function shareItems(values: BylawParameters): BylawItem[] {
+  const { minimumShareCapital, shareBuildupMonths, dividendBasis, dividendEligibility } = values;
+  const { dividendDeductsShareArrears: deducts, dividendDefaultPayoutRoute: route } = values;
+  return [
+    {
+      label: BYLAW_LABELS.minimumShareCapital,
+      value: minimumShareCapital ? formatFee(minimumShareCapital) : NOT_STATED,
+    },
+    {
+      label: BYLAW_LABELS.shareBuildupMonths,
+      value: shareBuildupMonths === null ? NOT_STATED : plural(shareBuildupMonths, 'month'),
+    },
+    {
+      label: BYLAW_LABELS.dividendBasis,
+      value: dividendBasis ? DIVIDEND_BASIS_LABELS[dividendBasis] : NOT_STATED,
+    },
+    {
+      label: BYLAW_LABELS.dividendEligibility,
+      value: dividendEligibility ? DIVIDEND_ELIGIBILITY_LABELS[dividendEligibility] : NOT_STATED,
+    },
+    {
+      label: BYLAW_LABELS.dividendDeductsShareArrears,
+      value: deducts === null ? `${NOT_STATED} (no)` : deducts ? 'Yes' : 'No',
+    },
+    {
+      label: BYLAW_LABELS.dividendDefaultPayoutRoute,
+      value: route
+        ? PAYOUT_ROUTE_LABELS[route]
+        : `${NOT_STATED} (${PAYOUT_ROUTE_LABELS.PAYABLE.toLowerCase()})`,
+    },
+  ];
 }
 
 const LIMITED: ReadonlyMap<string, { label: string; unit: 'day' | 'month' }> = new Map([

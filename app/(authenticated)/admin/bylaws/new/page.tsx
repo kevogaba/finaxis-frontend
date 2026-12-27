@@ -25,19 +25,17 @@ export default async function NewBylawsPage() {
   const selected = await getCurrentContextProfile();
   const resolved = selected.kind === 'resolved' ? selected : null;
   const holder = permissionHolder(resolved?.profile);
-  const inPaper = (content: ReactNode, notice?: ReactNode) => (
+  const inPage = (content: ReactNode) => (
     <>
       <PageHeader
         eyebrow="Administration"
         title="New by-laws"
-        description="State every value, as your institution adopted them. A second person approves them before they take effect."
+        description="State them as your institution adopted them. A second person approves them before they take effect."
       />
-      <PageStack>
-        {notice}
-        <Paper>{content}</Paper>
-      </PageStack>
+      <PageStack>{content}</PageStack>
     </>
   );
+  const inPaper = (content: ReactNode) => inPage(<Paper>{content}</Paper>);
 
   // The nav hides this page without the code; a direct visit gets the inline state, with no read.
   if (!canAllTenantWide(holder, withViews(['bylaw.propose']))) return inPaper(<ForbiddenState />);
@@ -71,15 +69,17 @@ export default async function NewBylawsPage() {
     );
   }
 
-  return inPaper(
-    <BylawProposeForm
-      currencyCode={currencyCode}
-      current={approved.value?.parameters ?? null}
-      startsAfter={
-        approved.value ? formatBusinessDate(approved.value.effectiveFrom, 'short') : null
-      }
-      contextOrganisationId={resolved?.context.organization.id}
-    />,
-    approved.value && <BylawLegalNotice version={approved.value} />,
+  return inPage(
+    <>
+      {approved.value && <BylawLegalNotice version={approved.value} />}
+      <BylawProposeForm
+        currencyCode={currencyCode}
+        current={approved.value?.parameters ?? null}
+        startsAfter={
+          approved.value ? formatBusinessDate(approved.value.effectiveFrom, 'short') : null
+        }
+        contextOrganisationId={resolved?.context.organization.id}
+      />
+    </>,
   );
 }
