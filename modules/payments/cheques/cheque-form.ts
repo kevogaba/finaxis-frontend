@@ -25,7 +25,7 @@ const isPair = (value: string): boolean => {
 };
 
 /** Letters and digits; the platform keeps them in capitals and without spaces. */
-const code = (missing: string) =>
+export const chequeCode = (missing: string) =>
   z
     .string()
     .transform((value) => value.replace(/\s/g, '').toUpperCase())
@@ -42,8 +42,8 @@ const EARLIEST = '1900-01-01';
 export const chequeSchema = (currencyCode: string, today: string) =>
   z.object({
     amount: cashAmount(currencyCode),
-    chequeNumber: code('Enter the number printed on the cheque.'),
-    bankCode: code('Enter the code of the bank.'),
+    chequeNumber: chequeCode('Enter the number printed on the cheque.'),
+    bankCode: chequeCode('Enter the code of the bank.'),
     chequeDate: z.iso
       .date({ error: 'Enter the date on the cheque.', abort: true })
       .refine((day) => day <= today, "This is after today's business date.")

@@ -3671,6 +3671,12 @@ export const PAYOUT_IDS = {
   /** Daudi's, approved in cash: one a teller pays alone, and one above their limit. */
   ready: '5f000000-0000-4000-8000-000000001107',
   large: '5f000000-0000-4000-8000-000000001108',
+  /** Esther's, approved to be paid by cheque. */
+  byCheque: '5f000000-0000-4000-8000-000000001109',
+  /** Paid by the cheques below. */
+  written: '5f000000-0000-4000-8000-000000001110',
+  own: '5f000000-0000-4000-8000-000000001111',
+  presented: '5f000000-0000-4000-8000-000000001112',
 } as const;
 
 function payoutsScenario(releasedBy: string = IDS.checker, secondPerson = true): RunState {
@@ -3769,6 +3775,71 @@ function cashOutScenario(cash = '63250.5', approved = false): RunState {
         },
       ],
     }),
+  };
+}
+
+/** The cheques the institution wrote to pay members. */
+export const WRITTEN_CHEQUE_IDS = {
+  /** Written by a colleague, and not at the bank yet. */
+  written: '5f000000-0000-4000-8000-000000001301',
+  /** Written by Jane. */
+  own: '5f000000-0000-4000-8000-000000001302',
+  presented: '5f000000-0000-4000-8000-000000001303',
+} as const;
+
+function writtenChequesScenario(): RunState {
+  const state = withAdminPermission(payoutsScenario(), 'journal.post_inter_branch');
+  const template = state.payouts?.find(({ id }) => id === PAYOUT_IDS.westlands);
+  if (!template) throw new Error('A payout is approved.');
+  const payout = (over: Partial<FakePayout>): FakePayout => ({
+    ...{ ...template, branchId: IDS.headOffice, channel: 'CHEQUE', accountId: SETTLEMENT_IDS.bank },
+    ...over,
+  });
+  const cheque = (
+    over: Pick<FakeCheque, 'id' | 'payoutId' | 'chequeNumber'> & Partial<FakeCheque>,
+  ): FakeCheque => ({
+    ...{ organisationId: IDS.greenfield, direction: 'OUT', status: 'ISSUED', receiptId: null },
+    ...{ accountId: SETTLEMENT_IDS.bank, bankCode: null, chequeDate: '2026-09-04', drawer: null },
+    ...{ settledOn: null, bounceReason: null, bounceFee: null, bounceFeePaid: null },
+    ...{ writtenBy: IDS.checker, writtenAt: '2026-09-04T09:00:00Z' },
+    ...over,
+  });
+  return {
+    ...state,
+    payouts: [
+      ...(state.payouts ?? []),
+      payout({
+        ...{ id: PAYOUT_IDS.byCheque, number: 'P00000109', memberId: MEMBER_IDS.esther },
+        ...{ amount: '12500.00', accountId: null },
+      }),
+      payout({
+        ...{ id: PAYOUT_IDS.written, number: 'P00000110', memberId: MEMBER_IDS.daudi },
+        ...{ amount: '80000.00', status: 'ISSUED' },
+      }),
+      payout({
+        ...{ id: PAYOUT_IDS.own, number: 'P00000111', memberId: MEMBER_IDS.esther },
+        ...{ amount: '12000.00', status: 'ISSUED' },
+      }),
+      payout({
+        ...{ id: PAYOUT_IDS.presented, number: 'P00000112', memberId: MEMBER_IDS.farida },
+        ...{ amount: '4300.00', status: 'CONFIRMED', externalReference: '000908' },
+      }),
+    ],
+    cheques: [
+      cheque({
+        ...{ id: WRITTEN_CHEQUE_IDS.written, payoutId: PAYOUT_IDS.written },
+        chequeNumber: '000912',
+      }),
+      cheque({
+        ...{ id: WRITTEN_CHEQUE_IDS.own, payoutId: PAYOUT_IDS.own, chequeNumber: '000911' },
+        ...{ writtenBy: IDS.jane, writtenAt: '2026-09-03T09:00:00Z', chequeDate: '2026-09-03' },
+      }),
+      cheque({
+        ...{ id: WRITTEN_CHEQUE_IDS.presented, payoutId: PAYOUT_IDS.presented },
+        ...{ chequeNumber: '000908', status: 'PRESENTED', settledOn: '2026-09-04' },
+        ...{ writtenAt: '2026-09-01T09:00:00Z', chequeDate: '2026-09-01' },
+      }),
+    ],
   };
 }
 
@@ -8292,6 +8363,12 @@ const BUILDERS = {
   'cash-out-above-limit': () => cashOutScenario('900000'),
   'cash-out-approved': () => cashOutScenario('900000', true),
   'cash-out-one-branch': () => withoutPermission(cashOutScenario(), 'journal.post_inter_branch'),
+  'written-cheques': () => writtenChequesScenario(),
+  'written-cheques-view-only': () =>
+    withoutPermission(
+      withoutPermission(writtenChequesScenario(), 'payout.approve'),
+      'payout.prepare',
+    ),
   payouts: () => payoutsScenario(),
   'payouts-own': () => payoutsScenario(IDS.jane),
   'payouts-self-approval': () => payoutsScenario(IDS.jane, false),

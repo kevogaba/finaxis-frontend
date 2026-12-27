@@ -382,6 +382,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   have a layout for payment files, saying so when there are more) is a forty-seventh, named exception: a picker's option set, no licence for
   an unbounded list. The payment files, the payouts that wait for one and the payouts in one are paginated (plan
   `docs/superpowers/plans/2026-12-27-payments-14-payment-files.md`).
+  The account picker of a cheque (`chequeAccountChoices` in `modules/payments/written-cheques`: of one page of 100 accounts, saying so
+  when there are more) and the cheque on a payout's record (`chequeOfPayout`: among the newest 100 written for its member, PG-16) are a
+  forty-eighth, named exception: a picker's option set and a lookup, no licence for an unbounded list. The cheques written are paginated
+  (plan `docs/superpowers/plans/2026-12-27-payments-16-cheques-written.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

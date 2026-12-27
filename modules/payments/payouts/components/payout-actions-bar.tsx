@@ -42,7 +42,7 @@ export function PayoutActions({
   subject: string;
   /** What is open to the caller now (`payoutActs`). */
   acts: readonly PayoutAct[];
-  /** Where the caller pays it in cash from their own till, when they can now. */
+  /** Where the caller pays it now: in cash from their own till, or with a cheque. */
   payHref?: string;
   contextOrganisationId: string;
 }) {
@@ -64,7 +64,11 @@ export function PayoutActions({
     },
   }));
   const primary: HeaderAction | undefined = payHref
-    ? { id: 'pay', label: 'Pay it at my till', href: payHref }
+    ? {
+        id: 'pay',
+        label: channel === 'CHEQUE' ? 'Write a cheque' : 'Pay it at my till',
+        href: payHref,
+      }
     : items.find(({ id }) => id === 'approve' || id === 'confirm');
   const [secondary, ...more] = items.filter((item) => item !== primary);
   const dialog = { contextOrganisationId, onClose: close };

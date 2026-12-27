@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { CHEQUE_IDS, MEMBER_IDS } from './fake-api/scenarios.mts';
+import { CHEQUE_IDS, WRITTEN_CHEQUE_IDS, MEMBER_IDS } from './fake-api/scenarios.mts';
 import {
   A11Y_CASES,
   applyA11yCase,
@@ -115,9 +115,9 @@ test.describe('cheques received', () => {
   });
 
   test('has no page here for the institution’s own cheque', async ({ context, page }, testInfo) => {
-    await authenticate(context, testInfo, 'cheques');
+    await authenticate(context, testInfo, 'written-cheques');
     await enterAdmin(page, LIST, { heading: 'Receipts' });
-    await page.goto(`${LIST}/${CHEQUE_IDS.issued}`);
+    await page.goto(`${LIST}/${WRITTEN_CHEQUE_IDS.written}`);
     await expect(heading(page, /45,000|1,000/)).toHaveCount(0);
     await expect(page.getByText(/not found|doesn’t exist|doesn't exist/i).first()).toBeVisible();
   });

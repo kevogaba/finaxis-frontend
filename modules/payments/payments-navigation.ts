@@ -36,8 +36,8 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: PaymentsOutlined,
     requiresAny: [PAYOUT_VIEW],
     anyBranch: true,
-    // The page's other tabs.
-    ownPages: /^\/payments\/(payment-files|payout-accounts)(\/|$)/,
+    // The page's other tabs, with their records.
+    ownPages: /^\/payments\/(payment-files|cheques-written|payout-accounts)(\/|$)/,
   },
   {
     href: '/payments/tills',

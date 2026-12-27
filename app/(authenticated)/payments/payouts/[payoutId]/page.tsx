@@ -6,6 +6,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { ErrorState } from '@/components/data-display/error-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
@@ -55,6 +56,12 @@ import {
 import { getPayout, readPayoutSwitch } from '@/modules/payments/payouts/payout-service';
 import { formatCash, tillPath } from '@/modules/payments/tills/till-rules';
 import { getTill } from '@/modules/payments/tills/till-service';
+import {
+  writeChequePath,
+  writesChequeOf,
+  writtenChequePath,
+} from '@/modules/payments/written-cheques/written-cheque-rules';
+import { chequeOfPayout } from '@/modules/payments/written-cheques/written-cheque-service';
 
 /** Never whose it is: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Payout' };
@@ -87,7 +94,7 @@ export default async function PayoutPage({
   // Which account it goes to is settled only when its file is approved.
   const waits = payout.status === 'PENDING' && paidByFile(channel);
   const inCash = channel === 'CASH' && payout.status === 'APPROVED' && operatesTills(holder);
-  const [timeZone, branches, members, person, secondPerson, account, accounts, mine, day] =
+  const [timeZone, branches, members, person, secondPerson, account, accounts, mine, day, written] =
     await Promise.all([
       getOrganisationTimeZone(),
       getBranchIndex(),
@@ -103,7 +110,9 @@ export default async function PayoutPage({
       payout.sessionId !== null && viewsTills(holder)
         ? load(getTillSession(payout.sessionId))
         : null,
+      chequeOfPayout(payout),
     ]);
+  const cheque = written.ok ? written.value : null;
   const till = day?.ok ? await load(getTill(day.value.tillId)) : null;
   const held = mine?.ok ? mine.value.held : null;
   const paysIt =
@@ -111,6 +120,11 @@ export default async function PayoutPage({
     held !== null &&
     payingRefusal(held, mine.value.businessDate, holder) === null &&
     payoutRefusal(payout, held, holder) === null;
+  const payHref = paysIt
+    ? payCashPath(payout.id)
+    : writesChequeOf(payout, holder) && viewsSettlementAccounts(holder)
+      ? writeChequePath(payout.id)
+      : null;
   const caller = { userId: profile.user_id, holder, secondPerson };
   const goesTo = accounts?.ok
     ? accounts.value.find((one) => one.status === 'APPROVED' && one.channel === channel)
@@ -179,6 +193,21 @@ export default async function PayoutPage({
           },
         ]
       : []),
+    ...(written.ok
+      ? []
+      : [{ label: 'Cheque', value: 'It couldn’t be read. Reload the page to try again.' }]),
+    ...(cheque === null
+      ? []
+      : [
+          {
+            label: 'Cheque',
+            value: (
+              <Link component={NextLink} href={writtenChequePath(cheque.id)}>
+                {cheque.chequeNumber}
+              </Link>
+            ),
+          },
+        ]),
     ...(payout.batchId !== null && viewsPaymentFiles(holder)
       ? [
           {
@@ -234,14 +263,14 @@ export default async function PayoutPage({
           />
         }
         actions={
-          acts.length > 0 || paysIt ? (
+          acts.length > 0 || payHref !== null ? (
             <PayoutActions
               payoutId={payout.id}
               rowVersion={payout.rowVersion}
               channel={channel}
               subject={`${amount} to ${name}`}
               acts={acts}
-              {...(paysIt && { payHref: payCashPath(payout.id) })}
+              {...(payHref !== null && { payHref })}
               contextOrganisationId={selected.context.organization.id}
             />
           ) : undefined
@@ -254,6 +283,7 @@ export default async function PayoutPage({
       />
       <PageStack>
         <SectionCard title="The payout">
+          {!written.ok && <ErrorState problem={written.problem} />}
           <DescriptionList items={details} />
         </SectionCard>
         <SectionCard title="What happened" description={`Times are in ${timeZone}.`}>
