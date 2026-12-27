@@ -93,7 +93,11 @@ const AT_TILL: readonly Explained[] = [
   ],
   [
     'payments.authority_limit_exceeded',
-    `This is more than you may take on your own. ${NOTHING_TAKEN} Ask a colleague with a higher limit to take it.`,
+    `This is more than you may take on your own. ${NOTHING_TAKEN} Ask for approval, or let a colleague with a higher limit take it.`,
+  ],
+  [
+    'payments.teller_approval_not_usable',
+    `The approval can’t be used any more: it is good once, for this member and amount, until your till closes. ${NOTHING_TAKEN} Ask again.`,
   ],
   [
     'idempotency_key_reused',
@@ -125,6 +129,8 @@ const takeInput = z
     memberId: uuidSchema,
     currencyCode,
     amount: z.string(),
+    /** What lets the caller take more than their own limit. */
+    approvalId: uuidSchema.optional(),
     values: z.string(),
   })
   .transform((input, context) => withPayment(input, context));
@@ -140,7 +146,13 @@ export async function takeCash(
         const { receipt } = madeReceiptSchema.parse(
           await apiPost(
             `/api/v1/till-sessions/${input.sessionId}/receipts`,
-            takeCashBody(input.memberId, input.amount, input.values, input.idempotencyKey),
+            takeCashBody(
+              input.memberId,
+              input.amount,
+              input.values,
+              input.idempotencyKey,
+              input.approvalId,
+            ),
             input.idempotencyKey,
           ),
         );

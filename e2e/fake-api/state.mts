@@ -1109,6 +1109,24 @@ export interface FakeObligation {
   accepts: string | null;
 }
 
+/** Cash above a teller's own limit (platform #578, V120). */
+export interface FakeTellerApproval {
+  id: string;
+  organisationId: string;
+  sessionId: string;
+  operation: 'RECEIPT' | 'PAYOUT';
+  memberId: string;
+  amount: string;
+  receiptId: string | null;
+  status: 'PENDING' | 'APPROVED' | 'USED' | 'REJECTED' | 'WITHDRAWN' | 'EXPIRED';
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  selfApproved: boolean;
+}
+
 /** Cash between two tills (platform #570, V114). */
 export interface FakeCashTransfer {
   id: string;
@@ -1636,6 +1654,7 @@ export interface RunState {
   tillSessions?: FakeTillSession[];
   tillMovements?: FakeTillMovement[];
   cashTransfers?: FakeCashTransfer[];
+  tellerApprovals?: FakeTellerApproval[];
   /** The newest last. */
   receipts?: FakeReceipt[];
   /** The newest last. */

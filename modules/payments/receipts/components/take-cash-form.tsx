@@ -9,6 +9,7 @@ import {
   DraftTextField,
 } from '@/modules/members/applications/components/draft-form-parts';
 import { useDraftForm } from '@/modules/members/applications/components/use-draft-form';
+import { AskApproval } from '../../teller-approvals/components/ask-approval';
 import { MY_TILL_PATH } from '../../my-till/my-till-rules';
 import { formatCash } from '../../tills/till-rules';
 import { takeCash } from '../receipt-actions';
@@ -32,6 +33,8 @@ export function TakeCashForm({
   amount,
   read,
   rows,
+  approvalId,
+  who,
   contextOrganisationId,
 }: {
   sessionId: string;
@@ -41,6 +44,10 @@ export function TakeCashForm({
   read: MemberObligations;
   /** The same obligations, in the same order, as the table names them. */
   rows: readonly ObligationRow[];
+  /** What lets the teller take more than their own limit. */
+  approvalId?: string;
+  /** The member, as a request for approval names them. */
+  who: string;
   contextOrganisationId: string;
 }) {
   const { currencyCode } = read;
@@ -69,26 +76,39 @@ export function TakeCashForm({
       ...splitLabels(changed, rows),
       ...LABELS,
     },
-    sent: { sessionId, memberId, currencyCode, amount },
+    sent: { sessionId, memberId, currencyCode, amount, ...(approvalId && { approvalId }) },
     contextOrganisationId,
   });
   const total = formatCash(amount, currencyCode);
   return (
-    <DraftForm
-      state={state}
-      submitLabel={`Take ${total}`}
-      cancelHref={MY_TILL_PATH}
-      reloadHref={takeCashPath(memberId, amount)}
-    >
-      <SplitSection form={form} amount={amount} read={read} rows={rows} />
-      <DraftTextField
-        control={control}
-        name="reference"
-        label={LABELS.reference}
-        maxLength={REFERENCE_MAX}
-        help="Optional. Only if the member filled in a slip."
-      />
-      <DraftTextField control={control} name="payer" label={LABELS.payer} maxLength={PAYER_MAX} />
-    </DraftForm>
+    <>
+      {/* Beside the form, not in it: a dialog's submit would send the form too. */}
+      {state.failure?.code === 'payments.authority_limit_exceeded' && (
+        <AskApproval
+          sessionId={sessionId}
+          memberId={memberId}
+          currencyCode={currencyCode}
+          amount={amount}
+          what={`${total} from ${who}`}
+          contextOrganisationId={contextOrganisationId}
+        />
+      )}
+      <DraftForm
+        state={state}
+        submitLabel={`Take ${total}`}
+        cancelHref={MY_TILL_PATH}
+        reloadHref={takeCashPath(memberId, amount, approvalId)}
+      >
+        <SplitSection form={form} amount={amount} read={read} rows={rows} />
+        <DraftTextField
+          control={control}
+          name="reference"
+          label={LABELS.reference}
+          maxLength={REFERENCE_MAX}
+          help="Optional. Only if the member filled in a slip."
+        />
+        <DraftTextField control={control} name="payer" label={LABELS.payer} maxLength={PAYER_MAX} />
+      </DraftForm>
+    </>
   );
 }

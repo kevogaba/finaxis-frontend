@@ -9,12 +9,15 @@ export function PaymentsProblem({
   section,
   title,
   problem,
+  heading,
   description,
 }: {
   /** The part of the workspace the page is in, as in "Tills and cash". */
   section: string;
   title: string;
   problem: ProblemView | null;
+  /** What can't be done, when it isn't for want of a permission. */
+  heading?: string;
   description?: string;
 }) {
   return (
@@ -22,7 +25,7 @@ export function PaymentsProblem({
       <PageHeader eyebrow={`Payments · ${section}`} title={title} />
       <Paper>
         {problem === null || problem.code === 'forbidden' ? (
-          <ForbiddenState description={description} />
+          <ForbiddenState title={heading} description={description} />
         ) : (
           <ErrorState problem={problem} />
         )}

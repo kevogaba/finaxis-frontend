@@ -75,3 +75,9 @@ branches where they may record.
 `GET /cheques` answers the member's id, never their name, and `GET /receipts/{id}` doesn't say which cheque it came from.
 **Workaround:** the list reads each member on the page once, and a receipt shows the cheque's number, read out of its reference,
 with no link to the cheque.
+
+## PG-13 (P3): the approvals above a limit can't be asked for one till's day
+
+`GET /teller-approvals` filters by status only, and a row has the session's id, not the till's name. **Workaround:** My till reads the
+newest 100 approved and the newest 100 waiting, and keeps those of its own session; the list shows who asked, and the record names
+the till.

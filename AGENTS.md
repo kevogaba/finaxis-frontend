@@ -362,6 +362,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   branch where cheques wait (`chequeAccounts`), saying so when there are more: a forty-second, named exception, a picker's option set, no
   licence for an unbounded list. The cheques are paginated, with one member read a row (PG-12; plan
   `docs/superpowers/plans/2026-12-27-payments-08-cheques.md`).
+  What a teller asked to do above their limit, on My till (`liveApprovals`: the newest 100 approved and the newest 100 waiting requests, kept to the
+  session, because the platform can't be asked for one session's, PG-13), saying where to look when it may have missed some, is a forty-third, named
+  exception, a lookup, no licence for an unbounded list. The requests are paginated (plan
+  `docs/superpowers/plans/2026-12-27-payments-09-teller-approvals.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

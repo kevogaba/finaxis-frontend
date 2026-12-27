@@ -190,6 +190,7 @@ till_session.operate MUTATION TENANT MEDIUM payments till.view                Op
 till_session.supervise MUTATION TENANT HIGH payments till.view                Supervise till sessions
 cash_transfer.request MUTATION TENANT MEDIUM payments till.view               Request cash transfers
 cash_transfer.approve MUTATION TENANT HIGH payments till.view                 Approve cash transfers
+teller_transaction.approve MUTATION TENANT HIGH payments till.view            Approve cash above a teller's limit
 statement.view VIEW    TENANT   MEDIUM   payments   -                         View statements
 statement.import MUTATION TENANT MEDIUM  payments   statement.view            Import statements
 payout.view VIEW       TENANT   LOW      payments   -                         View payouts

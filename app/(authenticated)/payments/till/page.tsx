@@ -20,6 +20,7 @@ import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { readPeople } from '@/modules/members/changes/change-people';
+import { readMembers } from '@/modules/members/data-requests/request-service';
 import { DayFigures } from '@/modules/payments/my-till/components/day-figures';
 import { MyTillActions } from '@/modules/payments/my-till/components/my-till-actions';
 import { OpenTillForm } from '@/modules/payments/my-till/components/open-till-form';
@@ -41,6 +42,8 @@ import { MovementsSection } from '@/modules/payments/tills/components/movements-
 import { TillCountSection } from '@/modules/payments/tills/components/till-count-section';
 import { dayState, formatCash, tillState } from '@/modules/payments/tills/till-rules';
 import { openBusinessDate } from '@/modules/payments/tills/till-service';
+import { TellerApprovalTable } from '@/modules/payments/teller-approvals/components/teller-approval-table';
+import { liveApprovals } from '@/modules/payments/teller-approvals/teller-approval-service';
 import { TransferTable } from '@/modules/payments/transfers/components/transfer-table';
 import { MOVING_SHOWN, movingCash, readEnds } from '@/modules/payments/transfers/transfer-service';
 
@@ -130,18 +133,23 @@ export default async function MyTillPage({ searchParams }: MyTillPageProps) {
   }
 
   const { till, session } = held;
-  const [movements, moving] = await Promise.all([
+  const [movements, moving, asked] = await Promise.all([
     load(listMovements(session.id, parsePaging(query, 20))),
     session.status === 'CLOSED' ? { items: [], more: false } : movingCash(till.id),
+    session.status === 'CLOSED' ? { items: [], more: false } : liveApprovals(session.id),
   ]);
   const lastPage = movements.ok ? lastPageIfPastEnd(movements.value.page) : null;
   if (lastPage !== null) {
     redirect(hrefWith(MY_TILL_PATH, query, { page: lastPage === 0 ? null : String(lastPage) }));
   }
-  const [ends, person, people] = await Promise.all([
+  const [ends, askedMembers, person, people] = await Promise.all([
     readEnds(moving?.items ?? []),
+    readMembers(
+      (asked?.items ?? []).map(({ memberId }) => memberId),
+      holder,
+    ),
     readPeople(
-      (moving?.items ?? []).map(({ requestedBy }) => requestedBy),
+      [...(moving?.items ?? []), ...(asked?.items ?? [])].map(({ requestedBy }) => requestedBy),
       profile,
     ),
     resolveUserNames(
@@ -194,6 +202,27 @@ export default async function MyTillPage({ searchParams }: MyTillPageProps) {
       />
       <PageStack>
         <DayFigures figures={dayFigures(held, totals, format, sumAmounts)} />
+        {(asked === null || asked.more) && (
+          <Alert severity="warning">
+            {asked === null
+              ? 'What you asked to do above your limit couldn’t be read. Reload the page to try again.'
+              : 'Only the newest approvals were looked through. If something you asked for above your limit isn’t here, look for it under Tills and cash.'}
+          </Alert>
+        )}
+        {asked !== null && asked.items.length > 0 && (
+          <SectionCard
+            title="Above your limit"
+            description="Open what was approved to go on. It is good until your till closes."
+          >
+            <TellerApprovalTable
+              approvals={asked.items}
+              members={askedMembers}
+              person={person}
+              timeZone={timeZone}
+              label="Above your limit"
+            />
+          </SectionCard>
+        )}
         {moving === null ? (
           <Alert severity="warning">
             Cash on its way to or from your till couldn’t be read. Reload the page to try again.

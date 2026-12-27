@@ -17,20 +17,18 @@ import { businessDateOf, wireOf } from './fiscal-calendar.mts';
 import { isoOfWire } from './members.mts';
 import { AMOUNT, audit, findTill, money, notValid, openDay, pathId, refuse } from './tills.mts';
 import { SESSIONS, unseen, writer } from './tills.mts';
+import { approvalFor } from './teller-approvals.mts';
 
 /**
  * Money received and what it paid, its slip, what a payment would pay, recording money that is
  * already in an account, and taking cash at the caller's own till (platform #573 and #578: `ReceiptController`, `MemberObligationController`,
  * `TellerController`). Mirrors the platform's status codes and check order.
  *
- * Not modelled: a product that declines its part, the approvals above a teller's limit (a cash
- * receipt above `TELLER_LIMIT` is refused), and the ledger, whose journals are ids alone.
+ * Not modelled: a product that declines its part, and the ledger, whose journals are ids alone.
  */
 
 const VIEW = 'receipt.view';
 const RECORD = 'receipt.record';
-/** What a teller takes on their own. */
-const TELLER_LIMIT = 500_000;
 
 export const receiptsOf = ({ state, organisation }: AccessContext) =>
   (state.receipts ??= []).filter(({ organisationId }) => organisationId === organisation.id);
@@ -380,6 +378,7 @@ async function takeCash(context: RouteContext): Promise<void> {
   const given = stringField(body, 'amount', { required: true }) ?? '';
   const reference = (stringField(body, 'reference', { required: true }) ?? '').trim().toUpperCase();
   const payer = stringField(body, 'payer_reference', { required: false });
+  const approvalId = stringField(body, 'teller_approval_id', { required: false });
   if (!UUID.test(memberId) || !AMOUNT.test(given) || reference.length > 100) throw notValid();
   const access = writer(context, RECORD);
   sendIdempotent(
@@ -406,9 +405,7 @@ async function takeCash(context: RouteContext): Promise<void> {
       if (receiptsOf(access).some((one) => one.sessionId === id && one.reference === reference)) {
         throw refuse(409, 'receipt_reference_conflict', 'The reference was used in this session.');
       }
-      if (amount > TELLER_LIMIT) {
-        throw refuse(403, 'authority_limit_exceeded', 'The amount is above your limit.');
-      }
+      const approval = approvalFor(access, approvalId, { sessionId: id, memberId, amount });
       const { byPolicy, parts } = paid(access, member, till.branchId, amount, body.split);
       const now = new Date().toISOString();
       const receipt = keepReceipt(access, {
@@ -417,6 +414,7 @@ async function takeCash(context: RouteContext): Promise<void> {
         ...{ businessDate: session.businessDate, valueDate: session.businessDate },
         ...{ reference, payer, recordedAt: now, parts },
       });
+      if (approval) Object.assign(approval, { status: 'USED', receiptId: receipt.id });
       till.cashBalance = String(Number(till.cashBalance) + amount);
       (state.tillMovements ??= []).push({
         ...{ id: randomUUID(), sessionId: id, type: 'RECEIPT', amount: given, at: now },
