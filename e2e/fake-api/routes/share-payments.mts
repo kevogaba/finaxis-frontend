@@ -21,6 +21,7 @@ import type {
 } from '../state.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
 import { invalidParameter } from './members.mts';
+import { makerCheckerRequired } from './settings.mts';
 import {
   cents,
   forbidden,
@@ -255,7 +256,11 @@ async function askReversal(context: RouteContext): Promise<void> {
       if (reversals.some(({ movementId, status }) => movementId === id && status === 'PENDING')) {
         throw refuse(409, 'reversal_pending_exists', 'A reversal already awaits a decision.');
       }
-      const waits = state.shareReversalsNeedSecondPerson === true;
+      const waits = makerCheckerRequired(
+        state,
+        access.organisation.id,
+        'require_maker_checker_for_share_reversals',
+      );
       const now = new Date().toISOString();
       if (!waits) postReversal(state, access, account, movement, reason);
       const reversal = {

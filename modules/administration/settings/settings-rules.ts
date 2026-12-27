@@ -37,7 +37,7 @@ export function settingsOf(
 
 /** The ordinary settings this page changes: base_currency mirrors the organisation's currency and the
  * retention period is the platform's (both refused here with 422 or 403). A second-person check is not
- * one: it goes off only by a request (`isGuardedSwitch`), but for that of share reversals. */
+ * one: it goes off only by a request (`isGuardedSwitch`). */
 export const EDITABLE_KEYS = [
   'default_timezone',
   'business_date_auto_advance_enabled',
@@ -51,7 +51,6 @@ export const EDITABLE_KEYS = [
   'member_contact_change_notice_enabled',
   'member_fee_mapping_set_id',
   'member_exit_signed_request_required',
-  'require_maker_checker_for_share_reversals',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
 
@@ -250,12 +249,6 @@ const SWITCHES: Record<string, { name: string; on: string; off: string }> = {
     name: 'the notice of a changed phone number',
     on: 'A member whose phone number is changed will be told by SMS at the number they held before.',
     off: "A member won't be told when their phone number is changed, so a change they didn't ask for can go unnoticed.",
-  },
-  // The one second-person check the platform kept as an ordinary setting (`isGuardedSwitch`).
-  require_maker_checker_for_share_reversals: {
-    name: 'the second person for share reversals',
-    on: 'Reversing a share payment will take two people: one asks, and another approves.',
-    off: 'One person who can reverse a share payment will do it alone. It is never who posted the payment.',
   },
   member_exit_signed_request_required: {
     name: 'the signed request to leave',

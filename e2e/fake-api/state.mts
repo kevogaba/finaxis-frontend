@@ -1366,8 +1366,6 @@ export interface RunState {
   dividendArrears?: Record<string, string>;
   /** Who is behind with their compulsory shares, which the platform works out when it is asked. */
   shareArrears?: FakeShareArrears[];
-  /** `require_maker_checker_for_share_reversals` stored as `true`. */
-  shareReversalsNeedSecondPerson?: boolean;
   /** What the bound pack says about shares: a key left out is in no pack version yet. */
   sharePack?: {
     compulsory_shares_seizable?: boolean;

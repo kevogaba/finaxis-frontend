@@ -88,6 +88,14 @@ test.describe('fake API share payments (platform #554, #555, #564)', () => {
     expect((await reverse(payment)).body.code).toBe('shares.movement_already_reversed');
   });
 
+  test('waits for a second person, unless the society turned that off', async ({ request }) => {
+    const { send } = await officer(request, 'share-payments-second-person');
+    const payment = '5b100000-0000-4000-8000-000000000002';
+    expect(
+      await send('POST', `/share-movements/${payment}/reversals`, { reason: 'Wrong member' }),
+    ).toMatchObject({ status: 201, body: { status: 'PENDING' } });
+  });
+
   test('chooses where dividends go, and goes back to the by-laws', async ({ request }) => {
     const { send } = await officer(request);
     const choose = (id: string, route: string | null) =>

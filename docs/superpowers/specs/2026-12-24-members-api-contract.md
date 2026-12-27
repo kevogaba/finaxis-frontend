@@ -1090,8 +1090,8 @@ needs a request and an approval. Refusals: 400 `invalid_parameter`, 403 `forbidd
 ## Requests to turn a second-person check off
 
 `/api/v1/tenant/maker-checker-switch-requests` (platform ADR 0066, `MakerCheckerSwitchController`). For every
-`require_maker_checker_for_*` setting but `..._share_reversals`, an ordinary one that is off by default. The three older ones (user
-invitations, branch creation, period close) joined them in platform #834. All are on unless stored `false`, but period close: on only for a stored `true`.
+`require_maker_checker_for_*` setting. The three older ones (user invitations, branch creation, period close) joined them in platform
+#834, and `..._share_reversals`, once an ordinary one that was off by default, in platform `V112`. All are on unless stored `false`, but period close: on only for a stored `true`.
 
 | Route                         | Body                | Permission                                 |
 | ----------------------------- | ------------------- | ------------------------------------------ |

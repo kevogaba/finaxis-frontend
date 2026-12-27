@@ -380,7 +380,14 @@ async function approveReversal(context: RouteContext): Promise<void> {
   const { access } = actor;
   sendIdempotent(context, raw, () => {
     const { request: reversal, account, own } = find();
-    if (own && state.shareReversalsNeedSecondPerson === true) {
+    if (
+      own &&
+      makerCheckerRequired(
+        state,
+        access.organisation.id,
+        'require_maker_checker_for_share_reversals',
+      )
+    ) {
       throw refuse(403, 'reversal_self_decision', 'The proposer may not decide it.');
     }
     const movement = state.shareMovements?.find(({ id }) => id === reversal.movementId);

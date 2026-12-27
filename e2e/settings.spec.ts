@@ -198,6 +198,25 @@ test.describe('settings', () => {
     await expect(row(page, CLOSE).getByText('On', { exact: true })).toBeVisible();
   });
 
+  // Platform V112: once an ordinary switch that was off by default.
+  test('asks somebody else before the check on share reversals goes off', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo);
+    await enter(page, APPROVALS);
+    const check = 'Require a second person to reverse a share movement';
+    await expect(toggle(page, check)).toBeChecked();
+    await toggle(page, check).click();
+    const off = page.getByRole('dialog', { name: 'Ask to turn this check off?' });
+    await off.getByRole('textbox', { name: 'Reason' }).fill('One officer at this branch');
+    await off.getByRole('button', { name: 'Send request' }).click();
+    await expect(off).toBeHidden();
+    await expect(
+      row(page, check).getByRole('link', { name: /Waiting for approval to turn off/ }),
+    ).toBeVisible();
+  });
+
   test('explains why automatic advance needs the advance permission', async ({
     context,
     page,
