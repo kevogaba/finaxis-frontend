@@ -33,3 +33,10 @@ need them are refused with `regulatory.parameter_missing`: compulsory shares tha
 price or minimum without the regulator's reference. A platform administrator publishes them
 (`docs/operations/publish-share-keys.md` in the platform repository).
 **Workaround:** the form says who can add them.
+
+## SG-5 (P3): an opening batch's lines can't be filtered by account
+
+`GET /accounting/opening-balances/{id}/lines` takes a page and a size only, so the share capital lines are found by
+reading all of the batch's lines (at most 2,000, in pages of 100). The share capital accounts themselves are found in
+the chart, which not every reader of the batch may open.
+**Workaround:** both reads run on the Members' shares tab, and without the chart the members' totals stand alone.

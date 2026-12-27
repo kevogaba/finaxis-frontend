@@ -51,7 +51,7 @@ describe('OpeningActionBar', () => {
     await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(5);
-    expect(dialog).toHaveTextContent('No line is on a control account.');
+    expect(dialog).toHaveTextContent("Each branch's share capital equals its members' shares.");
   });
 
   it('warns that approving posts, and sends the version the page showed', async () => {

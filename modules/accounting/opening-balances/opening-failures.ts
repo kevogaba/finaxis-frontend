@@ -141,9 +141,12 @@ const CONTENT: Readonly<Record<string, string>> = {
   inter_branch_account_missing:
     'The lines cover more than one branch, which needs an active account with the inter-branch designation. Set one up in the chart of accounts first.',
   opening_subledger_detail_unavailable:
-    "A line is on a control account. Control accounts need detail from their sub-ledger, and nothing provides it yet, so they can't be opened. Remove those lines.",
+    "A line is on a control account that can't be opened yet, because nothing gives its detail. Share capital is the only one that can. Remove the other lines.",
   opening_subledger_detail_mismatch:
-    "A control account's amount doesn't match the detail in its sub-ledger. Correct one of them.",
+    "A branch's share capital doesn't equal its members' shares. Compare them on the Members' shares tab and correct one of them.",
+  // Codes of another module keep their prefix.
+  'shares.opening_first_payment_invalid':
+    "A member's first payment is after the opening date. Correct it on the Members' shares tab.",
   account_not_postable: "A line's account can't take postings any more. Choose another account.",
   organisation_not_postable: "Your organisation can't take postings right now.",
 };
@@ -248,6 +251,9 @@ export const TRANSITION_FAILURES: Readonly<Record<OpeningTransition, Failures>> 
     ),
     fiscal_period_locked: say(
       "The opening date's fiscal period is locked, so the opening balances can't be reversed.",
+    ),
+    'shares.reversal_exceeds_balance': say(
+      "A member has fewer shares now than they opened with, so the opening balances can't be reversed any more.",
     ),
     branch_not_postable: say(
       "One of the branches isn't active, so its journal can't be reversed. Activate the branch first.",

@@ -32,7 +32,7 @@ const SUBMIT_CHECKS = [
   'Debits and credits are equal in the functional currency.',
   "The opening date is before the business date, in a fiscal period that's open.",
   'If the lines cover more than one branch, there is an active inter-branch account.',
-  "No line is on a control account. Those need detail from a sub-ledger, which isn't available yet.",
+  "Each branch's share capital equals its members' shares. No other control account has a line, because nothing gives its detail yet.",
   'No other journal has been posted. Opening balances come first.',
 ];
 
