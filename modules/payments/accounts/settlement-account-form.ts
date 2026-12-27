@@ -1,11 +1,7 @@
 import { z } from 'zod';
-import {
-  compareAmounts,
-  currencyFractionDigits,
-  fractionDigitsOf,
-  trimTrailingZeros,
-} from '@/lib/accounting/money';
+import { compareAmounts, trimTrailingZeros } from '@/lib/accounting/money';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import { AMOUNT, cashLimitProblem } from '../cash-limit';
 import { ACCOUNT_KINDS, type SettlementAccount } from './settlement-account-contract';
 
 /** The two forms' rules, read by the form and by its Server Action (platform
@@ -16,22 +12,10 @@ export const CODE_MAX = 40;
 export const PROVIDER_MAX = 40;
 export const NUMBER_MAX = 34;
 
-const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
-
-function limitProblem(value: string, currencyCode: string): string | null {
-  if (value === '') return null;
-  if (!AMOUNT.test(value)) return 'Enter an amount, such as 50000.';
-  const digits = currencyFractionDigits(currencyCode);
-  if (fractionDigitsOf(trimTrailingZeros(value)) <= digits) return null;
-  return digits === 0
-    ? `${currencyCode} has no decimals. Enter a whole amount.`
-    : `Use at most ${digits} decimals for ${currencyCode}.`;
-}
-
 /** A limit as typed, once it is an amount the form takes; `null` while it isn't, or is empty. */
 export function enteredLimit(value: string, currencyCode: string): string | null {
   const amount = value.trim();
-  return amount !== '' && limitProblem(amount, currencyCode) === null ? amount : null;
+  return amount !== '' && cashLimitProblem(amount, currencyCode) === null ? amount : null;
 }
 
 /** The parts of an account that may change while it is in use. */
@@ -40,7 +24,7 @@ const settingsShape = (currencyCode: string) => {
     .string()
     .trim()
     .superRefine((value, context) => {
-      const message = limitProblem(value, currencyCode);
+      const message = cashLimitProblem(value, currencyCode);
       if (message !== null) context.addIssue({ code: 'custom', message });
     });
   const layout = z.string().regex(new RegExp(`^$|${UUID_PATTERN.source}`, 'i'), 'Choose a layout.');

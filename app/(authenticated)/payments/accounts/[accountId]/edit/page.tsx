@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { AccountSettingsForm } from '@/modules/payments/accounts/components/account-settings-form';
-import { SettlementAccountProblem } from '@/modules/payments/accounts/components/settlement-account-problem';
+import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import { proposesAccounts } from '@/modules/payments/accounts/settlement-account-rules';
 import {
   getAccount,
@@ -32,7 +32,8 @@ export default async function EditAccountPage({ params }: EditAccountPageProps) 
   if (selected.kind !== 'resolved') return null;
   if (!proposesAccounts(permissionHolder(selected.profile))) {
     return (
-      <SettlementAccountProblem
+      <PaymentsProblem
+        section="Bank accounts and floats"
         title={TITLE}
         problem={null}
         description="Your role doesn't let you change accounts."
@@ -42,7 +43,9 @@ export default async function EditAccountPage({ params }: EditAccountPageProps) 
   const account = await load(getAccount(accountId));
   if (!account.ok) {
     if (account.problem.code === 'resource_not_found') notFound();
-    return <SettlementAccountProblem title={TITLE} problem={account.problem} />;
+    return (
+      <PaymentsProblem section="Bank accounts and floats" title={TITLE} problem={account.problem} />
+    );
   }
   const layouts = await settingsLayoutChoices(account.value);
   return (

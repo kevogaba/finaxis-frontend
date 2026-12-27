@@ -85,11 +85,11 @@ export const TENANT_MODULES: readonly TenantModule[] = [
   },
   {
     ...paymentsWorkspace,
-    description: 'Bank accounts, floats and their files',
+    description: 'Tills, bank accounts and floats',
     icon: PaymentsOutlined,
     root: '/payments',
     navigation: paymentsNavigationItems,
-    preferred: ['/payments/accounts'],
+    preferred: ['/payments/tills', '/payments/accounts'],
     opens: holdsPaymentsAccess,
     landing: paymentsLanding,
   },

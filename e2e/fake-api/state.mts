@@ -979,6 +979,46 @@ export interface FakeSettlementAccount {
   rowVersion: number;
 }
 
+/** A teller's till or a branch's vault (platform #570, V114). */
+export interface FakeTill {
+  id: string;
+  organisationId: string;
+  branchId: string;
+  code: string;
+  name: string;
+  kind: 'TILL' | 'VAULT';
+  status: 'ACTIVE' | 'CLOSED';
+  cashLimit: string | null;
+  cashBalance: string;
+  rowVersion: number;
+}
+
+/** One person's day at a till (platform #570 and #574, V114). */
+export interface FakeTillSession {
+  id: string;
+  tillId: string;
+  tellerId: string;
+  /** ISO, as `businessDateOf` answers it. */
+  businessDate: string;
+  status: 'OPEN' | 'BALANCING' | 'CLOSED';
+  openingBalance: string;
+  openedAt: string;
+  expected: string | null;
+  counted: string | null;
+  denominations: { value: string; count: number }[] | null;
+  varianceStatus: 'PENDING' | 'APPROVED' | null;
+  varianceReason: string | null;
+  varianceDecidedBy: string | null;
+  varianceDecidedAt: string | null;
+  varianceSelfApproved: boolean;
+  varianceJournalId: string | null;
+  reopenedBy: string | null;
+  reopenedAt: string | null;
+  reopenReason: string | null;
+  closedAt: string | null;
+  rowVersion: number;
+}
+
 /** A member of the society (platform V76, #532), never a staff membership. */
 /** A step of a member's life (platform `member_transition_log`). */
 export interface FakeMemberTransition {
@@ -1478,6 +1518,9 @@ export interface RunState {
   fileProfiles?: FakeFileProfile[];
   /** Where the institution's money is kept (#568, V113). */
   settlementAccounts?: FakeSettlementAccount[];
+  /** The branches' tills and vaults, and each person's day at one (#570, V114). */
+  tills?: FakeTill[];
+  tillSessions?: FakeTillSession[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
   /** What accounting refuses to post an entrance fee with (`accounting.*`). */

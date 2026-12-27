@@ -342,6 +342,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   approved mapping sets and one page of 100 file layouts in use for each kind of file, saying so when there are more: a
   thirty-seventh, named exception, pickers' option sets, no licence for an unbounded list. The accounts and the file layouts
   are paginated (plan `docs/superpowers/plans/2026-12-27-payments-03-bank-accounts.md`).
+  The tills and vaults (`/payments/tills`) are paginated, and who holds each is one read a row of its newest day
+  (`latestSessions`), at most the page's size, because the platform's list names nobody (PG-6): a thirty-eighth, named exception,
+  a lookup, no licence for an unbounded list (plan `docs/superpowers/plans/2026-12-27-payments-04-tills.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -463,8 +466,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   name people: `modules/payments/file-layouts/file-layout-sample.ts` reads it by the platform's own rules, so a change to
   those (`DelimitedText`, `CsvStatementReader`, `FileLayoutRules`) is made in both. No bank or provider is named in code or in
   help text. What a person may do to a proposal in Payments comes from `proposalActs` (`modules/payments/proposal-acts.ts`),
-  for every kind of proposal. An account number is typed once and only ever comes back masked. The platform's gaps:
-  `docs/backend-payment-gaps.md`.
+  for every kind of proposal. An account number is typed once and only ever comes back masked. Tills
+  (`/payments/tills`) are read and changed at their branch: `till.view` is target-aware (`viewsTills`, `canAnywhere`), so say when
+  a reader gets their own branches only, and gate each act at the till's branch (`tillActs`). What posts to the ledger, such as
+  a till's difference, also needs that branch selected. The platform's gaps: `docs/backend-payment-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

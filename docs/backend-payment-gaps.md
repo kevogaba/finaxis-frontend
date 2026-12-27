@@ -37,3 +37,8 @@ comes with the statements' own pages.
 
 The platform masks it for every reader, so the design's "Show in full" is left out. **Workaround:** the record shows the last
 digits, enough to tell two accounts apart.
+
+## PG-6 (P2): the list of tills doesn't say who holds each
+
+`GET /tills` answers neither the open session nor its holder. **Workaround:** the list reads the newest day of each till on the
+page, one read a row. A `holder` and the session's status on each row would replace them.

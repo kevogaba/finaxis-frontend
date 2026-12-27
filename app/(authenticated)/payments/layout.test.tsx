@@ -49,6 +49,12 @@ describe('PaymentsLayout', () => {
     expect(screen.getByText('No payments access')).toBeInTheDocument();
   });
 
+  it('opens for a till.view held at one branch: the tills are read at their branch', async () => {
+    getCurrentContextProfile.mockResolvedValueOnce(profile([], ['till.view'], ['till.view']));
+    await show();
+    expect(screen.getByText('Payments page')).toBeInTheDocument();
+  });
+
   it('says there is no access without the code, under one h1', async () => {
     getCurrentContextProfile.mockResolvedValueOnce(
       profile(['membership.view'], ['membership.view']),

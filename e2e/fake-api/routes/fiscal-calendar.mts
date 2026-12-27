@@ -111,7 +111,8 @@ const dayCount = (start: string, end: string): number =>
   Math.round((msOf(end) - msOf(start)) / DAY_MS) + 1;
 /** The last day of `month` (1 to 12) of `year`. */
 const lastDayOf = (year: number, month: number): string => isoOf(Date.UTC(year, month, 0));
-const wireOf = (iso: string): string => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
+export const wireOf = (iso: string): string =>
+  `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
 const isoFromWire = (wire: string): string =>
   `${wire.slice(6, 10)}-${wire.slice(3, 5)}-${wire.slice(0, 2)}`;
 const monthName = (month: number): string => MONTHS[month - 1] ?? '';
