@@ -27,6 +27,7 @@ import {
 } from '../appropriation-form-schema';
 import { APPROPRIATION_SECTIONS, type AppropriationSection } from '../appropriation-sections';
 import type { TransferAccount } from '../transfer-account';
+import type { AppropriationLimits } from '../appropriation-contract';
 import { AppropriationLinesFields } from './appropriation-lines-fields';
 import { AppropriationYearFields } from './appropriation-year-fields';
 import { UNSUITABLE } from './reserve-account-field';
@@ -49,6 +50,8 @@ interface AppropriationFormProps {
   truncated: boolean;
   /** Null when the reader can't see it. */
   currency: string | null;
+  /** What the draft is measured against, when it is one that was read. */
+  limits?: AppropriationLimits | null;
   cancelHref: string;
   contextOrganisationId?: string;
 }
@@ -63,6 +66,7 @@ export function AppropriationForm({
   accounts,
   truncated,
   currency,
+  limits = null,
   cancelHref,
   contextOrganisationId,
 }: AppropriationFormProps) {
@@ -167,6 +171,7 @@ export function AppropriationForm({
           accounts={accounts}
           truncated={truncated}
           currency={currency}
+          limits={limits}
           pending={pending}
           headingLevel={draft ? 'h2' : 'h3'}
         />

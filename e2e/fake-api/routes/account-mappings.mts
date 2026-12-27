@@ -7,7 +7,7 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, pageOf, problem, readBody, UUID } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, readVersionField, UUID } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { sendNamed } from '../named.mts';
@@ -23,7 +23,7 @@ import { accountName, chartOf, glAccountIdForCode } from './gl-accounts.mts';
  *
  * Not modelled: the check of each account mapping against the approved posting rules at submit and
  * approve (`mapping_set_shape_conflict`, `functional_currency_unavailable`), rate limits, a lost
- * concurrent write (`mapping_set_stale` comes only from a PATCH's `row_version`).
+ * concurrent write (`mapping_set_stale` comes only from a `row_version`).
  *
  * Seed (per run, on first use): 12 sets, ids `mappingSetSeedId(1)` to `(12)`, in code order below.
  */
@@ -309,6 +309,17 @@ function move(set: FakeMappingSet, status: string, reason: string | null): void 
 
 const now = () => new Date().toISOString();
 
+const stale = () => problem(409, 'accounting.mapping_set_stale', 'The mapping set has changed.');
+
+/** The status each move starts from: any other is refused as that, before the version is compared. */
+const MOVES_FROM: Partial<Record<string, string>> = {
+  submit: 'DRAFT',
+  approve: 'PENDING_APPROVAL',
+  return: 'PENDING_APPROVAL',
+  cancel: 'DRAFT',
+  retire: 'APPROVED',
+};
+
 /** A route that moves a set. `reasoned` ones refuse a missing reason before the lookup (§8). */
 function transition(
   verb: string,
@@ -323,7 +334,9 @@ function transition(
       const access = mappingAccess(context, codes);
       const id = idParam(context);
       const raw = await readBody(context.req);
-      const body = reasoned && raw !== undefined ? objectBody(raw, ['reason']) : {};
+      const body =
+        raw === undefined ? {} : objectBody(raw, ['row_version', ...(reasoned ? ['reason'] : [])]);
+      const read = readVersionField(body);
       const [only] = codes;
       if (codes.length === 1 && only !== undefined) requirePermission(access, only);
       else if (!codes.some((code) => access.tenantPermissions.has(code))) {
@@ -341,6 +354,9 @@ function transition(
       }
       sendIdempotent(context, body, () => {
         const set = setOr404(context.state, id);
+        if (read !== null && set.status === MOVES_FROM[verb] && set.rowVersion !== read) {
+          throw stale();
+        }
         act(access, set, reason);
         recordAuditEvent(context.state, access, {
           entityType: 'ACCOUNT_MAPPING_SET',
@@ -484,7 +500,7 @@ export const accountMappingRoutes: readonly Route[] = [
       requireStatus(set, 'DRAFT');
       if (set.createdBy !== access.claims.userId) throw notTheMaker();
       if (set.rowVersion !== version) {
-        throw problem(409, 'accounting.mapping_set_stale', 'The mapping set has changed.');
+        throw stale();
       }
       if (name !== null) set.name = name.trim();
       if ('description' in body) set.description = blankAsNull(description);

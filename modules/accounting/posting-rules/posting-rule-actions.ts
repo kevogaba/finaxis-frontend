@@ -3,10 +3,9 @@
 import { refresh } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
-import { BackendApiError } from '@/auth/backend-api';
 import { toWireDate } from '@/lib/accounting/wire-date';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
-import { apiGet, apiPatch, apiPost } from '@/lib/api/tenant-api';
+import { apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { factsJsonSchema } from './facts-schema';
 import { postingRuleSchema, ruleVersionSchema } from './posting-rule-contract';
@@ -173,6 +172,7 @@ export async function amendRuleVersionAction(
 
 const submitInput = z.object({
   versionId: uuidSchema,
+  rowVersion: z.coerce.number().int().min(0),
   ruleId: uuidSchema,
   facts: factsJsonSchema,
   mappingSetId: uuidSchema.or(z.literal('')).optional(),
@@ -181,17 +181,19 @@ const submitInput = z.object({
 
 /** POST .../submit: the sample amounts must balance, as a posting would. They are not kept. */
 export async function submitRuleVersionAction(
-  version: { id: string; ruleId: string },
+  version: { id: string; ruleId: string; rowVersion: number },
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
   formData.set('versionId', version.id);
+  formData.set('rowVersion', String(version.rowVersion));
   formData.set('ruleId', version.ruleId);
   return settle(async () => {
     const result = await runServerAction(submitInput, formData, async (input) => {
       await apiPost(
         `${VERSIONS}/${input.versionId}/submit`,
         {
+          row_version: input.rowVersion,
           preview_facts: input.facts,
           ...(input.mappingSetId ? { mapping_set_id: input.mappingSetId } : {}),
         },
@@ -225,10 +227,7 @@ const retireInput = reasonInput.extend({
   effectiveTo: z.iso.date({ error: DATE_REQUIRED }).transform(toWireDate),
 });
 
-/**
- * Approve. The platform takes no version on it, so a checker could approve legs changed after the
- * page loaded: read the version again first and stop when it is not the one shown.
- */
+/** Approve the version the page showed: one that changed since is refused. */
 export async function approveRuleVersionAction(
   versionId: string,
   _previous: ActionResult | null,
@@ -237,14 +236,9 @@ export async function approveRuleVersionAction(
   formData.set('versionId', versionId);
   return settle(async () => {
     const result = await runServerAction(approveInput, formData, async (input) => {
-      const current = await apiGet(`${VERSIONS}/${input.versionId}`, ruleVersionSchema);
-      // A retry whose first try landed finds the version approved: let the key replay it.
-      if (current.status === 'PENDING_APPROVAL' && current.rowVersion !== input.rowVersion) {
-        throw new BackendApiError(409, { code: 'accounting.posting_rule_version_stale' });
-      }
       await apiPost(
         `${VERSIONS}/${input.versionId}/approve`,
-        input.reason === '' ? {} : { reason: input.reason },
+        { row_version: input.rowVersion, ...(input.reason === '' ? {} : { reason: input.reason }) },
         input.idempotencyKey,
       );
     });
@@ -283,7 +277,7 @@ export async function rejectOrCancelRuleVersionAction(
     const result = await runServerAction(reasonInput, formData, async (input) => {
       await apiPost(
         `${VERSIONS}/${input.versionId}/${verb}`,
-        { reason: input.reason },
+        { row_version: input.rowVersion, reason: input.reason },
         input.idempotencyKey,
       );
     });
@@ -308,7 +302,11 @@ export async function retireRuleVersionAction(
     const result = await runServerAction(retireInput, formData, async (input) => {
       await apiPost(
         `${VERSIONS}/${input.versionId}/retire`,
-        { reason: input.reason, effective_to: input.effectiveTo },
+        {
+          row_version: input.rowVersion,
+          reason: input.reason,
+          effective_to: input.effectiveTo,
+        },
         input.idempotencyKey,
       );
     });

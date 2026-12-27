@@ -30,6 +30,14 @@ export const appropriationSchema = z
     surplus_source: z.string(),
     net_surplus: decimalSchema,
     functional_currency_code: z.string().regex(/^[A-Z]{3}$/),
+    // How things stand now, on the record of a draft or a pending one only. A figure nobody can give is null.
+    limits: z
+      .object({
+        minimum_percent: decimalSchema.nullable(),
+        minimum_reserve: decimalSchema.nullable(),
+        retained_earnings: decimalSchema.nullable(),
+      })
+      .nullable(),
     // The minimum it was judged by, recorded when it posts.
     minimum_percent: decimalSchema.nullable(),
     narrative: z.string().nullable(),
@@ -58,6 +66,15 @@ export const appropriationSchema = z
     netSurplus: trimToMinorUnit(wire.net_surplus, wire.functional_currency_code),
     functionalCurrencyCode: wire.functional_currency_code,
     minimumPercent: wire.minimum_percent,
+    limits: wire.limits && {
+      minimumPercent: wire.limits.minimum_percent,
+      minimumReserve:
+        wire.limits.minimum_reserve &&
+        trimToMinorUnit(wire.limits.minimum_reserve, wire.functional_currency_code),
+      retainedEarnings:
+        wire.limits.retained_earnings &&
+        trimToMinorUnit(wire.limits.retained_earnings, wire.functional_currency_code),
+    },
     narrative: wire.narrative,
     status: wire.status,
     statusReason: wire.status_reason,
@@ -84,6 +101,7 @@ export const appropriationSchema = z
 
 export type Appropriation = z.output<typeof appropriationSchema>;
 export type AppropriationLine = NonNullable<Appropriation['lines']>[number];
+export type AppropriationLimits = NonNullable<Appropriation['limits']>;
 
 export const appropriationPageSchema = pageSchema(appropriationSchema);
 

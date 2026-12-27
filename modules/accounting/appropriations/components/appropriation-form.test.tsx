@@ -173,6 +173,24 @@ describe('AppropriationForm', () => {
     expect(sentValues(formData)).toMatchObject({ yearEndDate: '2025-12-31', transfers: [] });
   });
 
+  it('says what a draft must give the reserve and may take altogether', () => {
+    const own = appropriation();
+    show({
+      draft: { id: APPROPRIATION_ID, rowVersion: 3, section: 'lines' },
+      initial: formValuesOf(own),
+      limits: own.limits,
+    });
+    const description = (text: string | null) => text?.replaceAll('\u00a0', ' ');
+    const reserve = screen.getByRole('textbox', { name: 'Transfer to the statutory reserve' });
+    const help = document.getElementById(reserve.getAttribute('aria-describedby') ?? '');
+    expect(description(help?.textContent ?? null)).toBe(
+      "At least KES 1,000.00, your regulator's minimum.",
+    );
+    expect(description(screen.getByRole('status').textContent)).toBe(
+      'Total from retained earnings: KES 1,500.00 of KES 9,000.00',
+    );
+  });
+
   it('says a refusal about another part above the form', async () => {
     amend.mockResolvedValue({
       ok: false,

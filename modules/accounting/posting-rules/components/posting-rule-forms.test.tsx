@@ -152,7 +152,7 @@ describe('SubmitVersionForm', () => {
     const user = userEvent.setup();
     renderWithProviders(
       <SubmitVersionForm
-        version={{ id: CASH, ruleId: RULE }}
+        version={{ id: CASH, ruleId: RULE, rowVersion: 2 }}
         prompts={[{ code: 'SOLD', currencyCode: 'KES', needsReference: true }]}
         functionalCurrency="KES"
         usesRoles

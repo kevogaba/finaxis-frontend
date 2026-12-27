@@ -7512,6 +7512,10 @@ const BUILDERS = {
     ['appropriation.prepare'],
     { noReserveMinimum: true },
   ),
+  'appropriation-draft-as-administrator': appropriationActingAs('allRoles', 'draft', [
+    'appropriation.prepare',
+    'accounting_draft.cancel',
+  ]),
   'appropriation-pending-as-preparer': appropriationActingAs('accountant', 'pending', [
     'appropriation.prepare',
   ]),

@@ -234,16 +234,30 @@ function proposedRates(raw: unknown): ProposedRate[] {
 const sameKey = (a: ProposedRate, b: ProposedRate) =>
   a.currencyCode === b.currencyCode && a.rateType === b.rateType && a.rateDate === b.rateDate;
 
+/** A refusal, naming the part of the request it is about when there is one. */
+const refuse = (status: number, code: string, detail: string, field?: string) =>
+  problem(
+    status,
+    `accounting.${code}`,
+    detail,
+    field === undefined ? null : [{ field, code: `accounting.${code}`, message: detail }],
+  );
+
 /** A foreign currency the platform knows: `currency_invalid`, then the functional one. */
-export function requireForeignCurrency(access: AccessContext, currency: string): void {
+export function requireForeignCurrency(
+  access: AccessContext,
+  currency: string,
+  field?: string,
+): void {
   if (!KNOWN_CURRENCIES.includes(currency)) {
-    throw problem(422, 'accounting.currency_invalid', 'The currency is not valid.');
+    throw refuse(422, 'currency_invalid', 'The currency is not valid.', field);
   }
   if (currency === access.organisation.baseCurrencyCode) {
-    throw problem(
+    throw refuse(
       422,
-      'accounting.exchange_rate_currency_functional',
+      'exchange_rate_currency_functional',
       'The functional currency has no exchange rate.',
+      field,
     );
   }
 }
@@ -257,16 +271,22 @@ async function proposeRates(context: RouteContext): Promise<void> {
     context,
     raw,
     () => {
-      for (const rate of proposed) requireForeignCurrency(access, rate.currencyCode);
-      if (proposed.some((rate, index) => proposed.slice(0, index).some((b) => sameKey(rate, b)))) {
-        throw problem(422, 'accounting.exchange_rate_batch_invalid', 'A rate is repeated.');
-      }
+      // A refusal about one rate names it, and never its value.
+      const about = (index: number) => `rates[${index}]`;
+      proposed.forEach((rate, index) => {
+        requireForeignCurrency(access, rate.currencyCode, about(index));
+      });
+      proposed.forEach((rate, index) => {
+        if (proposed.slice(0, index).some((earlier) => sameKey(rate, earlier))) {
+          throw refuse(422, 'exchange_rate_batch_invalid', 'A rate is repeated.', about(index));
+        }
+      });
       const stored = (context.state.exchangeRates ??= []);
-      if (
-        stored.some((rate) => rate.status === 'PENDING' && proposed.some((p) => sameKey(rate, p)))
-      ) {
-        throw problem(409, 'accounting.exchange_rate_pending', 'A rate is already pending.');
-      }
+      proposed.forEach((rate, index) => {
+        if (stored.some((known) => known.status === 'PENDING' && sameKey(known, rate))) {
+          throw refuse(409, 'exchange_rate_pending', 'A rate is already pending.', about(index));
+        }
+      });
       const proposedAt = new Date().toISOString();
       const created = proposed.map((rate): FakeExchangeRate => ({
         ...rate,

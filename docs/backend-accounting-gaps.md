@@ -280,7 +280,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-34: nothing can be checked before submit.** Balance, the period, control accounts and the inter-branch
   account are only judged there, and nothing says whether an organisation can still open. Ask: a dry run, and a
   read that says whether a batch may be created.
-- **AG-35: submit, approve and reject take no `row_version`.** A checker could approve lines newer than the ones
+- **AG-35: submit, approve and reject take no `row_version`. Answered:** an optional `row_version` on the three, in the platform's decide-what-was-read pull request. The page sends what it read. How it was: A checker could approve lines newer than the ones
   on screen. The frontend reads the batch again first, which narrows the window without closing it. Ask: an
   optional `row_version` on the three.
 - **AG-36: a batch's history is thin.** No names, no created time, no totals per branch, no reversal reason and
@@ -294,7 +294,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-40: opening balances have no template or export route.** The frontend writes the template from the header
   in the contract, so a new column would break it silently, and a batch's lines can't be downloaded to correct in
   a spreadsheet. Ask: a template route, and a CSV export of a batch's lines in the import's format.
-- **AG-41: a refused batch of rates doesn't say which one was wrong.** Beyond field validation, `POST
+- **AG-41: a refused batch of rates doesn't say which one was wrong. Answered:** `rates[n]` in `violations`, in the platform's decide-what-was-read pull request. The form says it on that row. How it was: Beyond field validation, `POST
 /exchange-rates` answers one code and no violations. Ask: a violation naming `rates[n]`.
 - **AG-42: a rate names people by id only.** `proposed_by` and `decided_by` need a user read to become names, so
   a reader without one sees "Another member". Ask: names beside the ids.
@@ -323,11 +323,11 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   route tells which posting rules need a role the set lacks, or which rules or products use a set, so the
   approval dialog warns about every unmapped role and the retire dialog can only ask people to check first. Ask:
   a role catalogue with its classes, and a coverage and "used by" read on a set.
-- **AG-54: mapping set transitions take no `row_version`.** A set can be returned, changed and submitted again
+- **AG-54: mapping set transitions take no `row_version`. Answered:** an optional `row_version` on the five, in the platform's decide-what-was-read pull request. How it was: A set can be returned, changed and submitted again
   between an approver opening it and approving it. The frontend reads it again just before approving, which
   narrows the gap but doesn't close it. Ask: an optional `row_version` on submit, approve, return, cancel and
   retire.
-- **AG-55: a posting rule version names nobody, and no route lists the pending ones.** A version has no author,
+- **AG-55: a posting rule version names nobody, and no route lists the pending ones. Partly answered:** an optional `row_version` on the five acts, in the platform's decide-what-was-read pull request. The catalogue and the archive act stay open. How it was: A version has no author,
   submitter, approver or timestamp, so the pages can't say who must act and show an action its author may not take. The
   rule list has no version status and there is no list across rules, so an approver has no queue. Event codes, product
   classes and amount codes are free text with no catalogue: a misspelt one is approved and never matches, and a rule can't
@@ -355,7 +355,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   `statement_accounts_unclassified` and `classification_not_applicable` name the accounts only in their prose, which the
   frontend doesn't show; the first links to the unclassified list, the second has no list to link to. Ask: the account
   ids and amounts behind a line, and the account ids on both refusals.
-- **AG-62: a surplus appropriation doesn't name its journal, and its minimum isn't known until it posts. Partly answered:** the record's `journal` and each line's account, in the platform's record facts pull request. Its limits, `row_version` and the stranded draft's cancellation follow with the platform's appropriation limits pull request. How it was: Only the
+- **AG-62: a surplus appropriation doesn't name its journal, and its minimum isn't known until it posts. Answered:** the record's `journal` and each line's account, in the platform's record facts pull request. Its `limits`, `POST .../cancel-stranded` and an optional `row_version` are in the platform's appropriation limits pull request and the platform's decide-what-was-read pull request. How it was: Only the
   approve and reverse answers carry `journal`; read again it is null, so the record looks for the posting request among
   the posting date's journals and may not find it. The minimum reserve transfer (`minimum_percent`) is null until the
   appropriation posts, and no tenant route gives the pack's value or the balance of retained earnings the check uses, so

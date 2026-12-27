@@ -187,11 +187,16 @@ describe('saving a version', () => {
 describe('submitRuleVersionAction', () => {
   it('sends the samples, a foreign one with its rate, and a chosen mapping set', async () => {
     await expect(
-      actions.submitRuleVersionAction(version, null, form({ facts: FACTS, mappingSetId: CASH })),
+      actions.submitRuleVersionAction(
+        { ...version, rowVersion: 3 },
+        null,
+        form({ facts: FACTS, mappingSetId: CASH }),
+      ),
     ).rejects.toThrow(`NEXT_REDIRECT:${RECORD}`);
     expect(apiPost).toHaveBeenCalledWith(
       `${API}/submit`,
       {
+        row_version: 3,
         preview_facts: [
           {
             code: 'PAID',
@@ -210,7 +215,11 @@ describe('submitRuleVersionAction', () => {
   it('names an unbalanced sample', async () => {
     apiPost.mockRejectedValue(refuse(422, 'unbalanced_posting'));
     expect(
-      await actions.submitRuleVersionAction(version, null, form({ facts: FACTS })),
+      await actions.submitRuleVersionAction(
+        { ...version, rowVersion: 3 },
+        null,
+        form({ facts: FACTS }),
+      ),
     ).toMatchObject({ formError: expect.stringMatching(/aren't equal/) as string });
   });
 });
@@ -221,28 +230,11 @@ describe('deciding a version', () => {
     expect(await actions.approveRuleVersionAction(VERSION, null, shown)).toMatchObject({
       ok: true,
     });
-    expect(apiPost).toHaveBeenCalledWith(`${API}/approve`, {}, KEY);
-  });
-
-  it('stops an approval when the version changed after the page loaded', async () => {
-    const shown = form({ rowVersion: '2', reason: '' });
-    expect(await actions.approveRuleVersionAction(VERSION, null, shown)).toMatchObject({
-      formError: expect.stringMatching(/changed since you opened it/) as string,
-    });
-    expect(apiPost).not.toHaveBeenCalled();
-  });
-
-  it('lets a retry of a landed approval replay', async () => {
-    apiGet.mockResolvedValue(
-      ruleVersionSchema.parse({ ...VERSION_WIRE, status: 'ACTIVE', row_version: 4 }),
-    );
-    const shown = form({ rowVersion: '3', reason: '' });
-    expect(await actions.approveRuleVersionAction(VERSION, null, shown)).toMatchObject({
-      ok: true,
-    });
+    expect(apiPost).toHaveBeenCalledWith(`${API}/approve`, { row_version: 3 }, KEY);
   });
 
   it.each([
+    ['posting_rule_version_stale', /changed since you opened it/],
     ['posting_rule_self_approval', /someone else must approve/],
     ['posting_rule_window_invalid', /start date can't be approved/],
     ['posting_rule_selector_overlap', /Another rule already answers/],
@@ -265,6 +257,7 @@ describe('deciding a version', () => {
       'reject',
       'reject',
     ]);
+    expect(apiPost.mock.calls[0]?.[1]).toEqual({ row_version: 3, reason: 'Wrong account' });
     const blank = form({ rowVersion: '3', reason: ' ' });
     expect(
       await actions.rejectOrCancelRuleVersionAction(VERSION, 'cancel', null, blank),
@@ -277,7 +270,7 @@ describe('deciding a version', () => {
     await actions.retireRuleVersionAction(VERSION, null, data());
     expect(apiPost).toHaveBeenCalledWith(
       `${API}/retire`,
-      { reason: 'No longer used', effective_to: '31-12-2026' },
+      { row_version: 3, reason: 'No longer used', effective_to: '31-12-2026' },
       KEY,
     );
     apiPost.mockRejectedValue(refuse(422, 'posting_rule_window_invalid'));

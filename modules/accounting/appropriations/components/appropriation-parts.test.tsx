@@ -63,6 +63,7 @@ describe('appropriation parts', () => {
           decidedBy: CHECKER,
           decidedAt: '2026-03-31T09:00:00Z',
           minimumPercent: '20.0000',
+          limits: null,
         })}
         people={people}
         timeZone="UTC"
@@ -74,7 +75,7 @@ describe('appropriation parts', () => {
     expect(screen.getByText('From the ledger')).toBeVisible();
   });
 
-  it('names the rejecter of a draft that came back, and no minimum yet', () => {
+  it('names the rejecter of a draft that came back, and what it is measured against now', () => {
     renderWithProviders(
       <AppropriationFacts
         appropriation={appropriation({ decidedBy: CHECKER, decidedAt: '2026-03-31T09:00:00Z' })}
@@ -83,7 +84,8 @@ describe('appropriation parts', () => {
       />,
     );
     expect(screen.getByText('Rejected by')).toBeVisible();
-    expect(screen.queryByText('Minimum reserve transfer')).not.toBeInTheDocument();
+    expect(screen.getByText('KES 1,000.00 (20% of the surplus)')).toBeVisible();
+    expect(screen.getByText('KES 9,000.00')).toBeVisible();
   });
 
   it('does not call the rejecter an approver once it is submitted again', () => {

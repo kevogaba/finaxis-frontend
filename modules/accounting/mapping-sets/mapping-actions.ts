@@ -3,9 +3,8 @@
 import { refresh } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
-import { BackendApiError } from '@/auth/backend-api';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
-import { apiGet, apiPatch, apiPost } from '@/lib/api/tenant-api';
+import { apiPatch, apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { mappingSetSchema } from './mapping-contract';
 import { chosenAccountsSchema, mappingsBody, mappingSetFields } from './mapping-form-schema';
@@ -250,11 +249,7 @@ const reasonInput = transitionInput.extend({
     .max(500, REASON_TOO_LONG),
 });
 
-/**
- * Submit, approve, return, cancel or retire. The platform takes no version on these (AG-54), so an
- * approver could approve accounts changed after the page loaded: approve reads the set again first
- * and stops when it is not the version shown.
- */
+/** Submit, approve, return, cancel or retire, on the version the page showed: a newer one is refused. */
 export async function transitionMappingSetAction(
   setId: string,
   action: string,
@@ -269,19 +264,16 @@ export async function transitionMappingSetAction(
       ? await runServerAction(reasonInput, formData, async (input) => {
           await apiPost(
             `${SETS}/${input.setId}/${transition.verb}`,
-            { reason: input.reason },
+            { row_version: input.rowVersion, reason: input.reason },
             input.idempotencyKey,
           );
         })
       : await runServerAction(transitionInput, formData, async (input) => {
-          if (action === 'approve') {
-            const current = await apiGet(`${SETS}/${input.setId}`, mappingSetSchema);
-            // A retry whose first try landed finds the set approved: let the key replay it.
-            if (current.status === 'PENDING_APPROVAL' && current.rowVersion !== input.rowVersion) {
-              throw new BackendApiError(409, { code: 'accounting.mapping_set_stale' });
-            }
-          }
-          await apiPost(`${SETS}/${input.setId}/${transition.verb}`, {}, input.idempotencyKey);
+          await apiPost(
+            `${SETS}/${input.setId}/${transition.verb}`,
+            { row_version: input.rowVersion },
+            input.idempotencyKey,
+          );
         });
     return namedFailure(result, transition.failures);
   });

@@ -27,7 +27,7 @@ export function AppropriationFacts({ appropriation, people, timeZone }: Appropri
     const { date, time } = formatInstant(at, timeZone);
     return `${person(by)}, ${date} ${time}`;
   };
-  const { status, minimumPercent, submittedBy, decidedBy, reversedBy } = appropriation;
+  const { status, limits, submittedBy, decidedBy, reversedBy } = appropriation;
   const items: DescriptionItem[] = [
     { label: 'Year end', value: formatBusinessDate(appropriation.yearEndDate, 'short') },
     { label: 'AGM date', value: formatBusinessDate(appropriation.agmDate, 'short') },
@@ -38,10 +38,21 @@ export function AppropriationFacts({ appropriation, people, timeZone }: Appropri
     },
     { label: 'Surplus taken', value: labelFor(SURPLUS_SOURCES, appropriation.surplusSource) },
   ];
+  const currency = appropriation.functionalCurrencyCode;
+  const minimumPercent = appropriation.minimumPercent ?? limits?.minimumPercent ?? null;
+  const minimumReserve = limits?.minimumReserve ?? null;
   if (minimumPercent !== null) {
+    const share = `${trimTrailingZeros(minimumPercent)}% of the surplus`;
     items.push({
       label: 'Minimum reserve transfer',
-      value: `${trimTrailingZeros(minimumPercent)}% of the surplus`,
+      value:
+        minimumReserve === null ? share : `${formatAmount(minimumReserve, currency)} (${share})`,
+    });
+  }
+  if (limits !== null && limits.retainedEarnings !== null) {
+    items.push({
+      label: 'Retained earnings now',
+      value: formatAmount(limits.retainedEarnings, currency),
     });
   }
   items.push(

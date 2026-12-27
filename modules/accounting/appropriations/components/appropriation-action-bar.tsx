@@ -18,6 +18,7 @@ import type { AppropriationAction, AppropriationTransition } from '../appropriat
 const LABELS: Readonly<Record<AppropriationTransition, string>> = {
   submit: 'Submit for approval',
   cancel: 'Cancel draft',
+  cancelStranded: 'Cancel abandoned draft',
   approve: 'Approve and post',
   reject: 'Reject',
   reverse: 'Reverse appropriation',
@@ -36,7 +37,7 @@ const DATE_HELPER =
 
 interface AppropriationActionBarProps {
   appropriationId: string;
-  /** Sent with submit and approve, so content newer than the page isn't acted on unseen. */
+  /** Sent with submit, approve and reject, so content newer than the page isn't acted on unseen. */
   rowVersion: number;
   /** What the reader may do now (`appropriationNextSteps`). */
   actions: readonly AppropriationAction[];
@@ -63,7 +64,7 @@ export function AppropriationActionBar({
       ? {
           id: action,
           label: LABELS[action],
-          danger: action === 'cancel' || action === 'reverse',
+          danger: ['cancel', 'cancelStranded', 'reverse'].includes(action),
           onSelect: () => {
             setOpen(action);
           },
@@ -95,7 +96,7 @@ export function AppropriationActionBar({
         subject="this appropriation"
         primary={button('submit') ?? button('approve')}
         secondary={button('reject') ?? button('reverse')}
-        more={[button('cancel')].filter((item) => item !== null)}
+        more={[button('cancel'), button('cancelStranded')].filter((item) => item !== null)}
       />
       {has('submit') && (
         <ConfirmDialog
@@ -125,6 +126,16 @@ export function AppropriationActionBar({
           description="A cancelled appropriation can't be used again. You can start a new one for the same year."
           confirmLabel="Cancel draft"
           reason="optional"
+          tone="error"
+        />
+      )}
+      {has('cancelStranded') && (
+        <ReasonDialog
+          {...shared('cancelStranded', 'Draft cancelled')}
+          title="Cancel this abandoned draft?"
+          description="Use this only when the person who prepared it can no longer finish it. A cancelled appropriation can't be used again, but someone can start a new one for the same year."
+          confirmLabel="Cancel draft"
+          reason="required"
           tone="error"
         />
       )}

@@ -19,7 +19,7 @@ import { factsFormData } from './facts-form-data';
 import { unconfirmed } from './unconfirmed';
 
 interface SubmitVersionFormProps {
-  version: { id: string; ruleId: string };
+  version: { id: string; ruleId: string; rowVersion: number };
   prompts: readonly FactPrompt[];
   functionalCurrency: string | null;
   /** The legs name a role, so a mapping set can be tried with them. */

@@ -29,6 +29,7 @@ import {
   appropriationNextSteps,
   canReadAppropriations,
   isRejectedDraft,
+  limitWarnings,
 } from '@/modules/accounting/appropriations/appropriation-rules';
 import {
   APPROPRIATION_SECTIONS,
@@ -142,6 +143,7 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
   }
   const appropriation = read.value;
   const lines = appropriation.lines ?? [];
+  const warnings = limitWarnings(appropriation);
   const userId = resolved.profile.user_id;
   const next = appropriationNextSteps(holder, appropriation, userId);
   const edit = (section: AppropriationSection) =>
@@ -207,6 +209,12 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
           description="What moves out of retained earnings."
           actions={edit('lines')}
         >
+          {warnings.length > 0 && (
+            <Alert severity="warning" role="note" sx={{ m: 4 }}>
+              <AlertTitle>The platform would refuse these transfers</AlertTitle>
+              {warnings.join(' ')}
+            </Alert>
+          )}
           <AppropriationLinesTable lines={lines} currency={appropriation.functionalCurrencyCode} />
         </SectionCard>
       </PageStack>

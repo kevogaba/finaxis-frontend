@@ -21,6 +21,8 @@ vi.mock('@/lib/api/tenant-api', () => ({
 
 /** The code the backend refuses with on the next call, or null to accept. */
 let refusal: string | null = null;
+/** The part of the request that refusal names. */
+let refusedField: string | undefined;
 // The real runServerAction validates the form and maps a refusal to a result; this does the same.
 vi.mock('@/lib/api/action-result', () => ({
   runServerAction: async (
@@ -42,7 +44,7 @@ vi.mock('@/lib/api/action-result', () => ({
         Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.'), i.message])),
       );
     }
-    if (refusal !== null) return failed(refusal);
+    if (refusal !== null) return { ...failed(refusal), field: refusedField } as ActionResult;
     await run(parsed.data);
     return { ok: true };
   },
@@ -73,6 +75,7 @@ const messageOf = (result: ActionResult) => {
 beforeEach(() => {
   vi.clearAllMocks();
   refusal = null;
+  refusedField = undefined;
 });
 
 describe('proposeRatesAction', () => {
@@ -99,29 +102,22 @@ describe('proposeRatesAction', () => {
   });
 
   it.each([
-    [
-      'accounting.exchange_rate_pending',
-      'This rate already has a proposal waiting for approval for the same currency, type and date.',
-      "At least one of these rates already has a proposal waiting for approval for the same currency, type and date. We can't tell which one, and none were proposed.",
-    ],
-    [
-      'accounting.currency_invalid',
-      "This currency can't be used.",
-      "At least one of these currencies can't be used. We can't tell which one, and none were proposed.",
-    ],
-    [
-      'accounting.exchange_rate_currency_functional',
-      'This is your functional currency, so it needs no rate.',
-      "One of these is your functional currency, which needs no rate. We can't tell which one, and none were proposed.",
-    ],
-  ])('says honestly what a refused batch means: %s', async (code, one, several) => {
+    ['accounting.exchange_rate_pending', /already has a proposal waiting for approval/],
+    ['accounting.currency_invalid', /This currency can't be used/],
+    ['accounting.exchange_rate_currency_functional', /This is your functional currency/],
+    ['accounting.exchange_rate_batch_invalid', /Another rate here has the same currency/],
+  ])('says %s on the row the platform named', async (code, message) => {
     refusal = code;
-    expect(messageOf(await proposeRatesAction(null, batch([USD])))).toContain(one);
-    expect(messageOf(await proposeRatesAction(null, batch([USD, EUR])))).toContain(several);
+    refusedField = 'rates[1]';
+    expect(await proposeRatesAction(null, batch([USD, EUR]))).toMatchObject({
+      formError: 'None were proposed. Check rate 2.',
+      fieldErrors: { 'rates.1.currencyCode': expect.stringMatching(message) as string },
+    });
+    refusedField = undefined;
+    expect(messageOf(await proposeRatesAction(null, batch([USD, EUR])))).toMatch(message);
   });
 
   it.each([
-    ['accounting.exchange_rate_batch_invalid', /None were proposed/],
     ['accounting.functional_currency_unavailable', /no functional currency yet/],
     ['idempotency_key_reused', /already sent with different rates/],
     ['accounting.posting_retries_exhausted', /safe to retry/],

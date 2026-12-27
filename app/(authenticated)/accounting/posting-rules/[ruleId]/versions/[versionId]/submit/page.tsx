@@ -102,7 +102,7 @@ export default async function SubmitRuleVersionPage({ params }: SubmitVersionPag
         ) : (
           <Paper>
             <SubmitVersionForm
-              version={{ id: version.id, ruleId }}
+              version={{ id: version.id, ruleId, rowVersion: version.rowVersion }}
               prompts={factPrompts(
                 version.legs,
                 accounts,

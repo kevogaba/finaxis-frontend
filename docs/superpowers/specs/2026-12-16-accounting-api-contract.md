@@ -1486,3 +1486,14 @@ Every record that names people by a bare id (`created_by`, `decided_by` and the 
   those the reader may see) and `reversed_only_by` (a module's name or null). Both are null on the answer of a reversal.
 - An opening batch's own read has `journals`, and an appropriation's has `journal`, both of the same shape.
 - An opening line, an appropriation line, a mapping and a revaluation line have `account_code` and `account_name`.
+
+## Deciding on what was read
+
+- Submit, approve and reject (return) of an opening batch, an appropriation, a mapping set and a posting rule version
+  take an optional `row_version`, and so do cancel and retire of the last two. A record that changed since is refused with
+  its own `..._stale` (409), after its status is judged. The frontend always sends the version its page showed.
+- A refusal about one rate of a proposal names it: `violations: [{"field": "rates[2]"}]`.
+- An appropriation's own read has `limits` while it is a draft or pending: `minimum_percent`, `minimum_reserve` and
+  `retained_earnings`, as things stand now, each null when nobody can give it.
+- `POST /surplus-appropriations/{id}/cancel-stranded` (`accounting_draft.cancel`, tenant-wide, a required `reason`)
+  cancels a draft whose maker has left.

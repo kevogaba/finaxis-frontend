@@ -20,45 +20,39 @@ import { RATES_PATH } from './rate-rules';
 
 const idempotencyKey = z.uuid();
 
-/**
- * The refusals of a proposal. The platform refuses the whole batch and never says which rate is at
- * fault, so with more than one row the message says that instead of pointing at one.
- */
-function proposalFailures(count: number): NamedFailures {
-  const several = count > 1;
-  const say = (one: string, many: string, next: string) => ({
-    formError: several
-      ? `${many} We can't tell which one, and none were proposed. ${next}`
-      : `${one} ${next}`,
-  });
+/** The refusals of a proposal. The platform refuses the whole batch and names the rate at fault. */
+const PROPOSAL_FAILURES: NamedFailures = {
+  ...COMMON_FAILURES,
+  exchange_rate_pending: {
+    formError:
+      'This rate already has a proposal waiting for approval for the same currency, type and date. Have it approved, rejected or withdrawn first.',
+  },
+  currency_invalid: {
+    formError:
+      "This currency can't be used. Check the code is a currency people pay with, not a metal such as XAU.",
+  },
+  exchange_rate_currency_functional: {
+    formError: 'This is your functional currency, so it needs no rate. Choose a foreign currency.',
+  },
+  exchange_rate_batch_invalid: {
+    formError: 'Another rate here has the same currency, type and date. Remove one of them.',
+  },
+  idempotency_key_reused: {
+    formError:
+      'This form was already sent with different rates. Check the rates waiting for approval, then reload the page to propose more.',
+  },
+  forbidden: { formError: "You don't have permission to propose exchange rates." },
+};
+
+/** Moves a refusal about one rate (`rates[2]`) to that rate's own row. */
+function onItsRow(result: ActionResult): ActionResult {
+  if (result.ok) return result;
+  const row = /^rates\[(\d+)\]$/.exec(result.field ?? '')?.[1];
+  if (row === undefined) return result;
   return {
-    ...COMMON_FAILURES,
-    exchange_rate_pending: say(
-      'This rate already has a proposal waiting for approval for the same currency, type and date.',
-      'At least one of these rates already has a proposal waiting for approval for the same currency, type and date.',
-      several
-        ? 'Check the rates waiting for approval and remove the matching row here, or have the earlier proposal decided first.'
-        : 'Have the earlier proposal approved, rejected or withdrawn first.',
-    ),
-    currency_invalid: say(
-      "This currency can't be used.",
-      "At least one of these currencies can't be used.",
-      'Check each code is a currency people pay with, not a metal such as XAU.',
-    ),
-    exchange_rate_currency_functional: say(
-      'This is your functional currency, so it needs no rate.',
-      'One of these is your functional currency, which needs no rate.',
-      'Choose a foreign currency.',
-    ),
-    exchange_rate_batch_invalid: {
-      formError:
-        'None were proposed. Give 1 to 100 rates, each with a different currency, type and date.',
-    },
-    idempotency_key_reused: {
-      formError:
-        'This form was already sent with different rates. Check the rates waiting for approval, then reload the page to propose more.',
-    },
-    forbidden: { formError: "You don't have permission to propose exchange rates." },
+    ...result,
+    formError: `None were proposed. Check rate ${Number(row) + 1}.`,
+    fieldErrors: { ...result.fieldErrors, [`rates.${row}.currencyCode`]: result.formError },
   };
 }
 
@@ -72,9 +66,6 @@ export async function proposeRatesAction(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  let count = 0;
-  const parsed = proposeInput.safeParse(Object.fromEntries(formData));
-  if (parsed.success) count = parsed.data.rates.length;
   const result = await runServerAction(proposeInput, formData, async (input) => {
     await apiPost(
       EXCHANGE_RATES,
@@ -91,7 +82,7 @@ export async function proposeRatesAction(
     // Rethrown by runServerAction. A batch has no record of its own, so its rows are shown together.
     redirect(`${RATES_PATH}?status=PENDING`);
   });
-  return namedFailure(result, proposalFailures(count));
+  return onItsRow(namedFailure(result, PROPOSAL_FAILURES));
 }
 
 const DECISION_FAILURES: NamedFailures = {
