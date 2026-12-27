@@ -58,10 +58,28 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
       .getByRole('link', { name: /^Edit .*Tea/ })
       .click();
     await expect(box(page, 'Payroll number')).toHaveValue('');
-    await box(page, 'Payroll number').fill('TF/00417');
     await main(page).getByLabel('Last day').fill('2026-06-30');
     await press(page, 'Propose change');
     await isProposed(page);
+    // Whoever proposed it didn't type the payroll number: it stays, and stays hidden from them.
+    await expect(mainText(page, '****0417').first()).toBeVisible();
+    await expect(mainText(page, 'TF/00417')).toHaveCount(0);
+  });
+
+  test('takes a payroll number off with a choice of its own', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members');
+    await enterAdmin(page, `${RECORD}/employment`, { heading: 'Achieng Sample' });
+    await main(page)
+      .getByRole('link', { name: /^Edit .*Tea/ })
+      .click();
+    await main(page).getByRole('checkbox', { name: 'Take the payroll number off' }).check();
+    await press(page, 'Propose change');
+    await isProposed(page);
+    // Only the old side still has it.
+    await expect(mainText(page, '****0417')).toHaveCount(1);
   });
 
   test('shares what a nominee receives again when another is taken off', async ({

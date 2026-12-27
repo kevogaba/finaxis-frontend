@@ -97,17 +97,42 @@ describe('EmploymentChangeForm', () => {
     expect(await sent(actions.proposeEmployment)).toMatchObject({ entryId: 'e-1', removes: '1' });
   });
 
-  it('says what the hidden number of the employment is on record', () => {
+  const EMPLOYER = '1e400000-0000-4000-8000-000000000001';
+  const edit = (mask?: string) =>
     renderWithProviders(
       <EmploymentChangeForm
         draft={draft}
         entryId="e-1"
-        mask="****0417"
-        defaults={employmentDefaults([])}
+        mask={mask}
+        defaults={{ ...employmentDefaults([]), employerId: EMPLOYER, fromDate: '2020-01-01' }}
       />,
     );
-    expect(box('Payroll number')).toHaveValue('');
-    expect(screen.getByText(/On record: \*\*\*\*0417.*left blank, it is taken off/)).toBeVisible();
+  const takesOff = { name: 'Take the payroll number off' };
+
+  it('keeps the hidden number while it is left blank', async () => {
+    edit('****0417');
+    expect(box('Payroll number')).toHaveAccessibleDescription(
+      'On record: ****0417. Leave it blank to keep it.',
+    );
+    await press('Propose change');
+    const { values } = await sent(actions.proposeEmployment);
+    expect(values).toMatchObject({ payrollNumber: '' });
+    expect(values).not.toMatchObject({ removesPayrollNumber: true });
+  });
+
+  it('takes the number off with a choice of its own', async () => {
+    edit('****0417');
+    await userEvent.click(screen.getByRole('checkbox', takesOff));
+    expect(box('Payroll number')).toBeDisabled();
+    await press('Propose change');
+    expect(await sent(actions.proposeEmployment)).toMatchObject({
+      values: { removesPayrollNumber: true },
+    });
+  });
+
+  it('offers to take off only a number that is on record', () => {
+    edit();
+    expect(screen.queryByRole('checkbox', takesOff)).not.toBeInTheDocument();
   });
 });
 

@@ -22,6 +22,8 @@ export const employmentFormSchema = z
       .string()
       .refine((value) => uuidSchema.safeParse(value).success, 'Choose an employer.'),
     payrollNumber: optionalCode,
+    /** Takes the number on record off, where the form shows no more than part of it. */
+    removesPayrollNumber: z.boolean().optional(),
     fromDate: z.string(),
     toDate: z.string(),
     /** The member's other employments as they were read: the platform replaces them all together. */

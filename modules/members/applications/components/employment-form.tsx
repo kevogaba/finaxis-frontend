@@ -1,14 +1,20 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, type Control } from 'react-hook-form';
+import { useForm, useWatch, type Control } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { EmployerChoices } from '../../employers/employer-service';
 import type { FormAction } from '@/lib/api/action-result';
 import { saveEmployment } from '../application-actions';
 import { employmentFormSchema, type EmploymentFormValues } from '../employment-schema';
 import { explainEmployer } from '../sets-explained';
-import { DraftForm, DraftPicker, DraftTextField } from './draft-form-parts';
+import {
+  DraftCheckbox,
+  DraftForm,
+  DraftPicker,
+  DraftTextField,
+  staysOnRecord,
+} from './draft-form-parts';
 import { useDraftForm, type DraftRef } from './use-draft-form';
 
 export const employmentLabels = (choosing: boolean) => ({
@@ -21,10 +27,12 @@ export const employmentLabels = (choosing: boolean) => ({
 interface EmploymentFieldsProps {
   control: Control<EmploymentFormValues>;
   choices?: EmployerChoices;
-  payrollHelp?: string;
+  /** The payroll number on record, where only part of it is shown. */
+  payrollMask?: string;
 }
 
-export function EmploymentFields({ control, choices, payrollHelp }: EmploymentFieldsProps) {
+export function EmploymentFields({ control, choices, payrollMask }: EmploymentFieldsProps) {
+  const removesNumber = useWatch({ control, name: 'removesPayrollNumber' }) === true;
   return (
     <>
       {choices && (
@@ -46,8 +54,20 @@ export function EmploymentFields({ control, choices, payrollHelp }: EmploymentFi
         name="payrollNumber"
         label="Payroll number"
         maxLength={60}
-        help={payrollHelp ?? "Optional. The employer's own number for this person."}
+        disabled={removesNumber}
+        help={
+          removesNumber
+            ? 'The number on record is taken off.'
+            : (staysOnRecord(payrollMask) ?? "Optional. The employer's own number for this person.")
+        }
       />
+      {payrollMask !== undefined && (
+        <DraftCheckbox
+          control={control}
+          name="removesPayrollNumber"
+          label="Take the payroll number off"
+        />
+      )}
       <DraftTextField control={control} name="fromDate" label="First day" type="date" required />
       <DraftTextField
         control={control}

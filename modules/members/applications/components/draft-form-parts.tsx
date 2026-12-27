@@ -5,6 +5,8 @@ import Alert from '@mui/material/Alert';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -19,10 +21,8 @@ export const staysOnRecord = (mask: string | undefined) =>
   mask === undefined ? undefined : `On record: ${mask}. Leave it blank to keep it.`;
 
 /** What a field says when its value on record is hidden, and has to be typed again to stay. */
-export const onRecord = (mask: string | null | undefined, optional: boolean) =>
-  mask
-    ? `On record: ${mask}. Type it again to keep it${optional ? '; left blank, it is taken off' : ''}.`
-    : undefined;
+export const onRecord = (mask: string | null | undefined) =>
+  mask ? `On record: ${mask}. Type it again to keep it.` : undefined;
 
 interface FieldProps<V extends FieldValues> {
   control: Control<V>;
@@ -50,14 +50,16 @@ function useDraftField<V extends FieldValues>({
 export function DraftTextField<V extends FieldValues>({
   maxLength,
   type = 'text',
+  disabled = false,
   ...props
-}: FieldProps<V> & { maxLength?: number; type?: 'text' | 'date' }) {
+}: FieldProps<V> & { maxLength?: number; type?: 'text' | 'date'; disabled?: boolean }) {
   const { field, error, helperText } = useDraftField(props);
   return (
     <TextField
       label={props.label}
       required={props.required}
       type={type}
+      disabled={disabled}
       name={field.name}
       value={field.value}
       onChange={field.onChange}
@@ -71,6 +73,29 @@ export function DraftTextField<V extends FieldValues>({
         htmlInput: { maxLength },
         ...(type === 'date' ? { inputLabel: { shrink: true } } : {}),
       }}
+    />
+  );
+}
+
+/** Yes or no. */
+export function DraftCheckbox<V extends FieldValues>({
+  control,
+  name,
+  label,
+}: Pick<FieldProps<V>, 'control' | 'name' | 'label'>) {
+  const { field } = useController({ control, name });
+  return (
+    <FormControlLabel
+      label={label}
+      control={
+        <Checkbox
+          name={field.name}
+          checked={field.value === true}
+          onChange={field.onChange}
+          onBlur={field.onBlur}
+          slotProps={{ input: { ref: field.ref } }}
+        />
+      }
     />
   );
 }
