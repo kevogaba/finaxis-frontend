@@ -2,14 +2,17 @@ import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { formatAmount, trimToMinorUnit } from '@/lib/accounting/money';
 import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
-import type {
-  BylawLimitBreach,
-  BylawParameters,
-  BylawStatus,
-  DIVIDEND_BASES,
-  DIVIDEND_ELIGIBILITIES,
-  MemberType,
-  PAYOUT_ROUTES,
+import {
+  OBLIGATION_TYPES,
+  type BylawLimitBreach,
+  type BylawParameters,
+  type BylawStatus,
+  type DIVIDEND_BASES,
+  type DIVIDEND_ELIGIBILITIES,
+  type EXCESS_ROUTES,
+  type MemberType,
+  type ObligationType,
+  type PAYOUT_ROUTES,
 } from './bylaw-contract';
 
 export const MEMBER_TYPE_LABELS: Record<MemberType, string> = {
@@ -37,6 +40,18 @@ export const PAYOUT_ROUTE_LABELS: Record<(typeof PAYOUT_ROUTES)[number], string>
   PAYABLE: 'Kept until the member asks',
 };
 
+export const OBLIGATION_LABELS: Record<ObligationType, string> = {
+  FEE: 'Fees',
+  LOAN: 'Loans',
+  SHARES: 'Shares',
+  DEPOSIT: 'Savings and deposits',
+};
+
+export const EXCESS_ROUTE_LABELS: Record<(typeof EXCESS_ROUTES)[number], string> = {
+  PAYABLE: 'Held for the member',
+  SAVINGS: "The member's savings",
+};
+
 /** The by-laws' names, one wording for the form, its review and a version's record. */
 export const BYLAW_LABELS = {
   effectiveFrom: 'In force from',
@@ -50,6 +65,12 @@ export const BYLAW_LABELS = {
   dividendEligibility: 'Who earns a dividend',
   dividendDeductsShareArrears: 'Dividend pays unpaid shares first',
   dividendDefaultPayoutRoute: 'Where a dividend goes',
+  paysFirst: 'A payment pays first',
+  paysSecond: 'A payment pays second',
+  paysThird: 'A payment pays third',
+  paysFourth: 'A payment pays fourth',
+  excessMoneyRoute: 'Money left over',
+  chequeBounceFee: 'Fee for a cheque that bounces',
 } as const;
 
 export function memberTypeNames(types: readonly MemberType[]): string {
@@ -111,6 +132,33 @@ export function shareItems(values: BylawParameters): BylawItem[] {
       value: route
         ? PAYOUT_ROUTE_LABELS[route]
         : `${NOT_STATED} (${PAYOUT_ROUTE_LABELS.PAYABLE.toLowerCase()})`,
+    },
+  ];
+}
+
+const inOrder = (types: readonly ObligationType[]) =>
+  types.map((type) => OBLIGATION_LABELS[type]).join(', ');
+
+/** What the platform does when the by-laws state no order. */
+export const DEFAULT_ORDER = inOrder(OBLIGATION_TYPES);
+
+/** The by-laws about payments. One not stated says what the platform does without it. */
+export function paymentItems(values: BylawParameters): BylawItem[] {
+  const { paymentAllocationPriority: priority, excessMoneyRoute, chequeBounceFee } = values;
+  return [
+    {
+      label: 'What a payment pays, in order',
+      value: priority ? inOrder(priority) : `${NOT_STATED} (${DEFAULT_ORDER.toLowerCase()})`,
+    },
+    {
+      label: BYLAW_LABELS.excessMoneyRoute,
+      value: excessMoneyRoute
+        ? EXCESS_ROUTE_LABELS[excessMoneyRoute]
+        : `${NOT_STATED} (${EXCESS_ROUTE_LABELS.PAYABLE.toLowerCase()})`,
+    },
+    {
+      label: BYLAW_LABELS.chequeBounceFee,
+      value: chequeBounceFee ? formatFee(chequeBounceFee) : `${NOT_STATED} (none)`,
     },
   ];
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Fragment,
   startTransition,
   useActionState,
   useEffect,
@@ -39,14 +40,19 @@ import {
   MAX_BUILDUP_MONTHS,
   MAX_DORMANCY_MONTHS,
   MAX_NOTICE_DAYS,
+  PRIORITY_FIELDS,
   type BylawFormValues,
 } from '../bylaw-form-rules';
 import {
   BYLAW_LABELS,
+  DEFAULT_ORDER,
   DIVIDEND_BASIS_LABELS,
   DIVIDEND_ELIGIBILITY_LABELS,
+  EXCESS_ROUTE_LABELS,
   MEMBER_TYPE_LABELS,
   membershipItems,
+  OBLIGATION_LABELS,
+  paymentItems,
   PAYOUT_ROUTE_LABELS,
   shareItems,
 } from '../bylaw-rules';
@@ -76,11 +82,17 @@ const SHARES = {
     'dividendDefaultPayoutRoute',
   ],
 } as const;
+const PAYMENTS = {
+  label: 'Payments',
+  helper: "Optional: how a member's money is used",
+  fields: [...PRIORITY_FIELDS, 'excessMoneyRoute', 'chequeBounceFee'],
+} as const;
 const REVIEW = { label: 'Review', helper: 'Check everything before you propose', fields: [] };
 
 const STEPS: readonly (WizardStep & { fields: readonly FieldName[] })[] = [
   MEMBERSHIP,
   SHARES,
+  PAYMENTS,
   REVIEW,
 ];
 const FIELDS: readonly FieldName[] = STEPS.flatMap((step) => step.fields);
@@ -106,7 +118,7 @@ export interface BylawProposeFormProps {
 
 /**
  * Proposes a whole by-law version, in steps: the membership values, those about shares and
- * dividends, and a review. One idempotency key per mount, so a retry after a failure replays. A
+ * dividends, those about payments, and a review. One idempotency key per mount, so a retry after a failure replays. A
  * success opens the new version's record; a refused field reopens its step.
  */
 export function BylawProposeForm({
@@ -217,17 +229,24 @@ export function BylawProposeForm({
       | 'dividendBasis'
       | 'dividendEligibility'
       | 'dividendDeductsShareArrears'
-      | 'dividendDefaultPayoutRoute',
+      | 'dividendDefaultPayoutRoute'
+      | 'excessMoneyRoute'
+      | (typeof PRIORITY_FIELDS)[number],
     options: Record<string, string>,
     hint: string,
   ) => (
     <Controller
       name={name}
       control={control}
-      render={({ field: { ref, ...field } }) => (
+      render={({ field: { ref, onChange, ...field } }) => (
         <TextField
           select
           {...field}
+          onChange={(event) => {
+            onChange(event);
+            // One place in the order can put another right, so all four are checked again.
+            if (PRIORITY_FIELDS.some((place) => errors[place])) void trigger(PRIORITY_FIELDS);
+          }}
           inputRef={ref}
           label={BYLAW_LABELS[name]}
           error={Boolean(errors[name])}
@@ -398,6 +417,34 @@ export function BylawProposeForm({
           )}
         </Box>
       )}
+      {step.label === PAYMENTS.label && (
+        <Box sx={FIELD_GROUP}>
+          {PRIORITY_FIELDS.map((name, index) => (
+            <Fragment key={name}>
+              {choice(
+                name,
+                OBLIGATION_LABELS,
+                index === 0
+                  ? `State all four, or none. Not stated means: ${DEFAULT_ORDER.toLowerCase()}.`
+                  : '',
+              )}
+            </Fragment>
+          ))}
+          {choice(
+            'excessMoneyRoute',
+            EXCESS_ROUTE_LABELS,
+            'What is left once nothing is due. It is held for a member who has no savings account, and when nothing is stated.',
+          )}
+          <TextField
+            {...text(
+              'chequeBounceFee',
+              'What a member owes when their cheque is returned unpaid. Leave it empty for none.',
+              currencyCode,
+            )}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+        </Box>
+      )}
       {stated && (
         <>
           {[
@@ -412,6 +459,7 @@ export function BylawProposeForm({
               ],
             },
             { step: SHARES, items: shareItems(stated) },
+            { step: PAYMENTS, items: paymentItems(stated) },
           ].map(({ step: { label }, items }, index) => (
             <SectionCard
               key={label}

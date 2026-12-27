@@ -5,6 +5,7 @@ import {
   formatFee,
   memberTypeNames,
   openBylawDecisions,
+  paymentItems,
   plural,
   shareItems,
   type BylawDecisionInput,
@@ -103,19 +104,42 @@ describe('by-law values', () => {
     expect(plural(12, 'month')).toBe('12 months');
   });
 
+  const none = {
+    entranceFee: { amount: '500', currency: 'KES' },
+    exitNoticeDays: 60,
+    dormancyMonths: 12,
+    allowedMemberTypes: ['INDIVIDUAL' as const],
+    minimumShareCapital: null,
+    shareBuildupMonths: null,
+    dividendBasis: null,
+    dividendEligibility: null,
+    dividendDeductsShareArrears: null,
+    dividendDefaultPayoutRoute: null,
+    paymentAllocationPriority: null,
+    excessMoneyRoute: null,
+    chequeBounceFee: null,
+  };
+
+  it('says how payments are used, and what the platform does when nobody stated it', () => {
+    expect(paymentItems(none).map((item) => item.value)).toEqual([
+      'Not stated (fees, loans, shares, savings and deposits)',
+      'Not stated (held for the member)',
+      'Not stated (none)',
+    ]);
+    const stated = paymentItems({
+      ...none,
+      paymentAllocationPriority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
+      excessMoneyRoute: 'SAVINGS',
+      chequeBounceFee: { amount: '500', currency: 'KES' },
+    }).map((item) => item.value);
+    expect(stated.slice(0, 2)).toEqual([
+      'Loans, Fees, Shares, Savings and deposits',
+      "The member's savings",
+    ]);
+    expect(stated[2]).toMatch(/^KES\s500\.00$/);
+  });
+
   it('says what the platform does without a by-law nobody stated', () => {
-    const none = {
-      entranceFee: { amount: '500', currency: 'KES' },
-      exitNoticeDays: 60,
-      dormancyMonths: 12,
-      allowedMemberTypes: ['INDIVIDUAL' as const],
-      minimumShareCapital: null,
-      shareBuildupMonths: null,
-      dividendBasis: null,
-      dividendEligibility: null,
-      dividendDeductsShareArrears: null,
-      dividendDefaultPayoutRoute: null,
-    };
     expect(shareItems(none).map((item) => item.value)).toEqual([
       'Not stated',
       'Not stated',

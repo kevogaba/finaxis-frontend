@@ -40,6 +40,9 @@ describe('by-law version contract', () => {
         dividendEligibility: null,
         dividendDeductsShareArrears: null,
         dividendDefaultPayoutRoute: null,
+        paymentAllocationPriority: null,
+        excessMoneyRoute: null,
+        chequeBounceFee: null,
       },
       legalLimitBreaches: [],
       proposedBy: wire.proposed_by,
@@ -68,6 +71,20 @@ describe('by-law version contract', () => {
       dividendEligibility: 'HELD_DURING_YEAR',
       dividendDeductsShareArrears: false,
       dividendDefaultPayoutRoute: 'REINVEST',
+    });
+  });
+
+  it('reads the stated by-laws about payments, in the order they state', () => {
+    const parameters = {
+      ...wire.parameters,
+      payment_allocation_priority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
+      excess_money_route: 'SAVINGS',
+      cheque_bounce_fee: { amount: '0', currency: 'KES' },
+    };
+    expect(bylawVersionSchema.parse({ ...wire, parameters }).parameters).toMatchObject({
+      paymentAllocationPriority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
+      excessMoneyRoute: 'SAVINGS',
+      chequeBounceFee: { amount: '0', currency: 'KES' },
     });
   });
 

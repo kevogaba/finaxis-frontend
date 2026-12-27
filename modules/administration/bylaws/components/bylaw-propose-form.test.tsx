@@ -25,6 +25,9 @@ const APPROVED: BylawParameters = {
   dividendEligibility: null,
   dividendDeductsShareArrears: false,
   dividendDefaultPayoutRoute: null,
+  paymentAllocationPriority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
+  excessMoneyRoute: null,
+  chequeBounceFee: { amount: '750', currency: 'KES' },
 };
 
 function renderForm(current: BylawParameters | null, result: ActionResult = REFUSED) {
@@ -52,6 +55,8 @@ const submit = () => screen.findByRole('button', { name: 'Propose by-laws' });
 async function toReview(user: ReturnType<typeof userEvent.setup>) {
   await user.click(next());
   await screen.findByRole('heading', { name: 'Shares and dividends' });
+  await user.click(next());
+  await screen.findByRole('heading', { name: 'Payments' });
   await user.click(next());
   await submit();
 }
@@ -89,6 +94,12 @@ describe('BylawProposeForm', () => {
       dividendEligibility: '',
       dividendDeductsShareArrears: 'false',
       dividendDefaultPayoutRoute: '',
+      paysFirst: 'LOAN',
+      paysSecond: 'FEE',
+      paysThird: 'SHARES',
+      paysFourth: 'DEPOSIT',
+      excessMoneyRoute: '',
+      chequeBounceFee: '750',
       contextOrganisationId: ORG,
     });
   });
@@ -124,6 +135,29 @@ describe('BylawProposeForm', () => {
     const keys = action.mock.calls.map((call) => call[1].get('idempotencyKey'));
     expect(keys[0]).toBeTruthy();
     expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('stops at an order that names one twice, and clears it once put right', async () => {
+    renderForm(APPROVED);
+    const user = userEvent.setup();
+    setStart();
+    await user.click(next());
+    await screen.findByRole('heading', { name: 'Shares and dividends' });
+    await user.click(next());
+    const choose = async (place: string, option: string) => {
+      await user.click(await screen.findByRole('combobox', { name: place }));
+      await user.click(await screen.findByRole('option', { name: option }));
+    };
+    await choose('A payment pays second', 'Loans');
+    await user.click(next());
+    expect(await screen.findByText(/This is chosen already/)).toBeInTheDocument();
+    await choose('A payment pays first', 'Fees');
+    await waitFor(() => {
+      expect(screen.queryByText(/This is chosen already/)).not.toBeInTheDocument();
+    });
+    await user.click(next());
+    await submit();
+    expect(screen.getByText('Fees, Loans, Shares, Savings and deposits')).toBeInTheDocument();
   });
 
   it('reopens the step of a field the platform refuses', async () => {

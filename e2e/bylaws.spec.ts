@@ -13,10 +13,12 @@ import { authenticate } from './support/auth';
 
 const PATH = '/admin/bylaws';
 const main = (page: Page) => page.getByRole('main');
-/** From the membership step to the review: the two steps before it are answered. */
+/** From the membership step to the review: the steps between them are already answered. */
 async function toReview(page: Page) {
   await main(page).getByRole('button', { name: 'Continue' }).click();
   await expect(main(page).getByRole('heading', { name: 'Shares and dividends' })).toBeVisible();
+  await main(page).getByRole('button', { name: 'Continue' }).click();
+  await expect(main(page).getByRole('heading', { name: 'Payments' })).toBeVisible();
   await main(page).getByRole('button', { name: 'Continue' }).click();
   await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toBeVisible();
 }
@@ -46,6 +48,8 @@ test.describe('by-laws', () => {
     await expect(mainText(page, /^KES\s20,000\.00$/)).toBeVisible();
     await expect(mainText(page, 'Average shares over the year')).toBeVisible();
     await expect(mainText(page, 'Not stated (no)')).toBeVisible();
+    await expect(mainText(page, 'Fees, Shares, Loans, Savings and deposits')).toBeVisible();
+    await expect(mainText(page, 'Not stated (held for the member)')).toBeVisible();
   });
 
   test('says so when no by-laws are recorded, and offers the first version', async ({
@@ -88,6 +92,19 @@ test.describe('by-laws', () => {
       .click();
     await page.getByRole('option', { name: 'Yes' }).click();
     await main(page).getByRole('button', { name: 'Continue' }).click();
+
+    // So is what it states about payments.
+    await expect(main(page).getByRole('combobox', { name: 'A payment pays second' })).toHaveText(
+      'Shares',
+    );
+    await main(page)
+      .getByRole('combobox', { name: /Money left over/ })
+      .click();
+    await page.getByRole('option', { name: "The member's savings" }).click();
+    await main(page)
+      .getByLabel(/Fee for a cheque that bounces/)
+      .fill('750');
+    await main(page).getByRole('button', { name: 'Continue' }).click();
     await expect(mainText(page, '1 Jan 2027')).toBeVisible();
     await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
 
@@ -100,6 +117,9 @@ test.describe('by-laws', () => {
     await expect(mainText(page, 'Average shares over the year')).toBeVisible();
     await expect(mainText(page, 'Yes', { exact: true })).toBeVisible();
     await expect(mainText(page, '12 months')).toHaveCount(1);
+    await expect(mainText(page, 'Fees, Shares, Loans, Savings and deposits')).toBeVisible();
+    await expect(mainText(page, "The member's savings")).toBeVisible();
+    await expect(mainText(page, /^KES\s750\.00$/)).toBeVisible();
     await expect(
       mainText(page, 'You proposed these by-laws, so someone else must decide them.'),
     ).toBeVisible();
@@ -242,6 +262,11 @@ test.describe('by-laws', () => {
           .fill('2027-01-01');
         await main(page).getByRole('button', { name: 'Continue' }).click();
         await expect(main(page).getByLabel(/Minimum share capital/)).toBeVisible();
+        await expectNoSeriousOrCriticalViolations(page);
+        await main(page).getByRole('button', { name: 'Continue' }).click();
+        await expect(
+          main(page).getByRole('combobox', { name: 'A payment pays second' }),
+        ).toBeVisible();
         await expectNoSeriousOrCriticalViolations(page);
         await main(page).getByRole('button', { name: 'Continue' }).click();
         await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toBeVisible();

@@ -880,6 +880,9 @@ export interface FakeBylawVersion {
     dividend_eligibility?: string;
     dividend_deducts_share_arrears?: boolean;
     dividend_default_payout_route?: string;
+    payment_allocation_priority?: string[];
+    excess_money_route?: string;
+    cheque_bounce_fee?: { amount: string; currency: string };
   };
   proposedBy: string;
   proposedAt: string;

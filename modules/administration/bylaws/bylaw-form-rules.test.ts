@@ -20,6 +20,12 @@ const valid: BylawFormValues = {
   dividendEligibility: '',
   dividendDeductsShareArrears: '',
   dividendDefaultPayoutRoute: '',
+  paysFirst: '',
+  paysSecond: '',
+  paysThird: '',
+  paysFourth: '',
+  excessMoneyRoute: '',
+  chequeBounceFee: '',
 };
 
 function issuesOf(change: Partial<BylawFormValues>, currency = 'KES'): string[] {
@@ -89,6 +95,22 @@ describe('by-law form', () => {
     expect(issuesOf({ shareBuildupMonths })).toEqual(['shareBuildupMonths']);
   });
 
+  it.each([
+    ['none of it', ['', '', '', ''], []],
+    ['all of it', ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'], []],
+    ['part of it', ['LOAN', '', 'SHARES', ''], ['paysSecond', 'paysFourth']],
+    ['one twice', ['LOAN', 'FEE', 'LOAN', 'DEPOSIT'], ['paysThird']],
+  ] as const)('takes the whole order or none: %s', (_case, places, issues) => {
+    const [paysFirst, paysSecond, paysThird, paysFourth] = places;
+    expect(issuesOf({ paysFirst, paysSecond, paysThird, paysFourth })).toEqual(issues);
+  });
+
+  it('holds the bounced cheque fee to the rules of an amount', () => {
+    expect(issuesOf({ chequeBounceFee: 'abc' })).toEqual(['chequeBounceFee']);
+    expect(issuesOf({ chequeBounceFee: '1.5' }, 'UGX')).toEqual(['chequeBounceFee']);
+    expect(issuesOf({ chequeBounceFee: '0' })).toEqual([]);
+  });
+
   it('needs a start date and at least one member type', () => {
     expect(issuesOf({ effectiveFrom: '' })).toEqual(['effectiveFrom']);
     expect(issuesOf({ allowedMemberTypes: [] })).toEqual(['allowedMemberTypes']);
@@ -132,7 +154,26 @@ describe('by-law proposal', () => {
     ]);
   });
 
+  it('sends each stated by-law about payments', () => {
+    const parsed = bylawProposalSchema.parse({
+      ...sent,
+      idempotencyKey: KEY,
+      paysFirst: 'SHARES',
+      paysSecond: 'FEE',
+      paysThird: 'LOAN',
+      paysFourth: 'DEPOSIT',
+      excessMoneyRoute: 'PAYABLE',
+      chequeBounceFee: ' 500 ',
+    });
+    expect(proposalBody(parsed).parameters.slice(4)).toEqual([
+      { parameter_key: 'payment_allocation_priority', value: ['SHARES', 'FEE', 'LOAN', 'DEPOSIT'] },
+      { parameter_key: 'excess_money_route', value: 'PAYABLE' },
+      { parameter_key: 'cheque_bounce_fee', value: { amount: '500', currency: 'KES' } },
+    ]);
+  });
+
   it.each([
+    ['an order with a kind twice', { paysFirst: 'FEE', paysSecond: 'FEE' }, 'paysSecond'],
     ['an unknown dividend basis', { dividendBasis: 'GUESS' }, 'dividendBasis'],
     ['an unknown member type', { allowedMemberTypes: 'INDIVIDUAL,ROBOT' }, 'allowedMemberTypes'],
     ['a repeated member type', { allowedMemberTypes: 'GROUP,GROUP' }, 'allowedMemberTypes'],
@@ -160,6 +201,9 @@ describe('by-law form defaults', () => {
         dividendEligibility: null,
         dividendDeductsShareArrears: false,
         dividendDefaultPayoutRoute: null,
+        paymentAllocationPriority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
+        excessMoneyRoute: 'SAVINGS',
+        chequeBounceFee: { amount: '750', currency: 'KES' },
       }),
     ).toEqual({
       effectiveFrom: '',
@@ -173,6 +217,12 @@ describe('by-law form defaults', () => {
       dividendEligibility: '',
       dividendDeductsShareArrears: 'false',
       dividendDefaultPayoutRoute: '',
+      paysFirst: 'LOAN',
+      paysSecond: 'FEE',
+      paysThird: 'SHARES',
+      paysFourth: 'DEPOSIT',
+      excessMoneyRoute: 'SAVINGS',
+      chequeBounceFee: '750',
     });
   });
 
@@ -189,6 +239,12 @@ describe('by-law form defaults', () => {
       dividendEligibility: '',
       dividendDeductsShareArrears: '',
       dividendDefaultPayoutRoute: '',
+      paysFirst: '',
+      paysSecond: '',
+      paysThird: '',
+      paysFourth: '',
+      excessMoneyRoute: '',
+      chequeBounceFee: '',
     });
   });
 });

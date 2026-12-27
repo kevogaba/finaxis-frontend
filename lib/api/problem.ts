@@ -557,9 +557,11 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     message: 'Only the person who proposed this limit can withdraw it.',
   },
   // By-laws (#534, ADR 0062 D6): each named refusal of a proposal, a decision or a withdrawal.
+  // An older platform doesn't know the newest by-law, the fee for a returned cheque (#580).
   'member.bylaw_parameter_unknown': {
     title: 'Check the details',
-    message: 'This form is out of date. Refresh the page and try again.',
+    message:
+      "One of these by-laws isn't supported yet. Leave the fee for a cheque that bounces empty and try again.",
   },
   'member.bylaw_parameter_duplicate': {
     title: 'Check the details',
@@ -572,7 +574,7 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
   'member.bylaw_value_invalid': {
     title: 'Check the details',
     message:
-      'A value is outside what the by-laws allow. Check the fee, the notice, the dormancy and the member types.',
+      'A value is outside what the by-laws allow. Check the amounts, the times and the choices.',
   },
   'member.bylaw_beyond_legal_limit': {
     title: 'Beyond the law',

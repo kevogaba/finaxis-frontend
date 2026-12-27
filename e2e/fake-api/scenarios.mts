@@ -846,6 +846,8 @@ function bylawsScenario(pendingProposer?: string): RunState {
         minimum_share_capital: { amount: '20000', currency: 'KES' },
         share_buildup_months: 12,
         dividend_basis: 'WEIGHTED_AVERAGE',
+        payment_allocation_priority: ['FEE', 'SHARES', 'LOAN', 'DEPOSIT'],
+        cheque_bounce_fee: { amount: '500', currency: 'KES' },
       },
     }),
     bylaw({
