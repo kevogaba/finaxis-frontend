@@ -3527,6 +3527,12 @@ function receiptsScenario(...till: Parameters<typeof myTillScenario>): RunState 
   };
 }
 
+/** The receipts, with the accounts money arrives in. */
+const moneyInScenario = (): RunState => ({
+  ...withAdminPermission(receiptsScenario(), 'employer.view'),
+  settlementAccounts: settlementAccountsSeed(IDS.checker),
+});
+
 /** Jane has the front counter open, the second checker the vault and the side window. */
 function myTillScenario(
   day: Partial<FakeTillSession> = {},
@@ -7720,6 +7726,8 @@ const BUILDERS = {
   // The person's own till (#570): none yet, open, counted level with its cash gone, over its limit,
   // where no notes are listed, for a teller alone, and with a transfer they asked for themselves.
   receipts: () => receiptsScenario(),
+  'money-in': moneyInScenario,
+  'money-in-no-accounts': () => ({ ...moneyInScenario(), settlementAccounts: [] }),
   'receipts-empty': () => ({ ...receiptsScenario(), receipts: [] }),
   'receipts-view-only': () => withoutPermission(receiptsScenario(), 'receipt.record'),
   'receipts-over-limit': () => receiptsScenario({}, { cashLimit: '60000' }),

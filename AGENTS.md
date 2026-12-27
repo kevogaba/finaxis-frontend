@@ -355,6 +355,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   platform answers whole; no licence for an unbounded list. The receipts are paginated, and the member or employer of each is one read
   a row, at most the page's size, because the platform names neither (PG-10; plan
   `docs/superpowers/plans/2026-12-27-payments-06-receipts.md`).
+  Recording money received (`/payments/receipts/new`) offers one page of 100 accounts in use (`receivingAccounts`) and the first 500
+  employers, saying so when there are more: a forty-first, named exception, pickers' option sets, no licence for an unbounded list
+  (plan `docs/superpowers/plans/2026-12-27-payments-07-money-in.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

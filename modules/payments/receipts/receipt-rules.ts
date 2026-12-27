@@ -1,8 +1,18 @@
 import type { StatusTone } from '@/components/data-display/status-chip';
-import { canActAtBranch, type PermissionHolder } from '@/auth/permissions';
-import { POST_INTER_BRANCH, RECEIPT_RECORD, TILL_SESSION_OPERATE } from '../payments-permissions';
+import { canActAtBranch, canAnywhere, type PermissionHolder } from '@/auth/permissions';
+import { toQueryString } from '@/lib/api/query-string';
+import type { ProblemView } from '@/lib/api/problem';
+import { UUID_PATTERN } from '@/lib/api/wire';
+import { formatBusinessDate } from '@/lib/format';
+import {
+  POST_INTER_BRANCH,
+  RECEIPT_RECORD,
+  TILL_SESSION_OPERATE,
+  viewsReceipts,
+  viewsSettlementAccounts,
+} from '../payments-permissions';
 import type { HeldTill } from '../tills/till-contract';
-import type { Channel, PartType, ReceiptStatus } from './receipt-contract';
+import type { Channel, MemberObligations, PartType, ReceiptStatus } from './receipt-contract';
 
 export const RECEIPTS_PATH = '/payments/receipts';
 export const receiptPath = (receiptId: string) => `${RECEIPTS_PATH}/${receiptId}`;
@@ -10,6 +20,31 @@ export const TAKE_CASH_PATH = '/payments/till/take';
 /** The address holds ids and an amount, never the member's name or number. */
 export const takeCashPath = (memberId: string, amount?: string) =>
   `${TAKE_CASH_PATH}?member=${memberId}${amount ? `&amount=${encodeURIComponent(amount)}` : ''}`;
+
+export const RECEIVE_PATH = `${RECEIPTS_PATH}/new`;
+/** Whose money arrived in an account: a member's, an employer's for its staff, or nobody knows. */
+export type Payer = { from: 'member' | 'employer'; id: string } | { from: 'unknown' };
+/** As for cash, the address holds ids and an amount alone. */
+export const receivePath = (accountId: string, amount: string, payer: Payer) =>
+  `${RECEIVE_PATH}${toQueryString({
+    account: accountId,
+    amount,
+    from: payer.from,
+    ...(payer.from !== 'unknown' && { id: payer.id }),
+  })}`;
+
+/** The payer an address names, or `null` when it names none. */
+export function payerIn(query: URLSearchParams): Payer | null {
+  const from = query.get('from');
+  if (from === 'unknown') return { from };
+  const id = query.get('id') ?? '';
+  return (from === 'member' || from === 'employer') && UUID_PATTERN.test(id) ? { from, id } : null;
+}
+
+/** Whether the holder records money that arrived, in some branch. Which accounts there are is read
+ * tenant-wide. */
+export const recordsReceipts = (holder: PermissionHolder): boolean =>
+  viewsReceipts(holder) && canAnywhere(holder, RECEIPT_RECORD) && viewsSettlementAccounts(holder);
 
 export const CHANNEL_LABELS: Record<Channel, string> = {
   CASH: 'Cash',
@@ -102,3 +137,49 @@ export const reachesBranches = (
       (canActAtBranch(holder, POST_INTER_BRANCH, branchId) &&
         canActAtBranch(holder, POST_INTER_BRANCH, id)),
   );
+
+export interface ObligationRow {
+  name: string;
+  /** What is due now. */
+  due: string;
+  accepts: string | null;
+  /** Since when it is due, or where it is kept, when that isn't where the money is. */
+  note: string | null;
+}
+
+/** What a member can pay, as the split shows it, for money at `branchId`. */
+export const obligationRows = (
+  { obligations }: MemberObligations,
+  branchId: string,
+  branchLabel: (id: string) => string,
+): ObligationRow[] =>
+  obligations.map((one) => ({
+    name: partName(one.type, one.reference, one.name),
+    due: one.due,
+    accepts: one.accepts,
+    note:
+      [
+        one.dueSince && `Due since ${formatBusinessDate(one.dueSince, 'short')}`,
+        one.branchId !== branchId && `Kept at ${branchLabel(one.branchId)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ') || null,
+  }));
+
+/** The branches a payment goes to, as the by-laws split it. */
+export const branchesPaid = ({ obligations, plan }: MemberObligations): string[] =>
+  obligations.flatMap(({ type, reference, branchId }) =>
+    plan?.parts.some((part) => part.type === type && part.reference === reference)
+      ? [branchId]
+      : [],
+  );
+
+/** Why what a member can pay couldn't be read. */
+export const explainObligations = (problem: ProblemView): ProblemView =>
+  problem.code === 'payments.receipt_member_left'
+    ? {
+        ...problem,
+        title: 'This member has left the institution',
+        message: 'No money is taken for somebody who has left.',
+      }
+    : problem;

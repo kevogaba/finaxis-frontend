@@ -5,7 +5,8 @@ vi.mock('@/lib/api/tenant-api', () => ({
   apiGet: (...args: unknown[]) => apiGet(...args) as unknown,
 }));
 
-const { activeEmployerOptions, getEmployer, listEmployers } = await import('./employer-service');
+const { activeEmployerOptions, getEmployer, listEmployers, registeredEmployerOptions } =
+  await import('./employer-service');
 const { employerOptionPageSchema, employerPageSchema, employerSchema } =
   await import('./employer-contract');
 
@@ -49,5 +50,20 @@ describe('employer service', () => {
     apiGet.mockReset().mockResolvedValue(page(['Tea'], true));
     await expect(activeEmployerOptions()).resolves.toMatchObject({ capped: true });
     expect(apiGet).toHaveBeenCalledTimes(5);
+  });
+
+  it('offers them from the register to a reader who captures no members', async () => {
+    apiGet.mockReset().mockResolvedValueOnce({
+      items: [{ id: 'id-Tea', name: 'Tea', code: 'T' }],
+      page: { hasNext: false },
+    });
+    await expect(registeredEmployerOptions()).resolves.toEqual({
+      options: [{ value: 'id-Tea', label: 'Tea (T)' }],
+      capped: false,
+    });
+    expect(apiGet).toHaveBeenCalledWith(
+      '/api/v1/tenant/employers?status=ACTIVE&page=0&size=100',
+      employerPageSchema,
+    );
   });
 });

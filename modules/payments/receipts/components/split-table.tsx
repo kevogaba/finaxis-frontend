@@ -12,25 +12,17 @@ import Typography from '@mui/material/Typography';
 import { useController, type Control } from 'react-hook-form';
 import { isPositiveAmount } from '@/lib/accounting/money';
 import { formatCash } from '../../tills/till-rules';
-import type { TakeCashValues } from '../take-cash-form';
+import type { ObligationRow } from '../receipt-rules';
+import type { PaymentValues } from '../take-cash-form';
 
 const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const;
-
-export interface SplitRow {
-  name: string;
-  /** What is due now. */
-  due: string;
-  accepts: string | null;
-  /** Since when it is due, or where it is kept, when that isn't the till's branch. */
-  note: string | null;
-}
 
 function SplitField({
   control,
   index,
   name,
 }: {
-  control: Control<TakeCashValues>;
+  control: Control<PaymentValues>;
   index: number;
   name: string;
 }) {
@@ -62,8 +54,8 @@ export function SplitTable({
   held,
   currencyCode,
 }: {
-  control: Control<TakeCashValues>;
-  rows: readonly SplitRow[];
+  control: Control<PaymentValues>;
+  rows: readonly ObligationRow[];
   amounts: readonly string[];
   changing: boolean;
   total: string;

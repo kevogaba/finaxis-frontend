@@ -35,7 +35,7 @@ vi.mock('@/lib/api/action-result', () => ({
   },
 }));
 
-const { startCash, takeCash } = await import('./receipt-actions');
+const { receiveMoney, startCash, startReceiving, takeCash } = await import('./receipt-actions');
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 const ID = '5f000000-0000-4000-8000-000000000001';
@@ -53,7 +53,13 @@ const take = (amount = '1200') =>
     null,
     form({
       ...{ sessionId: ID, amount },
-      values: JSON.stringify({ slipNumber: '', payer: '', changed: false, parts: [] }),
+      values: JSON.stringify({
+        reference: '',
+        arrivedOn: '',
+        payer: '',
+        changed: false,
+        parts: [],
+      }),
     }),
   );
 
@@ -99,11 +105,76 @@ describe('taking cash', () => {
     expect(apiPost).not.toHaveBeenCalled();
     apiPost.mockRejectedValue(new Refused('payments.receipt_reference_conflict'));
     await expect(take()).resolves.toMatchObject({
-      fieldErrors: { slipNumber: expect.any(String) },
+      fieldErrors: { reference: expect.any(String) },
     });
     apiPost.mockRejectedValue(new Refused('payments.authority_limit_exceeded'));
     await expect(take()).resolves.toMatchObject({
       formError: expect.stringContaining('more than you may take') as string,
+    });
+  });
+});
+
+describe('recording money already in an account', () => {
+  const begin = (values: Record<string, string>) =>
+    startReceiving(
+      null,
+      form({
+        values: JSON.stringify({
+          ...{ accountId: ID, amount: '1200', memberNumber: '', employerId: '' },
+          ...values,
+        }),
+      }),
+    );
+  const receive = (from: string, payerId: string, arrivedOn = '2026-09-04') =>
+    receiveMoney(
+      null,
+      form({
+        ...{ accountId: ID, amount: '1200', from, payerId },
+        values: JSON.stringify({
+          ...{ reference: 'FT1', arrivedOn, payer: '', changed: false, parts: [] },
+        }),
+      }),
+    );
+
+  it('goes on with ids only, searching for a member alone', async () => {
+    const next = `REDIRECT:/payments/receipts/new?account=${ID}&amount=1200&from=`;
+    await expect(begin({ from: 'unknown' })).rejects.toThrow(`${next}unknown`);
+    await expect(begin({ from: 'employer', employerId: ID })).rejects.toThrow(
+      `${next}employer&id=${ID}`,
+    );
+    expect(apiSearch).not.toHaveBeenCalled();
+    apiSearch.mockResolvedValue({ items: [{ id: MEMBER }] });
+    await expect(begin({ from: 'member', memberNumber: 'GF-4' })).rejects.toThrow(
+      `${next}member&id=${MEMBER}`,
+    );
+    apiSearch.mockResolvedValue({ items: [] });
+    await expect(begin({ from: 'member', memberNumber: 'GF-9' })).resolves.toMatchObject({
+      fieldErrors: { memberNumber: expect.any(String) },
+    });
+  });
+
+  it('records it once, and opens its receipt', async () => {
+    await expect(receive('member', MEMBER)).rejects.toThrow(`REDIRECT:/payments/receipts/${ID}`);
+    expect(apiPost).toHaveBeenCalledWith(
+      '/api/v1/receipts',
+      {
+        ...{ settlement_account_id: ID, member_id: MEMBER, amount: '1200', reference: 'FT1' },
+        ...{ value_date: '04-09-2026', payer_reference: null },
+      },
+      KEY,
+    );
+  });
+
+  it('never records a payer it lost, and explains a refusal at its field', async () => {
+    await expect(receive('member', '')).resolves.toMatchObject({ ok: false });
+    expect(apiPost).not.toHaveBeenCalled();
+    apiPost.mockRejectedValue(new Refused('payments.receipt_value_date_invalid'));
+    await expect(receive('unknown', '', '2026-12-31')).resolves.toMatchObject({
+      fieldErrors: { arrivedOn: expect.any(String) },
+    });
+    apiPost.mockRejectedValue(new Refused('payments.receipt_reference_conflict'));
+    await expect(receive('unknown', '')).resolves.toMatchObject({
+      fieldErrors: { reference: 'Recorded for this account already.' },
     });
   });
 });
