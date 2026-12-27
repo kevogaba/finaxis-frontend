@@ -200,6 +200,7 @@ member_payout_account.propose MUTATION TENANT MEDIUM payments member.view,payout
 member_payout_account.approve MUTATION TENANT HIGH payments member.view,payout.view Approve payout details
 receipt.view VIEW      TENANT   LOW      payments   -                         View receipts
 receipt.record MUTATION TENANT  MEDIUM   payments   receipt.view              Record receipts
+receipt.request_reversal MUTATION TENANT MEDIUM payments receipt.view          Request receipt reversals
 receipt.approve_reversal MUTATION TENANT HIGH payments receipt.view            Approve receipt reversals
 `;
 

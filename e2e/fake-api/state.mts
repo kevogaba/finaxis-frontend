@@ -1109,6 +1109,22 @@ export interface FakeObligation {
   accepts: string | null;
 }
 
+/** A request to undo a receipt (platform `receipt_reversal`, #573, V117). */
+export interface FakeUndoRequest {
+  id: string;
+  organisationId: string;
+  receiptId: string;
+  requestReason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  outcome: 'REVERSED' | 'TO_SUSPENSE' | null;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  selfApproved: boolean;
+}
+
 /** Cash above a teller's own limit (platform #578, V120). */
 export interface FakeTellerApproval {
   id: string;
@@ -1655,6 +1671,7 @@ export interface RunState {
   tillMovements?: FakeTillMovement[];
   cashTransfers?: FakeCashTransfer[];
   tellerApprovals?: FakeTellerApproval[];
+  undoRequests?: FakeUndoRequest[];
   /** The newest last. */
   receipts?: FakeReceipt[];
   /** The newest last. */

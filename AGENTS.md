@@ -366,6 +366,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   session, because the platform can't be asked for one session's, PG-13), saying where to look when it may have missed some, is a forty-third, named
   exception, a lookup, no licence for an unbounded list. The requests are paginated (plan
   `docs/superpowers/plans/2026-12-27-payments-09-teller-approvals.md`).
+  The requests to undo a receipt (`/payments/undo-requests`) are paginated, and each row's receipt and member are one read each, at most
+  the page's size, because a request names only its receipt (PG-14; plan `docs/superpowers/plans/2026-12-27-payments-10-undoing.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

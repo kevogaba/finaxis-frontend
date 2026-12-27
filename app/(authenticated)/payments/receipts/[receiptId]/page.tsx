@@ -21,8 +21,9 @@ import { readMembers } from '@/modules/members/data-requests/request-service';
 import { accountPath } from '@/modules/payments/accounts/settlement-account-rules';
 import { getAccount } from '@/modules/payments/accounts/settlement-account-service';
 import { MY_TILL_PATH } from '@/modules/payments/my-till/my-till-rules';
+import { getTillSession } from '@/modules/payments/my-till/my-till-service';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
-import { viewsSettlementAccounts } from '@/modules/payments/payments-permissions';
+import { viewsSettlementAccounts, viewsTills } from '@/modules/payments/payments-permissions';
 import { ReceiptActions } from '@/modules/payments/receipts/components/receipt-actions-bar';
 import { ReceiptPartsTable } from '@/modules/payments/receipts/components/receipt-parts-table';
 import type { ReceiptStatus } from '@/modules/payments/receipts/receipt-contract';
@@ -40,6 +41,9 @@ import {
   namedParts,
 } from '@/modules/payments/receipts/receipt-service';
 import { formatCash } from '@/modules/payments/tills/till-rules';
+import type { UndoRequest } from '@/modules/payments/undoing/undo-contract';
+import { undoActs, undoLabel } from '@/modules/payments/undoing/undo-rules';
+import { latestUndoRequest, readUndoSwitch } from '@/modules/payments/undoing/undo-service';
 
 /** Never whose it is: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Receipt' };
@@ -55,6 +59,26 @@ const WITHOUT_PARTS: Record<ReceiptStatus, string> = {
   BOUNCED: 'The cheque bounced, so it paid nothing.',
   REVERSED: 'This receipt was undone, so it pays nothing.',
 };
+
+/** What was asked about undoing a receipt, and what became of it. */
+function undoDetails(
+  request: UndoRequest,
+  person: (id: string) => string,
+  at: (instant: string) => string,
+): DescriptionItem[] {
+  const decidedBy = request.status === 'WITHDRAWN' ? 'Withdrawn by' : 'Decided by';
+  return [
+    { label: 'Result', value: undoLabel(request) },
+    { label: 'Asked by', value: `${person(request.requestedBy)} · ${at(request.requestedAt)}` },
+    { label: 'Why', value: request.requestReason },
+    ...(request.decidedBy === null || request.decidedAt === null
+      ? []
+      : [{ label: decidedBy, value: `${person(request.decidedBy)} · ${at(request.decidedAt)}` }]),
+    ...(request.decisionReason === null
+      ? []
+      : [{ label: 'Reason for rejecting', value: request.decisionReason }]),
+  ];
+}
 
 interface ReceiptPageProps {
   params: Promise<{ receiptId: string }>;
@@ -78,16 +102,35 @@ export default async function ReceiptPage({ params, searchParams }: ReceiptPageP
   const { profile } = selected;
   const holder = permissionHolder(profile);
   const { memberId, employerId, accountId } = receipt;
-  const [timeZone, branches, members, employers, named, slip, person, account] = await Promise.all([
-    getOrganisationTimeZone(),
-    getBranchIndex(),
-    readMembers(memberId === null ? [] : [memberId], holder),
-    employerNames(employerId === null ? [] : [employerId], holder),
-    namedParts(parts, holder),
-    load(getSlip(receiptId)),
-    readPeople([receipt.recordedBy], profile),
-    accountId !== null && viewsSettlementAccounts(holder) ? load(getAccount(accountId)) : null,
+  const [timeZone, branches, members, employers, named, slip, account, asked, day] =
+    await Promise.all([
+      getOrganisationTimeZone(),
+      getBranchIndex(),
+      readMembers(memberId === null ? [] : [memberId], holder),
+      employerNames(employerId === null ? [] : [employerId], holder),
+      namedParts(parts, holder),
+      load(getSlip(receiptId)),
+      accountId !== null && viewsSettlementAccounts(holder) ? load(getAccount(accountId)) : null,
+      load(latestUndoRequest(receiptId)),
+      // Cash is given back only while the till that took it is still open.
+      receipt.sessionId !== null && viewsTills(holder)
+        ? load(getTillSession(receipt.sessionId))
+        : null,
+    ]);
+  const request = asked.ok ? asked.value : null;
+  const [person, secondPerson] = await Promise.all([
+    readPeople(
+      [receipt.recordedBy, request?.requestedBy, request?.decidedBy].filter(
+        (id): id is string => typeof id === 'string',
+      ),
+      profile,
+    ),
+    readUndoSwitch(request, profile.user_id, holder),
   ]);
+  const { acts, note } = undoActs(receipt, {
+    ...{ userId: profile.user_id, holder, request, secondPerson },
+    tillClosed: day?.ok === true && day.value.status !== 'OPEN',
+  });
   const slipParts = slip.ok ? await namedParts(slip.value.parts, holder) : [];
   const branchLabel = (id: string) => branches.get(id)?.name ?? `Branch ${shortId(id)}`;
   const at = (instant: string) => {
@@ -167,15 +210,27 @@ export default async function ReceiptPage({ params, searchParams }: ReceiptPageP
           />
         }
         actions={
-          slip.ok ? (
+          slip.ok || acts.length > 0 ? (
             <ReceiptActions
-              slip={{ ...slip.value, parts: slipParts }}
+              receiptNumber={receipt.number}
+              slip={slip.ok ? { ...slip.value, parts: slipParts } : null}
               timeZone={timeZone}
               justTaken={justTaken}
+              undo={{
+                // Nothing is asked twice while what was asked can't be read.
+                acts: asked.ok ? acts : [],
+                receiptId,
+                requestId: request?.id ?? null,
+                amount,
+                cash: receipt.channel === 'CASH',
+                contextOrganisationId: selected.context.organization.id,
+              }}
             />
           ) : undefined
         }
-        note={slip.ok ? undefined : 'The slip couldn’t be read. Reload the page to print it.'}
+        note={
+          note ?? (slip.ok ? undefined : 'The slip couldn’t be read. Reload the page to print it.')
+        }
       />
       <PageStack>
         <SectionCard title="What it paid">
@@ -191,6 +246,11 @@ export default async function ReceiptPage({ params, searchParams }: ReceiptPageP
             />
           )}
         </SectionCard>
+        {request !== null && (
+          <SectionCard title="Request to undo it" description={`Times are in ${timeZone}.`}>
+            <DescriptionList items={undoDetails(request, person, at)} />
+          </SectionCard>
+        )}
         <SectionCard title="Details" description={`Times are in ${timeZone}.`}>
           <DescriptionList items={details} />
         </SectionCard>

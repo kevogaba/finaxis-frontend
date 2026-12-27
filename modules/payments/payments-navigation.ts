@@ -25,8 +25,8 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: ReceiptLongOutlined,
     requiresAny: [RECEIPT_VIEW],
     anyBranch: true,
-    // The page's other tab, with its records.
-    ownPages: /^\/payments\/cheques(\/|$)/,
+    // The page's other tabs, with their records.
+    ownPages: /^\/payments\/(cheques|undo-requests)(\/|$)/,
   },
   {
     href: '/payments/tills',

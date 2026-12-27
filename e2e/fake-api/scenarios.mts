@@ -28,6 +28,7 @@ import type {
   FakeCashTransfer,
   FakeCheque,
   FakeTellerApproval,
+  FakeUndoRequest,
   FakeTill,
   FakeObligation,
   FakeReceipt,
@@ -3589,6 +3590,96 @@ function tellerLimitScenario(
         {
           organisationId: IDS.greenfield,
           ...{ key: 'require_maker_checker_for_teller_limits', value: 'false' },
+          ...{ valueType: 'BOOLEAN', sensitive: false },
+        },
+      ],
+    }),
+  };
+}
+
+/** What was asked to be undone: a colleague's waits, for a receipt Jane didn't record. */
+export const UNDO_RECEIPT_IDS = {
+  /** Cash the second checker took by mistake at the side window; who asks is the scenario's. */
+  asked: '5f000000-0000-4000-8000-000000000421',
+  /** Taken there too, with nobody asking. */
+  open: '5f000000-0000-4000-8000-000000000422',
+  /** Taken on an earlier day of the front counter, which is closed. */
+  closed: '5f000000-0000-4000-8000-000000000423',
+} as const;
+
+function undoScenario(askedBy: string | null = IDS.checker, secondPerson = true): RunState {
+  const state = withAdminPermission(
+    receiptsScenario(),
+    ...['receipt.request_reversal', 'receipt.approve_reversal', 'journal.reverse'],
+  );
+  const sessions = state.tillSessions ?? [];
+  const side = sessions.find(({ tillId, status }) => tillId === TILL_IDS.done && status === 'OPEN');
+  const past = sessions.find(({ status }) => status === 'CLOSED');
+  if (!side || !past) throw new Error('There is an open till and a closed day.');
+  const template = state.receipts?.find(({ id }) => id === RECEIPT_IDS.daudi);
+  if (!template) throw new Error('Daudi paid.');
+  const cash = (
+    over: Pick<FakeReceipt, 'id' | 'number' | 'amount' | 'recordedAt'> & Partial<FakeReceipt>,
+  ): FakeReceipt => ({
+    ...template,
+    ...{ sessionId: side.id, recordedBy: IDS.checker, payer: null, reference: over.number },
+    parts: template.parts
+      .slice(1, 2)
+      .map((part) => ({ ...part, id: over.id.replace('0004', '0009'), amount: over.amount })),
+    ...over,
+  });
+  const request = (over: Partial<FakeUndoRequest> & { id: string }): FakeUndoRequest => ({
+    ...{ organisationId: IDS.greenfield, receiptId: RECEIPT_IDS.bank, outcome: null },
+    ...{ requestReason: 'The slip belongs to somebody else.', status: 'REJECTED' },
+    ...{ requestedBy: IDS.jane, requestedAt: '2026-09-04T09:00:00Z', decidedBy: IDS.checker },
+    ...{ decidedAt: '2026-09-04T09:30:00Z', decisionReason: null, selfApproved: false },
+    ...over,
+  });
+  return {
+    ...state,
+    receipts: [
+      ...(state.receipts ?? []),
+      cash({
+        ...{ id: UNDO_RECEIPT_IDS.asked, number: 'R00000107', amount: '4000' },
+        recordedAt: '2026-09-07T08:30:00Z',
+      }),
+      cash({
+        ...{ id: UNDO_RECEIPT_IDS.open, number: 'R00000108', amount: '1500' },
+        recordedAt: '2026-09-07T08:35:00Z',
+      }),
+      cash({
+        ...{ id: UNDO_RECEIPT_IDS.closed, number: 'R00000090', amount: '700' },
+        ...{ sessionId: past.id, businessDate: past.businessDate, valueDate: past.businessDate },
+        recordedAt: `${past.businessDate}T08:00:00Z`,
+      }),
+    ],
+    undoRequests: [
+      request({
+        id: '5f000000-0000-4000-8000-000000000901',
+        decisionReason: 'The bank slip has her number.',
+      }),
+      request({
+        ...{ id: '5f000000-0000-4000-8000-000000000902', receiptId: RECEIPT_IDS.undone },
+        ...{ status: 'APPROVED', outcome: 'REVERSED', requestReason: 'Counted twice.' },
+        ...{ requestedAt: '2026-09-07T06:42:00Z', decidedAt: '2026-09-07T06:45:00Z' },
+      }),
+      ...(askedBy === null
+        ? []
+        : [
+            request({
+              ...{ id: '5f000000-0000-4000-8000-000000000903', status: 'PENDING' },
+              ...{ receiptId: UNDO_RECEIPT_IDS.asked, requestedBy: askedBy },
+              ...{ requestedAt: '2026-09-07T08:40:00Z', decidedBy: null, decidedAt: null },
+              requestReason: 'Typed 4,000 instead of 400.',
+            }),
+          ]),
+    ],
+    ...(!secondPerson && {
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          ...{ key: 'require_maker_checker_for_receipt_reversals', value: 'false' },
           ...{ valueType: 'BOOLEAN', sensitive: false },
         },
       ],
@@ -7924,6 +8015,14 @@ const BUILDERS = {
   'teller-limits-view-only': () =>
     withoutPermission(tellerLimitScenario(), 'teller_transaction.approve'),
   'teller-limits-empty': () => receiptsScenario(),
+  'undo-requests': () => undoScenario(),
+  'undo-requests-own': () => undoScenario(IDS.jane),
+  'undo-requests-self-approval': () => undoScenario(IDS.jane, false),
+  'undo-requests-view-only': () =>
+    withoutPermission(
+      withoutPermission(undoScenario(), 'receipt.approve_reversal'),
+      'receipt.request_reversal',
+    ),
   'tills-empty': () => ({ ...tillsScenario(), tills: [], tillSessions: [] }),
   shares: () => sharesScenario(),
   'shares-pending': () => sharesScenario(IDS.checker),
