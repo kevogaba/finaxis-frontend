@@ -66,6 +66,7 @@ const CREATED = {
   decision_reason: null,
   retired_by: null,
   retired_at: null,
+  retirement_reason: null,
 };
 
 function form(fields: Record<string, string>): FormData {
@@ -130,20 +131,21 @@ describe('decisions', () => {
   it.each([
     ['approve', 'approveToleranceAction', {}],
     ['withdraw', 'withdrawToleranceAction', {}],
-    ['retire', 'retireToleranceAction', {}],
+    ['retire', 'retireToleranceAction', { reason: 'Too wide' }],
     ['reject', 'rejectToleranceAction', { reason: 'Too wide' }],
   ] as const)('%s posts to its route with the key', async (verb, name, body) => {
     expect(await actions[name](null, form({ toleranceId: ID, ...body }))).toEqual({ ok: true });
     expect(apiPost).toHaveBeenCalledWith(`${BASE}/${ID}/${verb}`, body, KEY);
   });
 
-  it('needs a reason to reject', async () => {
-    const result = failed(
-      await actions.rejectToleranceAction(null, form({ toleranceId: ID, reason: '  ' })),
-    );
-    expect(result.fieldErrors.reason).toBe('Give a reason.');
-    expect(apiPost).not.toHaveBeenCalled();
-  });
+  it.each(['rejectToleranceAction', 'retireToleranceAction'] as const)(
+    '%s needs a reason',
+    async (name) => {
+      const result = failed(await actions[name](null, form({ toleranceId: ID, reason: '  ' })));
+      expect(result.fieldErrors.reason).toBe('Give a reason.');
+      expect(apiPost).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     ['not_found', /no longer exists/],

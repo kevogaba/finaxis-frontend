@@ -20,6 +20,8 @@ export const toleranceSchema = z
     decision_reason: z.string().nullable(),
     retired_by: uuidSchema.nullable(),
     retired_at: instantSchema.nullable(),
+    // Null when a replacement retired it.
+    retirement_reason: z.string().nullable(),
   })
   .transform((tolerance) => ({
     id: tolerance.id,
@@ -34,6 +36,7 @@ export const toleranceSchema = z
     decisionReason: tolerance.decision_reason,
     retiredBy: tolerance.retired_by,
     retiredAt: tolerance.retired_at,
+    retirementReason: tolerance.retirement_reason,
   }));
 
 export type Tolerance = z.output<typeof toleranceSchema>;

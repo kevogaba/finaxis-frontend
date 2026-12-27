@@ -24,6 +24,11 @@ export const exchangeRateSchema = z
     decided_by: uuidSchema.nullable(),
     decided_at: instantSchema.nullable(),
     decision_reason: z.string().nullable(),
+    // Null on a rate superseded before the platform kept it.
+    superseded_by_rate_id: uuidSchema.nullable(),
+    revoked_by: uuidSchema.nullable(),
+    revoked_at: instantSchema.nullable(),
+    revocation_reason: z.string().nullable(),
   })
   .transform((rate) => ({
     id: rate.id,
@@ -38,6 +43,10 @@ export const exchangeRateSchema = z
     decidedBy: rate.decided_by,
     decidedAt: rate.decided_at,
     decisionReason: rate.decision_reason,
+    supersededByRateId: rate.superseded_by_rate_id,
+    revokedBy: rate.revoked_by,
+    revokedAt: rate.revoked_at,
+    revocationReason: rate.revocation_reason,
   }));
 
 export type ExchangeRate = z.output<typeof exchangeRateSchema>;

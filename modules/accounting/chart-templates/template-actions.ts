@@ -9,7 +9,7 @@ import {
   namedFailure,
   REASON_REQUIRED_FAILURE,
   REASON_TOO_LONG_FAILURE,
-  rejectionReason,
+  requiredReason,
   type NamedFailures,
 } from '../exchange-rates/named-failure';
 import { adoptionSchema } from './template-contract';
@@ -102,7 +102,7 @@ const DECISION: NamedFailures = {
 };
 
 const decisionInput = z.object({ adoptionId: uuidSchema, idempotencyKey: z.uuid() });
-const rejectInput = decisionInput.extend({ reason: rejectionReason });
+const rejectInput = decisionInput.extend({ reason: requiredReason });
 
 /** The verb that reaches the URL is one of these literals, never the client's own string. */
 function decisionVerb(action: string): 'approve' | 'withdraw' | null {

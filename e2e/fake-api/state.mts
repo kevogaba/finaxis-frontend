@@ -1175,6 +1175,8 @@ export interface FakeExchangeRateTolerance {
   decisionReason: string | null;
   retiredBy: string | null;
   retiredAt: string | null;
+  /** Absent: a replacement retired it, or nothing has. */
+  retirementReason?: string;
   rowVersion: number;
 }
 
@@ -1185,12 +1187,15 @@ export interface FakeExchangeRate {
   rateType: 'DAILY' | 'CLOSING';
   rateDate: string;
   rate: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED' | 'REVOKED';
   proposedBy: string;
   proposedAt: string;
   decidedBy: string | null;
   decidedAt: string | null;
   decisionReason: string | null;
+  /** The correction that replaced a superseded rate; absent on one from before the platform kept it. */
+  supersededByRateId?: string;
+  revocation?: { by: string; at: string; reason: string };
   rowVersion: number;
 }
 

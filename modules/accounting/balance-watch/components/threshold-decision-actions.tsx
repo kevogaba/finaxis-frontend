@@ -40,7 +40,6 @@ export function ThresholdDecisionActions({
       description: approveDescription,
       success: 'Threshold approved',
       destructive: false,
-      needsReason: false,
       action: approveThresholdAction,
     },
     reject: {
@@ -49,7 +48,7 @@ export function ThresholdDecisionActions({
       description: 'It is closed without being used. The reason is kept on the record.',
       success: 'Threshold rejected',
       destructive: true,
-      needsReason: true,
+      reasonLabel: 'Reason for rejecting',
       action: rejectThresholdAction,
     },
     withdraw: {
@@ -58,7 +57,6 @@ export function ThresholdDecisionActions({
       description: 'It is closed without being used. You can propose it again.',
       success: 'Threshold withdrawn',
       destructive: true,
-      needsReason: false,
       action: withdrawThresholdAction,
     },
   };

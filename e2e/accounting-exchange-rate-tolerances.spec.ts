@@ -137,8 +137,10 @@ test('whoever approved the one in force sees why they cannot approve its replace
   await visit(page, `${TOLERANCES}/${RATE_TOLERANCE_IDS.eurApproved}`, 'EUR tolerance');
   await button(page, 'Retire').click();
   await expect(dialog(page).getByText(/EUR then follows the default tolerance/)).toBeVisible();
+  await dialog(page).getByRole('textbox', { name: 'Reason for retiring' }).fill('Not traded now');
   await dialog(page).getByRole('button', { name: 'Retire', exact: true }).click();
   await expect(statusChip(page, 'Retired')).toBeVisible();
+  await expect(mainText(page, 'Not traded now')).toBeVisible();
 });
 
 test('pending tolerances join the accounting approvals', async ({ context, page }, testInfo) => {

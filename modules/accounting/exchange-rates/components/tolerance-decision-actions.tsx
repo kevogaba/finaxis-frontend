@@ -40,7 +40,6 @@ export function ToleranceDecisionActions({
       description: approveDescription,
       success: 'Tolerance approved',
       destructive: false,
-      needsReason: false,
       action: approveToleranceAction,
     },
     reject: {
@@ -49,7 +48,7 @@ export function ToleranceDecisionActions({
       description: 'It is closed without being used. The reason is kept on the record.',
       success: 'Tolerance rejected',
       destructive: true,
-      needsReason: true,
+      reasonLabel: 'Reason for rejecting',
       action: rejectToleranceAction,
     },
     withdraw: {
@@ -58,16 +57,15 @@ export function ToleranceDecisionActions({
       description: 'It is closed without being used. You can propose it again.',
       success: 'Tolerance withdrawn',
       destructive: true,
-      needsReason: false,
       action: withdrawToleranceAction,
     },
     retire: {
       label: 'Retire',
       title: 'Retire this tolerance?',
       description: retireDescription,
+      reasonLabel: 'Reason for retiring',
       success: 'Tolerance retired',
       destructive: true,
-      needsReason: false,
       action: retireToleranceAction,
     },
   };

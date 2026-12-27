@@ -6,20 +6,23 @@ import { renderWithProviders } from '@/test/test-utils';
 import { RateDecisionActions } from './rate-decision-actions';
 
 type Action = (previous: ActionResult | null, formData: FormData) => Promise<ActionResult>;
-const { approve, reject, withdraw } = vi.hoisted(() => ({
+const { approve, reject, revoke, withdraw } = vi.hoisted(() => ({
   approve: vi.fn<Action>(),
   reject: vi.fn<Action>(),
+  revoke: vi.fn<Action>(),
   withdraw: vi.fn<Action>(),
 }));
 vi.mock('../rate-actions', () => ({
   approveRateAction: approve,
   rejectRateAction: reject,
+  revokeRateAction: revoke,
   withdrawRateAction: withdraw,
 }));
 
 const PROPS = {
   rateId: 'ea000000-0000-4000-8000-000000000001',
   subject: 'USD daily rate',
+  revokeDescription: 'It is no longer used.',
   approveDescription: 'It replaces the approved rate of 129.5 KES per 1 USD.',
   contextOrganisationId: 'org-1',
 };
@@ -59,6 +62,29 @@ describe('RateDecisionActions', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve' }),
     );
     expect(await screen.findByText(/already been decided/)).toBeInTheDocument();
+  });
+
+  it('revokes with a reason, beside the correction', async () => {
+    revoke.mockResolvedValue({ ok: true });
+    renderWithProviders(
+      <RateDecisionActions
+        {...PROPS}
+        decisions={['revoke']}
+        links={[{ id: 'correct', label: 'Propose a correction', href: '/new' }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('It is no longer used.');
+    await userEvent.type(
+      within(dialog).getByRole('textbox', { name: /Reason for revoking/ }),
+      'Wrong source',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }));
+    await waitFor(() => {
+      expect(revoke).toHaveBeenCalledTimes(1);
+    });
+    expect(revoke.mock.calls[0]?.[1].get('reason')).toBe('Wrong source');
   });
 
   it('shows only the decisions that are open', () => {

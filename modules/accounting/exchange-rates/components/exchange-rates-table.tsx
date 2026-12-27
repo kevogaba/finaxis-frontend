@@ -12,6 +12,9 @@ import { formatInstant } from '@/lib/format';
 import type { ExchangeRate } from '../rate-contract';
 import { personLabel, RATES_PATH, rateText, rateTitle } from '../rate-rules';
 import { ExchangeRateStatusChip } from './exchange-rate-status-chip';
+import { SelectAllRates, SelectRate } from './rate-selection';
+
+const NONE: ReadonlySet<string> = new Set();
 
 interface ExchangeRatesTableProps {
   rates: readonly ExchangeRate[];
@@ -20,6 +23,8 @@ interface ExchangeRatesTableProps {
   callerId: string;
   timeZone: string;
   caption?: string;
+  /** The rates that can be chosen, inside a `RateSelectionProvider`. None: no column for it. */
+  selectable?: ReadonlySet<string>;
 }
 
 /** One page of rates, newest proposal first. Server Component: each rate's name links to its record. */
@@ -29,12 +34,18 @@ export function ExchangeRatesTable({
   callerId,
   timeZone,
   caption = 'Exchange rates',
+  selectable = NONE,
 }: ExchangeRatesTableProps) {
   return (
     <TableContainer tabIndex={0} role="region" aria-label={`${caption} table`}>
       <Table aria-label={caption} sx={{ minWidth: 820 }}>
         <TableHead>
           <TableRow>
+            {selectable.size > 0 && (
+              <TableCell padding="checkbox">
+                <SelectAllRates />
+              </TableCell>
+            )}
             <TableCell>Rate for</TableCell>
             <TableCell>Rate</TableCell>
             <TableCell>Status</TableCell>
@@ -46,6 +57,13 @@ export function ExchangeRatesTable({
             const proposed = formatInstant(rate.proposedAt, timeZone);
             return (
               <TableRow key={rate.id}>
+                {selectable.size > 0 && (
+                  <TableCell padding="checkbox">
+                    {selectable.has(rate.id) && (
+                      <SelectRate rateId={rate.id} title={rateTitle(rate)} />
+                    )}
+                  </TableCell>
+                )}
                 <TableCell>
                   <Link
                     component={NextLink}

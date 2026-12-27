@@ -28,6 +28,7 @@ const ROW = {
   decision_reason: null,
   retired_by: null,
   retired_at: null,
+  retirement_reason: null,
 };
 const answer = (total: number) => {
   apiGet.mockImplementation((_path: string, schema: z.ZodType) =>

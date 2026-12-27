@@ -117,6 +117,9 @@ export default async function TolerancePage({ params }: TolerancePageProps) {
     ...(tolerance.retiredBy === null
       ? []
       : [{ label: 'Retired by', value: actedBy(tolerance.retiredBy, tolerance.retiredAt) }]),
+    ...(tolerance.retirementReason === null
+      ? []
+      : [{ label: 'Reason for retiring', value: tolerance.retirementReason }]),
   ];
 
   const links: HeaderAction[] =

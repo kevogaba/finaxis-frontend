@@ -300,15 +300,15 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 /exchange-rates` answers one code and no violations. Ask: a violation naming `rates[n]`.
 - **AG-42: a rate names people by id only.** `proposed_by` and `decided_by` need a user read to become names, so
   a reader without one sees "Another member". Ask: names beside the ids.
-- **AG-43: rates can only be decided one by one.** Up to 100 are proposed together. Ask: a bulk approve and reject.
-- **AG-44: an approved rate can't be revoked, and a superseded one doesn't link to its successor.** Ask: a
-  `superseded_by` field, and a retire route like the tolerances'.
+- **AG-43: rates can only be decided one by one. Answered:** `POST /exchange-rates/approve` and `/reject`, up to 100,
+  all or none. The list has checkboxes.
+- **AG-44: an approved rate can't be revoked, and a superseded one doesn't link to its successor. Answered:**
+  `POST /exchange-rates/{id}/revoke`, by someone other than its approver, and `superseded_by_rate_id`.
 - **AG-45: rates sort by when they were proposed, never by their date.** Ask: a sort by `rate_date`.
 - **AG-46: nothing says which tolerances are in force, or whether journals are being checked.** The list filters by
   status only, so the pages read one page of 100 approved tolerances. Ask: a currency filter, and a read of the
   check's state.
-- **AG-47: retiring a tolerance takes no reason.** Retiring the default stops the check for every currency, and the
-  record can't say why. Ask: a reason on retire.
+- **AG-47: retiring a tolerance takes no reason. Answered:** a reason is required, and kept as `retirement_reason`.
 - **AG-48: a journal refused by the check doesn't say which line, rate or band was involved.** Ask: the line number,
   the approved rate and its date in the refusal.
 - **AG-49: the revaluation preview doesn't report every refusal.** It names missing rates, but not a missing

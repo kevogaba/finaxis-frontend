@@ -79,6 +79,7 @@ const APPROVED: Tolerance = {
   decisionReason: null,
   retiredBy: null,
   retiredAt: null,
+  retirementReason: null,
 };
 const PENDING: Tolerance = {
   ...APPROVED,

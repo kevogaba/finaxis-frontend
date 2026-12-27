@@ -210,7 +210,6 @@ test.describe('exchange rates: deciding', () => {
     await expect(
       dialog(page).getByText(/It replaces the approved rate of 129\.5 KES per 1 USD/),
     ).toBeVisible();
-    await expect(dialog(page).getByText(/can't be revoked/)).toBeVisible();
     await dialog(page).getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(statusChip(page, 'Approved')).toBeVisible();
     await expect(button(page, 'Approve')).toHaveCount(0);
@@ -218,6 +217,60 @@ test.describe('exchange rates: deciding', () => {
     await main(page).getByRole('link', { name: 'All rates for this day' }).click();
     await expect(rowsOf(page, TABLE)).toHaveCount(3);
     await expect(table(page).getByText('Superseded')).toBeVisible();
+    await visit(page, USD_APPROVED, SEPT_4);
+    await main(page).getByRole('link', { name: 'The correction' }).click();
+    await expect(page).toHaveURL(new RegExp(EXCHANGE_RATE_IDS.usdCorrection));
+  });
+
+  test('approves the chosen rates together, leaving out their own', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'exchange-rates-as-both');
+    await enter(page, RATES, HEADING);
+    // Three wait; the EUR one is their own.
+    const choices = table(page).getByRole('checkbox', { name: /^Select (USD|EUR|GBP)/ });
+    await expect(choices).toHaveCount(2);
+    await table(page).getByRole('checkbox', { name: 'Select all rates you can decide' }).check();
+    await expect(mainText(page, '2 rates selected')).toBeVisible();
+    await expectNoSeriousOrCriticalViolations(page);
+    await button(page, 'Approve').click();
+    await expect(dialog(page).getByText(`${SEPT_7}: 129.75 KES per 1 USD`)).toBeVisible();
+    await dialog(page).getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: '2 exchange rates approved' }),
+    ).toBeVisible();
+    await expect(table(page).getByRole('checkbox')).toHaveCount(0);
+  });
+
+  test('rejects the chosen rates for one reason', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'exchange-rates-as-approver');
+    await enter(page, RATES, HEADING);
+    await table(page)
+      .getByRole('checkbox', { name: `Select ${SEPT_7}` })
+      .check();
+    await button(page, 'Reject').click();
+    await dialog(page).getByRole('textbox', { name: 'Reason for rejecting' }).fill('Wrong day');
+    await dialog(page).getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: '1 exchange rate rejected' }),
+    ).toBeVisible();
+    await visit(page, USD_PENDING, SEPT_7);
+    await expect(mainText(page, 'Wrong day')).toBeVisible();
+  });
+
+  test('someone other than its approver revokes a rate, with a reason', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'exchange-rates-as-both');
+    await enter(page, USD_APPROVED, SEPT_4);
+    await button(page, 'Revoke').click();
+    await dialog(page).getByRole('textbox', { name: 'Reason for revoking' }).fill('Wrong table');
+    await dialog(page).getByRole('button', { name: 'Revoke', exact: true }).click();
+    await expect(statusChip(page, 'Revoked')).toBeVisible();
+    await expect(mainText(page, 'Wrong table')).toBeVisible();
+    await expect(button(page, 'Revoke')).toHaveCount(0);
   });
 
   test('rejects with a reason that stays on the record', async ({ context, page }, testInfo) => {
@@ -252,7 +305,7 @@ test.describe('exchange rates: deciding', () => {
   }, testInfo) => {
     await authenticate(context, testInfo, 'exchange-rates-as-proposer');
     await enter(page, USD_APPROVED, SEPT_4);
-    await expect(mainText(page, /can't be revoked, only replaced/)).toBeVisible();
+    await expect(mainText(page, /^This is the rate in force/)).toBeVisible();
     await main(page).getByRole('link', { name: 'Propose a correction' }).click();
     await expect(page.getByRole('heading', { level: 1, name: NEW_HEADING })).toBeVisible();
     await expect(field(page, 'Currency 1')).toHaveValue('USD');

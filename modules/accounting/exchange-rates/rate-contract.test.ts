@@ -15,6 +15,10 @@ const WIRE = {
   decided_by: 'd1000000-0000-4000-8000-000000000002',
   decided_at: '2026-09-04T07:00:00Z',
   decision_reason: null,
+  superseded_by_rate_id: null,
+  revoked_by: null,
+  revoked_at: null,
+  revocation_reason: null,
   row_version: 1,
 };
 
@@ -33,6 +37,10 @@ describe('exchangeRateSchema', () => {
       decidedBy: WIRE.decided_by,
       decidedAt: WIRE.decided_at,
       decisionReason: null,
+      supersededByRateId: null,
+      revokedBy: null,
+      revokedAt: null,
+      revocationReason: null,
     });
   });
 

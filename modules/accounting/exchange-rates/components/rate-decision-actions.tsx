@@ -1,8 +1,13 @@
 'use client';
 
 import type { HeaderAction } from '@/components/data-display/header-actions';
-import { approveRateAction, rejectRateAction, withdrawRateAction } from '../rate-actions';
-import type { RateDecision } from '../rate-rules';
+import {
+  approveRateAction,
+  rejectRateAction,
+  revokeRateAction,
+  withdrawRateAction,
+} from '../rate-actions';
+import type { ExchangeRateDecision } from '../rate-rules';
 import { DecisionActions, type DecisionAct } from './decision-actions';
 
 interface RateDecisionActionsProps {
@@ -10,31 +15,32 @@ interface RateDecisionActionsProps {
   /** Names the header's menu. */
   subject: string;
   /** What the caller may do now, from `openRateDecisions`. */
-  decisions: readonly RateDecision[];
+  decisions: readonly ExchangeRateDecision[];
   /** Other places to go from here: always in the menu. */
   links?: readonly HeaderAction[];
   /** What approving does, naming the rate it replaces (`approveRateDescription`). */
   approveDescription: string;
+  revokeDescription: string;
   contextOrganisationId?: string;
 }
 
-/** Approve, reject and withdraw on a pending exchange rate. */
+/** Approve, reject and withdraw on a pending exchange rate; revoke on the one in force. */
 export function RateDecisionActions({
   rateId,
   subject,
   decisions,
   links,
   approveDescription,
+  revokeDescription,
   contextOrganisationId,
 }: RateDecisionActionsProps) {
-  const copy: Record<RateDecision, Omit<DecisionAct, 'kind'>> = {
+  const copy: Record<ExchangeRateDecision, Omit<DecisionAct, 'kind'>> = {
     approve: {
       label: 'Approve',
       title: 'Approve this exchange rate?',
       description: approveDescription,
       success: 'Exchange rate approved',
       destructive: false,
-      needsReason: false,
       action: approveRateAction,
     },
     reject: {
@@ -43,7 +49,7 @@ export function RateDecisionActions({
       description: 'It is closed without being used. The reason is kept on the record.',
       success: 'Exchange rate rejected',
       destructive: true,
-      needsReason: true,
+      reasonLabel: 'Reason for rejecting',
       action: rejectRateAction,
     },
     withdraw: {
@@ -52,8 +58,16 @@ export function RateDecisionActions({
       description: 'It is closed without being used. You can propose it again.',
       success: 'Exchange rate withdrawn',
       destructive: true,
-      needsReason: false,
       action: withdrawRateAction,
+    },
+    revoke: {
+      label: 'Revoke',
+      title: 'Revoke this exchange rate?',
+      description: revokeDescription,
+      success: 'Exchange rate revoked',
+      destructive: true,
+      reasonLabel: 'Reason for revoking',
+      action: revokeRateAction,
     },
   };
   return (

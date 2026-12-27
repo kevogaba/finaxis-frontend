@@ -299,6 +299,7 @@ export const EXCHANGE_RATE_STATUSES: ReferenceTable = [
   { value: 'REJECTED', label: 'Rejected' },
   { value: 'WITHDRAWN', label: 'Withdrawn' },
   { value: 'SUPERSEDED', label: 'Superseded' },
+  { value: 'REVOKED', label: 'Revoked' },
 ];
 
 /** `ExchangeRateToleranceStatus`, `domain/ExchangeRateModel.kt`. */

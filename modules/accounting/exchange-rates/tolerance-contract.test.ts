@@ -14,6 +14,7 @@ const WIRE = {
   decision_reason: null,
   retired_by: null,
   retired_at: null,
+  retirement_reason: null,
   row_version: 0,
 };
 

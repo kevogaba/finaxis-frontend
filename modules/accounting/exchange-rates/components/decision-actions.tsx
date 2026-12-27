@@ -15,8 +15,8 @@ export interface DecisionAct {
   description: string;
   success: string;
   destructive: boolean;
-  /** Asks for a required reason (a rejection). */
-  needsReason: boolean;
+  /** Asks for a required reason, under this label. */
+  reasonLabel?: string;
   action: (previous: ActionResult | null, formData: FormData) => Promise<ActionResult>;
 }
 
@@ -34,7 +34,7 @@ interface DecisionActionsProps {
 }
 
 /**
- * A record's header decisions: Approve is the next step, and Reject, Withdraw or Retire is outlined.
+ * A record's header decisions: Approve is the next step, and Reject, Withdraw, Retire or Revoke is outlined.
  * Shared by exchange rates, tolerances and balance-watch thresholds.
  */
 export function DecisionActions({
@@ -53,8 +53,8 @@ export function DecisionActions({
   const actions = acts.map((act): HeaderAction => ({
     id: act.kind,
     label: act.label,
-    // The only act that ends something in force.
-    danger: act.kind === 'retire',
+    // The acts that end something in force.
+    danger: act.kind === 'retire' || act.kind === 'revoke',
     onSelect: () => {
       setOpen(act.kind);
     },
@@ -84,13 +84,13 @@ export function DecisionActions({
           },
         };
         const idInput = <input type="hidden" name={idField} value={recordId} />;
-        return act.needsReason ? (
+        return act.reasonLabel !== undefined ? (
           <ReasonDialog
             key={act.kind}
             {...shared}
             tone={act.destructive ? 'error' : 'default'}
             reason="required"
-            reasonLabel="Reason for rejecting"
+            reasonLabel={act.reasonLabel}
             reasonMinLength={1}
             fields={() => idInput}
           />

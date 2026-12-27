@@ -20,8 +20,18 @@ import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { ExchangeRatesTable } from '@/modules/accounting/exchange-rates/components/exchange-rates-table';
+import {
+  RateSelectionBar,
+  RateSelectionProvider,
+} from '@/modules/accounting/exchange-rates/components/rate-selection';
 import { parseRatesQuery } from '@/modules/accounting/exchange-rates/rate-query';
-import { canReadRates, RATES_PATH } from '@/modules/accounting/exchange-rates/rate-rules';
+import {
+  canReadRates,
+  openRateDecisions,
+  RATES_PATH,
+  rateText,
+  rateTitle,
+} from '@/modules/accounting/exchange-rates/rate-rules';
 import { listExchangeRates } from '@/modules/accounting/exchange-rates/rate-service';
 import { EXCHANGE_RATE_STATUSES, EXCHANGE_RATE_TYPES } from '@/modules/accounting/reference-data';
 
@@ -39,7 +49,7 @@ export default async function ExchangeRatesPage({ searchParams }: ExchangeRatesP
   const profile = selected.kind === 'resolved' ? selected.profile : undefined;
   const holder = permissionHolder(profile);
 
-  if (profile === undefined || !canReadRates(holder)) {
+  if (selected.kind !== 'resolved' || profile === undefined || !canReadRates(holder)) {
     return (
       <Paper>
         <ForbiddenState />
@@ -66,6 +76,9 @@ export default async function ExchangeRatesPage({ searchParams }: ExchangeRatesP
   }
 
   const names = await resolveUserNames(rates.map((rate) => rate.proposedBy));
+  const decidable = rates
+    .filter((rate) => openRateDecisions(rate, profile.user_id, holder).open.includes('approve'))
+    .map((rate) => ({ id: rate.id, title: rateTitle(rate), text: rateText(rate) }));
   const filtered =
     query.currency !== null ||
     query.type !== null ||
@@ -116,12 +129,18 @@ export default async function ExchangeRatesPage({ searchParams }: ExchangeRatesP
             </Box>
           )}
           {rates.length > 0 && (
-            <ExchangeRatesTable
-              rates={rates}
-              names={names}
-              callerId={profile.user_id}
-              timeZone={timeZone}
-            />
+            <RateSelectionProvider rates={decidable}>
+              {decidable.length > 0 && (
+                <RateSelectionBar contextOrganisationId={selected.context.organization.id} />
+              )}
+              <ExchangeRatesTable
+                rates={rates}
+                names={names}
+                callerId={profile.user_id}
+                timeZone={timeZone}
+                selectable={new Set(decidable.map((rate) => rate.id))}
+              />
+            </RateSelectionProvider>
           )}
           {rates.length === 0 &&
             (filtered ? (
