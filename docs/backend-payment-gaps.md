@@ -103,3 +103,9 @@ payout's page looks for it among the newest 100 cheques written for its member.
 `GET /reconciliation-exceptions` answers the IDs of the statement's line and of what we recorded, without their amount, reference or
 direction. **Workaround:** the list reads each difference on the page once, with the receipt or payout it is about. A movement between
 accounts shows no amount there.
+
+## PG-18 (P3): the list of unidentified money doesn't say what came with it
+
+`GET /suspense-items` answers the receipt's id, without its reference, what the payer wrote or the account it came to, and it doesn't say
+whether an answer waits for a decision. Nothing finds an item by its receipt. **Workaround:** the list reads the receipt and the item of
+each row once, and a receipt links to the list, not to its own item.

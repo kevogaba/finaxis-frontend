@@ -146,6 +146,8 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'receipt.record': ['receipt.view'],
   'receipt.request_reversal': ['receipt.view'],
   'receipt.approve_reversal': ['receipt.view'],
+  'suspense.resolve': ['receipt.view'],
+  'suspense.approve': ['receipt.view'],
   'statement.import': ['statement.view'],
   'reconciliation_exception.resolve': ['statement.view'],
   'payout.prepare': ['payout.view'],

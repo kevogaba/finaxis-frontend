@@ -27,6 +27,10 @@ export const RECEIPT_RECORD = 'receipt.record';
 export const RECEIPT_REQUEST_REVERSAL = 'receipt.request_reversal';
 export const RECEIPT_APPROVE_REVERSAL = 'receipt.approve_reversal';
 
+/** Saying whose unidentified money is, and approving what somebody else said, both at its branch. */
+export const SUSPENSE_RESOLVE = 'suspense.resolve';
+export const SUSPENSE_APPROVE = 'suspense.approve';
+
 /** Money on its way to members, read at its own branch. Where a member is paid is read and changed at
  * their home branch, and every member's together only tenant-wide. */
 export const PAYOUT_VIEW = 'payout.view';

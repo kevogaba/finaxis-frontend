@@ -30,7 +30,7 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     requiresAny: [RECEIPT_VIEW],
     anyBranch: true,
     // The page's other tabs, with their records.
-    ownPages: /^\/payments\/(cheques|undo-requests)(\/|$)/,
+    ownPages: /^\/payments\/(cheques|unidentified|undo-requests)(\/|$)/,
   },
   {
     href: '/payments/payouts',

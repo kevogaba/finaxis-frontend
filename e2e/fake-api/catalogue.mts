@@ -191,6 +191,8 @@ till_session.supervise MUTATION TENANT HIGH payments till.view                Su
 cash_transfer.request MUTATION TENANT MEDIUM payments till.view               Request cash transfers
 cash_transfer.approve MUTATION TENANT HIGH payments till.view                 Approve cash transfers
 teller_transaction.approve MUTATION TENANT HIGH payments till.view            Approve cash above a teller's limit
+suspense.resolve MUTATION TENANT MEDIUM payments   receipt.view              Say whose suspense money is
+suspense.approve MUTATION TENANT HIGH   payments   receipt.view              Approve suspense resolutions
 statement.view VIEW    TENANT   MEDIUM   payments   -                         View statements
 statement.import MUTATION TENANT MEDIUM  payments   statement.view            Import statements
 reconciliation_exception.resolve MUTATION TENANT HIGH payments statement.view Resolve reconciliation exceptions
