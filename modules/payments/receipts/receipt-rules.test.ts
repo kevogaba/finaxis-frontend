@@ -43,6 +43,9 @@ describe('receipt rules', () => {
     expect(made).toBe('COUNTER-0B6F2F3A1C2D');
     expect(typedReference(made)).toBeNull();
     expect(typedReference('SLIP-4471')).toBe('SLIP-4471');
+    expect(typedReference('CHEQUE:01:000184:1e000000-0000-4000-8000-000000000004')).toBe(
+      'Cheque 000184',
+    );
   });
 
   it('puts only the id and the amount in the address', () => {

@@ -97,9 +97,12 @@ const NO_REFERENCE = 'COUNTER-';
 export const counterReference = (idempotencyKey: string): string =>
   `${NO_REFERENCE}${idempotencyKey.replaceAll('-', '').slice(0, 12).toUpperCase()}`;
 
-/** The reference somebody typed; `null` for one made for them. */
+/** The reference somebody typed; `null` for one made for them. A cheque's is made of its bank, its
+ * number and the member's id, and only its number is read out. */
 export const typedReference = (reference: string): string | null =>
-  reference.startsWith(NO_REFERENCE) ? null : reference;
+  reference.startsWith(NO_REFERENCE)
+    ? null
+    : reference.replace(/^CHEQUE:[0-9A-Z]+:([0-9A-Z]+):.*$/, 'Cheque $1');
 
 /** Why the holder of a till can't take a member's cash with it now, or `null` when they can. */
 export function cashRefusal(

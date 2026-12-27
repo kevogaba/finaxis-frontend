@@ -32,7 +32,7 @@ const RECORD = 'receipt.record';
 /** What a teller takes on their own. */
 const TELLER_LIMIT = 500_000;
 
-const receiptsOf = ({ state, organisation }: AccessContext) =>
+export const receiptsOf = ({ state, organisation }: AccessContext) =>
   (state.receipts ??= []).filter(({ organisationId }) => organisationId === organisation.id);
 
 const receiptWire = (receipt: FakeReceipt) => ({
@@ -75,7 +75,10 @@ const detailsWire = (receipt: FakeReceipt) => ({
   payer_reference: receipt.payer,
 });
 
-function reader(context: RouteContext): { access: AccessContext; visibility: BranchVisibility } {
+export function receiptReader(context: RouteContext): {
+  access: AccessContext;
+  visibility: BranchVisibility;
+} {
   const access = requireContext(context);
   requireTenantContext(access);
   const visibility = branchVisibility(access, VIEW);
@@ -95,7 +98,7 @@ function dateParameter(context: RouteContext, name: string): string | null {
 }
 
 function list(context: RouteContext): void {
-  const { access, visibility } = reader(context);
+  const { access, visibility } = receiptReader(context);
   const from = dateParameter(context, 'from');
   const to = dateParameter(context, 'to');
   const { query } = context;
@@ -125,7 +128,7 @@ function list(context: RouteContext): void {
 
 function found(context: RouteContext): { access: AccessContext; receipt: FakeReceipt } {
   const id = pathId(context, 'receipt_id');
-  const { access, visibility } = reader(context);
+  const { access, visibility } = receiptReader(context);
   const receipt = receiptsOf(access).find((candidate) => candidate.id === id);
   if (!receipt || !canSee(visibility, receipt.branchId)) throw unseen(visibility);
   return { access, receipt };
@@ -175,7 +178,7 @@ function planOf(obligations: readonly FakeObligation[], amount: number): Plan {
   return { parts, held: left };
 }
 
-function payingMember(access: AccessContext, id: string): FakeMember {
+export function payingMember(access: AccessContext, id: string): FakeMember {
   const member = access.state.members?.find(
     (candidate) => candidate.id === id && candidate.organisationId === access.organisation.id,
   );
@@ -186,7 +189,7 @@ function payingMember(access: AccessContext, id: string): FakeMember {
   return member;
 }
 
-function amountOf(raw: string): number {
+export function amountOf(raw: string): number {
   if (/\.\d\d\d*[1-9]/.test(raw) || Number(raw) <= 0) {
     throw refuse(422, 'amount_invalid', 'The amount is positive and fits the currency.');
   }
@@ -258,7 +261,7 @@ function statedPlan(value: unknown, open: readonly FakeObligation[], amount: num
 }
 
 /** Pays what a member can pay, as stated or as the by-laws have it, and holds the rest for them. */
-function paid(
+export function paid(
   access: AccessContext,
   member: FakeMember,
   branchId: string,
@@ -288,7 +291,7 @@ function paid(
   return { byPolicy, parts };
 }
 
-function keep(
+export function keepReceipt(
   access: AccessContext,
   made: Omit<FakeReceipt, 'id' | 'organisationId' | 'number' | 'recordedBy' | 'reversedAt'>,
 ): FakeReceipt {
@@ -354,7 +357,7 @@ async function receive(context: RouteContext): Promise<void> {
         member === null
           ? { byPolicy: true, parts: [] }
           : paid(access, member, account.branchId, amount, body.split);
-      const receipt = keep(access, {
+      const receipt = keepReceipt(access, {
         channel: account.kind === 'BANK' ? 'BANK' : 'MOBILE_MONEY',
         ...{ branchId: account.branchId, accountId, sessionId: null, memberId, employerId },
         ...{ amount: given, byPolicy, parts, businessDate: today, valueDate, reference, payer },
@@ -408,7 +411,7 @@ async function takeCash(context: RouteContext): Promise<void> {
       }
       const { byPolicy, parts } = paid(access, member, till.branchId, amount, body.split);
       const now = new Date().toISOString();
-      const receipt = keep(access, {
+      const receipt = keepReceipt(access, {
         ...{ channel: 'CASH', branchId: till.branchId, accountId: null, sessionId: id },
         ...{ memberId, employerId: null, amount: given, status: 'ALLOCATED', byPolicy },
         ...{ businessDate: session.businessDate, valueDate: session.businessDate },
