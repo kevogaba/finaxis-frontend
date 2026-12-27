@@ -98,6 +98,9 @@ describe('kycNote', () => {
 describe('standingLimits', () => {
   it('says each reason once, the plain one only when nothing says more', () => {
     expect(standingLimits([])).toEqual([]);
+    expect(standingLimits(['SHARE_BUILDUP_OVERDUE'])).toEqual([
+      'They have paid less for their shares than is due by now.',
+    ]);
     expect(standingLimits(['NOT_ACTIVE', 'SUSPENDED', 'KYC_EXPIRED'])).toEqual([
       'The member is suspended.',
       'Their KYC is out of date: a review is overdue, or an identity number or document has expired.',

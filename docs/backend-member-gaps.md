@@ -17,6 +17,7 @@ listed here so that it can be raised in the platform repository.
 
 At `a3dd670`: MG-1 to MG-12 are **closed**, MG-13 to MG-20 are still open, and MG-21 to MG-23 are new. Pull request 808 closes none.
 At `69e98b8`: none of those is closed, and MG-24 to MG-27 are new.
+At `b3ff124`: MG-26 and MG-27 are answered by an open platform pull request, and the others are being closed there too.
 
 | Area                                    | Gaps still open            |
 | --------------------------------------- | -------------------------- |

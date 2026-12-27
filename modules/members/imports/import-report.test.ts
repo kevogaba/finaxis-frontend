@@ -38,6 +38,9 @@ describe('the report of a trial run', () => {
 
   it('says every finding of the platform in words, and one it doesn’t know as it is', () => {
     expect(findingText('member_number_taken')).toBe('A member already has this number.');
+    expect(findingText('exit_reason_not_allowed')).toBe(
+      'Only a member who left has a reason they left.',
+    );
     expect(findingText('something_new')).toBe('Something new');
   });
 });

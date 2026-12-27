@@ -186,6 +186,30 @@ const WORDING: readonly (readonly [string, string, string | null, string])[] = [
     null,
     'Namba yako ya uthibitisho ni {code}. Mpe afisa wetu tu ikiwa unakubali ombi hilo.',
   ],
+  [
+    'member.contact.changed',
+    'en',
+    null,
+    'The contact details of your membership ({member_number}) have been changed. If you did not ask for this, contact our office.',
+  ],
+  [
+    'member.contact.changed',
+    'sw',
+    null,
+    'Mawasiliano ya uanachama wako ({member_number}) yamebadilishwa. Kama hukuomba mabadiliko haya, wasiliana na ofisi yetu.',
+  ],
+  [
+    'member.shares.overdue',
+    'en',
+    'Your member shares',
+    'Your payment for member shares is behind. Please contact our office. Member number: {member_number}.',
+  ],
+  [
+    'member.shares.overdue',
+    'sw',
+    'Hisa zako za uanachama',
+    'Malipo ya hisa zako za uanachama yamechelewa. Tafadhali wasiliana na ofisi yetu. Namba ya uanachama: {member_number}.',
+  ],
 ];
 
 const CODE_EVENT = 'member.acknowledgement.requested';
@@ -199,6 +223,8 @@ const MORE_PLACEHOLDERS: Record<string, readonly string[]> = {
   'member.dormant': ['member_number'],
   'member.exit.requested': ['member_number'],
   'member.exited': ['member_number'],
+  'member.contact.changed': ['member_number'],
+  'member.shares.overdue': ['member_number'],
   [CODE_EVENT]: ['code'],
 };
 
@@ -211,7 +237,7 @@ const placeholdersOf = (eventCode: string) => [
 const seededId = (index: number) =>
   `1c000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`;
 
-/** The platform's 46 texts: an SMS and an email each, and the confirmation code by SMS alone. */
+/** The platform's texts: an SMS and an email each, or an SMS alone where there is no subject. */
 function platformTemplates(): FakeMessageTemplate[] {
   const texts = WORDING.flatMap(([eventCode, language, subject, sentence]) => {
     const greeting = language === 'sw' ? 'Ndugu' : 'Dear';

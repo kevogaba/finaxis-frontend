@@ -197,6 +197,19 @@ describe('what an exit still needs', () => {
         ],
       }),
     ).toEqual(['Savings has to clear the member: balance not zero, held.']);
+    expect(
+      exitBlockers({
+        ...open,
+        daysRemaining: 0,
+        clearance: [
+          { product: 'shares', reasons: ['shares_not_transferred', 'share_request_pending', 'x'] },
+        ],
+      }),
+    ).toEqual([
+      'The member still holds shares. They are not paid back, so they have to go to another member or pay off a loan.',
+      'A request about the member’s shares has to be decided.',
+      'Shares has to clear the member: x.',
+    ]);
   });
 
   it('is a change that waits, where the platform names nothing else', () => {

@@ -67,6 +67,16 @@ export const MESSAGE_EVENTS: readonly MessageEvent[] = [
     'Sent to each nominee once the exit of a member who died is complete. The name in it is the member’s.',
   ),
   event(
+    'member.contact.changed',
+    'Phone number changed',
+    'Sent to the number it was, when a member’s phone number changes.',
+  ),
+  event(
+    'member.shares.overdue',
+    'Payment for shares behind',
+    'Sent when a member has paid less for their shares than is due.',
+  ),
+  event(
     'member.acknowledgement.requested',
     'Confirmation code',
     'Sent when a person has to confirm something to an officer.',
