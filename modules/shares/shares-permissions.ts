@@ -15,6 +15,11 @@ export const SHARE_TRANSFER_APPROVE = 'share_transfer.approve';
 export const SHARE_OFFSET_REQUEST = 'share_offset.request';
 export const SHARE_OFFSET_APPROVE = 'share_offset.approve';
 
+/** Dividends, all checked tenant-wide: a dividend is the institution's. */
+export const DIVIDEND_VIEW = 'dividend.view';
+export const DIVIDEND_PREPARE = 'dividend.prepare';
+export const DIVIDEND_APPROVE = 'dividend.approve';
+
 /** The reads a BRANCH grant at any branch opens (BG-03). */
 export const SHARES_ANY_BRANCH_CODES: readonly string[] = [SHARE_ACCOUNT_VIEW];
 
@@ -23,8 +28,12 @@ export const viewsShareAccounts = (holder: PermissionHolder): boolean =>
 
 /** Whether the holder sees the Shares workspace: a read of one of its pages. */
 export const holdsSharesAccess = (holder: PermissionHolder): boolean =>
-  viewsShareAccounts(holder) || canTenantWide(holder, SHARE_PRODUCT_VIEW);
+  viewsShareAccounts(holder) ||
+  canTenantWide(holder, DIVIDEND_VIEW) ||
+  canTenantWide(holder, SHARE_PRODUCT_VIEW);
 
 /** Where the workspace opens. For a holder `holdsSharesAccess` admits, so the last needs no check. */
-export const sharesLanding = (holder: PermissionHolder): string =>
-  viewsShareAccounts(holder) ? '/shares/accounts' : '/shares/products';
+export const sharesLanding = (holder: PermissionHolder): string => {
+  if (viewsShareAccounts(holder)) return '/shares/accounts';
+  return canTenantWide(holder, DIVIDEND_VIEW) ? '/shares/dividends' : '/shares/products';
+};

@@ -338,6 +338,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   an unbounded list. Behind on shares (`/shares/behind`) is a keyset list whose page may be empty and still have a next one:
   say that there are more to check, never that nobody is behind, and pass `CursorPaginationBar` `sparse` (plan
   `docs/superpowers/plans/2026-12-26-shares-07-behind.md`).
+  The dividend forms' Surplus picker (`surplusOptions`: the newest 10 posted appropriations, one read each, because the
+  platform's list names no lines, SG-10), their rate for each share product (one page of 100 products, saying so when there are
+  more) and the product names on a dividend's record are a thirty-sixth, named exception: a picker's option set, a form's
+  fields and a name lookup, no licence for an unbounded list. The dividends and a dividend's accounts are paginated (plan
+  `docs/superpowers/plans/2026-12-26-shares-09-dividends.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -449,8 +454,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `reversesPaymentsOf` (`modules/shares/accounts/payment-rules.ts`), and say which branch to select otherwise. The payer is
   found by number through the member search, and only their id goes in the address. Asking for a transfer posts nothing;
   approving one posts, so it needs the account's branch selected (`modules/shares/requests/request-rules.ts`). A loan offset
-  is never approved here: the module that lends approves it with the loan. The platform's gaps:
-  `docs/backend-share-gaps.md`.
+  is never approved here: the module that lends approves it with the loan. Dividends (`/shares/dividends`) are checked
+  tenant-wide on every route. Work the platform does in a job (the figures, the posting) is followed with `KeepCurrent`, and an
+  approver always sees the tax and what members get first (`getDividendTotals`): never offer Approve without them. The
+  platform's gaps: `docs/backend-share-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

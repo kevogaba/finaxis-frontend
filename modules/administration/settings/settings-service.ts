@@ -31,7 +31,8 @@ export async function readMakerCheckerSwitch(
     | 'member_exit_completion'
     | 'share_products'
     | 'share_transfers'
-    | 'share_reversals',
+    | 'share_reversals'
+    | 'dividends',
   holder: PermissionHolder,
 ): Promise<SwitchState> {
   if (!canTenantWide(holder, 'settings.view')) return 'unknown';

@@ -51,6 +51,7 @@ test.describe('fake API tenant settings', () => {
       'member_number_padding',
       'member_number_prefix',
       'require_maker_checker_for_branch_creation',
+      'require_maker_checker_for_dividends',
       'require_maker_checker_for_guarantor_forms',
       'require_maker_checker_for_member_exit_cancellation',
       'require_maker_checker_for_member_exit_completion',

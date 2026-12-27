@@ -68,3 +68,10 @@ the account instead of stating an amount.
 doesn't say which parts have been transferred, only how much in all.
 **Workaround:** the names come from the member's related parties, for a reader who can view members. Whoever asks for the
 transfers keeps track of whose part is done.
+
+## SG-10 (P3): which appropriations hold a dividend can't be asked for
+
+`GET /accounting/surplus-appropriations` has no filter for a `DIVIDEND` line and its rows name no lines. A dividend also
+doesn't say whether a payout is still running, or when the last one ended.
+**Workaround:** the form that declares one reads the newest 10 posted appropriations one by one and offers those with a
+dividend line. After Pay out, the page follows the dividend for 30 seconds.
