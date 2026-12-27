@@ -53,6 +53,8 @@ export const viewsPayouts = (holder: PermissionHolder): boolean => canAnywhere(h
 /** Whether the holder sees where every member is paid. */
 export const viewsAllPayoutAccounts = (holder: PermissionHolder): boolean =>
   canTenantWide(holder, PAYOUT_VIEW);
+/** A payment file holds payouts of every branch. */
+export const viewsPaymentFiles = viewsAllPayoutAccounts;
 export const viewsSettlementAccounts = (holder: PermissionHolder): boolean =>
   canTenantWide(holder, SETTLEMENT_ACCOUNT_VIEW);
 

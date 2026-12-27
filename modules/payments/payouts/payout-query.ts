@@ -17,6 +17,8 @@ export interface PayoutQuery {
   status?: PayoutStatus;
   branchId?: string;
   memberId?: string;
+  /** The payment file they are in; no list's address names one. */
+  batchId?: string;
   page: number;
   size: number;
 }
@@ -47,6 +49,7 @@ export const payoutListApi = (query: PayoutQuery): string =>
     status: query.status,
     branch_id: query.branchId,
     member_id: query.memberId,
+    payout_batch_id: query.batchId,
     page: query.page,
     size: query.size,
   })}`;

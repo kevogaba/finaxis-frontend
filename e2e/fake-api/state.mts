@@ -1170,6 +1170,25 @@ export interface FakePayout {
   rowVersion: number;
 }
 
+/** Payouts that leave in one file (platform #572, V116). Its payouts name it. */
+export interface FakePaymentFile {
+  id: string;
+  organisationId: string;
+  accountId: string;
+  layoutId: string;
+  count: number;
+  total: string;
+  status: 'PENDING' | 'APPROVED' | 'EXPORTED' | 'SETTLED' | 'REJECTED' | 'WITHDRAWN';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  selfApproved: boolean;
+  exportedAt: string | null;
+  rowVersion: number;
+}
+
 /** Cash above a teller's own limit (platform #578, V120). */
 export interface FakeTellerApproval {
   id: string;
@@ -1719,6 +1738,7 @@ export interface RunState {
   undoRequests?: FakeUndoRequest[];
   payoutAccounts?: FakePayoutAccount[];
   payouts?: FakePayout[];
+  paymentFiles?: FakePaymentFile[];
   /** The newest last. */
   receipts?: FakeReceipt[];
   /** The newest last. */

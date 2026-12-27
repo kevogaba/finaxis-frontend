@@ -21,7 +21,11 @@ import { accountPath } from '@/modules/payments/accounts/settlement-account-rule
 import { getAccount } from '@/modules/payments/accounts/settlement-account-service';
 import { memberPaymentsPath } from '@/modules/payments/held/held-rules';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
-import { viewsSettlementAccounts } from '@/modules/payments/payments-permissions';
+import {
+  viewsPaymentFiles,
+  viewsSettlementAccounts,
+} from '@/modules/payments/payments-permissions';
+import { paymentFilePath } from '@/modules/payments/payment-files/payment-file-rules';
 import {
   payoutAccountPath,
   endingOf,
@@ -132,6 +136,18 @@ export default async function PayoutPage({ params }: { params: Promise<{ payoutI
             ),
           },
         ]),
+    ...(payout.batchId !== null && viewsPaymentFiles(holder)
+      ? [
+          {
+            label: 'Payment file',
+            value: (
+              <Link component={NextLink} href={paymentFilePath(payout.batchId)}>
+                Open its file
+              </Link>
+            ),
+          },
+        ]
+      : []),
     ...(payout.externalReference === null
       ? []
       : [{ label: 'Their reference', value: payout.externalReference }]),

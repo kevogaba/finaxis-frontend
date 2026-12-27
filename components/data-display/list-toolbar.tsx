@@ -13,6 +13,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import NextLink from '@/components/navigation/next-link';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
+import { useUnsavedChangesGuard } from '@/components/navigation/unsaved-changes';
 import { useListNavigation, useListNavigationPending } from './use-list-navigation';
 
 export type ToolbarField =
@@ -27,6 +28,9 @@ export type ToolbarField =
       /** Params to delete in the same navigation when this field changes (e.g. a stale
        * dependent filter that would otherwise leave an out-of-range Select value). */
       clears?: readonly string[];
+      /** Another choice shows different rows, so what the page holds unsaved (ticked rows) is lost:
+       * ask first. Other filters and paging never ask. */
+      discardsUnsaved?: boolean;
     }
   | {
       kind: 'search';
@@ -229,6 +233,7 @@ export function ListToolbar({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const navigateList = useListNavigation();
+  const { guard } = useUnsavedChangesGuard();
   const browserTimeZone = useBrowserTimeZone();
   const clearFiltersRef = useRef<HTMLAnchorElement>(null);
   // The date and datetime inputs are uncontrolled, so a navigation that lands on the URL they
@@ -322,7 +327,12 @@ export function ListToolbar({
                 value={value}
                 displayEmpty
                 onChange={(event) => {
-                  setParam(field.name, event.target.value, field.clears);
+                  const next = event.target.value;
+                  const apply = () => {
+                    setParam(field.name, next, field.clears);
+                  };
+                  if (field.discardsUnsaved) guard(apply);
+                  else apply();
                 }}
               >
                 {field.allLabel !== undefined && <MenuItem value={ALL}>{field.allLabel}</MenuItem>}

@@ -97,6 +97,7 @@ function list(context: RouteContext): void {
     .filter((one) => canSee(visibility, one.branchId) && is('branch_id', one.branchId))
     .filter((one) => is('status', one.status) && is('channel', one.channel))
     .filter((one) => is('member_id', one.memberId) && is('payout_number', one.number))
+    .filter((one) => is('payout_batch_id', one.batchId ?? ''))
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   sendJson(res, 200, pageOf(rows.map(payoutWire), query));
 }
