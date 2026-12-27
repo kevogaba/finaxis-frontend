@@ -20,6 +20,7 @@ export function SplitSection({
   amount,
   read,
   rows,
+  usual = true,
 }: {
   form: UseFormReturn<PaymentValues>;
   amount: string;
@@ -27,6 +28,8 @@ export function SplitSection({
   read: MemberObligations;
   /** The same obligations, in the same order, as the table names them. */
   rows: readonly ObligationRow[];
+  /** Off where the by-laws pay nothing with it, so there is no usual split to go back to. */
+  usual?: boolean;
 }) {
   const [changed, parts] = useWatch({ control, name: ['changed', 'parts'] });
   return (
@@ -56,16 +59,18 @@ export function SplitSection({
           <Alert severity="info" role="note">
             Type what the member asks for. Whatever you give to nothing is held for them.
           </Alert>
-          <Button
-            variant="text"
-            sx={{ justifySelf: 'start' }}
-            onClick={() => {
-              setValue('changed', false, { shouldDirty: true });
-              setValue('parts', splitRows(read), { shouldValidate: true });
-            }}
-          >
-            Go back to the usual split
-          </Button>
+          {usual && (
+            <Button
+              variant="text"
+              sx={{ justifySelf: 'start' }}
+              onClick={() => {
+                setValue('changed', false, { shouldDirty: true });
+                setValue('parts', splitRows(read), { shouldValidate: true });
+              }}
+            >
+              Go back to the usual split
+            </Button>
+          )}
         </>
       )}
     </>

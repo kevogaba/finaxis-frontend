@@ -55,7 +55,7 @@ describe('taking cash', () => {
       ['parts.0.amount', 'This takes less than that now.'],
     ]);
     expect(messages([part('600'), part('500', 'b'), part('', 'c')])).toEqual([
-      ['parts.1.amount', 'This gives away more than the member paid.'],
+      ['parts.1.amount', 'This gives away more than there is.'],
     ]);
     expect(messages([part('x')])).toHaveLength(1);
     // The by-laws' own split is not the teller's to get wrong.

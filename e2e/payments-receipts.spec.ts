@@ -132,7 +132,7 @@ test.describe('taking cash', () => {
     await savers.fill('5000');
     await expect(mainText(page, 'Too much given')).toBeVisible();
     await button(page, /^Take KES/).click();
-    await expect(mainText(page, 'This gives away more than the member paid.')).toBeVisible();
+    await expect(mainText(page, 'This gives away more than there is.')).toBeVisible();
     await field(page, 'This payment, Bounced cheque fee').fill('');
     await field(page, 'This payment, Ordinary shares').fill('');
     await savers.fill('3500');

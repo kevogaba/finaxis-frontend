@@ -58,6 +58,8 @@ import {
   isIndividual,
   memberTypeLabel,
 } from '@/modules/members/register/member-rules';
+import { memberPaymentsPath } from '@/modules/payments/held/held-rules';
+import { viewsReceipts } from '@/modules/payments/payments-permissions';
 import { memberSharesPath } from '@/modules/shares/accounts/share-account-rules';
 import { viewsShareAccounts } from '@/modules/shares/shares-permissions';
 
@@ -319,6 +321,10 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           },
           ...(admitted && viewsShareAccounts(holder)
             ? [{ href: memberSharesPath(memberId), label: 'Shares' }]
+            : []),
+          // An applicant's too: their entrance fee is held until they are admitted.
+          ...(viewsReceipts(holder)
+            ? [{ href: memberPaymentsPath(memberId), label: 'Payments' }]
             : []),
           ...(admitted
             ? [

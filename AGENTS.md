@@ -368,6 +368,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `docs/superpowers/plans/2026-12-27-payments-09-teller-approvals.md`).
   The requests to undo a receipt (`/payments/undo-requests`) are paginated, and each row's receipt and member are one read each, at most
   the page's size, because a request names only its receipt (PG-14; plan `docs/superpowers/plans/2026-12-27-payments-10-undoing.md`).
+  The money held for a member (`/members/[memberId]/payments`, `getHeldMoney`: one amount for each branch that holds some) and what it can
+  pay are a forty-fourth, named exception: one member's own bounded sets, which the platform answers whole; no licence for an unbounded
+  list. Their receipts on the same tab are paginated (plan `docs/superpowers/plans/2026-12-27-payments-11-held-money.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

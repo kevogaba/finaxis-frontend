@@ -39,21 +39,21 @@ function payerOf({ memberId, employerId }: Receipt, { members, employers }: Paye
   return { name: employers.get(employerId) ?? `Employer ${shortId(employerId)}`, number: null };
 }
 
-/** Money received, the newest first. */
+/** Money received, the newest first. Without `names` they are one member's, on their own record. */
 export function ReceiptTable({
   receipts,
   names,
 }: {
   receipts: readonly Receipt[];
-  names: PayerNames;
+  names?: PayerNames;
 }) {
   return (
     <TableContainer tabIndex={0} role="region" aria-label="Receipts table">
-      <Table aria-label="Receipts" sx={{ minWidth: 820 }}>
+      <Table aria-label="Receipts" sx={{ minWidth: names ? 820 : 640 }}>
         <TableHead>
           <TableRow>
             <TableCell>Receipt</TableCell>
-            <TableCell>Member or employer</TableCell>
+            {names && <TableCell>Member or employer</TableCell>}
             <TableCell>Came by</TableCell>
             <TableCell sx={NUMERIC}>Amount</TableCell>
             <TableCell>Date</TableCell>
@@ -62,7 +62,7 @@ export function ReceiptTable({
         </TableHead>
         <TableBody>
           {receipts.map((receipt) => {
-            const payer = payerOf(receipt, names);
+            const payer = names && payerOf(receipt, names);
             return (
               <TableRow key={receipt.id}>
                 <TableCell component="th" scope="row">
@@ -76,14 +76,16 @@ export function ReceiptTable({
                     <LinkPendingIndicator />
                   </Link>
                 </TableCell>
-                <TableCell>
-                  {payer.name}
-                  {payer.number !== null && (
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      {payer.number}
-                    </Typography>
-                  )}
-                </TableCell>
+                {payer && (
+                  <TableCell>
+                    {payer.name}
+                    {payer.number !== null && (
+                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                        {payer.number}
+                      </Typography>
+                    )}
+                  </TableCell>
+                )}
                 <TableCell>{CHANNEL_LABELS[receipt.channel]}</TableCell>
                 <TableCell sx={NUMERIC}>
                   {formatCash(receipt.amount, receipt.currencyCode)}

@@ -97,7 +97,7 @@ export const paymentSchema = (
       });
       if (problems.every((problem) => problem === null) && leftOver(total, parts) === null) {
         const last = parts.findLastIndex(({ amount }) => amount !== '');
-        refuse(last, 'This gives away more than the member paid.');
+        refuse(last, 'This gives away more than there is.');
       }
     });
 export type PaymentValues = z.output<ReturnType<typeof paymentSchema>>;

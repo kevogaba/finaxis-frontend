@@ -7986,6 +7986,12 @@ const BUILDERS = {
   'money-in-no-accounts': () => ({ ...moneyInScenario(), settlementAccounts: [] }),
   'receipts-empty': () => ({ ...receiptsScenario(), receipts: [] }),
   'receipts-view-only': () => withoutPermission(receiptsScenario(), 'receipt.record'),
+  // Daudi has money held and nothing due; and nothing he could pay at all.
+  'held-nothing-due': () => ({
+    ...receiptsScenario(),
+    obligations: obligationsSeed().map((one) => ({ ...one, due: '0', dueSince: null })),
+  }),
+  'held-nothing-to-pay': () => ({ ...receiptsScenario(), obligations: [] }),
   'receipts-over-limit': () => receiptsScenario({}, { cashLimit: '60000' }),
   'receipts-own-branch': () => withoutPermission(receiptsScenario(), 'journal.post_inter_branch'),
   'my-till-none': () => ({
