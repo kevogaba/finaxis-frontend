@@ -110,6 +110,8 @@ const BRANCH_OPTIONS = [
 function ledgerPage(overrides: Partial<LedgerPage> = {}): LedgerPage {
   return {
     accountId: ACCOUNT_ID,
+    accountCode: '1000-1.2',
+    accountName: 'Cash on hand',
     branchId: null,
     fromDate: '01-01-2026',
     toDate: '07-09-2026',
@@ -302,46 +304,12 @@ describe('AccountLedgerPage', () => {
     expect(screen.queryByText(NOTE_MALFORMED)).toBeNull();
   });
 
-  it('names the account from getGlAccount with gl_account.view', async () => {
+  it('names the account as the ledger does, for a reader without the chart too', async () => {
+    resolved(['accounting_report.view']);
     await show(WINDOW);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Ledger of 1000-1.2 Cash on hand' }),
-    ).toBeInTheDocument();
-    expect(reportReads.getAccountRollup).not.toHaveBeenCalled();
-  });
-
-  it('names the account from the rolled-up node without gl_account.view', async () => {
-    resolved(['accounting_report.view']);
-    reportReads.getAccountRollup.mockResolvedValue({
-      items: [
-        {
-          accountId: ACCOUNT_ID,
-          accountCode: '1000-1.2',
-          accountName: 'Cash at bank',
-          accountClass: 'ASSET',
-          parentAccountId: null,
-          depth: 1,
-          ownSigned: '108.00',
-          subtreeSigned: '108.00',
-        },
-      ],
-    });
-    await show(WINDOW);
-
-    expect(getGlAccount).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Ledger of 1000-1.2 Cash at bank' }),
-    ).toBeInTheDocument();
-  });
-
-  it('else names the account by its short id', async () => {
-    resolved(['accounting_report.view']);
-    reportReads.getAccountRollup.mockRejectedValue(new Error('unavailable'));
-    await show(WINDOW);
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Ledger of account 11111111' }),
     ).toBeInTheDocument();
   });
 
@@ -356,52 +324,12 @@ describe('AccountLedgerPage', () => {
     );
   });
 
-  it('an upper-case account id names the account from the rolled-up node and reads the lower-case id', async () => {
-    resolved(['accounting_report.view']);
-    reportReads.getAccountRollup.mockResolvedValue({
-      items: [
-        {
-          accountId: LETTERED_ID,
-          accountCode: '1000-1.2',
-          accountName: 'Cash at bank',
-          accountClass: 'ASSET',
-          parentAccountId: null,
-          depth: 1,
-          ownSigned: '108.00',
-          subtreeSigned: '108.00',
-        },
-      ],
-    });
+  it('reads the lower-case form of an upper-case account id', async () => {
     await show(WINDOW, LETTERED_ID.toUpperCase());
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Ledger of 1000-1.2 Cash at bank' }),
-    ).toBeInTheDocument();
     expect(reportReads.getAccountLedger).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: LETTERED_ID }),
     );
-  });
-
-  it('reads the account name in parallel with the ledger, not after it', async () => {
-    resolved(['accounting_report.view']);
-    let releaseLedger: (page: LedgerPage) => void = () => undefined;
-    reportReads.getAccountLedger.mockReturnValue(
-      new Promise<LedgerPage>((resolve) => {
-        releaseLedger = resolve;
-      }),
-    );
-    search.value = WINDOW;
-    const pending = LedgerReportPage({
-      params: Promise.resolve({ accountId: ACCOUNT_ID }),
-      searchParams: Promise.resolve(Object.fromEntries(new URLSearchParams(WINDOW))),
-    });
-
-    // The roll-up read starts while the ledger read is still pending.
-    await vi.waitFor(() => {
-      expect(reportReads.getAccountRollup).toHaveBeenCalled();
-    });
-    releaseLedger(ledgerPage());
-    await pending;
   });
 
   it('shows the scoped note for a branch-scoped reader', async () => {

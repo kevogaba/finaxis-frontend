@@ -13,6 +13,9 @@ const ledgerHref = (accountId: string) => `/accounting/reports/ledger/${accountI
 
 function items() {
   return accountRollupSchema.parse({
+    functional_currency_code: 'KES',
+    from_date: '01-01-2026',
+    to_date: '07-09-2026',
     items: [
       {
         account_id: PARENT,
@@ -56,7 +59,7 @@ function rowOf(name: RegExp): HTMLElement {
 describe('RollupTable', () => {
   it('the Roll up from here link is underlined, so its row text does not tell it apart by colour alone', () => {
     renderWithProviders(
-      <RollupTable items={items()} currency={null} drillHref={drillHref} ledgerHref={ledgerHref} />,
+      <RollupTable items={items()} currency="KES" drillHref={drillHref} ledgerHref={ledgerHref} />,
     );
 
     const drillLinks = screen.getAllByRole('link', { name: 'Roll up from here' });
@@ -68,7 +71,7 @@ describe('RollupTable', () => {
 
   it('the screen-reader caption is a 1 px box, so it cannot widen a page that does not scroll', () => {
     const { container } = renderWithProviders(
-      <RollupTable items={items()} currency={null} drillHref={drillHref} ledgerHref={ledgerHref} />,
+      <RollupTable items={items()} currency="KES" drillHref={drillHref} ledgerHref={ledgerHref} />,
     );
 
     expect(container.querySelector('caption')).toHaveStyle({ width: '1px', height: '1px' });
@@ -76,7 +79,7 @@ describe('RollupTable', () => {
 
   it('indents depth 3 more than depth 1', () => {
     renderWithProviders(
-      <RollupTable items={items()} currency={null} drillHref={drillHref} ledgerHref={ledgerHref} />,
+      <RollupTable items={items()} currency="KES" drillHref={drillHref} ledgerHref={ledgerHref} />,
     );
 
     const shallow = parseFloat(getComputedStyle(rowOf(/^1000 Assets/)).paddingLeft);
@@ -87,7 +90,7 @@ describe('RollupTable', () => {
 
   it('a parent links Roll up from here, a leaf links the ledger', () => {
     renderWithProviders(
-      <RollupTable items={items()} currency={null} drillHref={drillHref} ledgerHref={ledgerHref} />,
+      <RollupTable items={items()} currency="KES" drillHref={drillHref} ledgerHref={ledgerHref} />,
     );
 
     const drills = screen.getAllByRole('link', { name: 'Roll up from here' });
@@ -105,7 +108,7 @@ describe('RollupTable', () => {
     renderWithProviders(
       <RollupTable
         items={items()}
-        currency={null}
+        currency="KES"
         rootAccountId={PARENT}
         drillHref={drillHref}
         ledgerHref={ledgerHref}
@@ -119,13 +122,13 @@ describe('RollupTable', () => {
     ).toBeNull();
   });
 
-  it('without a currency shows 134,215.00 Cr', () => {
+  it('shows a credit movement as KES 134,215.00 Cr', () => {
     const { container } = renderWithProviders(
-      <RollupTable items={items()} currency={null} drillHref={drillHref} ledgerHref={ledgerHref} />,
+      <RollupTable items={items()} currency="KES" drillHref={drillHref} ledgerHref={ledgerHref} />,
     );
 
     const row = within(container).getByRole('row', { name: /^1000 Assets/ });
-    expect(within(row).getByText('134,215.00 Cr')).toBeInTheDocument();
+    expect(within(row).getByText('KES 134,215.00 Cr')).toBeInTheDocument();
   });
 
   it('with a currency shows it beside each figure', () => {

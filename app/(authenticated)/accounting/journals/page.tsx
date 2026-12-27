@@ -39,6 +39,7 @@ import {
   listPostedJournals,
   postedBranchOptions,
 } from '@/modules/accounting/posted-journals/posted-service';
+import { JOURNAL_ENTRY_TYPES } from '@/modules/accounting/reference-data';
 import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 
 export const metadata: Metadata = { title: 'Posted journals' };
@@ -155,6 +156,14 @@ export default async function PostedJournalsPage({ searchParams }: PostedJournal
       // A scoped reader has no "all" choice: only its own branches are listed (R12).
       ...(scope.tenantWide ? { allLabel: 'All branches' } : {}),
     },
+    {
+      kind: 'select',
+      name: 'entry_type',
+      label: 'Type',
+      allLabel: 'All types',
+      options: JOURNAL_ENTRY_TYPES,
+      clears: ['cursor', 'trail'],
+    },
   ];
   const header = (
     <PageHeader
@@ -188,6 +197,7 @@ export default async function PostedJournalsPage({ searchParams }: PostedJournal
     from: window.from,
     to: window.to,
     branchId,
+    entryType: requested.entryType,
     cursor: requested.cursor,
     size: requested.size,
   };
@@ -274,7 +284,7 @@ export default async function PostedJournalsPage({ searchParams }: PostedJournal
               <Box sx={{ display: 'grid', justifyItems: 'center' }}>
                 <EmptyState
                   title="No journals were posted in this window."
-                  description="Widen the dates or choose another branch."
+                  description="Widen the dates or change the filters."
                 />
               </Box>
             )}

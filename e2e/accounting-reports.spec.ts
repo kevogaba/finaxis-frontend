@@ -628,15 +628,13 @@ test.describe('reports: statements and roll-up', () => {
     await expect(page).toHaveURL(/\/accounting\/accounts\/unclassified\?scheme=CASH_FLOW$/);
   });
 
-  test('the income statement says amounts are in the functional currency', async ({
+  test('the income statement shows its currency to a reader without the settings', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-controller');
     await open(page, `${INCOME}?${WINDOW}`, INCOME_HEADING);
-    await expect(
-      mainText(page, "Amounts are in the organisation's functional currency."),
-    ).toBeVisible();
+    await expect(main(page).getByText('KES 134,215.00', { exact: true }).first()).toBeVisible();
   });
 
   test('the roll-up shows 1000 with its subtotal, rolls up from 1000-1 and returns to the whole chart, and a postable row opens its ledger', async ({
@@ -647,7 +645,7 @@ test.describe('reports: statements and roll-up', () => {
     await open(page, ROLLUP_URL, ROLLUP_HEADING);
 
     const header = rowOf(rollupTable(page), '1000');
-    await expect(cellsOf(header).last()).toHaveText('98,765,432,110,379,258.21 Dr');
+    await expect(cellsOf(header).last()).toHaveText('KES 98,765,432,110,379,258.21 Dr');
 
     await rowOf(rollupTable(page), '1000-1')
       .getByRole('link', { name: /Roll up from here/ })

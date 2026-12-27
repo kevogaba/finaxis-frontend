@@ -31,13 +31,14 @@ export interface PostedJournalsListQuery {
   /** ISO `yyyy-MM-dd`; sent as the wire's `dd-MM-yyyy`. */
   to: string;
   branchId: string | null;
+  entryType?: string | null;
   cursor: string | null;
   size: number;
 }
 
 /**
- * One keyset page of journals, newest first. The window is always sent; `branch_id` and `cursor`
- * only when set. A cursor the platform could not have issued is dropped, never sent.
+ * One keyset page of journals, newest first. The window is always sent; the filters and
+ * `cursor` only when set. A cursor the platform could not have issued is dropped, never sent.
  */
 export async function listPostedJournals(query: PostedJournalsListQuery) {
   const cursor = query.cursor !== null && isJournalCursor(query.cursor) ? query.cursor : undefined;
@@ -46,6 +47,7 @@ export async function listPostedJournals(query: PostedJournalsListQuery) {
       from: toWireDate(query.from),
       to: toWireDate(query.to),
       branch_id: query.branchId === null ? undefined : uuidSchema.parse(query.branchId),
+      entry_type: query.entryType ?? undefined,
       cursor,
       size: query.size,
     })}`,

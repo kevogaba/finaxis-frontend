@@ -1,19 +1,15 @@
 import Alert from '@mui/material/Alert';
-import Typography from '@mui/material/Typography';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
-import { absoluteAmount, formatAmount, formatDecimal, signedSide } from '@/lib/accounting/money';
+import { absoluteAmount, formatAmount, signedSide } from '@/lib/accounting/money';
 import type { IncomeStatement, IncomeStatementSection } from '../report-contract';
 import { comparativeSpanLabel, joinComparativeLines, spanLabel } from '../report-comparison';
+import { CoverageNotes } from './statement-notes';
 import { StatementSectionTable, type StatementSectionLine } from './statement-section-table';
-
-const CURRENCY_NOTE = "Amounts are in the organisation's functional currency.";
 
 interface IncomeStatementViewProps {
   statement: IncomeStatement;
-  /** The functional currency, or `null` when it is unknown (the statement carries none). */
-  currency: string | null;
   ledgerHref: (accountId: string) => string;
 }
 
@@ -31,20 +27,17 @@ function sectionLines(section: IncomeStatementSection): StatementSectionLine[] {
  * A loss reads "Net loss" with the magnitude. The statement a year earlier, when asked for, is a
  * second column. Each account links to its ledger for the same window.
  */
-export function IncomeStatementView({ statement, currency, ledgerHref }: IncomeStatementViewProps) {
-  const { comparative } = statement;
+export function IncomeStatementView({ statement, ledgerHref }: IncomeStatementViewProps) {
+  const { comparative, functionalCurrencyCode: currency } = statement;
   const amountLabel = spanLabel(statement.fromDate, statement.toDate);
   const comparativeLabel =
     comparative === null ? '' : comparativeSpanLabel(comparative.fromDate, comparative.toDate);
   const nothingEarlier =
     comparative?.income.lines.length === 0 && comparative.expenses.lines.length === 0;
-  const net = (amount: string, suffix: string) => {
-    const magnitude = absoluteAmount(amount);
-    return {
-      label: `${signedSide(amount) === 'CREDIT' ? 'Net loss' : 'Net income'}${suffix}`,
-      value: currency === null ? formatDecimal(magnitude) : formatAmount(magnitude, currency),
-    };
-  };
+  const net = (amount: string, suffix: string) => ({
+    label: `${signedSide(amount) === 'CREDIT' ? 'Net loss' : 'Net income'}${suffix}`,
+    value: formatAmount(absoluteAmount(amount), currency),
+  });
   const linesOf = (section: 'income' | 'expenses') =>
     comparative === null
       ? sectionLines(statement[section])
@@ -56,7 +49,8 @@ export function IncomeStatementView({ statement, currency, ledgerHref }: IncomeS
 
   return (
     <PageStack>
-      {nothingEarlier && (
+      <CoverageNotes years={comparative === null ? [statement] : [statement, comparative]} />
+      {nothingEarlier && statement.booksOpenedOn === null && (
         <Alert severity="info" role="note">
           There are no figures for {comparativeLabel}. Your books may not have been open then.
         </Alert>
@@ -93,15 +87,6 @@ export function IncomeStatementView({ statement, currency, ledgerHref }: IncomeS
             ...(comparative === null ? [] : [net(comparative.netIncome, `, ${comparativeLabel}`)]),
           ]}
         />
-        {currency === null && (
-          <Typography
-            variant="caption"
-            component="p"
-            sx={{ color: 'text.secondary', px: 4.5, pb: 3 }}
-          >
-            {CURRENCY_NOTE}
-          </Typography>
-        )}
       </SectionCard>
     </PageStack>
   );

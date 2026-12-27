@@ -365,6 +365,16 @@ function reverse(
   };
 }
 
+const ENTRY_TYPES = [
+  'STANDARD',
+  'MANUAL',
+  'REVERSAL',
+  'REVALUATION',
+  'CLOSING',
+  'OPENING',
+  'APPROPRIATION',
+];
+
 // --- Routes -----------------------------------------------------------------------------------
 
 export const journalRoutes: readonly Route[] = [
@@ -388,6 +398,10 @@ export const journalRoutes: readonly Route[] = [
     const periodRaw = query.get('fiscal_period_id');
     if (periodRaw !== null && !UUID.test(periodRaw)) {
       throw invalidParameter('The fiscal_period_id parameter must be a uuid.');
+    }
+    const entryType = query.get('entry_type');
+    if (entryType !== null && !ENTRY_TYPES.includes(entryType)) {
+      throw invalidParameter('The entry type is not valid.');
     }
     const cursor = cursorOf(query.get('cursor'));
 
@@ -414,6 +428,7 @@ export const journalRoutes: readonly Route[] = [
     const matching = entriesOf(state)
       .filter((entry) => entry.postingDate >= from && entry.postingDate <= to)
       .filter((entry) => branchId === null || entry.branchId === branchId)
+      .filter((entry) => entryType === null || entry.entryType === entryType)
       .filter((entry) => periodId === null || entry.fiscalPeriodId === periodId)
       .sort(newestFirst);
     const after =

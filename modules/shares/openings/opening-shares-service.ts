@@ -43,6 +43,9 @@ export async function readLedgerShareLines(
     trail: [],
     size: 100,
     control: true,
+    status: null,
+    accountClass: null,
+    balanceWatch: null,
     search: null,
     malformed: false,
   });

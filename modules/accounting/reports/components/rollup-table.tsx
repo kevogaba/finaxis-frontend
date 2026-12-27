@@ -21,8 +21,8 @@ function indentFor(depth: number): number {
 
 interface RollupTableProps {
   items: readonly RollupNode[];
-  /** The functional currency, or `null` when it is unknown (the figures then carry no symbol). */
-  currency: string | null;
+  /** The functional currency. */
+  currency: string;
   /** The id of the account the roll-up is rooted at, or `null` for the whole chart. */
   rootAccountId?: string | null;
   /** The roll-up rooted at a node (for a node that has sub-accounts). */

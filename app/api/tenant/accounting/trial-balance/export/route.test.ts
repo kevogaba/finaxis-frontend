@@ -27,13 +27,13 @@ describe('GET /api/tenant/accounting/trial-balance/export', () => {
     apiGetStream.mockImplementation(() => Promise.resolve(new Response('csv')));
   });
 
-  it('sends wire dates and the branch, and nothing else from the URL', async () => {
+  it('sends wire dates, the branch and the closing journals choice, and nothing else from the URL', async () => {
     const response = await exportCsv(
       `from=2026-01-01&to=2026-09-07&branch_id=${BRANCH}&exclude_closing_journals=true&evil=1`,
     );
     expect(response.status).toBe(200);
     expect(apiGetStream).toHaveBeenCalledWith(
-      `${PLATFORM}?from=01-01-2026&to=07-09-2026&branch_id=${BRANCH}`,
+      `${PLATFORM}?from=01-01-2026&to=07-09-2026&branch_id=${BRANCH}&exclude_closing_journals=true`,
     );
   });
 

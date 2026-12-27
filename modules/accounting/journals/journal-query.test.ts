@@ -9,6 +9,17 @@ import {
 const ID = '0f000000-0000-4000-8000-000000000001';
 
 describe('parseJournalsQuery', () => {
+  it('reads the branch and the search, and drops what is neither', () => {
+    const read = (query: string) => parseJournalsQuery(new URLSearchParams(query));
+    const branch = '0B100000-0000-4000-8000-00000000000A';
+    expect(read(`branch_id=${branch}&q=%20rent%20`)).toMatchObject({
+      branchId: branch.toLowerCase(),
+      search: 'rent',
+    });
+    expect(read('branch_id=head-office&q=%20')).toMatchObject({ branchId: null, search: null });
+    expect(read(`q=${'x'.repeat(120)}`).search).toHaveLength(100);
+  });
+
   it('defaults the size to 20 and the revisions to 10', () => {
     expect(DEFAULT_JOURNAL_PAGE_SIZE).toBe(20);
     expect(DEFAULT_REVISION_PAGE_SIZE).toBe(10);

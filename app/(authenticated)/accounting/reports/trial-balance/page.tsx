@@ -271,6 +271,7 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
       : { from: span.from, to: span.to },
   );
   if (branch.branchId !== null) exportQuery.set('branch_id', branch.branchId);
+  if (excludeClosing) exportQuery.set(EXCLUDE_CLOSING, 'true');
 
   return frame(
     <>
@@ -301,8 +302,6 @@ export default async function TrialBalancePage({ searchParams }: TrialBalancePag
     </>,
     chips,
     `${accountCount} ${accountCount === 1 ? 'account' : 'accounts'} on this report`,
-    mayExport ? (
-      <TrialBalanceExport query={exportQuery.toString()} includesClosing={excludeClosing} />
-    ) : undefined,
+    mayExport ? <TrialBalanceExport query={exportQuery.toString()} /> : undefined,
   );
 }

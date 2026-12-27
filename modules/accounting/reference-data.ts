@@ -13,6 +13,10 @@ export interface ReferenceEntry {
 
 export type ReferenceTable = readonly ReferenceEntry[];
 
+/** `value` when the table has it, else `null`: a filter in a URL the platform would refuse is dropped. */
+export const knownValue = (table: ReferenceTable, value: string | null): string | null =>
+  table.some((entry) => entry.value === value) ? value : null;
+
 /** `AccountClass`, `domain/GlAccountModel.kt`. */
 export const ACCOUNT_CLASSES: ReferenceTable = [
   { value: 'ASSET', label: 'Asset' },
@@ -42,6 +46,11 @@ export const GL_ACCOUNT_STATUSES: ReferenceTable = [
   { value: 'INACTIVE', label: 'Inactive' },
   { value: 'CANCELLED', label: 'Cancelled' },
 ];
+
+/** The statuses the chart lists: a cancelled draft is in no list. */
+export const CHART_STATUSES: ReferenceTable = GL_ACCOUNT_STATUSES.filter(
+  ({ value }) => value !== 'CANCELLED',
+);
 
 /** `GlAccountDesignation`, `domain/GlAccountModel.kt`. */
 export const DESIGNATIONS: ReferenceTable = [

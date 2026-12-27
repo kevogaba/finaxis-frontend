@@ -4,7 +4,6 @@ import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import { canTenantWide } from '@/auth/permissions';
 import { CursorPaginationBar } from '@/components/data-display/cursor-pagination-bar';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
@@ -19,10 +18,9 @@ import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { formatBusinessDate, shortId } from '@/lib/format';
+import { formatBusinessDate } from '@/lib/format';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { isAccountNotFound } from '@/modules/accounting/chart/chart-rules';
-import { getGlAccount } from '@/modules/accounting/chart/chart-service';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
 import { completeWindow, windowProblem } from '@/modules/accounting/posted-journals/posted-query';
 import { canReadPostedJournals } from '@/modules/accounting/posted-journals/posted-rules';
@@ -38,11 +36,7 @@ import {
   resolveReportBranch,
   windowProblemMessage,
 } from '@/modules/accounting/reports/report-rules';
-import {
-  getAccountLedger,
-  getAccountRollup,
-  ledgerCursorRefusal,
-} from '@/modules/accounting/reports/report-service';
+import { getAccountLedger, ledgerCursorRefusal } from '@/modules/accounting/reports/report-service';
 import { canonicalReportUrl } from '@/modules/accounting/reports/report-url';
 
 export const metadata: Metadata = { title: 'Account ledger' };
@@ -72,8 +66,7 @@ interface AccountLedgerPageProps {
  * An account's ledger (R7, R11): one keyset-style page of movements, oldest first, inside a window
  * (`from` to `to`) and optionally one branch. The URL carries one sealed cursor and no trail; a
  * cursor the platform refuses shows the first page with its own note. A window the platform would
- * refuse is named and never sent (R6). The account name is read once, on the chart or the roll-up
- * (R8).
+ * refuse is named and never sent (R6).
  */
 export default async function AccountLedgerPage({ params, searchParams }: AccountLedgerPageProps) {
   const { accountId: routeAccountId } = await params;
@@ -145,11 +138,6 @@ export default async function AccountLedgerPage({ params, searchParams }: Accoun
     );
   }
 
-  // The account's name needs no ledger page, so it reads alongside the ledger (S6-4). Its failures
-  // are settled by readAccountLabel itself; the handler only keeps an unawaited rejection quiet.
-  const accountLabelRead = readAccountLabel(context, accountId, window, branch.branchId);
-  accountLabelRead.catch(() => undefined);
-
   // The first attempt; a cursor the platform refuses shows page one with its note (R7).
   const readQuery = {
     accountId,
@@ -209,13 +197,11 @@ export default async function AccountLedgerPage({ params, searchParams }: Accoun
   }
 
   const page = result.value;
-  const [accountLabel, branchNames] = await Promise.all([
-    accountLabelRead,
-    resolveBranchNames(
-      page.movements.flatMap((movement) => (movement.branchId === null ? [] : [movement.branchId])),
-      context.profile,
-    ),
-  ]);
+  const accountLabel = `${page.accountCode} ${page.accountName}`;
+  const branchNames = await resolveBranchNames(
+    page.movements.flatMap((movement) => (movement.branchId === null ? [] : [movement.branchId])),
+    context.profile,
+  );
   const noteTexts = [note === null ? null : CURSOR_NOTES[note], ...notes].filter(
     (text): text is string => text !== null,
   );
@@ -284,30 +270,4 @@ function ledgerFields(context: Extract<ReportContext, { kind: 'ready' }>): Toolb
       ...(context.scope.tenantWide ? { allLabel: 'All branches' } : {}),
     },
   ];
-}
-
-/**
- * The account's name for the heading (R8): the chart record when the reader may see the chart
- * tenant-wide, else the account's node in a roll-up rooted at it over the ledger's window and
- * branch, else its short id.
- */
-async function readAccountLabel(
-  context: Extract<ReportContext, { kind: 'ready' }>,
-  accountId: string,
-  window: { from: string; to: string },
-  branchId: string | null,
-): Promise<string> {
-  if (canTenantWide(context.holder, 'gl_account.view')) {
-    const account = await load(getGlAccount(accountId));
-    if (account.ok) return `${account.value.code} ${account.value.name}`;
-  } else {
-    const rollup = await load(
-      getAccountRollup({ from: window.from, to: window.to }, branchId, accountId),
-    );
-    const node = rollup.ok
-      ? rollup.value.items.find((item) => item.accountId === accountId)
-      : undefined;
-    if (node !== undefined) return `${node.accountCode} ${node.accountName}`;
-  }
-  return `account ${shortId(accountId)}`;
 }

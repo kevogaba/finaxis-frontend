@@ -44,8 +44,8 @@ interface StatementSectionTableProps {
   total: string;
   totalLabel: string;
   emptyText: string;
-  /** The functional currency, or `null` when it is unknown (the statement carries none). */
-  currency: string | null;
+  /** The functional currency. */
+  currency: string;
   /** Rows after the lines and before the total (current earnings on the balance sheet). */
   extraRows?: readonly StatementExtraRow[];
   /** Set when the statement is shown beside the one a year earlier. */
@@ -56,11 +56,6 @@ interface StatementSectionTableProps {
 const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 /** The dates wrap on a narrow screen; the fixed width lines the columns up from section to section. */
 const HEADING = { textAlign: 'right', whiteSpace: 'normal', width: { md: '28%' } };
-
-/** A functional figure in the report currency (R9), or a plain decimal when the currency is unknown. */
-function functionalAmount(value: string, currency: string | null): string {
-  return currency === null ? formatDecimal(value) : formatAmount(value, currency);
-}
 
 /**
  * An own-currency figure, shown with its ISO code (`USD 1,000.00`): a locale's currency symbol
@@ -145,10 +140,10 @@ export function StatementSectionTable({
                   </Typography>
                 )}
               </TableCell>
-              <TableCell sx={NUMERIC}>{functionalAmount(line.amount, currency)}</TableCell>
+              <TableCell sx={NUMERIC}>{formatAmount(line.amount, currency)}</TableCell>
               {comparison !== undefined && (
                 <TableCell sx={NUMERIC}>
-                  {functionalAmount(line.comparativeAmount ?? '0', currency)}
+                  {formatAmount(line.comparativeAmount ?? '0', currency)}
                 </TableCell>
               )}
             </TableRow>
@@ -160,10 +155,10 @@ export function StatementSectionTable({
                   {row.label}
                 </Typography>
               </TableCell>
-              <TableCell sx={NUMERIC}>{functionalAmount(row.amount, currency)}</TableCell>
+              <TableCell sx={NUMERIC}>{formatAmount(row.amount, currency)}</TableCell>
               {comparison !== undefined && (
                 <TableCell sx={NUMERIC}>
-                  {functionalAmount(row.comparativeAmount ?? '0', currency)}
+                  {formatAmount(row.comparativeAmount ?? '0', currency)}
                 </TableCell>
               )}
             </TableRow>
@@ -175,11 +170,11 @@ export function StatementSectionTable({
               {totalLabel}
             </TableCell>
             <TableCell sx={{ ...NUMERIC, fontWeight: 700 }}>
-              {functionalAmount(total, currency)}
+              {formatAmount(total, currency)}
             </TableCell>
             {comparison !== undefined && (
               <TableCell sx={{ ...NUMERIC, fontWeight: 700 }}>
-                {functionalAmount(comparison.total, currency)}
+                {formatAmount(comparison.total, currency)}
               </TableCell>
             )}
           </TableRow>

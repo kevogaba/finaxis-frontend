@@ -134,6 +134,8 @@ describe('manual journals page', () => {
       trail: [],
       size: 20,
       status: 'DRAFT',
+      branchId: null,
+      search: null,
       from: '2026-08-01',
       to: '2026-08-31',
       malformed: false,

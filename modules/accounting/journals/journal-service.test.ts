@@ -19,7 +19,15 @@ const BRANCH_A = '0b100000-0000-4000-8000-00000000000a';
 const BRANCH_B = '0b100000-0000-4000-8000-00000000000b';
 const BRANCH_C = '0b100000-0000-4000-8000-00000000000c';
 
-const base = { cursor: null, size: 20, status: null, from: null, to: null } as const;
+const base = {
+  cursor: null,
+  size: 20,
+  status: null,
+  branchId: null,
+  search: null,
+  from: null,
+  to: null,
+} as const;
 
 describe('manual journal service', () => {
   beforeEach(() => {
@@ -38,6 +46,7 @@ describe('manual journal service', () => {
   it('sends cursor, status and the window as wire dates when set', async () => {
     apiGet.mockResolvedValueOnce({ items: [], next_cursor: null, page_size: 40 });
     await service.listManualJournals({
+      ...base,
       cursor: ID,
       size: 40,
       status: 'PENDING_APPROVAL',
@@ -46,6 +55,15 @@ describe('manual journal service', () => {
     });
     expect(apiGet).toHaveBeenCalledWith(
       `/api/v1/accounting/manual-journals?cursor=${ID}&size=40&status=PENDING_APPROVAL&from=01-09-2026&to=30-09-2026`,
+      expect.anything(),
+    );
+  });
+
+  it('sends the branch and the search', async () => {
+    apiGet.mockResolvedValueOnce({ items: [], next_cursor: null, page_size: 20 });
+    await service.listManualJournals({ ...base, branchId: BRANCH_A, search: 'rent' });
+    expect(apiGet).toHaveBeenLastCalledWith(
+      `/api/v1/accounting/manual-journals?size=20&branch_id=${BRANCH_A}&q=rent`,
       expect.anything(),
     );
   });

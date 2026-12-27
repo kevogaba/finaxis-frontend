@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WHOLE_CHART } from './chart-query';
 
 const { apiGet } = vi.hoisted(() => ({ apiGet: vi.fn() }));
 vi.mock('@/lib/api/tenant-api', () => ({
@@ -8,14 +9,7 @@ vi.mock('@/lib/api/tenant-api', () => ({
 const service = await import('./chart-service');
 
 const ID = '0c000000-0000-4000-8000-000000000001';
-const base = {
-  cursor: null,
-  trail: [],
-  size: 20,
-  control: null,
-  search: null,
-  malformed: false,
-} as const;
+const base = WHOLE_CHART;
 
 describe('chart service', () => {
   beforeEach(() => {
@@ -36,6 +30,20 @@ describe('chart service', () => {
     await service.listGlAccounts({ ...base, cursor: '1000.01', size: 50, control: true });
     expect(apiGet).toHaveBeenCalledWith(
       '/api/v1/accounting/gl-accounts?cursor=1000.01&size=50&control=true',
+      expect.anything(),
+    );
+  });
+
+  it('sends the status, class and balance watch', async () => {
+    apiGet.mockResolvedValueOnce({ items: [], nextCursor: null, pageSize: 20 });
+    await service.listGlAccounts({
+      ...base,
+      status: 'ACTIVE',
+      accountClass: 'ASSET',
+      balanceWatch: 'SUSPENSE',
+    });
+    expect(apiGet).toHaveBeenLastCalledWith(
+      '/api/v1/accounting/gl-accounts?size=20&status=ACTIVE&account_class=ASSET&balance_watch=SUSPENSE',
       expect.anything(),
     );
   });

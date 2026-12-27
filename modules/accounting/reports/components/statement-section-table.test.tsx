@@ -158,7 +158,7 @@ describe('StatementSectionTable', () => {
         total="130500.00"
         totalLabel="Total assets"
         emptyText="No assets balances."
-        currency={null}
+        currency="KES"
         ledgerHref={ledgerHref}
       />,
     );

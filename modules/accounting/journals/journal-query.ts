@@ -9,6 +9,9 @@ export const DEFAULT_JOURNAL_PAGE_SIZE = 20;
 /** The revisions tab's default page size. */
 export const DEFAULT_REVISION_PAGE_SIZE = 10;
 
+/** The platform refuses a longer search. */
+const SEARCH_MAX = 100;
+
 export interface JournalsQuery {
   /** The last journal id of the previous page, or `null` for the first page. */
   cursor: string | null;
@@ -17,6 +20,9 @@ export interface JournalsQuery {
   size: number;
   /** A `ManualJournalStatus` the backend lists; any other value is ignored. */
   status: string | null;
+  branchId: string | null;
+  /** A part of the title, or the start of the external reference. */
+  search: string | null;
   /** ISO `yyyy-MM-dd` window ends, each optional; the service sends them as `dd-MM-yyyy`. */
   from: string | null;
   to: string | null;
@@ -59,6 +65,8 @@ export function parseJournalsQuery(params: URLSearchParams): JournalsQuery {
   const paging = uuidCursorPaging(params, DEFAULT_JOURNAL_PAGE_SIZE);
   const status = params.get('status');
   const knownStatus = MANUAL_JOURNAL_STATUSES.some((entry) => entry.value === status);
+  const branch = params.get('branch_id');
+  const search = params.get('q')?.trim().slice(0, SEARCH_MAX) ?? '';
   const from = isoDate(params.get('from'));
   const to = isoDate(params.get('to'));
   // ISO dates compare as strings, so an inverted window is `to < from` without a Date.
@@ -68,6 +76,8 @@ export function parseJournalsQuery(params: URLSearchParams): JournalsQuery {
     trail: paging.trail,
     size: paging.size,
     status: knownStatus ? status : null,
+    branchId: branch !== null && UUID_PATTERN.test(branch) ? branch.toLowerCase() : null,
+    search: search === '' ? null : search,
     from: rangeInverted ? null : from,
     to: rangeInverted ? null : to,
     malformed: paging.malformed,

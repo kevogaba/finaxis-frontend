@@ -1,9 +1,8 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { HeaderActions } from '@/components/data-display/header-actions';
 import { downloadFile } from '@/lib/download-file';
 import { trialBalanceExportFailure } from '../trial-balance-export';
@@ -11,18 +10,12 @@ import { trialBalanceExportFailure } from '../trial-balance-export';
 const EXPORT_PATH = '/api/tenant/accounting/trial-balance/export';
 
 interface TrialBalanceExportProps {
-  /** The report's own span and branch, as a query string. */
+  /** The report's own parameters, as a query string: the file has the figures on the page. */
   query: string;
-  /** The page leaves closing journals out; the file can't, so the button says so. */
-  includesClosing: boolean;
 }
 
-/**
- * Downloads the trial balance on the page as a CSV. The platform's file always includes year-end
- * closing journals, so when the page leaves them out a note says that the two differ.
- */
-export function TrialBalanceExport({ query, includesClosing }: TrialBalanceExportProps) {
-  const noteId = useId();
+/** Downloads the trial balance on the page as a CSV. */
+export function TrialBalanceExport({ query }: TrialBalanceExportProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +32,6 @@ export function TrialBalanceExport({ query, includesClosing }: TrialBalanceExpor
     <Box
       role="group"
       aria-label="Trial balance export"
-      aria-describedby={includesClosing ? noteId : undefined}
       sx={{ display: 'grid', gap: 1, justifyItems: { xs: 'start', sm: 'end' }, maxWidth: 360 }}
     >
       <HeaderActions
@@ -50,11 +42,6 @@ export function TrialBalanceExport({ query, includesClosing }: TrialBalanceExpor
           onSelect: () => void download(),
         }}
       />
-      {includesClosing && (
-        <Typography id={noteId} variant="body2" sx={{ color: 'text.secondary' }}>
-          The file includes the closing journals.
-        </Typography>
-      )}
       {error && <Alert severity="error">{error}</Alert>}
     </Box>
   );

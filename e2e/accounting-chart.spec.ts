@@ -206,6 +206,32 @@ test.describe('chart of accounts: the list', () => {
     await expect(previousPage(page)).toBeDisabled();
   });
 
+  test('filters by status, class and balance watch, and clears them all', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-approver');
+    await enter(page, CHART, CHART_HEADING);
+
+    await selectMuiOption(page, 'Status', /^Pending approval$/);
+    await expect(page).toHaveURL(/status=PENDING_APPROVAL/);
+    const statuses = page.getByRole('main').getByRole('table').getByText('Active', { exact: true });
+    await expect(statuses).toHaveCount(0);
+
+    await selectMuiOption(page, 'Status', /^All statuses$/);
+    await selectMuiOption(page, 'Class', /^Income$/);
+    await expect(page).toHaveURL(/account_class=INCOME/);
+    await expect(
+      page.getByRole('main').getByRole('table').getByText('Asset', { exact: true }),
+    ).toHaveCount(0);
+
+    await selectMuiOption(page, 'Balance watch', /^Clearing$/);
+    await expect(mainText(page, 'No accounts match')).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'Clear filters' }).click();
+    await expect(page).toHaveURL((url) => url.search === '');
+    await expectCodes(page, PAGE_ONE);
+  });
+
   test('filters to control accounts and back to all accounts', async ({
     context,
     page,

@@ -7,6 +7,7 @@ import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { getRegulatoryProfile } from '@/modules/administration/regulatory-profile/profile-service';
+import { WHOLE_CHART } from '../chart/chart-query';
 import { listGlAccounts } from '../chart/chart-service';
 import {
   adoptionPageSchema,
@@ -61,14 +62,7 @@ export async function readRequestState(): Promise<RequestState> {
   const [pending, approved, chart] = await Promise.all([
     listAdoptions({ ...first, status: 'PENDING_APPROVAL' }),
     listAdoptions({ ...first, status: 'APPROVED' }),
-    listGlAccounts({
-      cursor: null,
-      trail: [],
-      size: 1,
-      control: null,
-      search: null,
-      malformed: false,
-    }),
+    listGlAccounts({ ...WHOLE_CHART, size: 1 }),
   ]);
   return {
     pending: pending.items[0] ?? null,

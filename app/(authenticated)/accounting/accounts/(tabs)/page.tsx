@@ -30,10 +30,16 @@ import { canCreateAccount } from '@/modules/accounting/chart/chart-rules';
 import { ChartTable } from '@/modules/accounting/chart/components/chart-table';
 import {
   DEFAULT_CHART_PAGE_SIZE,
+  isChartFiltered,
   parseChartQuery,
   type ChartQuery,
 } from '@/modules/accounting/chart/chart-query';
 import { listGlAccounts } from '@/modules/accounting/chart/chart-service';
+import {
+  ACCOUNT_CLASSES,
+  BALANCE_WATCH_KINDS,
+  CHART_STATUSES,
+} from '@/modules/accounting/reference-data';
 
 export const metadata: Metadata = { title: 'Chart of accounts' };
 
@@ -88,7 +94,7 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
   const onFirstPage = query.cursor === null;
   const endOfList = accounts.length === 0 && !onFirstPage;
   const noAccountsAtAll = accounts.length === 0 && onFirstPage;
-  const filtered = query.control !== null || query.search !== null;
+  const filtered = isChartFiltered(query);
 
   return (
     <ListNavigationProvider>
@@ -106,6 +112,22 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
             },
             {
               kind: 'select',
+              name: 'status',
+              label: 'Status',
+              allLabel: 'All statuses',
+              options: CHART_STATUSES,
+              clears: ['cursor', 'trail'],
+            },
+            {
+              kind: 'select',
+              name: 'account_class',
+              label: 'Class',
+              allLabel: 'All classes',
+              options: ACCOUNT_CLASSES,
+              clears: ['cursor', 'trail'],
+            },
+            {
+              kind: 'select',
               name: 'control',
               label: 'Control',
               allLabel: 'All accounts',
@@ -114,6 +136,14 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
                 { value: 'false', label: 'Other accounts' },
               ],
               // A new filter starts from the first page, never from a cursor of the old one.
+              clears: ['cursor', 'trail'],
+            },
+            {
+              kind: 'select',
+              name: 'balance_watch',
+              label: 'Balance watch',
+              allLabel: 'Watched or not',
+              options: BALANCE_WATCH_KINDS,
               clears: ['cursor', 'trail'],
             },
           ]}
@@ -140,7 +170,7 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
               title={filtered ? 'No accounts match' : 'No accounts yet'}
               description={
                 filtered
-                  ? 'Clear the search and the filter to see every account.'
+                  ? 'Clear the filters to see every account.'
                   : 'The chart of accounts is empty.'
               }
               action={

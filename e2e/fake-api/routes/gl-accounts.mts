@@ -936,6 +936,9 @@ function amendAccount(
   return true;
 }
 
+const LIST_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'ACTIVE', 'INACTIVE', 'CANCELLED'];
+const LIST_CLASSES = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'];
+
 /** A page of the list: codes after `cursor`, the first `size`, a cursor on any full page. */
 function pageOfAccounts(
   chart: readonly FakeGlAccount[],
@@ -968,6 +971,18 @@ function pageOfAccounts(
   if (search !== undefined && (search.length < 1 || Array.from(search).length > 100)) {
     throw problem(400, 'invalid_parameter', 'The search text must be 1 to 100 characters.');
   }
+  const filterOf = (name: string, allowed: readonly string[]) => {
+    const value = query.get(name);
+    if (value !== null && !allowed.includes(value)) {
+      throw problem(400, 'invalid_parameter', `The ${name} filter is not valid.`);
+    }
+    return value;
+  };
+  const status = filterOf('status', LIST_STATUSES);
+  const accountClass = filterOf('account_class', LIST_CLASSES);
+  const usage = filterOf('account_usage', ['HEADER', 'POSTABLE']);
+  const watch = filterOf('balance_watch', ['SUSPENSE', 'CLEARING']);
+  const currency = query.get('currency_code');
   const listed = chart
     .filter((account) => isLive(account))
     .filter(
@@ -975,6 +990,14 @@ function pageOfAccounts(
         search === undefined ||
         code.toLowerCase().startsWith(search) ||
         name.toLowerCase().includes(search),
+    )
+    .filter(
+      (account) =>
+        (status === null || account.status === status) &&
+        (accountClass === null || account.accountClass === accountClass) &&
+        (usage === null || account.usage === usage) &&
+        (watch === null || account.balanceWatch === watch) &&
+        (currency === null || account.currencyCode === currency),
     )
     .filter((account) => control === null || account.isControlAccount === (control === 'true'))
     .sort(byCode);

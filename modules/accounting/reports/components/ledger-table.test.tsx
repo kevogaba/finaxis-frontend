@@ -31,6 +31,8 @@ function movement(overrides: Partial<LedgerMovement> = {}): LedgerMovement {
 function ledgerPage(overrides: Partial<LedgerPage> = {}): LedgerPage {
   return {
     accountId: ACCOUNT_ID,
+    accountCode: '1000-1.2',
+    accountName: 'Cash on hand',
     branchId: null,
     fromDate: '01-01-2026',
     toDate: '07-09-2026',

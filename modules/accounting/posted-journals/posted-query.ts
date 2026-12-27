@@ -1,6 +1,7 @@
 import { parseCursorPaging } from '@/lib/api/cursor-paging';
 import { daysInclusive, fromWireDate, isoTodayIn, toWireDate } from '@/lib/accounting/wire-date';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import { JOURNAL_ENTRY_TYPES, knownValue } from '@/modules/accounting/reference-data';
 
 /** The search's default page size: 20 is in `PAGE_SIZES`. */
 export const DEFAULT_POSTED_PAGE_SIZE = 20;
@@ -24,6 +25,8 @@ export interface PostedJournalsQuery {
   to: string | null;
   /** A lower-case branch uuid, or `null` for no branch filter. */
   branchId: string | null;
+  /** A `JournalEntryType`; any other value is ignored. */
+  entryType: string | null;
   /** The cursor or trail in the URL was not usable; the list shows a note and the first page. */
   malformed: boolean;
 }
@@ -68,6 +71,7 @@ export function parsePostedJournalsQuery(params: URLSearchParams): PostedJournal
     from: isoDate(params.get('from')),
     to: isoDate(params.get('to')),
     branchId,
+    entryType: knownValue(JOURNAL_ENTRY_TYPES, params.get('entry_type')),
     malformed,
   };
 }
