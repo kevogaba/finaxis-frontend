@@ -22,6 +22,7 @@ import {
   versionOf,
   visibleMember,
 } from './members.mts';
+import { makerCheckerRequired } from './settings.mts';
 
 /**
  * A member's periodic KYC reviews and their standing (platform #546, `KycReviewController`,
@@ -154,7 +155,14 @@ async function act(
     if (from === 'PENDING_APPROVAL') {
       const own = review.submittedBy === access.membership.userId;
       if (code === CAPTURE && !own) throw refuse(403, 'member.kyc_review_not_submitter');
-      if (code === APPROVE && own) throw refuse(403, 'member.kyc_review_checker_is_submitter');
+      const second = makerCheckerRequired(
+        context.state,
+        access.organisation.id,
+        'require_maker_checker_for_kyc_reviews',
+      );
+      if (code === APPROVE && own && second) {
+        throw refuse(403, 'member.kyc_review_checker_is_submitter');
+      }
     }
     Object.assign(review, apply({ access, member, review, body }), {
       rowVersion: review.rowVersion + 1,

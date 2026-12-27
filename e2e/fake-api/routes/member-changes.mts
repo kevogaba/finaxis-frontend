@@ -54,6 +54,8 @@ import {
   wireParty,
   wirePerson,
 } from './members.mts';
+import { makerCheckerRequired } from './settings.mts';
+import type { GuardedSwitch } from './settings.mts';
 
 /**
  * Changes to an admitted member (platform #545, #808, `MemberChangeController`): what is proposed,
@@ -397,7 +399,11 @@ async function act(
     if (change.status !== 'PENDING') throw refuse(409, 'member.change_not_pending');
     if (change.rowVersion !== rowVersion) throw refuse(409, 'member.change_stale');
     const own = change.proposedBy === access.membership.userId;
-    if (code === APPROVE && own) throw refuse(403, 'member.change_checker_is_proposer');
+    const needs = (key: GuardedSwitch) =>
+      own && makerCheckerRequired(context.state, access.organisation.id, key);
+    if (code === APPROVE && needs('require_maker_checker_for_member_changes')) {
+      throw refuse(403, 'member.change_checker_is_proposer');
+    }
     if (code === CAPTURE && !own) throw refuse(403, 'member.change_not_proposer');
     const { status, reason } = apply({ access, member, change, body });
     Object.assign(change, {
@@ -546,6 +552,18 @@ const approve = (context: RouteContext) =>
       ({ entry, changed }) => changed && entry.type !== 'PHONE' && entry.type !== 'EMAIL',
     );
     if (provable) requireNotImporter(context.state, access, member);
+    // Approving verifies the number too, which is a second person's while that check is on.
+    if (
+      provable &&
+      change.proposedBy === access.membership.userId &&
+      makerCheckerRequired(
+        context.state,
+        access.organisation.id,
+        'require_maker_checker_for_identity_verification',
+      )
+    ) {
+      throw refuse(403, 'member.verifier_is_maker');
+    }
     requireConfirmations(change, body.confirmations);
     requireEvidence(change, today);
     applyTo(member, change);

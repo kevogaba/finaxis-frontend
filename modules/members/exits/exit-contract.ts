@@ -44,6 +44,8 @@ const exitSchema = z
         rejection_reason: z.string().nullable(),
       }),
     ),
+    /** Everyone who had a hand in an open exit (MG-27); not on a platform that doesn't say yet. */
+    maker_ids: z.array(uuidSchema).default([]),
     requested_by: uuidSchema,
     requested_at: instantSchema,
     decided_by: uuidSchema.nullable(),
@@ -88,6 +90,7 @@ const exitSchema = z
       decidedAt: dropped.decided_at,
       rejectionReason: dropped.rejection_reason,
     })),
+    makerIds: exit.maker_ids,
     requestedBy: exit.requested_by,
     requestedAt: exit.requested_at,
     decidedBy: exit.decided_by,

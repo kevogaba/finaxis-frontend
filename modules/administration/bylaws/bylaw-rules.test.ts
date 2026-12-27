@@ -68,6 +68,22 @@ describe('by-law decisions', () => {
     });
   });
 
+  it('opens the decision to the proposer once the society turned the second person off', () => {
+    const own = { proposedBy: CALLER, secondPerson: 'off' } as const;
+    const holdsBoth = holder(['bylaw.view', 'bylaw.approve', 'bylaw.propose']);
+    expect(openBylawDecisions(pending({ ...own, holder: holdsBoth }))).toEqual({
+      decisions: ['approve', 'reject', 'withdraw'],
+      note: null,
+    });
+    expect(
+      openBylawDecisions(pending({ ...own, holder: holdsBoth, beyondLaw: true })).decisions,
+    ).toEqual(['reject', 'withdraw']);
+    expect(openBylawDecisions(pending({ ...own, holder: proposer }))).toEqual({
+      decisions: ['withdraw'],
+      note: NOTE,
+    });
+  });
+
   it('counts a code only when it is held for the whole institution', () => {
     expect(
       openBylawDecisions(pending({ holder: holder([], ['bylaw.approve']) })).decisions,

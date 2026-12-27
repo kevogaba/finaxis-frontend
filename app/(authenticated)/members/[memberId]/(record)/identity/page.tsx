@@ -8,8 +8,8 @@ import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { isSameUser } from '@/modules/administration/approvals/maker-checker';
-import { canVerify, verifiesImported } from '@/modules/members/applications/acts';
-import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
+import { canVerify, isOwnApplication, verifiesImported } from '@/modules/members/applications/acts';
+import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import { editingFor } from '@/modules/members/applications/draft-access';
 import { identifierTypesFor } from '@/modules/members/applications/identity-schema';
 import { identifierPath } from '@/modules/members/changes/change-query';
@@ -54,8 +54,15 @@ export default async function MemberIdentityPage({ params }: MemberIdentityPageP
   // Whoever uploaded the import is who the platform says created the member.
   const ownImport = imported && isSameUser(member.value.createdBy, profile?.user_id);
   const ownBlocked =
-    ownImport && (await readMakerCheckerSwitch('member_import_verification', holder)) === 'on';
-  const checks = canVerify(member.value, profile?.user_id, holder) || (imported && !ownBlocked);
+    ownImport && (await switchForOwn(true, 'member_import_verification', holder)) === 'on';
+  const verification = await switchForOwn(
+    member.value.status === 'SUBMITTED' && isOwnApplication(member.value, profile?.user_id),
+    'identity_verification',
+    holder,
+  );
+  const checks =
+    canVerify(member.value, profile?.user_id, holder, { verification, applications: 'on' }) ||
+    (imported && !ownBlocked);
   const failed =
     checks && !imported && identifiers.some(({ verificationStatus: found }) => found === 'FAILED');
   const description = [

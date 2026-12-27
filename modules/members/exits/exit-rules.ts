@@ -121,7 +121,21 @@ export type ExitAct =
 const codeOf = (act: ExitAct) =>
   act === 'withdraw' || act === 'take-back' ? MEMBER_STATUS_CHANGE : MEMBER_EXIT_APPROVE;
 
-type Open = Pick<MemberExit, 'status' | 'withdrawal' | 'requestedBy' | 'readyToComplete'>;
+type Open = Pick<
+  MemberExit,
+  'status' | 'withdrawal' | 'requestedBy' | 'makerIds' | 'readyToComplete'
+>;
+
+/** Whether this person may not take the next decision while its second person is on: who asked to
+ * withdraw the exit, or whoever recorded it, stated its resolution or added its evidence. */
+export const isExitMaker = (
+  { withdrawal, requestedBy, makerIds }: Pick<Open, 'withdrawal' | 'requestedBy' | 'makerIds'>,
+  userId: string | undefined,
+) =>
+  userId !== undefined &&
+  (withdrawal
+    ? withdrawal.requestedBy === userId
+    : requestedBy === userId || makerIds.includes(userId));
 
 /** With the right branch selected, and nothing in the way. */
 function possibleActs(
@@ -133,9 +147,8 @@ function possibleActs(
 ): ExitAct[] {
   if (exit.status !== 'REQUESTED' || userId === undefined) return [];
   const changes = holds(MEMBER_STATUS_CHANGE, member, holder);
-  const own = (exit.withdrawal ?? exit).requestedBy === userId;
-  // Where the switch can't be read, the platform's refusal explains (MG-26). So it does for who
-  // added the evidence, whom the exit doesn't name (MG-27).
+  const own = isExitMaker(exit, userId);
+  // Where the switch can't be read, the platform's refusal explains (MG-26).
   const decides = (!own || secondPerson !== 'on') && holds(MEMBER_EXIT_APPROVE, member, holder);
   if (exit.withdrawal === null) {
     return [
@@ -174,11 +187,13 @@ export function exitNote(
   if (
     exit.withdrawal === null &&
     exit.readyToComplete &&
-    exit.requestedBy === userId &&
+    isExitMaker(exit, userId) &&
     secondPerson === 'on' &&
     holds(MEMBER_EXIT_APPROVE, member, holder)
   ) {
-    return 'You recorded this exit, so somebody else has to complete it.';
+    return exit.requestedBy === userId
+      ? 'You recorded this exit, so somebody else has to complete it.'
+      : 'You added to this exit, so somebody else has to complete it.';
   }
   if (possible.length === 0) return undefined;
   if (!possible.some((act) => can(holder, codeOf(act)))) {

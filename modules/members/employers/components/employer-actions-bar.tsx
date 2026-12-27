@@ -118,6 +118,8 @@ export function EmployerActionsBar({
           },
         }
       : undefined;
+  const reject = button('reject');
+  const withdraw = button('withdraw');
   const deactivate = button('deactivate');
   const edit: HeaderAction | undefined = actions.includes('edit')
     ? { id: 'edit', label: 'Edit', href: `${EMPLOYERS_PATH}/${employerId}/edit` }
@@ -134,8 +136,8 @@ export function EmployerActionsBar({
       <HeaderActions
         subject={name}
         primary={button('approve') ?? button('reactivate')}
-        secondary={button('reject') ?? button('withdraw') ?? edit}
-        more={deactivate ? [deactivate] : []}
+        secondary={reject ?? withdraw ?? edit}
+        more={[reject && withdraw, deactivate].filter((item) => item !== undefined)}
       />
       {(['approve', 'withdraw', 'deactivate', 'reactivate'] as const).map((id) => {
         const copy = confirmed[id];

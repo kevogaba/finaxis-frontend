@@ -68,6 +68,18 @@ describe('KycHeader', () => {
     expect(await screen.findByText('Review submitted for approval')).toBeInTheDocument();
   });
 
+  it('keeps the withdrawal in the menu for a submitter who may also decide', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<KycHeader {...props} acts={['approve', 'return', 'withdraw']} />);
+    expect(screen.getByRole('button', { name: 'Return review' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Achieng Sample' }));
+    expect(screen.getByRole('menuitem', { name: 'Record a data request' })).toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Withdraw review' }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Withdraw this review?' }),
+    ).toBeInTheDocument();
+  });
+
   it('still offers the status change this person could ask for', async () => {
     const user = userEvent.setup();
     renderWithProviders(<KycHeader {...props} acts={['approve']} statusAsk="SUSPEND" />);

@@ -91,6 +91,18 @@ describe('checking identity', () => {
     expect(canVerify(submitted, ME, at(HEAD_OFFICE, false, ...VERIFY))).toBe(false);
   });
 
+  it('is for who started it too once the society turned the second person off', () => {
+    const own = { ...submitted, createdBy: ME };
+    const off = { verification: 'off', applications: 'on' } as const;
+    expect(canVerify(own, ME, holding(...VERIFY), off)).toBe(true);
+    expect(
+      canVerify(own, ME, holding(...VERIFY), { verification: 'on', applications: 'off' }),
+    ).toBe(false);
+    expect(branchNote(own, ME, at(HEAD_OFFICE, false, ...VERIFY), off)).toMatch(
+      /choose its branch/,
+    );
+  });
+
   it('says to choose the branch where that is all that is missing', () => {
     expect(branchNote(submitted, ME, at(HEAD_OFFICE, false, ...VERIFY))).toMatch(
       /choose its branch/,
@@ -144,6 +156,19 @@ describe('deciding', () => {
     expect(acts({ status: 'UNDER_REVIEW', submittedBy: ME })).toEqual([]);
     // Who started it withdraws it, and never admits it.
     expect(acts({ status: 'APPROVED', createdBy: ME })).toEqual(['withdraw']);
+  });
+
+  it('offers them to who started it too once the society turned the second person off', () => {
+    const own = { ...member, createdBy: ME, submittedBy: ME, status: 'UNDER_REVIEW' };
+    const off = { verification: 'on', applications: 'off' } as const;
+    expect(applicationActs(own, ME, holding(...APPROVE), off)).toEqual([
+      'approve',
+      'reject',
+      'return',
+    ]);
+    expect(
+      applicationActs(own, ME, holding(...APPROVE), { verification: 'off', applications: 'on' }),
+    ).toEqual([]);
   });
 
   it('says to choose the branch where that is all that is missing', () => {

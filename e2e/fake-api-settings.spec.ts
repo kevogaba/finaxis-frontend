@@ -51,8 +51,14 @@ test.describe('fake API tenant settings', () => {
       'member_number_padding',
       'member_number_prefix',
       'require_maker_checker_for_branch_creation',
+      'require_maker_checker_for_bylaws',
       'require_maker_checker_for_dividends',
+      'require_maker_checker_for_employers',
       'require_maker_checker_for_guarantor_forms',
+      'require_maker_checker_for_identity_verification',
+      'require_maker_checker_for_kyc_reviews',
+      'require_maker_checker_for_member_applications',
+      'require_maker_checker_for_member_changes',
       'require_maker_checker_for_member_exit_cancellation',
       'require_maker_checker_for_member_exit_completion',
       'require_maker_checker_for_member_import',
@@ -101,6 +107,26 @@ test.describe('fake API tenant settings', () => {
       description: null,
       group: null,
     });
+  });
+
+  test('tells every member which decisions need a second person', async ({ request }) => {
+    const states = async (scenario: string) => {
+      const response = await request.get(`${FAKE_API_URL}/api/v1/tenant/maker-checker-switches`, {
+        headers: await tenantHeaders(request, scenario),
+      });
+      expect(response.status()).toBe(200);
+      const body = (await response.json()) as {
+        switches: { setting: string; second_person_required: boolean }[];
+      };
+      return new Map(body.switches.map((each) => [each.setting, each.second_person_required]));
+    };
+    // Without `settings.view`, and with one of them turned off.
+    const alone = await states('employers-alone');
+    expect(alone.size).toBe(18);
+    expect(alone.get('require_maker_checker_for_employers')).toBe(false);
+    expect(alone.get('require_maker_checker_for_bylaws')).toBe(true);
+    // Closing a period starts off.
+    expect(alone.get('require_maker_checker_for_period_close')).toBe(false);
   });
 
   test('replays a reset for the same key as an empty 204, and the default applies', async ({

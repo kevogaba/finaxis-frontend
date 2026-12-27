@@ -17,6 +17,7 @@ import {
   applicationActs,
   branchNote,
   canVerify,
+  isOwnApplication,
   type ApplicationAct,
 } from '@/modules/members/applications/acts';
 import { recordBack } from '@/modules/members/applications/stages';
@@ -47,7 +48,7 @@ import { StatusHeader } from '@/modules/members/status/components/status-header'
 import { statusChangesHref } from '@/modules/members/status/status-query';
 import { statusActs, statusAsk, waitingStatusNote } from '@/modules/members/status/status-rules';
 import { getLatestStatusRequest } from '@/modules/members/status/status-service';
-import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
+import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import { ExitHeader } from '@/modules/members/exits/components/exit-header';
 import { exitsHref, newExitHref } from '@/modules/members/exits/exit-query';
 import { exitActs, leavingNote, recordsExits } from '@/modules/members/exits/exit-rules';
@@ -65,6 +66,9 @@ export const metadata: Metadata = { title: 'Member record' };
 
 const PENDING_CHANGE =
   'A change to this record is waiting for a second person. See it under Changes.';
+
+/** The stages an application is decided at. */
+const DECIDED: readonly string[] = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'];
 
 interface MemberRecordLayoutProps {
   children: ReactNode;
@@ -106,10 +110,17 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const complete = typeof progress?.checked === 'object' && progress.checked?.complete === true;
   const holder = permissionHolder(profile);
   const userId = profile?.user_id;
-  const verifies = canVerify(record, userId, holder);
+  // Read only where the switch can matter: somebody handling what they started themselves.
+  const own = isOwnApplication(record, userId) && !isErased(record);
+  const [verification, applications] = await Promise.all([
+    switchForOwn(own && record.status === 'SUBMITTED', 'identity_verification', holder),
+    switchForOwn(own && DECIDED.includes(record.status), 'member_applications', holder),
+  ]);
+  const switches = { verification, applications };
+  const verifies = canVerify(record, userId, holder, switches);
   const numbers = verifies ? await load(getMemberIdentifiers(memberId)) : null;
   const checked = numbers?.ok === true && !numbers.value.identifiers.some(needsCheck);
-  const decisions = applicationActs(record, userId, holder);
+  const decisions = applicationActs(record, userId, holder, switches);
   const feeRead = decisions.includes('admit') ? await load(getAdmissionFee(memberId)) : null;
   // A fee that can't be read doesn't stop anybody: the platform judges it again.
   const fee = feeRead?.ok ? feeRead.value : null;
@@ -140,7 +151,11 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const ask =
     latestStatus?.ok && !isErased(record) ? statusAsk(record, statusRequest, holder) : null;
   const ownRequest = statusRequest?.status === 'PENDING' && statusRequest.requestedBy === userId;
-  const secondPerson = ownRequest ? await readMakerCheckerSwitch('member_status', holder) : 'on';
+  const ownReview = review?.status === 'PENDING_APPROVAL' && review.submittedBy === userId;
+  const [secondPerson, reviewSwitch] = await Promise.all([
+    switchForOwn(ownRequest, 'member_status', holder),
+    switchForOwn(ownReview, 'kyc_reviews', holder),
+  ]);
   const exit = latestExit?.ok && latestExit.value?.status === 'REQUESTED' ? latestExit.value : null;
   const exitSwitch = exit ? await readExitSwitch(exit, userId, holder) : 'on';
   const recordHref =
@@ -189,7 +204,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
     <KycHeader
       {...header}
       review={{ id: review.id, rowVersion: review.rowVersion }}
-      acts={kycActs(review, record, userId, holder)}
+      acts={kycActs(review, record, userId, holder, reviewSwitch)}
       statusAsk={ask}
     >
       {bar}
@@ -251,7 +266,7 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
         note={
           (block && DRAFT_NOTE[block]) ??
           blocked ??
-          branchNote(record, userId, holder) ??
+          branchNote(record, userId, holder, switches) ??
           leavingNote(exit) ??
           waitingStatusNote(statusRequest) ??
           (record.pendingChangeId === null ? undefined : PENDING_CHANGE)

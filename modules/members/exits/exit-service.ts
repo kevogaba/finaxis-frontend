@@ -5,9 +5,10 @@ import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import type { PermissionHolder } from '@/auth/permissions';
 import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
-import { readMakerCheckerSwitch } from '@/modules/administration/settings/settings-service';
+import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import { exitPageSchema, queuedExitPageSchema, type MemberExit } from './exit-contract';
 import { exitQueuePath, type ExitQuery } from './exit-query';
+import { isExitMaker } from './exit-rules';
 
 /** One page of a member's exits (`member.view`, target-aware), the newest first. */
 export const listMemberExits = (memberId: string, { page, size }: { page: number; size: number }) =>
@@ -27,15 +28,15 @@ export const getLatestExit = cache(async (memberId: string) => {
 export const listQueuedExits = (query: ExitQuery) =>
   apiGet(exitQueuePath(query), queuedExitPageSchema);
 
-/** Whether the next decision on this exit needs somebody other than this person. Only who asked for
- * it has to know, so nobody else's page reads the setting. */
+/** Whether the next decision on this exit needs somebody other than this person. Only who had a
+ * hand in it has to know, so nobody else's page reads the setting. */
 export async function readExitSwitch(
-  exit: Pick<MemberExit, 'withdrawal' | 'requestedBy'>,
+  exit: Pick<MemberExit, 'withdrawal' | 'requestedBy' | 'makerIds'>,
   userId: string | undefined,
   holder: PermissionHolder,
 ): Promise<SwitchState> {
-  if ((exit.withdrawal ?? exit).requestedBy !== userId) return 'on';
-  return readMakerCheckerSwitch(
+  return switchForOwn(
+    isExitMaker(exit, userId),
     exit.withdrawal ? 'member_exit_cancellation' : 'member_exit_completion',
     holder,
   );

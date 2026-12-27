@@ -1,6 +1,7 @@
 import { can, canActAtBranch, canAllAtBranch, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import { MEMBER_APPROVE, MEMBER_CAPTURE, MEMBER_IDENTITY_VERIFY } from '../members-permissions';
 import type { MemberRecord } from '../record/member-record-contract';
 import { isErased } from './application-rules';
@@ -17,22 +18,39 @@ type Application = Pick<
 const holdsAtHome = (holder: PermissionHolder, code: string, { homeBranchId }: Application) =>
   canAllAtBranch(holder, withViews([code]), homeBranchId);
 
-/** Somebody other than who started or submitted it, as the platform asks of each check and decision
- * (`MemberApplicationLock.requireSecondPerson`). */
-const isSecondPerson = (member: Application, userId: string | undefined) =>
-  userId !== undefined && member.createdBy !== userId && member.submittedBy !== userId;
+/** The two checks that keep who started an application from handling it further, as the society set
+ * them; `unknown` where they can't be read, and then the platform's refusal explains. */
+export interface ApplicationSwitches {
+  /** Checking its identity numbers. */
+  verification: SwitchState;
+  /** Returning, rejecting, approving and admitting it. */
+  applications: SwitchState;
+}
+const BOTH_ON: ApplicationSwitches = { verification: 'on', applications: 'on' };
+
+/** Whether this person started or submitted the application. */
+export const isOwnApplication = (
+  member: Pick<Application, 'createdBy' | 'submittedBy'>,
+  userId: string | undefined,
+) => userId !== undefined && (member.createdBy === userId || member.submittedBy === userId);
+
+/** Whether this person may take the next step: somebody else, or anybody once the society turned
+ * that check off (`MemberApplicationLock.requireSecondPerson`). */
+const mayGoOn = (member: Application, userId: string | undefined, secondPerson: SwitchState) =>
+  userId !== undefined && (secondPerson !== 'on' || !isOwnApplication(member, userId));
 
 const awaitsChecksOf = (
   member: Application,
   userId: string | undefined,
   holder: PermissionHolder,
+  { verification }: ApplicationSwitches,
 ) =>
   member.status === 'SUBMITTED' &&
   !isErased(member) &&
-  isSecondPerson(member, userId) &&
+  mayGoOn(member, userId, verification) &&
   holdsAtHome(holder, MEMBER_IDENTITY_VERIFY, member);
 
-/** What `member.approve` lets a second person do at each stage. */
+/** What `member.approve` lets somebody do at each stage. */
 const DECISIONS: Readonly<Record<string, readonly ApplicationAct[]>> = {
   SUBMITTED: ['return'],
   UNDER_REVIEW: ['approve', 'reject', 'return'],
@@ -43,8 +61,11 @@ const decisionsFor = (
   member: Application,
   userId: string | undefined,
   holder: PermissionHolder,
+  { applications }: ApplicationSwitches,
 ): readonly ApplicationAct[] =>
-  !isErased(member) && isSecondPerson(member, userId) && holdsAtHome(holder, MEMBER_APPROVE, member)
+  !isErased(member) &&
+  mayGoOn(member, userId, applications) &&
+  holdsAtHome(holder, MEMBER_APPROVE, member)
     ? (DECISIONS[member.status] ?? [])
     : [];
 
@@ -53,7 +74,8 @@ export const canVerify = (
   member: Application,
   userId: string | undefined,
   holder: PermissionHolder,
-) => awaitsChecksOf(member, userId, holder) && can(holder, MEMBER_IDENTITY_VERIFY);
+  switches: ApplicationSwitches = BOTH_ON,
+) => awaitsChecksOf(member, userId, holder, switches) && can(holder, MEMBER_IDENTITY_VERIFY);
 
 const IN_SOCIETY: readonly string[] = ['ACTIVE', 'DORMANT', 'SUSPENDED'];
 
@@ -77,12 +99,13 @@ export function branchNote(
   member: Application,
   userId: string | undefined,
   holder: PermissionHolder,
+  switches: ApplicationSwitches = BOTH_ON,
 ): string | undefined {
   const choose = 'choose its branch at the top of the page.';
-  if (awaitsChecksOf(member, userId, holder) && !can(holder, MEMBER_IDENTITY_VERIFY)) {
+  if (awaitsChecksOf(member, userId, holder, switches) && !can(holder, MEMBER_IDENTITY_VERIFY)) {
     return `To check this application, ${choose}`;
   }
-  if (decisionsFor(member, userId, holder).length > 0 && !can(holder, MEMBER_APPROVE)) {
+  if (decisionsFor(member, userId, holder, switches).length > 0 && !can(holder, MEMBER_APPROVE)) {
     return `To decide on this application, ${choose}`;
   }
   return undefined;
@@ -97,13 +120,14 @@ export function applicationActs(
   member: Application,
   userId: string | undefined,
   holder: PermissionHolder,
+  switches: ApplicationSwitches = BOTH_ON,
 ): ApplicationAct[] {
   if (isErased(member)) return [];
   const mayWithdraw = (code: string) =>
     canActAtBranch(holder, code, member.homeBranchId, [MEMBER_CAPTURE, MEMBER_APPROVE]);
   const isAuthor = userId !== undefined && member.createdBy === userId;
   const acts: ApplicationAct[] = can(holder, MEMBER_APPROVE)
-    ? [...decisionsFor(member, userId, holder)]
+    ? [...decisionsFor(member, userId, holder, switches)]
     : [];
   if (
     (member.status === 'DRAFT' || member.status === 'APPROVED') &&

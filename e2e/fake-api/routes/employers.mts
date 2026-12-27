@@ -14,6 +14,7 @@ import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeEmployer } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
+import { makerCheckerRequired } from './settings.mts';
 
 /**
  * The institution's employers (platform pull request 775, V84, `EmployerController`). Mirrors the
@@ -343,7 +344,12 @@ const decisionRoute =
         throw problem(409, 'member.employer_not_pending', 'Nothing is waiting.');
       }
       const mine = employer.proposedBy === access.claims.userId;
-      if (mine !== (decision === 'withdraw')) {
+      const second = makerCheckerRequired(
+        context.state,
+        access.organisation.id,
+        'require_maker_checker_for_employers',
+      );
+      if (decision === 'withdraw' ? !mine : mine && second) {
         const code = mine ? 'member.employer_self_decision' : 'member.employer_not_proposer';
         audit(access, employer, decision, code);
         throw problem(403, code, 'The proposal is not yours to decide this way.');

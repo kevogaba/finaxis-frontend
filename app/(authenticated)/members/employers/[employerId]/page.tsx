@@ -13,6 +13,7 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatInstant, shortId } from '@/lib/format';
+import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import { EmployerActionsBar } from '@/modules/members/employers/components/employer-actions-bar';
 import { EmployerProblem } from '@/modules/members/employers/components/employer-problem';
 import {
@@ -70,7 +71,12 @@ export default async function EmployerPage({ params }: EmployerPageProps) {
 
   const proposal = waitingProposal(employer);
   const outcome = lastOutcome(employer);
-  const actions = employerActions(employer, callerId, holder);
+  const secondPerson = await switchForOwn(
+    proposal !== null && employer.proposedBy === callerId,
+    'employers',
+    holder,
+  );
+  const actions = employerActions(employer, callerId, holder, secondPerson);
   const changes = proposedChanges(employer);
   const waitingItems: DescriptionItem[] = [
     ...(proposal === 'CHANGE'
@@ -127,7 +133,7 @@ export default async function EmployerPage({ params }: EmployerPageProps) {
           ) : undefined
         }
         note={
-          actions.includes('withdraw')
+          actions.includes('withdraw') && !actions.includes('approve')
             ? 'You proposed this, so someone else must approve or reject it.'
             : undefined
         }

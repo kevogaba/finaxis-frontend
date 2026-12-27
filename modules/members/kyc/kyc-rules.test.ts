@@ -37,6 +37,19 @@ describe('kycActs', () => {
     expect(kycActs(sent(ME), member(), ME, both)).toEqual(['withdraw']);
   });
 
+  it('lets who submitted it decide too once the society turned the second person off', () => {
+    expect(kycActs(sent(ME), member(), ME, both, 'off')).toEqual(['approve', 'return', 'withdraw']);
+    expect(kycNote(sent(ME), member(), ME, both, 'off')).toBeUndefined();
+    expect(kycActs(sent(ME), member(), ME, holder(['member.capture']), 'off')).toEqual([
+      'withdraw',
+    ]);
+    // Who may decide and no longer captures still decides.
+    expect(kycActs(sent(ME), member(), ME, holder(['member_change.approve']), 'off')).toEqual([
+      'approve',
+      'return',
+    ]);
+  });
+
   it('gives nobody else anything', () => {
     expect(kycActs(review(), member(), ME, holder(['member_change.approve']))).toEqual([]);
     expect(kycActs(sent(JANE), member(), ME, holder(['member.capture']))).toEqual([]);

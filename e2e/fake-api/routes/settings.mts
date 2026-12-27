@@ -230,6 +230,36 @@ const OLDER_SWITCHES = [
 /** Each flow's own switch (ADR 0066, `MakerCheckerSwitch`): the catalogue adds them in one shape. */
 const GUARDED_SWITCHES = [
   [
+    'require_maker_checker_for_bylaws',
+    'Require a second person to approve by-laws',
+    'When on, whoever proposed a by-law version cannot approve or reject it.',
+  ],
+  [
+    'require_maker_checker_for_employers',
+    'Require a second person to approve employer changes',
+    'When on, whoever proposed registering, changing, deactivating or reactivating an employer cannot approve or reject it.',
+  ],
+  [
+    'require_maker_checker_for_identity_verification',
+    "Require a second person to verify an applicant's identity",
+    'When on, whoever captured or submitted an application cannot verify its identity numbers or complete the checks.',
+  ],
+  [
+    'require_maker_checker_for_member_applications',
+    'Require a second person to decide on and admit an applicant',
+    'When on, whoever captured or submitted an application cannot return, reject, approve or admit it.',
+  ],
+  [
+    'require_maker_checker_for_member_changes',
+    'Require a second person to approve changes to a member',
+    "When on, whoever proposed a change to an admitted member cannot approve or reject it. SASRA 12.a asks for two people on every change to a member's details: turn this off only if your regulator allows it.",
+  ],
+  [
+    'require_maker_checker_for_kyc_reviews',
+    'Require a second person to approve a KYC review',
+    'When on, whoever submitted a KYC review cannot approve it or send it back.',
+  ],
+  [
     'require_maker_checker_for_guarantor_forms',
     'Second person for guarantor forms',
     'A signed guarantor form counts only once someone else confirms it.',
@@ -537,6 +567,24 @@ export const settingsRoutes: Route[] = [
       },
       204,
     );
+  }),
+];
+
+/** `MakerCheckerSwitchStateController`: every active member may read which checks are on. */
+export const switchStateRoutes: Route[] = [
+  route('GET', '/api/v1/tenant/maker-checker-switches', (context) => {
+    const access = tenantAccess(context);
+    const keys: GuardedSwitch[] = [...OLDER_SWITCHES, ...GUARDED_SWITCHES.map(([key]) => key)];
+    sendJson(context.res, 200, {
+      switches: keys.toSorted().map((setting) => ({
+        setting,
+        second_person_required: makerCheckerRequired(
+          context.state,
+          access.organisation.id,
+          setting,
+        ),
+      })),
+    });
   }),
 ];
 

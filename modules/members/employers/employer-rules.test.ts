@@ -95,6 +95,17 @@ describe('employerActions', () => {
     expect(open({ ...waiting, proposedBy: ME, proposedName: 'New' })).toEqual(['withdraw']);
   });
 
+  it('lets the proposer decide too once the society turned the second person off', () => {
+    const own = employer({ ...waiting, proposedBy: ME, proposedName: 'New' });
+    expect(employerActions(own, ME, BOTH, 'on')).toEqual(['withdraw']);
+    expect(employerActions(own, ME, BOTH, 'off')).toEqual(['approve', 'reject', 'withdraw']);
+    // The switch can't be read: the platform's refusal explains itself.
+    expect(employerActions(own, ME, BOTH, 'unknown')).toEqual(['approve', 'reject', 'withdraw']);
+    expect(employerActions(own, ME, holder('employer.view', 'employer.manage'), 'off')).toEqual([
+      'withdraw',
+    ]);
+  });
+
   it('offers nothing on a registration that ended', () => {
     expect(open({ status: 'REJECTED' })).toEqual([]);
     expect(open({ status: 'WITHDRAWN' })).toEqual([]);

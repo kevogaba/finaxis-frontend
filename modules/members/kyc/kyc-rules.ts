@@ -1,6 +1,7 @@
 import { can, canAllAtBranch, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import { MEMBER_CAPTURE, MEMBER_CHANGE_APPROVE } from '../members-permissions';
 import type { MemberRecord } from '../record/member-record-contract';
 import type { GuarantorEligibility, KycReview, MemberStanding } from './kyc-contract';
@@ -20,36 +21,40 @@ function possibleActs(
   { homeBranchId }: Reviewed,
   userId: string | undefined,
   holder: PermissionHolder,
-): { code: string; acts: KycAct[] } | null {
-  if (userId === undefined) return null;
+  secondPerson: SwitchState,
+): KycAct[] {
+  if (userId === undefined) return [];
+  const holds = (code: string) => canAllAtBranch(holder, withViews([code]), homeBranchId);
+  if (review.status === 'DUE') return holds(MEMBER_CAPTURE) ? ['submit'] : [];
+  if (review.status !== 'PENDING_APPROVAL') return [];
   const own = review.submittedBy === userId;
-  const possible: { code: string; acts: KycAct[] } | null =
-    review.status === 'DUE'
-      ? { code: MEMBER_CAPTURE, acts: ['submit'] }
-      : review.status !== 'PENDING_APPROVAL'
-        ? null
-        : own
-          ? { code: MEMBER_CAPTURE, acts: ['withdraw'] }
-          : { code: MEMBER_CHANGE_APPROVE, acts: ['approve', 'return'] };
-  return possible && canAllAtBranch(holder, withViews([possible.code]), homeBranchId)
-    ? possible
-    : null;
+  return [
+    ...((!own || secondPerson !== 'on') && holds(MEMBER_CHANGE_APPROVE)
+      ? (['approve', 'return'] as const)
+      : []),
+    ...(own && holds(MEMBER_CAPTURE) ? (['withdraw'] as const) : []),
+  ];
 }
 
+const codeOf = (act: KycAct) =>
+  act === 'approve' || act === 'return' ? MEMBER_CHANGE_APPROVE : MEMBER_CAPTURE;
+
 /**
- * What this person can do to a member's review now. Never both sides of it: who submitted it takes
- * it back, and somebody else decides.
+ * What this person can do to a member's review now. Who submitted it takes it back, and somebody
+ * else decides unless the society turned that off: `secondPerson` is that switch, and where it can't
+ * be read the platform's refusal explains.
  */
 export function kycActs(
   review: Review,
   member: Reviewed,
   userId: string | undefined,
   holder: PermissionHolder,
+  secondPerson: SwitchState = 'on',
 ): KycAct[] {
-  const possible = possibleActs(review, member, userId, holder);
-  if (possible === null || !can(holder, possible.code)) return [];
   const judged = member.pendingChangeId === null && REVIEWABLE.includes(member.status);
-  return possible.acts.filter((act) => judged || !JUDGED.includes(act));
+  return possibleActs(review, member, userId, holder, secondPerson).filter(
+    (act) => can(holder, codeOf(act)) && (judged || !JUDGED.includes(act)),
+  );
 }
 
 /** What stands between this person and the review, where they could act on it. */
@@ -58,16 +63,17 @@ export function kycNote(
   member: Reviewed,
   userId: string | undefined,
   holder: PermissionHolder,
+  secondPerson: SwitchState = 'on',
 ): string | undefined {
-  const possible = possibleActs(review, member, userId, holder);
-  if (possible === null) return undefined;
-  if (!can(holder, possible.code)) {
+  const possible = possibleActs(review, member, userId, holder, secondPerson);
+  if (possible.length === 0) return undefined;
+  if (!possible.some((act) => can(holder, codeOf(act)))) {
     return 'To act on this review, choose the member’s branch at the top of the page.';
   }
   if (member.pendingChangeId !== null) {
     return 'A change to this member is waiting for a second person. The review goes on once it is decided. See it under Changes.';
   }
-  return possible.acts.includes('withdraw')
+  return possible.includes('withdraw') && !possible.includes('approve')
     ? 'You submitted this review, so somebody else has to approve it.'
     : undefined;
 }

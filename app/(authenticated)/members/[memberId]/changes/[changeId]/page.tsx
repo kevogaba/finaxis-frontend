@@ -18,7 +18,9 @@ import { getOrganisationCountry, getOrganisationTimeZone } from '@/lib/api/looku
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatInstant } from '@/lib/format';
 import { readPeople } from '@/modules/members/changes/change-people';
+import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import {
+  addsProvenNumber,
   changeActs,
   changeNote,
   changeViews,
@@ -86,7 +88,13 @@ export default async function MemberChangePage({
           change.documents.map(({ type }) => type),
         )
       : [];
-  const possible = changeActs(change, homeBranchId, profile.user_id, holder);
+  const own = change.status === 'PENDING' && change.proposedBy === profile.user_id;
+  const [changes, verification] = await Promise.all([
+    switchForOwn(own, 'member_changes', holder),
+    switchForOwn(own && addsProvenNumber(change.values), 'identity_verification', holder),
+  ]);
+  const switches = { changes, verification };
+  const possible = changeActs(change, homeBranchId, profile.user_id, holder, switches);
   // The platform would refuse it, and only then say why (MG-23).
   const acts = possible.filter((act) => act !== 'approve' || lacking.length === 0);
   const person = await readPeople([change.proposedBy, change.decidedBy], profile);
@@ -117,7 +125,7 @@ export default async function MemberChangePage({
             />
           ) : undefined
         }
-        note={changeNote(change, homeBranchId, profile.user_id, holder)}
+        note={changeNote(change, homeBranchId, profile.user_id, holder, switches)}
       />
       <PageStack>
         {lacking.length > 0 && (

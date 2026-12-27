@@ -42,7 +42,7 @@ import { regulatoryBindingRoutes } from './routes/regulatory-bindings.mts';
 import { regulatoryProfileRoutes } from './routes/regulatory-profile.mts';
 import { platformTenantRoutes } from './routes/platform-tenants.mts';
 import { roleRoutes } from './routes/roles.mts';
-import { platformSettingsRoutes, settingsRoutes } from './routes/settings.mts';
+import { platformSettingsRoutes, settingsRoutes, switchStateRoutes } from './routes/settings.mts';
 import { switchRequestRoutes } from './routes/switch-requests.mts';
 import { tenantReadRoutes } from './routes/tenant-reads.mts';
 import { stateForToken } from './state.mts';
@@ -84,6 +84,7 @@ const routes: Route[] = [
   ...businessDateRoutes,
   ...branchRoutes,
   ...settingsRoutes,
+  ...switchStateRoutes,
   ...switchRequestRoutes,
   ...platformSettingsRoutes,
   ...roleRoutes,

@@ -100,13 +100,15 @@ export function KycHeader({
           },
         }
       : undefined;
+  const sendBack = button('return');
+  const withdraw = button('withdraw');
   return (
     <>
       <HeaderActions
         subject={member.displayName}
         primary={button('submit') ?? button('approve')}
-        secondary={button('return') ?? button('withdraw')}
-        more={[...links, ...status.actions]}
+        secondary={sendBack ?? withdraw}
+        more={[...(sendBack && withdraw ? [withdraw] : []), ...links, ...status.actions]}
       />
       {status.dialog}
       {ACTS.map((act) => {

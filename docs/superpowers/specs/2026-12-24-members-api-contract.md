@@ -1066,7 +1066,12 @@ needs a request and an approval. Refusals: 400 `invalid_parameter`, 403 `forbidd
 - **Settings:** `member_exit_signed_request_required` (default off, changed like any other), and six switches in `Approvals`, on
   unless stored `false`: `require_maker_checker_for_member_status`, `..._member_exit_completion`, `..._member_exit_cancellation`,
   `..._member_import`, `..._member_import_verification` and `..._guarantor_forms`. One is turned on at once and turned off
-  only by a request.
+  only by a request. Six more follow the same rule: `..._bylaws`, `..._employers`, `..._identity_verification` (checking an
+  applicant's numbers, and completing the checks), `..._member_applications` (return, reject, approve, admit), `..._member_changes`
+  and `..._kyc_reviews`. A change its proposer approves that adds a number a document proves needs `..._identity_verification` off too
+  (403 `member.verifier_is_maker`). Erasure has no switch.
+- **Which checks are on:** `GET /tenant/maker-checker-switches` answers `{switches: [{setting, second_person_required}]}` to every
+  active member. An open exit has `maker_ids`: who recorded it, stated its resolution or added its evidence.
 - **Permissions:** `member_status.change` (medium), `member_status.approve`, `member_exit.approve`, `member.import` and
   `member.import_approve` (high), each with `member.view`; `maker_checker_switch.disable` (high) with `settings.view`.
 

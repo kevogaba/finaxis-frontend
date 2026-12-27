@@ -35,3 +35,14 @@ export const settingSchema = z
 export type TenantSetting = z.output<typeof settingSchema>;
 
 export const settingsPageSchema = pageSchema(settingSchema);
+
+/** `GET /api/v1/tenant/maker-checker-switches`: every check a second person makes, and whether the
+ * society has it on. Every active member may read it (MG-26). */
+export const switchStatesSchema = z
+  .object({
+    switches: z.array(z.object({ setting: z.string(), second_person_required: z.boolean() })),
+  })
+  .transform(
+    ({ switches }) =>
+      new Map(switches.map((each) => [each.setting, each.second_person_required] as const)),
+  );

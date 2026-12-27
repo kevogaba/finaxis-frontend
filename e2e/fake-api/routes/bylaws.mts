@@ -12,6 +12,7 @@ import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeBylawVersion, RunState } from '../state.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
+import { makerCheckerRequired } from './settings.mts';
 
 /**
  * The tenant's by-laws (platform #534, V77, `BylawPolicyController`). Mirrors the platform's
@@ -366,7 +367,12 @@ function decision(verb: Verb) {
       if (verb === 'withdraw' && !isProposer) {
         throw problem(403, 'member.bylaw_not_proposer', 'Only the proposer may withdraw these.');
       }
-      if (verb !== 'withdraw' && isProposer) {
+      const second = makerCheckerRequired(
+        context.state,
+        access.organisation.id,
+        'require_maker_checker_for_bylaws',
+      );
+      if (verb !== 'withdraw' && isProposer && second) {
         throw problem(403, 'member.bylaw_self_decision', 'The proposer may not decide these.');
       }
       if (verb === 'approve') {

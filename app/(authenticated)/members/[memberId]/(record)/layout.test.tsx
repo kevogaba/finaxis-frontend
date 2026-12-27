@@ -17,6 +17,7 @@ const {
   getProfile,
   pathname,
   redirect,
+  switchForOwn,
 } = vi.hoisted(() => ({
   getAdmissionFee: vi.fn(),
   getLatestExit: vi.fn(),
@@ -29,6 +30,7 @@ const {
   getProfile: vi.fn(),
   pathname: vi.fn<() => string>(),
   redirect: vi.fn(),
+  switchForOwn: vi.fn(),
 }));
 
 const MEMBER = '1e000000-0000-4000-8000-000000000001';
@@ -66,6 +68,9 @@ vi.mock('@/modules/members/status/status-service', () => ({
 vi.mock('@/modules/members/exits/exit-service', () => ({
   getLatestExit: () => getLatestExit() as unknown,
   readExitSwitch: () => Promise.resolve('on'),
+}));
+vi.mock('@/modules/administration/settings/settings-service', () => ({
+  switchForOwn: (...args: unknown[]) => switchForOwn(...args) as unknown,
 }));
 vi.mock('@/auth/context-service', () => ({
   getCurrentContextProfile: () => getProfile() as unknown,
@@ -121,6 +126,7 @@ describe('MemberRecordLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     pathname.mockReturnValue(`/members/${MEMBER}`);
+    switchForOwn.mockResolvedValue('on');
     getLatestReview.mockResolvedValue(null);
     getLatestExit.mockResolvedValue(null);
     getLatestStatusRequest.mockResolvedValue(null);
@@ -246,6 +252,8 @@ describe('MemberRecordLayout', () => {
       kind: 'VOLUNTARY',
       status: 'REQUESTED',
       withdrawal: null,
+      requestedBy: 'u-2',
+      makerIds: ['u-2'],
       effectiveOn: '12-01-2027',
       daysRemaining: 12,
       previousStatus: 'DORMANT',
@@ -434,6 +442,17 @@ describe('MemberRecordLayout', () => {
       await show();
       expect(getMemberIdentifiers).not.toHaveBeenCalled();
       expect(screen.queryByRole('link', { name: 'Check identity numbers' })).toBeNull();
+      expect(switchForOwn).toHaveBeenCalledWith(true, 'identity_verification', expect.anything());
+    });
+
+    it('leads them there too once the society turned that check off', async () => {
+      switchForOwn.mockImplementation((own: boolean, kind: string) =>
+        Promise.resolve(own && kind === 'identity_verification' ? 'off' : 'on'),
+      );
+      getMember.mockResolvedValue({ ...record, status: 'SUBMITTED', submittedBy: ME });
+      getMemberIdentifiers.mockResolvedValue(number('UNVERIFIED'));
+      await show();
+      expect(screen.getByRole('link', { name: 'Check identity numbers' })).toBeInTheDocument();
     });
   });
 

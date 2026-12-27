@@ -288,6 +288,44 @@ describe('changeActs', () => {
     expect(changeActs(change({ values: null }), HOME, ME, both)).toEqual(['reject']);
   });
 
+  it('lets who proposed it decide too once the society turned the second person off', () => {
+    const both = holder(['member_change.approve', 'member.capture']);
+    const off = { changes: 'off', verification: 'on' } as const;
+    const own = change({ proposedBy: ME });
+    expect(changeActs(own, HOME, ME, both, off)).toEqual(['approve', 'reject', 'withdraw']);
+    expect(changeNote(own, HOME, ME, both, off)).toBeUndefined();
+    expect(changeActs(own, HOME, ME, holder(['member.capture']), off)).toEqual(['withdraw']);
+    expect(changeActs(change(), HOME, ME, both, off)).toEqual(['approve', 'reject']);
+  });
+
+  it('keeps the second person for a number a document proves, until that check is off as well', () => {
+    const both = holder(['member_change.approve', 'member.capture']);
+    const withNumber = (type: string, changed = true) =>
+      change({
+        proposedBy: ME,
+        values: {
+          ...NONE,
+          identifiers: { changedFields: [], old: [], new: [number(type, '***', changed)] },
+        },
+      });
+    const off = { changes: 'off', verification: 'on' } as const;
+    expect(changeActs(withNumber('NATIONAL_ID'), HOME, ME, both, off)).toEqual([
+      'reject',
+      'withdraw',
+    ]);
+    expect(changeNote(withNumber('NATIONAL_ID'), HOME, ME, both, off)).toMatch(
+      /adds a number a document proves/,
+    );
+    expect(changeActs(withNumber('PHONE'), HOME, ME, both, off)).toContain('approve');
+    expect(changeActs(withNumber('NATIONAL_ID', false), HOME, ME, both, off)).toContain('approve');
+    expect(
+      changeActs(withNumber('NATIONAL_ID'), HOME, ME, both, {
+        changes: 'off',
+        verification: 'off',
+      }),
+    ).toContain('approve');
+  });
+
   it('asks for the new branch too when the member moves', () => {
     const atHome = holder([], {
       permissions: ['member.view', 'member_change.approve'],
