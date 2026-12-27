@@ -25,6 +25,8 @@ import type {
   FakeFileLayout,
   FakeFileProfile,
   FakeSettlementAccount,
+  FakeStatement,
+  FakeStatementLine,
   FakeCashTransfer,
   FakeCheque,
   FakeTellerApproval,
@@ -3222,6 +3224,86 @@ function paymentsScenario(pendingProposer: string = IDS.checker): RunState {
       ),
     })),
     settlementAccounts: settlementAccountsSeed(pendingProposer),
+  };
+}
+
+// #571: the statements (V115), in the 5f block.
+export const STATEMENT_IDS = {
+  /** Of the main bank account, up to the day before: two of its lines are still to look at. */
+  waiting: '5f000000-0000-4000-8000-000000001401',
+  /** Of the float, for today. */
+  settled: '5f000000-0000-4000-8000-000000001402',
+  refused: '5f000000-0000-4000-8000-000000001403',
+} as const;
+
+function statementsScenario(): RunState {
+  const state = withAdminPermission(paymentsScenario(), 'statement.view', 'statement.import');
+  const statement = (
+    over: Pick<FakeStatement, 'id' | 'from' | 'to' | 'status'> & Partial<FakeStatement>,
+  ): FakeStatement => ({
+    ...{ organisationId: IDS.greenfield, accountId: SETTLEMENT_IDS.float },
+    ...{ layoutId: FILE_LAYOUT_IDS.standard, lineCount: null, newLineCount: null },
+    ...{ closingBalance: null, findings: [], rowVersion: 2 },
+    ...{ uploadedBy: IDS.checker, uploadedAt: '2026-09-07T06:10:00Z' },
+    ...over,
+  });
+  let made = 0;
+  const line = (
+    over: Pick<FakeStatementLine, 'direction' | 'amount' | 'details' | 'result'> &
+      Partial<FakeStatementLine>,
+  ): FakeStatementLine => {
+    made += 1;
+    return {
+      ...{ id: `5f000000-0000-4000-8000-${String(1410 + made).padStart(12, '0')}` },
+      ...{ statementId: STATEMENT_IDS.waiting, lineNumber: made + 4, bookedOn: '2026-09-04' },
+      ...{ reference: `FT26247QX${String(made)}`, counterparty: null, memberNumber: null },
+      ...over,
+    };
+  };
+  return {
+    ...state,
+    settlementAccounts: state.settlementAccounts?.map((account) =>
+      account.id === SETTLEMENT_IDS.float
+        ? { ...account, statementProfileId: FILE_LAYOUT_IDS.standard, statementExpected: true }
+        : account,
+    ),
+    statements: [
+      statement({
+        ...{ id: STATEMENT_IDS.waiting, accountId: SETTLEMENT_IDS.bank, status: 'PARSED' },
+        ...{ layoutId: FILE_LAYOUT_IDS.statement, from: '2026-09-04', to: '2026-09-04' },
+        ...{ lineCount: 7, newLineCount: 6, closingBalance: '1284650.00' },
+      }),
+      statement({
+        ...{ id: STATEMENT_IDS.settled, from: '2026-09-05', to: '2026-09-07', status: 'MATCHED' },
+        ...{ lineCount: 1906, newLineCount: 1906, uploadedAt: '2026-09-07T06:02:00Z' },
+      }),
+      statement({
+        ...{ id: STATEMENT_IDS.refused, from: '2026-09-05', to: '2026-09-07', status: 'REFUSED' },
+        ...{ uploadedAt: '2026-09-07T05:58:00Z', uploadedBy: IDS.jane },
+        findings: [
+          { line: 14, code: 'DATE_INVALID' },
+          { line: 15, code: 'DATE_INVALID' },
+          { line: 230, code: 'OUTSIDE_PERIOD' },
+        ],
+      }),
+    ],
+    statementLines: [
+      line({ ...{ direction: 'IN', amount: '5000.00' }, details: 'DEPOSIT', result: 'MATCHED' }),
+      line({
+        ...{ direction: 'IN', amount: '2500.00', result: 'CREATED_RECEIPT' },
+        ...{ details: 'DEP GF-000004', memberNumber: 'GF-000004' },
+      }),
+      line({
+        ...{ direction: 'OUT', amount: '80500.00', details: 'CHQ 000912', result: 'UNMATCHED' },
+        ...{ counterparty: 'Sample Bank clearing' },
+      }),
+      line({
+        ...{ direction: 'OUT', amount: '1850.00', details: 'CHARGES AUG', result: 'UNMATCHED' },
+        recordedSince: true,
+      }),
+      line({ ...{ direction: 'OUT', amount: '350.00' }, details: 'TARIFF', result: 'EXPLAINED' }),
+      line({ ...{ direction: 'IN', amount: '900.00' }, details: 'OPENING', result: 'IGNORED' }),
+    ],
   };
 }
 
@@ -8270,6 +8352,15 @@ const BUILDERS = {
       paymentsScenario(),
       ...['file_profile.manage', 'settlement_account.propose', 'settlement_account.approve'],
       ...['account_mapping.view', 'gl_account.view'],
+    ),
+  statements: () => statementsScenario(),
+  'statements-view-only': () => withoutPermission(statementsScenario(), 'statement.import'),
+  // The statements alone: no account has a name.
+  'statements-without-accounts': () =>
+    withoutPermission(
+      statementsScenario(),
+      ...['settlement_account.view', 'settlement_account.propose', 'settlement_account.approve'],
+      'file_profile.manage',
     ),
   'payments-empty': () => ({
     ...paymentsScenario(),

@@ -1075,6 +1075,45 @@ export interface FakeReceiptPart {
   amount: string;
 }
 
+/** A statement of a bank account or a float (platform `statement_import`, V115). Dates `yyyy-mm-dd`. */
+export interface FakeStatement {
+  id: string;
+  organisationId: string;
+  accountId: string;
+  layoutId: string;
+  from: string;
+  to: string;
+  status: 'UPLOADED' | 'PARSED' | 'REFUSED' | 'MATCHED';
+  lineCount: number | null;
+  newLineCount: number | null;
+  closingBalance: string | null;
+  findings: { line: number; code: string }[];
+  uploadedBy: string | null;
+  uploadedAt: string;
+  rowVersion: number;
+  /** Of the file, which an account takes once. */
+  digest?: string;
+  /** Until the file is read. */
+  content?: string;
+}
+
+/** A transaction of one that no earlier file had (`statement_line`). */
+export interface FakeStatementLine {
+  id: string;
+  statementId: string;
+  lineNumber: number;
+  bookedOn: string;
+  direction: 'IN' | 'OUT';
+  amount: string;
+  reference: string | null;
+  details: string | null;
+  counterparty: string | null;
+  memberNumber: string | null;
+  result: 'UNMATCHED' | 'MATCHED' | 'CREATED_RECEIPT' | 'EXPLAINED' | 'IGNORED';
+  /** What it was for is recorded by now: matching again finds it. */
+  recordedSince?: true;
+}
+
 /** A cheque a member paid with, or one of the institution's own (platform `cheque`, #580). */
 export interface FakeCheque {
   id: string;
@@ -1748,6 +1787,8 @@ export interface RunState {
   receipts?: FakeReceipt[];
   /** The newest last. */
   cheques?: FakeCheque[];
+  statements?: FakeStatement[];
+  statementLines?: FakeStatementLine[];
   /** What members can pay, in the order the by-laws pay it. */
   obligations?: FakeObligation[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */

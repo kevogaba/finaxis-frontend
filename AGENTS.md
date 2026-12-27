@@ -386,6 +386,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   when there are more) and the cheque on a payout's record (`chequeOfPayout`: among the newest 100 written for its member, PG-16) are a
   forty-eighth, named exception: a picker's option set and a lookup, no licence for an unbounded list. The cheques written are paginated
   (plan `docs/superpowers/plans/2026-12-27-payments-16-cheques-written.md`).
+  Accounts today on the statements page (`readCoverage` in `modules/payments/statements`: at most 10 accounts that owe a statement every
+  working day, saying so when there are more, each with its newest 10 imports), its Account filter and the import form's account picker (one
+  page of 100 accounts), what became of a file's lines (the totals of five pages of one) and why a file was refused (at most 100 findings,
+  which the platform answers whole) are a forty-ninth, named exception: a bounded overview, option sets and one record's bounded parts, no
+  licence for an unbounded list. The statements and a statement's lines are paginated (plan
+  `docs/superpowers/plans/2026-12-27-payments-17-statements.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -483,7 +489,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Data requests (`/members/data-requests`) are checked tenant-wide on every route: gate them with `canTenantWide` /
   `canAllTenantWide`, and note that their view opens the workspace without `member.view`.
   An application's document goes through a Server Action (`addDocument`), and `next.config.ts`'s
-  `serverActions.bodySizeLimit` (5.5 MB, for the largest file the platform takes) is the whole app's: check a
+  `serverActions.bodySizeLimit` (10.5 MB, for the largest file the platform takes, a bank statement) is the whole app's: check a
   file's size on the page too. A file is downloaded through a same-origin route on `proxyFile`
   (`lib/api/file-proxy.ts`), never previewed.
   Contract: `docs/superpowers/specs/2026-12-24-members-api-contract.md`; the platform's gaps:

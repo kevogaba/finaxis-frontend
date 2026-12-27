@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DOCUMENT_BYTES } from './modules/members/applications/documents-schema';
+import { MAX_STATEMENT_BYTES } from './modules/payments/statements/statement-form';
 import {
   createContentSecurityPolicy,
   createNextConfig,
@@ -44,10 +44,10 @@ describe('next security headers', () => {
     expect(productionCsp).not.toContain("'unsafe-eval'");
   });
 
-  it('leaves room for the largest document an action takes', () => {
+  it('leaves room for the largest file an action takes', () => {
     const limit = createNextConfig({ NODE_ENV: 'test' }).experimental?.serverActions?.bodySizeLimit;
-    expect(limit).toBe('5.5mb');
-    expect(5.5 * 1024 * 1024).toBeGreaterThan(MAX_DOCUMENT_BYTES + 100_000);
+    expect(limit).toBe('10.5mb');
+    expect(10.5 * 1024 * 1024).toBeGreaterThan(MAX_STATEMENT_BYTES + 100_000);
   });
 
   it('keeps HSTS production-only', () => {
