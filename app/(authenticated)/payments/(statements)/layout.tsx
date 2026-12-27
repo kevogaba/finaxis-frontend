@@ -3,9 +3,11 @@ import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
+import { RecordTabs } from '@/components/data-display/record-tabs';
 import { SectionHeaderActions } from '@/components/data-display/section-header-actions';
 import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
+import { DIFFERENCES_PATH } from '@/modules/payments/differences/difference-rules';
 import { paymentsWorkspace } from '@/modules/payments/payments-module';
 import { viewsStatements } from '@/modules/payments/payments-permissions';
 import {
@@ -14,7 +16,8 @@ import {
   STATEMENTS_PATH,
 } from '@/modules/payments/statements/statement-rules';
 
-/** What the banks and the mobile money services say, beside what the institution recorded. */
+/** What the banks and the mobile money services say, and what doesn't agree with it: one header, a tab
+ * for each. */
 export default async function StatementsLayout({ children }: { children: ReactNode }) {
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
@@ -47,6 +50,13 @@ export default async function StatementsLayout({ children }: { children: ReactNo
             />
           )
         }
+      />
+      <RecordTabs
+        label="Statements"
+        tabs={[
+          { href: STATEMENTS_PATH, label: 'Imports' },
+          { href: DIFFERENCES_PATH, label: 'Differences' },
+        ]}
       />
       <TabContent>{children}</TabContent>
     </>

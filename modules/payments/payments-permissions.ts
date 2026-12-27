@@ -38,6 +38,8 @@ export const MEMBER_PAYOUT_ACCOUNT_APPROVE = 'member_payout_account.approve';
 /** The statements of the bank accounts and floats, checked tenant-wide: an account is no branch's own. */
 export const STATEMENT_VIEW = 'statement.view';
 export const STATEMENT_IMPORT = 'statement.import';
+/** Settling what a statement and the books don't agree on, for somebody who had no part in the money. */
+export const RECONCILIATION_RESOLVE = 'reconciliation_exception.resolve';
 
 /** The Payments reads a grant at one branch opens too. */
 export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [

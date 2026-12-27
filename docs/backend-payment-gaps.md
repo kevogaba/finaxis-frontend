@@ -97,3 +97,9 @@ found with `?receipt_id=` (added for this page).
 
 `GET /cheques` filters by member, account, branch and status, not by payout, and a payout doesn't name its cheque. **Workaround:** a
 payout's page looks for it among the newest 100 cheques written for its member.
+
+## PG-17 (P3): the list of differences names no amount
+
+`GET /reconciliation-exceptions` answers the IDs of the statement's line and of what we recorded, without their amount, reference or
+direction. **Workaround:** the list reads each difference on the page once, with the receipt or payout it is about. A movement between
+accounts shows no amount there.

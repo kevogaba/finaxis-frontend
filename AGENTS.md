@@ -392,6 +392,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   which the platform answers whole) are a forty-ninth, named exception: a bounded overview, option sets and one record's bounded parts, no
   licence for an unbounded list. The statements and a statement's lines are paginated (plan
   `docs/superpowers/plans/2026-12-27-payments-17-statements.md`).
+  What each difference on a page is about (`withSubjects` in `modules/payments/differences`: the difference and its receipt or payout, read
+  once a row, because the platform's list names no amount, PG-17) and the payment files a line may be (`filesOfAmount`: of the same account
+  and amount among the newest 100) are a fiftieth, named exception: lookups and a picker's option set, no licence for an unbounded list. The
+  differences are paginated (plan `docs/superpowers/plans/2026-12-27-payments-18-differences.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
