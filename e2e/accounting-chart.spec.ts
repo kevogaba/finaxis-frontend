@@ -111,6 +111,33 @@ test.describe('chart of accounts: the list', () => {
     );
   });
 
+  test('searches by the start of a code or a part of a name, from the first page', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-approver');
+    await enter(page, CHART, CHART_HEADING);
+    await page.goto(`${CHART}?cursor=2000-3.2`);
+    const search = page.getByRole('main').getByRole('searchbox', { name: 'Search' });
+
+    await search.fill('4000-1');
+    await search.press('Enter');
+    await expect(page).toHaveURL(/q=4000-1/);
+    await expect(page).not.toHaveURL(/cursor=/);
+    await expectCodes(page, ['4000-1', '4000-1.1', '4000-1.2']);
+
+    await search.fill('account 1.1');
+    await search.press('Enter');
+    await expectCodes(
+      page,
+      LISTED.filter((code) => code.endsWith('-1.1')),
+    );
+
+    await search.fill('nothing like it');
+    await search.press('Enter');
+    await expect(mainText(page, 'No accounts match')).toBeVisible();
+  });
+
   test('pages Next, Next, Previous, Previous through the list, keeping the cursor and trail in the URL', async ({
     context,
     page,

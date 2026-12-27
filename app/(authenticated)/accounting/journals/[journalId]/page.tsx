@@ -17,10 +17,6 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, shortId } from '@/lib/format';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
-import {
-  getChartIndex,
-  resolveJournalAccounts,
-} from '@/modules/accounting/journals/account-options';
 import { JournalLinesTable } from '@/modules/accounting/journals/components/journal-lines-table';
 import {
   getManualJournal,
@@ -29,7 +25,6 @@ import {
 import { canReadManualJournals } from '@/modules/accounting/journals/journal-rules';
 import { canReadAppropriations } from '@/modules/accounting/appropriations/appropriation-rules';
 import { canReadOpeningBalances } from '@/modules/accounting/opening-balances/opening-rules';
-import type { GlAccount } from '@/modules/accounting/chart/chart-contract';
 import { JournalLineageCard } from '@/modules/accounting/posted-journals/components/journal-lineage-card';
 import { JournalTypeChip } from '@/modules/accounting/posted-journals/components/journal-type-chip';
 import { PostedJournalFacts } from '@/modules/accounting/posted-journals/components/posted-journal-facts';
@@ -55,7 +50,6 @@ export const metadata: Metadata = { title: 'Posted journal' };
 const EYEBROW = `${accountingWorkspace.name} · Posted journal`;
 const FORBIDDEN_LIST = 'Posted journals need the journal view permission.';
 const FORBIDDEN_RECORD = "This journal isn't on a branch you can see.";
-const NOTE_NO_CHART = 'Account names need access to the chart of accounts.';
 
 interface PostedJournalPageProps {
   params: Promise<{ journalId: string }>;
@@ -111,19 +105,16 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
   }
 
   const record = journal.value;
-  const holdsChart = canTenantWide(holder, 'gl_account.view');
   const canManual = canReadManualJournals(holder);
   const selectedBranchId = resolved.context.branch?.id ?? null;
 
-  const [lineageRead, business, timeZone, branchNames, chart] = await Promise.all([
+  const [lineageRead, business, timeZone, branchNames] = await Promise.all([
     load(getJournalLineage(record.id)),
     load(getBusinessDate()),
     getOrganisationTimeZone(),
     resolveBranchNames(record.branchId === null ? [] : [record.branchId], resolved.profile),
-    holdsChart ? load(getChartIndex()) : null,
   ]);
   const lineage = lineageRead.ok ? lineageRead.value : null;
-  const indexed = chart?.ok ? chart.value : null;
 
   const source = lineage?.postingRequest;
   const manualSourceId =
@@ -135,13 +126,7 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
       ? source.sourceEntityId
       : null;
 
-  const [found, numbers, manual] = await Promise.all([
-    holdsChart
-      ? resolveJournalAccounts(
-          record.lines.map((line) => line.accountId),
-          indexed,
-        )
-      : Promise.resolve(new Map<string, GlAccount>()),
+  const [numbers, manual] = await Promise.all([
     resolveJournalNumbers([
       record.reversesJournalEntryId,
       record.reversedByJournalEntryId,
@@ -149,10 +134,6 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
     ]),
     manualSourceId !== null && canManual ? load(getManualJournal(manualSourceId)) : null,
   ]);
-
-  const accounts = Object.fromEntries(
-    [...found].map(([id, account]) => [id, { code: account.code, name: account.name }]),
-  );
 
   const manualJournal =
     manualSourceId === null
@@ -238,9 +219,7 @@ export default async function PostedJournalPage({ params }: PostedJournalPagePro
           <Box sx={{ p: 4 }}>
             <JournalLinesTable
               lines={record.lines}
-              accounts={accounts}
               functionalCurrency={record.functionalCurrencyCode}
-              note={holdsChart ? undefined : NOTE_NO_CHART}
             />
           </Box>
         </SectionCard>

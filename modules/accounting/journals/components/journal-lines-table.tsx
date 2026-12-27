@@ -9,7 +9,6 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { formatAmount } from '@/lib/accounting/money';
-import { shortId } from '@/lib/format';
 import { journalTotals, lineFunctionalAmount } from '../journal-balance';
 import type { ManualJournalLine } from '../journal-contract';
 
@@ -22,7 +21,8 @@ const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as co
 export type JournalTableLine = Pick<
   ManualJournalLine,
   | 'lineNumber'
-  | 'accountId'
+  | 'accountCode'
+  | 'accountName'
   | 'side'
   | 'amount'
   | 'currencyCode'
@@ -35,11 +35,6 @@ export type JournalTableLine = Pick<
   settlesAtCarrying?: boolean;
 };
 
-export interface JournalLineAccount {
-  code: string;
-  name: string;
-}
-
 /** A plain decimal (no grouping) when the currency is unknown: the amount is shown as stored. */
 function money(value: string, currencyCode: string | null): string {
   return currencyCode === null ? value : formatAmount(value, currencyCode);
@@ -47,24 +42,15 @@ function money(value: string, currencyCode: string | null): string {
 
 interface JournalLinesTableProps {
   lines: readonly JournalTableLine[];
-  /** The account of each line by id; a missing one shows a short id. */
-  accounts: Readonly<Record<string, JournalLineAccount | undefined>>;
   /** The organisation's functional currency, or `null` when it could not be read. */
   functionalCurrency: string | null;
-  /** Said under the table, e.g. why account names are missing. */
-  note?: string;
 }
 
 /**
  * A journal's lines with exact totals. Server Component. Each amount sits in its side's column in
  * the line's own currency; the totals row and the balance line are in the functional currency.
  */
-export function JournalLinesTable({
-  lines,
-  accounts,
-  functionalCurrency,
-  note,
-}: JournalLinesTableProps) {
+export function JournalLinesTable({ lines, functionalCurrency }: JournalLinesTableProps) {
   const totals = journalTotals(lines, functionalCurrency);
   const difference = totals.difference;
   return (
@@ -84,7 +70,6 @@ export function JournalLinesTable({
           </TableHead>
           <TableBody>
             {lines.map((line) => {
-              const account = accounts[line.accountId];
               const functional = lineFunctionalAmount(line, functionalCurrency);
               const isDebit = line.side === 'DEBIT';
               const amount = money(line.amount, line.currencyCode);
@@ -92,9 +77,7 @@ export function JournalLinesTable({
                 <TableRow key={line.lineNumber}>
                   <TableCell>{line.lineNumber}</TableCell>
                   <TableCell>
-                    {account
-                      ? `${account.code} · ${account.name}`
-                      : `Account ${shortId(line.accountId)}`}
+                    {line.accountCode} · {line.accountName}
                   </TableCell>
                   <TableCell>
                     {line.narrative ?? '—'}
@@ -151,11 +134,6 @@ export function JournalLinesTable({
           </Typography>
         )}
       </Box>
-      {note && (
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {note}
-        </Typography>
-      )}
     </Box>
   );
 }

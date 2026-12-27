@@ -62,6 +62,8 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
       {
         lineNumber: 1,
         accountId: CASH_ID,
+        accountCode: '1000',
+        accountName: 'Cash',
         side: 'DEBIT',
         amount: '50.00',
         currencyCode: 'KES',
@@ -73,6 +75,8 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
       {
         lineNumber: 2,
         accountId: RENT_ID,
+        accountCode: '5100',
+        accountName: 'Rent',
         side: 'CREDIT',
         amount: '50.00',
         currencyCode: 'KES',
@@ -136,33 +140,29 @@ describe('manual journal details page', () => {
     getGlAccount.mockReset();
   });
 
-  it('names the accounts from the chart and totals the lines when gl_account.view is held', async () => {
+  it('names the accounts without reading any, and totals the lines in the derived currency', async () => {
     resolved(['journal.view', 'gl_account.view']);
     getManualJournal.mockResolvedValue(journal({}));
     // An income account names the functional currency (R8's derivation), so the totals are known.
     listGlAccounts.mockResolvedValue({
-      items: [CHART_ROW, { ...CHART_ROW, id: SALES_ID, code: '4000', accountClass: 'INCOME' }],
+      items: [{ ...CHART_ROW, id: SALES_ID, code: '4000', accountClass: 'INCOME' }],
       nextCursor: null,
     });
-    getGlAccount.mockResolvedValue({ ...CHART_ROW, id: RENT_ID, code: '5100', name: 'Rent' });
     await render();
 
     expect(screen.getByText('1000 · Cash')).toBeInTheDocument();
     expect(screen.getByText('5100 · Rent')).toBeInTheDocument();
     expect(screen.getByText('Balanced')).toBeInTheDocument();
+    expect(getGlAccount).not.toHaveBeenCalled();
   });
 
-  it('shows short account ids and a note, and reads no chart, without gl_account.view', async () => {
+  it('names the accounts for a reader who may not open the chart', async () => {
     resolved(['journal.view']);
     getManualJournal.mockResolvedValue(journal({}));
     await render();
 
-    expect(screen.getByText(`Account ${CASH_ID.slice(0, 8)}`)).toBeInTheDocument();
-    expect(
-      screen.getByText('Account names need access to the chart of accounts.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('1000 · Cash')).toBeInTheDocument();
     expect(listGlAccounts).not.toHaveBeenCalled();
-    expect(getGlAccount).not.toHaveBeenCalled();
   });
 
   it('shows the returned reason on a draft, and the posted entry only on a posted journal', async () => {

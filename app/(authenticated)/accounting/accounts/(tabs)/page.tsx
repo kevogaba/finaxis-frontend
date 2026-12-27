@@ -88,7 +88,7 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
   const onFirstPage = query.cursor === null;
   const endOfList = accounts.length === 0 && !onFirstPage;
   const noAccountsAtAll = accounts.length === 0 && onFirstPage;
-  const filtered = query.control !== null;
+  const filtered = query.control !== null || query.search !== null;
 
   return (
     <ListNavigationProvider>
@@ -97,6 +97,13 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
           timeZone={timeZone}
           resultLabel={`${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'} on this page`}
           fields={[
+            {
+              kind: 'search',
+              name: 'q',
+              label: 'Search',
+              placeholder: 'Start of a code, or a name',
+              clears: ['cursor', 'trail'],
+            },
             {
               kind: 'select',
               name: 'control',
@@ -130,10 +137,10 @@ export default async function ChartOfAccountsPage({ searchParams }: ChartPagePro
           )}
           {noAccountsAtAll && (
             <EmptyState
-              title={filtered ? 'No accounts match this filter.' : 'No accounts yet'}
+              title={filtered ? 'No accounts match' : 'No accounts yet'}
               description={
                 filtered
-                  ? 'Clear the filter to see every account.'
+                  ? 'Clear the search and the filter to see every account.'
                   : 'The chart of accounts is empty.'
               }
               action={

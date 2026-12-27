@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { canTenantWide, permissionHolder } from '@/auth/permissions';
+import { permissionHolder } from '@/auth/permissions';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
@@ -19,10 +19,7 @@ import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { toQueryString, toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
-import {
-  journalLineAccountNames,
-  readFunctionalCurrency,
-} from '@/modules/accounting/journals/account-options';
+import { readFunctionalCurrency } from '@/modules/accounting/journals/account-options';
 import { JournalLinesTable } from '@/modules/accounting/journals/components/journal-lines-table';
 import {
   JournalRevisions,
@@ -36,7 +33,6 @@ import {
   resolveBranchNames,
 } from '@/modules/accounting/journals/journal-service';
 
-const NOTE_NO_CHART = 'Account names need access to the chart of accounts.';
 const NOT_EDITED = 'This journal has not been edited since it was created.';
 
 interface RevisionsPageProps {
@@ -102,16 +98,13 @@ export default async function ManualJournalRevisionsPage({
   }
 
   const revisions = result.value.items;
-  const holdsChart = canTenantWide(holder, 'gl_account.view');
-  const { accounts, index: indexed } = await journalLineAccountNames(
-    holder,
-    revisions.flatMap((revision) => revision.lines.map((line) => line.accountId)),
-  );
-  const functionalCurrency = await readFunctionalCurrency(holder, indexed);
-  const branchNames = await resolveBranchNames(
-    revisions.flatMap((revision) => (revision.branchId === null ? [] : [revision.branchId])),
-    selected.profile,
-  );
+  const [functionalCurrency, branchNames] = await Promise.all([
+    readFunctionalCurrency(holder, 'when needed'),
+    resolveBranchNames(
+      revisions.flatMap((revision) => (revision.branchId === null ? [] : [revision.branchId])),
+      selected.profile,
+    ),
+  ]);
 
   const views: RevisionView[] = revisions.map((revision) => {
     const branchLabel =
@@ -125,14 +118,7 @@ export default async function ManualJournalRevisionsPage({
       amendedAt: `${date} ${time}`,
       amendedBy: revision.amendedBy,
       header: revisionHeader(revision, branchLabel),
-      lines: (
-        <JournalLinesTable
-          lines={revision.lines}
-          accounts={accounts}
-          functionalCurrency={functionalCurrency}
-          note={holdsChart ? undefined : NOTE_NO_CHART}
-        />
-      ),
+      lines: <JournalLinesTable lines={revision.lines} functionalCurrency={functionalCurrency} />,
     };
   });
 

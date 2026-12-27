@@ -155,6 +155,34 @@ describe('journalAccountOptions', () => {
   });
 });
 
+describe('draftLineAccounts', () => {
+  const line = (accountId: string, settlesAtCarrying = false) => ({
+    lineNumber: 1,
+    accountId,
+    accountCode: '1200',
+    accountName: 'USD bank',
+    side: 'CREDIT',
+    amount: '10.00',
+    currencyCode: 'USD',
+    narrative: null,
+    functionalPerUnitRate: null,
+    functionalAmount: null,
+    settlesAtCarrying,
+  });
+
+  it('keeps the account that was read, and takes any other from its line, once', () => {
+    const cash = account({ id: uuid(1), code: '1000' });
+    const accounts = service.draftLineAccounts(
+      [line(uuid(1)), line(uuid(2), true), line(uuid(2))],
+      new Map([[cash.id, cash]]),
+    );
+    expect(accounts).toEqual([
+      cash,
+      { id: uuid(2), code: '1200', name: 'USD bank', currencyCode: 'USD', isMonetary: true },
+    ]);
+  });
+});
+
 describe('functionalCurrencyFrom', () => {
   it('derives the functional currency from the first income or expense account', () => {
     const index = indexOf([
@@ -203,6 +231,21 @@ describe('readFunctionalCurrency', () => {
     apiGet.mockRejectedValueOnce(new Error('forbidden'));
     const index = indexOf([account({ id: uuid(2), code: '4000', accountClass: 'EXPENSE' })]);
     await expect(service.readFunctionalCurrency(withSettings, index)).resolves.toBe('KES');
+  });
+
+  it('reads the chart itself only when the settings do not answer and the holder may', async () => {
+    listGlAccounts.mockResolvedValueOnce(
+      page([account({ id: uuid(2), code: '4000', accountClass: 'INCOME' })], null),
+    );
+    const holder: PermissionHolder = {
+      permissions: ['gl_account.view'],
+      tenantPermissions: ['gl_account.view'],
+    };
+    await expect(service.readFunctionalCurrency(holder, 'when needed')).resolves.toBe('KES');
+    await expect(
+      service.readFunctionalCurrency(withoutSettings, 'when needed'),
+    ).resolves.toBeNull();
+    expect(listGlAccounts).toHaveBeenCalledTimes(1);
   });
 
   it('is null when neither source knows it', async () => {

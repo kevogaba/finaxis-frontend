@@ -21,6 +21,8 @@ const entryNumberSchema = z.string().regex(/^\d+$/);
 const lineWireSchema = z.object({
   line_number: z.number().int(),
   account_id: uuidSchema,
+  account_code: z.string(),
+  account_name: z.string(),
   side: z.string(),
   amount: decimalSchema,
   currency_code: z.string(),
@@ -36,6 +38,8 @@ const lineWireSchema = z.object({
 export const postedJournalLineSchema = lineWireSchema.transform((line) => ({
   lineNumber: line.line_number,
   accountId: line.account_id,
+  accountCode: line.account_code,
+  accountName: line.account_name,
   side: line.side,
   amount: trimToMinorUnit(line.amount, line.currency_code),
   currencyCode: line.currency_code,

@@ -42,13 +42,14 @@ export function JournalReviewStep({
   pending,
   onEdit,
 }: JournalReviewStepProps) {
-  const accounts = Object.fromEntries(
-    options.map((option) => [option.id, { code: option.code, name: option.name }]),
-  );
+  const accounts = new Map(options.map((option) => [option.id, option]));
   // The form's lines as the lines table reads them (wire-shaped; blanks are null, as on the record).
   const lines: ManualJournalLine[] = values.lines.map((line, index) => ({
     lineNumber: index + 1,
     accountId: line.accountId,
+    // Only an option can be chosen, and the edit page makes one for every account a draft names.
+    accountCode: accounts.get(line.accountId)?.code ?? '',
+    accountName: accounts.get(line.accountId)?.name ?? '',
     side: line.side,
     amount: line.amount,
     currencyCode: line.currencyCode,
@@ -104,11 +105,7 @@ export function JournalReviewStep({
           </Button>
         }
       >
-        <JournalLinesTable
-          lines={lines}
-          accounts={accounts}
-          functionalCurrency={functionalCurrency}
-        />
+        <JournalLinesTable lines={lines} functionalCurrency={functionalCurrency} />
       </SectionCard>
     </>
   );

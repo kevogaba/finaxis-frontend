@@ -167,6 +167,16 @@ describe('Chart of accounts page', () => {
     expect(listGlAccounts).toHaveBeenCalledWith(expect.objectContaining({ control: true }));
   });
 
+  it('searches, and says when nothing matches', async () => {
+    resolved(CREATOR);
+    listGlAccounts.mockResolvedValue(page([], null));
+    await show('q=petty');
+    expect(listGlAccounts).toHaveBeenCalledWith(expect.objectContaining({ search: 'petty' }));
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('petty');
+    expect(screen.getByText('No accounts match')).toBeInTheDocument();
+    expect(screen.queryByText('Start from a template')).not.toBeInTheDocument();
+  });
+
   it('shows the first page with a note when the trail is malformed', async () => {
     resolved(VIEW);
     listGlAccounts.mockResolvedValue(page(FIRST_PAGE, '1100'));
@@ -264,7 +274,7 @@ describe('Chart of accounts page', () => {
     resolved(VIEW);
     listGlAccounts.mockResolvedValue(page([], null));
     await show('control=false');
-    expect(screen.getByText('No accounts match this filter.')).toBeInTheDocument();
+    expect(screen.getByText('No accounts match')).toBeInTheDocument();
     expect(screen.queryByText('No accounts yet')).toBeNull();
   });
 });

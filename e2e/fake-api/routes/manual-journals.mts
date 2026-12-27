@@ -21,7 +21,7 @@ import type {
 } from '../state.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
 import { functionalDebitTotal, requireWithinLimit } from './authority-limits.mts';
-import { chartOf, glAccountIdForCode } from './gl-accounts.mts';
+import { chartOf, glAccountIdForCode, lineAccountWire } from './gl-accounts.mts';
 import { requireRatesWithinTolerance } from './exchange-rate-tolerances.mts';
 
 /**
@@ -484,9 +484,10 @@ function journalOr404(state: RunState, id: string): FakeManualJournal {
 
 const dateWire = (iso: string | null) => (iso === null ? null : wireOfIso(iso));
 
-const lineWire = (line: FakeManualJournalLine, index: number) => ({
+const lineWire = (state: RunState) => (line: FakeManualJournalLine, index: number) => ({
   line_number: index + 1,
   account_id: line.accountId,
+  ...lineAccountWire(state, line.accountId),
   side: line.side,
   amount: line.amount,
   currency_code: line.currencyCode,
@@ -513,13 +514,13 @@ const summaryWire = (journal: FakeManualJournal) => ({
 });
 
 /** `ManualJournalResponse`: the summary with its lines. */
-const journalWire = (journal: FakeManualJournal) => ({
+const journalWire = (state: RunState, journal: FakeManualJournal) => ({
   ...summaryWire(journal),
-  lines: journal.lines.map(lineWire),
+  lines: journal.lines.map(lineWire(state)),
 });
 
 /** `ManualJournalRevisionResponse`. */
-const revisionWire = (revision: FakeManualJournalRevision) => ({
+const revisionWire = (state: RunState, revision: FakeManualJournalRevision) => ({
   revision_number: revision.revisionNumber,
   replaced_row_version: revision.replacedRowVersion,
   title: revision.title,
@@ -529,7 +530,7 @@ const revisionWire = (revision: FakeManualJournalRevision) => ({
   transaction_date: dateWire(revision.transactionDate),
   value_date: dateWire(revision.valueDate),
   posting_date: dateWire(revision.postingDate),
-  lines: revision.lines.map(lineWire),
+  lines: revision.lines.map(lineWire(state)),
   amended_by: revision.amendedBy,
   amended_at: revision.amendedAt,
 });
@@ -1051,7 +1052,7 @@ function amendJournal(
     rowVersion: journal.rowVersion + 1,
     updatedAt: new Date().toISOString(),
   });
-  return journalWire(journal);
+  return journalWire(state, journal);
 }
 
 // --- Transitions ------------------------------------------------------------------------------
@@ -1078,7 +1079,7 @@ function transition(verb: string, permission: string, act: Act): Route {
       const reason = stringField(body, 'reason', { required: false });
       sendIdempotent(context, body, () => {
         act(access, journal, reason, context.state);
-        return journalWire(journal);
+        return journalWire(context.state, journal);
       });
     },
   );
@@ -1136,7 +1137,7 @@ function approveJournal(
   journal.entryNumber = entryNumber;
   bump(journal, 'POSTED', journal.statusReason);
   return {
-    manual_journal: journalWire(journal),
+    manual_journal: journalWire(state, journal),
     journal_entry_id: entryId,
     entry_number: entryNumber,
     business_date: wireOfIso(today),
@@ -1221,7 +1222,11 @@ export const manualJournalRoutes: readonly Route[] = [
     const access = manualJournalAccess(context);
     requireAuthority(access, ['journal.view']);
     requirePermission(access, 'journal.view');
-    sendJson(context.res, 200, journalWire(journalOr404(context.state, idParam(context))));
+    sendJson(
+      context.res,
+      200,
+      journalWire(context.state, journalOr404(context.state, idParam(context))),
+    );
   }),
 
   route('GET', '/api/v1/accounting/manual-journals/:journal_id/revisions', (context) => {
@@ -1237,7 +1242,9 @@ export const manualJournalRoutes: readonly Route[] = [
       .sort((a, b) => a.revisionNumber - b.revisionNumber);
     const start = number * size;
     sendJson(context.res, 200, {
-      items: all.slice(start, start + size).map(revisionWire),
+      items: all
+        .slice(start, start + size)
+        .map((revision) => revisionWire(context.state, revision)),
       page: {
         number,
         size,
@@ -1260,7 +1267,7 @@ export const manualJournalRoutes: readonly Route[] = [
       () => {
         const created = createJournal(context.state, access, body);
         context.res.setHeader('Location', `/api/v1/accounting/manual-journals/${created.id}`);
-        return journalWire(created);
+        return journalWire(context.state, created);
       },
       201,
     );

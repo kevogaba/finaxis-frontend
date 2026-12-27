@@ -946,8 +946,18 @@ function pageOfAccounts(
   if (cursor !== null && !CODE_PATTERN.test(cursor)) {
     throw problem(400, 'invalid_parameter', 'The cursor is not valid.');
   }
+  const search = query.get('q')?.trim().toLowerCase();
+  if (search !== undefined && (search.length < 1 || Array.from(search).length > 100)) {
+    throw problem(400, 'invalid_parameter', 'The search text must be 1 to 100 characters.');
+  }
   const listed = chart
     .filter((account) => isLive(account))
+    .filter(
+      ({ code, name }) =>
+        search === undefined ||
+        code.toLowerCase().startsWith(search) ||
+        name.toLowerCase().includes(search),
+    )
     .filter((account) => control === null || account.isControlAccount === (control === 'true'))
     .sort(byCode);
   const after = cursor === null ? listed : listed.filter((account) => account.code > cursor);
@@ -956,6 +966,12 @@ function pageOfAccounts(
 
 function ancestry(state: RunState, account: FakeGlAccount): FakeGlAccount[] {
   return ancestorsOf(chartOf(state), account);
+}
+
+/** The `account_code` and `account_name` a journal's line carries. */
+export function lineAccountWire(state: RunState, accountId: string) {
+  const account = chartOf(state).find((candidate) => candidate.id === accountId);
+  return { account_code: account?.code ?? '', account_name: account?.name ?? '' };
 }
 
 export function accountOr404(state: RunState, id: string): FakeGlAccount {

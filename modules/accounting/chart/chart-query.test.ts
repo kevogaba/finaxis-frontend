@@ -13,6 +13,14 @@ describe('parseChartQuery', () => {
     expect(parseChartQuery(new URLSearchParams('control=1')).control).toBeNull();
   });
 
+  it('trims the search, and reads a blank one as none', () => {
+    const search = (q: string) => parseChartQuery(new URLSearchParams({ q })).search;
+    expect(search('  cash ')).toBe('cash');
+    expect(search('   ')).toBeNull();
+    expect(search('x'.repeat(120))).toHaveLength(100);
+    expect(parseChartQuery(new URLSearchParams('')).search).toBeNull();
+  });
+
   it('reads the cursor, with an empty cursor meaning the first page', () => {
     expect(parseChartQuery(new URLSearchParams('cursor=1000')).cursor).toBe('1000');
     expect(parseChartQuery(new URLSearchParams('cursor=')).cursor).toBeNull();

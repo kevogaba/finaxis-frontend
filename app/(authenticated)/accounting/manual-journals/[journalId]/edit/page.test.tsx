@@ -121,6 +121,8 @@ function journalOf(overrides: Partial<ManualJournal> = {}): ManualJournal {
       {
         lineNumber: 1,
         accountId: CASH,
+        accountCode: '1000',
+        accountName: 'Cash',
         side: 'DEBIT',
         amount: '10.00',
         currencyCode: 'KES',
@@ -132,6 +134,8 @@ function journalOf(overrides: Partial<ManualJournal> = {}): ManualJournal {
       {
         lineNumber: 2,
         accountId: OUT_OF_SET,
+        accountCode: '5100',
+        accountName: 'Rent',
         side: 'CREDIT',
         amount: '10.00',
         currencyCode: 'KES',
@@ -235,6 +239,21 @@ describe('EditManualJournalPage', () => {
     expect(screen.getByRole('combobox', { name: 'Account 25' })).toHaveValue(
       '5023 · Receivables (not available for new lines)',
     );
+  });
+
+  it('names an account it could not read from the line itself, on the lines and the review', async () => {
+    const user = userEvent.setup();
+    reads.journal.mockResolvedValue(journalOf());
+    reads.account.mockRejectedValue(new BackendApiError(503, {}));
+    renderWithProviders(await show());
+
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('combobox', { name: 'Account 2' })).toHaveValue(
+      '5100 · Rent (not available for new lines)',
+    );
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Review' })).toBeInTheDocument();
+    expect(screen.getByText('5100 · Rent')).toBeInTheDocument();
   });
 
   it('remounts the wizard on a newer row version, so a reload shows the newer draft (R12)', async () => {

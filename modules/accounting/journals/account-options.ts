@@ -6,6 +6,7 @@ import { apiGet } from '@/lib/api/tenant-api';
 import type { GlAccount } from '@/modules/accounting/chart/chart-contract';
 import { getGlAccount, listGlAccounts } from '@/modules/accounting/chart/chart-service';
 import { settingSchema } from '@/modules/administration/settings/settings-contract';
+import type { ManualJournalLine } from './journal-contract';
 
 /**
  * The bounded chart read behind the manual journal's account picker and its name lookups (AG-8, R6).
@@ -43,6 +44,7 @@ export const getChartIndex = cache(async (pageCeiling?: number): Promise<ChartIn
       trail: [],
       size: ACCOUNT_OPTION_PAGE_SIZE,
       control: null,
+      search: null,
       malformed: false,
     });
     result.items.forEach((account) => {
@@ -80,17 +82,42 @@ export interface AccountOption {
   available: boolean;
 }
 
+type OptionFacts = Omit<AccountOption, 'available'>;
+
+/**
+ * An account for each of a draft's lines: the one read, else what the line itself says of it, so a
+ * failed read never leaves a line without its account. Whether that account is monetary is known only
+ * from a line that settles at the carrying value.
+ */
+export function draftLineAccounts(
+  lines: readonly ManualJournalLine[],
+  read: ReadonlyMap<string, GlAccount>,
+): OptionFacts[] {
+  const accounts = new Map<string, OptionFacts>(read);
+  lines.forEach((line) => {
+    if (read.has(line.accountId)) return;
+    accounts.set(line.accountId, {
+      id: line.accountId,
+      code: line.accountCode,
+      name: line.accountName,
+      currencyCode: line.currencyCode,
+      isMonetary: line.settlesAtCarrying || accounts.get(line.accountId)?.isMonetary === true,
+    });
+  });
+  return [...accounts.values()];
+}
+
 /**
  * The picker's options: the postable accounts by code, then each extra account the option set does
  * not hold, marked unavailable so an edited line still shows its account (R6).
  */
 export function journalAccountOptions(
   index: ChartIndex,
-  extra: readonly GlAccount[] = [],
+  extra: readonly OptionFacts[] = [],
 ): AccountOption[] {
   const postable = [...index.accounts.values()].filter(isJournalPostable);
   const offered = new Set(postable.map((account) => account.id));
-  const toOption = (account: GlAccount, available: boolean): AccountOption => ({
+  const toOption = (account: OptionFacts, available: boolean): AccountOption => ({
     id: account.id,
     code: account.code,
     name: account.name,
@@ -125,21 +152,25 @@ export function functionalCurrencyFrom(index: ChartIndex): string | null {
 /**
  * The organisation's functional currency (R8): the `base_currency` setting when the holder may read
  * settings tenant-wide, else the chart's derivation, else `null` (unknown). A failed read falls back.
+ * A page that has no other use for the chart asks for it `when needed`.
  */
 export async function readFunctionalCurrency(
   holder: PermissionHolder,
-  index: ChartIndex | null,
+  index: ChartIndex | null | 'when needed',
 ): Promise<string | null> {
   if (canTenantWide(holder, 'settings.view')) {
     const read = await load(apiGet('/api/v1/tenant/settings/base_currency', settingSchema));
     if (read.ok && read.value.value) return read.value.value;
   }
-  return index === null ? null : functionalCurrencyFrom(index);
+  if (index !== 'when needed') return index === null ? null : functionalCurrencyFrom(index);
+  if (!canTenantWide(holder, 'gl_account.view')) return null;
+  const chart = await load(getChartIndex());
+  return chart.ok ? functionalCurrencyFrom(chart.value) : null;
 }
 
 /**
- * The code and name of each account a journal record's lines name (the record's line table), read
- * only where the holder may read the chart tenant-wide. `index` is the chart index this request read,
+ * The code and name of each account that lines naming only its id refer to (an opening batch, an
+ * appropriation, a revaluation), read only where the holder may read the chart tenant-wide. `index` is the chart index this request read,
  * which the functional currency reads too; `null` without the chart.
  */
 export async function journalLineAccountNames(

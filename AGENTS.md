@@ -179,7 +179,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   memberships, not a data-listing directory — no licence for an unbounded list (plan
   `docs/superpowers/plans/2026-11-24-bg-adopt-21-platform-users.md`). The directory itself is
   server-paginated and is no exception.
-  The manual journal wizard's account picker and the journal record's account names
+  The manual journal wizard's account picker (a journal's own lines carry their account names)
   (`modules/accounting/journals/account-options.ts`'s `getChartIndex`: the chart read through its
   keyset cursor in pages of 100, at most five pages (500 accounts), read only where the holder has
   `gl_account.view` tenant-wide, filtered client-side to active postable accounts open to manual

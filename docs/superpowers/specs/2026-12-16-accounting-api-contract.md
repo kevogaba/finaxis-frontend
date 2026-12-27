@@ -290,6 +290,7 @@ Notes:
 | `cursor`  | string | the `next_cursor` of the previous page: the last account **code** returned, exactly as returned |
 | `size`    | int    | page size, `1` to `100`, default `25` (`ChartOfAccountsService`, `pagination`)                  |
 | `control` | bool   | `true`: only control accounts; `false`: only the others; absent: all                            |
+| `q`       | string | 1 to 100 characters: accounts whose code starts with it or whose name contains it, in any case  |
 
 Cancelled drafts are not listed. The order is code order.
 
