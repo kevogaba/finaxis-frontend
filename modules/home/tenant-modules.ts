@@ -85,11 +85,11 @@ export const TENANT_MODULES: readonly TenantModule[] = [
   },
   {
     ...paymentsWorkspace,
-    description: 'How bank and employer files are read',
+    description: 'Bank accounts, floats and their files',
     icon: PaymentsOutlined,
     root: '/payments',
     navigation: paymentsNavigationItems,
-    preferred: ['/payments/file-layouts'],
+    preferred: ['/payments/accounts'],
     opens: holdsPaymentsAccess,
     landing: paymentsLanding,
   },

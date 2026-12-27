@@ -62,7 +62,7 @@ describe('homeModules', () => {
     expect(homeModules(EVERYTHING).map(({ href }) => href)).toEqual([
       '/members',
       '/shares/accounts',
-      '/payments/file-layouts',
+      '/payments/accounts',
       '/accounting',
       '/admin',
     ]);

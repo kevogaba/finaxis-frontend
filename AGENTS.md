@@ -338,6 +338,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   more) and the product names on a dividend's record are a thirty-sixth, named exception: a picker's option set, a form's
   fields and a name lookup, no licence for an unbounded list. The dividends and a dividend's accounts are paginated (plan
   `docs/superpowers/plans/2026-12-26-shares-09-dividends.md`).
+  A bank account's form (`/payments/accounts/new`, and its layouts on `/edit`) offers the branch index, one page of 100
+  approved mapping sets and one page of 100 file layouts in use for each kind of file, saying so when there are more: a
+  thirty-seventh, named exception, pickers' option sets, no licence for an unbounded list. The accounts and the file layouts
+  are paginated (plan `docs/superpowers/plans/2026-12-27-payments-03-bank-accounts.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -458,7 +462,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (`settlement_account.view`, `file_profile.manage`). A sample of a file is read in the browser and never sent, because it may
   name people: `modules/payments/file-layouts/file-layout-sample.ts` reads it by the platform's own rules, so a change to
   those (`DelimitedText`, `CsvStatementReader`, `FileLayoutRules`) is made in both. No bank or provider is named in code or in
-  help text. The platform's gaps: `docs/backend-payment-gaps.md`.
+  help text. What a person may do to a proposal in Payments comes from `proposalActs` (`modules/payments/proposal-acts.ts`),
+  for every kind of proposal. An account number is typed once and only ever comes back masked. The platform's gaps:
+  `docs/backend-payment-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

@@ -48,8 +48,7 @@ test.describe('file layouts', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'payments');
-    await enterAdmin(page, '/payments', { heading: 'File layouts' });
-    await expect(page).toHaveURL((url) => url.pathname === PATH);
+    await enterAdmin(page, PATH, { heading: 'Accounts and layouts' });
     await expect(mainText(page, '6 layouts')).toBeVisible();
     await selectMuiOption(page, 'Used for', /^Statements$/);
     await expect(page).toHaveURL(/kind=STATEMENT/);
@@ -170,7 +169,7 @@ test.describe('file layouts', () => {
 
   test('retires one, unless an account still uses it', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'payments');
-    await enterAdmin(page, PATH, { heading: 'File layouts' });
+    await enterAdmin(page, PATH, { heading: 'Accounts and layouts' });
     const retire = async (id: string, heading: string) => {
       await page.goto(`${PATH}/${id}`);
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
@@ -181,7 +180,7 @@ test.describe('file layouts', () => {
     };
     const dialog = await retire(FILE_LAYOUT_IDS.statement, 'Sample Bank statement');
     await expect(dialog).toContainText('A bank account or float still uses this layout.');
-    await retire(FILE_LAYOUT_IDS.payouts, 'Sample Bank payment file');
+    await retire(FILE_LAYOUT_IDS.schedule, 'Deduction list');
     await expect(page.getByRole('alert').filter({ hasText: 'Layout retired' })).toBeVisible();
     await expect(button(page, 'Retire')).toHaveCount(0);
   });
@@ -191,7 +190,7 @@ test.describe('file layouts', () => {
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'payments-reader');
-    await enterAdmin(page, PATH, { heading: 'File layouts' });
+    await enterAdmin(page, PATH, { heading: 'Accounts and layouts' });
     await expect(main(page).getByRole('link', { name: 'New layout' })).toHaveCount(0);
     await page.goto(`${PATH}/new`);
     await expect(mainText(page, "Your role doesn't let you add file layouts.")).toBeVisible();
@@ -202,13 +201,13 @@ test.describe('file layouts', () => {
 
   test('says that there are none yet', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'payments-empty');
-    await enterAdmin(page, PATH, { heading: 'File layouts' });
+    await enterAdmin(page, PATH, { heading: 'Accounts and layouts' });
     await expect(mainText(page, 'No file layouts')).toBeVisible();
   });
 
   test.describe('accessibility', () => {
     const PAGES = [
-      ['the list', PATH, 'File layouts'],
+      ['the list', PATH, 'Accounts and layouts'],
       ['a layout', `${PATH}/${FILE_LAYOUT_IDS.statement}`, 'Sample Bank statement'],
     ] as const;
     for (const a11yCase of A11Y_CASES) {

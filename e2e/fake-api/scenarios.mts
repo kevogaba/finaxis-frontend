@@ -24,6 +24,7 @@ import type {
   FakeEmployer,
   FakeFileLayout,
   FakeFileProfile,
+  FakeSettlementAccount,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeChangeSide,
@@ -3057,11 +3058,157 @@ function fileProfilesSeed(): FakeFileProfile[] {
   ];
 }
 
-function paymentsScenario(): RunState {
+// #568: where the money is kept (V113), in the 5f block.
+export const SETTLEMENT_IDS = {
+  bank: '5f000000-0000-4000-8000-000000000001',
+  float: '5f000000-0000-4000-8000-000000000002',
+  /** Waits for a second person. */
+  pending: '5f000000-0000-4000-8000-000000000003',
+  closed: '5f000000-0000-4000-8000-000000000004',
+  rejected: '5f000000-0000-4000-8000-000000000005',
+  bankSet: '5f000000-0000-4000-8000-000000000011',
+  floatSet: '5f000000-0000-4000-8000-000000000012',
+  secondBankSet: '5f000000-0000-4000-8000-000000000013',
+  chequeSet: '5f000000-0000-4000-8000-000000000014',
+  /** It has no account for the role SETTLEMENT. */
+  feesSet: '5f000000-0000-4000-8000-000000000015',
+} as const;
+
+/** The seeded chart's account at a place in code order (`glAccountSeedId`). */
+const seededGlAccount = (position: number) =>
+  `e4000000-0000-4000-8000-${String(position).padStart(12, '0')}`;
+
+const SETTLEMENT_SETS = [
+  [SETTLEMENT_IDS.bankSet, 'BANK-MAIN', 'Main bank account', 4],
+  [SETTLEMENT_IDS.floatSet, 'MOBILE-FLOAT', 'Mobile money float', 7],
+  [SETTLEMENT_IDS.secondBankSet, 'BANK-SECOND', 'Second bank account', 53],
+  [SETTLEMENT_IDS.chequeSet, 'CHEQUES', 'Cheques being cleared', 10],
+  [SETTLEMENT_IDS.feesSet, 'FEES', 'Member fees', null],
+] as const;
+
+function settlementAccountsSeed(pendingProposer: string): FakeSettlementAccount[] {
+  const account = (
+    over: Pick<FakeSettlementAccount, 'id' | 'code' | 'name' | 'kind' | 'mappingSetId'> &
+      Partial<FakeSettlementAccount>,
+  ): FakeSettlementAccount => {
+    const position = SETTLEMENT_SETS.find(([id]) => id === over.mappingSetId)?.[3] ?? 0;
+    return {
+      organisationId: IDS.greenfield,
+      status: 'APPROVED',
+      branchId: IDS.headOffice,
+      currencyCode: 'KES',
+      glAccountId: seededGlAccount(position),
+      providerCode: null,
+      accountNumberMasked: null,
+      statementProfileId: null,
+      payoutProfileId: null,
+      statementExpected: false,
+      floatMinimum: null,
+      floatMaximum: null,
+      proposedBy: IDS.checker,
+      proposedAt: '2026-08-03T08:00:00Z',
+      decidedBy: IDS.jane,
+      decidedAt: '2026-08-03T11:30:00Z',
+      decisionReason: null,
+      selfApproved: false,
+      closedBy: null,
+      closedAt: null,
+      rowVersion: 1,
+      ...over,
+    };
+  };
+  return [
+    account({
+      id: SETTLEMENT_IDS.bank,
+      code: 'MAIN_BANK',
+      name: 'Main collection account',
+      kind: 'BANK',
+      mappingSetId: SETTLEMENT_IDS.bankSet,
+      providerCode: 'Sample Bank',
+      accountNumberMasked: '********4821',
+      statementProfileId: FILE_LAYOUT_IDS.statement,
+      payoutProfileId: FILE_LAYOUT_IDS.payouts,
+      statementExpected: true,
+      floatMinimum: '50000',
+      floatMaximum: '2000000',
+    }),
+    account({
+      id: SETTLEMENT_IDS.float,
+      code: 'MOBILE_FLOAT',
+      name: 'Mobile money float',
+      kind: 'MOBILE_MONEY_FLOAT',
+      branchId: IDS.westlands,
+      mappingSetId: SETTLEMENT_IDS.floatSet,
+      providerCode: 'Sample Mobile',
+      accountNumberMasked: '***456',
+      floatMinimum: '100000',
+    }),
+    account({
+      id: SETTLEMENT_IDS.pending,
+      code: 'SECOND_BANK',
+      name: 'Second bank account',
+      kind: 'BANK',
+      status: 'PENDING',
+      mappingSetId: SETTLEMENT_IDS.secondBankSet,
+      providerCode: 'Sample Bank Two',
+      accountNumberMasked: '******7730',
+      proposedBy: pendingProposer,
+      proposedAt: '2026-09-04T08:15:00Z',
+      decidedBy: null,
+      decidedAt: null,
+      rowVersion: 0,
+    }),
+    account({
+      id: SETTLEMENT_IDS.closed,
+      code: 'OLD_BANK',
+      name: 'Old bank account',
+      kind: 'BANK',
+      status: 'CLOSED',
+      mappingSetId: SETTLEMENT_IDS.chequeSet,
+      closedBy: IDS.checker,
+      closedAt: '2026-08-28T14:05:00Z',
+      rowVersion: 2,
+    }),
+    account({
+      id: SETTLEMENT_IDS.rejected,
+      code: 'CHEQUES_OUT',
+      name: 'Cheques being cleared',
+      kind: 'CHEQUE_CLEARING',
+      status: 'REJECTED',
+      mappingSetId: SETTLEMENT_IDS.chequeSet,
+      decisionReason: 'Cheques are cleared at Westlands, not at Head Office.',
+    }),
+  ];
+}
+
+function paymentsScenario(pendingProposer: string = IDS.checker): RunState {
   return {
-    ...withAdminPermission(bylawsScenario(), 'settlement_account.view', 'file_profile.manage'),
+    ...withAdminPermission(
+      bylawsScenario(),
+      ...['settlement_account.view', 'settlement_account.propose', 'settlement_account.approve'],
+      ...['file_profile.manage', 'account_mapping.view', 'gl_account.view'],
+    ),
     fileProfiles: fileProfilesSeed(),
-    fileProfilesInUse: [FILE_LAYOUT_IDS.statement],
+    mappingSets: SETTLEMENT_SETS.map(([id, code, name, position]) => ({
+      id,
+      code,
+      name,
+      description: null,
+      status: 'APPROVED',
+      statusReason: null,
+      createdBy: IDS.checker,
+      submittedBy: IDS.checker,
+      submittedAt: '2026-06-01T08:00:00Z',
+      decidedBy: IDS.jane,
+      decidedAt: '2026-06-01T09:00:00Z',
+      retiredBy: null,
+      retiredAt: null,
+      rowVersion: 2,
+      mappings: Object.fromEntries(
+        position === null ? [] : [['SETTLEMENT', seededGlAccount(position)]],
+      ),
+    })),
+    settlementAccounts: settlementAccountsSeed(pendingProposer),
   };
 }
 
@@ -7095,8 +7242,36 @@ const BUILDERS = {
   // #534: the by-laws, without a pending version, then with the checker's (Jane decides it) and
   // with Jane's own (she may withdraw it and never decides it).
   payments: paymentsScenario,
-  'payments-reader': () => withoutPermission(paymentsScenario(), 'file_profile.manage'),
-  'payments-empty': () => ({ ...paymentsScenario(), fileProfiles: [], fileProfilesInUse: [] }),
+  'payments-own-pending': () => paymentsScenario(IDS.jane),
+  // The second person switched off: Jane may approve the account she proposed.
+  'payments-self-approval': () => {
+    const state = paymentsScenario(IDS.jane);
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          key: 'require_maker_checker_for_settlement_accounts',
+          value: 'false',
+          valueType: 'BOOLEAN',
+          sensitive: false,
+        },
+      ],
+    };
+  },
+  'payments-reader': () =>
+    withoutPermission(
+      paymentsScenario(),
+      ...['file_profile.manage', 'settlement_account.propose', 'settlement_account.approve'],
+      ...['account_mapping.view', 'gl_account.view'],
+    ),
+  'payments-empty': () => ({
+    ...paymentsScenario(),
+    fileProfiles: [],
+    settlementAccounts: [],
+    mappingSets: [],
+  }),
   shares: () => sharesScenario(),
   'shares-pending': () => sharesScenario(IDS.checker),
   'shares-own-pending': () => sharesScenario(IDS.jane),
