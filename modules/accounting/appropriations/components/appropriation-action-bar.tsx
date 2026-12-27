@@ -84,9 +84,6 @@ export function AppropriationActionBar({
       return appropriationTransitionAction(appropriationId, action, previous, formData);
     },
   });
-  const edit: HeaderAction | null = actions.includes('edit')
-    ? { id: 'edit', label: 'Edit', href: `/accounting/appropriations/${appropriationId}/edit` }
-    : null;
   const today =
     reversalDate.businessDate === null
       ? "today's business date"
@@ -97,7 +94,7 @@ export function AppropriationActionBar({
       <HeaderActions
         subject="this appropriation"
         primary={button('submit') ?? button('approve')}
-        secondary={button('reject') ?? button('reverse') ?? edit}
+        secondary={button('reject') ?? button('reverse')}
         more={[button('cancel')].filter((item) => item !== null)}
       />
       {has('submit') && (

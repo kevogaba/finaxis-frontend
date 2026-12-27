@@ -8,6 +8,7 @@ export const THIRD = '0a000000-0000-4000-8000-000000000003';
 export const REQUEST_ID = '1e000000-0000-4000-8000-000000000001';
 export const STATUTORY = '0c000000-0000-4000-8000-000000000011';
 export const WELFARE = '0c000000-0000-4000-8000-000000000012';
+export const DIVIDENDS = '0c000000-0000-4000-8000-000000000013';
 
 export function appropriationWire(overrides: Record<string, unknown> = {}) {
   return {

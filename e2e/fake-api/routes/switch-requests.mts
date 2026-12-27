@@ -14,7 +14,7 @@ import type { FakeSwitchRequest } from '../state.mts';
 import { isGuardedSwitch, makerCheckerRequired } from './settings.mts';
 
 /**
- * Requests to turn a second-person check off (`MakerCheckerSwitchController`, ADR 0065), in the
+ * Requests to turn a second-person check off (`MakerCheckerSwitchController`, ADR 0066), in the
  * platform's order: the permission, 404, pending, who may, the reason, then the switch.
  */
 

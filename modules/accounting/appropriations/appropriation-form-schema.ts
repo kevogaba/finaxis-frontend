@@ -13,6 +13,7 @@ import { MAX_TRANSFERS } from './transfer-account';
 
 const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
 const SIGNED_AMOUNT = /^-?\d{1,17}(\.\d{1,6})?$/;
+const CHOOSE_ACCOUNT = 'Choose an account.';
 const AMOUNT_MESSAGE = 'Give an amount above zero, without commas.';
 
 const isAmount = (value: string) => AMOUNT.test(value) && isPositiveAmount(value);
@@ -32,11 +33,14 @@ const shape = z.object({
   transfers: z
     .array(
       z.object({
-        accountId: z.string().regex(UUID_PATTERN, 'Choose an account.'),
+        accountId: z.string().regex(UUID_PATTERN, CHOOSE_ACCOUNT),
         amount: z.string().trim().refine(isAmount, AMOUNT_MESSAGE),
       }),
     )
     .max(MAX_TRANSFERS, `Add at most ${MAX_TRANSFERS} transfers.`),
+  /** The most the members' dividend may take, and the reserve it is set aside in: both or neither. */
+  dividendAccountId: z.union([z.literal(''), z.string().regex(UUID_PATTERN, CHOOSE_ACCOUNT)]),
+  dividendAmount: z.string().trim(),
   narrative: z
     .string()
     .trim()
@@ -84,10 +88,17 @@ export function appropriationFormSchemaFor(currency: string | null) {
     values.transfers.forEach((transfer, index) => {
       checkPlaces(['transfers', index, 'amount'], transfer.amount);
     });
-    if (values.statutoryReserveAmount === '' && values.transfers.length === 0) {
+    const { dividendAccountId, dividendAmount } = values;
+    const dividend = dividendAccountId !== '' || dividendAmount !== '';
+    if (dividend) {
+      if (dividendAccountId === '') flag(['dividendAccountId'], CHOOSE_ACCOUNT);
+      if (!isAmount(dividendAmount)) flag(['dividendAmount'], AMOUNT_MESSAGE);
+      else checkPlaces(['dividendAmount'], dividendAmount);
+    }
+    if (values.statutoryReserveAmount === '' && values.transfers.length === 0 && !dividend) {
       flag(
         ['statutoryReserveAmount'],
-        'Give the statutory reserve an amount, or add another transfer.',
+        'Give at least one amount: to the statutory reserve, to another reserve, or to the dividend.',
       );
     }
   });
@@ -101,6 +112,8 @@ export const blankAppropriation = (): AppropriationFormValues => ({
   declaredNetSurplus: '',
   statutoryReserveAmount: '',
   transfers: [],
+  dividendAccountId: '',
+  dividendAmount: '',
   narrative: '',
 });
 
@@ -108,6 +121,7 @@ export const blankAppropriation = (): AppropriationFormValues => ({
 export function formValuesOf(appropriation: Appropriation): AppropriationFormValues {
   const lines = appropriation.lines ?? [];
   const declared = appropriation.surplusSource === 'DECLARED';
+  const dividend = lines.find((line) => line.kind === 'DIVIDEND');
   return {
     yearEndDate: fromWireDate(appropriation.yearEndDate),
     agmDate: fromWireDate(appropriation.agmDate),
@@ -116,8 +130,10 @@ export function formValuesOf(appropriation: Appropriation): AppropriationFormVal
     declaredNetSurplus: declared ? appropriation.netSurplus : '',
     statutoryReserveAmount: lines.find((line) => line.kind === 'STATUTORY_RESERVE')?.amount ?? '',
     transfers: lines
-      .filter((line) => line.kind !== 'STATUTORY_RESERVE')
+      .filter((line) => line.kind === 'RESERVE_TRANSFER')
       .map(({ accountId, amount }) => ({ accountId, amount })),
+    dividendAccountId: dividend?.accountId ?? '',
+    dividendAmount: dividend?.amount ?? '',
     narrative: appropriation.narrative ?? '',
   };
 }
@@ -135,16 +151,23 @@ export function appropriationBody(values: AppropriationFormValues) {
       gl_account_id: transfer.accountId,
       amount: transfer.amount,
     })),
+    dividend: values.dividendAccountId
+      ? { gl_account_id: values.dividendAccountId, amount: values.dividendAmount }
+      : null,
     narrative: values.narrative.trim() || null,
   };
 }
 
 /** What the form takes out of retained earnings so far; anything half-typed is left out. */
 export function formTotal(
-  values: Pick<AppropriationFormValues, 'statutoryReserveAmount' | 'transfers'>,
+  values: Pick<AppropriationFormValues, 'statutoryReserveAmount' | 'transfers' | 'dividendAmount'>,
 ): string {
   return sumAmounts(
-    [values.statutoryReserveAmount, ...values.transfers.map((transfer) => transfer.amount)]
+    [
+      values.statutoryReserveAmount,
+      ...values.transfers.map((transfer) => transfer.amount),
+      values.dividendAmount,
+    ]
       .map((amount) => amount.trim())
       .filter((amount) => AMOUNT.test(amount)),
   );

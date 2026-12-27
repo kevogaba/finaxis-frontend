@@ -36,14 +36,6 @@ describe('AppropriationActionBar', () => {
     transition.mockResolvedValue({ ok: true });
   });
 
-  it('links to the edit form', () => {
-    show(['submit', 'edit', 'cancel']);
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      `/accounting/appropriations/${APPROPRIATION_ID}/edit`,
-    );
-  });
-
   it('says what submitting checks', async () => {
     const user = userEvent.setup();
     show(['submit', 'cancel']);

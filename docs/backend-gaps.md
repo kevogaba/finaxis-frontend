@@ -173,6 +173,8 @@ miscount things today.
     turning it on keeps the reason optional. A stored `true` also offers Reset to default, which
     turns the control off (the default is `"false"`), so Reset asks for the same reason and its
     dialog says it turns the control off; the action refuses a Reset without it. The e2e fake API's catalogue holds it, audited `HIGH`.
+    **Changed** (platform #834, ADR 0066): this switch and the two older ones now go off only by a request a second person
+    approves. Settings treats them as every other second-person check, with no Reset.
 
 17. **Seven more accounting permissions** (platform V53, #444, and V54, #445): `exchange_rate.view`,
     `.propose`, `.approve`, `exchange_rate_tolerance.propose`, `.approve`, `fx_revaluation.view` and

@@ -478,6 +478,9 @@ A platform administrator manages the platform-only key from `/platform/tenants/{
 (§E.2). A stored key outside the catalogue lists with `label`, `description` and `group` null. The
 platform's own `settings.operational` row is never listed, and V31 retired `business-date.timezone`.
 
+Since platform #834 (ADR 0066) the three `require_maker_checker_*` keys above go off only by an approved request
+(`2026-12-24-members-api-contract.md`, "Requests to turn a second-person check off").
+
 ## I. Problem codes
 
 | HTTP      | Code                                                                                                                                                                          | Meaning / UI handling                                                                                                                                                                    |

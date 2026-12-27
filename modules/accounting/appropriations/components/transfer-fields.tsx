@@ -2,15 +2,14 @@
 
 import { Controller, type Control, type UseFormTrigger } from 'react-hook-form';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
-import Autocomplete from '@mui/material/Autocomplete';
+import EditOutlined from '@mui/icons-material/EditOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import type { AppropriationFormValues } from '../appropriation-form-schema';
 import type { TransferAccount } from '../transfer-account';
-
-export const UNSUITABLE = "This account can't take a transfer any more. Choose another.";
-const UNREAD = "We couldn't read this account. It's kept as it is unless you choose another.";
+import { ReserveAccountField } from './reserve-account-field';
 
 interface TransferFieldsProps {
   control: Control<AppropriationFormValues>;
@@ -19,6 +18,60 @@ interface TransferFieldsProps {
   accounts: readonly TransferAccount[];
   pending: boolean;
   onRemove: () => void;
+}
+
+interface TransferSummaryProps {
+  index: number;
+  account: string;
+  amount: string;
+  pending: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
+}
+
+/** A transfer that isn't being changed. One at a time is, so the form never grows with them. */
+export function TransferSummary({
+  index,
+  account,
+  amount,
+  pending,
+  onEdit,
+  onRemove,
+}: TransferSummaryProps) {
+  const number = index + 1;
+  return (
+    <Box
+      role="group"
+      aria-label={`Transfer ${number}`}
+      sx={{ display: 'grid', gap: 2, p: 4, border: 1, borderColor: 'divider', borderRadius: 2 }}
+    >
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 2 }}>
+        <Typography sx={{ overflowWrap: 'anywhere' }}>{account}</Typography>
+        <Typography sx={{ fontWeight: 600 }}>{amount}</Typography>
+      </Box>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
+        <Button
+          size="small"
+          startIcon={<EditOutlined />}
+          aria-label={`Edit transfer ${number}`}
+          disabled={pending}
+          onClick={onEdit}
+        >
+          Edit
+        </Button>
+        <Button
+          size="small"
+          color="error"
+          startIcon={<DeleteOutlined />}
+          aria-label={`Remove transfer ${number}`}
+          disabled={pending}
+          onClick={onRemove}
+        >
+          Remove
+        </Button>
+      </Box>
+    </Box>
+  );
 }
 
 /** One transfer: the reserve it goes to, and how much. */
@@ -45,39 +98,12 @@ export function TransferFields({
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 2fr) minmax(0, 1fr)' },
         }}
       >
-        <Controller
-          name={`transfers.${index}.accountId`}
+        <ReserveAccountField
           control={control}
-          render={({ field, fieldState }) => {
-            const chosen = accounts.find((account) => account.id === field.value) ?? null;
-            const message =
-              fieldState.error?.message ??
-              (chosen?.state === 'unsuitable' ? UNSUITABLE : undefined);
-            return (
-              <Autocomplete
-                options={accounts}
-                value={chosen}
-                onChange={(_event, account) => {
-                  field.onChange(account?.id ?? '');
-                  void trigger(`transfers.${index}.accountId`);
-                }}
-                getOptionLabel={(account) => account.label}
-                getOptionDisabled={(account) => account.state !== 'available'}
-                isOptionEqualToValue={(account, selected) => account.id === selected.id}
-                noOptionsText="No equity account in the chart can take a transfer."
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label={`Reserve account ${number}`}
-                    inputRef={field.ref}
-                    onBlur={field.onBlur}
-                    error={message !== undefined}
-                    helperText={message ?? (chosen?.state === 'unread' ? UNREAD : undefined)}
-                  />
-                )}
-              />
-            );
-          }}
+          trigger={trigger}
+          name={`transfers.${index}.accountId`}
+          label={`Reserve account ${number}`}
+          accounts={accounts}
         />
         <Controller
           name={`transfers.${index}.amount`}

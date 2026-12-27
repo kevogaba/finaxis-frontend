@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appropriation, STATUTORY, WELFARE } from './appropriation-fixtures';
+import { appropriation, DIVIDENDS, STATUTORY, WELFARE } from './appropriation-fixtures';
 import {
   appropriationBody,
   appropriationFormSchemaFor,
@@ -19,6 +19,8 @@ const good: AppropriationFormValues = {
   declaredNetSurplus: '',
   statutoryReserveAmount: '1000',
   transfers: [{ accountId: WELFARE, amount: '500.50' }],
+  dividendAccountId: '',
+  dividendAmount: '',
   narrative: '',
 };
 /** The first message on each field path. */
@@ -30,6 +32,20 @@ function problems(values: Partial<AppropriationFormValues>, currency: string | n
 }
 
 describe('appropriation form schema', () => {
+  it('takes a dividend whole, once, and alone', () => {
+    const dividend = { dividendAccountId: DIVIDENDS, dividendAmount: '750' };
+    expect(problems({ ...dividend, statutoryReserveAmount: '', transfers: [] })).toEqual({});
+    expect(problems({ dividendAmount: '750' })).toEqual({
+      dividendAccountId: 'Choose an account.',
+    });
+    expect(problems({ dividendAccountId: DIVIDENDS })).toEqual({
+      dividendAmount: 'Give an amount above zero, without commas.',
+    });
+    expect(problems({ ...dividend, dividendAmount: '7.505' })).toEqual({
+      dividendAmount: 'KES amounts have at most 2 decimal places.',
+    });
+  });
+
   it('takes a complete form, and either kind of transfer alone', () => {
     expect(problems({})).toEqual({});
     expect(problems({ transfers: [] })).toEqual({});
@@ -60,7 +76,7 @@ describe('appropriation form schema', () => {
   it('needs at least one amount, each above zero and within the minor unit', () => {
     expect(problems({ statutoryReserveAmount: '', transfers: [] })).toHaveProperty(
       'statutoryReserveAmount',
-      'Give the statutory reserve an amount, or add another transfer.',
+      'Give at least one amount: to the statutory reserve, to another reserve, or to the dividend.',
     );
     expect(problems({ statutoryReserveAmount: '0' })).toHaveProperty('statutoryReserveAmount');
     expect(problems({ statutoryReserveAmount: '10.005' })).toEqual({
@@ -99,8 +115,12 @@ describe('appropriation form schema', () => {
       declared_net_surplus: null,
       statutory_reserve_amount: '1000',
       transfers: [{ gl_account_id: WELFARE, amount: '500.50' }],
+      dividend: null,
       narrative: null,
     });
+    expect(
+      appropriationBody({ ...good, dividendAccountId: DIVIDENDS, dividendAmount: '750' }),
+    ).toMatchObject({ dividend: { gl_account_id: DIVIDENDS, amount: '750' } });
     expect(
       appropriationBody({
         ...good,
@@ -120,6 +140,8 @@ describe('appropriation form schema', () => {
       declaredNetSurplus: '',
       statutoryReserveAmount: '1000.00',
       transfers: [{ accountId: WELFARE, amount: '500.00' }],
+      dividendAccountId: '',
+      dividendAmount: '',
       narrative: 'As resolved at the AGM',
     });
     const declared = appropriation({
@@ -131,6 +153,23 @@ describe('appropriation form schema', () => {
       declaredNetSurplus: '5000.00',
       statutoryReserveAmount: '',
       narrative: '',
+    });
+  });
+
+  // A save replaces the whole draft, so a dividend read as a transfer would become one.
+  it('keeps a dividend a dividend, through a read and a save', () => {
+    const base = appropriation();
+    const values = formValuesOf({
+      ...base,
+      lines: [
+        ...(base.lines ?? []),
+        { lineNumber: 3, kind: 'DIVIDEND', accountId: DIVIDENDS, amount: '750.00' },
+      ],
+    });
+    expect(values.transfers).toEqual([{ accountId: WELFARE, amount: '500.00' }]);
+    expect(appropriationBody(values)).toMatchObject({
+      transfers: [{ gl_account_id: WELFARE, amount: '500.00' }],
+      dividend: { gl_account_id: DIVIDENDS, amount: '750.00' },
     });
   });
 
@@ -147,6 +186,7 @@ describe('appropriation form schema', () => {
 
   it('totals what is typed so far, and skips what is not an amount', () => {
     expect(formTotal(good)).toBe('1500.50');
+    expect(formTotal({ ...good, dividendAmount: '99.50' })).toBe('1600.00');
     expect(formTotal({ ...good, statutoryReserveAmount: 'abc' })).toBe('500.50');
     expect(formTotal(blankAppropriation())).toBe('0');
   });

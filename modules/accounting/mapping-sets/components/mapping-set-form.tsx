@@ -43,7 +43,7 @@ interface MappingSetFormProps {
 }
 
 /**
- * Create or edit a mapping set: the text fields, then one optional account for each of the 18
+ * Create or edit a mapping set: the text fields, then one optional account for each of the 20
  * roles. One idempotency key per mount, so a retry replays. A save replaces every account.
  */
 export function MappingSetForm({

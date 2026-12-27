@@ -118,6 +118,7 @@ describe('appropriationTransitionAction', () => {
     ['approve', 'accounting.appropriation_surplus_changed', /surplus changed after/],
     ['approve', 'accounting.appropriation_self_approval', /someone else must decide/],
     ['reverse', 'accounting.appropriation_self_reversal', /someone else must reverse/],
+    ['reverse', 'accounting.appropriation_has_dividend', /Cancel or reverse the dividend first/],
   ] as const)('names %s refused with %s', async (action, code, sentence) => {
     apiPost.mockRejectedValue(new BackendApiError(409, { code }));
     expect(failed(await act(action, { reason: 'A reason' })).formError).toMatch(sentence);

@@ -235,7 +235,8 @@ app/
 │   │                            # accounts/templates/: chart templates (on offer, preview, request, and
 │   │                            # a request's record with approve, reject and withdraw)
 │   │                            # appropriations/: surplus appropriation (list, record with submit,
-│   │                            # cancel, approve, reject and reverse, create and edit a draft)
+│   │                            # cancel, approve, reject and reverse, create in two
+│   │                            # steps, edit/[section]/ for one part of a draft)
 │   │                            # mapping-sets/: account mapping sets (list, record, create or copy,
 │   │                            # edit a draft)
 │   │                            # posting-rules/: posting rules (list, record with its versions, create a
@@ -346,7 +347,7 @@ modules/
 │                                # (balance-watch/), account classification to reporting lines
 │                                # (classification/), chart templates and their adoption
 │                                # (chart-templates/), surplus appropriation
-│                                # (appropriations/), account mapping sets (mapping-sets/: the 18
+│                                # (appropriations/), account mapping sets (mapping-sets/: the 20
 │                                # account roles, contract, rules, actions) and posting rules
 │                                # (posting-rules/: version windows, leg shape, forms, actions, and the
 │                                # preview's and dry run's simulation)
@@ -690,14 +691,10 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   (General, Business date, Audit, a group no tab names, and the keys outside the catalogue in a
   collapsed "Other stored settings"), Approvals (`/admin/settings/approvals`) and Members
   (`/admin/settings/members`). A holder of `settings.update` (and its
-  view) tenant-wide edits the default time zone (an IANA zone) and flips the three maker-checker
-  switches and automatic advance, each after a confirmation; turning a maker-checker switch off
-  needs a reason, and turning automatic advance on also needs `business_date.advance`, so the
-  switch says so instead. The third maker-checker switch, a second person to close a fiscal period
-  (platform #379, #416), has the opposite polarity: it starts Off and is on only for a stored
-  `true`. Reset to default is offered once a value is stored (`is_default`); for a switch whose
-  default is off (that one) Reset turns the control off, so it needs the same reason and says so.
-  The six second-person checks of the members' decisions (platform ADR 0065) are turned on at once and off
+  view) tenant-wide edits the default time zone (an IANA zone) and flips the ordinary switches, each
+  after a confirmation; turning automatic advance on also needs `business_date.advance`, so the
+  switch says so instead. Reset to default is offered once a value is stored (`is_default`).
+  Every second-person check (`isGuardedSwitch`, platform ADR 0066) is turned on at once and off
   only by a request that somebody else approves: a holder of `maker_checker_switch.disable` asks from the
   switch, and the Requests tab (`/admin/settings/requests`) lists the requests and opens each for its decision.
   The Members group sets how a new member number is written (platform #532): a prefix of up to six

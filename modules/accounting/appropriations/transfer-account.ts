@@ -6,5 +6,5 @@ export interface TransferAccount {
   state: 'available' | 'unsuitable' | 'unread';
 }
 
-/** The platform's limit on transfers beside the statutory reserve's own. */
+/** The platform's limit on transfers beside the statutory reserve's own and the dividend. */
 export const MAX_TRANSFERS = 20;

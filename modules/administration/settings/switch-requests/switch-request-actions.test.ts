@@ -47,10 +47,7 @@ describe('second-person checks', () => {
       actions.askSwitchOff(null, sent({ key: SWITCH, reason: 'no' })),
     ).resolves.toMatchObject({ ok: false });
     await expect(
-      actions.askSwitchOff(
-        null,
-        sent({ key: 'require_maker_checker_for_user_invites', reason: 'One officer.' }),
-      ),
+      actions.askSwitchOff(null, sent({ key: 'member_number_prefix', reason: 'One officer.' })),
     ).resolves.toMatchObject({ ok: false });
     expect(apiPost).not.toHaveBeenCalled();
     await actions.askSwitchOff(null, sent({ key: SWITCH, reason: ' One officer. ' }));

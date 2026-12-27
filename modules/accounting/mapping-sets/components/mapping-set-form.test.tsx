@@ -44,7 +44,7 @@ describe('MappingSetForm', () => {
   it('offers each role only the accounts that can hold it, then sends the chosen ones', async () => {
     const user = userEvent.setup();
     show();
-    expect(screen.getAllByRole('combobox')).toHaveLength(18);
+    expect(screen.getAllByRole('combobox')).toHaveLength(20);
     await user.type(screen.getByRole('textbox', { name: 'Code' }), 'KE-1');
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Kenya');
 

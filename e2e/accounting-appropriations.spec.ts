@@ -183,11 +183,13 @@ test('prepares a draft from the list, and submits it', async ({ page, context },
   await enter(page, LIST, LIST_HEADING);
   await main(page).getByRole('link', { name: 'New appropriation' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'New appropriation' })).toBeVisible();
-  await button(page, 'Create draft').click();
+  await button(page, 'Continue').click();
   await expect(mainText(page, 'Choose a date.')).toHaveCount(3);
   await day(page, 'Year end').fill('2026-06-30');
   await day(page, 'AGM date').fill('2026-08-28');
   await day(page, 'Posting date').fill('2026-09-07');
+  await button(page, 'Continue').click();
+  await expect(main(page).getByRole('heading', { name: 'Transfers' })).toBeVisible();
   await field(page, 'Transfer to the statutory reserve').fill('120000');
   await button(page, 'Add a transfer').click();
   // Only the welfare reserve can take one: never the statutory reserve or retained earnings.
@@ -195,27 +197,37 @@ test('prepares a draft from the list, and submits it', async ({ page, context },
   await expect(page.getByRole('option', { name: /Statutory reserve/ })).toHaveCount(0);
   await page.getByRole('option', { name: /Member welfare reserve/ }).click();
   await field(page, 'Amount 1').fill('30000.50');
+  // The dividend is set aside with the transfers: what it may pay at most, and its reserve.
+  await main(page).getByRole('combobox', { name: 'Dividend account' }).click();
+  await page.getByRole('option', { name: /Dividend reserve/ }).click();
+  await field(page, 'Most it may pay').fill('200000');
   await expect(main(page).getByRole('status').filter({ hasText: 'Total' })).toContainText(
-    '150,000.50',
+    '350,000.50',
   );
-  // The platform's own refusal lands on its field, and nothing typed is lost.
+  // The platform's own refusal goes back to its field's step, and nothing typed is lost.
   await button(page, 'Create draft').click();
   await expect(mainText(page, /No closed fiscal year ends on this date/)).toBeVisible();
   await day(page, 'Year end').fill('2025-12-31');
+  await button(page, 'Continue').click();
   await button(page, 'Create draft').click();
   await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
-  await expect(rows(page, 'Transfers').last()).toContainText('150,000.50');
+  await expect(rows(page, 'Transfers').nth(2)).toContainText("Members' dividend");
+  await expect(rows(page, 'Transfers').last()).toContainText('350,000.50');
   await button(page, 'Submit for approval').click();
   await confirm(page, 'Submit for approval').click();
   await expect(statusChip(page, 'Pending approval')).toBeVisible();
 });
 
-test('a maker corrects a rejected draft', async ({ page, context }, testInfo) => {
+test('a maker corrects each part of a rejected draft on its own form', async ({
+  page,
+  context,
+}, testInfo) => {
   await authenticate(context, testInfo, 'appropriation-rejected-as-preparer');
   await enter(page, RECORD, RECORD_HEADING);
-  await main(page).getByRole('link', { name: 'Edit', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Edit appropriation' })).toBeVisible();
+  await main(page).getByRole('link', { name: 'Edit transfers', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit transfers' })).toBeVisible();
   await expect(main(page).getByRole('note')).toContainText('The AGM resolved 60,000 for welfare.');
+  await button(page, 'Edit transfer 1').click();
   await expect(main(page).getByRole('combobox', { name: 'Reserve account 1' })).toHaveValue(
     '3000-8.2 · Member welfare reserve',
   );
@@ -223,11 +235,16 @@ test('a maker corrects a rejected draft', async ({ page, context }, testInfo) =>
   await button(page, 'Save changes').click();
   await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
   await expect(rows(page, 'Transfers').last()).toContainText('160,000.00');
+  await main(page).getByRole('link', { name: 'Edit year and surplus', exact: true }).click();
+  await field(page, 'Narrative').fill('As corrected after the AGM');
+  await button(page, 'Save changes').click();
+  await expect(mainText(page, 'As corrected after the AGM')).toBeVisible();
+  await expect(rows(page, 'Transfers').last()).toContainText('160,000.00');
 });
 
 test('only a draft can be edited', async ({ page, context }, testInfo) => {
   await authenticate(context, testInfo, 'appropriation-pending-as-preparer');
-  await enter(page, `${RECORD}/edit`, 'Edit appropriation');
+  await enter(page, `${RECORD}/edit/lines`, 'Edit transfers');
   await expect(mainText(page, 'Only a draft can be changed.')).toBeVisible();
   await expect(button(page, 'Save changes')).toHaveCount(0);
 });
@@ -252,8 +269,12 @@ for (const a11yCase of A11Y_CASES) {
     await button(page, 'Submit for approval').click();
     await expect(dialog(page)).toBeVisible();
     await scan();
-    await page.goto(`${RECORD}/edit`);
+    await page.goto(`${RECORD}/edit/lines`);
+    await scan();
+    await button(page, 'Edit transfer 1').click();
     await expect(field(page, 'Amount 1')).toHaveValue('50000.00');
+    await scan();
+    await page.goto(`${RECORD}/edit/year`);
     await day(page, 'AGM date').fill('2025-01-01');
     await button(page, 'Save changes').click();
     await expect(mainText(page, 'The AGM must be after the year end.')).toBeVisible();

@@ -169,101 +169,33 @@ test.describe('settings', () => {
     await expect(toggle(page, BRANCH)).toBeChecked();
   });
 
-  test('turns the user-invitation switch off with a reason, and on again', async ({
+  // Platform #834 (ADR 0066): a second-person check goes on at once, and off only by a request.
+  test('turns the period-close check on, then asks to turn it off', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo);
     await enter(page, APPROVALS);
 
-    await toggle(page, INVITES).click();
-    const off = page.getByRole('dialog', { name: 'Turn off maker-checker for user invitations?' });
-    await expect(off).toContainText(
-      'The person who invites someone will be able to approve them, and the invited person will be able to approve their own membership. Each such approval is recorded as a high-severity event.',
-    );
-    const reason = off.getByRole('textbox', { name: 'Reason' });
-    await expect(reason).toHaveAttribute('required', '');
-    await reason.fill('Two-person team for now');
-    await off.getByRole('button', { name: 'Turn off' }).click();
-    await expect(off).toBeHidden();
-    await expect(toast(page, 'Maker-checker for user invitations turned off')).toBeVisible();
-    await expect(toggle(page, INVITES)).not.toBeChecked();
-    await expect(row(page, INVITES)).toContainText('Off');
-    // A stored value: Reset to default is offered.
-    await expect(
-      row(page, INVITES).getByRole('button', { name: 'Reset to default' }),
-    ).toBeVisible();
-
-    await toggle(page, INVITES).click();
-    const on = page.getByRole('dialog', { name: 'Turn on maker-checker for user invitations?' });
-    await expect(on.getByRole('textbox', { name: 'Reason (optional)' })).toBeVisible();
+    // Platform #416: the one check that starts off.
+    await expect(toggle(page, CLOSE)).not.toBeChecked();
+    await toggle(page, CLOSE).click();
+    const on = page.getByRole('dialog', { name: 'Turn this check on?' });
     await on.getByRole('button', { name: 'Turn on' }).click();
     await expect(on).toBeHidden();
-    await expect(toggle(page, INVITES)).toBeChecked();
-    await expect(row(page, INVITES)).toContainText('On');
-  });
-
-  // Platform #416: the opposite polarity, so it starts Off and turning it off needs a reason.
-  test('turns the period-close approval on, then off with a reason', async ({
-    context,
-    page,
-  }, testInfo) => {
-    await authenticate(context, testInfo);
-    await enter(page, APPROVALS);
-
-    await expect(toggle(page, CLOSE)).not.toBeChecked();
-    await expect(row(page, CLOSE)).toContainText('Off');
+    await expect(toast(page, 'Check turned on')).toBeVisible();
+    await expect(toggle(page, CLOSE)).toBeChecked();
     await expect(row(page, CLOSE).getByRole('button', { name: 'Reset to default' })).toHaveCount(0);
 
     await toggle(page, CLOSE).click();
-    const on = page.getByRole('dialog', {
-      name: 'Turn on second-person approval to close a fiscal period?',
-    });
-    await expect(on.getByRole('textbox', { name: 'Reason (optional)' })).toBeVisible();
-    await on.getByRole('button', { name: 'Turn on' }).click();
-    await expect(on).toBeHidden();
-    await expect(
-      toast(page, 'Second-person approval to close a fiscal period turned on'),
-    ).toBeVisible();
-    await expect(toggle(page, CLOSE)).toBeChecked();
-    await expect(row(page, CLOSE)).toContainText('On');
-
-    await toggle(page, CLOSE).click();
-    const off = page.getByRole('dialog', {
-      name: 'Turn off second-person approval to close a fiscal period?',
-    });
-    await expect(off.getByRole('textbox', { name: 'Reason' })).toHaveAttribute('required', '');
+    const off = page.getByRole('dialog', { name: 'Ask to turn this check off?' });
     await off.getByRole('textbox', { name: 'Reason' }).fill('Closes are routine');
-    await off.getByRole('button', { name: 'Turn off' }).click();
+    await off.getByRole('button', { name: 'Send request' }).click();
     await expect(off).toBeHidden();
-    await expect(toggle(page, CLOSE)).not.toBeChecked();
-  });
-
-  // Reset restores the default (off), so it is turning the control off: the same reason rule.
-  test('asks for a reason to reset period-close approval, which turns it off', async ({
-    context,
-    page,
-  }, testInfo) => {
-    await authenticate(context, testInfo);
-    await enter(page, APPROVALS);
-
-    await toggle(page, CLOSE).click();
-    await page
-      .getByRole('dialog', { name: 'Turn on second-person approval to close a fiscal period?' })
-      .getByRole('button', { name: 'Turn on' })
-      .click();
-    await expect(toggle(page, CLOSE)).toBeChecked();
-
-    await row(page, CLOSE).getByRole('button', { name: 'Reset to default' }).click();
-    const reset = page.getByRole('dialog', { name: /^Reset require a second person/ });
-    await expect(reset).toContainText('Resetting turns this control off.');
-    const reason = reset.getByRole('textbox', { name: 'Reason' });
-    await expect(reason).toHaveAttribute('required', '');
-    await reason.fill('Back to the default');
-    await reset.getByRole('button', { name: 'Reset to default' }).click();
-    await expect(reset).toBeHidden();
-    await expect(toggle(page, CLOSE)).not.toBeChecked();
-    await expect(row(page, CLOSE).getByRole('button', { name: 'Reset to default' })).toHaveCount(0);
+    await expect(
+      row(page, CLOSE).getByRole('link', { name: /Waiting for approval to turn off/ }),
+    ).toBeVisible();
+    await expect(row(page, CLOSE).getByText('On', { exact: true })).toBeVisible();
   });
 
   test('explains why automatic advance needs the advance permission', async ({
@@ -276,8 +208,6 @@ test.describe('settings', () => {
     await expect(toggle(page, ADVANCE)).toHaveCount(0);
     await expect(row(page, ADVANCE)).toContainText('Off');
     await expect(row(page, ADVANCE)).toContainText(ADVANCE_NEEDS_PERMISSION);
-    await openTab(page, 'Approvals');
-    await expect(toggle(page, INVITES)).toBeEnabled();
   });
 
   test('offers no changes without settings.update', async ({ context, page }, testInfo) => {
@@ -338,7 +268,7 @@ test.describe('settings', () => {
         await expectA11yCaseApplied(page, a11yCase);
         await toggle(page, INVITES).click();
         const dialog = page.getByRole('dialog', {
-          name: 'Turn off maker-checker for user invitations?',
+          name: 'Ask to turn this check off?',
         });
         await expect(dialog).toBeVisible();
         // MUI's Fade sets `opacity` directly on the dialog's transition container; axe blends

@@ -526,7 +526,7 @@ export const SWITCH_REQUEST_IDS = {
   rejected: '19000000-0000-4000-8000-000000000004',
 } as const;
 
-/** Requests to turn a second-person check off (ADR 0065): the checker's, and one of Jane's. */
+/** Requests to turn a second-person check off (ADR 0066): the checker's, and one of Jane's. */
 function switchRequestsScenario(): RunState {
   const asked = { organisationId: IDS.greenfield, requestedBy: IDS.checker };
   const state = greenfieldTenant();
@@ -5931,6 +5931,23 @@ const BUILDERS = {
     };
   },
   branches: branchesScenario,
+  // The branch check off (ADR 0032), so who drafted or edited a branch may activate it.
+  'branches-self-approval': () => {
+    const state = branchesScenario();
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          key: 'require_maker_checker_for_branch_creation',
+          value: 'false',
+          valueType: 'BOOLEAN',
+          sensitive: false,
+        },
+      ],
+    };
+  },
   'switch-requests': switchRequestsScenario,
   'switch-requests-reader': () =>
     withoutPermission(switchRequestsScenario(), 'maker_checker_switch.disable'),

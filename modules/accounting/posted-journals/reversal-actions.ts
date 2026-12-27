@@ -139,6 +139,10 @@ const REVERSE_FAILURES: Failures = {
     formError:
       "A surplus appropriation journal can't be reversed on its own. Reverse the appropriation instead.",
   },
+  module_journal_not_reversible: {
+    formError:
+      'This journal came from another module, such as shares, so it can only be reversed there.',
+  },
   // ADR 0060 W5: the reverser's limit on the original's functional debit total (no amount named).
   authority_limit_exceeded: { formError: AUTHORITY_LIMIT_EXCEEDED_MESSAGE },
   journal_already_reversed: { formError: ALREADY_REVERSED },

@@ -1,19 +1,19 @@
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
-import { MAKER_CHECKER_KEYS } from '../settings-rules';
 import type { SwitchRequest } from './switch-request-contract';
 
 export const SWITCH_REQUESTS_PATH = '/admin/settings/requests';
 
 const PREFIX = 'require_maker_checker_for_';
+/** The one check the platform kept as an ordinary setting (its ADR 0066). */
+const ORDINARY = `${PREFIX}share_reversals`;
 
 /**
- * Whether a setting is one decision's own second-person check (ADR 0065): turned on at once, and
+ * Whether a setting is one decision's own second-person check (ADR 0066): turned on at once, and
  * off only by a request somebody else approves. The platform doesn't mark them, but its rule for
- * their keys is fixed, so a check it adds later is one too. The three older checks are not, yet.
+ * their keys is fixed, so a check it adds later is one too.
  */
-export const isGuardedSwitch = (key: string) =>
-  key.startsWith(PREFIX) && !MAKER_CHECKER_KEYS.includes(key);
+export const isGuardedSwitch = (key: string) => key.startsWith(PREFIX) && key !== ORDINARY;
 
 /** Checked across the institution, whichever branch is selected. */
 export const mayAskSwitchOff = (holder: PermissionHolder) =>

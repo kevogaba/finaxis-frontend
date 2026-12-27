@@ -1072,8 +1072,9 @@ needs a request and an approval. Refusals: 400 `invalid_parameter`, 403 `forbidd
 
 ## Requests to turn a second-person check off
 
-`/api/v1/tenant/maker-checker-switch-requests` (platform ADR 0065, `MakerCheckerSwitchController`). For the six switches above, which are on
-unless stored `false`. The three older ones (user invitations, branch creation, period close) are refused here and change by `PUT`.
+`/api/v1/tenant/maker-checker-switch-requests` (platform ADR 0066, `MakerCheckerSwitchController`). For every
+`require_maker_checker_for_*` setting but `..._share_reversals`, an ordinary one that is off by default. The three older ones (user
+invitations, branch creation, period close) joined them in platform #834. All are on unless stored `false`, but period close: on only for a stored `true`.
 
 | Route                         | Body                | Permission                                 |
 | ----------------------------- | ------------------- | ------------------------------------------ |
@@ -1092,8 +1093,8 @@ unless stored `false`. The three older ones (user invitations, branch creation, 
   permission) and `..._already_off` (409).
 - **Asking** is refused with `lifecycle.not_a_maker_checker_switch` (422), `lifecycle.maker_checker_switch_already_off` (409) or
   `..._request_pending` (409: one waits for each switch).
-- **`PUT /tenant/settings/{key}`** with `false` on one of the six is 409 `lifecycle.maker_checker_switch_needs_approval`. `true`, and
-  `DELETE`, apply at once under `settings.update`.
+- **`PUT /tenant/settings/{key}`** with `false` on one that is on is 409 `lifecycle.maker_checker_switch_needs_approval`, and so is
+  `DELETE` where the default is off (period close). `true`, and any other `DELETE`, apply at once under `settings.update`.
 
 ## Suspend, lift and reactivate
 

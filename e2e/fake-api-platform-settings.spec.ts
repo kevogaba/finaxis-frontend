@@ -111,17 +111,25 @@ test.describe('fake API platform tenant settings', () => {
     ]);
   });
 
-  test('audits a period-close switch change as HIGH, in either direction', async ({ request }) => {
+  test('audits turning the period-close check on as HIGH, and refuses turning it off at once', async ({
+    request,
+  }) => {
     const headers = await twoContexts(request, 'multi-org', IDS.greenfield);
-    for (const value of ['true', 'false']) {
-      const response = await request.put(
-        api('/tenant/settings/require_maker_checker_for_period_close'),
-        {
-          headers: { ...headers.tenant, 'Idempotency-Key': randomUUID() },
-          data: { value, reason: 'Policy' },
-        },
-      );
-      expect(response.status()).toBe(200);
+    const setting = api('/tenant/settings/require_maker_checker_for_period_close');
+    const write = (method: 'PUT' | 'DELETE', data: Record<string, string>) =>
+      request.fetch(setting, {
+        method,
+        headers: { ...headers.tenant, 'Idempotency-Key': randomUUID() },
+        data,
+      });
+    // Already off, so storing `false` changes nothing it guards.
+    expect((await write('PUT', { value: 'false' })).status()).toBe(200);
+    expect((await write('PUT', { value: 'true', reason: 'Policy' })).status()).toBe(200);
+    for (const refused of [await write('PUT', { value: 'false' }), await write('DELETE', {})]) {
+      expect(refused.status()).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        code: 'lifecycle.maker_checker_switch_needs_approval',
+      });
     }
     const log = await request.get(`${api('/tenant/audit-events')}?action=settings.update`, {
       headers: headers.tenant,

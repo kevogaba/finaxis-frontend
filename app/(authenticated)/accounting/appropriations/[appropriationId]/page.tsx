@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
@@ -29,6 +30,11 @@ import {
   canReadAppropriations,
   isRejectedDraft,
 } from '@/modules/accounting/appropriations/appropriation-rules';
+import {
+  APPROPRIATION_SECTIONS,
+  appropriationEditHref,
+  type AppropriationSection,
+} from '@/modules/accounting/appropriations/appropriation-sections';
 import {
   findAppropriationJournal,
   getAppropriation,
@@ -151,6 +157,18 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
   const lines = appropriation.lines ?? [];
   const userId = resolved.profile.user_id;
   const next = appropriationNextSteps(holder, appropriation, userId);
+  const edit = (section: AppropriationSection) =>
+    next.actions.includes('edit') && (
+      <Button
+        component={NextLink}
+        href={appropriationEditHref(appropriation.id, section)}
+        variant="outlined"
+        aria-label={APPROPRIATION_SECTIONS[section].edit}
+        sx={{ minHeight: 44 }}
+      >
+        Edit
+      </Button>
+    );
   const showJournal =
     appropriation.postingRequestId !== null && canTenantWide(holder, 'journal.view');
 
@@ -197,7 +215,7 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
       />
       <PageStack>
         <StatusNote appropriation={appropriation} userId={userId} />
-        <SectionCard title="Details">
+        <SectionCard title="Details" actions={edit('year')}>
           <AppropriationFacts appropriation={appropriation} people={people} timeZone={timeZone} />
         </SectionCard>
         {showJournal && (
@@ -206,7 +224,11 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
             postingDate={appropriation.postingDate}
           />
         )}
-        <SectionCard title="Transfers" description="What moves out of retained earnings.">
+        <SectionCard
+          title="Transfers"
+          description="What moves out of retained earnings."
+          actions={edit('lines')}
+        >
           <AppropriationLinesTable
             lines={lines}
             accounts={accounts}

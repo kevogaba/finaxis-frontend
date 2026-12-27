@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
 
 /**
- * Requests to turn a second-person check off (`MakerCheckerSwitchController`, ADR 0065). `status`
+ * Requests to turn a second-person check off (`MakerCheckerSwitchController`, ADR 0066). `status`
  * stays a plain string, so a state the platform adds is shown and never fails the page.
  */
 export const SWITCH_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'] as const;
