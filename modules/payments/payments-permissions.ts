@@ -17,24 +17,35 @@ export const CASH_TRANSFER_APPROVE = 'cash_transfer.approve';
 /** Cash between tills of two branches needs this where it arrives too. */
 export const POST_INTER_BRANCH = 'journal.post_inter_branch';
 
+/** Money received, read at its own branch, and taking or recording it. */
+export const RECEIPT_VIEW = 'receipt.view';
+export const RECEIPT_RECORD = 'receipt.record';
+
 /** The Payments reads a grant at one branch opens too. */
-export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [TILL_VIEW, TILL_SESSION_OPERATE];
+export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [
+  TILL_VIEW,
+  TILL_SESSION_OPERATE,
+  RECEIPT_VIEW,
+];
 
 export const viewsTills = (holder: PermissionHolder): boolean => canAnywhere(holder, TILL_VIEW);
 /** Whether the holder may have a till of their own. */
 export const operatesTills = (holder: PermissionHolder): boolean =>
   viewsTills(holder) && canAnywhere(holder, TILL_SESSION_OPERATE);
+export const viewsReceipts = (holder: PermissionHolder): boolean =>
+  canAnywhere(holder, RECEIPT_VIEW);
 export const viewsSettlementAccounts = (holder: PermissionHolder): boolean =>
   canTenantWide(holder, SETTLEMENT_ACCOUNT_VIEW);
 
 /** Whether the holder sees the Payments workspace: a read of one of its pages. */
 export const holdsPaymentsAccess = (holder: PermissionHolder): boolean =>
-  viewsTills(holder) || viewsSettlementAccounts(holder);
+  viewsTills(holder) || viewsReceipts(holder) || viewsSettlementAccounts(holder);
 
 /** Where the workspace opens, for a holder `holdsPaymentsAccess` admits: a teller's own till, unless
  * they look after everybody's. */
 export const paymentsLanding = (holder: PermissionHolder): string => {
   if (operatesTills(holder) && !canAnywhere(holder, TILL_SESSION_SUPERVISE))
     return '/payments/till';
-  return viewsTills(holder) ? '/payments/tills' : '/payments/accounts';
+  if (viewsTills(holder)) return '/payments/tills';
+  return viewsReceipts(holder) ? '/payments/receipts' : '/payments/accounts';
 };

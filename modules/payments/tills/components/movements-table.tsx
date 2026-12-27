@@ -8,6 +8,7 @@ import TableRow from '@mui/material/TableRow';
 import NextLink from '@/components/navigation/next-link';
 import { absoluteAmount, compareAmounts } from '@/lib/accounting/money';
 import { formatInstant, shortId } from '@/lib/format';
+import { receiptPath } from '../../receipts/receipt-rules';
 import { transferPath } from '../../transfers/transfer-rules';
 import type { MovementType, TillMovement } from '../till-contract';
 import { formatCash } from '../till-rules';
@@ -24,6 +25,10 @@ const LABELS: Record<MovementType, string> = {
   OPENING: 'Opening cash',
   REVERSAL: 'Undone',
 };
+
+/** Where what a movement was made for has a page. */
+const PAGES: Partial<Record<NonNullable<TillMovement['origin']>['type'], (id: string) => string>> =
+  { CASH_TRANSFER: transferPath, RECEIPT: receiptPath };
 
 /** One page of the cash in and out of somebody's day, the newest first. */
 export function MovementsTable({
@@ -55,12 +60,14 @@ export function MovementsTable({
             const inward = compareAmounts(amount, '0') > 0;
             const cash = formatCash(absoluteAmount(amount), currencyCode);
             const what = `${LABELS[type]}${origin?.number ? ` ${origin.number}` : ''}`;
+            const page = origin && PAGES[origin.type];
+            const href = origin && page ? page(origin.id) : null;
             return (
               <TableRow key={id}>
                 <TableCell>{formatInstant(at, timeZone).time}</TableCell>
                 <TableCell component="th" scope="row">
-                  {origin?.type === 'CASH_TRANSFER' ? (
-                    <Link component={NextLink} href={transferPath(origin.id)} variant="body2">
+                  {href ? (
+                    <Link component={NextLink} href={href} variant="body2">
                       {what}
                     </Link>
                   ) : (

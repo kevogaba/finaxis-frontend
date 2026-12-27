@@ -38,6 +38,7 @@ import { membershipRoutes } from './routes/memberships.mts';
 import { paymentFileProfileRoutes } from './routes/payment-file-profiles.mts';
 import { settlementAccountRoutes } from './routes/settlement-accounts.mts';
 import { cashTransferRoutes } from './routes/cash-transfers.mts';
+import { receiptRoutes } from './routes/receipts.mts';
 import { tillDayRoutes } from './routes/till-days.mts';
 import { tillRoutes } from './routes/tills.mts';
 import { platformRecordRoutes } from './routes/platform-records.mts';
@@ -80,6 +81,7 @@ const routes: Route[] = [
   ...paymentFileProfileRoutes,
   ...settlementAccountRoutes,
   ...tillRoutes,
+  ...receiptRoutes,
   ...tillDayRoutes,
   ...cashTransferRoutes,
   ...dataRequestRoutes,

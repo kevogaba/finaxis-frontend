@@ -27,6 +27,9 @@ import type {
   FakeSettlementAccount,
   FakeCashTransfer,
   FakeTill,
+  FakeObligation,
+  FakeReceipt,
+  FakeReceiptPart,
   FakeTillMovement,
   FakeTillSession,
   FakeExchangeRate,
@@ -3410,6 +3413,118 @@ function movementsSeed(sessionId: string): FakeTillMovement[] {
       at: `2026-09-07T${time}:00Z`,
     };
   });
+}
+
+/** The receipts behind the movements of the front counter, one from a bank and one not known yet. */
+export const RECEIPT_IDS = {
+  /** Daudi's cash, at the front counter: a fee, shares, and some held. */
+  daudi: '5f000000-0000-4000-8000-000000000402',
+  /** Esther's, undone. */
+  undone: '5f000000-0000-4000-8000-000000000403',
+  bank: '5f000000-0000-4000-8000-000000000411',
+  unknown: '5f000000-0000-4000-8000-000000000412',
+  westlands: '5f000000-0000-4000-8000-000000000413',
+} as const;
+
+function receiptsSeed(sessionId: string): FakeReceipt[] {
+  const receipt = (
+    over: Pick<FakeReceipt, 'id' | 'number' | 'amount' | 'recordedAt'> & Partial<FakeReceipt>,
+  ): FakeReceipt => ({
+    ...{ organisationId: IDS.greenfield, channel: 'CASH', branchId: IDS.headOffice },
+    ...{ accountId: null, sessionId, memberId: null, employerId: null, payer: null },
+    ...{ businessDate: '2026-09-07', valueDate: '2026-09-07', reference: over.number },
+    ...{ status: 'ALLOCATED', byPolicy: true, recordedBy: IDS.jane, reversedAt: null, parts: [] },
+    ...over,
+  });
+  const part = (
+    number: number,
+    type: FakeReceiptPart['type'],
+    reference: string,
+    amount: string,
+  ): FakeReceiptPart => ({
+    id: `5f000000-0000-4000-8000-0000000005${String(number).padStart(2, '0')}`,
+    ...{ type, reference, amount, branchId: IDS.headOffice },
+  });
+  const bank = { channel: 'BANK' as const, sessionId: null, recordedBy: IDS.checker };
+  return [
+    receipt({
+      ...{ id: RECEIPT_IDS.bank, number: 'R00000011', amount: '4000' },
+      ...{ ...bank, accountId: SETTLEMENT_IDS.bank, memberId: MEMBER_IDS.esther },
+      ...{ businessDate: '2026-09-04', valueDate: '2026-09-03', payer: 'ESTHER GF-000005' },
+      ...{ recordedAt: '2026-09-04T08:00:00Z', reference: 'FT26247XK1' },
+      parts: [part(1, 'SHARES', SHARE_IDS.ordinary, '4000')],
+    }),
+    receipt({
+      ...{ id: RECEIPT_IDS.unknown, number: 'R00000012', amount: '7500' },
+      ...{ ...bank, accountId: SETTLEMENT_IDS.bank, status: 'IN_SUSPENSE' },
+      ...{ recordedAt: '2026-09-07T05:10:00Z', reference: 'FT26250AB9' },
+    }),
+    receipt({
+      ...{ id: RECEIPT_IDS.westlands, number: 'R00000013', amount: '900' },
+      ...{ branchId: IDS.westlands, memberId: MEMBER_IDS.westlands, sessionId: null },
+      ...{ recordedAt: '2026-09-07T05:20:00Z', recordedBy: IDS.checker },
+      parts: [{ ...part(2, 'SHARES', SHARE_IDS.ordinary, '900'), branchId: IDS.westlands }],
+    }),
+    receipt({
+      ...{ id: RECEIPT_IDS.daudi, number: 'R00000102', amount: '12500' },
+      ...{ memberId: MEMBER_IDS.daudi, reference: 'SLIP-4471', payer: 'Brought by a neighbour' },
+      recordedAt: '2026-09-07T06:15:00Z',
+      parts: [
+        part(3, 'FEE', 'cheque:5f000000-0000-4000-8000-000000000601', '500'),
+        part(4, 'SHARES', SHARE_IDS.ordinary, '10000'),
+        part(5, 'HELD', MEMBER_IDS.daudi, '2000'),
+      ],
+    }),
+    receipt({
+      ...{ id: RECEIPT_IDS.undone, number: 'R00000103', amount: '1000', status: 'REVERSED' },
+      ...{ memberId: MEMBER_IDS.esther, reference: 'COUNTER-0A1B2C3D4E5F' },
+      ...{ recordedAt: '2026-09-07T06:40:00Z', reversedAt: '2026-09-07T06:45:00Z' },
+      parts: [part(6, 'SHARES', SHARE_IDS.ordinary, '1000')],
+    }),
+    receipt({
+      ...{ id: '5f000000-0000-4000-8000-000000000406', number: 'R00000106', amount: '3250.5' },
+      ...{ memberId: MEMBER_IDS.recorded, recordedAt: '2026-09-07T08:05:00Z' },
+      parts: [part(7, 'SHARES', SHARE_IDS.savers, '3250.5')],
+    }),
+  ];
+}
+
+/** Daudi owes a fee and is behind on compulsory shares, and may buy others without a limit. */
+function obligationsSeed(): FakeObligation[] {
+  const owed = { memberId: MEMBER_IDS.daudi, branchId: IDS.headOffice };
+  return [
+    {
+      ...{ ...owed, type: 'FEE', reference: 'cheque:5f000000-0000-4000-8000-000000000602' },
+      ...{ name: null, due: '500', dueSince: '2026-08-31', accepts: '500' },
+    },
+    {
+      ...{ ...owed, type: 'SHARES', reference: SHARE_IDS.ordinary, name: 'Ordinary shares' },
+      ...{ due: '3000', dueSince: '2026-08-01', accepts: '20000' },
+    },
+    {
+      ...{ ...owed, type: 'SHARES', reference: SHARE_IDS.savers, name: 'Savers shares' },
+      ...{ due: '0', dueSince: null, accepts: null },
+    },
+    {
+      ...{ memberId: MEMBER_IDS.westlands, branchId: IDS.westlands, type: 'SHARES' },
+      ...{ reference: SHARE_IDS.ordinary, name: 'Ordinary shares' },
+      ...{ due: '1500', dueSince: '2026-09-01', accepts: null },
+    },
+  ];
+}
+
+const RECEIPT_CODES = ['receipt.view', 'receipt.record', 'member.view'] as const;
+
+function receiptsScenario(...till: Parameters<typeof myTillScenario>): RunState {
+  const day = myTillScenario(...till);
+  const front = day.tillSessions?.[0]?.id ?? '';
+  return {
+    ...withAdminPermission(day, ...RECEIPT_CODES),
+    members: membersSeed(),
+    employers: employersSeed(),
+    receipts: receiptsSeed(front),
+    obligations: obligationsSeed(),
+  };
 }
 
 /** Jane has the front counter open, the second checker the vault and the side window. */
@@ -7604,6 +7719,11 @@ const BUILDERS = {
   'tills-reader': () => withoutPermission(tillsScenario(), 'till.manage', 'till_session.supervise'),
   // The person's own till (#570): none yet, open, counted level with its cash gone, over its limit,
   // where no notes are listed, for a teller alone, and with a transfer they asked for themselves.
+  receipts: () => receiptsScenario(),
+  'receipts-empty': () => ({ ...receiptsScenario(), receipts: [] }),
+  'receipts-view-only': () => withoutPermission(receiptsScenario(), 'receipt.record'),
+  'receipts-over-limit': () => receiptsScenario({}, { cashLimit: '60000' }),
+  'receipts-own-branch': () => withoutPermission(receiptsScenario(), 'journal.post_inter_branch'),
   'my-till-none': () => ({
     ...withAdminPermission(tillsScenario(), ...MY_TILL_CODES),
     cashTransfers: [],

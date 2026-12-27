@@ -49,4 +49,10 @@ describe('access to Payments', () => {
     expect(holdsPaymentsAccess(holder)).toBe(false);
     expect(pagesOf(holder)).toEqual([]);
   });
+
+  it('opens on the receipts for somebody who only reads those', () => {
+    const holder = tenantWide('receipt.view');
+    expect(paymentsLanding(holder)).toBe('/payments/receipts');
+    expect(pagesOf(holder, ['receipt.view'])).toEqual(['/payments/receipts']);
+  });
 });
