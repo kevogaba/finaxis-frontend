@@ -38,6 +38,7 @@ import {
   operatesTills,
   RECEIPT_RECORD,
 } from '@/modules/payments/payments-permissions';
+import { payingRefusal } from '@/modules/payments/cash-out/cash-out-rules';
 import { MovementsSection } from '@/modules/payments/tills/components/movements-section';
 import { TillCountSection } from '@/modules/payments/tills/components/till-count-section';
 import { dayState, formatCash, tillState } from '@/modules/payments/tills/till-rules';
@@ -170,6 +171,7 @@ export default async function MyTillPage({ searchParams }: MyTillPageProps) {
   };
   const allowed = acts.filter((act) => {
     if (elsewhere !== null) return false;
+    if (act === 'pay') return payingRefusal(held, businessDate, holder) === null;
     const code = permitted[act];
     return code === undefined || canActAtBranch(holder, code, till.branchId);
   });

@@ -81,8 +81,8 @@ export function usableNow(
   );
 }
 
-/** The approval a payment of cash would use: an approved one for exactly this member and amount at
- * this session. */
+/** The approval taking a member's cash would use: an approved one for exactly this member and amount
+ * at this session. */
 export const allowsCash = (
   approval: Pick<TellerApproval, 'status' | 'tillSessionId' | 'operation' | 'memberId' | 'amount'>,
   cash: { sessionId: string; memberId: string; amount: string },
@@ -92,3 +92,13 @@ export const allowsCash = (
   approval.tillSessionId === cash.sessionId &&
   approval.memberId === cash.memberId &&
   compareAmounts(approval.amount, cash.amount) === 0;
+
+/** The same for paying one payout, which fixes the member and the amount. */
+export const allowsPayout = (
+  approval: Pick<TellerApproval, 'status' | 'tillSessionId' | 'operation' | 'payoutId'>,
+  cash: { sessionId: string; payoutId: string },
+): boolean =>
+  approval.status === 'APPROVED' &&
+  approval.operation === 'PAYOUT' &&
+  approval.tillSessionId === cash.sessionId &&
+  approval.payoutId === cash.payoutId;

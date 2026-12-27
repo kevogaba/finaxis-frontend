@@ -18,7 +18,7 @@ export function branchRefusal(
     : `Select ${branchName} at the top of the page to work on this till.`;
 }
 
-export type DayAct = 'take' | 'send' | 'count' | 'resume' | 'close';
+export type DayAct = 'take' | 'pay' | 'send' | 'count' | 'resume' | 'close';
 
 const holdsCash = ({ till }: HeldTill) => compareAmounts(till.cashBalance, '0') > 0;
 
@@ -44,14 +44,15 @@ export function dayActs(
         note: 'This day is over. Count the till and close it before you open another.',
       };
     }
+    const pays: DayAct[] = till.kind === 'TILL' && holdsCash(held) ? ['pay'] : [];
     if (till.overLimit) {
       return {
-        acts: ['send', 'count'],
+        acts: ['send', ...pays, 'count'],
         note: 'The till holds more than it may. It takes no more cash until some went to the vault.',
       };
     }
     const takes: DayAct[] = till.kind === 'TILL' ? ['take'] : [];
-    return { acts: [...takes, ...(holdsCash(held) ? (['send'] as const) : []), 'count'] };
+    return { acts: [...takes, ...pays, ...(holdsCash(held) ? (['send'] as const) : []), 'count'] };
   }
   if (session.differenceStatus === 'PENDING') {
     return {

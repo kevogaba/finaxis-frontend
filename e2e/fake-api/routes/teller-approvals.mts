@@ -24,10 +24,10 @@ import {
 
 /**
  * Cash above a teller's own limit (platform #578, V120, `TellerApprovalController`): asked for at the
- * caller's own open session and decided by a colleague. `receipts.mts` uses an approval up. Mirrors
- * the platform's status codes and check order.
+ * caller's own open session and decided by a colleague. `receipts.mts` and `teller-payouts.mts` use an
+ * approval up. Mirrors the platform's status codes and check order.
  *
- * Not modelled: a payout's request, an approval that ends with its session, and limits of each
+ * Not modelled: an approval that ends with its session, and limits of each
  * person's own: a teller's is `TELLER_LIMIT`, an approver's `APPROVER_LIMIT`.
  */
 
@@ -45,7 +45,7 @@ const wire = (approval: FakeTellerApproval) => ({
   till_session_id: approval.sessionId,
   operation: approval.operation,
   member_id: approval.memberId,
-  payout_id: null,
+  payout_id: approval.payoutId ?? null,
   amount: money(approval.amount),
   currency_code: 'KES',
   receipt_id: approval.receiptId,
@@ -74,12 +74,34 @@ function heldAt(
 
 const now = () => new Date().toISOString();
 
+/** What is asked for: a member's cash, or a payout with its member and amount. */
+function actOf(
+  access: AccessContext,
+  asked: { operation: string; memberId: string; amount: string; payoutId: string },
+): Pick<FakeTellerApproval, 'operation' | 'memberId' | 'amount' | 'payoutId'> {
+  const invalid = refuse(422, 'teller_approval_invalid', 'The request names something else.');
+  if (asked.operation === 'RECEIPT') {
+    if (asked.payoutId || !UUID.test(asked.memberId) || !AMOUNT.test(asked.amount)) throw invalid;
+    return { operation: 'RECEIPT', memberId: asked.memberId, amount: asked.amount };
+  }
+  if (asked.memberId || asked.amount || !UUID.test(asked.payoutId)) throw invalid;
+  const visibility = mutationVisibility(access, 'payout.view');
+  const payout = access.state.payouts?.find(({ id }) => id === asked.payoutId);
+  if (!payout || !canSee(visibility, payout.branchId)) throw unseen(visibility);
+  if (payout.channel !== 'CASH' || payout.status !== 'APPROVED') {
+    throw refuse(409, 'payout_wrong_status', 'The payout is not approved to be paid in cash.');
+  }
+  const { memberId, amount } = payout;
+  return { operation: 'PAYOUT', memberId, amount, payoutId: payout.id };
+}
+
 async function request(context: RouteContext): Promise<void> {
   const sessionId = pathId(context, 'till_session_id');
   const body = objectBody(await readBody(context.req), [
     ...['operation', 'member_id', 'amount', 'payout_id'],
   ]);
   const operation = stringField(body, 'operation', { required: true }) ?? '';
+  const payoutId = stringField(body, 'payout_id', { required: false }) ?? '';
   const memberId = stringField(body, 'member_id', { required: false }) ?? '';
   const amount = stringField(body, 'amount', { required: false }) ?? '';
   if (!['RECEIPT', 'PAYOUT'].includes(operation)) throw notValid();
@@ -91,9 +113,7 @@ async function request(context: RouteContext): Promise<void> {
       const visibility = mutationVisibility(access, OPERATE);
       const held = heldAt(access, sessionId, visibility);
       if (!held) throw unseen(visibility);
-      if (operation !== 'RECEIPT' || !UUID.test(memberId) || !AMOUNT.test(amount)) {
-        throw refuse(422, 'teller_approval_invalid', 'A receipt names a member and an amount.');
-      }
+      const act = actOf(access, { operation, memberId, amount, payoutId });
       const { userId } = access.claims;
       if (held.session.tellerId !== userId) {
         throw refuse(403, 'till_session_not_teller', 'Only the person who holds the till.');
@@ -101,12 +121,12 @@ async function request(context: RouteContext): Promise<void> {
       if (held.session.status !== 'OPEN' || held.session.businessDate !== openDay(access)) {
         throw refuse(409, 'till_session_not_open', 'The session is not open today.');
       }
-      if (Number(amount) <= TELLER_LIMIT) {
+      if (Number(act.amount) <= TELLER_LIMIT) {
         throw refuse(409, 'teller_approval_not_needed', 'This is within your own limit.');
       }
       const approval: FakeTellerApproval = {
         ...{ id: randomUUID(), organisationId: access.organisation.id, sessionId },
-        ...{ operation: 'RECEIPT', memberId, amount, receiptId: null, status: 'PENDING' },
+        ...{ ...act, receiptId: null, status: 'PENDING' },
         ...{ requestedBy: userId, requestedAt: now(), decidedBy: null, decidedAt: null },
         ...{ decisionReason: null, selfApproved: false },
       };
@@ -163,11 +183,11 @@ const decide =
     });
   };
 
-/** The approval that lets `cash` be taken above the teller's limit, or the platform's refusal. */
+/** The approval that lets `cash` be taken or paid above the teller's limit, or the platform's refusal. */
 export function approvalFor(
   access: AccessContext,
   approvalId: string | null,
-  cash: { sessionId: string; memberId: string; amount: number },
+  cash: { sessionId: string; memberId: string; amount: number; payoutId?: string },
 ): FakeTellerApproval | null {
   if (approvalId === null) {
     if (cash.amount <= TELLER_LIMIT) return null;
@@ -178,6 +198,7 @@ export function approvalFor(
   if (
     approval.status !== 'APPROVED' ||
     approval.sessionId !== cash.sessionId ||
+    approval.payoutId !== cash.payoutId ||
     approval.memberId !== cash.memberId ||
     Number(approval.amount) !== cash.amount
   ) {

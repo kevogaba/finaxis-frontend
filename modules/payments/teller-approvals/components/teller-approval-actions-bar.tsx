@@ -23,7 +23,7 @@ export function TellerApprovalActionsBar({
   approvalId,
   subject,
   acts,
-  useHref,
+  use,
   contextOrganisationId,
 }: {
   approvalId: string;
@@ -31,7 +31,7 @@ export function TellerApprovalActionsBar({
   subject: string;
   acts: readonly TellerApprovalAct[];
   /** Where the teller uses the approval, once they can. */
-  useHref?: string;
+  use?: { label: string; href: string };
   contextOrganisationId: string;
 }) {
   const notify = useToast();
@@ -51,8 +51,8 @@ export function TellerApprovalActionsBar({
       setOpen(id);
     },
   }));
-  const primary: HeaderAction | undefined = useHref
-    ? { id: 'use', label: 'Take the cash', href: useHref }
+  const primary: HeaderAction | undefined = use
+    ? { id: 'use', ...use }
     : items.find(({ id }) => id === 'approve');
   const [secondary, ...more] = items.filter((item) => item !== primary);
   const idField = <input type="hidden" name="approvalId" value={approvalId} />;
@@ -75,7 +75,7 @@ export function TellerApprovalActionsBar({
         {...dialog}
         open={open === 'withdraw'}
         title="Withdraw this request?"
-        description="No cash was taken. You can ask again."
+        description="No cash moved. You can ask again."
         confirmLabel={LABELS.withdraw}
         tone="error"
         action={withdrawTellerRequest}

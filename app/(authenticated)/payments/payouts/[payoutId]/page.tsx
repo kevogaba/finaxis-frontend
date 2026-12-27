@@ -19,11 +19,20 @@ import { readPeople } from '@/modules/members/changes/change-people';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { accountPath } from '@/modules/payments/accounts/settlement-account-rules';
 import { getAccount } from '@/modules/payments/accounts/settlement-account-service';
+import {
+  payCashPath,
+  payingRefusal,
+  payoutRefusal,
+} from '@/modules/payments/cash-out/cash-out-rules';
 import { memberPaymentsPath } from '@/modules/payments/held/held-rules';
+import { MY_TILL_PATH } from '@/modules/payments/my-till/my-till-rules';
+import { getMyTill, getTillSession } from '@/modules/payments/my-till/my-till-service';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import {
+  operatesTills,
   viewsPaymentFiles,
   viewsSettlementAccounts,
+  viewsTills,
 } from '@/modules/payments/payments-permissions';
 import { paymentFilePath } from '@/modules/payments/payment-files/payment-file-rules';
 import {
@@ -44,7 +53,8 @@ import {
   payoutSource,
 } from '@/modules/payments/payouts/payout-rules';
 import { getPayout, readPayoutSwitch } from '@/modules/payments/payouts/payout-service';
-import { formatCash } from '@/modules/payments/tills/till-rules';
+import { formatCash, tillPath } from '@/modules/payments/tills/till-rules';
+import { getTill } from '@/modules/payments/tills/till-service';
 
 /** Never whose it is: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Payout' };
@@ -52,8 +62,15 @@ export const metadata: Metadata = { title: 'Payout' };
 const SECTION = 'Paying members';
 
 /** One payout: what it is for, how it leaves, and what became of it. */
-export default async function PayoutPage({ params }: { params: Promise<{ payoutId: string }> }) {
+export default async function PayoutPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ payoutId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { payoutId } = await params;
+  const returned = (await searchParams).paid === '1';
   if (!UUID_PATTERN.test(payoutId)) notFound();
   const selected = await getCurrentContextProfile();
   // The authenticated layout has already sent an unresolved context to selection.
@@ -69,18 +86,31 @@ export default async function PayoutPage({ params }: { params: Promise<{ payoutI
   const { memberId, accountId, channel } = payout;
   // Which account it goes to is settled only when its file is approved.
   const waits = payout.status === 'PENDING' && paidByFile(channel);
-  const [timeZone, branches, members, person, secondPerson, account, accounts] = await Promise.all([
-    getOrganisationTimeZone(),
-    getBranchIndex(),
-    readMembers([memberId], holder),
-    readPeople(
-      [payout.requestedBy, payout.decidedBy].filter((id) => id !== null),
-      profile,
-    ),
-    readPayoutSwitch(payout, profile.user_id, holder),
-    accountId !== null && viewsSettlementAccounts(holder) ? load(getAccount(accountId)) : null,
-    waits ? load(getMemberPayoutAccounts(memberId)) : null,
-  ]);
+  const inCash = channel === 'CASH' && payout.status === 'APPROVED' && operatesTills(holder);
+  const [timeZone, branches, members, person, secondPerson, account, accounts, mine, day] =
+    await Promise.all([
+      getOrganisationTimeZone(),
+      getBranchIndex(),
+      readMembers([memberId], holder),
+      readPeople(
+        [payout.requestedBy, payout.decidedBy].filter((id) => id !== null),
+        profile,
+      ),
+      readPayoutSwitch(payout, profile.user_id, holder),
+      accountId !== null && viewsSettlementAccounts(holder) ? load(getAccount(accountId)) : null,
+      waits ? load(getMemberPayoutAccounts(memberId)) : null,
+      inCash ? load(getMyTill()) : null,
+      payout.sessionId !== null && viewsTills(holder)
+        ? load(getTillSession(payout.sessionId))
+        : null,
+    ]);
+  const till = day?.ok ? await load(getTill(day.value.tillId)) : null;
+  const held = mine?.ok ? mine.value.held : null;
+  const paysIt =
+    mine?.ok === true &&
+    held !== null &&
+    payingRefusal(held, mine.value.businessDate, holder) === null &&
+    payoutRefusal(payout, held, holder) === null;
   const caller = { userId: profile.user_id, holder, secondPerson };
   const goesTo = accounts?.ok
     ? accounts.value.find((one) => one.status === 'APPROVED' && one.channel === channel)
@@ -89,6 +119,7 @@ export default async function PayoutPage({ params }: { params: Promise<{ payoutI
   const member = members.get(memberId);
   const name = member?.displayName ?? `Member ${shortId(memberId)}`;
   const amount = formatCash(payout.amount, payout.currencyCode);
+  const justPaid = returned && payout.status === 'CONFIRMED' && channel === 'CASH';
   const at = (instant: string) => {
     const { date, time } = formatInstant(instant, timeZone);
     return `${date} · ${time}`;
@@ -136,6 +167,18 @@ export default async function PayoutPage({ params }: { params: Promise<{ payoutI
             ),
           },
         ]),
+    ...(till?.ok
+      ? [
+          {
+            label: 'Paid at',
+            value: (
+              <Link component={NextLink} href={tillPath(till.value.id)}>
+                {till.value.name}
+              </Link>
+            ),
+          },
+        ]
+      : []),
     ...(payout.batchId !== null && viewsPaymentFiles(holder)
       ? [
           {
@@ -174,10 +217,14 @@ export default async function PayoutPage({ params }: { params: Promise<{ payoutI
   return (
     <>
       <RecordHero
-        back={{ href: PAYOUTS_PATH, label: 'Back to payouts' }}
+        back={
+          justPaid
+            ? { href: MY_TILL_PATH, label: 'Back to my till' }
+            : { href: PAYOUTS_PATH, label: 'Back to payouts' }
+        }
         avatar={{ kind: 'icon', icon: <PaymentsOutlined /> }}
         eyebrow={`Payments · Payout ${payout.number}`}
-        title={amount}
+        title={justPaid ? `Give the member ${amount}` : amount}
         subtitle={[name, member?.memberNumber].filter(Boolean).join(' · ')}
         status={
           <StatusChip
@@ -187,18 +234,23 @@ export default async function PayoutPage({ params }: { params: Promise<{ payoutI
           />
         }
         actions={
-          acts.length > 0 ? (
+          acts.length > 0 || paysIt ? (
             <PayoutActions
               payoutId={payout.id}
               rowVersion={payout.rowVersion}
               channel={channel}
               subject={`${amount} to ${name}`}
               acts={acts}
+              {...(paysIt && { payHref: payCashPath(payout.id) })}
               contextOrganisationId={selected.context.organization.id}
             />
           ) : undefined
         }
-        note={payoutNote(payout, caller, accounts?.ok ? goesTo !== undefined : null)}
+        note={
+          justPaid
+            ? 'It is recorded and has left your till, so don’t pay it again.'
+            : payoutNote(payout, caller, accounts?.ok ? goesTo !== undefined : null)
+        }
       />
       <PageStack>
         <SectionCard title="The payout">

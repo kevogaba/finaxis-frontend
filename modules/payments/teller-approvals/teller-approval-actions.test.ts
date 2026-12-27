@@ -35,7 +35,7 @@ vi.mock('@/lib/api/action-result', () => ({
 
 const {
   approveTellerRequest: approve,
-  askToTakeCash,
+  askForApproval,
   rejectTellerRequest: reject,
   withdrawTellerRequest: withdraw,
 } = await import('./teller-approval-actions');
@@ -51,8 +51,11 @@ const form = (fields: Record<string, string>) => {
   }
   return data;
 };
-const ask = (amount: string) =>
-  askToTakeCash(null, form({ sessionId: SESSION, memberId: MEMBER, currencyCode: 'KES', amount }));
+const ask = (amount: string, more: Record<string, string> = {}) =>
+  askForApproval(
+    null,
+    form({ sessionId: SESSION, memberId: MEMBER, currencyCode: 'KES', amount, ...more }),
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -67,6 +70,12 @@ describe('asking for cash above a limit', () => {
       { operation: 'RECEIPT', member_id: MEMBER, amount: '600000' },
       KEY,
     );
+  });
+
+  it('names a payout alone, whose member and amount the platform knows', async () => {
+    const payoutId = '5f000000-0000-4000-8000-000000001108';
+    await expect(ask('600000', { payoutId })).rejects.toThrow('REDIRECT:');
+    expect(apiPost.mock.calls[0]?.[1]).toEqual({ operation: 'PAYOUT', payout_id: payoutId });
   });
 
   it('refuses an amount that isn’t one before it asks', async () => {
