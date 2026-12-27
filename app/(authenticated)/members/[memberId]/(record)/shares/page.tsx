@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
@@ -9,6 +10,7 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
+import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
@@ -16,6 +18,11 @@ import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { ShareAccountTable } from '@/modules/shares/accounts/components/share-account-table';
+import {
+  paysForShares,
+  recordsPayments,
+  sharePaymentPath,
+} from '@/modules/shares/accounts/payment-rules';
 import { DEFAULT_ACCOUNT_PAGE_SIZE } from '@/modules/shares/accounts/share-account-query';
 import {
   holdings,
@@ -82,7 +89,23 @@ export default async function MemberSharesPage({
           <DescriptionList items={total} />
         </SectionCard>
       )}
-      <SectionCard title="Share accounts" description={scoped ? SCOPED_ACCOUNTS_NOTE : undefined}>
+      <SectionCard
+        title="Share accounts"
+        description={scoped ? SCOPED_ACCOUNTS_NOTE : undefined}
+        actions={
+          paysForShares(member.value.status) &&
+          recordsPayments(holder) && (
+            <Button
+              component={NextLink}
+              href={sharePaymentPath(memberId)}
+              variant="outlined"
+              size="small"
+            >
+              Record payment
+            </Button>
+          )
+        }
+      >
         {items.length === 0 ? (
           <EmptyState
             title="No share accounts"

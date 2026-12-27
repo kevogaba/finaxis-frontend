@@ -16,6 +16,7 @@ const FORM_SEGMENTS: readonly string[] = [
   'preview',
   'dry-run',
   'find',
+  'pay',
 ];
 
 /** The shape of the page at `pathname`, in a section whose own page is `base`. */

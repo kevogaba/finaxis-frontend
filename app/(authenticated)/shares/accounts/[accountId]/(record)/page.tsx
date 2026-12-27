@@ -21,6 +21,7 @@ import { formatBusinessDate, shortId } from '@/lib/format';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { ShareMovementTable } from '@/modules/shares/accounts/components/share-movement-table';
 import { DEFAULT_ACCOUNT_PAGE_SIZE } from '@/modules/shares/accounts/share-account-query';
+import { isReversibleBy, reversesPaymentsOf } from '@/modules/shares/accounts/payment-rules';
 import {
   memberSharesPath,
   payoutText,
@@ -66,6 +67,11 @@ export default async function ShareAccountPage({ params, searchParams }: ShareAc
     account.payoutRoute === null ? readBylaws(holder) : null,
   ]);
   const member = members.get(account.memberId);
+  const reversible = reversesPaymentsOf(holder, account, selected.context.branch?.id ?? null)
+    ? (movements.ok ? movements.value.items : [])
+        .filter((movement) => isReversibleBy(movement, selected.profile.user_id))
+        .map(({ id }) => id)
+    : [];
   const price = terms?.ok ? terms.value.approved?.parValue : undefined;
   return (
     <PageStack>
@@ -118,7 +124,12 @@ export default async function ShareAccountPage({ params, searchParams }: ShareAc
               />
             ) : (
               <>
-                <ShareMovementTable movements={movements.value.items} />
+                <ShareMovementTable
+                  movements={movements.value.items}
+                  reversible={reversible}
+                  paidAmount={account.paidAmount}
+                  contextOrganisationId={selected.context.organization.id}
+                />
                 <TablePaginationBar page={movements.value.page} />
               </>
             )}

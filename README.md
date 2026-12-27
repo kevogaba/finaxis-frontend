@@ -326,7 +326,7 @@ modules/
 │                                # overview/ holds the overview's readiness rules, card rules, reads
 │                                # and cards (modules/administration/overview/)
 ├── shares/                    # Shares module: access check, navigation, accounts/ (contract, query,
-│                                # rules, service, tables), openings/ (members' opening shares) and
+│                                # rules, service, tables, payments and their reversal), openings/ (members' opening shares) and
 │                                # products/ (contract, schemas, rules, service, Server Actions, forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
