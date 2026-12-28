@@ -16,6 +16,7 @@ const { router } = vi.hoisted(() => {
   const push = vi.fn();
   return { router: { push, replace: vi.fn(), refresh: vi.fn() } };
 });
+vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   usePathname: () => '/accounting/fiscal',
@@ -60,6 +61,7 @@ const reads = vi.hoisted(
 );
 
 const switchRead = vi.hoisted(() => vi.fn());
+const readinessRead = vi.hoisted(() => vi.fn());
 vi.mock('@/modules/accounting/fiscal/fiscal-service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/modules/accounting/fiscal/fiscal-service')>()),
   getFiscalPeriod: () => reads.period,
@@ -67,6 +69,7 @@ vi.mock('@/modules/accounting/fiscal/fiscal-service', async (importOriginal) => 
   getCloseEvidence: () => Promise.resolve(reads.evidence),
   getPendingCloseRequest: () => Promise.resolve(reads.pending),
   listCloseRequests: () => Promise.resolve(reads.history),
+  getCloseReadiness: (id: string, early: boolean) => readinessRead(id, early) as Promise<string[]>,
   readPeriodCloseSwitch: (holder: unknown) =>
     switchRead(holder) as Promise<'on' | 'off' | 'unknown'>,
 }));
@@ -139,6 +142,8 @@ describe('FiscalPeriodRecordPage', () => {
   beforeEach(() => {
     switchRead.mockReset();
     switchRead.mockResolvedValue('on');
+    readinessRead.mockReset();
+    readinessRead.mockResolvedValue([]);
     auth.userId = 'me-1';
     reads.period = Promise.resolve(PERIOD);
     reads.year = YEAR;
@@ -173,6 +178,32 @@ describe('FiscalPeriodRecordPage', () => {
 
     expect(switchRead).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Close period' })).toBeNull();
+  });
+
+  it('reads what would refuse the close only for someone who may close, as the request asked', async () => {
+    auth.codes = ['fiscal_period.view', 'fiscal_period.close'];
+    reads.pending = { ...PENDING, closeBeforePeriodEnd: true };
+    const { unmount } = await render();
+    expect(readinessRead).toHaveBeenCalledWith(PERIOD_ID, true);
+    unmount();
+
+    readinessRead.mockReset();
+    auth.codes = ['fiscal_period.view'];
+    await render();
+    expect(readinessRead).not.toHaveBeenCalled();
+  });
+
+  it('still offers the close when that read fails, and says it was not checked', async () => {
+    auth.codes = ['fiscal_period.view', 'fiscal_period.close'];
+    reads.pending = null;
+    readinessRead.mockRejectedValue(
+      new BackendApiError(409, { code: 'accounting.fiscal_period_transition_not_allowed' }),
+    );
+    await render();
+    await userEvent.click(screen.getByRole('button', { name: 'Request close' }));
+    expect(
+      within(screen.getByRole('dialog')).getByText(/couldn't be checked just now/),
+    ).toBeInTheDocument();
   });
 
   it('shows the forbidden state without fiscal_period.view', async () => {

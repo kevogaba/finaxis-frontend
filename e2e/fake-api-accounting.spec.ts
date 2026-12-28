@@ -736,6 +736,31 @@ test.describe('fake API fiscal calendar (slice 3, contract C)', () => {
     });
   });
 
+  test('the close readiness of September names both, and one with an early close', async ({
+    request,
+  }) => {
+    const headers = await contextFor(request, MAKER_CHECKER_OFF, null);
+    const read = async (month: number, query = '') =>
+      request.get(`${FISCAL_PERIODS}/${fiscalPeriodSeedId(2026, month)}/close-readiness${query}`, {
+        headers,
+      });
+    const codes = async (response: APIResponse) => {
+      const body = (await response.json()) as { ready: boolean; problems: { code: string }[] };
+      return [body.ready, ...body.problems.map((found) => found.code)];
+    };
+    expect(await codes(await read(9))).toEqual([
+      false,
+      'accounting.fiscal_period_not_ended',
+      'accounting.fiscal_period_previous_not_closed',
+    ]);
+    expect(await codes(await read(9, '?before_period_end=true'))).toEqual([
+      false,
+      'accounting.fiscal_period_previous_not_closed',
+    ]);
+    expect(await codes(await read(8))).toEqual([true]);
+    expect((await read(12)).status()).toBe(409);
+  });
+
   test('a direct close of August with its pending request is 409 close_request_pending', async ({
     request,
   }) => {
@@ -1163,6 +1188,20 @@ interface ApprovalWire {
 }
 
 const journalN = (n: number): string => manualJournalSeedId(n);
+
+test('a journal preview is for one not posted yet, and tells what stands in its way', async ({
+  request,
+}) => {
+  const headers = await contextFor(request, 'accounting-as-all-roles', null);
+  const read = (n: number) => request.get(`${MANUAL_JOURNALS}/${journalN(n)}/preview`, { headers });
+  const codes = async (n: number) =>
+    ((await (await read(n)).json()) as { problems: { code: string }[] }).problems.map(
+      (found) => found.code,
+    );
+  expect(await codes(36)).toEqual([]);
+  expect(await codes(37)).toEqual(['accounting.exchange_rate_required']);
+  expect((await read(1)).status()).toBe(409);
+});
 
 /** A balanced draft in KES: debit `1000-1.2`, credit `4000-1.2`. */
 function kesDraft(title: string, amount = '100.00'): Record<string, unknown> {

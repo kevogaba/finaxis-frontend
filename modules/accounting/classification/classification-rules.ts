@@ -95,19 +95,6 @@ export interface ClassificationItem {
   lineId: string;
 }
 
-/** Whether two sets say the same, whatever their order. */
-export function sameSet(
-  a: readonly ClassificationItem[],
-  b: readonly ClassificationItem[],
-): boolean {
-  const keys = (items: readonly ClassificationItem[]) =>
-    items
-      .map((item) => `${item.scheme}|${item.statementCode}|${item.lineId}`)
-      .sort()
-      .join('\n');
-  return keys(a) === keys(b);
-}
-
 export interface LineOption {
   id: string;
   label: string;

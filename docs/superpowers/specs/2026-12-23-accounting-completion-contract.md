@@ -706,6 +706,9 @@ Everything here is checked tenant-wide, with the chart's own codes.
 `CASH_FLOW` takes assets, liabilities and equity, `EQUITY_COMPONENT` equity, and `RETURN_LINE` every class. The author
 classifies a draft; an active or inactive account changes at once, with no second person.
 
+A save may send `expected_reporting_line_ids`, the lines the account was read with: 409
+`gl_account_classifications_changed` when they are no longer those.
+
 A save is refused with 404 `gl_account_not_found`; 409 `gl_account_not_amendable` (submitted or cancelled) or
 `classification_pack_missing`; 403 `gl_account_not_the_maker`; 422 `classification_invalid` (a form twice, or too many),
 `classification_line_invalid`, `classification_not_applicable` (a header account, or a class the scheme doesn't take) or

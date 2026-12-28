@@ -36,6 +36,7 @@ function renderActions(
   actions: PeriodAction[],
   closesYear: string | null = null,
   decisions: RequestDecision[] = [],
+  closeProblems: string[] = [],
 ) {
   renderWithProviders(
     <PeriodActions
@@ -43,6 +44,7 @@ function renderActions(
       periodName="March 2026"
       actions={actions}
       closesYear={closesYear}
+      closeProblems={closeProblems}
       request={decisions.length > 0 ? { id: REQUEST_ID, decisions } : null}
       links={[{ id: 'tb', label: 'Trial balance', href: '/tb' }]}
       contextOrganisationId="org-1"
@@ -103,6 +105,38 @@ describe('PeriodActions', () => {
         expect.any(FormData),
       );
     });
+  });
+
+  it('says what would refuse the close, and still lets the request go', async () => {
+    periodTransitionAction.mockResolvedValue({ ok: true });
+    renderActions(['requestClose'], null, [], ['accounting.fiscal_period_previous_not_closed']);
+    await userEvent.click(screen.getByRole('button', { name: 'Request close' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'You can send the request now, but the period closes only when these are put right.',
+    );
+    expect(
+      within(within(dialog).getByRole('list', { name: 'What stands in the way' })).getByText(
+        'An earlier period is still open. Close it first.',
+      ),
+    ).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Month end');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Request close' }));
+    await waitFor(() => {
+      expect(periodTransitionAction).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('says the same to whoever approves, and nothing to someone rejecting', async () => {
+    renderActions([], null, ['approve', 'reject'], ['accounting.fiscal_period_not_ended']);
+    await userEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    expect(screen.queryByRole('list', { name: 'What stands in the way' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Approve and close' }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/Approving now would be refused/);
   });
 
   it('gives the requester Withdraw and no decision', () => {

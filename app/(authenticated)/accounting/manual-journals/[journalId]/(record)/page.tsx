@@ -10,8 +10,10 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { JournalHeaderFacts } from '@/modules/accounting/journals/components/journal-header-facts';
+import { JournalPreview } from '@/modules/accounting/journals/components/journal-preview';
 import { JournalLinesTable } from '@/modules/accounting/journals/components/journal-lines-table';
 import {
+  getJournalPreview,
   getManualJournal,
   resolveBranchNames,
 } from '@/modules/accounting/journals/journal-service';
@@ -22,7 +24,7 @@ interface ManualJournalDetailsPageProps {
 
 /**
  * The Details tab: the header facts, the status reason when the journal was returned or cancelled,
- * and the lines with their exact totals.
+ * the lines with their exact totals, and before posting what posting them would meet.
  */
 export default async function ManualJournalDetailsPage({ params }: ManualJournalDetailsPageProps) {
   const { journalId } = await params;
@@ -43,10 +45,11 @@ export default async function ManualJournalDetailsPage({ params }: ManualJournal
   const record = journal.value;
 
   const { functionalCurrencyCode: functionalCurrency } = record;
-  const branchNames = await resolveBranchNames(
-    record.branchId === null ? [] : [record.branchId],
-    selected.profile,
-  );
+  const unposted = record.status === 'DRAFT' || record.status === 'PENDING_APPROVAL';
+  const [branchNames, preview] = await Promise.all([
+    resolveBranchNames(record.branchId === null ? [] : [record.branchId], selected.profile),
+    unposted ? load(getJournalPreview(journalId)) : null,
+  ]);
   const branchLabel =
     record.branchId === null
       ? 'All branches'
@@ -78,6 +81,14 @@ export default async function ManualJournalDetailsPage({ params }: ManualJournal
           <JournalLinesTable lines={record.lines} functionalCurrency={functionalCurrency} />
         </Box>
       </SectionCard>
+      {preview !== null &&
+        (preview.ok ? (
+          <JournalPreview status={record.status} preview={preview.value} />
+        ) : (
+          <SectionCard title="Checks">
+            <ErrorState problem={preview.problem} />
+          </SectionCard>
+        ))}
     </PageStack>
   );
 }

@@ -267,6 +267,11 @@ test.describe('fiscal calendar: the all-roles member', () => {
     await enter(page, periodPath(SEPTEMBER), 'September 2026');
 
     await mainButton(page, 'Request close').click();
+    // Both stand in the way, and the request goes all the same.
+    const problems = dialog(page).getByRole('list', { name: 'What stands in the way' });
+    await expect(problems).toContainText(NOT_ENDED);
+    await expect(problems).toContainText(PREVIOUS_OPEN);
+    await expectNoSeriousOrCriticalViolations(page);
     await reasonBox(page).fill('September books complete');
     await confirm(page, 'Request close').click();
 

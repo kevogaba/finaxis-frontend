@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   closeEvidenceSchema,
+  closeReadinessSchema,
   closeRequestPageSchema,
   closeRequestSchema,
   fiscalPeriodPageSchema,
@@ -56,6 +57,17 @@ const wireRequest = {
   decision_reason: null,
   row_version: 1,
 };
+
+describe('closeReadinessSchema', () => {
+  it('keeps the code of each problem, and never its wording', () => {
+    expect(
+      closeReadinessSchema.parse({
+        ready: false,
+        problems: [{ code: 'accounting.fiscal_period_not_ended', detail: 'Backend words.' }],
+      }),
+    ).toEqual(['accounting.fiscal_period_not_ended']);
+  });
+});
 
 describe('fiscal calendar contract (C.3)', () => {
   it('parses a full FiscalYearResponse and keeps periods_by_status keys as enum names', () => {
@@ -185,5 +197,16 @@ describe('fiscal calendar contract (C.3)', () => {
   it('rejects a close request without requested_by', () => {
     const { requested_by: _requestedBy, ...withoutRequester } = wireRequest;
     expect(() => closeRequestSchema.parse(withoutRequester)).toThrow();
+  });
+});
+
+describe('closeReadinessSchema', () => {
+  it('keeps the code of each problem, and never its wording', () => {
+    expect(
+      closeReadinessSchema.parse({
+        ready: false,
+        problems: [{ code: 'accounting.fiscal_period_not_ended', detail: 'Backend words.' }],
+      }),
+    ).toEqual(['accounting.fiscal_period_not_ended']);
   });
 });

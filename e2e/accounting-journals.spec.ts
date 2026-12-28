@@ -341,7 +341,12 @@ test.describe('manual journals: the record', () => {
     await enter(page, journalPath(37), 'USD fee awaiting rate');
 
     await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
-    await expect(mainText(page, RATE_REQUIRED)).toBeVisible();
+    await expect(
+      page.getByRole('main').getByRole('paragraph').filter({ hasText: RATE_REQUIRED }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('main').getByRole('list', { name: 'What stands in the way' }),
+    ).toContainText('Every foreign-currency line needs its exchange rate');
   });
 });
 
@@ -429,7 +434,15 @@ test.describe('manual journals: the wizard', () => {
     await mainButton(page, 'Save draft').click();
 
     await expect(page.getByRole('heading', { level: 1, name: 'Collect USD' })).toBeVisible();
-    await expect(mainText(page, 'Settles at the carrying value')).toBeVisible();
+    const lines = main.getByRole('table', { name: 'Journal lines', exact: true });
+    await expect(lines.getByText('Settles at the carrying value')).toBeVisible();
+    // The balance is carried at 130, so 10 USD at 132 realises 20.
+    const posts = main.getByRole('table', { name: 'Lines as they will post' });
+    await expect(
+      posts.getByRole('row', { name: /Added on posting: the realised gain/ }),
+    ).toContainText('KES 20.00');
+    await expect(posts).toContainText('Worth KES 1,320.00 at the rate given');
+    await expectNoSeriousOrCriticalViolations(page);
 
     await mainLink(page, 'Edit').click();
     await main
@@ -444,7 +457,7 @@ test.describe('manual journals: the wizard', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Collect USD from the bank' }),
     ).toBeVisible();
-    await expect(mainText(page, 'Settles at the carrying value')).toBeVisible();
+    await expect(lines.getByText('Settles at the carrying value')).toBeVisible();
   });
 
   test('edits its own draft All roles draft: changes the title, adds a third and fourth line, saves, and the Revisions tab shows revision 1', async ({

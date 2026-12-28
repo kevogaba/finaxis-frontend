@@ -7,20 +7,15 @@ import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { COMMON_FAILURES, namedFailure, type NamedFailures } from '../exchange-rates/named-failure';
-import { MAX_LINES, sameSet, TOO_MANY_LINES } from './classification-rules';
-import { classificationsPath, readClassifications } from './classification-service';
-
-const CHANGED: ActionResult = {
-  ok: false,
-  formError:
-    "Someone changed this account's reporting lines after you opened this page. Reload it to see their changes.",
-  fieldErrors: {},
-  code: 'classification_changed',
-  requestId: null,
-};
+import { MAX_LINES, TOO_MANY_LINES } from './classification-rules';
+import { classificationsPath } from './classification-service';
 
 const FAILURES: NamedFailures = {
   ...COMMON_FAILURES,
+  gl_account_classifications_changed: {
+    formError:
+      "Someone changed this account's reporting lines after you opened this page. Reload it to see their changes.",
+  },
   gl_account_unclassified: {
     formError:
       'Choose a line for each statement marked as required, and for at least one return where your pack requires returns.',
@@ -72,7 +67,7 @@ const itemsSchema = z
 const input = z.object({
   idempotencyKey: z.uuid(),
   accountId: uuidSchema,
-  /** The set the page opened on. The platform takes no version, so it is compared first. */
+  /** The set the page opened on: the platform refuses the save when it is no longer that. */
   opened: itemsSchema,
   items: itemsSchema,
 });
@@ -82,14 +77,7 @@ export async function classifyAccountAction(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const outcome = { changed: false };
   const result = await runServerAction(input, formData, async (values) => {
-    const stored = await readClassifications(values.accountId);
-    // A set already as wanted is a retry of a save that landed.
-    if (!sameSet(stored, values.opened) && !sameSet(stored, values.items)) {
-      outcome.changed = true;
-      return;
-    }
     await apiPut(
       classificationsPath(values.accountId),
       {
@@ -98,6 +86,7 @@ export async function classifyAccountAction(
           statement_code: item.statementCode,
           reporting_line_id: item.lineId,
         })),
+        expected_reporting_line_ids: values.opened.map((item) => item.lineId),
       },
       values.idempotencyKey,
     );
@@ -105,5 +94,5 @@ export async function classifyAccountAction(
     // Rethrown by runServerAction (unstable_rethrow).
     redirect(`/accounting/accounts/${values.accountId}`);
   });
-  return outcome.changed ? CHANGED : namedFailure(result, FAILURES);
+  return namedFailure(result, FAILURES);
 }

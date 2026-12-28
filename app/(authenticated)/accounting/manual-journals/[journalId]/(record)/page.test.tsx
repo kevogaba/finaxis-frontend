@@ -10,9 +10,11 @@ vi.mock('@/auth/context-service', () => ({
 }));
 
 const getManualJournal = vi.fn();
+const getJournalPreview = vi.fn();
 vi.mock('@/modules/accounting/journals/journal-service', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/modules/accounting/journals/journal-service')>()),
   getManualJournal: (id: string) => getManualJournal(id) as unknown,
+  getJournalPreview: (id: string) => getJournalPreview(id) as unknown,
   resolveBranchNames: () => Promise.resolve(new Map()),
 }));
 
@@ -139,10 +141,14 @@ const CHART_ROW = {
   approvedBy: null,
 };
 
+const READY = { functionalCurrencyCode: 'KES', lines: [], problems: [] };
+
 describe('manual journal details page', () => {
   beforeEach(() => {
     getCurrentContextProfile.mockReset();
     getManualJournal.mockReset();
+    getJournalPreview.mockReset();
+    getJournalPreview.mockResolvedValue(READY);
     listGlAccounts.mockReset();
     getGlAccount.mockReset();
   });
@@ -170,6 +176,19 @@ describe('manual journal details page', () => {
 
     expect(screen.getByText('1000 · Cash')).toBeInTheDocument();
     expect(listGlAccounts).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['DRAFT', true],
+    ['PENDING_APPROVAL', true],
+    ['POSTED', false],
+    ['CANCELLED', false],
+  ])('checks a %s journal: %s', async (status, checks) => {
+    resolved(['journal.view']);
+    getManualJournal.mockResolvedValue(journal({ status }));
+    await render();
+    expect(screen.queryAllByRole('heading', { name: 'Checks' })).toHaveLength(checks ? 1 : 0);
+    expect(getJournalPreview).toHaveBeenCalledTimes(checks ? 1 : 0);
   });
 
   it('shows the returned reason on a draft, and the posted entry only on a posted journal', async () => {
