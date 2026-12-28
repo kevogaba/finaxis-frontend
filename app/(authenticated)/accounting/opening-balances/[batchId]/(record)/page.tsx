@@ -21,6 +21,7 @@ import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
+import { OpeningChecksCard } from '@/modules/accounting/opening-balances/components/opening-checks-card';
 import { OpeningFacts } from '@/modules/accounting/opening-balances/components/opening-facts';
 import { OpeningJournalsCard } from '@/modules/accounting/opening-balances/components/opening-journals-card';
 import { OpeningLinesTable } from '@/modules/accounting/opening-balances/components/opening-lines-table';
@@ -30,6 +31,7 @@ import { parseOpeningLinePaging } from '@/modules/accounting/opening-balances/op
 import { isRejectedDraft } from '@/modules/accounting/opening-balances/opening-rules';
 import {
   getOpeningBatch,
+  getOpeningProblems,
   listOpeningLines,
 } from '@/modules/accounting/opening-balances/opening-service';
 
@@ -67,7 +69,7 @@ interface OpeningBatchPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** The Lines tab: the batch's facts, totals, a page of its lines, and what it posted. */
+/** The Lines tab: what would refuse the next step, the batch's facts, totals, a page of its lines, and what it posted. */
 export default async function OpeningBatchPage({ params, searchParams }: OpeningBatchPageProps) {
   const { batchId } = await params;
   if (!UUID_PATTERN.test(batchId)) notFound();
@@ -99,7 +101,9 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
   const items = lines.ok ? lines.value.items : [];
   const { journals } = batch;
   const showJournals = journals.length > 0 && canTenantWide(holder, 'journal.view');
-  const [people, timeZone, branchNames] = await Promise.all([
+  const judged = batch.status === 'DRAFT' || batch.status === 'PENDING_APPROVAL';
+  const [checks, people, timeZone, branchNames] = await Promise.all([
+    judged ? load(getOpeningProblems(batch.id)) : null,
     resolveUserNames(
       [batch.createdBy, batch.submittedBy, batch.decidedBy, batch.reversedBy].filter(
         (id): id is string => id !== null,
@@ -119,6 +123,14 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
   return (
     <PageStack>
       <StatusNote batch={batch} userId={selected.profile.user_id} />
+      {checks !== null &&
+        (checks.ok ? (
+          <OpeningChecksCard status={batch.status} problems={checks.value} />
+        ) : (
+          <SectionCard title="Checks">
+            <ErrorState problem={checks.problem} />
+          </SectionCard>
+        ))}
       <SectionCard title="Details">
         <OpeningFacts batch={batch} people={people} timeZone={timeZone} />
       </SectionCard>

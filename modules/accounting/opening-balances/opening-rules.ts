@@ -8,6 +8,7 @@ export type OpeningAction =
   | 'importLines'
   | 'editDetails'
   | 'submit'
+  | 'withdraw'
   | 'cancel'
   | 'cancelStranded'
   | 'approve'
@@ -20,6 +21,7 @@ const ACTION_CODE: Readonly<Record<OpeningAction, string>> = {
   importLines: 'opening_balance.prepare',
   editDetails: 'opening_balance.prepare',
   submit: 'opening_balance.prepare',
+  withdraw: 'opening_balance.prepare',
   cancel: 'opening_balance.prepare',
   cancelStranded: 'accounting_draft.cancel',
   approve: 'opening_balance.approve',
@@ -73,7 +75,8 @@ function submitNote(batch: JudgedBatch): string | null {
 /**
  * What the reader may do with the batch now, and the note when the next step waits on something
  * else. A draft is its maker's alone, except that an administrator may cancel it (`cancelStranded`);
- * the maker and the submitter never decide, and the approver never reverses.
+ * the maker and the submitter never decide, the maker may take back what waits, and the approver
+ * never reverses.
  */
 export function openingNextSteps(
   holder: PermissionHolder,
@@ -100,6 +103,12 @@ export function openingNextSteps(
     }
     case 'PENDING_APPROVAL': {
       const decides = openingActionPermitted(holder, 'approve');
+      if (isMaker && canPrepareOpeningBalances(holder)) {
+        return {
+          actions: ['withdraw'],
+          note: 'You prepared these opening balances, so someone else must approve them. Withdraw them if something is wrong.',
+        };
+      }
       if (isMaker || (decides && batch.submittedBy === userId)) {
         return {
           actions: [],

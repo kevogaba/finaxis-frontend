@@ -103,5 +103,22 @@ export const openingLineSchema = z
 
 export type OpeningLine = z.output<typeof openingLineSchema>;
 
+/**
+ * What submitting a draft, or approving what waits, would refuse now, in the platform's order; empty
+ * when nothing would. The platform's own sentences are dropped: the page has its own.
+ */
+export const openingReadinessSchema = z
+  .object({
+    ready: z.boolean(),
+    problems: z.array(
+      z
+        .object({ code: z.string(), line_number: z.number().int().min(1).nullable() })
+        .transform((wire) => ({ code: wire.code, lineNumber: wire.line_number })),
+    ),
+  })
+  .transform((wire) => wire.problems);
+
+export type OpeningProblem = z.output<typeof openingReadinessSchema>[number];
+
 export const openingBatchPageSchema = pageSchema(openingBatchSchema);
 export const openingLinePageSchema = pageSchema(openingLineSchema);

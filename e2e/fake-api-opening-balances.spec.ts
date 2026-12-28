@@ -312,6 +312,62 @@ test('approve posts one balanced journal per branch under one request', async ({
   });
 });
 
+test('lists everything a submission would refuse, and its maker takes it back', async ({
+  request,
+}) => {
+  const maker = await run(request, 'opening-draft-as-preparer');
+  const readiness = async () => (await maker.get(`${SEEDED}/readiness`)).json() as Promise<unknown>;
+  await maker.put(`${SEEDED}/lines`, {
+    row_version: 4,
+    lines: [line(CASH, 'DEBIT', '100.00'), line(EQUITY, 'CREDIT', '99.00')],
+  });
+  await maker.patch(SEEDED, { row_version: 5, opening_date: '30-06-2026' });
+  expect(await readiness()).toEqual({
+    ready: false,
+    problems: [
+      {
+        code: 'accounting.fiscal_period_closed',
+        detail: 'The fiscal period is closed.',
+        line_number: null,
+      },
+      {
+        code: 'accounting.opening_batch_unbalanced',
+        detail: 'The batch does not balance.',
+        line_number: null,
+      },
+    ],
+  });
+  await maker.patch(SEEDED, { row_version: 6, opening_date: '31-08-2026' });
+  await maker.put(`${SEEDED}/lines`, { row_version: 7, lines: BALANCED });
+  expect(await readiness()).toEqual({ ready: true, problems: [] });
+
+  await refused(
+    await maker.post(`${SEEDED}/withdraw`),
+    409,
+    'opening_batch_transition_not_allowed',
+  );
+  await maker.post(`${SEEDED}/submit`);
+  await refused(
+    await maker.post(`${SEEDED}/withdraw`, { row_version: 1 }),
+    409,
+    'opening_batch_stale',
+  );
+  const back = (await (await maker.post(`${SEEDED}/withdraw`, { row_version: 9 })).json()) as Batch;
+  expect(back).toMatchObject({ status: 'DRAFT', submitted_by: null, submitted_at: null });
+
+  const administrator = await run(request, 'opening-pending-as-approver');
+  expect(await (await administrator.get(`${SEEDED}/readiness`)).json()).toEqual({
+    ready: true,
+    problems: [],
+  });
+  const posted = await run(request, 'opening-posted-as-administrator');
+  await refused(
+    await posted.get(`${SEEDED}/readiness`),
+    409,
+    'opening_batch_transition_not_allowed',
+  );
+});
+
 test('the two-person rules, and reversing the whole batch', async ({ request }) => {
   const maker = await run(request, 'opening-pending-as-preparer');
   await refused(await maker.post(`${SEEDED}/approve`, {}), 403, 'forbidden');

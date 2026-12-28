@@ -37,6 +37,13 @@ export function rowProblemViews(problems: RowProblems): RowProblemView[] {
   return problems.rows.map(({ row, code }) => ({ row, message: ROW_PROBLEM_MESSAGES[code] }));
 }
 
+/** One line's problem by its code, for a read that names lines one at a time. */
+export function lineProblemMessage(code: string): string {
+  return Object.hasOwn(ROW_PROBLEM_MESSAGES, code)
+    ? ROW_PROBLEM_MESSAGES[code as RowProblemCode]
+    : "This line isn't valid any more. Check its account, branch and amount.";
+}
+
 const LISTED = 5;
 
 /** The rows as one message, for a dialog that has no table: the first few lines, then a count. */

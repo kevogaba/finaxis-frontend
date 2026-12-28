@@ -10,8 +10,10 @@ import {
   objectBody,
   pageOf,
   problem,
+  ProblemError,
   readBody,
   readVersionField,
+  sendJson,
   stringField,
   UUID,
 } from '../http.mts';
@@ -622,19 +624,12 @@ function csvInputs(
 
 // --- Submit and approve (contract section 4) --------------------------------------------------
 
-function requirePostableContent(
-  state: RunState,
-  caller: AccessContext,
-  batch: FakeOpeningBatch,
-): void {
-  requireBeforeBusinessDate(state, caller, batch.openingDate);
-  requireOpenPeriod(state, batch.openingDate);
-  requireNoOtherJournal(state);
-  if (batch.lines.length < 2) {
-    throw refuse(422, 'opening_batch_empty', 'An opening batch needs at least two lines.');
-  }
+type Check = () => void;
+
+/** The platform's checks in its order: the batch's own, each line's, then what is judged on good lines. */
+function contentChecks(state: RunState, caller: AccessContext, batch: FakeOpeningBatch) {
   const chart = new Map(chartOf(state).map((account) => [account.id, account]));
-  const { problems } = judgeLines(
+  const { problems: ofLines } = judgeLines(
     state,
     caller.organisation.id,
     caller.organisation.baseCurrencyCode,
@@ -644,18 +639,89 @@ function requirePostableContent(
       account: chart.get(line.accountId),
     })),
   );
-  if (problems.length > 0) throw rowProblems('opening_lines_invalid', problems);
   const named = new Set(batch.lines.map((line) => line.branchId));
-  const inactive = state.branches.some(
-    (branch) => named.has(branch.id) && branch.status !== 'ACTIVE',
-  );
-  if (inactive) throw refuse(409, 'branch_not_postable', 'A branch cannot take postings.');
-  if (compareDec(sideTotal(batch.lines, 'DEBIT'), sideTotal(batch.lines, 'CREDIT')) !== 0) {
-    throw refuse(422, 'opening_batch_unbalanced', 'The batch does not balance.');
-  }
-  if (named.size > 1 && interBranchAccount(state) === undefined) {
-    throw refuse(409, 'inter_branch_account_missing', 'There is no inter-branch account.');
-  }
+  const ofBatch: Check[] = [
+    () => {
+      requireBeforeBusinessDate(state, caller, batch.openingDate);
+    },
+    () => {
+      requireOpenPeriod(state, batch.openingDate);
+    },
+    () => {
+      requireNoOtherJournal(state);
+    },
+    () => {
+      if (batch.lines.length < 2) {
+        throw refuse(422, 'opening_batch_empty', 'An opening batch needs at least two lines.');
+      }
+    },
+  ];
+  const ofTotals: Check[] = [
+    () => {
+      const inactive = state.branches.some(
+        (branch) => named.has(branch.id) && branch.status !== 'ACTIVE',
+      );
+      if (inactive) throw refuse(409, 'branch_not_postable', 'A branch cannot take postings.');
+    },
+    () => {
+      if (compareDec(sideTotal(batch.lines, 'DEBIT'), sideTotal(batch.lines, 'CREDIT')) !== 0) {
+        throw refuse(422, 'opening_batch_unbalanced', 'The batch does not balance.');
+      }
+    },
+    () => {
+      if (named.size > 1 && interBranchAccount(state) === undefined) {
+        throw refuse(409, 'inter_branch_account_missing', 'There is no inter-branch account.');
+      }
+    },
+    () => {
+      requireSubledgerDetail(state, batch, chart);
+    },
+  ];
+  return { ofBatch, ofLines, ofTotals };
+}
+
+function requirePostableContent(
+  state: RunState,
+  caller: AccessContext,
+  batch: FakeOpeningBatch,
+): void {
+  const { ofBatch, ofLines, ofTotals } = contentChecks(state, caller, batch);
+  for (const check of ofBatch) check();
+  if (ofLines.length > 0) throw rowProblems('opening_lines_invalid', ofLines);
+  for (const check of ofTotals) check();
+}
+
+/** `OpeningBatchValidator.problems`: every refusal at once; the totals only of enough good lines. */
+function contentProblems(state: RunState, caller: AccessContext, batch: FakeOpeningBatch) {
+  const { ofBatch, ofLines, ofTotals } = contentChecks(state, caller, batch);
+  const refusals = (checks: readonly Check[]) =>
+    checks.flatMap((check) => {
+      try {
+        check();
+        return [];
+      } catch (error) {
+        if (!(error instanceof ProblemError)) throw error;
+        const { code, detail } = error.problem;
+        return [{ code, detail, line_number: null }];
+      }
+    });
+  return [
+    ...refusals(ofBatch),
+    ...ofLines.map(({ row, code }) => ({
+      code,
+      detail: `Line ${String(row)} is not valid.`,
+      line_number: row,
+    })),
+    ...(batch.lines.length >= 2 && ofLines.length === 0 ? refusals(ofTotals) : []),
+  ];
+}
+
+/** A control account needs a module that answers for its detail; share capital has one. */
+function requireSubledgerDetail(
+  state: RunState,
+  batch: FakeOpeningBatch,
+  chart: ReadonlyMap<string, FakeGlAccount>,
+): void {
   const control = batch.lines
     .map((line) => chart.get(line.accountId))
     .find(
@@ -898,6 +964,7 @@ type Act = (
 /** The status a decision that may name the version it judges starts from; the rest take none. */
 const JUDGED_FROM: Partial<Record<string, string>> = {
   submit: 'DRAFT',
+  withdraw: 'PENDING_APPROVAL',
   approve: 'PENDING_APPROVAL',
   reject: 'PENDING_APPROVAL',
 };
@@ -909,7 +976,7 @@ function transition(verb: string, permission: string, act: Act): Route {
     const raw = await readBody(context.req);
     const judged = JUDGED_FROM[verb];
     const keys = [
-      ...(verb === 'submit' ? [] : ['reason']),
+      ...(verb === 'submit' || verb === 'withdraw' ? [] : ['reason']),
       ...(judged === undefined ? [] : ['row_version']),
     ];
     const body = raw === undefined ? {} : objectBody(raw, keys);
@@ -967,6 +1034,15 @@ export const openingBalanceRoutes: readonly Route[] = [
     const batch = batchOr404(context.state, idParam(context));
     const journals = journalsOfRequest(context.state, batch.postingRequestId);
     sendNamed(context, batchWire(caller, batch, { totals: true, journals }));
+  }),
+  route('GET', `${BASE}/:batch_id/readiness`, (context) => {
+    const caller = access(context, 'opening_balance.view');
+    const batch = batchOr404(context.state, idParam(context));
+    if (batch.status !== 'DRAFT' && batch.status !== 'PENDING_APPROVAL') {
+      throw transitionNotAllowed();
+    }
+    const problems = contentProblems(context.state, caller, batch);
+    sendJson(context.res, 200, { ready: problems.length === 0, problems });
   }),
   route('GET', `${BASE}/:batch_id/lines`, (context) => {
     access(context, 'opening_balance.view');
@@ -1104,6 +1180,15 @@ export const openingBalanceRoutes: readonly Route[] = [
       decidedBy: null,
       decidedAt: null,
     });
+    return { batch };
+  }),
+  transition('withdraw', 'opening_balance.prepare', (context, caller) => {
+    const batch = batchOr404(context.state, idParam(context));
+    if (batch.createdBy !== caller.claims.userId) {
+      throw refuse(403, 'opening_batch_not_the_maker', 'Only the maker may change this batch.');
+    }
+    if (batch.status !== 'PENDING_APPROVAL') throw transitionNotAllowed();
+    Object.assign(batch, { status: 'DRAFT', submittedBy: null, submittedAt: null });
     return { batch };
   }),
   transition('approve', 'opening_balance.approve', (context, caller, raw) => {

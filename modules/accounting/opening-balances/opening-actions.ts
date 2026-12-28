@@ -227,10 +227,12 @@ export async function importOpeningLinesAction(
 /** The verb that reaches the URL is re-derived from fixed literals, never passed through. */
 function openingVerb(
   action: string,
-): 'submit' | 'approve' | 'reject' | 'cancel' | 'cancel-stranded' | 'reverse' | null {
+): 'submit' | 'withdraw' | 'approve' | 'reject' | 'cancel' | 'cancel-stranded' | 'reverse' | null {
   switch (action) {
     case 'submit':
       return 'submit';
+    case 'withdraw':
+      return 'withdraw';
     case 'approve':
       return 'approve';
     case 'reject':
@@ -248,8 +250,16 @@ function openingVerb(
 
 const REASON_REQUIRED: readonly OpeningTransition[] = ['reject', 'cancelStranded', 'reverse'];
 
-/** Submit, approve and reject judge what the page showed, so they name its version; the rest take none. */
-const JUDGES: readonly OpeningTransition[] = ['submit', 'approve', 'reject'];
+/** These judge what the page showed, so they name its version; the rest take none. */
+const JUDGES: readonly OpeningTransition[] = ['submit', 'withdraw', 'approve', 'reject'];
+
+const TAKES_REASON: readonly OpeningTransition[] = [
+  'approve',
+  'reject',
+  'cancel',
+  'cancelStranded',
+  'reverse',
+];
 
 const transitionInput = (action: OpeningTransition) =>
   z.object({
@@ -259,7 +269,7 @@ const transitionInput = (action: OpeningTransition) =>
     reason: REASON_REQUIRED.includes(action) ? reasonRequired : reasonOptional,
   });
 
-/** Submit, approve, reject, cancel, cancel stranded or reverse. A batch that changed since is refused as stale. */
+/** Submit, withdraw, approve, reject, cancel, cancel stranded or reverse. A batch that changed since is refused as stale. */
 export async function openingTransitionAction(
   id: string,
   action: OpeningTransition,
@@ -277,7 +287,7 @@ export async function openingTransitionAction(
           `${COLLECTION}/${input.batchId}/${verb}`,
           {
             ...(JUDGES.includes(action) ? { row_version: input.rowVersion } : {}),
-            ...(input.reason && action !== 'submit' ? { reason: input.reason } : {}),
+            ...(input.reason && TAKES_REASON.includes(action) ? { reason: input.reason } : {}),
           },
           input.idempotencyKey,
         ),
