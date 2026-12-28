@@ -60,6 +60,9 @@ export const DESIGNATIONS: ReferenceTable = [
   { value: 'RETAINED_EARNINGS', label: 'Retained earnings' },
   { value: 'STATUTORY_RESERVE', label: 'Statutory reserve' },
   { value: 'INTER_BRANCH', label: 'Inter-branch' },
+  { value: 'RECEIPTS_CLEARING', label: 'Receipts clearing' },
+  { value: 'PAYOUTS_CLEARING', label: 'Payouts clearing' },
+  { value: 'CASH_OVER_SHORT', label: 'Cash over and short' },
 ];
 
 /**
@@ -80,6 +83,12 @@ export const DESIGNATION_HELP: Readonly<Record<string, string>> = {
     'Needs a postable equity account in the organisation currency, with manual posting off, that is not a contra or control account. A surplus appropriation transfers to it.',
   INTER_BRANCH:
     'Needs a postable asset or liability account in the organisation currency, with manual posting off, and not monetary, contra or control.',
+  RECEIPTS_CLEARING:
+    'Needs a postable asset or liability account in the organisation currency, watched as Clearing, with manual posting off, and not a contra or control account. Money received waits here until it pays something.',
+  PAYOUTS_CLEARING:
+    'Needs a postable asset or liability account in the organisation currency, watched as Clearing, with manual posting off, and not a contra or control account. Money owed to members waits here until it is paid out.',
+  CASH_OVER_SHORT:
+    'Needs a postable income or expense account in the organisation currency, with manual posting off, and not a contra or control account. Differences counted in a till go here.',
 };
 
 /** `BalanceWatchKind`: what a holding account is for, so its balance is watched against a threshold. */

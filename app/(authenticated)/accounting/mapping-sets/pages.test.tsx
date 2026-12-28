@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { screen, within } from '@testing-library/react';
 import { BackendApiError } from '@/auth/backend-api';
 import type { MappingSet } from '@/modules/accounting/mapping-sets/mapping-contract';
@@ -179,13 +180,13 @@ describe('mapping sets list', () => {
 });
 
 describe('mapping set record', () => {
-  it('shows all 20 roles, with the ones left out', async () => {
+  it('shows all 24 roles, with the ones left out', async () => {
     signIn(PROPOSE);
     await showRecord();
     const table = screen.getByRole('table', { name: 'Accounts by role' });
-    expect(within(table).getAllByRole('row')).toHaveLength(21);
+    expect(within(table).getAllByRole('row')).toHaveLength(25);
     expect(within(table).getByRole('link', { name: /1000-2.2/ })).toBeVisible();
-    expect(within(table).getAllByText('No account')).toHaveLength(19);
+    expect(within(table).getAllByText('No account')).toHaveLength(23);
     expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeEnabled();
   });
 
@@ -231,8 +232,13 @@ describe('mapping set forms', () => {
     renderWithProviders(<>{await NewPage({ searchParams: Promise.resolve({ from: ID }) })}</>);
     expect(screen.getByRole('textbox', { name: 'Code' })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Kenya loans');
-    expect(screen.getByRole('combobox', { name: 'Cash' })).toHaveValue('1000-2.2 · Till (KES)');
     expect(screen.getByText(/Copied from KE-1/)).toBeVisible();
+    const user = userEvent.setup();
+    await user.type(screen.getByRole('textbox', { name: 'Code' }), 'KE-2');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('combobox', { name: 'Cash' })).toHaveValue(
+      '1000-2.2 · Till (KES)',
+    );
   });
 
   it('refuses a new set without the permission', async () => {
@@ -248,7 +254,7 @@ describe('mapping set forms', () => {
   it('opens a draft for its author only, and never an approved set', async () => {
     signIn(PROPOSE);
     let view = await showEdit();
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
     view.unmount();
     signIn(PROPOSE, 'other');
     view = await showEdit();

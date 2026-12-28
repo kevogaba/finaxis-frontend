@@ -358,6 +358,29 @@ test.describe('chart of accounts: the all-roles member', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Statutory reserve fund/);
   });
 
+  test('refuses the receipts clearing designation without its watch, then creates it with it', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-all-roles');
+    await enter(page, `${CHART}/new`, 'New account');
+
+    const main = page.getByRole('main');
+    await main.getByRole('textbox', { name: 'Code', exact: true }).fill('RECEIPTS');
+    await main.getByRole('textbox', { name: 'Name', exact: true }).fill('Receipts being allocated');
+    await selectMuiOption(page, 'Account class', /^Liability$/);
+    await selectMuiOption(page, 'Usage', /^Postable$/);
+    await selectMuiOption(page, 'Designation', /^Receipts clearing$/);
+    await expect(mainText(page, /watched as Clearing/)).toBeVisible();
+    await main.getByRole('button', { name: 'Create draft' }).click();
+    await expect(mainText(page, /This account can't hold this designation/)).toBeVisible();
+
+    await selectMuiOption(page, 'Balance watch', /^Clearing$/);
+    await main.getByRole('button', { name: 'Create draft' }).click();
+    await expect(page).toHaveURL(/\/accounting\/accounts\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Receipts being allocated/);
+  });
+
   test('renames an active account on the edit page, where only name, description and monetary are editable', async ({
     context,
     page,

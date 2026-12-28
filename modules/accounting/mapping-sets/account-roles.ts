@@ -10,6 +10,10 @@ export interface AccountRole {
   readonly classes: readonly string[];
   /** Whether the platform lets a control account hold this role. */
   readonly control: boolean;
+  /** The designation the account must hold; most roles take only an account without one. */
+  readonly designation?: string;
+  /** A designation an account of this role may hold, or hold none. */
+  readonly alsoDesignated?: string;
 }
 
 export const ACCOUNT_ROLES = [
@@ -135,9 +139,10 @@ export const ACCOUNT_ROLES = [
   {
     value: 'CLEARING',
     label: 'Clearing',
-    help: 'Items in transit between two steps of one process.',
+    help: 'Items in transit between two steps of one process. For receipts, use the account designated Receipts clearing.',
     classes: ['ASSET', 'LIABILITY'],
     control: false,
+    alsoDesignated: 'RECEIPTS_CLEARING',
   },
   {
     value: 'DIVIDEND_RESERVE',
@@ -150,6 +155,36 @@ export const ACCOUNT_ROLES = [
     value: 'MEMBER_PAYABLE',
     label: 'Member payable',
     help: 'What you owe a member until it is paid out, such as a refund or a dividend after tax.',
+    classes: ['LIABILITY'],
+    control: true,
+  },
+  {
+    value: 'PAYOUTS_CLEARING',
+    label: 'Payouts clearing',
+    help: 'Money owed to members on its way out. Takes the account designated Payouts clearing.',
+    classes: ['ASSET', 'LIABILITY'],
+    control: false,
+    designation: 'PAYOUTS_CLEARING',
+  },
+  {
+    value: 'CASH_OVER_SHORT',
+    label: 'Cash over and short',
+    help: 'What a till counts too much or too little. Takes the account designated Cash over and short.',
+    classes: ['INCOME', 'EXPENSE'],
+    control: false,
+    designation: 'CASH_OVER_SHORT',
+  },
+  {
+    value: 'TRANSIT',
+    label: 'Money in transit',
+    help: 'Money on its way between a vault, a bank account and a float.',
+    classes: ['ASSET'],
+    control: false,
+  },
+  {
+    value: 'SUSPENSE',
+    label: 'Suspense',
+    help: 'Money received whose owner is not known yet.',
     classes: ['LIABILITY'],
     control: true,
   },
@@ -172,7 +207,8 @@ export interface MappableAccount {
   currencyCode: string;
   accountClass: string;
   isControlAccount: boolean;
-  /** Active, postable and without a designation: the part of the rule no role changes. */
+  designation: string | null;
+  /** Active and postable: the part of the rule no role changes. */
   usable: boolean;
 }
 
@@ -184,17 +220,19 @@ export function toMappableAccount(account: GlAccount): MappableAccount {
     currencyCode: account.currencyCode,
     accountClass: account.accountClass,
     isControlAccount: account.isControlAccount,
-    usable:
-      account.status === 'ACTIVE' && account.usage === 'POSTABLE' && account.designation === null,
+    designation: account.designation,
+    usable: account.status === 'ACTIVE' && account.usage === 'POSTABLE',
   };
 }
 
-/** The platform's rule for one role (`AccountMappingPolicy`): the class, and control accounts only
- * where the role takes one. */
+/** The platform's rule for one role (`AccountMappingPolicy`): the class, the designation the role asks
+ * for (none for most), and control accounts only where the role takes one. */
 export function canHoldRole(account: MappableAccount, role: AccountRole): boolean {
   return (
     account.usable &&
     role.classes.includes(account.accountClass) &&
+    (account.designation === (role.designation ?? null) ||
+      (account.designation !== null && account.designation === role.alsoDesignated)) &&
     (role.control || !account.isControlAccount)
   );
 }
