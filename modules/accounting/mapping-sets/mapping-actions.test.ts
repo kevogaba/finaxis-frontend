@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BackendApiError } from '@/auth/backend-api';
 
-const { apiGet, apiPatch, apiPost, redirect } = vi.hoisted(() => ({
-  apiGet: vi.fn(),
+const { apiPatch, apiPost, redirect } = vi.hoisted(() => ({
   apiPatch: vi.fn(),
   apiPost: vi.fn(),
   redirect: vi.fn((to: string) => {
@@ -22,7 +21,7 @@ vi.mock('@/auth/get-authenticated-user', () => ({
   getAuthenticatedUser: () => Promise.resolve({ id: 'u' }),
 }));
 vi.mock('@/auth/context-service', () => ({ getCurrentContextProfile: vi.fn() }));
-vi.mock('@/lib/api/tenant-api', () => ({ apiGet, apiPatch, apiPost }));
+vi.mock('@/lib/api/tenant-api', () => ({ apiPatch, apiPost }));
 
 const actions = await import('./mapping-actions');
 
@@ -125,12 +124,16 @@ describe('transitionMappingSetAction', () => {
   const run = (action: string, fields: Record<string, string> = {}) =>
     actions.transitionMappingSetAction(ID, action, null, form({ rowVersion: '1', ...fields }));
 
-  it('sends a reason only where the platform takes one', async () => {
+  it('names the version shown, and sends a reason only where the platform takes one', async () => {
     apiPost.mockResolvedValue(WIRE);
     expect(await run('submit')).toEqual({ ok: true });
-    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/${ID}/submit`, {}, KEY);
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/${ID}/submit`, { row_version: 1 }, KEY);
     expect(await run('retire', { reason: ' Replaced ' })).toEqual({ ok: true });
-    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/${ID}/retire`, { reason: 'Replaced' }, KEY);
+    expect(apiPost).toHaveBeenLastCalledWith(
+      `${PATH}/${ID}/retire`,
+      { row_version: 1, reason: 'Replaced' },
+      KEY,
+    );
   });
 
   it('asks for a reason before any call, and refuses a verb it does not know', async () => {
@@ -143,26 +146,11 @@ describe('transitionMappingSetAction', () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
-  it('approves only the version shown', async () => {
-    apiPost.mockResolvedValue(WIRE);
-    apiGet.mockResolvedValueOnce({ status: 'PENDING_APPROVAL', rowVersion: 3 });
-    expect(await run('approve')).toMatchObject({
-      ok: false,
-      formError: 'This set changed since you opened it. Refresh the page and check it again.',
-    });
-    expect(apiPost).not.toHaveBeenCalled();
-    apiGet.mockResolvedValueOnce({ status: 'PENDING_APPROVAL', rowVersion: 1 });
-    expect(await run('approve')).toEqual({ ok: true });
-    // A retry after a lost answer: the set is already approved, and the key replays.
-    apiGet.mockResolvedValueOnce({ status: 'APPROVED', rowVersion: 2 });
-    expect(await run('approve')).toEqual({ ok: true });
-    expect(apiPost).toHaveBeenCalledTimes(2);
-  });
-
   it.each([
     ['submit', 403, 'mapping_set_not_the_maker', 'Only the person who created this draft'],
     ['submit', 422, 'mapping_account_invalid', 'Edit the set, then submit it.'],
     ['approve', 403, 'mapping_set_self_approval', 'someone else must approve it'],
+    ['approve', 409, 'mapping_set_stale', 'changed since you opened it'],
     ['approve', 422, 'mapping_account_invalid', 'Return the set'],
     ['approve', 409, 'mapping_set_shape_conflict', 'A posting rule could not post'],
     ['approve', 409, 'functional_currency_unavailable', 'no functional currency'],
@@ -172,7 +160,6 @@ describe('transitionMappingSetAction', () => {
     ['retire', 409, 'mapping_set_stale', 'changed since you opened it'],
     ['retire', 404, 'mapping_set_not_found', 'no longer exists'],
   ])('names the refusal of %s: %i %s', async (action, status, code, text) => {
-    apiGet.mockResolvedValue({ status: 'PENDING_APPROVAL', rowVersion: 1 });
     const prefixed = code === 'forbidden' ? code : `accounting.${code}`;
     apiPost.mockRejectedValue(refuse(status, prefixed));
     const result = await run(action, { reason: 'Because' });

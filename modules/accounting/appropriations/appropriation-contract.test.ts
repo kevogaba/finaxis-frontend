@@ -9,6 +9,7 @@ describe('appropriationSchema', () => {
       agmDate: '20-03-2026',
       netSurplus: '5000.00',
       minimumPercent: null,
+      limits: { minimumPercent: '20', minimumReserve: '1000.00', retainedEarnings: '9000.00' },
       rowVersion: 3,
       lines: [
         { lineNumber: 1, kind: 'STATUTORY_RESERVE', accountId: STATUTORY, amount: '1000.00' },

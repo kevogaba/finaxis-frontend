@@ -10,6 +10,7 @@ import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { formatAmount, formatDecimal } from '@/lib/accounting/money';
+import type { AppropriationLimits } from '../appropriation-contract';
 import { formTotal, type AppropriationFormValues } from '../appropriation-form-schema';
 import { MAX_TRANSFERS, type TransferAccount } from '../transfer-account';
 import { ReserveAccountField } from './reserve-account-field';
@@ -25,6 +26,8 @@ interface AppropriationLinesFieldsProps {
   truncated: boolean;
   /** Null when the reader can't see it. */
   currency: string | null;
+  /** What a draft is measured against; null for a new one, whose surplus isn't known yet. */
+  limits: AppropriationLimits | null;
   pending: boolean;
   headingLevel: 'h2' | 'h3';
 }
@@ -35,6 +38,7 @@ export function AppropriationLinesFields({
   accounts,
   truncated,
   currency,
+  limits,
   pending,
   headingLevel,
 }: AppropriationLinesFieldsProps) {
@@ -80,7 +84,9 @@ export function AppropriationLinesFields({
           error={Boolean(errors.statutoryReserveAmount)}
           helperText={
             errors.statutoryReserveAmount?.message ??
-            'Your regulator sets a minimum, which is checked when you submit.'
+            (!limits?.minimumReserve
+              ? 'Your regulator sets a minimum, which is checked when you submit.'
+              : `At least ${money(limits.minimumReserve)}, your regulator's minimum.`)
           }
           slotProps={AMOUNT_INPUT}
         />
@@ -183,6 +189,7 @@ export function AppropriationLinesFields({
       </Box>
       <Typography role="status" sx={{ fontWeight: 600 }}>
         Total from retained earnings: {money(total)}
+        {limits?.retainedEarnings && ` of ${money(limits.retainedEarnings)}`}
       </Typography>
     </>
   );

@@ -44,8 +44,8 @@ interface ProposeRatesFormProps {
 }
 
 /**
- * Propose 1 to 100 rates together. The platform takes all of them or none and doesn't say which one
- * it refused, so every fault that can be found here is shown on its own row first.
+ * Propose 1 to 100 rates together. The platform takes all of them or none, and names the one it
+ * refused, which is shown on its own row.
  */
 export function ProposeRatesForm({
   functionalCurrency,

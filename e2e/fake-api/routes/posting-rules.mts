@@ -7,7 +7,7 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, problem, readBody, sendJson, UUID } from '../http.mts';
+import { objectBody, problem, readBody, readVersionField, sendJson, UUID } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { keysetPage } from '../keyset.mts';
@@ -762,13 +762,24 @@ interface Move {
   ) => void;
 }
 
+/** The status each move starts from: any other is refused as that, before the version is compared. */
+const MOVES_FROM: Partial<Record<string, string>> = {
+  approve: 'PENDING_APPROVAL',
+  reject: 'PENDING_APPROVAL',
+  cancel: 'DRAFT',
+  retire: 'ACTIVE',
+};
+
+const stale = () => refuse(409, 'posting_rule_version_stale', 'The version has changed.');
+
 /** Approve, reject, cancel and retire: the permission, then the reason, then the version. */
 function transition({ verb, codes, reason: need, keys = [], before, act }: Move): Route {
   return route('POST', `${VERSIONS}/:version_id/${verb}`, async (context) => {
     const access = ruleAccess(context, codes);
     const id = idParam(context, 'version_id');
     const raw = await readBody(context.req);
-    const body = raw === undefined ? {} : objectBody(raw, ['reason', ...keys]);
+    const body = raw === undefined ? {} : objectBody(raw, ['reason', 'row_version', ...keys]);
+    const read = readVersionField(body);
     if (!codes.some((code) => access.tenantPermissions.has(code))) {
       requirePermission(access, codes[0] ?? VIEW);
     }
@@ -782,6 +793,9 @@ function transition({ verb, codes, reason: need, keys = [], before, act }: Move)
     before?.(body);
     sendIdempotent(context, body, () => {
       const version = versionOr404(context.state, id);
+      if (read !== null && version.status === MOVES_FROM[verb] && version.rowVersion !== read) {
+        throw stale();
+      }
       act(access, version, reason, body);
       audit(access, version, verb);
       return versionWire(version);
@@ -1016,7 +1030,7 @@ export const postingRuleRoutes: readonly Route[] = [
         throw refuse(409, 'posting_rule_version_not_editable', 'The version is not a draft.');
       }
       if (version.rowVersion !== expected) {
-        throw refuse(409, 'posting_rule_version_stale', 'The version has changed.');
+        throw stale();
       }
       if (legs !== null) {
         requireAccounts(context.state, legs);
@@ -1033,7 +1047,9 @@ export const postingRuleRoutes: readonly Route[] = [
     const access = ruleAccess(context, [SUBMIT]);
     const id = idParam(context, 'version_id');
     const raw = await readBody(context.req);
-    const body = raw === undefined ? {} : objectBody(raw, ['preview_facts', 'mapping_set_id']);
+    const body =
+      raw === undefined ? {} : objectBody(raw, ['row_version', 'preview_facts', 'mapping_set_id']);
+    const read = readVersionField(body);
     const facts = factsOf(body.preview_facts);
     const setId = mappingSetId(body);
     requirePermission(access, SUBMIT);
@@ -1041,6 +1057,7 @@ export const postingRuleRoutes: readonly Route[] = [
       const version = versionOr404(context.state, id);
       requireStatus(version, 'DRAFT');
       if (version.createdBy !== access.claims.userId) throw notTheMaker();
+      if (read !== null && version.rowVersion !== read) throw stale();
       requireShape(version.legs);
       requireAccounts(context.state, version.legs);
       requireCurrencies(context.state, version.legs);

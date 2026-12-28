@@ -25,7 +25,6 @@ import {
 } from './opening-failures';
 import { OPENING_CSV_MAX_LENGTH } from './opening-csv';
 import { rowProblemSummary } from './opening-problems';
-import { readOpeningBatch } from './opening-service';
 
 const COLLECTION = '/api/v1/accounting/opening-balances';
 const RECORDS = '/accounting/opening-balances';
@@ -249,11 +248,8 @@ function openingVerb(
 
 const REASON_REQUIRED: readonly OpeningTransition[] = ['reject', 'cancelStranded', 'reverse'];
 
-/** The status a content-judging act expects; the platform takes no row version on either. */
-const JUDGED_FROM: Partial<Record<OpeningTransition, string>> = {
-  submit: 'DRAFT',
-  approve: 'PENDING_APPROVAL',
-};
+/** Submit, approve and reject judge what the page showed, so they name its version; the rest take none. */
+const JUDGES: readonly OpeningTransition[] = ['submit', 'approve', 'reject'];
 
 const transitionInput = (action: OpeningTransition) =>
   z.object({
@@ -263,12 +259,7 @@ const transitionInput = (action: OpeningTransition) =>
     reason: REASON_REQUIRED.includes(action) ? reasonRequired : reasonOptional,
   });
 
-/**
- * Submit, approve, reject, cancel, cancel stranded or reverse. Submit and approve judge the content,
- * and the platform can't tell whether it is the content the page showed, so the batch is read again
- * first and a newer version is refused as stale. That is only judged while the batch still waits for
- * the act: once it has moved on, the platform answers, so a retry replays its first success.
- */
+/** Submit, approve, reject, cancel, cancel stranded or reverse. A batch that changed since is refused as stale. */
 export async function openingTransitionAction(
   id: string,
   action: OpeningTransition,
@@ -281,18 +272,13 @@ export async function openingTransitionAction(
   return settle(async () => {
     const refusal = rowProblemCapture();
     const result = await runServerAction(transitionInput(action), formData, async (input) => {
-      const expected = JUDGED_FROM[action];
-      if (expected !== undefined) {
-        const now = await readOpeningBatch(input.batchId);
-        if (now.status === expected && now.rowVersion !== input.rowVersion) {
-          throw new BackendApiError(409, { code: 'accounting.opening_batch_stale' });
-        }
-      }
       await refusal.run(() =>
         apiPost(
           `${COLLECTION}/${input.batchId}/${verb}`,
-          // Submit has no body on the platform.
-          input.reason && action !== 'submit' ? { reason: input.reason } : {},
+          {
+            ...(JUDGES.includes(action) ? { row_version: input.rowVersion } : {}),
+            ...(input.reason && action !== 'submit' ? { reason: input.reason } : {}),
+          },
           input.idempotencyKey,
         ),
       );

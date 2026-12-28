@@ -156,7 +156,7 @@ test.describe('exchange rates: proposing', () => {
     await expect(page).toHaveURL(/status=PENDING/);
   });
 
-  test('says honestly that a refused batch names no rate, and keeps what was typed', async ({
+  test('says a refusal on the row the platform names, and keeps what was typed', async ({
     context,
     page,
   }, testInfo) => {
@@ -170,8 +170,12 @@ test.describe('exchange rates: proposing', () => {
     await field(page, 'Rate 2').fill('130');
     await button(page, 'Propose 2 rates').click();
     await expect(
-      main(page).getByRole('alert').filter({ hasText: "We can't tell which one, and none were" }),
+      main(page).getByRole('alert').filter({ hasText: 'None were proposed. Check rate 2.' }),
     ).toBeVisible();
+    await expect(field(page, 'Currency 2')).toHaveAccessibleDescription(
+      /already has a proposal waiting for approval/,
+    );
+    await expect(field(page, 'Currency 1')).toHaveAccessibleDescription(/Three letters/);
     await expect(field(page, 'Rate 2')).toHaveValue('130');
   });
 
@@ -188,11 +192,10 @@ test.describe('exchange rates: proposing', () => {
     await dateField(page, 1).fill('2026-09-07');
     await field(page, 'Rate 1').fill('1');
     await button(page, 'Propose rate').click();
-    await expect(
-      main(page)
-        .getByRole('alert')
-        .filter({ hasText: 'This is your functional currency, so it needs no rate.' }),
-    ).toBeVisible();
+    await expect(mainText(page, /None were proposed\. Check rate 1/)).toBeVisible();
+    await expect(field(page, 'Currency 1')).toHaveAccessibleDescription(
+      /This is your functional currency, so it needs no rate/,
+    );
   });
 });
 

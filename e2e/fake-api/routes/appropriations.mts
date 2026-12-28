@@ -6,7 +6,15 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, stringField, UUID } from '../http.mts';
+import {
+  objectBody,
+  pageOf,
+  problem,
+  readBody,
+  readVersionField,
+  stringField,
+  UUID,
+} from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { sendNamed } from '../named.mts';
 import {
@@ -150,6 +158,9 @@ function access(context: RouteContext, code: string): AccessContext {
   requirePermission(caller, code);
   return caller;
 }
+
+const stale = () =>
+  refuse(409, 'appropriation_stale', 'The appropriation changed since it was read.');
 
 function itemOr404(context: RouteContext): FakeAppropriation {
   const id = context.params.appropriation_id ?? '';
@@ -322,7 +333,17 @@ function reversalOf(
 
 // --- Wire shape -------------------------------------------------------------------------------
 
-/** The list sends no lines and no journal. */
+/** What a draft or a pending one is measured against now; null for the rest. */
+const limitsOf = (state: RunState, item: FakeAppropriation) =>
+  ['DRAFT', 'PENDING_APPROVAL'].includes(item.status)
+    ? {
+        minimum_percent: state.noReserveMinimum === true ? null : '20',
+        minimum_reserve: state.noReserveMinimum === true ? null : textOf(MINIMUM),
+        retained_earnings: RETAINED,
+      }
+    : null;
+
+/** The list sends no lines, no journal and no limits. */
 const itemWire = (
   item: FakeAppropriation,
   extra: { listed?: boolean; journal?: FakeJournalEntry } = {},
@@ -336,6 +357,7 @@ const itemWire = (
   net_surplus: item.netSurplus,
   functional_currency_code: 'KES',
   minimum_percent: item.minimumPercent,
+  limits: null,
   pack_version_id: null,
   narrative: item.narrative,
   status: item.status,
@@ -383,15 +405,27 @@ type Act = (
   input: ActInput,
 ) => { item: FakeAppropriation; journal?: FakeJournalEntry };
 
-/** A decision: its permission, its optional body (never `row_version`), then the act. */
+/** The status a decision that may name the version it judges starts from; the rest take none. */
+const JUDGED_FROM: Partial<Record<string, string>> = {
+  submit: 'DRAFT',
+  approve: 'PENDING_APPROVAL',
+  reject: 'PENDING_APPROVAL',
+};
+
+/** A decision: its permission, its optional body, then the act. */
 function transition(verb: string, permission: string, act: Act): Route {
   return route('POST', `${BASE}/:appropriation_id/${verb}`, async (context) => {
     const caller = access(context, permission);
     if (verb === 'reverse') requirePermission(caller, 'appropriation.view');
     const raw = await readBody(context.req);
-    const keys = verb === 'reverse' ? ['reason', 'posting_date'] : ['reason'];
-    // Submit has no body at all, so whatever is sent with it is ignored.
-    const body = raw === undefined || verb === 'submit' ? {} : objectBody(raw, keys);
+    const judged = JUDGED_FROM[verb];
+    const keys = [
+      ...(verb === 'submit' ? [] : ['reason']),
+      ...(verb === 'reverse' ? ['posting_date'] : []),
+      ...(judged === undefined ? [] : ['row_version']),
+    ];
+    const body = raw === undefined ? {} : objectBody(raw, keys);
+    const read = readVersionField(body);
     const reason = stringField(body, 'reason', { required: false });
     const wire = verb === 'reverse' ? stringField(body, 'posting_date', { required: false }) : null;
     const postingDate = wire === null ? null : isoOfWire(wire);
@@ -399,6 +433,8 @@ function transition(verb: string, permission: string, act: Act): Route {
       throw problem(400, 'invalid_json', 'Malformed request body.');
     }
     sendIdempotent(context, body, () => {
+      const now = itemOr404(context);
+      if (read !== null && now.status === judged && now.rowVersion !== read) throw stale();
       const { item, journal } = act(context, caller, { reason, postingDate });
       item.rowVersion += 1;
       return itemWire(item, { journal });
@@ -639,6 +675,7 @@ export const appropriationRoutes: readonly Route[] = [
     const wire = itemWire(item, { journal });
     sendNamed(context, {
       ...wire,
+      limits: limitsOf(context.state, item),
       lines: wire.lines?.map((line) => ({
         ...line,
         ...accountName(context.state, line.gl_account_id),
@@ -678,7 +715,7 @@ export const appropriationRoutes: readonly Route[] = [
       requireNarrative(input);
       const item = makersDraft(context, caller);
       if (item.rowVersion !== version) {
-        throw refuse(409, 'appropriation_stale', 'The appropriation changed since it was read.');
+        throw stale();
       }
       Object.assign(item, judged(context.state, input));
       item.rowVersion += 1;
@@ -700,6 +737,16 @@ export const appropriationRoutes: readonly Route[] = [
   transition('cancel', 'appropriation.prepare', (context, caller, input) => {
     const reason = reasonOf(input.reason);
     const item = makersDraft(context, caller);
+    Object.assign(item, { status: 'CANCELLED', statusReason: reason });
+    return { item };
+  }),
+  transition('cancel-stranded', 'accounting_draft.cancel', (context, _caller, input) => {
+    if ((input.reason ?? '').trim() === '') {
+      throw refuse(422, 'draft_cancel_reason_required', 'A reason is required.');
+    }
+    const reason = reasonOf(input.reason);
+    const item = itemOr404(context);
+    requireStatus(item, 'DRAFT');
     Object.assign(item, { status: 'CANCELLED', statusReason: reason });
     return { item };
   }),

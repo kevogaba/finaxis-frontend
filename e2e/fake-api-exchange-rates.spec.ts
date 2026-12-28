@@ -170,6 +170,10 @@ test.describe('fake API exchange rates: proposing', () => {
       409,
       'accounting.exchange_rate_pending',
     ]);
+    const named = await post(request, headers, '', {
+      rates: [row(), row({ currency_code: 'XAU' })],
+    });
+    expect(await named.json()).toMatchObject({ violations: [{ field: 'rates[1]' }] });
     expect((await list(request, headers)).page.total_items).toBe(before);
   });
 

@@ -95,6 +95,7 @@ export default async function EditAppropriationPage({ params }: EditAppropriatio
       {...options.value}
       draft={{ id: appropriation.id, rowVersion: appropriation.rowVersion, section }}
       initial={initial}
+      limits={appropriation.limits}
       cancelHref={`/accounting/appropriations/${appropriation.id}`}
       contextOrganisationId={resolved.context.organization.id}
     />,

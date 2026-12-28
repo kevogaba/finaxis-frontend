@@ -107,6 +107,34 @@ test('a maker cancels a draft from the menu', async ({ page, context }, testInfo
   await expect(mainText(page, 'Cancelled with this reason: Wrong year')).toBeVisible();
 });
 
+test('an administrator cancels an abandoned draft', async ({ page, context }, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-draft-as-administrator');
+  await enter(page, RECORD, RECORD_HEADING);
+  await expect(mainText(page, /an administrator can cancel it/)).toBeVisible();
+  await expect(button(page, 'Submit for approval')).toHaveCount(0);
+  await button(page, 'Cancel abandoned draft').click();
+  await dialog(page).getByRole('textbox', { name: 'Reason' }).fill('They left the company');
+  await confirm(page, 'Cancel draft').click();
+  await expect(mainText(page, 'Cancelled with this reason: They left the company')).toBeVisible();
+});
+
+test('says what a draft is measured against, and warns before it is refused', async ({
+  page,
+  context,
+}, testInfo) => {
+  await authenticate(context, testInfo, 'appropriation-rejected-as-preparer');
+  await enter(page, RECORD, RECORD_HEADING);
+  await expect(mainText(page, /100,000\.00 \(20% of the surplus\)/)).toBeVisible();
+  await expect(mainText(page, /650,000\.00/)).toBeVisible();
+  await main(page).getByRole('link', { name: 'Edit transfers', exact: true }).click();
+  const reserve = field(page, 'Transfer to the statutory reserve');
+  await expect(reserve).toHaveAccessibleDescription(/At least .*100,000\.00/);
+  await reserve.fill('90000');
+  await button(page, 'Save changes').click();
+  await expect(page.getByRole('heading', { level: 1, name: RECORD_HEADING })).toBeVisible();
+  await expect(mainText(page, /gets .*90,000\.00, below the minimum of/)).toBeVisible();
+});
+
 test('an approver finds it under Approvals, posts it, and follows its journal back', async ({
   page,
   context,

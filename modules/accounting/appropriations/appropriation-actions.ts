@@ -3,7 +3,6 @@
 import { refresh } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
-import { BackendApiError } from '@/auth/backend-api';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
@@ -22,7 +21,7 @@ import {
   valuesFromForm,
 } from './appropriation-form-schema';
 import type { AppropriationTransition } from './appropriation-rules';
-import { APPROPRIATIONS, readAppropriation } from './appropriation-service';
+import { APPROPRIATIONS } from './appropriation-service';
 
 const failed = (): ActionResult => ({
   ok: false,
@@ -43,12 +42,16 @@ async function settle(run: () => Promise<ActionResult>): Promise<ActionResult> {
 }
 
 /** The verb that reaches the URL is re-derived from fixed literals, never passed through. */
-function appropriationVerb(action: string): AppropriationTransition | null {
+function appropriationVerb(
+  action: string,
+): Exclude<AppropriationTransition, 'cancelStranded'> | 'cancel-stranded' | null {
   switch (action) {
     case 'submit':
       return 'submit';
     case 'cancel':
       return 'cancel';
+    case 'cancelStranded':
+      return 'cancel-stranded';
     case 'approve':
       return 'approve';
     case 'reject':
@@ -60,45 +63,38 @@ function appropriationVerb(action: string): AppropriationTransition | null {
   }
 }
 
-/** The status a content-judging act expects; the platform takes no row version on either. */
-const JUDGED_FROM: Partial<Record<AppropriationTransition, string>> = {
-  submit: 'DRAFT',
-  approve: 'PENDING_APPROVAL',
-};
+/** These judge what the page showed, so they name its version; the rest take none. */
+const JUDGES: readonly AppropriationTransition[] = ['submit', 'approve', 'reject'];
+const REASON_REQUIRED: readonly AppropriationTransition[] = ['reject', 'reverse', 'cancelStranded'];
 
 const reasonText = z.string({ error: REASON_MIN }).trim();
 const reasonRequired = reasonText.min(3, REASON_MIN).max(APPROPRIATION_TEXT_MAX, REASON_TOO_LONG);
 const reasonOptional = reasonText.max(APPROPRIATION_TEXT_MAX, REASON_TOO_LONG).optional();
 
-const transitionInput = (verb: AppropriationTransition) =>
+const transitionInput = (action: AppropriationTransition) =>
   z.object({
     idempotencyKey: z.uuid(),
     appropriationId: uuidSchema,
     rowVersion: z.coerce.number().int().min(0),
-    reason: verb === 'reject' || verb === 'reverse' ? reasonRequired : reasonOptional,
+    reason: REASON_REQUIRED.includes(action) ? reasonRequired : reasonOptional,
     postingDate: z.union([z.literal(''), z.iso.date('Enter a valid date.')]).optional(),
   });
 
-/** What each act sends: submit has no body, and only a reversal takes a date. */
+/** What each act sends: submit takes no reason, and only a reversal takes a date. */
 function bodyOf(
-  verb: AppropriationTransition,
-  input: { reason?: string; postingDate?: string },
-): Record<string, string> {
-  if (verb === 'submit') return {};
+  action: AppropriationTransition,
+  input: { rowVersion: number; reason?: string; postingDate?: string },
+): Record<string, string | number> {
   return {
-    ...(input.reason ? { reason: input.reason } : {}),
-    ...(verb === 'reverse' && input.postingDate
+    ...(JUDGES.includes(action) ? { row_version: input.rowVersion } : {}),
+    ...(input.reason && action !== 'submit' ? { reason: input.reason } : {}),
+    ...(action === 'reverse' && input.postingDate
       ? { posting_date: toWireDate(input.postingDate) }
       : {}),
   };
 }
 
-/**
- * Submit, cancel, approve, reject or reverse. Submit and approve judge the content, and the platform
- * can't tell whether it is the content the page showed, so it is read again first and a newer
- * version is refused as stale. That is only judged while it still waits for the act: once it has
- * moved on, the platform answers, so a retry replays its first success.
- */
+/** Submit, cancel, approve, reject or reverse. One that changed since the page was read is refused as stale. */
 export async function appropriationTransitionAction(
   id: string,
   action: AppropriationTransition,
@@ -109,21 +105,14 @@ export async function appropriationTransitionAction(
   if (verb === null) return failed();
   formData.set('appropriationId', id);
   return settle(async () => {
-    const result = await runServerAction(transitionInput(verb), formData, async (input) => {
-      const expected = JUDGED_FROM[verb];
-      if (expected !== undefined) {
-        const now = await readAppropriation(input.appropriationId);
-        if (now.status === expected && now.rowVersion !== input.rowVersion) {
-          throw new BackendApiError(409, { code: 'accounting.appropriation_stale' });
-        }
-      }
+    const result = await runServerAction(transitionInput(action), formData, async (input) => {
       await apiPost(
         `${APPROPRIATIONS}/${input.appropriationId}/${verb}`,
-        bodyOf(verb, input),
+        bodyOf(action, input),
         input.idempotencyKey,
       );
     });
-    return namedFailure(result, TRANSITION_FAILURES[verb]);
+    return namedFailure(result, TRANSITION_FAILURES[action]);
   });
 }
 

@@ -72,6 +72,36 @@ test('submits once, replays a retry, and keeps a draft from a decision', async (
   await refused(await caller.post(`${SEEDED}/approve`), 403, 'forbidden');
 });
 
+test('decides only on the version that was read, when one is named', async ({ request }) => {
+  const caller = await run(request, 'appropriation-draft-as-preparer');
+  await refused(
+    await caller.post(`${SEEDED}/submit`, { row_version: 4 }),
+    409,
+    'accounting.appropriation_stale',
+  );
+  const sent = await itemOf(await caller.post(`${SEEDED}/submit`, { row_version: 0 }));
+  expect(sent.status).toBe('PENDING_APPROVAL');
+});
+
+test('says what an open one is measured against, and lets an administrator cancel it', async ({
+  request,
+}) => {
+  const caller = await run(request, 'appropriation-draft-as-administrator');
+  expect(await itemOf(await caller.get(SEEDED))).toMatchObject({
+    limits: { minimum_percent: '20', retained_earnings: '650000.000000' },
+  });
+  await refused(
+    await caller.post(`${SEEDED}/cancel-stranded`, { reason: ' ' }),
+    422,
+    'accounting.draft_cancel_reason_required',
+  );
+  await itemOf(await caller.post(`${SEEDED}/cancel-stranded`, { reason: 'They left' }));
+  expect(await itemOf(await caller.get(SEEDED))).toMatchObject({
+    status: 'CANCELLED',
+    limits: null,
+  });
+});
+
 test('refuses a submission while the pack holds no minimum', async ({ request }) => {
   const caller = await run(request, 'appropriation-no-minimum-as-preparer');
   await refused(await caller.post(`${SEEDED}/submit`), 409, 'regulatory.parameter_missing');

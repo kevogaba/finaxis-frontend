@@ -21,6 +21,11 @@ export function appropriationWire(overrides: Record<string, unknown> = {}) {
     net_surplus: '5000.000000',
     functional_currency_code: 'KES',
     minimum_percent: null,
+    limits: {
+      minimum_percent: '20',
+      minimum_reserve: '1000.000000',
+      retained_earnings: '9000.000000',
+    },
     pack_version_id: null,
     narrative: 'As resolved at the AGM',
     status: 'DRAFT',

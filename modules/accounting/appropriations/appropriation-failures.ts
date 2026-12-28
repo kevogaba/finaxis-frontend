@@ -150,6 +150,11 @@ const NOT_THE_MAKER = say('Only the person who created this draft can do this.')
 export const TRANSITION_FAILURES: Readonly<Record<AppropriationTransition, Failures>> = {
   submit: { ...COMMON, ...RULES, appropriation_not_the_maker: NOT_THE_MAKER },
   cancel: { ...COMMON, appropriation_not_the_maker: NOT_THE_MAKER },
+  cancelStranded: {
+    ...COMMON,
+    draft_cancel_reason_required: onField('reason', REASON_MIN),
+    draft_cancel_reason_too_long: onField('reason', REASON_TOO_LONG),
+  },
   approve: {
     ...COMMON,
     ...RULES,

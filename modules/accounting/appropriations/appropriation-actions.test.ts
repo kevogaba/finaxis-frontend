@@ -3,19 +3,17 @@ import type { ActionResult } from '@/lib/api/action-result';
 import { APPROPRIATION_ID, appropriation, appropriationWire } from './appropriation-fixtures';
 import { appropriationBody, formValuesOf } from './appropriation-form-schema';
 
-const { apiPost, apiPut, readAppropriation, redirect, rethrow } = vi.hoisted(() => ({
+const { apiPost, apiPut, redirect, rethrow } = vi.hoisted(() => ({
   apiPut: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   redirect: vi.fn<(path: string) => void>(),
   rethrow: vi.fn<(error: unknown) => void>(),
   apiPost: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  readAppropriation: vi.fn<(id: string) => Promise<unknown>>(),
 }));
 vi.mock('next/navigation', () => ({ redirect, unstable_rethrow: rethrow }));
 vi.mock('next/cache', () => ({ refresh: vi.fn() }));
 vi.mock('@/lib/api/tenant-api', () => ({ apiPost, apiPut }));
 vi.mock('./appropriation-service', () => ({
   APPROPRIATIONS: '/api/v1/accounting/surplus-appropriations',
-  readAppropriation,
 }));
 // The real one reads the request; this keeps its contract: validate, run, and turn a refusal into
 // a failure with its code.
@@ -70,30 +68,34 @@ describe('appropriationTransitionAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     apiPost.mockResolvedValue({});
-    readAppropriation.mockResolvedValue(appropriation());
   });
 
-  it('submits with no reason, after checking the version', async () => {
+  it('names the version the page showed when it submits, approves or rejects', async () => {
     expect((await act('submit', { reason: 'ignored' })).ok).toBe(true);
-    expect(apiPost).toHaveBeenCalledWith(`${PATH}/submit`, {}, KEY);
-  });
-
-  it('will not judge a version the page did not show', async () => {
-    readAppropriation.mockResolvedValue(
-      appropriation({ status: 'PENDING_APPROVAL', rowVersion: 5 }),
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/submit`, { row_version: 3 }, KEY);
+    await act('approve', { reason: 'Agreed' });
+    expect(apiPost).toHaveBeenLastCalledWith(
+      `${PATH}/approve`,
+      { row_version: 3, reason: 'Agreed' },
+      KEY,
+    );
+    apiPost.mockRejectedValueOnce(
+      new BackendApiError(409, { code: 'accounting.appropriation_stale' }),
     );
     expect(failed(await act('approve')).formError).toMatch(/changed after you opened it/);
-    expect(apiPost).not.toHaveBeenCalled();
   });
 
-  it('lets the platform answer once it has moved on, so a retry replays', async () => {
-    readAppropriation.mockResolvedValue(appropriation({ status: 'POSTED', rowVersion: 5 }));
-    expect((await act('approve', { reason: 'Agreed' })).ok).toBe(true);
-    expect(apiPost).toHaveBeenCalledWith(`${PATH}/approve`, { reason: 'Agreed' }, KEY);
+  it('cancels an abandoned draft with a reason', async () => {
+    await act('cancelStranded', { reason: 'They left' });
+    expect(apiPost).toHaveBeenLastCalledWith(
+      `${PATH}/cancel-stranded`,
+      { reason: 'They left' },
+      KEY,
+    );
   });
 
-  it('needs a reason to reject or reverse', async () => {
-    for (const action of ['reject', 'reverse'] as const) {
+  it('needs a reason to reject, reverse or cancel an abandoned draft', async () => {
+    for (const action of ['reject', 'reverse', 'cancelStranded'] as const) {
       failed(await act(action, { reason: ' ' }));
     }
     expect(apiPost).not.toHaveBeenCalled();
@@ -103,7 +105,11 @@ describe('appropriationTransitionAction', () => {
     await act('reverse', { reason: 'Wrong amount', postingDate: '' });
     expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/reverse`, { reason: 'Wrong amount' }, KEY);
     await act('reject', { reason: 'Wrong amount', postingDate: '2026-04-02' });
-    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/reject`, { reason: 'Wrong amount' }, KEY);
+    expect(apiPost).toHaveBeenLastCalledWith(
+      `${PATH}/reject`,
+      { row_version: 3, reason: 'Wrong amount' },
+      KEY,
+    );
     await act('reverse', { reason: 'Wrong amount', postingDate: '2026-04-02' });
     expect(apiPost).toHaveBeenLastCalledWith(
       `${PATH}/reverse`,

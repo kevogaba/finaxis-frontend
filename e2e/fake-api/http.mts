@@ -334,3 +334,13 @@ export function respondToError(
     origin,
   );
 }
+
+/** The optional `row_version` of an act: the version the caller read, or null when they did not say. */
+export function readVersionField(body: Record<string, unknown>): number | null {
+  const value = body.row_version ?? null;
+  if (value === null) return null;
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    throw problem(400, 'invalid_json', 'Malformed request body.');
+  }
+  return value;
+}

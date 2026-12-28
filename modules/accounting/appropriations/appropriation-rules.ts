@@ -1,9 +1,10 @@
 import { withViews } from '@/auth/permission-views';
 import { canAllTenantWide, canTenantWide, type PermissionHolder } from '@/auth/permissions';
-import { sumAmounts } from '@/lib/accounting/money';
+import { compareAmounts, formatAmount, sumAmounts } from '@/lib/accounting/money';
 import type { Appropriation, AppropriationLine } from './appropriation-contract';
 
-export type AppropriationTransition = 'submit' | 'cancel' | 'approve' | 'reject' | 'reverse';
+export type AppropriationTransition =
+  'submit' | 'cancel' | 'cancelStranded' | 'approve' | 'reject' | 'reverse';
 /** What the record offers: its transitions, and the form that changes a draft. */
 export type AppropriationAction = AppropriationTransition | 'edit';
 
@@ -26,6 +27,40 @@ function canReverseAppropriations(holder: PermissionHolder): boolean {
   return canReadAppropriations(holder) && canAllTenantWide(holder, withViews(['journal.reverse']));
 }
 
+/** An administrator's way out of a draft whose maker has left. */
+function canCancelStranded(holder: PermissionHolder): boolean {
+  return (
+    canReadAppropriations(holder) &&
+    canAllTenantWide(holder, withViews(['accounting_draft.cancel']))
+  );
+}
+
+/** What the platform would refuse about the lines as things stand, before anyone submits them. */
+export function limitWarnings({
+  lines,
+  limits,
+  functionalCurrencyCode: currency,
+}: Pick<Appropriation, 'lines' | 'limits' | 'functionalCurrencyCode'>): string[] {
+  if (limits === null) return [];
+  const own = lines ?? [];
+  const reserve = sumAmounts(
+    own.filter((line) => line.kind === 'STATUTORY_RESERVE').map((line) => line.amount),
+  );
+  const { minimumReserve, retainedEarnings } = limits;
+  return [
+    ...(minimumReserve !== null && compareAmounts(reserve, minimumReserve) < 0
+      ? [
+          `The statutory reserve gets ${formatAmount(reserve, currency)}, below the minimum of ${formatAmount(minimumReserve, currency)}.`,
+        ]
+      : []),
+    ...(retainedEarnings !== null && compareAmounts(linesTotal(own), retainedEarnings) > 0
+      ? [
+          `The transfers take ${formatAmount(linesTotal(own), currency)}, more than the ${formatAmount(retainedEarnings, currency)} retained earnings holds.`,
+        ]
+      : []),
+  ];
+}
+
 /** A rejected one is a draft again: the platform keeps who rejected it and why. */
 export function isRejectedDraft(appropriation: Pick<Appropriation, 'status' | 'decidedBy'>) {
   return appropriation.status === 'DRAFT' && appropriation.decidedBy !== null;
@@ -39,7 +74,7 @@ export function linesTotal(lines: readonly AppropriationLine[]): string {
 /**
  * What the reader may do now, and the note when the next step waits on someone else. A draft is its
  * maker's alone, the maker and the submitter never decide, and none of the three people who made,
- * submitted or approved it reverses it.
+ * submitted or approved it reverses it. An administrator may cancel a draft that isn't theirs.
  */
 export function appropriationNextSteps(
   holder: PermissionHolder,
@@ -48,14 +83,16 @@ export function appropriationNextSteps(
 ): { actions: AppropriationAction[]; note?: string } {
   const isMaker = appropriation.createdBy === userId || appropriation.submittedBy === userId;
   switch (appropriation.status) {
-    case 'DRAFT':
-      if (!canPrepareAppropriations(holder)) return { actions: [] };
+    case 'DRAFT': {
+      const stranded: AppropriationAction[] = canCancelStranded(holder) ? ['cancelStranded'] : [];
+      if (!canPrepareAppropriations(holder)) return { actions: stranded };
       return appropriation.createdBy === userId
         ? { actions: ['submit', 'edit', 'cancel'] }
         : {
-            actions: [],
-            note: 'Only the person who created this draft can change, submit or cancel it.',
+            actions: stranded,
+            note: 'Only the person who created this draft can change or submit it; if they no longer can, an administrator can cancel it.',
           };
+    }
     case 'PENDING_APPROVAL':
       if (isMaker) {
         return {

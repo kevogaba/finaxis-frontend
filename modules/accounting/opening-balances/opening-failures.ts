@@ -183,6 +183,10 @@ const SELF_APPROVAL = say('You prepared these opening balances, so someone else 
 export type OpeningTransition =
   'submit' | 'approve' | 'reject' | 'cancel' | 'cancelStranded' | 'reverse';
 
+const CHANGED_BEFORE_DECIDING = say(
+  'These opening balances changed after you opened this page. Refresh and check them before you decide.',
+);
+
 export const TRANSITION_FAILURES: Readonly<Record<OpeningTransition, Failures>> = {
   submit: {
     ...COMMON,
@@ -205,9 +209,7 @@ export const TRANSITION_FAILURES: Readonly<Record<OpeningTransition, Failures>> 
     organisation_not_postable: say(CONTENT.organisation_not_postable ?? ''),
     opening_batch_transition_not_allowed: NOT_PENDING,
     opening_batch_self_approval: SELF_APPROVAL,
-    opening_batch_stale: say(
-      'These opening balances changed after you opened this page. Refresh and check them before you decide.',
-    ),
+    opening_batch_stale: CHANGED_BEFORE_DECIDING,
   },
   reject: {
     ...COMMON,
@@ -215,6 +217,7 @@ export const TRANSITION_FAILURES: Readonly<Record<OpeningTransition, Failures>> 
     opening_reject_reason_required: onField('reason', REASON_MIN),
     opening_batch_transition_not_allowed: NOT_PENDING,
     opening_batch_self_approval: SELF_APPROVAL,
+    opening_batch_stale: CHANGED_BEFORE_DECIDING,
   },
   cancel: {
     ...COMMON,

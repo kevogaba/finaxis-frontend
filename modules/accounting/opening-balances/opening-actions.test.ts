@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '@/lib/api/action-result';
-import { BATCH_ID, CASH, openingBatch } from './opening-fixtures';
+import { BATCH_ID, CASH } from './opening-fixtures';
+import type { OpeningTransition } from './opening-failures';
 
-const { apiPatch, apiPost, apiPut, readOpeningBatch, redirect } = vi.hoisted(() => ({
+const { apiPatch, apiPost, apiPut, redirect } = vi.hoisted(() => ({
   apiPatch: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   apiPost: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   apiPut: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-  readOpeningBatch: vi.fn<(id: string) => Promise<unknown>>(),
   redirect: vi.fn((to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
   }),
@@ -19,7 +19,6 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/cache', () => ({ refresh: vi.fn() }));
 vi.mock('@/lib/api/tenant-api', () => ({ apiPatch, apiPost, apiPut }));
-vi.mock('./opening-service', () => ({ readOpeningBatch }));
 // The real one reads the request; this keeps its contract: validate, run, and turn a refusal into
 // a failure with its code, letting a redirect through.
 vi.mock('@/lib/api/action-result', () => ({
@@ -96,7 +95,7 @@ const CREATED = {
 
 describe('opening balance actions', () => {
   beforeEach(() => {
-    [apiPatch, apiPost, apiPut, readOpeningBatch].forEach((mock) => {
+    [apiPatch, apiPost, apiPut].forEach((mock) => {
       mock.mockReset();
       mock.mockResolvedValue({});
     });
@@ -213,31 +212,36 @@ describe('opening balance actions', () => {
     ).toMatchObject({ rowProblems });
   });
 
-  it('submits with no reason, after checking the version', async () => {
-    readOpeningBatch.mockResolvedValueOnce(openingBatch());
-    const result = await actions.openingTransitionAction(BATCH_ID, 'submit', null, form({}));
-    expect(result.ok).toBe(true);
-    expect(apiPost).toHaveBeenCalledWith(`${PATH}/submit`, {}, KEY);
+  it('names the version the page showed when it submits, approves or rejects', async () => {
+    const act = (action: OpeningTransition, reason: string) =>
+      actions.openingTransitionAction(BATCH_ID, action, null, form({ reason }));
+    expect((await act('submit', 'ignored')).ok).toBe(true);
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/submit`, { row_version: 3 }, KEY);
+    await act('approve', '');
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/approve`, { row_version: 3 }, KEY);
+    await act('reject', 'Check the cash');
+    expect(apiPost).toHaveBeenLastCalledWith(
+      `${PATH}/reject`,
+      { row_version: 3, reason: 'Check the cash' },
+      KEY,
+    );
+    await act('cancel', 'No longer needed');
+    expect(apiPost).toHaveBeenLastCalledWith(`${PATH}/cancel`, { reason: 'No longer needed' }, KEY);
   });
 
-  it('will not approve a version the page did not show', async () => {
-    readOpeningBatch.mockResolvedValueOnce(
-      openingBatch({ status: 'PENDING_APPROVAL', rowVersion: 4 }),
-    );
-    const result = failed(
-      await actions.openingTransitionAction(BATCH_ID, 'approve', null, form({})),
-    );
-    expect(result.formError).toContain('Refresh and check them before you decide');
-    expect(apiPost).not.toHaveBeenCalled();
-  });
-
-  it('lets the platform answer once the batch has moved on, so a retry replays', async () => {
-    readOpeningBatch.mockResolvedValueOnce(openingBatch({ status: 'POSTED', rowVersion: 4 }));
-    expect((await actions.openingTransitionAction(BATCH_ID, 'approve', null, form({}))).ok).toBe(
-      true,
-    );
-    expect(apiPost).toHaveBeenCalledTimes(1);
-  });
+  it.each(['submit', 'approve', 'reject'] as const)(
+    'says a stale %s was refused',
+    async (action) => {
+      apiPost.mockRejectedValueOnce(refuse('opening_batch_stale'));
+      const answer = await actions.openingTransitionAction(
+        BATCH_ID,
+        action,
+        null,
+        form({ reason: 'A reason' }),
+      );
+      expect(failed(answer).formError).toContain('changed after you opened this page');
+    },
+  );
 
   it('needs a reason to reject, reverse or cancel an abandoned draft', async () => {
     for (const action of ['reject', 'reverse', 'cancelStranded'] as const) {
@@ -262,7 +266,6 @@ describe('opening balance actions', () => {
     ['reverse', 'opening_batch_self_reversal', /someone else must reverse/],
     ['reverse', 'opening_after_first_journal', /can't be reversed any more/],
   ] as const)('names the %s refusal %s', async (action, code, sentence) => {
-    readOpeningBatch.mockResolvedValueOnce(openingBatch({ status: 'OTHER' }));
     apiPost.mockRejectedValueOnce(refuse(code));
     const result = failed(
       await actions.openingTransitionAction(BATCH_ID, action, null, form({ reason: 'A reason' })),

@@ -6,7 +6,15 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, stringField, UUID } from '../http.mts';
+import {
+  objectBody,
+  pageOf,
+  problem,
+  readBody,
+  readVersionField,
+  stringField,
+  UUID,
+} from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { sendNamed } from '../named.mts';
@@ -384,6 +392,9 @@ function requireNoOtherJournal(state: RunState): void {
   if (other) throw afterFirstJournal();
 }
 
+const stale = () =>
+  refuse(409, 'opening_batch_stale', 'The opening batch changed since it was read.');
+
 /** The maker's acts: found, theirs, still a draft, and (where one is sent) the version they read. */
 export function makersDraft(
   context: RouteContext,
@@ -398,7 +409,7 @@ export function makersDraft(
     throw refuse(409, 'opening_batch_not_editable', 'The batch is not a draft.');
   }
   if (rowVersion !== undefined && rowVersion !== batch.rowVersion) {
-    throw refuse(409, 'opening_batch_stale', 'The batch changed since it was read.');
+    throw stale();
   }
   return batch;
 }
@@ -884,15 +895,29 @@ type Act = (
   reason: string | null,
 ) => { batch: FakeOpeningBatch; journals?: readonly FakeJournalEntry[] };
 
-/** A decision: its permission, an optional `{reason}` body (never `row_version`), then the act. */
+/** The status a decision that may name the version it judges starts from; the rest take none. */
+const JUDGED_FROM: Partial<Record<string, string>> = {
+  submit: 'DRAFT',
+  approve: 'PENDING_APPROVAL',
+  reject: 'PENDING_APPROVAL',
+};
+
+/** A decision: its permission, its optional body, then the act. */
 function transition(verb: string, permission: string, act: Act): Route {
   return route('POST', `${BASE}/:batch_id/${verb}`, async (context) => {
     const caller = access(context, permission);
     const raw = await readBody(context.req);
-    // Submit has no body at all, so whatever is sent with it is ignored.
-    const body = raw === undefined || verb === 'submit' ? {} : objectBody(raw, ['reason']);
+    const judged = JUDGED_FROM[verb];
+    const keys = [
+      ...(verb === 'submit' ? [] : ['reason']),
+      ...(judged === undefined ? [] : ['row_version']),
+    ];
+    const body = raw === undefined ? {} : objectBody(raw, keys);
+    const read = readVersionField(body);
     const reason = stringField(body, 'reason', { required: false });
     sendIdempotent(context, body, () => {
+      const now = batchOr404(context.state, idParam(context));
+      if (read !== null && now.status === judged && now.rowVersion !== read) throw stale();
       const { batch, journals } = act(context, caller, reason);
       batch.rowVersion += 1;
       return batchWire(caller, batch, { journals });

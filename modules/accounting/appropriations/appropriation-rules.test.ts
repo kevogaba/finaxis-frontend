@@ -5,6 +5,7 @@ import {
   canPrepareAppropriations,
   canReadAppropriations,
   isRejectedDraft,
+  limitWarnings,
   linesTotal,
 } from './appropriation-rules';
 
@@ -29,9 +30,40 @@ describe('appropriation rules', () => {
     });
     expect(appropriationNextSteps(PREPARER, appropriation(), THIRD)).toEqual({
       actions: [],
-      note: 'Only the person who created this draft can change, submit or cancel it.',
+      note: 'Only the person who created this draft can change or submit it; if they no longer can, an administrator can cancel it.',
     });
     expect(appropriationNextSteps(APPROVER, appropriation(), THIRD)).toEqual({ actions: [] });
+  });
+
+  it('lets an administrator cancel a draft that is not theirs', () => {
+    const codes = ['accounting_draft.cancel', 'gl_account.view', 'journal.view'];
+    const administrator = holder([...codes, 'appropriation.prepare', 'appropriation.view']);
+    expect(appropriationNextSteps(administrator, appropriation(), THIRD).actions).toEqual([
+      'cancelStranded',
+    ]);
+    expect(appropriationNextSteps(administrator, appropriation(), MAKER).actions).toEqual([
+      'submit',
+      'edit',
+      'cancel',
+    ]);
+    // Without the appropriations' own view the administrator could not see what they cancelled.
+    expect(appropriationNextSteps(holder(codes), appropriation(), THIRD).actions).toEqual([]);
+  });
+
+  it('warns of a reserve below the minimum and of more than retained earnings holds', () => {
+    const limits = { minimumPercent: '20', minimumReserve: '1000.00', retainedEarnings: '1500.00' };
+    const warnings = (over: Partial<typeof limits>) =>
+      limitWarnings(appropriation({ limits: { ...limits, ...over } })).map((text) =>
+        text.replaceAll('\u00a0', ' '),
+      );
+    expect(warnings({})).toEqual([]);
+    expect(warnings({ minimumReserve: '1000.01', retainedEarnings: '1499.99' })).toEqual([
+      'The statutory reserve gets KES 1,000.00, below the minimum of KES 1,000.01.',
+      'The transfers take KES 1,500.00, more than the KES 1,499.99 retained earnings holds.',
+    ]);
+    const unknown = { minimumPercent: null, minimumReserve: null, retainedEarnings: null };
+    expect(limitWarnings(appropriation({ limits: unknown }))).toEqual([]);
+    expect(limitWarnings(appropriation({ limits: null }))).toEqual([]);
   });
 
   it('lets someone who neither made nor submitted it decide', () => {
