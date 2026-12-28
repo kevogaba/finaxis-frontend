@@ -74,3 +74,17 @@ export const settlementAccountSchema = z
 export type SettlementAccount = z.output<typeof settlementAccountSchema>;
 
 export const settlementAccountPageSchema = pageSchema(settlementAccountSchema);
+
+/** What the ledger says is on an approved account, against what it should keep. */
+export const accountBalanceSchema = z
+  .object({
+    balance: z.string().regex(/^-?\d+(\.\d+)?$/),
+    currency_code: z.string(),
+    position: z.enum(['BELOW', 'WITHIN', 'ABOVE']),
+  })
+  .transform(({ balance, currency_code, position }) => ({
+    balance,
+    currencyCode: currency_code,
+    position,
+  }));
+export type AccountBalance = z.output<typeof accountBalanceSchema>;

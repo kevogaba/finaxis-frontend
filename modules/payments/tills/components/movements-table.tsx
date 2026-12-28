@@ -12,6 +12,7 @@ import { payoutPath } from '../../payouts/payout-rules';
 import { receiptPath } from '../../receipts/receipt-rules';
 import { transferPath } from '../../transfers/transfer-rules';
 import type { MovementType, TillMovement } from '../till-contract';
+import { movementPath } from '../../movements/movement-rules';
 import { formatCash } from '../till-rules';
 
 const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const;
@@ -29,7 +30,12 @@ const LABELS: Record<MovementType, string> = {
 
 /** Where what a movement was made for has a page. */
 const PAGES: Partial<Record<NonNullable<TillMovement['origin']>['type'], (id: string) => string>> =
-  { CASH_TRANSFER: transferPath, RECEIPT: receiptPath, PAYOUT: payoutPath };
+  {
+    CASH_TRANSFER: transferPath,
+    TREASURY_TRANSFER: movementPath,
+    RECEIPT: receiptPath,
+    PAYOUT: payoutPath,
+  };
 
 /** One page of the cash in and out of somebody's day, the newest first. */
 export function MovementsTable({

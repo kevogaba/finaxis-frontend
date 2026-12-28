@@ -400,6 +400,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   answers on its record (the latest 10 of those the platform sends whole) are a fifty-first, named exception: lookups and one record's
   own history, no licence for an unbounded list. The list is paginated, and the form's Employer picker is the option set described above
   (plan `docs/superpowers/plans/2026-12-27-payments-19-unidentified-money.md`).
+  The movement form's vaults and accounts (`modules/payments/movements`: one page of 100 vaults and one of 100 approved accounts,
+  saying so when there are more) and the statement lines that may show an arrival (those of the same amount in the account's newest
+  10 statements, 100 lines each) are a fifty-second, named exception: a picker's option set and a lookup, no licence for an unbounded
+  list. The movements are paginated (plan `docs/superpowers/plans/2026-12-27-payments-20-bank-movements.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

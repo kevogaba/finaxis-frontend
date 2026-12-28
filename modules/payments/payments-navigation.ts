@@ -48,7 +48,7 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     requiresAny: [TILL_VIEW],
     anyBranch: true,
     // The page's other tabs, with their records.
-    ownPages: /^\/payments\/(cash-transfers|teller-approvals)(\/|$)/,
+    ownPages: /^\/payments\/(cash-transfers|bank-movements|teller-approvals)(\/|$)/,
   },
   {
     href: '/payments/statements',

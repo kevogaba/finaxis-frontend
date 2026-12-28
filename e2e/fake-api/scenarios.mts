@@ -42,6 +42,7 @@ import type {
   FakeReceiptPart,
   FakeTillMovement,
   FakeTillSession,
+  FakeTreasuryTransfer,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeChangeSide,
@@ -4036,7 +4037,7 @@ function differencesScenario(importedBy: string = IDS.checker, independent = tru
   const state = withAdminPermission(
     files,
     ...['statement.view', 'statement.import', 'reconciliation_exception.resolve'],
-    ...['receipt.view', 'journal.view'],
+    ...['receipt.view', 'journal.view', 'till.view'],
   );
   const lines: FakeStatementLine[] = [];
   const line = (
@@ -4067,6 +4068,9 @@ function differencesScenario(importedBy: string = IDS.checker, independent = tru
   return {
     ...state,
     settlementAccounts,
+    treasuryTransfers: bankMovementsSeed()
+      .filter(({ id }) => id === MOVEMENT_IDS.late)
+      .map((movement) => ({ ...movement, id: MOVEMENT_IDS.overdue })),
     statements: statements?.map((one) => ({ ...one, uploadedBy: importedBy })),
     paymentFiles: state.paymentFiles?.map((file) => ({
       ...file,
@@ -4097,7 +4101,7 @@ function differencesScenario(importedBy: string = IDS.checker, independent = tru
       }),
       difference({
         ...{ id: DIFFERENCE_IDS.transfer, problem: 'TRANSFER_OVERDUE', settleBy: null },
-        record: { kind: 'TRANSFER', id: '5f000000-0000-4000-8000-000000001590' },
+        record: { kind: 'TRANSFER', id: MOVEMENT_IDS.overdue },
       }),
       difference({
         ...{ id: DIFFERENCE_IDS.balance, problem: 'BALANCE_DIFFERS' },
@@ -4536,6 +4540,125 @@ function ownTransferScenario(secondPerson: boolean): RunState {
         },
       ],
     }),
+  };
+}
+
+/** Money between the vault, the bank and the float (platform #576), in the 5f block. */
+export const MOVEMENT_IDS = {
+  /** From the vault to the bank, asked for by the second checker. */
+  asked: '5f000000-0000-4000-8000-000000001701',
+  /** From the bank to the float, asked for by whoever signs in. */
+  own: '5f000000-0000-4000-8000-000000001702',
+  /** From the vault to the bank, approved. */
+  ready: '5f000000-0000-4000-8000-000000001703',
+  /** From the bank to the float: a statement shows it, three days late. */
+  late: '5f000000-0000-4000-8000-000000001704',
+  /** From the bank to the vault. */
+  cash: '5f000000-0000-4000-8000-000000001705',
+  /** From the float to the bank, whose statement doesn't show it. */
+  notShown: '5f000000-0000-4000-8000-000000001706',
+  arrived: '5f000000-0000-4000-8000-000000001707',
+  /** The one the differences are about. */
+  overdue: '5f000000-0000-4000-8000-000000001590',
+} as const;
+
+function bankMovementsSeed(): FakeTreasuryTransfer[] {
+  const vault = { kind: 'VAULT', id: TILL_IDS.vault } as const;
+  const bank = { kind: 'ACCOUNT', id: SETTLEMENT_IDS.bank } as const;
+  const float = { kind: 'ACCOUNT', id: SETTLEMENT_IDS.float } as const;
+  const movement = (
+    over: Pick<FakeTreasuryTransfer, 'id' | 'from' | 'to' | 'amount'> &
+      Partial<FakeTreasuryTransfer>,
+  ): FakeTreasuryTransfer => ({
+    ...{ organisationId: IDS.greenfield, status: 'PENDING', expectedOn: '2026-09-08' },
+    ...{ requestReason: null, requestedBy: IDS.checker, requestedAt: '2026-09-07T06:00:00Z' },
+    ...{ decidedBy: null, decidedAt: null, decisionReason: null, selfApproved: false },
+    ...{ reference: null, sentBy: null, sentJournalId: null, receivedBy: null },
+    ...{ receivedAt: null, receivedJournalId: null, cancelledBy: null, cancelledAt: null },
+    cancelReason: null,
+    ...over,
+  });
+  const approved = { status: 'APPROVED', decidedBy: IDS.jane } as const;
+  const sent = {
+    status: 'SENT',
+    decidedBy: IDS.jane,
+    sentBy: IDS.checker,
+    sentJournalId: '5f000000-0000-4000-8000-000000001791',
+  } as const;
+  return [
+    movement({
+      ...{ id: MOVEMENT_IDS.asked, from: vault, to: bank, amount: '400000' },
+      ...{ requestReason: 'More than the vault may keep.', requestedAt: '2026-09-07T09:30:00Z' },
+    }),
+    movement({
+      ...{ id: MOVEMENT_IDS.own, from: bank, to: float, amount: '50000' },
+      ...{ requestedBy: IDS.jane, requestedAt: '2026-09-07T09:10:00Z' },
+    }),
+    movement({
+      ...{ id: MOVEMENT_IDS.ready, from: vault, to: bank, amount: '75000', ...approved },
+      ...{ decidedAt: '2026-09-07T08:40:00Z', requestedAt: '2026-09-07T08:20:00Z' },
+    }),
+    movement({
+      ...{ id: MOVEMENT_IDS.cash, from: bank, to: vault, amount: '60000', ...sent },
+      ...{ expectedOn: '2026-09-07', requestedAt: '2026-09-07T07:00:00Z' },
+      ...{ decidedAt: '2026-09-07T07:05:00Z', reference: 'CHQ 000771' },
+    }),
+    movement({
+      ...{ id: MOVEMENT_IDS.notShown, from: float, to: bank, amount: '30000', ...sent },
+      ...{ expectedOn: '2026-09-07', requestedAt: '2026-09-06T07:00:00Z' },
+      decidedAt: '2026-09-06T07:05:00Z',
+    }),
+    movement({
+      ...{ id: MOVEMENT_IDS.late, from: bank, to: float, amount: '500000', ...sent },
+      ...{ expectedOn: '2026-09-04', requestedAt: '2026-09-03T07:00:00Z' },
+      ...{ decidedAt: '2026-09-03T07:05:00Z', reference: 'FT26246FL01' },
+    }),
+    movement({
+      ...{ id: MOVEMENT_IDS.arrived, from: vault, to: bank, amount: '300000', ...sent },
+      ...{ status: 'RECEIVED', expectedOn: '2026-09-02', requestedAt: '2026-09-01T07:00:00Z' },
+      ...{ decidedAt: '2026-09-01T07:05:00Z', receivedBy: IDS.jane },
+      ...{ receivedAt: '2026-09-02T08:00:00Z' },
+      receivedJournalId: '5f000000-0000-4000-8000-000000001792',
+    }),
+  ];
+}
+
+/** Whoever signs in holds the vault. */
+function movementsScenario(): RunState {
+  const base = statementsScenario();
+  const state = withAdminPermission(
+    base,
+    ...['till.view', 'till.manage', 'till_session.supervise', 'journal.reverse'],
+    ...MY_TILL_CODES,
+  );
+  const [first] = tillSessionsSeed(IDS.checker);
+  if (!first) throw new Error('The tills have a first day.');
+  return {
+    ...state,
+    settlementAccounts: state.settlementAccounts?.map((account) => {
+      if (account.id === SETTLEMENT_IDS.bank) return { ...account, balance: '1284650' };
+      if (account.id !== SETTLEMENT_IDS.float) return account;
+      return { ...account, floatMinimum: '100000', balance: '62400' };
+    }),
+    tills: tillsSeed(),
+    tillSessions: [
+      first,
+      {
+        ...{ ...first, id: '5f000000-0000-4000-8000-000000000109', tillId: TILL_IDS.vault },
+        ...{ tellerId: IDS.jane, openingBalance: '895000' },
+      },
+    ],
+    tillMovements: [],
+    treasuryTransfers: bankMovementsSeed(),
+    statementLines: [
+      ...(state.statementLines ?? []),
+      {
+        ...{ id: '5f000000-0000-4000-8000-000000001781', statementId: STATEMENT_IDS.settled },
+        ...{ lineNumber: 9, bookedOn: '2026-09-05', direction: 'IN', amount: '500000.00' },
+        ...{ reference: 'QX77FLOAT', details: 'FLOAT TOP UP', counterparty: null },
+        ...{ memberNumber: null, result: 'UNMATCHED' },
+      },
+    ],
   };
 }
 
@@ -8688,6 +8811,7 @@ const BUILDERS = {
     ...withAdminPermission(tillsScenario(), ...MY_TILL_CODES),
     cashTransfers: [],
   }),
+  'bank-movements': () => movementsScenario(),
   'my-till': () => myTillScenario(),
   'my-till-emptied': () =>
     myTillScenario(
