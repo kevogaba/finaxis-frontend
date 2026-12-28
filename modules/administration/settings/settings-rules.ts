@@ -41,6 +41,9 @@ export function settingsOf(
 export const EDITABLE_KEYS = [
   'default_timezone',
   'business_date_auto_advance_enabled',
+  'member_consent_wording_processing',
+  'member_consent_wording_marketing',
+  'member_consent_wording_credit_bureau',
   'member_number_prefix',
   'member_number_padding',
   'member_number_includes_branch_code',
@@ -67,11 +70,20 @@ export function mappingSetLabel(value: string, choices: MappingSetChoices | null
   return set ? `${set.code} · ${set.name}` : shortId(value);
 }
 
+const WORDING = {
+  field: 'Version',
+  pattern: /^[A-Za-z0-9._-]{1,40}$/,
+  problem: "Use one to 40 letters, digits, '.', '_' or '-'.",
+};
+
 /** The number and text settings an Edit dialog types, by key, with their field's name and the
  * catalogue's own rule (platform #532, ADR 0062 P7). */
 export const TYPED_SETTINGS: Partial<
   Record<string, { field: string; pattern: RegExp; problem: string }>
 > = {
+  member_consent_wording_processing: WORDING,
+  member_consent_wording_marketing: WORDING,
+  member_consent_wording_credit_bureau: WORDING,
   member_number_prefix: {
     field: 'Prefix',
     pattern: /^[A-Z0-9/-]{1,6}$/,

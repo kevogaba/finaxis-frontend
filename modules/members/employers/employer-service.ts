@@ -1,9 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
+import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import type { SelectOption } from '@/lib/countries';
-import { employerPageSchema, employerSchema } from './employer-contract';
+import { employerOptionPageSchema, employerPageSchema, employerSchema } from './employer-contract';
 import { employerListApiPath, type EmployerQuery } from './employer-query';
 
 /** One page of employers, by code. */
@@ -26,12 +27,16 @@ export interface EmployerChoices {
   capped: boolean;
 }
 
-/** The active employers a member can be linked to, by name: at most 500. */
+/** The active employers a member can be linked to, by name: at most 500. Who captures members may
+ * read them without the employer register. */
 export async function activeEmployerOptions(): Promise<EmployerChoices> {
   const options: SelectOption[] = [];
   let capped = false;
   for (let page = 0; page < CHOICE_PAGE_CEILING; page += 1) {
-    const result = await listEmployers({ status: 'ACTIVE', page, size: CHOICE_PAGE_SIZE });
+    const result = await apiGet(
+      `/api/v1/tenant/employers/capture-options${toQueryString({ page, size: CHOICE_PAGE_SIZE })}`,
+      employerOptionPageSchema,
+    );
     options.push(
       ...result.items.map(({ id, name, code }) => ({ value: id, label: `${name} (${code})` })),
     );

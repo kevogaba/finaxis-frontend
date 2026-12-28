@@ -1238,3 +1238,11 @@ requests for a member's agreement to guarantee (`/acknowledgements`) aren't show
   isn't a member of the institution (the platform's staff, the system) is left out, and a write's answer has `null`. Accounting's
   records do the same.
 - **`GET /auth/me`** answers `organisation.country_code`, the country a phone number without a `+` is read in.
+- **A member's record** also has `erased_at`, `pending_status_request_id`, `open_exit_id` and `import_batch_id`; a row has `erased_at`, and
+  the list leaves erased members out unless `include_erased=true`.
+- **Documents** say `payment_reference_withheld`, `content_type`, `size_bytes`, `uploaded_by` and `may_open`.
+- **Data requests** name the member (`member_number`, `display_name`), and `GET /data-subject-requests/response-period` gives the days to
+  answer (`response_days`, or `null`), under `data_subject_request.manage`.
+- **Consents** have `current_wordings`, by purpose, from the settings `member_consent_wording_processing`, `..._marketing` and
+  `..._credit_bureau`.
+- **`GET /tenant/employers/capture-options`** (paged, `q`) lists the active employers' id, code and name under `member.capture`.

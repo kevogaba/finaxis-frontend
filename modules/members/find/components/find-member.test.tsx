@@ -11,6 +11,7 @@ const { FindMember } = await import('./find-member');
 
 const ORG = 'org-1';
 const person = (displayName: string, id = 1): MemberSummary => ({
+  erasedAt: null,
   id: `1e000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
   memberNumber: null,
   memberType: 'INDIVIDUAL',

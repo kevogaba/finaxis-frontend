@@ -57,6 +57,11 @@ it('sends back what an edit doesn’t show, so that it isn’t cleared', () => {
     paymentReference: 'MP 77',
     expiresOn: '31-01-2030',
     uploadedAt: '2026-09-07T07:28:00Z',
+    referenceWithheld: false,
+    uploadedBy: null,
+    contentType: null,
+    sizeBytes: null,
+    mayOpen: undefined,
   };
   expect(documentDetailsWire(documentDetails(stored))).toEqual({
     expires_on: '31-01-2030',

@@ -19,6 +19,7 @@ describe('memberSummarySchema', () => {
   it('reads the platform row', () => {
     expect(memberSummarySchema.parse(WIRE)).toEqual({
       id: WIRE.id,
+      erasedAt: null,
       memberNumber: 'GF-000001',
       memberType: 'INDIVIDUAL',
       status: 'ACTIVE',

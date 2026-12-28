@@ -12,7 +12,7 @@ export type ProposalBlock = 'not-changeable' | 'erased' | 'pending' | 'no-access
 
 /** Why this person can't propose a change to the member, or `null` when they can. */
 export function proposalBlock(
-  member: Pick<MemberRecord, 'status' | 'homeBranchId' | 'displayName' | 'pendingChangeId'>,
+  member: Pick<MemberRecord, 'status' | 'homeBranchId' | 'erasedAt' | 'pendingChangeId'>,
   holder: PermissionHolder,
 ): ProposalBlock | null {
   if (!CHANGEABLE.includes(member.status)) return 'not-changeable';

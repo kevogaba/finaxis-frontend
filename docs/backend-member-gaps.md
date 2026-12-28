@@ -92,47 +92,52 @@ once a wording exists.
 **Resolution.** `GET /members/{id}/mandates`, paginated, with the role. Members of branches the reader cannot view are neither
 listed nor counted.
 
-## MG-13. An erased member is not marked (P1, Open)
+## MG-13. An erased member is not marked (P1, Answered)
 
 **Gap.** An erasure (`POST /data-subject-requests/{id}/approve-erasure`) keeps the member's status, and neither the record nor the
 list says that it happened. An erased draft stays under Drafts as "[erased]" for good, its author's identifiers still read
 `masked: false`, and every save is refused with `member.erased`.
 
-**Frontend handling.** A display name of exactly `[erased]` is read as erased and no change is offered. **Ask.** `erased_at` on
-the record and the row, and erased members left out of the list by default.
+**Frontend handling.** No change is offered to an erased record, and its page says that the details were erased.
 
-## MG-14. A data-subject request does not say whose it is (P1 for a data protection officer, Open)
+**Resolution.** `erased_at` on the record and the row, and the list leaves erased members out unless `include_erased=true`, in the platform's member facts pull request.
+
+## MG-14. A data-subject request does not say whose it is (P1 for a data protection officer, Answered)
 
 **Gap.** Requests and expired records carry `member_id` alone, and `data_subject_request.manage` and `.approve` need
 `data_subject_request.view`, not `member.view`. A role made of those codes can neither find a member to open a request for nor name
 the one a request is about. The list has no member filter either.
 
-**Frontend handling.** Names are looked up where the reader holds `member.view`, and a request is opened from the member's record.
-**Ask.** The member's number and name on each row, a `member_id` filter, and `member.view` paired with `.manage`.
+**Frontend handling.** The list and the request name the member. The name leads to the record for who may open it.
 
-## MG-15. Whether a request needs a due date is learnt from a refusal (P2, Open)
+**Resolution.** `member_number` and `display_name` on each request and expired record, and a `member_id` filter, in the platform's member reads pull request. **Still open:** `member.view` is not paired with `data_subject_request.manage`. Pairing them narrows roles that hold the one alone or widens what they see, so the owner decides.
+
+## MG-15. Whether a request needs a due date is learnt from a refusal (P2, Answered)
 
 **Gap.** `due_on` is required when the regulatory pack states no response period and refused when it states another date. No read says which.
 
-**Frontend handling.** The date is an optional field, and a refusal says at it whether one is needed. **Ask.** The response period, or null, under
-`data_subject_request.manage`.
+**Frontend handling.** The form leaves the date out and says how many days there are, or requires it where the regulations give none.
 
-## MG-16. Nothing lists the consent wordings (P2, Open)
+**Resolution.** `GET /data-subject-requests/response-period` answers `response_days`, or `null`, in the platform's member reads pull request.
+
+## MG-16. Nothing lists the consent wordings (P2, Answered)
 
 **Gap.** Recording a consent needs a `wording_version`, and no route or setting holds the versions or their text, so an officer types a
 code from paper into an entry that can never be corrected. `current` also holds one entry per purpose **and** channel, so a later refusal
 for every channel can stand beside an older grant for one.
 
-**Frontend handling.** The code is typed, and the later of the two entries is shown as the one in force. **Ask.** The current
-wording per purpose, as a list or a setting.
+**Frontend handling.** The version in use is filled in once a purpose is chosen, and an officer can type the one on an older form. The three settings are on the Members tab.
 
-## MG-17. An officer who captures may be unable to choose an employer (P2, Open)
+**Resolution.** Three tenant settings (`member_consent_wording_processing`, `..._marketing`, `..._credit_bureau`), and `current_wordings` with a member's consents, in the platform's member reads pull request. `current` still holds one entry per purpose and channel, and the later one decides.
+
+## MG-17. An officer who captures may be unable to choose an employer (P2, Answered)
 
 **Gap.** An employment names an `employer_id`, and only the employer list gives one. It needs `employer.view`, which nothing pairs
 with `member.capture`.
 
-**Frontend handling.** Adding an employment is left out without `employer.view`, and the page says why. **Ask.** Let `member.capture`
-list active employers (id, code and name).
+**Frontend handling.** Whoever captures members can add an employment.
+
+**Resolution.** `GET /tenant/employers/capture-options` under `member.capture`, in the platform's member reads pull request.
 
 ## MG-18. An officer may be unable to read the institution's country (P2, Answered)
 
@@ -151,15 +156,15 @@ as sent. A member's own phone number is checked and stored as E.164; these are n
 **Frontend handling.** Text that looks like a phone number must be a valid one and is sent as E.164. **Ask.** Do the same on the platform, or
 split the contact by type.
 
-## MG-20. A document says too little about itself (P2, Open)
+## MG-20. A document says too little about itself (P2, Answered)
 
 **Gap.** Three things about `GET /members/{id}/documents`. A withheld `payment_reference` is `null`, as one never recorded is. The answer
 has no kind of file, size or uploader, so a page can't offer a preview or say what it will download. And the officer who added an
 identity document can't open it to check it without `member_document.view`.
 
-**Frontend handling.** A proof of payment reads "Not shown to you" for a reader without the code. Documents are downloaded, never
-previewed. The author sees no download they may not make. **Ask.** A flag for what is withheld, the content type and size, and the
-author's own files while the application is a draft.
+**Frontend handling.** A document says what kind of file it is, its size and who added it. Files are still downloaded and never previewed.
+
+**Resolution.** `payment_reference_withheld`, `content_type`, `size_bytes`, `uploaded_by` and `may_open`, in the platform's member changes pull request. An application's author may open its files while it is a draft.
 
 ## MG-21. A change to an admitted member replaces a set whose values are masked (P1, Open)
 
@@ -192,18 +197,21 @@ a name needs `user.view`, and the start of the id is shown without it.
 regulations ask is still learned from the refusal. **Ask.** The unmet requirements on the change, and on an open
 review, as readiness has them for an application.
 
-## MG-24. A record does not say that an import brought the member in (P2, Open)
+## MG-24. A record does not say that an import brought the member in (P2, Answered)
 
 **Gap.** An imported member's numbers are checked after they are a member, and whoever uploaded or approved the import may not do
 it. The member's read says neither that they were imported nor by which batch, so a screen can't tell who approved it.
 
-**Frontend handling.** A member in the society with a number still to be checked is taken for an imported one: nobody else can have
-one. `created_by` is who uploaded; who approved learns it from the refusal. **Ask.** `import_batch_id` on the member.
+**Frontend handling.** The check of numbers is offered for the members an import brought in.
 
-## MG-25. A record does not say that a status change or an exit waits (P3, Open)
+**Resolution.** `import_batch_id` on the record, in the platform's member facts pull request.
+
+## MG-25. A record does not say that a status change or an exit waits (P3, Answered)
 
 **Gap.** `pending_change_id` says that a change waits. A status request and an exit have no such field, so the record needs two more
-reads on every page. **Frontend handling.** It makes them. **Ask.** `pending_status_request_id` and `open_exit_id` on the member.
+reads on every page. **Frontend handling.** The record reads a status request or an exit only where one waits.
+
+**Resolution.** `pending_status_request_id` and `open_exit_id` on the record, in the platform's member facts pull request.
 
 ## MG-26. A request does not say whether it needs a second person (P2, Answered)
 

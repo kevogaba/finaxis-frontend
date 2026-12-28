@@ -73,6 +73,11 @@ const detailsSchema = z
     pending_change_id: uuidSchema.nullable(),
     /** The business date of admission; `null` before it. */
     admitted_on: businessDateSchema.nullable(),
+    /** What waits, so the record reads it only then; absent where the platform doesn't say. */
+    pending_status_request_id: uuidSchema.nullish(),
+    open_exit_id: uuidSchema.nullish(),
+    /** The import that brought the member in. */
+    import_batch_id: uuidSchema.nullish(),
   })
   .transform((details) => ({
     preferredLanguage: details.preferred_language,
@@ -85,6 +90,9 @@ const detailsSchema = z
     statusReason: details.status_reason,
     pendingChangeId: details.pending_change_id,
     admittedOn: details.admitted_on,
+    pendingStatusRequestId: details.pending_status_request_id,
+    openExitId: details.open_exit_id,
+    importBatchId: details.import_batch_id,
   }));
 
 export const memberRecordSchema = z

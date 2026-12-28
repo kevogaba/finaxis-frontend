@@ -28,8 +28,8 @@ test.describe('data requests', () => {
     await expect(heading(page, 'Record a data request')).toBeVisible();
     await selectMuiOption(page, 'What they ask for', /Correction/);
     await main(page).getByRole('button', { name: 'Record request' }).click();
-    // The regulations here set no period, which only the refusal says.
-    await expect(mainText(page, /enter the date the answer is due/)).toBeVisible();
+    // The regulations here set no period, so the officer states the date.
+    await expect(mainText(page, 'Enter the last day to answer.')).toBeVisible();
     await main(page)
       .getByLabel(/^Due on/)
       .fill('2026-10-05');
@@ -109,7 +109,7 @@ test.describe('data requests', () => {
     );
   });
 
-  test('opens for somebody who can’t view the members, without their names', async ({
+  test('names the members for somebody who can’t open their records', async ({
     context,
     page,
   }, testInfo) => {
@@ -117,8 +117,26 @@ test.describe('data requests', () => {
     // The workspace opens on the one list they may read.
     await enterAdmin(page, '/members', { heading: 'Data requests' });
     await expect(page).toHaveURL((url) => url.pathname === PATH);
-    await expect(rows(page, 'Data requests').nth(1)).toContainText(/Member 1e000000/);
-    await expect(main(page).getByRole('link', { name: /Example/ })).toHaveCount(0);
+    await expect(rows(page, 'Data requests')).toHaveCount(5);
+    await expect(main(page).getByText(/^Member [0-9a-f]{8}$/)).toHaveCount(0);
+    // A name, and no link to a record they may not open.
+    await expect(rows(page, 'Data requests').nth(1).getByRole('link')).toHaveCount(1);
+  });
+
+  test('asks for no due date where the regulations set it', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'members-requests-dated');
+    await enterAdmin(page, `/members/${MEMBER_IDS.recorded}/data-requests/new`, {
+      heading: 'Record a data request',
+    });
+    await expect(mainText(page, /due 30 days later/)).toBeVisible();
+    await expect(main(page).getByLabel(/Due on/)).toHaveCount(0);
+    await main(page)
+      .getByRole('combobox', { name: /What they ask for/ })
+      .click();
+    await page.getByRole('option', { name: 'Copy of their data' }).click();
+    await main(page).getByRole('button', { name: 'Record request' }).click();
+    await expect(heading(page, 'Copy of their data')).toBeVisible();
+    await expect(mainText(page, /^Due \d/)).toBeVisible();
   });
 
   for (const a11yCase of A11Y_CASES) {

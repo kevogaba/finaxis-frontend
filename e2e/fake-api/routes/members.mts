@@ -65,6 +65,10 @@ export function requireView(access: AccessContext): BranchVisibility {
 
 const STARTED = '2026-01-05T09:00:00Z';
 
+/** The details of `[erased]` went at the last write. */
+const erasedAt = (member: FakeMember) =>
+  member.displayName === '[erased]' ? (member.updatedAt ?? STARTED) : null;
+
 /** `MemberSummaryResponse`: no identifier and no date of birth, ever. */
 function wireSummary({ branches }: RunState, member: FakeMember) {
   const branch = branches.find(({ id }) => id === member.homeBranchId);
@@ -79,6 +83,7 @@ function wireSummary({ branches }: RunState, member: FakeMember) {
     display_name: member.displayName,
     submitted_at: member.submittedAt ?? null,
     created_at: member.createdAt ?? STARTED,
+    erased_at: erasedAt(member),
     row_version: member.rowVersion,
   };
 }
@@ -111,6 +116,8 @@ function list(context: RouteContext): void {
     throw invalidParameter('member_type');
   }
   if (mine !== 'true' && mine !== 'false') throw invalidParameter('captured_by_me');
+  const erased = query.get('include_erased') ?? 'false';
+  if (erased !== 'true' && erased !== 'false') throw invalidParameter('include_erased');
   const visibility = requireView(access);
   // A branch the caller may not see is refused, an unknown one included, never an empty page.
   if (branchId !== null && !canSee(visibility, branchId)) {
@@ -121,6 +128,7 @@ function list(context: RouteContext): void {
       (member) =>
         member.organisationId === access.organisation.id &&
         canSee(visibility, member.homeBranchId) &&
+        (erased === 'true' || erasedAt(member) === null) &&
         (branchId === null || member.homeBranchId === branchId) &&
         (status === null || member.status === status) &&
         (type === null || member.memberType === type) &&
@@ -371,6 +379,15 @@ function detail(context: RouteContext): void {
       context.state.memberChanges?.find(
         ({ memberId, status }) => memberId === member.id && status === 'PENDING',
       )?.id ?? null,
+    pending_status_request_id:
+      context.state.statusRequests?.find(
+        ({ memberId, status }) => memberId === member.id && status === 'PENDING',
+      )?.id ?? null,
+    open_exit_id:
+      context.state.memberExits?.find(
+        ({ memberId, status }) => memberId === member.id && status === 'REQUESTED',
+      )?.id ?? null,
+    import_batch_id: member.importBatchId ?? null,
     // Set exactly for a member who was admitted.
     admitted_on: member.memberNumber === null ? null : (member.admittedOn ?? '14-01-2026'),
   });
@@ -1351,6 +1368,7 @@ const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 
 export const mayOpen = (access: AccessContext, member: FakeMember, type: string) =>
   DOCUMENT_LIMITS[type] === 1 ||
+  (member.status === 'DRAFT' && member.createdBy === access.membership.userId) ||
   canSee(branchVisibility(access, DOCUMENT_VIEW), member.homeBranchId);
 
 /** `MemberDocumentQueryService.list`: a reference only for the author or a holder of the code. */
@@ -1371,8 +1389,13 @@ function documents(context: RouteContext): void {
       id: document.id,
       document_type: document.type,
       payment_reference: seesReference ? document.paymentReference : null,
+      payment_reference_withheld: !seesReference && document.paymentReference !== null,
       expires_on: document.expiresOn,
       uploaded_at: document.uploadedAt,
+      uploaded_by: document.uploadedBy ?? member.createdBy,
+      content_type: document.contentType,
+      size_bytes: Buffer.from(document.content, 'base64').length,
+      may_open: mayOpen(access, member, document.type),
     })),
   });
 }
@@ -1428,6 +1451,7 @@ export async function readUpload(context: RouteContext, access: AccessContext) {
         paymentReference: null,
         expiresOn,
         uploadedAt: new Date().toISOString(),
+        uploadedBy: access.membership.userId,
         contentType,
         content,
       };
@@ -1505,7 +1529,8 @@ async function removeDocument(context: RouteContext): Promise<void> {
   });
 }
 
-/** `GET .../content`: the file, as an attachment without a name. The author is no exception. */
+/** `GET .../content`: the file, as an attachment without a name. The
+ * author may open their own while it is a draft. */
 function documentContent(context: RouteContext): void {
   const { access, member } = visibleMember(context);
   const document = member.documents?.find(({ id }) => id === context.params.document_id);
@@ -1547,9 +1572,22 @@ const wireConsent = (entry: FakeConsent) => ({
   given_on: entry.givenOn ?? null,
 });
 
+/** The three settings, for the purposes the society stored one for. */
+const currentWordings = ({ state, organisation }: AccessContext) =>
+  Object.fromEntries(
+    ['PROCESSING', 'MARKETING', 'CREDIT_BUREAU'].flatMap((purpose) => {
+      const row = state.tenantSettings.find(
+        ({ organisationId, key }) =>
+          organisationId === organisation.id &&
+          key === `member_consent_wording_${purpose.toLowerCase()}`,
+      );
+      return row ? [[purpose, row.value]] : [];
+    }),
+  );
+
 /** `MemberConsentQueryService`: the newest per purpose and channel, and every entry, newest first. */
 function consents(context: RouteContext): void {
-  const { member } = visibleMember(context);
+  const { access, member } = visibleMember(context);
   const newestFirst = [...(member.consents ?? [])].reverse();
   const purposes = ['PROCESSING', 'MARKETING', 'CREDIT_BUREAU'];
   const current = newestFirst
@@ -1569,6 +1607,7 @@ function consents(context: RouteContext): void {
   sendNamed(context, {
     member_id: member.id,
     current: current.map(wireConsent),
+    current_wordings: currentWordings(access),
     history: { ...page, items: page.items.map(wireConsent) },
   });
 }

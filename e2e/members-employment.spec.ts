@@ -100,16 +100,18 @@ test.describe('a member’s employment', () => {
     await expect(page).toHaveURL(new RegExp(`/members/employers/${EMPLOYER_IDS.inactive}$`));
   });
 
-  test('can’t be added without the list of employers, and says so', async ({
-    context,
-    page,
-  }, testInfo) => {
+  test('can be added without the register of employers', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'members-no-employers');
     await enterAdmin(page, `${OWN}/employment`, { heading: 'Amina Draftee' });
-    await expect(mainText(page, /which your role doesn't include/)).toBeVisible();
-    await expect(main(page).getByRole('link', { name: 'Add employment' })).toHaveCount(0);
-    await page.goto(`${OWN}/edit/employment/new`);
-    await expect(mainText(page, "You can't add an employment")).toBeVisible();
+    await main(page).getByRole('link', { name: 'Add employment' }).click();
+    await main(page)
+      .getByRole('combobox', { name: /Employer/ })
+      .click();
+    await expect(
+      page.getByRole('option', { name: /Example Schools|Example/ }).first(),
+    ).toBeVisible();
+    // One that isn't active is never a choice.
+    await expect(page.getByRole('option', { name: /Example Hospital/ })).toHaveCount(0);
   });
 
   test('an address from before a change leads to the tab', async ({ context, page }, testInfo) => {

@@ -29,7 +29,7 @@ import {
   outcomeLabel,
   requestActions,
 } from '@/modules/members/data-requests/request-rules';
-import { getDataRequest, readMembers } from '@/modules/members/data-requests/request-service';
+import { getDataRequest, openableMembers } from '@/modules/members/data-requests/request-service';
 import { DATA_REQUEST_VIEW } from '@/modules/members/members-permissions';
 import { FileDownload } from '@/modules/members/record/components/file-download';
 
@@ -70,8 +70,8 @@ export default async function DataRequestPage({
 
   const request = read.value;
   const callerId = selected.profile.user_id;
-  const [members, names] = await Promise.all([
-    readMembers([request.memberId], holder),
+  const [opens, names] = await Promise.all([
+    openableMembers([request.memberId], holder),
     resolveUserNames(
       [request.recordedBy, request.completedBy].filter(
         (id): id is string => id !== null && id !== callerId,
@@ -113,12 +113,7 @@ export default async function DataRequestPage({
             items={[
               {
                 label: 'Member',
-                value:
-                  subject && !members.has(request.memberId) ? (
-                    [subject.displayName, subject.memberNumber].filter(Boolean).join(' · ')
-                  ) : (
-                    <MemberReference id={request.memberId} members={members} />
-                  ),
+                value: <MemberReference of={request} opens={opens.has(request.memberId)} />,
               },
               { label: 'Received', value: formatBusinessDate(request.receivedOn, 'short') },
               {

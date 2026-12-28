@@ -195,6 +195,28 @@ const CATALOGUE = new Map<string, Definition>([
       pattern: /^[A-Z0-9/-]{1,6}$/,
     },
   ],
+  ...(
+    [
+      ['processing', 'Consent wording: processing', 'holding and processing their data'],
+      ['marketing', 'Consent wording: marketing', 'marketing messages'],
+      [
+        'credit_bureau',
+        'Consent wording: credit bureau',
+        'sharing their data with a credit reference bureau',
+      ],
+    ] as const
+  ).map(([purpose, label, use]): [string, Definition] => [
+    `member_consent_wording_${purpose}`,
+    {
+      valueType: 'STRING',
+      platformAdminOnly: false,
+      defaultValue: null,
+      label,
+      description: `The version of the wording members read when they consent to ${use}: 1 to 40 letters, digits, '.', '_' or '-'. An officer is offered it when recording a consent. Unset, they type the version from the form.`,
+      group: 'Members',
+      pattern: /^[A-Za-z0-9._-]{1,40}$/,
+    },
+  ]),
   [
     'member_number_padding',
     {

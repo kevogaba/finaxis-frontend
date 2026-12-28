@@ -45,6 +45,7 @@ export default async function RecordConsentPage({
         return read.ok ? (
           <ConsentForm
             memberId={memberId}
+            wordings={read.value.wordings}
             standing={consentStanding(read.value.current)}
             contextOrganisationId={contextOrganisationId}
           />

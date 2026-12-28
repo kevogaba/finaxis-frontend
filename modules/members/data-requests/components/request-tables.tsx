@@ -10,11 +10,8 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
 import NextLink from '@/components/navigation/next-link';
 import { formatBusinessDate, shortId } from '@/lib/format';
-import type { MemberRecord } from '../../record/member-record-contract';
 import type { DataRequest, ExpiredRecord } from '../request-contract';
 import { DATA_REQUESTS_PATH, kindLabel } from '../request-rules';
-
-type Members = ReadonlyMap<string, MemberRecord>;
 
 /** Open is work to do here, not a good state; and late work is said. */
 export const RequestStatus = ({ status, overdue }: Pick<DataRequest, 'status' | 'overdue'>) =>
@@ -24,13 +21,30 @@ export const RequestStatus = ({ status, overdue }: Pick<DataRequest, 'status' | 
     <StatusChip value={status} tone={status === 'OPEN' ? 'warning' : undefined} />
   );
 
-/** The member's name and number, or their id for a reader who can't view them (MG-14). */
-export function MemberReference({ id, members }: { id: string; members: Members }) {
-  const member = members.get(id);
-  if (!member) return <>{`Member ${shortId(id)}`}</>;
+const memberLabel = ({
+  memberId,
+  memberName,
+  memberNumber,
+}: Pick<DataRequest, 'memberId' | 'memberName' | 'memberNumber'>) =>
+  memberName === null
+    ? `Member ${shortId(memberId)}`
+    : memberNumber
+      ? `${memberName} (${memberNumber})`
+      : memberName;
+
+/** The member's name and number, which lead to their record for a reader who may open it. */
+export function MemberReference({
+  of,
+  opens,
+}: {
+  of: Pick<DataRequest, 'memberId' | 'memberName' | 'memberNumber'>;
+  opens: boolean;
+}) {
+  const label = memberLabel(of);
+  if (!opens) return <>{label}</>;
   return (
-    <Link component={NextLink} href={`/members/${id}`}>
-      {member.memberNumber ? `${member.displayName} (${member.memberNumber})` : member.displayName}
+    <Link component={NextLink} href={`/members/${of.memberId}`}>
+      {label}
       <LinkPendingIndicator />
     </Link>
   );
@@ -69,10 +83,11 @@ function ListTable({
 /** The requests, the nearest due date first. */
 export function RequestTable({
   requests,
-  members,
+  opens,
 }: {
   requests: readonly DataRequest[];
-  members: Members;
+  /** The members whose records the reader can open. */
+  opens: ReadonlySet<string>;
 }) {
   return (
     <ListTable
@@ -93,7 +108,7 @@ export function RequestTable({
             </Link>
           </TableCell>
           <TableCell>
-            <MemberReference id={request.memberId} members={members} />
+            <MemberReference of={request} opens={opens.has(request.memberId)} />
           </TableCell>
           <TableCell>
             <RequestStatus status={request.status} overdue={request.overdue} />
@@ -111,11 +126,12 @@ export function RequestTable({
 /** Records kept past their time. Each needs a request and a second person before it is erased. */
 export function ExpiredRecordTable({
   records,
-  members,
+  opens,
   canRecord,
 }: {
   records: readonly ExpiredRecord[];
-  members: Members;
+  /** The members whose records the reader can open. */
+  opens: ReadonlySet<string>;
   /** Whether the reader can record the request. */
   canRecord: boolean;
 }) {
@@ -124,18 +140,18 @@ export function ExpiredRecordTable({
       {records.map((record) => (
         <TableRow key={record.memberId}>
           <TableCell>
-            <MemberReference id={record.memberId} members={members} />
+            <MemberReference of={record} opens={opens.has(record.memberId)} />
           </TableCell>
           <TableCell>
             <StatusChip value={record.status} />
           </TableCell>
           <TableCell>{formatBusinessDate(record.closedOn, 'short')}</TableCell>
           <TableCell>
-            {canRecord && members.has(record.memberId) ? (
+            {canRecord && opens.has(record.memberId) ? (
               <Link
                 component={NextLink}
                 href={`/members/${record.memberId}/data-requests/new?kind=ERASURE`}
-                aria-label={`Record an erasure request for ${members.get(record.memberId)?.displayName ?? ''}`}
+                aria-label={`Record an erasure request for ${memberLabel(record)}`}
               >
                 Record a request
               </Link>

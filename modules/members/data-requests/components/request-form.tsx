@@ -11,7 +11,11 @@ import {
 import { useDraftForm } from '../../applications/components/use-draft-form';
 import { recordDataRequest } from '../request-actions';
 import { kindLabel, REQUEST_KINDS } from '../request-rules';
-import { requestFormSchema, type RequestFormValues } from '../request-schema';
+import {
+  datedRequestFormSchema,
+  requestFormSchema,
+  type RequestFormValues,
+} from '../request-schema';
 
 const KIND_OPTIONS = REQUEST_KINDS.map((value) => ({ value, label: kindLabel(value) }));
 
@@ -19,15 +23,18 @@ const KIND_OPTIONS = REQUEST_KINDS.map((value) => ({ value, label: kindLabel(val
 export function RequestForm({
   memberId,
   kind,
+  responseDays,
   contextOrganisationId,
 }: {
   memberId: string;
   /** Chosen beforehand, where the page was opened for one kind. */
   kind: string;
+  /** The days the regulations give to answer, `null` for none, `undefined` where it can't be read. */
+  responseDays: number | null | undefined;
   contextOrganisationId: string;
 }) {
   const form = useForm<RequestFormValues>({
-    resolver: zodResolver(requestFormSchema),
+    resolver: zodResolver(responseDays === null ? datedRequestFormSchema : requestFormSchema),
     defaultValues: { kind, receivedOn: '', dueOn: '' },
   });
   const { control } = form;
@@ -52,15 +59,26 @@ export function RequestForm({
         name="receivedOn"
         label="Received on"
         type="date"
-        help="Leave empty for the institution's business date."
+        help={
+          typeof responseDays === 'number'
+            ? `Leave empty for the institution's business date. The answer is due ${responseDays} days later.`
+            : "Leave empty for the institution's business date."
+        }
       />
-      <DraftTextField
-        control={control}
-        name="dueOn"
-        label="Due on"
-        type="date"
-        help="The last day to answer. Leave empty if the regulations set it."
-      />
+      {typeof responseDays !== 'number' && (
+        <DraftTextField
+          control={control}
+          name="dueOn"
+          label="Due on"
+          type="date"
+          required={responseDays === null}
+          help={
+            responseDays === null
+              ? 'The last day to answer.'
+              : 'The last day to answer. Leave empty if the regulations set it.'
+          }
+        />
+      )}
     </DraftForm>
   );
 }

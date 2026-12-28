@@ -70,6 +70,8 @@ const PENDING_CHANGE =
 /** The stages an application is decided at. */
 const DECIDED: readonly string[] = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'];
 
+const NOTHING = { ok: true, value: null } as const;
+
 interface MemberRecordLayoutProps {
   children: ReactNode;
   params: Promise<{ memberId: string }>;
@@ -143,8 +145,15 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
   const admitted = record.admittedOn !== null;
   const [latest, latestStatus, latestExit] = await Promise.all([
     admitted ? load(getLatestReview(memberId)) : null,
-    admitted ? load(getLatestStatusRequest(memberId)) : null,
-    record.status === 'EXITING' ? load(getLatestExit(memberId)) : null,
+    // Read only where one waits, or where the platform doesn't say whether one does.
+    admitted
+      ? record.pendingStatusRequestId === null
+        ? NOTHING
+        : load(getLatestStatusRequest(memberId))
+      : null,
+    record.status === 'EXITING' && record.openExitId !== null
+      ? load(getLatestExit(memberId))
+      : null,
   ]);
   const review = latest?.ok ? latest.value : null;
   const statusRequest = latestStatus?.ok ? latestStatus.value : null;

@@ -26,7 +26,8 @@ const at = (branchId: string, selected: boolean, ...codes: string[]): Permission
 const member = {
   status: 'DRAFT',
   homeBranchId: HEAD_OFFICE,
-  displayName: 'Amina Sample',
+  erasedAt: null as string | null,
+  importBatchId: undefined as string | null | undefined,
   createdBy: ME,
   submittedBy: null as string | null,
 };
@@ -51,7 +52,7 @@ describe('withdrawing an application', () => {
     for (const status of ['SUBMITTED', 'UNDER_REVIEW', 'ACTIVE', 'REJECTED', 'WITHDRAWN']) {
       expect(withdraws({ status }, holding(...CAPTURE))).toBe(false);
     }
-    expect(withdraws({ displayName: '[erased]' }, holding(...CAPTURE))).toBe(false);
+    expect(withdraws({ erasedAt: '2026-09-08T09:00:00Z' }, holding(...CAPTURE))).toBe(false);
   });
 
   it('needs the code at the application’s branch, and in the session', () => {
@@ -127,7 +128,12 @@ describe('checking an imported member', () => {
     for (const status of ['DRAFT', 'SUBMITTED', 'APPROVED', 'EXITING', 'EXITED']) {
       expect(checks({ status }, holding(...VERIFY))).toBe(false);
     }
-    expect(checks({ displayName: '[erased]' }, holding(...VERIFY))).toBe(false);
+    expect(checks({ erasedAt: '2026-09-08T09:00:00Z' }, holding(...VERIFY))).toBe(false);
+  });
+
+  it('knows who an import brought in, where the platform says', () => {
+    expect(checks({ importBatchId: 'i-1' }, holding(...VERIFY))).toBe(true);
+    expect(checks({ importBatchId: null }, holding(...VERIFY))).toBe(false);
   });
 
   it('needs the code at their branch, and in the session', () => {

@@ -12,6 +12,7 @@ const MEMBER: MemberSummary = {
   homeBranchId: '08000000-0000-4000-8000-000000000001',
   homeBranchName: 'Head Office',
   displayName: 'Achieng Sample',
+  erasedAt: null,
   createdAt: '2026-01-12T22:30:00Z',
   submittedAt: null,
   rowVersion: 3,

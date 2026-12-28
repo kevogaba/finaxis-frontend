@@ -68,15 +68,12 @@ export const languageOptions = (languages: readonly string[], current?: string):
 
 export type DraftEditBlock = 'erased' | 'not-draft' | 'no-access' | 'not-author' | 'select-branch';
 
-/** What the platform leaves of a name it erased (`DataProtection.ERASED_TEXT`). The record has no
- * flag of its own (MG-13), and an erased draft stays a draft. */
-const ERASED_NAME = '[erased]';
-export const isErased = ({ displayName }: Pick<MemberRecord, 'displayName'>) =>
-  displayName === ERASED_NAME;
+/** Whether the person's details were erased on request. An erased draft stays a draft. */
+export const isErased = ({ erasedAt }: Pick<MemberRecord, 'erasedAt'>) => erasedAt !== null;
 
 /** Why this person can't change the application, or `null` when they can: only its author may. */
 export function draftEditBlock(
-  member: Pick<MemberRecord, 'status' | 'homeBranchId' | 'displayName' | 'createdBy'>,
+  member: Pick<MemberRecord, 'status' | 'homeBranchId' | 'erasedAt' | 'createdBy'>,
   userId: string | undefined,
   holder: PermissionHolder,
 ): DraftEditBlock | null {

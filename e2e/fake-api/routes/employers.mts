@@ -8,7 +8,7 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, pageOf, problem, readBody } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
@@ -103,6 +103,26 @@ function listEmployers(context: RouteContext): void {
     )
     .sort((a, b) => a.code.localeCompare(b.code) || a.id.localeCompare(b.id));
   sendNamed(context, pageOf(matching.map(wire), query));
+}
+
+/** `EmployerController.captureOptions`: for who captures members, without the register's view. */
+function captureOptions(context: RouteContext): void {
+  const access = requireContext(context);
+  requireTenantContext(access);
+  const held = branchVisibility(access, 'member.capture');
+  if (held !== 'all' && held.size === 0) {
+    throw problem(403, 'forbidden', 'Missing permission: member.capture.');
+  }
+  const q = (context.query.get('q') ?? '').trim().toLowerCase();
+  if (q.length > 200 || HIDDEN.test(q)) throw valueInvalid();
+  const active = employersOf(access)
+    .filter(
+      ({ status, name, code }) =>
+        status === 'ACTIVE' && (name.toLowerCase().includes(q) || code.toLowerCase().includes(q)),
+    )
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map(({ id, code, name }) => ({ id, code, name }));
+  sendJson(context.res, 200, pageOf(active, context.query));
 }
 
 function employerId({ params }: RouteContext): string {
@@ -371,6 +391,7 @@ const decisionRoute =
 export const employerRoutes: Route[] = [
   route('GET', PATH, listEmployers),
   route('POST', PATH, registerEmployer),
+  route('GET', `${PATH}/capture-options`, captureOptions),
   route('GET', `${PATH}/:employer_id`, getEmployer),
   route('PUT', `${PATH}/:employer_id`, changeEmployer),
   route('POST', `${PATH}/:employer_id/deactivate`, statusRoute('deactivate', 'ACTIVE', 'INACTIVE')),

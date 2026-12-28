@@ -112,6 +112,9 @@ describe('settings rules', () => {
     expect(EDITABLE_KEYS).toEqual([
       'default_timezone',
       'business_date_auto_advance_enabled',
+      'member_consent_wording_processing',
+      'member_consent_wording_marketing',
+      'member_consent_wording_credit_bureau',
       'member_number_prefix',
       'member_number_padding',
       'member_number_includes_branch_code',
@@ -288,6 +291,9 @@ describe('settings rules', () => {
     ['member_exited_retention_years', '6', false],
     ['member_exited_retention_years', '101', false],
     ['member_exited_retention_years', '07', false],
+    ['member_consent_wording_marketing', '2026-01_v.2', true],
+    ['member_consent_wording_marketing', 'May 2026', false],
+    ['member_consent_wording_processing', 'x'.repeat(41), false],
     ['default_timezone', 'anything', true],
   ])('checks %s = %j before sending it (allowed: %s)', (key, value, allowed) => {
     expect(settingValueProblem(key, value) === null).toBe(allowed);

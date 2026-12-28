@@ -18,7 +18,7 @@ import { RequestProblem } from '@/modules/members/data-requests/components/reque
 import { RequestTable } from '@/modules/members/data-requests/components/request-tables';
 import { OVERDUE, parseDataRequestQuery } from '@/modules/members/data-requests/request-query';
 import { DATA_REQUESTS_PATH } from '@/modules/members/data-requests/request-rules';
-import { listDataRequests, readMembers } from '@/modules/members/data-requests/request-service';
+import { listDataRequests, openableMembers } from '@/modules/members/data-requests/request-service';
 import { DATA_REQUEST_VIEW } from '@/modules/members/members-permissions';
 
 export const metadata: Metadata = { title: 'Data requests' };
@@ -47,7 +47,7 @@ export default async function DataRequestsPage({
     }
   }
   const items = requests.ok ? requests.value.items : [];
-  const members = await readMembers(
+  const opens = await openableMembers(
     items.map(({ memberId }) => memberId),
     holder,
   );
@@ -82,7 +82,7 @@ export default async function DataRequestsPage({
               description={query.overdue ? 'No request is overdue.' : EMPTY[query.status]}
             />
           ) : (
-            <RequestTable requests={items} members={members} />
+            <RequestTable requests={items} opens={opens} />
           )}
           {requests.ok && <TablePaginationBar page={requests.value.page} />}
         </ListBusyRegion>

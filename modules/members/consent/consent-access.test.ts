@@ -3,7 +3,7 @@ import type { PermissionHolder } from '@/auth/permissions';
 import { consentBlock } from './consent-access';
 
 const CODES = ['member.view', 'member_consent.record'];
-const member = { displayName: 'Achieng Sample', homeBranchId: 'b-1' };
+const member = { erasedAt: null as string | null, homeBranchId: 'b-1' };
 const wide: PermissionHolder = { permissions: CODES, tenantPermissions: CODES };
 const atBranch = (branchId: string, permissions: string[]): PermissionHolder => ({
   permissions,
@@ -20,6 +20,6 @@ describe('consentBlock', () => {
   });
 
   it('records nothing more about somebody whose details were erased', () => {
-    expect(consentBlock({ ...member, displayName: '[erased]' }, wide)).toBe('erased');
+    expect(consentBlock({ ...member, erasedAt: '2026-09-08T09:00:00Z' }, wide)).toBe('erased');
   });
 });
