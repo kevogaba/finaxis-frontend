@@ -69,7 +69,11 @@ export default async function ManualJournalDetailsPage({ params }: ManualJournal
         </Alert>
       )}
       <SectionCard title="Details">
-        <JournalHeaderFacts journal={record} branchLabel={branchLabel} />
+        <JournalHeaderFacts
+          journal={record}
+          branchLabel={branchLabel}
+          callerId={selected.profile.user_id}
+        />
       </SectionCard>
       <SectionCard title="Lines">
         <Box sx={{ p: 4 }}>

@@ -92,9 +92,7 @@ const dialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alert
 const confirm = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name, exact: true });
 
-/** A named refusal, shown inside the open dialog. */
-const dialogAlert = (page: Page, message: string) =>
-  dialog(page).getByRole('alert').filter({ hasText: message });
+const APPROVED_IT = 'You approved this account, so a different person must deactivate it.';
 
 test.describe('chart of accounts: the list', () => {
   test('shows the first page of 20 accounts in code order, with the default page size', async ({
@@ -282,13 +280,14 @@ test.describe('chart of accounts: the all-roles member', () => {
     await confirm(page, 'Submit for approval').click();
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
 
-    // The maker approving their own account: refused by name, and the dialog stays open.
-    await heroAction(page, 'Approve').click();
-    await confirm(page, 'Approve').click();
-    await expect(dialogAlert(page, "You can't approve an account you submitted.")).toBeVisible();
-    await expect(dialog(page)).toBeVisible();
-    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(statusChip(page, 'Pending approval')).toBeVisible();
+    // Its maker never approves it, so Approve is left out and the page says why.
+    await expect(
+      mainText(
+        page,
+        'You created or submitted this account, so a different person must approve it.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   });
 
   test('refuses the retained earnings designation on an income account, then creates it on an equity one', async ({
@@ -354,7 +353,7 @@ test.describe('chart of accounts: the all-roles member', () => {
     ).toBeVisible();
   });
 
-  test('deactivates an active account with a reason, and is refused deactivating one it approved', async ({
+  test('deactivates an active account with a reason, and is not offered it for one it approved', async ({
     context,
     page,
   }, testInfo) => {
@@ -366,14 +365,8 @@ test.describe('chart of accounts: the all-roles member', () => {
     await confirm(page, 'Approve').click();
     await expect(statusChip(page, 'Active')).toBeVisible();
 
-    // Its approver may not deactivate it: the refusal is named and the typed reason is kept.
-    await headerMenuItem(page, ACCOUNT.pendingIncome.heading, 'Deactivate');
-    const reason = dialog(page).getByRole('textbox', { name: 'Reason', exact: true });
-    await reason.fill('Superseded by the 2027 income chart');
-    await confirm(page, 'Deactivate').click();
-    await expect(dialogAlert(page, "You can't deactivate an account you approved.")).toBeVisible();
-    await expect(reason).toHaveValue('Superseded by the 2027 income chart');
-    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+    // Its approver may not deactivate it, and the page says so.
+    await expect(mainText(page, APPROVED_IT)).toBeVisible();
 
     // A seeded account this member did not approve: deactivated.
     await visit(page, recordPath(ACCOUNT.activeLeaf.id), ACCOUNT.activeLeaf.heading);
@@ -428,21 +421,15 @@ test.describe('chart of accounts: the approver', () => {
     await expect(statusChip(page, 'Draft')).toBeVisible();
   });
 
-  test('is refused deactivating a seeded account, which a different member approved', async ({
+  test('is not offered Deactivate on an account it approved', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-approver');
     await enter(page, recordPath(ACCOUNT.activeLeaf.id), ACCOUNT.activeLeaf.heading);
 
-    await heroAction(page, 'Deactivate').click();
-    await dialog(page)
-      .getByRole('textbox', { name: 'Reason', exact: true })
-      .fill('Closed in the branch consolidation');
-    await confirm(page, 'Deactivate').click();
-    await expect(dialogAlert(page, "You can't deactivate an account you approved.")).toBeVisible();
-    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
-    // The modal is open until then, so the page behind it is not in the accessible tree.
+    await expect(mainText(page, APPROVED_IT)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toHaveCount(0);
     await expect(statusChip(page, 'Active')).toBeVisible();
   });
 

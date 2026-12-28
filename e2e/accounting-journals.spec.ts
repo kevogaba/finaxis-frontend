@@ -104,10 +104,6 @@ const dialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alert
 const confirm = (page: Page, name: string) =>
   dialog(page).getByRole('button', { name, exact: true });
 
-/** A named refusal, shown inside the open dialog. */
-const dialogAlert = (page: Page, message: string) =>
-  dialog(page).getByRole('alert').filter({ hasText: message });
-
 const reasonBox = (page: Page) =>
   dialog(page).getByRole('textbox', { name: 'Reason', exact: true });
 
@@ -305,7 +301,7 @@ test.describe('manual journals: the record', () => {
     context,
     page,
   }, testInfo) => {
-    await authenticate(context, testInfo, 'accounting-as-all-roles');
+    await authenticate(context, testInfo, 'accounting-as-accountant');
     await enter(page, journalPath(37), 'USD fee awaiting rate');
 
     await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
@@ -447,29 +443,21 @@ test.describe('manual journals: the wizard', () => {
     await expect(mainText(page, 'Revision 1 ·')).toBeVisible();
   });
 
-  test("editing the accountant's draft Accrue August rent is refused with the named not-the-maker message, keeping the typed title", async ({
+  test("the accountant's draft Accrue August rent offers no Edit, and its edit page says who may", async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-all-roles');
     await enter(page, journalPath(35), 'Accrue August rent');
 
-    await mainLink(page, 'Edit').click();
-    const main = page.getByRole('main');
-    const typed = 'Accrue August rent, revised';
-    await main.getByRole('textbox', { name: 'Title', exact: true }).fill(typed);
-    await mainButton(page, 'Continue').click();
-    await mainButton(page, 'Continue').click();
-    await mainButton(page, 'Save draft').click();
+    await expect(mainText(page, 'Prepared by')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
 
+    await visit(page, `${journalPath(35)}/edit`, 'Edit journal');
     await expect(mainText(page, NOT_THE_MAKER)).toBeVisible();
-    // Going back to the header clears the failure's alert and keeps what was typed.
-    await mainButton(page, 'Back').click();
-    await mainButton(page, 'Back').click();
-    await expect(main.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(typed);
   });
 
-  test('submits its own draft, then approving it is refused as self-approval with the dialog kept open', async ({
+  test('submits its own draft, then is not offered its approval, and is told why', async ({
     context,
     page,
   }, testInfo) => {
@@ -480,10 +468,8 @@ test.describe('manual journals: the wizard', () => {
     await confirm(page, 'Submit for approval').click();
     await expect(statusChip(page, 'Pending approval')).toBeVisible();
 
-    await mainButton(page, 'Approve').click();
-    await confirm(page, 'Approve').click();
-    await expect(dialogAlert(page, SELF_APPROVAL)).toBeVisible();
-    await expect(dialog(page)).toBeVisible();
+    await expect(mainText(page, SELF_APPROVAL)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   });
 });
 
@@ -498,7 +484,7 @@ test.describe('manual journals: approval', () => {
     const heading = page.getByRole('heading', { level: 1, name: 'All roles draft' });
     const expectWaiting = async () => {
       await expect(statusChip(page, 'Pending approval')).toBeVisible();
-      await expect(mainButton(page, 'Approve')).toBeVisible();
+      await expect(mainButton(page, 'Reject')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Submit for approval' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0);
     };
@@ -596,17 +582,15 @@ test.describe('manual journals: approval', () => {
     await expect(statusChip(page, 'Posted')).toBeVisible();
   });
 
-  test('approving All roles submission is refused as self-approval', async ({
+  test('All roles submission is not offered to its maker for approval', async ({
     context,
     page,
   }, testInfo) => {
     await authenticate(context, testInfo, 'accounting-as-all-roles');
     await enter(page, journalPath(45), 'All roles submission');
 
-    await mainButton(page, 'Approve').click();
-    await confirm(page, 'Approve').click();
-    await expect(dialogAlert(page, SELF_APPROVAL)).toBeVisible();
-    await expect(dialog(page)).toBeVisible();
+    await expect(mainText(page, SELF_APPROVAL)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   });
 });
 

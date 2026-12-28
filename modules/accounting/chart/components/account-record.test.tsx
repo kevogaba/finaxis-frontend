@@ -24,6 +24,9 @@ const ACCOUNT: GlAccount = {
   isMonetary: true,
   statusReason: 'Sent back for a clearer name.',
   rowVersion: 2,
+  createdBy: null,
+  submittedBy: null,
+  approvedBy: null,
 };
 
 const PARENT: GlAccount = {
@@ -38,7 +41,7 @@ const PARENT: GlAccount = {
 describe('AccountRecord', () => {
   it('shows the details, the status reason and the ancestry as links', () => {
     renderWithProviders(
-      <AccountRecord account={ACCOUNT} ancestry={{ ok: true, value: [PARENT] }} />,
+      <AccountRecord callerId="u1" account={ACCOUNT} ancestry={{ ok: true, value: [PARENT] }} />,
     );
 
     expect(screen.getByText('Asset')).toBeInTheDocument();
@@ -58,6 +61,7 @@ describe('AccountRecord', () => {
   it('names an unknown enum value rather than failing', () => {
     renderWithProviders(
       <AccountRecord
+        callerId="u1"
         account={{ ...ACCOUNT, status: 'FROZEN', accountClass: 'NEW_CLASS', statusReason: null }}
         ancestry={{ ok: true, value: [] }}
       />,

@@ -11,7 +11,7 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
 import {
   accountStatusAllows,
-  availableAccountActions,
+  accountNextSteps,
   isAccountNotFound,
 } from '@/modules/accounting/chart/chart-rules';
 import { getGlAccount } from '@/modules/accounting/chart/chart-service';
@@ -64,7 +64,8 @@ export default async function EditAccountPage({ params }: EditAccountPageProps) 
     );
   }
 
-  if (!availableAccountActions(holder, account.value).includes('edit')) {
+  const next = accountNextSteps(holder, account.value, resolved?.profile.user_id ?? '');
+  if (!next.actions.includes('edit')) {
     return (
       <>
         {header}
@@ -73,7 +74,7 @@ export default async function EditAccountPage({ params }: EditAccountPageProps) 
             title="This account can't be edited"
             description={
               accountStatusAllows(account.value, 'edit')
-                ? "Your role doesn't allow this."
+                ? (next.note ?? "Your role doesn't allow this.")
                 : 'Only a draft or an active account can be edited.'
             }
           />

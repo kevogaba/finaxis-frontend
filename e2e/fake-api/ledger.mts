@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { actorRef } from './access.mts';
+import type { AccessContext } from './access.mts';
 import { fiscalPeriodCovering } from './routes/fiscal-calendar.mts';
 import { glAccountIdForCode, lineAccountWire } from './routes/gl-accounts.mts';
 import { ACCOUNTING_SCENARIO_IDS, IDS } from './scenarios.mts';
@@ -31,7 +33,7 @@ import type {
  *   Numbers `986` to `1000`, below the manual approvals' `1031` onward.
  * Branch counts: Head Office 16, Westlands 17, branchless 12.
  *
- * Fake-only fields (`postedBy`, `preparedBy`, `requestedPostingDate`) are never on the wire. Amounts
+ * The fake-only field `requestedPostingDate` is never on the wire. Amounts
  * are decimal strings at storage scale (`NUMERIC(23,6)`), so a sum is exact (BigInt, never a float).
  */
 
@@ -440,8 +442,14 @@ export function recordManualPosting(
 const reversedByOf = (state: RunState, entry: FakeJournalEntry): string | null =>
   entriesOf(state).find((candidate) => candidate.reversesJournalEntryId === entry.id)?.id ?? null;
 
+/** The manual journal a posting came from; any other posting has none. */
+const manualJournalOf = (state: RunState, { request }: FakeJournalEntry) =>
+  request.sourceEntityType === 'MANUAL_JOURNAL'
+    ? state.manualJournals?.find(({ id }) => id === request.sourceEntityId)
+    : undefined;
+
 /** `JournalSummaryResponse`: a list item, with no lines. */
-export const summaryWire = (entry: FakeJournalEntry) => ({
+export const summaryWire = (access: AccessContext, entry: FakeJournalEntry) => ({
   id: entry.id,
   entry_number: entry.entryNumber,
   entry_type: entry.entryType,
@@ -458,6 +466,17 @@ export const summaryWire = (entry: FakeJournalEntry) => ({
   narrative: entry.narrative,
   reverses_journal_entry_id: entry.reversesJournalEntryId,
   posted_at: entry.postedAt,
+  posted_by: actorRef(access, access.organisation.id, entry.postedBy),
+  prepared_by: actorRef(
+    access,
+    access.organisation.id,
+    manualJournalOf(access.state, entry)?.createdBy,
+  ),
+  submitted_by: actorRef(
+    access,
+    access.organisation.id,
+    manualJournalOf(access.state, entry)?.submittedBy,
+  ),
 });
 
 /** `JournalLineResponse`. */
@@ -482,16 +501,18 @@ const lineWire = (
 });
 
 /** `JournalResponse`: the summary with its lines and `reversed_by_journal_entry_id`. */
-export function entryWire(state: RunState, entry: FakeJournalEntry) {
+export function entryWire(access: AccessContext, entry: FakeJournalEntry) {
+  const { state } = access;
   return {
-    ...summaryWire(entry),
+    ...summaryWire(access, entry),
     reversed_by_journal_entry_id: reversedByOf(state, entry),
     lines: entry.lines.map((line, index) => lineWire(state, entry, line, index)),
   };
 }
 
 /** `JournalLineageResponse`: the request, the journal, and the derived reversal and correction. */
-export function lineageWire(state: RunState, entry: FakeJournalEntry) {
+export function lineageWire(access: AccessContext, entry: FakeJournalEntry) {
+  const { state } = access;
   const request = entry.request;
   const correction = entriesOf(state).find(
     (candidate) => candidate.request.correctsPostingRequestId === request.id,
@@ -511,7 +532,7 @@ export function lineageWire(state: RunState, entry: FakeJournalEntry) {
       business_date: wireOfIso(entry.businessDate),
       posted_at: entry.postedAt,
     },
-    journal: entryWire(state, entry),
+    journal: entryWire(access, entry),
     reversed_by_journal_entry_id: reversedByOf(state, entry),
     corrected_by_posting_request_id: correction?.request.id ?? null,
   };

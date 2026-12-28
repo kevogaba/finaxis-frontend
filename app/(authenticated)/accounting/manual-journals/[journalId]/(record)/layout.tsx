@@ -97,6 +97,7 @@ export default async function ManualJournalRecordLayout({
     selectedBranchId: resolved.context.branch?.id ?? null,
     branchName: record.branchId === null ? null : branchLabel,
     businessDate: business.ok ? business.value.date : null,
+    callerId: resolved.profile.user_id,
   });
 
   const base = `/accounting/manual-journals/${record.id}`;

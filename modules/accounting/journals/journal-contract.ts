@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { keysetPageSchema } from '@/lib/api/cursor-paging';
 import { trimToMinorUnit, trimTrailingZeros } from '@/lib/accounting/money';
-import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+import {
+  actorRefSchema,
+  businessDateSchema,
+  instantSchema,
+  pageSchema,
+  uuidSchema,
+} from '@/lib/api/wire';
 
 /**
  * Wire shapes for manual journals (contract D.4). Enum fields (`status`, `side`) are open strings:
@@ -65,6 +71,9 @@ const summaryWireSchema = z.object({
   status_reason: z.string().nullable(),
   journal_entry_id: uuidSchema.nullable(),
   row_version: z.number().int(),
+  created_by: actorRefSchema,
+  submitted_by: actorRefSchema,
+  approved_by: actorRefSchema,
 });
 
 function summaryFrom(wire: z.output<typeof summaryWireSchema>) {
@@ -81,6 +90,9 @@ function summaryFrom(wire: z.output<typeof summaryWireSchema>) {
     statusReason: wire.status_reason,
     journalEntryId: wire.journal_entry_id,
     rowVersion: wire.row_version,
+    createdBy: wire.created_by,
+    submittedBy: wire.submitted_by,
+    approvedBy: wire.approved_by,
   };
 }
 

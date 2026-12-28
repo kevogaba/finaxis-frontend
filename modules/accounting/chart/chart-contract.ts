@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { keysetPageSchema } from '@/lib/api/cursor-paging';
-import { uuidSchema } from '@/lib/api/wire';
+import { actorRefSchema, uuidSchema } from '@/lib/api/wire';
 
 /**
  * Wire shapes for the chart of accounts (contract B.3, `GlAccountResponse`). Enum fields are open
@@ -27,6 +27,9 @@ const glAccountWireSchema = z.object({
   is_monetary: z.boolean(),
   status_reason: z.string().nullable(),
   row_version: z.number().int(),
+  created_by: actorRefSchema,
+  submitted_by: actorRefSchema,
+  approved_by: actorRefSchema,
 });
 
 export const glAccountSchema = glAccountWireSchema.transform((account) => ({
@@ -49,6 +52,9 @@ export const glAccountSchema = glAccountWireSchema.transform((account) => ({
   isMonetary: account.is_monetary,
   statusReason: account.status_reason,
   rowVersion: account.row_version,
+  createdBy: account.created_by,
+  submittedBy: account.submitted_by,
+  approvedBy: account.approved_by,
 }));
 
 export type GlAccount = z.output<typeof glAccountSchema>;

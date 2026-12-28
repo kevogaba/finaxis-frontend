@@ -1,4 +1,5 @@
 import {
+  actorRef,
   requireAuthority,
   requireContext,
   requirePermission,
@@ -498,7 +499,7 @@ const lineWire = (state: RunState) => (line: FakeManualJournalLine, index: numbe
 });
 
 /** `ManualJournalSummaryResponse`: a list item, with no lines. */
-const summaryWire = (journal: FakeManualJournal) => ({
+const summaryWire = (access: AccessContext, journal: FakeManualJournal) => ({
   id: journal.id,
   status: journal.status,
   title: journal.title,
@@ -511,12 +512,20 @@ const summaryWire = (journal: FakeManualJournal) => ({
   status_reason: journal.statusReason,
   journal_entry_id: journal.journalEntryId,
   row_version: journal.rowVersion,
+  created_by: actorRef(access, access.organisation.id, journal.createdBy),
+  submitted_by: actorRef(access, access.organisation.id, journal.submittedBy),
+  // Its approver is who posted it.
+  approved_by: actorRef(
+    access,
+    access.organisation.id,
+    access.state.journalEntries?.find(({ id }) => id === journal.journalEntryId)?.postedBy,
+  ),
 });
 
 /** `ManualJournalResponse`: the summary with its lines. */
-const journalWire = (state: RunState, journal: FakeManualJournal) => ({
-  ...summaryWire(journal),
-  lines: journal.lines.map(lineWire(state)),
+const journalWire = (access: AccessContext, journal: FakeManualJournal) => ({
+  ...summaryWire(access, journal),
+  lines: journal.lines.map(lineWire(access.state)),
 });
 
 /** `ManualJournalRevisionResponse`. */
@@ -1052,7 +1061,7 @@ function amendJournal(
     rowVersion: journal.rowVersion + 1,
     updatedAt: new Date().toISOString(),
   });
-  return journalWire(state, journal);
+  return journalWire(access, journal);
 }
 
 // --- Transitions ------------------------------------------------------------------------------
@@ -1079,7 +1088,7 @@ function transition(verb: string, permission: string, act: Act): Route {
       const reason = stringField(body, 'reason', { required: false });
       sendIdempotent(context, body, () => {
         act(access, journal, reason, context.state);
-        return journalWire(context.state, journal);
+        return journalWire(access, journal);
       });
     },
   );
@@ -1137,7 +1146,7 @@ function approveJournal(
   journal.entryNumber = entryNumber;
   bump(journal, 'POSTED', journal.statusReason);
   return {
-    manual_journal: journalWire(state, journal),
+    manual_journal: journalWire(access, journal),
     journal_entry_id: entryId,
     entry_number: entryNumber,
     business_date: wireOfIso(today),
@@ -1212,7 +1221,7 @@ export const manualJournalRoutes: readonly Route[] = [
     const items = after.slice(0, size);
     const last = items[items.length - 1];
     sendJson(context.res, 200, {
-      items: items.map(summaryWire),
+      items: items.map((journal) => summaryWire(access, journal)),
       next_cursor: items.length === size && last !== undefined ? last.id : null,
       page_size: size,
     });
@@ -1222,11 +1231,7 @@ export const manualJournalRoutes: readonly Route[] = [
     const access = manualJournalAccess(context);
     requireAuthority(access, ['journal.view']);
     requirePermission(access, 'journal.view');
-    sendJson(
-      context.res,
-      200,
-      journalWire(context.state, journalOr404(context.state, idParam(context))),
-    );
+    sendJson(context.res, 200, journalWire(access, journalOr404(context.state, idParam(context))));
   }),
 
   route('GET', '/api/v1/accounting/manual-journals/:journal_id/revisions', (context) => {
@@ -1267,7 +1272,7 @@ export const manualJournalRoutes: readonly Route[] = [
       () => {
         const created = createJournal(context.state, access, body);
         context.res.setHeader('Location', `/api/v1/accounting/manual-journals/${created.id}`);
-        return journalWire(context.state, created);
+        return journalWire(access, created);
       },
       201,
     );

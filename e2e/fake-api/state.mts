@@ -405,8 +405,7 @@ export interface FakePostingRequest {
   requestedPostingDate: string | null;
 }
 
-/** A posted journal (contract E.3). Dates are ISO here; the wire is `dd-MM-yyyy`. `postedBy` and
- * `preparedBy` are fake-only (the wire carries neither: AG-18). */
+/** A posted journal (contract E.3). Dates are ISO here; the wire is `dd-MM-yyyy`. */
 export interface FakeJournalEntry {
   id: string;
   entryNumber: string;

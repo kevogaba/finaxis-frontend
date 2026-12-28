@@ -9,6 +9,7 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import NextLink from '@/components/navigation/next-link';
 import type { Loaded } from '@/lib/api/load';
+import { makerLabel } from '@/modules/administration/approvals/components/request-facts';
 import type { GlAccount } from '../chart-contract';
 import {
   ACCOUNT_CLASSES,
@@ -30,12 +31,13 @@ interface AccountRecordProps {
   account: GlAccount;
   /** The ancestors, root first (the account itself excluded), or why they could not be read. */
   ancestry: Loaded<readonly GlAccount[]>;
+  callerId: string;
 }
 
 /**
  * The record's body (server-rendered): the details, and the hierarchy as a breadcrumb of links.
  */
-export function AccountRecord({ account, ancestry }: AccountRecordProps) {
+export function AccountRecord({ account, ancestry, callerId }: AccountRecordProps) {
   const parent = ancestry.ok ? ancestry.value.at(-1) : undefined;
   const items: DescriptionItem[] = [
     { label: 'Code', value: account.code },
@@ -88,6 +90,9 @@ export function AccountRecord({ account, ancestry }: AccountRecordProps) {
       value: account.balanceWatch ? labelFor(BALANCE_WATCH_KINDS, account.balanceWatch) : '—',
     },
     { label: 'Monetary', value: yesNo(account.isMonetary) },
+    { label: 'Created by', value: makerLabel(account.createdBy, callerId) },
+    { label: 'Submitted by', value: makerLabel(account.submittedBy, callerId) },
+    { label: 'Approved by', value: makerLabel(account.approvedBy, callerId) },
     { label: 'Account ID', value: <CopyIdButton value={account.id} label="Account ID" /> },
   ];
 

@@ -84,6 +84,13 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
     statusReason: null,
     journalEntryId: null,
     rowVersion: 1,
+    // A draft is the caller's own; anything later was made by someone else.
+    createdBy:
+      (overrides.status ?? 'DRAFT') === 'DRAFT'
+        ? { id: 'me-1', displayName: 'Amina Otieno' }
+        : { id: 'someone-1', displayName: 'Brian Mwangi' },
+    submittedBy: null,
+    approvedBy: null,
     lines: [],
     ...overrides,
   };
@@ -194,7 +201,7 @@ describe('manual journal record layout', () => {
     expect(screen.getAllByRole('button', { name: 'Approve' })[0]).toBeEnabled();
   });
 
-  it('shows only Cancel to a maker-capable holder, and only Cancel stranded to one without create (S4-5)', async () => {
+  it('shows only Cancel to the maker of a draft, and only Cancel stranded to anyone else (S4-5)', async () => {
     const user = userEvent.setup();
     resolved([
       'journal.view',
@@ -211,7 +218,9 @@ describe('manual journal record layout', () => {
     expect(screen.queryByRole('menuitem', { name: 'Cancel stranded draft' })).toBeNull();
     first.unmount();
 
-    resolved(['journal.view', 'accounting_draft.cancel', 'gl_account.view']);
+    getManualJournal.mockResolvedValue(
+      journal({ status: 'DRAFT', createdBy: { id: 'someone-1', displayName: 'Brian Mwangi' } }),
+    );
     await render();
     expect(screen.getByRole('button', { name: 'Cancel stranded draft' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel journal' })).toBeNull();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
+import type { ActorRef } from '@/lib/api/wire';
 import {
   canPostPriorPeriod,
   canReadPostedJournals,
@@ -13,9 +14,13 @@ import {
 const HEAD_OFFICE = 'b0000000-0000-4000-8000-000000000001';
 const WESTLANDS = 'b0000000-0000-4000-8000-000000000002';
 
+const ME = { id: '0c000000-0000-4000-8000-00000000000a', displayName: 'Amina Otieno' };
+const SOMEONE = { id: '0c000000-0000-4000-8000-00000000000b', displayName: 'Brian Mwangi' };
+
 const context = (overrides: Partial<ReversalContext> = {}): ReversalContext => ({
   selectedBranchId: null,
   branchName: null,
+  callerId: ME.id,
   ...overrides,
 });
 
@@ -26,6 +31,8 @@ const journal = (
     reversedByJournalEntryId: string | null;
     postingDate: string;
     lines: readonly { sourceModule: string }[];
+    postedBy: ActorRef;
+    preparedBy: ActorRef;
   }> = {},
 ) => ({
   entryType: 'STANDARD',
@@ -33,6 +40,8 @@ const journal = (
   reversedByJournalEntryId: null,
   postingDate: '15-08-2026',
   lines: [{ sourceModule: 'accounting' }],
+  postedBy: SOMEONE,
+  preparedBy: SOMEONE,
   ...overrides,
 });
 
@@ -185,6 +194,18 @@ describe('reversalState (R6, then R5)', () => {
     ).toEqual({
       open: false,
       note: 'This journal was posted to a branch. Select that branch to reverse it.',
+    });
+  });
+});
+
+describe('reversalState by who asks', () => {
+  it.each([
+    ['posted', { postedBy: ME }],
+    ['prepared', { preparedBy: ME }],
+  ])('is closed for the person who %s the journal, and says so', (_act, who) => {
+    expect(reversalState(journal(who), context())).toEqual({
+      open: false,
+      note: 'You posted or prepared this journal, so a different person must reverse it.',
     });
   });
 });

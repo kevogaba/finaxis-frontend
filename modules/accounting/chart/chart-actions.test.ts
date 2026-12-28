@@ -77,6 +77,9 @@ const WIRE_ACCOUNT = {
   is_monetary: true,
   status_reason: null,
   row_version: 0,
+  created_by: null,
+  submitted_by: null,
+  approved_by: null,
 };
 
 function form(fields: Record<string, string>): FormData {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { keysetPageSchema } from '@/lib/api/cursor-paging';
 import { trimToMinorUnit, trimTrailingZeros } from '@/lib/accounting/money';
-import { businessDateSchema, instantSchema, uuidSchema } from '@/lib/api/wire';
+import { actorRefSchema, businessDateSchema, instantSchema, uuidSchema } from '@/lib/api/wire';
 
 /**
  * Wire shapes for posted journals, the ledger's read side (contract E.3). Enum fields
@@ -69,6 +69,10 @@ const summaryWireSchema = z.object({
   narrative: z.string().nullable(),
   reverses_journal_entry_id: uuidSchema.nullable(),
   posted_at: instantSchema,
+  posted_by: actorRefSchema,
+  /** Who created and who submitted the manual journal behind it; `null` for any other journal. */
+  prepared_by: actorRefSchema,
+  submitted_by: actorRefSchema,
 });
 
 function summaryFrom(wire: z.output<typeof summaryWireSchema>) {
@@ -91,6 +95,9 @@ function summaryFrom(wire: z.output<typeof summaryWireSchema>) {
     narrative: wire.narrative,
     reversesJournalEntryId: wire.reverses_journal_entry_id,
     postedAt: wire.posted_at,
+    postedBy: wire.posted_by,
+    preparedBy: wire.prepared_by,
+    submittedBy: wire.submitted_by,
   };
 }
 

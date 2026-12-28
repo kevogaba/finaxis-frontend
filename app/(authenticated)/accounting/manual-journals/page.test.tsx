@@ -71,6 +71,9 @@ function journal(overrides: Partial<ManualJournalSummary> = {}): ManualJournalSu
     statusReason: null,
     journalEntryId: null,
     rowVersion: 1,
+    createdBy: null,
+    submittedBy: null,
+    approvedBy: null,
     ...overrides,
   };
 }

@@ -15,7 +15,7 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
 import {
-  availableAccountActions,
+  accountNextSteps,
   canCreateAccount,
   isAccountNotFound,
 } from '@/modules/accounting/chart/chart-rules';
@@ -118,7 +118,8 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
           balance.value.functionalCurrencyCode,
         )
       : null;
-  const actions = availableAccountActions(holder, record);
+  const callerId = resolved?.profile.user_id ?? '';
+  const { actions, note } = accountNextSteps(holder, record, callerId);
   const contextOrganisationId = resolved?.context.organization.id;
   const links: HeaderAction[] = [
     ...(canClassify(holder) && classifyBlocked(record) === null
@@ -160,9 +161,10 @@ export default async function AccountRecordPage({ params }: AccountRecordPagePro
             />
           ) : undefined
         }
+        note={note}
       />
       <PageStack>
-        <AccountRecord account={record} ancestry={ancestry} />
+        <AccountRecord account={record} ancestry={ancestry} callerId={callerId} />
         {held !== null && requirements !== null && (
           <ClassificationCard
             held={held}

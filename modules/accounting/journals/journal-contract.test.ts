@@ -38,6 +38,9 @@ const journal = (overrides: Record<string, unknown> = {}) => ({
   status_reason: null,
   journal_entry_id: null,
   row_version: 3,
+  created_by: null,
+  submitted_by: null,
+  approved_by: null,
   lines: [line(), line({ line_number: 2, side: 'CREDIT' })],
   ...overrides,
 });

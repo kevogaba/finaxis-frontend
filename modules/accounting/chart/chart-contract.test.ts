@@ -24,6 +24,9 @@ const wireAccount = {
   is_monetary: true,
   status_reason: 'Approved by the controller',
   row_version: 7,
+  created_by: { id: '0c000000-0000-4000-8000-00000000000a', display_name: 'Amina Otieno' },
+  submitted_by: null,
+  approved_by: null,
 };
 
 describe('chart of accounts contract (B.3)', () => {
@@ -48,6 +51,9 @@ describe('chart of accounts contract (B.3)', () => {
       isMonetary: true,
       statusReason: 'Approved by the controller',
       rowVersion: 7,
+      createdBy: { id: '0c000000-0000-4000-8000-00000000000a', displayName: 'Amina Otieno' },
+      submittedBy: null,
+      approvedBy: null,
     });
   });
 

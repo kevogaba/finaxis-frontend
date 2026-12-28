@@ -10,6 +10,7 @@ vi.mock('@/auth/context-service', () => ({
     Promise.resolve({
       kind: 'resolved',
       profile: {
+        user_id: 'me-1',
         permissions: auth.codes,
         permission_scopes: permissionScopes(auth.codes),
       },
@@ -38,6 +39,9 @@ const ACCOUNT: GlAccount = {
   isMonetary: true,
   statusReason: null,
   rowVersion: 1,
+  createdBy: { id: 'me-1', displayName: 'Amina Otieno' },
+  submittedBy: null,
+  approvedBy: null,
 };
 
 const reads = vi.hoisted(() => ({ account: null as GlAccount | null }));
@@ -65,6 +69,17 @@ describe('EditAccountPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Edit account' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Cash on hand');
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+  });
+
+  it("refuses someone else's draft, naming who may edit it", async () => {
+    auth.codes = ['gl_account.view', 'gl_account.update'];
+    reads.account = { ...ACCOUNT, createdBy: { id: 'someone-1', displayName: 'Brian Mwangi' } };
+    await render();
+
+    expect(
+      screen.getByText('Only the person who created this draft can edit and submit it.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
   });
 
   it('refuses an account that is neither a draft nor active, with the reason', async () => {

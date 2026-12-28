@@ -20,7 +20,9 @@ import {
 } from '@/modules/accounting/journals/account-options';
 import { JournalWizard } from '@/modules/accounting/journals/components/journal-wizard';
 import { getManualJournal, isJournalNotFound } from '@/modules/accounting/journals/journal-service';
+import { isActor } from '@/modules/accounting/people';
 import {
+  NOT_THE_MAKER,
   WRITE_NEEDS_CHART,
   canWriteJournals,
   journalActionPermitted,
@@ -34,7 +36,7 @@ interface EditManualJournalPageProps {
   params: Promise<{ journalId: string }>;
 }
 
-/** Edit a draft as a page of its own (R12). Only the draft's maker may save it; the platform checks. */
+/** Edit a draft as a page of its own (R12). Only the draft's maker may. */
 export default async function EditManualJournalPage({ params }: EditManualJournalPageProps) {
   const { journalId } = await params;
   if (!UUID_PATTERN.test(journalId)) notFound();
@@ -89,8 +91,10 @@ export default async function EditManualJournalPage({ params }: EditManualJourna
   }
   const journal = read.value;
 
-  // R17: the status gate names why a journal that is not a draft cannot be edited.
-  const notEditable = notEditableReason(journal.status);
+  // R17: why a journal that is not a draft, or is someone else's, cannot be edited.
+  const notEditable =
+    notEditableReason(journal.status) ??
+    (isActor(resolved?.profile.user_id ?? '', journal.createdBy) ? null : NOT_THE_MAKER);
   if (notEditable !== null) {
     return (
       <>

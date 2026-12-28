@@ -77,6 +77,9 @@ const WIRE_SUMMARY = {
   status_reason: null,
   journal_entry_id: null,
   row_version: 1,
+  created_by: null,
+  submitted_by: null,
+  approved_by: null,
 };
 
 const LINES = [
