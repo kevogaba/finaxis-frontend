@@ -2,7 +2,7 @@ import { humanizeEnum } from '@/components/data-display/status-chip';
 import { documentLabel } from '../record/documents-rules';
 import { identifierTypeLabel } from '../record/member-record-rules';
 import type { DraftSection } from './application-rules';
-import type { Readiness, Requirement } from './readiness-contract';
+import type { Readiness, Requirement, UpkeepReadiness } from './readiness-contract';
 
 const and = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 const or = new Intl.ListFormat('en-GB', { type: 'disjunction' });
@@ -179,3 +179,26 @@ export const setupProblem = (code: string): string | null =>
   code in REASONS || code.startsWith('regulatory.') || code.startsWith('member.bylaw_')
     ? unknownReasons([code])
     : null;
+
+/** What else keeps a change or a review from going on. A drifted change is one to propose again. */
+const BLOCKS: Readonly<Record<string, string>> = {
+  'member.change_not_allowed': 'The member has left, so they can’t be changed.',
+  'member.change_stale': 'The member’s record changed after this was proposed.',
+  'member.change_empty': 'It has nothing in it: no file was added.',
+  'member.change_pending': 'A change to this member is waiting for a second person.',
+  'member.kyc_review_not_allowed': 'Only an active, dormant or suspended member is reviewed.',
+  'member.identifier_not_verified':
+    'Every number a document proves has to be verified under Identity and contacts.',
+};
+
+/** What stands in the way of a change or a review, as sentences, or `null` for nothing. */
+export function inTheWay({ requirements, blockedBy }: UpkeepReadiness): string | null {
+  const setup = unknownReasons(blockedBy.filter((code) => setupProblem(code) !== null));
+  const sentences = [
+    needsText(requirements),
+    ...blockedBy.map((code) => BLOCKS[code]),
+    setup === null ? undefined : `It can’t be checked: ${setup}.`,
+  ].filter((sentence) => sentence !== undefined);
+  if (sentences.length > 0) return sentences.join(' ');
+  return blockedBy.length > 0 ? 'Something else about the member has to be put right.' : null;
+}

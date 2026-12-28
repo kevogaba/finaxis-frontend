@@ -10,6 +10,7 @@ import { identifierTypeLabel } from '../../record/member-record-rules';
 import { saveRelatedParties } from '../application-actions';
 import {
   isMinorOn,
+  type HeldParty,
   KIND_WORDS,
   NOMINEE_PARTS,
   relatedPartiesFormSchema,
@@ -18,7 +19,7 @@ import {
   type PartyFormValues,
   type RelatedPartiesFormValues,
 } from '../related-parties-schema';
-import { DraftForm, DraftSelect, DraftTextField, onRecord } from './draft-form-parts';
+import { DraftForm, DraftSelect, DraftTextField, staysOnRecord } from './draft-form-parts';
 import { DraftWizard } from './draft-wizard';
 import { useDraftForm, type DraftRef } from './use-draft-form';
 
@@ -57,7 +58,7 @@ interface PartyFieldsProps {
   /** The platform found this nominee to be under eighteen where the page did not. */
   askGuardian: boolean;
   /** What is hidden of this person, as the record shows it. */
-  masks?: Partial<Record<FieldPart, string>>;
+  masks?: HeldParty['masks'];
 }
 
 export function PartyFields({
@@ -71,6 +72,9 @@ export function PartyFields({
   const parties = useWatch({ control, name: 'parties' });
   const party = parties[index];
   const [storedDocument] = useState(party?.identificationType);
+  // The number on record stays only with the document it is of.
+  const numberMask =
+    party?.identificationType === storedDocument ? masks.identificationNumber : undefined;
   const nominee = party?.kind === 'NOMINEE';
   const minor = nominee && isMinorOn(party.dateOfBirth, today);
   const asked =
@@ -113,10 +117,10 @@ export function PartyFields({
     contact: () => (
       <DraftTextField
         {...field('contact')}
-        required={nominee}
+        required={nominee && masks.contact === undefined}
         maxLength={200}
         help={
-          onRecord(masks.contact, !nominee) ??
+          staysOnRecord(masks.contact) ??
           `${nominee ? '' : 'Optional. '}A phone number, an email address or a postal address.`
         }
       />
@@ -132,9 +136,9 @@ export function PartyFields({
       party?.identificationType ? (
         <DraftTextField
           {...field('identificationNumber')}
-          required
+          required={numberMask === undefined}
           maxLength={40}
-          help={onRecord(masks.identificationNumber, false)}
+          help={staysOnRecord(numberMask)}
         />
       ) : null,
     guardianName: () =>
@@ -153,7 +157,7 @@ export function PartyFields({
           required={minor}
           maxLength={200}
           help={
-            onRecord(masks.guardianContact, false) ??
+            staysOnRecord(masks.guardianContact) ??
             (nominee ? 'Needed for a nominee under 18.' : undefined)
           }
         />

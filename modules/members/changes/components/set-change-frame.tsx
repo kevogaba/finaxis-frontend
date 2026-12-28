@@ -1,25 +1,18 @@
 'use client';
 
 import Alert from '@mui/material/Alert';
-import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
+import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { SectionCard } from '@/components/data-display/section-card';
 import type { FormAction } from '@/lib/api/action-result';
-import {
-  DraftForm,
-  DraftPhoneField,
-  DraftTextField,
-} from '../../applications/components/draft-form-parts';
+import { DraftForm } from '../../applications/components/draft-form-parts';
 import { DraftWizard, type DraftStep } from '../../applications/components/draft-wizard';
 import { useDraftForm } from '../../applications/components/use-draft-form';
-import { keptSteps, type KeptValue } from '../kept';
 
 /** What the forms of one entry of a set share. */
 export interface SetChangeForm {
   draft: { memberId: string; rowVersion: number };
   /** The recorded entry; a new one without it. */
   entryId?: string;
-  /** Every hidden value that stays, which the platform has to be told again (MG-21). */
-  kept: readonly KeptValue[];
   contextOrganisationId?: string;
 }
 
@@ -36,62 +29,21 @@ interface SetChangeFrameProps<V extends FieldValues> extends SetChangeForm {
   sent?: Readonly<Record<string, string>>;
   /** The record's tab that shows the set. */
   tab: string;
-  country?: string;
 }
 
-/**
- * A change to one entry of a set that hides values: the entry's own fields, then each hidden value
- * that stays, typed again, at most eight fields to a step. One step alone is a plain form.
- */
+/** A change to one entry of a set, in the entry's own steps. One step alone is a plain form. */
 export function SetChangeFrame<V extends FieldValues>({
   label,
   form,
   action,
-  steps: own,
+  steps,
   removes,
   sent = {},
   tab,
-  country = '',
   draft,
   entryId,
-  kept,
   contextOrganisationId,
 }: SetChangeFrameProps<V>) {
-  const { control } = form;
-  const placed = keptSteps(kept.map((value, index) => ({ ...value, index })));
-  const again = placed.map((values, at): DraftStep<V> => {
-    const nameOf = (index: number) => `kept.${String(index)}` as Path<V>;
-    return {
-      label: placed.length === 1 ? 'What stays' : `What stays (${String(at + 1)})`,
-      helper: 'Type the hidden values again',
-      labels: Object.fromEntries(
-        values.map((value) => [nameOf(value.index), value.label]),
-      ) as Partial<Record<Path<V>, string>>,
-      content: (
-        <>
-          <Alert severity="info" role="note">
-            A change says everything that is recorded here, and part of it is hidden. Type each of
-            these again as it is on record. Leaving this page changes nothing.
-          </Alert>
-          {values.map(({ index, label: name, mask, as }) => {
-            const field = {
-              control,
-              name: nameOf(index),
-              label: name,
-              required: true,
-              help: `On record: ${mask}.`,
-            };
-            return as === 'phone' ? (
-              <DraftPhoneField key={index} {...field} country={country} />
-            ) : (
-              <DraftTextField key={index} {...field} maxLength={254} />
-            );
-          })}
-        </>
-      ),
-    };
-  });
-  const steps = [...own, ...again];
   const labels = Object.assign({}, ...steps.map((step) => step.labels)) as DraftStep<V>['labels'];
   const state = useDraftForm(form, {
     action,

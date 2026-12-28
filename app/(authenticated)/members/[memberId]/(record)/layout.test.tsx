@@ -15,6 +15,7 @@ const {
   getMemberReadiness,
   getMemberRelatedParties,
   getProfile,
+  getReviewReadiness,
   pathname,
   redirect,
   switchForOwn,
@@ -28,6 +29,7 @@ const {
   getMemberIdentifiers: vi.fn(),
   getMemberRelatedParties: vi.fn(),
   getProfile: vi.fn(),
+  getReviewReadiness: vi.fn(),
   pathname: vi.fn<() => string>(),
   redirect: vi.fn(),
   switchForOwn: vi.fn(),
@@ -61,6 +63,7 @@ vi.mock('@/modules/members/admission/fee-service', () => ({
 }));
 vi.mock('@/modules/members/kyc/kyc-service', () => ({
   getLatestReview: () => getLatestReview() as unknown,
+  getReviewReadiness: () => getReviewReadiness() as unknown,
 }));
 vi.mock('@/modules/members/status/status-service', () => ({
   getLatestStatusRequest: () => getLatestStatusRequest() as unknown,
@@ -129,6 +132,7 @@ describe('MemberRecordLayout', () => {
     pathname.mockReturnValue(`/members/${MEMBER}`);
     switchForOwn.mockResolvedValue('on');
     getLatestReview.mockResolvedValue(null);
+    getReviewReadiness.mockResolvedValue({ requirements: [], blockedBy: [] });
     getLatestExit.mockResolvedValue(null);
     getLatestStatusRequest.mockResolvedValue(null);
     getProfile.mockResolvedValue(holding('member.view'));
@@ -219,6 +223,18 @@ describe('MemberRecordLayout', () => {
     expect(screen.getByRole('button', { name: 'Submit review' })).toBeInTheDocument();
     // What can be asked for on every tab is still asked for here.
     expect(screen.getByRole('button', { name: /^More actions/ })).toBeInTheDocument();
+  });
+
+  it('leaves Submit out while the platform says the review still needs something', async () => {
+    getProfile.mockResolvedValue(holding(...CAPTURE));
+    getLatestReview.mockResolvedValue({ id: 'r-1', rowVersion: 0, status: 'DUE' });
+    getReviewReadiness.mockResolvedValue({
+      requirements: [{ code: 'member.document_required', section: 'DOCUMENTS', item: 'PHOTO' }],
+      blockedBy: [],
+    });
+    pathname.mockReturnValue(`/members/${MEMBER}/kyc-reviews`);
+    await show();
+    expect(screen.queryByRole('button', { name: 'Submit review' })).not.toBeInTheDocument();
   });
 
   const menu = async () => {

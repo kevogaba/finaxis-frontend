@@ -48,8 +48,43 @@ const partyFields = z.object({
 export type PartyFormValues = z.infer<typeof partyFields>;
 export interface RelatedPartiesFormValues {
   parties: PartyFormValues[];
-  /** The hidden values that a change to a member has to state again (`changes/kept.ts`). */
-  kept?: string[];
+}
+
+/** What the record hides of a person once the member is admitted. */
+const HIDDEN_FIELDS = ['contact', 'guardianContact', 'identificationNumber'] as const;
+export type HiddenField = (typeof HIDDEN_FIELDS)[number];
+
+/** Somebody on record, with what is hidden of them as a mask: left blank, it stays as it is. */
+export interface HeldParty {
+  masks: Partial<Record<HiddenField, string>>;
+  /** The number stays only with the type it is of. */
+  identificationType: string;
+}
+export const heldParty = (party: RelatedParty): HeldParty => ({
+  masks: Object.fromEntries(
+    HIDDEN_FIELDS.flatMap((field) => (party[field] === null ? [] : [[field, party[field]]])),
+  ),
+  identificationType: party.identificationType ?? '',
+});
+
+/** A form never starts with a mask: what is hidden is blank. */
+export const withoutHidden = (party: PartyFormValues): PartyFormValues => ({
+  ...party,
+  contact: '',
+  guardianContact: '',
+  identificationNumber: '',
+});
+
+/** Whether a blank field stays as it is on record. The Server Action has only the form to go by, so
+ * it takes any blank one and leaves the rest to the platform. */
+function stays(party: PartyFormValues, field: string, held: HeldParty | 'unread'): boolean {
+  const hidden = HIDDEN_FIELDS.find((each) => each === field);
+  if (hidden === undefined || party[hidden] !== '') return false;
+  if (held === 'unread') return true;
+  return (
+    held.masks[hidden] !== undefined &&
+    (hidden !== 'identificationNumber' || party.identificationType === held.identificationType)
+  );
 }
 
 /** A nominee has nine fields, more than one form holds: who they are, then what they receive. A
@@ -148,7 +183,8 @@ export function shareTotal(parties: readonly Pick<PartyFormValues, 'kind' | 'sha
  * so a problem of theirs is never one the reader of that form could mend. The same goes for the
  * other `part` of a stored nominee. `country` is the one a contact's local phone number is read in:
  * the form writes it as E.164, which the action then expects. A `whole` set has every nominee's share
- * on the page, and they come to 100.00 as a member's have to.
+ * on the page, and they come to 100.00 as a member's have to. `held` is the person as an admitted
+ * member's record has them.
  */
 export function relatedPartiesFormSchema(
   today: string | null,
@@ -156,6 +192,7 @@ export function relatedPartiesFormSchema(
   country?: string,
   part?: NomineePart,
   whole = false,
+  held?: HeldParty | 'unread',
 ) {
   const shown = (index: number) => own === undefined || index === own;
   const shows = (party: PartyFormValues, field: string) =>
@@ -169,13 +206,12 @@ export function relatedPartiesFormSchema(
       parties: z
         .array(partyFields)
         .max(MAX_PARTIES, `At most ${String(MAX_PARTIES)} people can be recorded.`),
-      kept: z.array(z.string()).optional(),
     })
     .superRefine(({ parties }, context) => {
       parties.forEach((party, index) => {
         if (!shown(index)) return;
         for (const [field, message] of Object.entries(partyProblems(party, today, country))) {
-          if (message && shows(party, field))
+          if (message && shows(party, field) && !(held && stays(party, field, held)))
             context.addIssue({ code: 'custom', path: ['parties', index, field], message });
         }
       });
@@ -203,8 +239,7 @@ export function relatedPartiesFormSchema(
         message: `The shares come to ${total}%. Together they can be at most 100.00%.`,
       });
     })
-    .transform(({ parties, kept }) => ({
-      ...(kept && { kept }),
+    .transform(({ parties }) => ({
       parties: parties.map((party, index) =>
         shown(index)
           ? {
@@ -253,6 +288,21 @@ export function relatedPartiesDefaults(parties: readonly RelatedParty[]): Relate
   };
 }
 
+/** One person as the platform takes them: what is blank is left out. */
+export const partyWire = (party: PartyFormValues): Record<string, string> =>
+  present({
+    relation_kind: party.kind,
+    full_name: party.fullName,
+    relationship: party.relationship,
+    contact: party.contact,
+    allocation_percent: party.kind === 'NOMINEE' ? party.share : null,
+    date_of_birth: isoToBusinessDate(party.dateOfBirth),
+    guardian_name: party.guardianName,
+    guardian_contact: party.guardianContact,
+    identification_type: party.identificationType,
+    identification_number: party.identificationType === '' ? null : party.identificationNumber,
+  });
+
 /** Everybody the member is to have (`PUT` replaces them all): the form's own, then any stored person
  * of a kind it has no section for. */
 export function relatedPartiesWire(
@@ -260,20 +310,7 @@ export function relatedPartiesWire(
   stored: readonly RelatedParty[],
 ): Record<string, string>[] {
   return [
-    ...parties.map((party) =>
-      present({
-        relation_kind: party.kind,
-        full_name: party.fullName,
-        relationship: party.relationship,
-        contact: party.contact,
-        allocation_percent: party.kind === 'NOMINEE' ? party.share : null,
-        date_of_birth: isoToBusinessDate(party.dateOfBirth),
-        guardian_name: party.guardianName,
-        guardian_contact: party.guardianContact,
-        identification_type: party.identificationType,
-        identification_number: party.identificationType === '' ? null : party.identificationNumber,
-      }),
-    ),
+    ...parties.map(partyWire),
     ...stored
       .filter(({ kind }) => !isKnownKind(kind))
       .map((party) =>

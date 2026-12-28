@@ -5,25 +5,16 @@ import { BackendApiError } from '@/auth/backend-api';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { explain } from '@/lib/api/explain-action-result';
 import { isoToBusinessDate } from '@/lib/business-date';
-import {
-  explainAll,
-  explainProposal,
-  formValues,
-  refusedEntry,
-  type Explained,
-} from '../applications/draft-input';
-import {
-  employmentFormSchema,
-  employmentsWire,
-  storedEmploymentsWire,
-} from '../applications/employment-schema';
+import { explainProposal, formValues, refusedEntry } from '../applications/draft-input';
+import { employmentFormSchema, employmentsWire } from '../applications/employment-schema';
 import { identifierWire, takesExpiry } from '../applications/identity-schema';
 import {
   isKnownKind,
   NOMINEE_PARTS,
+  partyWire,
   relatedPartiesDefaults,
   relatedPartiesFormSchema,
-  relatedPartiesWire,
+  withoutHidden,
 } from '../applications/related-parties-schema';
 import {
   explainEmployer,
@@ -32,21 +23,11 @@ import {
   explainParty,
   explainRelatedParties,
 } from '../applications/sets-explained';
-import type { RelatedParty } from '../record/member-record-contract';
 import {
   getMemberEmployments,
   getMemberIdentifiers,
   getMemberRelatedParties,
 } from '../record/member-record-service';
-import {
-  asKept,
-  keptEmployments,
-  keptIdentifiers,
-  keptOf,
-  keptParties,
-  PARTY_HIDDEN_FIELDS,
-  type KeptValue,
-} from './kept';
 import { proposeChange } from './propose-change';
 import {
   identifierChangeSchema,
@@ -56,14 +37,6 @@ import {
   type IdentifierChangeValues,
 } from './set-change-schemas';
 
-const KEPT_MISSING = 'member.kept_missing';
-const SET_EXPLAINED: readonly Explained[] = [
-  [
-    KEPT_MISSING,
-    'Every hidden value that stays has to be typed again as it is on record. Nothing was proposed.',
-  ],
-];
-
 const input = <S extends z.ZodType>(schema: S) =>
   setChangeInput.extend({ values: z.string() }).transform((sent, context) => ({
     ...sent,
@@ -72,23 +45,10 @@ const input = <S extends z.ZodType>(schema: S) =>
 
 const refuse = (code: string) => new BackendApiError(422, { code, requestId: null });
 
-/** The set as it was on the page: the hidden values were typed against its masks. */
+/** The set as it was on the page. */
 function requireVersion(set: { rowVersion: number }, sent: { rowVersion: number }): void {
   if (set.rowVersion !== sent.rowVersion) throw refuse('member.stale');
 }
-
-/** Each hidden value as it was typed again. A mask is never proposed as if it were the value. */
-function requireKept(list: readonly KeptValue[], typed: readonly string[] = []): string[] {
-  return list.map((hidden, index) => {
-    const text = typed[index] ?? '';
-    const value = text.includes('*') ? null : asKept(hidden, text);
-    if (value === null) throw refuse(KEPT_MISSING);
-    return value;
-  });
-}
-
-const explained = (formData: FormData, result: ActionResult): ActionResult =>
-  explainAll(explainProposal(formData, result), SET_EXPLAINED);
 
 /** Adds, changes or takes off one number or contact of an admitted member. */
 export async function proposeIdentifier(
@@ -105,23 +65,25 @@ export async function proposeIdentifier(
       const values: Pick<IdentifierChangeValues, 'type'> & Partial<IdentifierChangeValues> =
         sent.values;
       const others = set.identifiers.filter(({ type }) => type !== values.type);
-      const kept = requireKept(keptIdentifiers(set.identifiers, values.type), values.kept);
-      const identifiers = others.map(({ type, expiresOn }, index) =>
-        identifierWire(type, kept[index] ?? '', expiresOn),
-      );
-      if (values.value !== undefined) {
-        const expiresOn = takesExpiry(values.type)
-          ? isoToBusinessDate(values.expiresOn ?? '')
-          : null;
-        identifiers.push(identifierWire(values.type, values.value, expiresOn));
-      }
-      types = identifiers.map(({ identifier_type: type }) => type);
-      return await proposeChange(sent, { identifiers });
+      const expiresOn = takesExpiry(values.type) ? isoToBusinessDate(values.expiresOn ?? '') : null;
+      const stated =
+        values.value === undefined ? [] : [identifierWire(values.type, values.value, expiresOn)];
+      types = [
+        ...stated.map(({ identifier_type: type }) => type),
+        ...others.map(({ type }) => type),
+      ];
+      return await proposeChange(sent, {
+        identifiers: stated,
+        kept_identifier_ids: others.map(({ id }) => id),
+      });
     },
   );
   const place = refusedEntry(result, 'identifiers');
-  const own = !formData.has('removes') && place === types.length - 1;
-  return explained(formData, explainIdentifier(result, types[place ?? -1], own ? 'value' : null));
+  const own = !formData.has('removes') && place === 0;
+  return explainProposal(
+    formData,
+    explainIdentifier(result, types[place ?? -1], own ? 'value' : null),
+  );
 }
 
 /** Adds, changes or takes off one employment of an admitted member. */
@@ -141,27 +103,27 @@ export async function proposeEmployment(
       const set = await getMemberEmployments(sent.memberId);
       requireVersion(set, sent);
       const { values, entryId } = sent;
-      const list = keptEmployments(set.employments, entryId);
-      const kept = requireKept(list, values.kept);
-      const stored = set.employments.map((employment) => ({
-        ...employment,
-        payrollNumber: keptOf(list, kept, employment.id, 'payrollNumber') ?? null,
-      }));
-      const others = storedEmploymentsWire(stored, entryId);
       return await proposeChange(sent, {
-        employments: sent.removes ? others : employmentsWire({ ...values, others }),
+        employments: sent.removes ? [] : employmentsWire({ ...values, others: [] }),
+        kept_employment_ids: set.employments.flatMap(({ id }) => (id === entryId ? [] : [id])),
       });
     },
   );
-  return explained(formData, explainEmployer(explainEmployment(result), !formData.has('entryId')));
+  return explainProposal(
+    formData,
+    explainEmployer(explainEmployment(result), !formData.has('entryId')),
+  );
 }
 
 /** -1 when somebody is taken off. */
 const ownSchema = z.coerce.number().int().min(-1).max(20).catch(-1);
 const partSchema = z.enum(['person', 'share']).optional().catch(undefined);
 
-/** Adds, changes or takes off one next of kin, nominee or beneficiary of an admitted member. Only
- * what the form showed is taken from it: the rest is as recorded. */
+/**
+ * Adds, changes or takes off one next of kin, nominee or beneficiary of an admitted member. Only what
+ * the form showed is taken from it. Who changes is named by id, so what is hidden of them stays, and
+ * everybody else is kept as they are.
+ */
 export async function proposeParty(
   _previous: ActionResult | null,
   formData: FormData,
@@ -171,51 +133,70 @@ export async function proposeParty(
   const removes = formData.has('removes');
   let names: readonly string[] = [];
   const result = await runServerAction(
-    input(relatedPartiesFormSchema(null, own, undefined, part, formData.has('shares'))),
+    input(
+      relatedPartiesFormSchema(
+        null,
+        own,
+        undefined,
+        part,
+        formData.has('shares'),
+        formData.has('entryId') ? 'unread' : undefined,
+      ),
+    ),
     formData,
     async (sent) => {
       const set = await getMemberRelatedParties(sent.memberId);
       requireVersion(set, sent);
       const { entryId, values } = sent;
       const staying = set.parties.filter(({ id }) => !(removes && id === entryId));
-      const shown: readonly string[] = part ? NOMINEE_PARTS[part] : PARTY_HIDDEN_FIELDS;
-      const list = keptParties(staying, removes ? undefined : entryId, shown);
-      const kept = requireKept(list, values.kept);
-      const whole = staying.map((party): RelatedParty => ({
-        ...party,
-        ...Object.fromEntries(
-          PARTY_HIDDEN_FIELDS.map((field) => [field, keptOf(list, kept, party.id, field) ?? null]),
-        ),
-      }));
-      const recorded = relatedPartiesDefaults(whole).parties;
+      const recorded = staying.filter(({ kind }) => isKnownKind(kind));
+      const stored = relatedPartiesDefaults(recorded).parties.map(withoutHidden);
       const mine = removes ? undefined : values.parties[own];
-      const adding = mine !== undefined && entryId === undefined;
-      const place = whole
-        .filter(({ kind }) => isKnownKind(kind))
-        .findIndex(({ id }) => id === entryId);
+      const added = entryId === undefined ? mine : undefined;
       if (
-        values.parties.length !== recorded.length + (adding ? 1 : 0) ||
-        (!adding && mine !== undefined && place !== own)
+        values.parties.length !== stored.length + (added ? 1 : 0) ||
+        (mine && !added && recorded[own]?.id !== entryId)
       ) {
         throw refuse('member.stale');
       }
-      const parties = values.parties.map((typed, index) => {
-        const stored = recorded[index];
-        if (!stored) return typed;
-        const share = sent.shares && stored.kind === 'NOMINEE' ? typed.share : stored.share;
-        if (typed !== mine) return { ...stored, share };
-        if (part === undefined) return { ...typed, kind: stored.kind, share };
-        const from = Object.fromEntries(NOMINEE_PARTS[part].map((field) => [field, typed[field]]));
-        return { ...stored, ...from, share };
+      const amended = stored.flatMap((party, index) => {
+        const typed = values.parties[index];
+        const id = recorded[index]?.id;
+        if (!typed || !id) return [];
+        const share = sent.shares && party.kind === 'NOMINEE' ? typed.share : party.share;
+        if (typed !== mine)
+          return share === party.share ? [] : [{ id, party: { ...party, share } }];
+        const shown = part
+          ? Object.fromEntries(NOMINEE_PARTS[part].map((field) => [field, typed[field]]))
+          : typed;
+        return [{ id, party: { ...party, ...shown, kind: party.kind, share } }];
       });
-      names = parties.map(({ fullName }) => fullName);
-      return await proposeChange(sent, { related_parties: relatedPartiesWire({ parties }, whole) });
+      // The page's own person first: a refusal says who by their place.
+      amended.sort((a, b) => Number(b.id === entryId) - Number(a.id === entryId));
+      const kept = staying.filter(({ id }) => !amended.some((each) => each.id === id));
+      names = [...(added ? [added] : []), ...amended.map(({ party }) => party), ...kept].map(
+        ({ fullName }) => fullName,
+      );
+      return await proposeChange(sent, {
+        related_parties: added ? [partyWire(added)] : [],
+        amended_related_parties: amended.map(({ id, party }) => ({
+          related_party_id: id,
+          party: partyWire(party),
+        })),
+        kept_related_party_ids: kept.map(({ id }) => id),
+      });
     },
   );
-  return explained(
+  return explainProposal(
     formData,
     explain(
-      explainParty(explainRelatedParties(result), names, own, 'propose this'),
+      explainParty(
+        explainRelatedParties(result),
+        names,
+        removes ? undefined : 0,
+        'propose this',
+        own,
+      ),
       'member.allocation_exceeded',
       "The nominees' shares come to more than 100.00%. Nothing was proposed.",
     ),

@@ -7,7 +7,6 @@ import type { SwitchState } from '@/modules/administration/approvals/maker-check
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
 import { MEMBER_CAPTURE, MEMBER_CHANGE_APPROVE } from '../members-permissions';
 import type { MemberPerson } from '../record/member-record-contract';
-import { documentLabel } from '../record/documents-rules';
 import { addressLines, identifierTypeLabel } from '../record/member-record-rules';
 import { mandateLabel, signatoryName } from '../record/signatories-rules';
 import type {
@@ -259,42 +258,6 @@ export const numbersToType = (values: ChangeValues | null): string[] =>
   (values?.identifiers?.new ?? [])
     .filter(({ type, changed }) => changed && RETYPED_NUMBERS.some((known) => known === type))
     .map(({ type }) => type);
-
-/**
- * The files an approval asks for that the change doesn't have (`MemberChangeChecks`). The platform
- * says so only when somebody approves (MG-23), so the page works it out.
- */
-export function missingEvidence(
-  values: ChangeValues | null,
-  documents: readonly string[],
-): string[] {
-  if (values === null) return [];
-  const { identifiers, relatedParties, signatories } = values;
-  const written = numbersToType(values);
-  const changed = [...(identifiers?.old ?? []), ...(identifiers?.new ?? [])].filter(
-    (identifier) => identifier.changed,
-  );
-  const people = [...(relatedParties?.old ?? []), ...(relatedParties?.new ?? [])];
-  const asked: readonly (readonly [string, boolean])[] = [
-    ['ID_SCAN', written.includes('NATIONAL_ID') || written.includes('PASSPORT')],
-    ['REGISTRATION_CERTIFICATE', written.includes('REGISTRATION_NUMBER')],
-    ['MANDATE', signatories !== null],
-    [
-      'SIGNED_FORM',
-      changed.some(({ type }) => type === 'PHONE') ||
-        people.some(({ kind, changed: differs }) => differs && kind !== 'NEXT_OF_KIN'),
-    ],
-  ];
-  return asked.flatMap(([type, needed]) => (needed && !documents.includes(type) ? [type] : []));
-}
-
-const or = new Intl.ListFormat('en-GB', { type: 'disjunction' });
-
-/** Why nobody can approve a change yet. Only who proposed it adds files to it. */
-export const missingEvidenceNote = (types: readonly string[], own: boolean): string =>
-  `This change can’t be approved yet: it has no ${or.format(
-    types.map((type) => documentLabel(type).toLowerCase()),
-  )}. ${own ? 'Add what is missing.' : 'Who proposed it can add it.'}`;
 
 export type ChangeAct = 'approve' | 'reject' | 'withdraw';
 

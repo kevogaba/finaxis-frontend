@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
 import type { ChangeValues, MemberChange } from './change-contract';
-import {
-  changeActs,
-  changeNote,
-  changeViews,
-  missingEvidence,
-  missingEvidenceNote,
-  numbersToType,
-  sectionList,
-} from './change-rules';
+import { changeActs, changeNote, changeViews, numbersToType, sectionList } from './change-rules';
 
 const HOME = '0b000000-0000-4000-8000-000000000001';
 const OTHER = '0b000000-0000-4000-8000-000000000002';
@@ -209,58 +201,6 @@ describe('numbersToType', () => {
       }),
     ).toEqual(['TAX_ID', 'PHONE']);
     expect(numbersToType(null)).toEqual([]);
-  });
-});
-
-describe('missingEvidence', () => {
-  const lacks = (values: Partial<ChangeValues>, documents: string[] = []) =>
-    missingEvidence({ ...NONE, ...values }, documents);
-
-  it('is what an approval asks for that the change doesn’t have yet', () => {
-    const identifiers = (type: string) => ({
-      old: [],
-      new: [number(type, '***', true)],
-      changedFields: [],
-    });
-    expect(lacks({ identifiers: identifiers('PASSPORT') })).toEqual(['ID_SCAN']);
-    expect(lacks({ identifiers: identifiers('PASSPORT') }, ['ID_SCAN'])).toEqual([]);
-    expect(lacks({ identifiers: identifiers('REGISTRATION_NUMBER') })).toEqual([
-      'REGISTRATION_CERTIFICATE',
-    ]);
-    expect(lacks({ identifiers: identifiers('PHONE') })).toEqual(['SIGNED_FORM']);
-    expect(lacks({ identifiers: identifiers('EMAIL') })).toEqual([]);
-    expect(
-      lacks({
-        identifiers: { old: [number('PHONE', '***', true)], new: [], changedFields: [] },
-      }),
-    ).toEqual(['SIGNED_FORM']);
-    expect(
-      lacks({
-        relatedParties: { old: [], new: [party('NEXT_OF_KIN', 'A', true)], changedFields: [] },
-      }),
-    ).toEqual([]);
-    expect(
-      lacks({
-        relatedParties: { old: [party('BENEFICIARY', 'A', true)], new: [], changedFields: [] },
-        signatories: {
-          old: { mandateRule: null, signatories: [] },
-          new: { mandateRule: null, signatories: [] },
-          changedFields: [],
-        },
-      }),
-    ).toEqual(['MANDATE', 'SIGNED_FORM']);
-    expect(missingEvidence(null, [])).toEqual([]);
-  });
-});
-
-describe('missingEvidenceNote', () => {
-  it('says what is missing, and who can add it', () => {
-    expect(missingEvidenceNote(['SIGNED_FORM'], false)).toBe(
-      'This change can’t be approved yet: it has no signed form. Who proposed it can add it.',
-    );
-    expect(missingEvidenceNote(['MANDATE', 'SIGNED_FORM'], true)).toBe(
-      'This change can’t be approved yet: it has no signing mandate or signed form. Add what is missing.',
-    );
   });
 });
 

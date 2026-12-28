@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+import { upkeepReadinessSchema } from '../applications/readiness-contract';
 import { addressSchema, personSchema } from '../record/member-record-contract';
 
 /**
@@ -228,11 +229,14 @@ export const changeSchema = z
         /** `null` once the member's details are erased. */
         values: valuesSchema.nullable(),
         documents: z.array(fileSchema),
+        /** `null` once decided, and absent from a platform that doesn't say. */
+        readiness: upkeepReadinessSchema.nullish(),
       })
       .transform((detail) => ({
         decisionReason: detail.decision_reason,
         values: detail.values,
         documents: detail.documents,
+        readiness: detail.readiness ?? null,
       })),
   )
   .transform((change) => change);

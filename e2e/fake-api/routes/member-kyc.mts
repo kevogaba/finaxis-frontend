@@ -193,6 +193,33 @@ function requireReviewable(state: RunState, member: FakeMember): string {
   return today;
 }
 
+/** `KycReviewReadiness`: what the member's open review still needs. */
+function readiness(context: RouteContext): void {
+  const { member } = visibleMember(context);
+  const { state } = context;
+  if (!reviewsOf(state, member).some(({ status }) => OPEN.includes(status))) {
+    throw problem(404, 'resource_not_found', 'The requested resource was not found.');
+  }
+  const today = businessDateOf(state, member.organisationId);
+  const waits = state.memberChanges?.some(
+    ({ memberId, status }) => memberId === member.id && status === 'PENDING',
+  );
+  const unverified = member.identifiers?.some(
+    ({ type, verificationStatus }) =>
+      type !== 'PHONE' && type !== 'EMAIL' && verificationStatus !== 'VERIFIED',
+  );
+  sendNamed(context, {
+    requirements: today && state.memberKyc ? reviewProblems(state, member, today) : [],
+    blocked_by: [
+      ...(REVIEWABLE.includes(member.status) ? [] : ['member.kyc_review_not_allowed']),
+      ...(waits ? ['member.change_pending'] : []),
+      ...(member.importBatchId && unverified ? ['member.identifier_not_verified'] : []),
+      ...(today === null ? ['member.business_date_missing'] : []),
+      ...(today !== null && !state.memberKyc ? ['regulatory.parameter_missing'] : []),
+    ],
+  });
+}
+
 const submit = (context: RouteContext) =>
   act(
     context,
@@ -341,6 +368,7 @@ export const memberKycRoutes: Route[] = [
   route('GET', '/api/v1/members/:member_id/standing', standing),
   route('GET', '/api/v1/members/:member_id/guarantor-eligibility', guarantorEligibility),
   route('GET', PATH, list),
+  route('GET', `${PATH}/readiness`, readiness),
   route('POST', `${PATH}/:review_id/submit`, submit),
   route('POST', `${PATH}/:review_id/withdraw`, withdraw),
   route('POST', `${PATH}/:review_id/approve`, approve),

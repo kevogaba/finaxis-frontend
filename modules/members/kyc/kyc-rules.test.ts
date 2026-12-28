@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
+import type { UpkeepReadiness } from '../applications/readiness-contract';
 import type { KycReview } from './kyc-contract';
 import {
   kycActs,
   kycNote,
   outcomeLabel,
+  reviewBlock,
   guarantorText,
   standingLimits,
   signingText,
@@ -78,6 +80,28 @@ describe('kycActs', () => {
         permissions: ['member.view', 'member.capture'],
       }),
     ).toEqual(['submit']);
+  });
+});
+
+describe('what a review still needs', () => {
+  const lacks = (blockedBy: string[], requirements: UpkeepReadiness['requirements'] = []) => ({
+    requirements,
+    blockedBy,
+  });
+  const photo = { code: 'member.document_required', section: 'DOCUMENTS', item: 'PHOTO' } as const;
+
+  it('keeps it from being submitted and approved, and nothing else', () => {
+    const missing = lacks([], [photo]);
+    expect(kycActs(review(), member(), ME, both, 'on', missing)).toEqual([]);
+    expect(kycActs(sent(JANE), member(), ME, both, 'on', missing)).toEqual(['return']);
+    expect(kycActs(sent(ME), member(), ME, both, 'on', missing)).toEqual(['withdraw']);
+    expect(reviewBlock(missing, 'submit')).toBe('Needs a photo.');
+  });
+
+  it('stops only the approval for a number that isn’t verified', () => {
+    const unverified = lacks(['member.identifier_not_verified']);
+    expect(kycActs(review(), member(), ME, both, 'on', unverified)).toEqual(['submit']);
+    expect(kycActs(sent(JANE), member(), ME, both, 'on', unverified)).toEqual(['return']);
   });
 });
 

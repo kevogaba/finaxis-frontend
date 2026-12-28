@@ -35,8 +35,8 @@ import {
 import { editBlockFor, readDraftProgress } from '@/modules/members/applications/draft-access';
 import { KycHeader } from '@/modules/members/kyc/components/kyc-header';
 import { kycReviewsHref } from '@/modules/members/kyc/kyc-query';
-import { kycActs } from '@/modules/members/kyc/kyc-rules';
-import { getLatestReview } from '@/modules/members/kyc/kyc-service';
+import { isOpenReview, kycActs } from '@/modules/members/kyc/kyc-rules';
+import { getLatestReview, getReviewReadiness } from '@/modules/members/kyc/kyc-service';
 import { recordsDataRequests } from '@/modules/members/data-requests/request-rules';
 import {
   getMember,
@@ -161,9 +161,10 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
     latestStatus?.ok && !isErased(record) ? statusAsk(record, statusRequest, holder) : null;
   const ownRequest = statusRequest?.status === 'PENDING' && statusRequest.requestedBy === userId;
   const ownReview = review?.status === 'PENDING_APPROVAL' && review.submittedBy === userId;
-  const [secondPerson, reviewSwitch] = await Promise.all([
+  const [secondPerson, reviewSwitch, readiness] = await Promise.all([
     switchForOwn(ownRequest, 'member_status', holder),
     switchForOwn(ownReview, 'kyc_reviews', holder),
+    review && isOpenReview(review) ? load(getReviewReadiness(memberId)) : null,
   ]);
   const exit = latestExit?.ok && latestExit.value?.status === 'REQUESTED' ? latestExit.value : null;
   const exitSwitch = exit ? await readExitSwitch(exit, userId, holder) : 'on';
@@ -213,7 +214,14 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
     <KycHeader
       {...header}
       review={{ id: review.id, rowVersion: review.rowVersion }}
-      acts={kycActs(review, record, userId, holder, reviewSwitch)}
+      acts={kycActs(
+        review,
+        record,
+        userId,
+        holder,
+        reviewSwitch,
+        readiness?.ok ? readiness.value : null,
+      )}
       statusAsk={ask}
     >
       {bar}

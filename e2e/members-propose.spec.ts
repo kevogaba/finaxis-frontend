@@ -61,13 +61,13 @@ test.describe('proposing a change to a member', () => {
     await selectMuiOption(page, 'Who has to sign', /All/);
     await press(page, 'Propose change');
 
-    await expect(mainText(page, /has no signing mandate.*Add what is missing/)).toBeVisible();
+    await expect(mainText(page, /can’t be approved yet.*Needs a signing mandate/)).toBeVisible();
     await follow(page, 'Add document');
     await selectMuiOption(page, 'Document', /Signing mandate/);
     await main(page).locator('input[type="file"]').setInputFiles(pdf);
     await press(page, 'Add document');
     await expect(table(page, 'Documents')).toContainText('Signing mandate');
-    await expect(main(page).getByText(/has no signing mandate/)).toHaveCount(0);
+    await expect(main(page).getByText(/Needs a signing mandate/)).toHaveCount(0);
 
     await press(page, 'Remove Signing mandate');
     await page
@@ -75,7 +75,7 @@ test.describe('proposing a change to a member', () => {
       .getByRole('button', { name: 'Remove' })
       .click();
     await expect(mainText(page, 'No documents yet')).toBeVisible();
-    await expect(mainText(page, /has no signing mandate/)).toBeVisible();
+    await expect(mainText(page, /Needs a signing mandate/)).toBeVisible();
   });
 
   test('proposes a new document in the place of one on record', async ({

@@ -14,7 +14,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeMember, FakeMemberIdentifier, RunState } from '../state.mts';
+import type { FakeChangeSide, FakeMember, FakeMemberIdentifier, RunState } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { isErased } from './data-requests.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
@@ -54,7 +54,11 @@ export interface FakeRequirement {
   section: string;
   item: string | null;
 }
-const unmet = (code: string, section: string, item: string | null = null): FakeRequirement => ({
+export const unmet = (
+  code: string,
+  section: string,
+  item: string | null = null,
+): FakeRequirement => ({
   code: `member.${code}`,
   section,
   item,
@@ -200,6 +204,26 @@ function relatedPartyProblems(member: FakeMember): FakeRequirement[] {
     ...(nominees.length > 0 && hundredths !== 10_000
       ? [unmet('allocation_incomplete', 'RELATED_PARTIES')]
       : []),
+  ];
+}
+
+/** What a change asks of the sets it states, as they would be once it is approved. */
+export function setProblems(
+  state: RunState,
+  member: FakeMember,
+  { identifiers, relatedParties }: FakeChangeSide,
+  today: string,
+): FakeRequirement[] {
+  const held = <T extends object>(entries: readonly T[] | undefined) =>
+    entries?.map((entry, at) => ({ id: String(at), verificationStatus: 'VERIFIED', ...entry }));
+  const after = {
+    ...member,
+    identifiers: held(identifiers),
+    relatedParties: held(relatedParties),
+  } as FakeMember;
+  return [
+    ...(identifiers ? identifierProblems(state, after, today) : []),
+    ...(relatedParties ? relatedPartyProblems(after) : []),
   ];
 }
 

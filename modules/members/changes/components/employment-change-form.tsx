@@ -10,7 +10,6 @@ import {
   type EmploymentFormValues,
 } from '../../applications/employment-schema';
 import type { EmployerChoices } from '../../employers/employer-service';
-import { withKept } from '../kept';
 import { proposeEmployment } from '../set-change-actions';
 import { removalSchema } from '../set-change-schemas';
 import { SetChangeFrame, type SetChangeForm } from './set-change-frame';
@@ -33,12 +32,9 @@ export function EmploymentChangeForm({
 }: EmploymentChangeFormProps) {
   const form = useForm<EmploymentFormValues>({
     resolver: zodResolver(
-      withKept(
-        removes ? (removalSchema as unknown as typeof employmentFormSchema) : employmentFormSchema,
-        set.kept,
-      ),
+      removes ? (removalSchema as unknown as typeof employmentFormSchema) : employmentFormSchema,
     ),
-    defaultValues: { ...defaults, payrollNumber: '', others: [], kept: set.kept.map(() => '') },
+    defaultValues: { ...defaults, payrollNumber: '', others: [] },
   });
   const { control } = form;
   useUnsavedForm(control);

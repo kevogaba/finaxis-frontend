@@ -2,6 +2,8 @@ import { can, canAllAtBranch, type PermissionHolder } from '@/auth/permissions';
 import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
+import type { UpkeepReadiness } from '../applications/readiness-contract';
+import { inTheWay } from '../applications/readiness-rules';
 import { MEMBER_CAPTURE, MEMBER_CHANGE_APPROVE } from '../members-permissions';
 import type { MemberRecord } from '../record/member-record-contract';
 import type { GuarantorEligibility, KycReview, MemberStanding } from './kyc-contract';
@@ -36,8 +38,25 @@ function possibleActs(
   ];
 }
 
+/** Whether a review is still to be done. */
+export const isOpenReview = ({ status }: Pick<KycReview, 'status'>): boolean =>
+  status === 'DUE' || status === 'PENDING_APPROVAL';
+
 const codeOf = (act: KycAct) =>
   act === 'approve' || act === 'return' ? MEMBER_CHANGE_APPROVE : MEMBER_CAPTURE;
+
+/** What keeps a review from being submitted or approved, or `null` for nothing. A number that isn't
+ * verified stops the approval alone. */
+export const reviewBlock = (
+  { requirements, blockedBy }: UpkeepReadiness,
+  act: KycAct,
+): string | null =>
+  inTheWay({
+    requirements,
+    blockedBy: blockedBy.filter(
+      (code) => act !== 'submit' || code !== 'member.identifier_not_verified',
+    ),
+  });
 
 /**
  * What this person can do to a member's review now. Who submitted it takes it back, and somebody
@@ -50,10 +69,14 @@ export function kycActs(
   userId: string | undefined,
   holder: PermissionHolder,
   secondPerson: SwitchState = 'on',
+  /** What the review still needs, or `null` where that can't be read. */
+  readiness: UpkeepReadiness | null = null,
 ): KycAct[] {
   const judged = member.pendingChangeId === null && REVIEWABLE.includes(member.status);
+  const lacks = (act: KycAct) =>
+    readiness !== null && JUDGED.includes(act) && reviewBlock(readiness, act) !== null;
   return possibleActs(review, member, userId, holder, secondPerson).filter(
-    (act) => can(holder, codeOf(act)) && (judged || !JUDGED.includes(act)),
+    (act) => can(holder, codeOf(act)) && (judged || !JUDGED.includes(act)) && !lacks(act),
   );
 }
 

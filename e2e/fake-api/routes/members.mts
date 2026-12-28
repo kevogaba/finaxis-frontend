@@ -1075,7 +1075,7 @@ export function plannedParties(
   context: RouteContext,
   access: AccessContext,
   member: FakeMember,
-  stated: ReturnType<typeof statedParties>,
+  stated: readonly { party: FakeRelatedParty; share: string | undefined }[],
 ) {
   const parties = stated.map(({ party, share }, at) => {
     const { identificationType: type, identificationNumber: number } = party;

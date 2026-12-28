@@ -15,8 +15,12 @@ import { switchForOwn } from '@/modules/administration/settings/settings-service
 import { readPeople } from '@/modules/members/changes/change-people';
 import { MemberReviewsTable } from '@/modules/members/kyc/components/kyc-review-tables';
 import { kycReviewsHref } from '@/modules/members/kyc/kyc-query';
-import { kycNote } from '@/modules/members/kyc/kyc-rules';
-import { getLatestReview, listMemberReviews } from '@/modules/members/kyc/kyc-service';
+import { isOpenReview, kycNote, reviewBlock } from '@/modules/members/kyc/kyc-rules';
+import {
+  getLatestReview,
+  getReviewReadiness,
+  listMemberReviews,
+} from '@/modules/members/kyc/kyc-service';
 import { MemberReadProblem } from '@/modules/members/record/components/member-read-problem';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { DEFAULT_REGISTER_PAGE_SIZE } from '@/modules/members/register/member-query';
@@ -58,11 +62,19 @@ export default async function MemberKycReviewsTab({
   );
   const open = latest.ok ? latest.value : null;
   const holder = permissionHolder(profile);
-  const secondPerson = await switchForOwn(
-    open?.status === 'PENDING_APPROVAL' && open.submittedBy === profile?.user_id,
-    'kyc_reviews',
-    holder,
-  );
+  const [secondPerson, readiness] = await Promise.all([
+    switchForOwn(
+      open?.status === 'PENDING_APPROVAL' && open.submittedBy === profile?.user_id,
+      'kyc_reviews',
+      holder,
+    ),
+    open && isOpenReview(open) ? load(getReviewReadiness(memberId)) : null, // cached too
+  ]);
+  // A change that waits has its own note.
+  const block =
+    open && readiness?.ok && member.value.pendingChangeId === null
+      ? reviewBlock(readiness.value, open.status === 'DUE' ? 'submit' : 'approve')
+      : null;
   const note = open && kycNote(open, member.value, profile?.user_id, holder, secondPerson);
   return (
     <PageStack>
@@ -74,9 +86,22 @@ export default async function MemberKycReviewsTab({
           <MemberReadProblem problem={latest.problem} />
         </SectionCard>
       )}
+      {readiness && !readiness.ok && (
+        <SectionCard
+          title="What the review still needs"
+          description="This couldn’t be read, so something may still be missing. It is checked again when the review is submitted or approved."
+        >
+          <MemberReadProblem problem={readiness.problem} />
+        </SectionCard>
+      )}
       {open?.returnReason && (
         <Alert severity="warning" role="note">
           The last submission was returned: {open.returnReason}
+        </Alert>
+      )}
+      {block && (
+        <Alert severity="warning" role="note">
+          This review can’t be {open?.status === 'DUE' ? 'submitted' : 'approved'} yet. {block}
         </Alert>
       )}
       {note && (

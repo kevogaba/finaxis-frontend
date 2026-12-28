@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DraftSection } from './application-rules';
 import { nextDraftSection, sectionAction } from './application-rules';
 import type { Readiness } from './readiness-contract';
-import { needsText, unknownReasons, withReadiness } from './readiness-rules';
+import { inTheWay, needsText, unknownReasons, withReadiness } from './readiness-rules';
 
 const requirement = (code: string, section: string, item: string | null = null) =>
   ({ code: `member.${code}`, section, item }) as Readiness['requirements'][number];
@@ -167,5 +167,31 @@ describe('unknownReasons', () => {
       "the regulatory pack doesn't say which identity details and documents a member needs and no by-laws are in force",
     );
     expect(unknownReasons(['a.b', 'c.d'])).toBe("the institution's set-up isn't finished");
+  });
+});
+
+describe('inTheWay', () => {
+  it('says nothing when nothing stops a change or a review', () => {
+    expect(inTheWay({ requirements: [], blockedBy: [] })).toBeNull();
+  });
+
+  it('says what is missing, what has to change first, and what could not be checked', () => {
+    expect(
+      inTheWay({
+        requirements: [
+          { code: 'member.document_required', section: 'DOCUMENTS', item: 'SIGNED_FORM' },
+          { code: 'member.document_required', section: 'DOCUMENTS', item: 'MANDATE' },
+        ],
+        blockedBy: ['member.change_stale', 'member.business_date_missing'],
+      }),
+    ).toBe(
+      'Needs a signed form and a signing mandate. The member’s record changed after this was proposed. It can’t be checked: there is no business date.',
+    );
+  });
+
+  it('still says something for a code it does not know', () => {
+    expect(inTheWay({ requirements: [], blockedBy: ['member.something_new'] })).toBe(
+      'Something else about the member has to be put right.',
+    );
   });
 });
