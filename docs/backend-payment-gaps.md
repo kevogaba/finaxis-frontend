@@ -125,3 +125,9 @@ the payroll number is only in the file. **Workaround:** the page says "lines", a
 
 `GET /receipts` answers an employer's payments, also those that already explain another file, and a file is found only by its month.
 **Workaround:** the payment form offers the newest 20, and the platform refuses one that is used, which the form says under the payment.
+
+## PG-22 (P3): the payouts a teller can pay can't be listed together
+
+A savings withdrawal in cash (platform #595) has `teller_decides` and is paid while it is `PENDING`, but `GET /payouts` filters by one
+status and not by `teller_decides`. **Workaround:** the teller's page reads the approved ones as a paginated list, and looks for savings
+among the newest 100 cash payouts that wait, saying so when there are more. Finding the member first shows all of theirs.

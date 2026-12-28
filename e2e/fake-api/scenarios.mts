@@ -3971,6 +3971,9 @@ export const PAYOUT_IDS = {
   /** Daudi's, approved in cash: one a teller pays alone, and one above their limit. */
   ready: '5f000000-0000-4000-8000-000000001107',
   large: '5f000000-0000-4000-8000-000000001108',
+  /** Savings of Esther and of Daudi, which nobody approves: one within a teller's limit, one above. */
+  savings: '5f000000-0000-4000-8000-000000001113',
+  largeSavings: '5f000000-0000-4000-8000-000000001114',
   /** Esther's, approved to be paid by cheque. */
   byCheque: '5f000000-0000-4000-8000-000000001109',
   /** Paid by the cheques below. */
@@ -4075,6 +4078,25 @@ function cashOutScenario(cash = '63250.5', approved = false): RunState {
         },
       ],
     }),
+  };
+}
+
+/** The same till, with savings that members are taking out (platform #595). */
+function savingsOutScenario(): RunState {
+  const state = cashOutScenario('900000');
+  const template = state.payouts?.find(({ id }) => id === PAYOUT_IDS.cash);
+  if (!template) throw new Error('A payout waits in cash.');
+  const savings = { ...template, sourceModule: 'deposits' as const, tellerDecides: true };
+  return {
+    ...state,
+    payouts: [
+      ...(state.payouts ?? []),
+      { ...savings, id: PAYOUT_IDS.savings, number: 'P00000113', amount: '2000.00' },
+      {
+        ...{ ...savings, id: PAYOUT_IDS.largeSavings, number: 'P00000114', amount: '550000.00' },
+        memberId: MEMBER_IDS.daudi,
+      },
+    ],
   };
 }
 
@@ -9287,6 +9309,7 @@ const BUILDERS = {
   'cash-out': () => cashOutScenario(),
   'cash-out-above-limit': () => cashOutScenario('900000'),
   'cash-out-approved': () => cashOutScenario('900000', true),
+  'cash-out-savings': () => savingsOutScenario(),
   'cash-out-one-branch': () => withoutPermission(cashOutScenario(), 'journal.post_inter_branch'),
   'written-cheques': () => writtenChequesScenario(),
   'written-cheques-view-only': () =>

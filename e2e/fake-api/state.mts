@@ -1365,11 +1365,13 @@ export interface FakePayout {
   id: string;
   organisationId: string;
   number: string;
-  sourceModule: 'payments' | 'shares';
+  sourceModule: 'payments' | 'shares' | 'deposits';
   memberId: string;
   branchId: string;
   amount: string;
   channel: 'BANK' | 'MOBILE_MONEY' | 'CASH' | 'CHEQUE';
+  /** Savings withdrawn (platform #595, V132): a teller pays the cash while it waits. */
+  tellerDecides?: boolean;
   status: 'PENDING' | 'APPROVED' | 'ISSUED' | 'CONFIRMED' | 'FAILED' | 'CANCELLED';
   batchId: string | null;
   accountId: string | null;

@@ -34,7 +34,7 @@ describe('a till that pays members', () => {
 describe('a payout paid at a till', () => {
   const payout = (over: Partial<Payout> = {}) => ({
     ...{ channel: 'CASH' as const, status: 'APPROVED' as const, amount: '900.00' },
-    ...{ currencyCode: 'KES', branchId: 'hq', ...over },
+    ...{ currencyCode: 'KES', branchId: 'hq', tellerDecides: false, ...over },
   });
   const refusal = (over: Partial<Payout> = {}, holder = TELLER) =>
     payoutRefusal(payout(over), held(), holder);
@@ -47,6 +47,14 @@ describe('a payout paid at a till', () => {
     expect(refusal({ status: 'CONFIRMED' })).toContain('already');
     expect(refusal({ status: 'CANCELLED' })).toContain('any more');
     expect(refusal({ currencyCode: 'USD' })).toContain('currency');
+  });
+
+  it('of savings needs no approval of its own, and is paid once', () => {
+    const savings = { tellerDecides: true, status: 'PENDING' as const };
+    expect(refusal(savings)).toBeNull();
+    expect(refusal({ ...savings, amount: '900.01' })).toContain('holds less');
+    expect(refusal({ ...savings, channel: 'BANK' })).toContain('cash');
+    expect(refusal({ ...savings, status: 'CONFIRMED' })).toContain('already');
   });
 
   it('belongs to another branch only for who may post between them', () => {

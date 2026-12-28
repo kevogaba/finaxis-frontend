@@ -10,7 +10,7 @@ import { pageOf, problem, ProblemError, sendJson, UUID } from '../http.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeTreasuryEnd } from '../state.mts';
-import { payoutsOf } from './payouts.mts';
+import { payableInCash, payoutsOf } from './payouts.mts';
 import { receiptsOf } from './receipts.mts';
 import { money, sessionWire, tillsOf } from './tills.mts';
 
@@ -144,6 +144,7 @@ const KINDS: readonly Kind[] = [
     waiting: (access) =>
       pending(payoutsOf(access))
         .filter(({ channel }) => channel === 'CASH' || channel === 'CHEQUE')
+        .filter((row) => !payableInCash(row))
         .map((row) => ({
           ...{ id: row.id, by: row.requestedBy, at: row.requestedAt, label: row.number },
           ...{ member: row.memberId, branch: row.branchId, amount: row.amount },

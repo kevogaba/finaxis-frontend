@@ -15,31 +15,37 @@ import { payCashPath } from '../cash-out-rules';
 
 const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const;
 
-/** What a teller can pay in cash, each opening the page that pays it. */
+/** What a teller can pay in cash, each opening the page that pays it. Savings are dated by when they
+ * were asked for, because nobody approves them. */
 export function CashPayoutTable({
   payouts,
   members,
   timeZone,
+  savings = false,
 }: {
   payouts: readonly Payout[];
   members: ReadonlyMap<string, { displayName: string; memberNumber: string | null }>;
   timeZone: string;
+  savings?: boolean;
 }) {
+  const label = savings ? 'Savings to be paid in cash' : 'To be paid in cash';
+  const dated = ({ requestedAt, decidedAt }: Payout) => (savings ? requestedAt : decidedAt);
   return (
-    <TableContainer tabIndex={0} role="region" aria-label="To be paid in cash table">
-      <Table aria-label="To be paid in cash" sx={{ minWidth: 720 }}>
+    <TableContainer tabIndex={0} role="region" aria-label={`${label} table`}>
+      <Table aria-label={label} sx={{ minWidth: 720 }}>
         <TableHead>
           <TableRow>
             <TableCell>Member</TableCell>
             <TableCell sx={NUMERIC}>Amount</TableCell>
             <TableCell>For</TableCell>
             <TableCell>Payout</TableCell>
-            <TableCell>Approved</TableCell>
+            <TableCell>{savings ? 'Asked for' : 'Approved'}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {payouts.map((payout) => {
             const member = members.get(payout.memberId);
+            const at = dated(payout);
             return (
               <TableRow key={payout.id}>
                 <TableCell component="th" scope="row">
@@ -57,9 +63,7 @@ export function CashPayoutTable({
                 <TableCell sx={NUMERIC}>{formatCash(payout.amount, payout.currencyCode)}</TableCell>
                 <TableCell>{payoutSource(payout.sourceModule)}</TableCell>
                 <TableCell>{payout.number}</TableCell>
-                <TableCell>
-                  {payout.decidedAt === null ? '—' : formatInstant(payout.decidedAt, timeZone).date}
-                </TableCell>
+                <TableCell>{at === null ? '—' : formatInstant(at, timeZone).date}</TableCell>
               </TableRow>
             );
           })}

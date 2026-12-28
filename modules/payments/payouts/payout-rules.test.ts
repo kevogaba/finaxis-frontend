@@ -18,13 +18,19 @@ const caller = { userId: 'me', holder: all, secondPerson: 'on' as const };
 type Given = Parameters<typeof payoutNote>[0];
 const payout = (over: Partial<Given> = {}): Given => ({
   ...{ status: 'PENDING', channel: 'CASH', batchId: null, branchId: BRANCH },
-  ...{ requestedBy: 'colleague', failureCode: null },
+  ...{ requestedBy: 'colleague', failureCode: null, tellerDecides: false },
   ...over,
 });
 
 describe('what a person can do to a payout', () => {
   it.each<[string, Partial<Payout>, string[]]>([
     ['cash that waits', {}, ['approve', 'channel', 'cancel']],
+    ['savings in cash, which a teller pays', { tellerDecides: true }, ['channel', 'cancel']],
+    [
+      'savings by cheque',
+      { tellerDecides: true, channel: 'CHEQUE' },
+      ['approve', 'channel', 'cancel'],
+    ],
     ['a cheque that waits', { channel: 'CHEQUE' }, ['approve', 'channel', 'cancel']],
     ['a transfer, which a file pays', { channel: 'BANK' }, ['channel', 'cancel']],
     ['their own release', { requestedBy: 'me' }, ['channel']],
@@ -71,6 +77,8 @@ describe('where a payout stands', () => {
     [{ channel: 'BANK' }, false, /no approved bank account/],
     [{ channel: 'MOBILE_MONEY' }, false, /no approved mobile money number/],
     [{}, null, /once a second person approves/],
+    [{ tellerDecides: true }, null, /from their till, within their own limit/],
+    [{ tellerDecides: true, channel: 'CHEQUE' }, null, /once a second person approves/],
     [{ requestedBy: 'me' }, null, /a colleague must approve/],
     [{ status: 'APPROVED' }, null, /teller can now pay/],
     [{ status: 'APPROVED', channel: 'CHEQUE' }, null, /cheque can now be written/],
@@ -93,9 +101,10 @@ describe('where a payout stands', () => {
 });
 
 it('names what the money is for', () => {
-  expect(['shares', 'payments', 'savings'].map(payoutSource)).toEqual([
+  expect(['shares', 'payments', 'deposits', 'loans'].map(payoutSource)).toEqual([
     'Dividend',
     'Money held',
+    'Savings',
     'Other money owed',
   ]);
 });

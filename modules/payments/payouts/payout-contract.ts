@@ -40,6 +40,9 @@ export const payoutSchema = z
     amount: z.string(),
     currency_code: z.string(),
     channel: z.enum(PAYOUT_CHANNELS),
+    /** Savings withdrawn: in cash, a teller pays it while it waits, within their own limit. A platform
+     * older than withdrawals (#595) doesn't send it. */
+    teller_decides: z.boolean().default(false),
     status: z.enum(PAYOUT_STATUSES),
     payout_batch_id: uuidSchema.nullable(),
     settlement_account_id: uuidSchema.nullable(),
@@ -64,6 +67,7 @@ export const payoutSchema = z
     amount: payout.amount,
     currencyCode: payout.currency_code,
     channel: payout.channel,
+    tellerDecides: payout.teller_decides,
     status: payout.status,
     batchId: payout.payout_batch_id,
     accountId: payout.settlement_account_id,

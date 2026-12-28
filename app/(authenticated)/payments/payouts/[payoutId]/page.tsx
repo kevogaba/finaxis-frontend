@@ -45,6 +45,7 @@ import { PayoutActions } from '@/modules/payments/payouts/components/payout-acti
 import {
   FAILURE_LABELS,
   paidByFile,
+  paidByTeller,
   payoutActs,
   PAYOUT_CHANNEL_LABELS,
   PAYOUT_LABELS,
@@ -93,7 +94,10 @@ export default async function PayoutPage({
   const { memberId, accountId, channel } = payout;
   // Which account it goes to is settled only when its file is approved.
   const waits = payout.status === 'PENDING' && paidByFile(channel);
-  const inCash = channel === 'CASH' && payout.status === 'APPROVED' && operatesTills(holder);
+  const inCash =
+    channel === 'CASH' &&
+    (payout.status === 'APPROVED' || paidByTeller(payout)) &&
+    operatesTills(holder);
   const [timeZone, branches, members, person, secondPerson, account, accounts, mine, day, written] =
     await Promise.all([
       getOrganisationTimeZone(),
