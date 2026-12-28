@@ -1,6 +1,7 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import CountertopsOutlined from '@mui/icons-material/CountertopsOutlined';
+import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
@@ -8,6 +9,7 @@ import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 import {
   CHECKOFF_VIEW,
+  PAYMENT_APPROVE_CODES,
   PAYOUT_VIEW,
   RECEIPT_VIEW,
   SETTLEMENT_ACCOUNT_VIEW,
@@ -23,6 +25,13 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'My till',
     icon: CountertopsOutlined,
     requiresAny: [TILL_SESSION_OPERATE],
+    anyBranch: true,
+  },
+  {
+    href: '/payments/approvals',
+    label: 'Approvals',
+    icon: FactCheckOutlined,
+    requiresAny: PAYMENT_APPROVE_CODES,
     anyBranch: true,
   },
   {

@@ -413,6 +413,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (one row for each of the six results) are a fifty-fourth, named exception: a preview, a picker's option set and one file's totals, no
   licence for an unbounded list. The people of a file are paginated (plan
   `docs/superpowers/plans/2026-12-28-payments-22-employer-files.md`).
+  The names on a page of payment approvals (`/payments/approvals`, `modules/payments/approvals`) are one member or employer read a row, at
+  most the page's size, because the platform names none. The approvals are paginated (plan
+  `docs/superpowers/plans/2026-12-28-payments-23-approvals.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -540,7 +543,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   a till's difference, also needs that branch selected. Cash between
   tills (`/payments/cash-transfers`) posts once, when whoever holds the other till counts it in, so it needs the branch it arrives
   in (`transferActs`). The count of a till is one question however many notes it has, so its rows are no reason for steps, and the
-  page always says what the till should hold. The platform's gaps: `docs/backend-payment-gaps.md`.
+  page always says what the till should hold. Everything that waits for a decision is one list, `/payments/approvals`, which leaves out
+  what the reader asked for: **a new kind of payments approval joins `PAYMENT_APPROVAL_KINDS`** in `approval-rules.ts`, with the page it
+  is decided on. The platform's gaps: `docs/backend-payment-gaps.md`.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getCurrentContextProfile: vi.fn(),
   listMembers: vi.fn(),
   countAccountingApprovals: vi.fn(),
+  countPaymentApprovals: vi.fn(),
   readPendingCounts: vi.fn(),
   countUserApprovals: vi.fn(),
 }));
@@ -16,6 +17,9 @@ vi.mock('@/auth/context-service', () => ({
 vi.mock('@/modules/members/register/member-service', () => ({ listMembers: mocks.listMembers }));
 vi.mock('@/modules/accounting/approvals/approvals-service', () => ({
   countAccountingApprovals: mocks.countAccountingApprovals,
+}));
+vi.mock('@/modules/payments/approvals/approval-service', () => ({
+  countPaymentApprovals: mocks.countPaymentApprovals,
 }));
 vi.mock('@/modules/administration/approvals/approval-service', () => ({
   readPendingCounts: mocks.readPendingCounts,
@@ -69,6 +73,19 @@ describe('readWaitingWork', () => {
       text: '1 approval waiting',
       action: { href: '/accounting/approvals', label: 'Review approvals' },
     });
+  });
+
+  it('counts what waits in payments, for whoever may decide some of it', async () => {
+    holding(['till.view', 'cash_transfer.approve']);
+    mocks.countPaymentApprovals.mockResolvedValue(3);
+    await expect(readWaitingWork('payments')).resolves.toEqual({
+      kind: 'waiting',
+      text: '3 approvals waiting',
+      action: { href: '/payments/approvals', label: 'Review approvals' },
+    });
+    holding(['till.view']);
+    await expect(readWaitingWork('payments')).resolves.toEqual({ kind: 'none' });
+    expect(mocks.countPaymentApprovals).toHaveBeenCalledTimes(1);
   });
 
   it('counts the administration approvals as the bell does', async () => {

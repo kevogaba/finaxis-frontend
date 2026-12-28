@@ -8427,6 +8427,80 @@ function homeScenario(): RunState {
   };
 }
 
+/** One of each kind that waits in payments, taken from the scenarios of their own pages. */
+function paymentApprovalsScenario(): RunState {
+  const state = withAdminPermission(
+    paymentFilesScenario(),
+    ...['teller_transaction.approve', 'till_session.supervise', 'cash_transfer.approve'],
+    ...['receipt.approve_reversal', 'suspense.approve', 'checkoff.view', 'checkoff.approve'],
+    ...['settlement_account.approve', 'employer.view'],
+  );
+  const others = [
+    ...[tellerLimitScenario(), undoScenario(), unidentifiedScenario(), movementsScenario()],
+    ...[employerFilesScenario(IDS.checker), tillsScenario()],
+  ];
+  /** The rows of every scenario, the first with an id standing. */
+  const all = <T extends { id: string }>(rows: (state: RunState) => readonly T[] | undefined) => [
+    ...new Map(
+      [state, ...others]
+        .flatMap((each) => rows(each) ?? [])
+        .reverse()
+        .map((row) => [row.id, row]),
+    ).values(),
+  ];
+  // Recent, so that the list says how long each has waited in minutes and hours.
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const asked = <T extends { status: string }>(rows: readonly T[], minutes: number) =>
+    rows.map((row) => (row.status === 'PENDING' ? { ...row, requestedAt: ago(minutes) } : row));
+  const difference = tillsScenario().tillSessions?.find(
+    ({ varianceStatus }) => varianceStatus === 'PENDING',
+  );
+  if (!difference) throw new Error('A till was counted short or over.');
+  return {
+    ...state,
+    receipts: all((each) => each.receipts),
+    tillSessions: all((each) => each.tillSessions).map((session) =>
+      session.id === difference.id ? { ...difference, closedAt: ago(20) } : session,
+    ),
+    tellerApprovals: asked(
+      all((each) => each.tellerApprovals),
+      4,
+    ),
+    cashTransfers: asked(
+      all((each) => each.cashTransfers),
+      25,
+    ),
+    treasuryTransfers: asked(
+      all((each) => each.treasuryTransfers),
+      40,
+    ),
+    undoRequests: asked(
+      all((each) => each.undoRequests),
+      60,
+    ),
+    suspenseItems: all((each) => each.suspenseItems).map((item) => ({
+      ...item,
+      claims: asked(item.claims, 125),
+    })),
+    payouts: asked(state.payouts ?? [], 150),
+    paymentFiles: state.paymentFiles?.map((file) =>
+      file.status === 'PENDING' ? { ...file, proposedAt: ago(190) } : file,
+    ),
+    checkoffCycles: all((each) => each.checkoffCycles),
+    checkoffLines: others.flatMap((each) => each.checkoffLines ?? []),
+    remittances: all((each) => each.remittances).map((row) =>
+      row.status === 'PENDING' ? { ...row, submittedAt: ago(200) } : row,
+    ),
+    remittanceLines: all((each) => each.remittanceLines),
+    payoutAccounts: state.payoutAccounts?.map((row) =>
+      row.status === 'PENDING' ? { ...row, proposedAt: ago(25 * 60) } : row,
+    ),
+    settlementAccounts: state.settlementAccounts?.map((row) =>
+      row.status === 'PENDING' ? { ...row, proposedAt: ago(49 * 60) } : row,
+    ),
+  };
+}
+
 const BUILDERS = {
   default: greenfieldTenant,
   'empty-organisations': () => ({ ...greenfieldTenant(), memberships: [] }),
@@ -9096,6 +9170,17 @@ const BUILDERS = {
       withoutPermission(unidentifiedScenario(), 'suspense.resolve'),
       'suspense.approve',
     ),
+  'payment-approvals': () => paymentApprovalsScenario(),
+  // Decides cash between tills and undoing at Head Office alone.
+  'payment-approvals-one-branch': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario(
+      ...['till.view', 'cash_transfer.approve', 'receipt.view', 'receipt.approve_reversal'],
+      ...['payout.view', 'member_payout_account.approve'],
+    );
+    return { ...paymentApprovalsScenario(), roles, roleAssignments };
+  },
+  'payment-approvals-none': () =>
+    withoutPermission(tillsScenario(), 'till_session.supervise', 'settlement_account.approve'),
   'undo-requests': () => undoScenario(),
   'undo-requests-own': () => undoScenario(IDS.jane),
   'undo-requests-self-approval': () => undoScenario(IDS.jane, false),

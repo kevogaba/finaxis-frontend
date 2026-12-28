@@ -17,6 +17,11 @@ import {
 } from '@/modules/administration/approvals/approval-service';
 import { APPLICATIONS_PATH, captureAccess } from '@/modules/members/applications/application-rules';
 import { listMembers } from '@/modules/members/register/member-service';
+import {
+  decidableKinds,
+  PAYMENT_APPROVALS_PATH,
+} from '@/modules/payments/approvals/approval-rules';
+import { countPaymentApprovals } from '@/modules/payments/approvals/approval-service';
 import type { TenantModuleId } from './tenant-modules';
 
 export type WaitingWork =
@@ -55,6 +60,15 @@ async function accountingApprovals(holder: PermissionHolder): Promise<WaitingWor
   });
 }
 
+async function paymentApprovals(holder: PermissionHolder): Promise<WaitingWork> {
+  if (decidableKinds(holder).length === 0) return { kind: 'none' };
+  const count = await load(countPaymentApprovals());
+  return waiting(count.ok ? count.value : null, approvals, {
+    href: PAYMENT_APPROVALS_PATH,
+    label: 'Review approvals',
+  });
+}
+
 /** The bell's own count (`PendingApprovalNotifications`), from the same request-cached reads. */
 async function administrationApprovals(holder: PermissionHolder): Promise<WaitingWork> {
   if (!canCountPendingApprovals(holder)) return { kind: 'none' };
@@ -72,7 +86,7 @@ const READERS: Record<TenantModuleId, (holder: PermissionHolder) => Promise<Wait
   members: draftsStarted,
   // No read counts the terms that wait across products (docs/backend-share-gaps.md, SG-1).
   shares: () => Promise.resolve({ kind: 'none' }),
-  payments: () => Promise.resolve({ kind: 'none' }),
+  payments: paymentApprovals,
   accounting: accountingApprovals,
   administration: administrationApprovals,
 };
