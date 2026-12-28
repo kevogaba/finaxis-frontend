@@ -322,6 +322,16 @@ const GUARDED_SWITCHES = [
     "When on, the person who proposed a share product's terms cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity.",
   ],
   [
+    'require_maker_checker_for_share_offsets',
+    'Require a second person to approve a share offset',
+    "When on, the person who asked to pay a loan with a member's shares cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.",
+  ],
+  [
+    'require_maker_checker_for_share_reversals',
+    'Require a second person to reverse a share movement',
+    'When on, a reversal is a request that a second person approves. When off, one person who may reverse does it at once, audited as high severity. Either way the person who posted the movement cannot reverse it.',
+  ],
+  [
     'require_maker_checker_for_share_transfers',
     'Require a second person to approve a share transfer',
     "When on, the person who asked for a transfer cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity. Either way the approval names the committee's minute.",
@@ -337,17 +347,6 @@ for (const [key, label, description] of GUARDED_SWITCHES) {
     group: 'Approvals',
   });
 }
-/** An ordinary setting (platform ADR 0064, S19): off by default, and no request turns it off. */
-const SHARE_REVERSALS = 'require_maker_checker_for_share_reversals';
-CATALOGUE.set(SHARE_REVERSALS, {
-  valueType: 'BOOLEAN',
-  platformAdminOnly: false,
-  defaultValue: 'false',
-  label: 'Require a second person to reverse a share movement',
-  description:
-    'When on, a reversal is a request that a second person approves. Off, one person reverses at once, audited as high severity. Either way the person who posted the movement cannot reverse it.',
-  group: 'Approvals',
-});
 export type GuardedSwitch = (typeof GUARDED_SWITCHES)[number][0] | (typeof OLDER_SWITCHES)[number];
 /** Turned off only by an approved request (routes/switch-requests.mts); a change is audited HIGH. */
 export const isGuardedSwitch = (key: string): key is GuardedSwitch =>
@@ -478,7 +477,7 @@ function audit(
     entityId: key,
     action: 'settings.update',
     reason,
-    severity: isGuardedSwitch(key) || key === SHARE_REVERSALS ? 'HIGH' : 'INFO',
+    severity: isGuardedSwitch(key) ? 'HIGH' : 'INFO',
     beforeJson: JSON.stringify({ [key]: before }),
     afterJson: JSON.stringify({ [key]: after }),
   });

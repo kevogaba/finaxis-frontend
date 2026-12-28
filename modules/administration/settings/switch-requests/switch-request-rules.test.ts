@@ -23,8 +23,7 @@ describe('the second-person checks a request turns off', () => {
     expect(isGuardedSwitch('require_maker_checker_for_user_invites')).toBe(true);
     expect(isGuardedSwitch('require_maker_checker_for_branch_creation')).toBe(true);
     expect(isGuardedSwitch('require_maker_checker_for_period_close')).toBe(true);
-    // Platform ADR 0066: the one check that stays an ordinary setting.
-    expect(isGuardedSwitch('require_maker_checker_for_share_reversals')).toBe(false);
+    expect(isGuardedSwitch('require_maker_checker_for_share_reversals')).toBe(true);
     expect(isGuardedSwitch('member_number_prefix')).toBe(false);
   });
 

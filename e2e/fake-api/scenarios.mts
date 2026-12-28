@@ -3261,7 +3261,6 @@ function shareRequestsScenario(...codes: string[]): RunState {
         proposedAt: '2026-09-06T09:00:00Z',
       },
     ],
-    shareReversalsNeedSecondPerson: true,
     shareOffsets: [
       {
         ...open,
@@ -6979,8 +6978,9 @@ const BUILDERS = {
     const { roles, roleAssignments } = membersBranchScopedScenario('share_account.view');
     return { ...shareAccountsScenario(), roles, roleAssignments };
   },
-  // #555 and #554's reversals: the same accounts, for someone who records and reverses payments.
-  'share-payments': () => sharePaymentsScenario(),
+  // #555 and #554's reversals: the same accounts, for someone who records payments, and reverses them
+  // without a second person.
+  'share-payments': () => decidesAlone(sharePaymentsScenario(), 'share_reversals'),
   // Records payments at Head Office alone. Daudi's account stayed at Westlands when he moved here.
   'share-payments-branch-scoped': () => {
     const { roles, roleAssignments } = withAdminPermission(
@@ -6997,10 +6997,7 @@ const BUILDERS = {
       ),
     };
   },
-  'share-payments-second-person': () => ({
-    ...sharePaymentsScenario(),
-    shareReversalsNeedSecondPerson: true,
-  }),
+  'share-payments-second-person': () => sharePaymentsScenario(),
   // #556, #554 and #558: requests about shares, for someone who decides them, with the second person
   // for transfers switched off, and for a reader.
   'share-requests': () => decidesShareRequests(),

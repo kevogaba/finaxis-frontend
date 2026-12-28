@@ -122,7 +122,6 @@ describe('settings rules', () => {
       'member_contact_change_notice_enabled',
       'member_fee_mapping_set_id',
       'member_exit_signed_request_required',
-      'require_maker_checker_for_share_reversals',
     ]);
   });
 
@@ -245,14 +244,9 @@ describe('settings rules', () => {
       title: 'Turn off automatic business date advance?',
       confirmLabel: 'Turn off',
     });
-    // The one second-person check the platform kept as an ordinary setting.
-    for (const on of [true, false]) {
-      expect(switchChange('require_maker_checker_for_share_reversals', on)?.title).toBe(
-        `Turn ${on ? 'on' : 'off'} the second person for share reversals?`,
-      );
-    }
-    // The others go off by a request (GuardedSwitch), never here.
+    // A second-person check goes off by a request (GuardedSwitch), never here.
     expect(switchChange('require_maker_checker_for_user_invites', false)).toBeNull();
+    expect(switchChange('require_maker_checker_for_share_reversals', false)).toBeNull();
   });
 
   // Platform #379/#416 (ADR 0048): the opposite polarity to the other two maker-checker switches.
