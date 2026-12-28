@@ -85,6 +85,7 @@ const LIMITS: Readonly<Record<string, string>> = {
   KYC_EXPIRED:
     'Their KYC is out of date: a review is overdue, or an identity number or document has expired.',
   SIGNATORIES_INSUFFICIENT: 'Too few of the signatories can sign now.',
+  SHARE_BUILDUP_OVERDUE: 'They have paid less for their shares than is due by now.',
 };
 const SAYS_WHY = ['DORMANT', 'SUSPENDED', 'EXITING'];
 

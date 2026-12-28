@@ -220,6 +220,30 @@ const EVIDENCE_NAMES: Readonly<Record<string, string>> = {
   RESOLUTION_REFERENCE: 'The reference of the resolution',
 };
 
+/** Why an exit waits for the member's shares (platform #561), a sentence each. */
+const CLEARANCE: Readonly<Record<string, string>> = {
+  shares_not_transferred:
+    'The member still holds shares. They are not paid back, so they have to go to another member or pay off a loan.',
+  share_request_pending: 'A request about the member’s shares has to be decided.',
+  share_opening_pending:
+    'The opening balances that name the member’s shares have to be posted, or the member taken out of them.',
+};
+
+/** One sentence for each known reason, and one for the product with the rest. */
+function clearanceText({ product, reasons }: MemberExit['clearance'][number]): string[] {
+  const others = reasons.filter((reason) => CLEARANCE[reason] === undefined);
+  return [
+    ...reasons.flatMap((reason) => CLEARANCE[reason] ?? []),
+    ...(others.length > 0
+      ? [
+          `${humanizeEnum(product)} has to clear the member: ${others
+            .map((reason) => humanizeEnum(reason).toLowerCase())
+            .join(', ')}.`,
+        ]
+      : []),
+  ];
+}
+
 /** What still stands between an open exit and its completion, in the order it is refused. */
 export function exitBlockers(
   exit: Pick<
@@ -242,14 +266,7 @@ export function exitBlockers(
     ...exit.missingEvidence.map(
       (name) => `${EVIDENCE_NAMES[name] ?? humanizeEnum(name)} has to be added.`,
     ),
-    ...exit.clearance
-      .filter(({ reasons }) => reasons.length > 0)
-      .map(
-        ({ product, reasons }) =>
-          `${humanizeEnum(product)} has to clear the member: ${reasons
-            .map((reason) => humanizeEnum(reason).toLowerCase())
-            .join(', ')}.`,
-      ),
+    ...exit.clearance.flatMap(clearanceText),
   ];
   return named.length > 0
     ? named

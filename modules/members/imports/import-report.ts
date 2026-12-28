@@ -68,6 +68,7 @@ const FINDINGS: Readonly<Record<string, string>> = {
   exit_date_required: 'A member who left needs the date they left on.',
   exit_date_not_allowed: 'Only a member who left has a date they left on.',
   exit_before_joining: 'They left before they joined.',
+  exit_reason_not_allowed: 'Only a member who left has a reason they left.',
   under_age: 'The member is under age.',
   not_for_member_type: 'This isn’t for this type of member.',
   repeated_for_member: 'The member has this already in the file.',

@@ -46,7 +46,7 @@ const COLUMNS: Readonly<Record<string, readonly string[]>> = {
     ...['member_number', 'member_type', 'status', 'home_branch_code', 'joined_on', 'exited_on'],
     ...['first_name', 'middle_name', 'last_name', 'name', 'date_of_birth', 'gender'],
     ...['marital_status', 'occupation', 'place_of_birth', 'nationality', 'preferred_language'],
-    ...['mandate_rule', 'consent_date', 'consent_method'],
+    ...['mandate_rule', 'consent_date', 'consent_method', 'exit_reason'],
   ],
   IDENTIFIER: ['member_number', 'identifier_type', 'value', 'expires_on'],
   ADDRESS: [

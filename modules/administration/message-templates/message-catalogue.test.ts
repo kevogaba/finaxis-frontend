@@ -16,6 +16,8 @@ describe('the message catalogue', () => {
       'member.exit.requested',
       'member.exited',
       'member.deceased.nominee',
+      'member.contact.changed',
+      'member.shares.overdue',
       'member.acknowledgement.requested',
     ]);
   });

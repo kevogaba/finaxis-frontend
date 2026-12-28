@@ -1219,3 +1219,18 @@ takes `member.import` or `member.import_approve`.
 `GET /api/v1/members/{member_id}/guarantor-eligibility` (platform #550; `member.view`, target-aware) answers `member_id`, `eligible` and
 `reasons`: the restrictions of the member's standing, `NOT_INDIVIDUAL`, or a product's own code. It says nothing of an amount. The
 requests for a member's agreement to guarantee (`/acknowledgements`) aren't shown until loans are built (owner decision, 2026-12-26).
+
+## What changed at `b3ff124`
+
+- **By-laws** (`/api/v1/tenant/bylaws`) may also state `minimum_share_capital` (money), `share_buildup_months` (0 to 120),
+  `dividend_basis`, `dividend_eligibility`, `dividend_deducts_share_arrears` (a boolean) and `dividend_default_payout_route`. Each is
+  left out until the society decides it. **A proposal replaces the whole version**, so one that leaves out a by-law drops it: the form
+  opens on the approved version's values and states each of the ten.
+- **The import file's** `MEMBER` line ends with an optional `exit_reason` (`VOLUNTARY`, `DECEASED`, `EXPELLED`), for a member who left:
+  else `exit_reason_not_allowed`, and `not_for_member_type` for a death that isn't a person's.
+- **The data export** also has `holdings`, the member's accounts with every entry (`kind`, `account_number`, `opened_on`, `closed_on`,
+  `currency_code`, `balance`, `entries`, `notes`), and `member.imported_exit_reason`.
+- **An exit** waits for the member's shares: `clearance` names the product `shares` with `shares_not_transferred`,
+  `share_request_pending` or `share_opening_pending`.
+- **A standing** may name `SHARE_BUILDUP_OVERDUE`: the member has paid less for their shares than is due.
+- **Message events** `member.shares.overdue`, and `member.contact.changed` (SMS alone, since `V88`), which this document had left out.
