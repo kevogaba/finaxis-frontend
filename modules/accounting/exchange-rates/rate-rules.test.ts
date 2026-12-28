@@ -10,6 +10,7 @@ import {
   rateText,
   rateTitle,
   ratesForDayHref,
+  revokeRateDescription,
 } from './rate-rules';
 
 const ME = 'd1000000-0000-4000-8000-000000000001';
@@ -28,6 +29,10 @@ const RATE: ExchangeRate = {
   decidedBy: null,
   decidedAt: null,
   decisionReason: null,
+  supersededByRateId: null,
+  revokedBy: null,
+  revokedAt: null,
+  revocationReason: null,
 };
 
 const wide = (permissions: readonly string[]) => ({ permissions, tenantPermissions: permissions });
@@ -90,7 +95,17 @@ describe('openRateDecisions', () => {
     expect(openRateDecisions(mine, ME, wide(['exchange_rate.view']))).toEqual({ open: [] });
   });
 
-  it.each(['APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'])('opens nothing on %s', (status) => {
+  it('opens revoking to anyone who can approve but the person who approved it', () => {
+    const inForce = { ...RATE, status: 'APPROVED', decidedBy: OTHER };
+    expect(openRateDecisions(inForce, ME, APPROVER)).toEqual({ open: ['revoke'] });
+    expect(openRateDecisions({ ...inForce, decidedBy: ME }, ME, APPROVER)).toEqual({
+      open: [],
+      note: 'You approved this rate, so someone else must revoke it.',
+    });
+    expect(openRateDecisions({ ...inForce, decidedBy: ME }, ME, PROPOSER)).toEqual({ open: [] });
+  });
+
+  it.each(['REJECTED', 'WITHDRAWN', 'SUPERSEDED', 'REVOKED'])('opens nothing on %s', (status) => {
     expect(openRateDecisions({ ...RATE, status }, ME, APPROVER)).toEqual({ open: [] });
   });
 });
@@ -99,7 +114,7 @@ describe('approveRateDescription', () => {
   it('names the rate it replaces', () => {
     const inForce = { ...RATE, rate: '129.2500000000', status: 'APPROVED' };
     expect(approveRateDescription(RATE, { known: true, rate: inForce })).toBe(
-      "129.5 KES per 1 USD becomes the USD daily rate for 4 Sep 2026. It replaces the approved rate of 129.25 KES per 1 USD, which is then marked superseded. An approved rate can't be revoked, only replaced by a correction.",
+      '129.5 KES per 1 USD becomes the USD daily rate for 4 Sep 2026. It replaces the approved rate of 129.25 KES per 1 USD, which is then marked superseded.',
     );
   });
 
@@ -112,6 +127,17 @@ describe('approveRateDescription', () => {
   it('says what would happen when the rate in force could not be read', () => {
     expect(approveRateDescription(RATE, { known: false })).toContain(
       'If that day already has an approved rate, this one replaces it.',
+    );
+  });
+});
+
+describe('revokeRateDescription', () => {
+  it('says what stops, and that a closing rate holds up its period', () => {
+    expect(revokeRateDescription(RATE)).toBe(
+      'The USD daily rate for 4 Sep 2026 is no longer used, and nothing takes its place. Posted journals keep the rate they used.',
+    );
+    expect(revokeRateDescription({ ...RATE, rateType: 'CLOSING' })).toMatch(
+      /The period can't close until another closing rate is approved\.$/,
     );
   });
 });

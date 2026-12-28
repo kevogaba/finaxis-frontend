@@ -10,7 +10,7 @@ import {
   namedFailure,
   REASON_REQUIRED_FAILURE,
   REASON_TOO_LONG_FAILURE,
-  rejectionReason,
+  requiredReason,
   type NamedFailures,
 } from '../exchange-rates/named-failure';
 import { thresholdSchema } from './threshold-contract';
@@ -107,7 +107,7 @@ export async function rejectThresholdAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const result = await runServerAction(
-    decisionInput.extend({ reason: rejectionReason }),
+    decisionInput.extend({ reason: requiredReason }),
     formData,
     (input) =>
       apiPost(

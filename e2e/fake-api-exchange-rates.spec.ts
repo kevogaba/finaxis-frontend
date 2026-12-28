@@ -76,6 +76,10 @@ test.describe('fake API exchange rates: reads', () => {
       decided_by: approver.user,
       decided_at: '2026-09-07T07:02:00Z',
       decision_reason: null,
+      superseded_by_rate_id: null,
+      revoked_by: null,
+      revoked_at: null,
+      revocation_reason: null,
       row_version: 1,
       people: [
         { id: accountant.user, display_name: 'Ama Accountant' },
@@ -214,6 +218,7 @@ test.describe('fake API exchange rates: deciding', () => {
     const old = await request.get(api(`${RATES}/${EXCHANGE_RATE_IDS.usdApproved}`), { headers });
     expect(await old.json()).toMatchObject({
       status: 'SUPERSEDED',
+      superseded_by_rate_id: EXCHANGE_RATE_IDS.usdCorrection,
       decided_by: approver.user,
       decided_at: '2026-09-07T07:02:00Z',
       row_version: 2,
@@ -239,6 +244,72 @@ test.describe('fake API exchange rates: deciding', () => {
     ).toEqual([403, 'accounting.exchange_rate_not_the_proposer']);
     const withdrawn = await post(request, both, `${own}/withdraw`);
     expect(await withdrawn.json()).toMatchObject({ status: 'WITHDRAWN', decision_reason: null });
+  });
+
+  test('decides several at once in the order asked, or none, naming the one at fault', async ({
+    request,
+  }) => {
+    const headers = await enter(request, 'exchange-rates-as-both');
+    const { usdPending, usdCorrection, usdApproved, eurPending } = EXCHANGE_RATE_IDS;
+    const refused = async (path: string, data: object) => {
+      const body = (await (await post(request, headers, path, data)).json()) as {
+        code: string;
+        violations: { field: string }[] | null;
+      };
+      return [body.code.replace('accounting.', ''), body.violations?.[0]?.field];
+    };
+    expect(await refused('/approve', { rate_ids: [] })).toEqual(['validation_failed', 'rate_ids']);
+    expect(await refused('/approve', { rate_ids: [usdPending, usdPending] })).toEqual([
+      'exchange_rate_batch_invalid',
+      'rate_ids[1]',
+    ]);
+    expect(await refused('/approve', { rate_ids: [usdPending, usdApproved] })).toEqual([
+      'exchange_rate_not_pending',
+      'rate_ids[1]',
+    ]);
+    expect(await refused('/reject', { rate_ids: [eurPending, usdPending], reason: 'x' })).toEqual([
+      'exchange_rate_self_approval',
+      'rate_ids[0]',
+    ]);
+    expect(await refused('/reject', { rate_ids: [usdPending] })).toEqual([
+      'exchange_rate_reason_required',
+      undefined,
+    ]);
+    const done = await post(request, headers, '/approve', {
+      rate_ids: [usdPending, usdCorrection],
+    });
+    const { items } = (await done.json()) as { items: Rate[] };
+    expect(items.map((rate) => [rate.id, rate.status])).toEqual([
+      [usdPending, 'APPROVED'],
+      [usdCorrection, 'APPROVED'],
+    ]);
+  });
+
+  test('someone other than its approver revokes the rate in force, with a reason', async ({
+    request,
+  }) => {
+    const { usdApproved, usdPending } = EXCHANGE_RATE_IDS;
+    const approving = await enter(request, 'exchange-rates-as-approver');
+    const revoke = (headers: Headers, id: string, reason?: string) =>
+      post(request, headers, `/${id}/revoke`, { reason });
+    expect(await outcome(await revoke(approving, usdApproved, 'x'))).toEqual([
+      403,
+      'accounting.exchange_rate_revoker_is_approver',
+    ]);
+    const both = await enter(request, 'exchange-rates-as-both');
+    expect(await outcome(await revoke(both, usdApproved))).toEqual([
+      422,
+      'accounting.exchange_rate_reason_required',
+    ]);
+    expect(await outcome(await revoke(both, usdPending, 'x'))).toEqual([
+      409,
+      'accounting.exchange_rate_not_approved',
+    ]);
+    expect(await (await revoke(both, usdApproved, 'Wrong table')).json()).toMatchObject({
+      status: 'REVOKED',
+      decided_by: approver.user,
+      revocation_reason: 'Wrong table',
+    });
   });
 
   test('a rejection checks its reason before the rate', async ({ request }) => {

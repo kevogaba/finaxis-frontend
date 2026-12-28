@@ -11,7 +11,7 @@ import {
   namedFailure,
   REASON_REQUIRED_FAILURE,
   REASON_TOO_LONG_FAILURE,
-  rejectionReason,
+  requiredReason,
   type NamedFailures,
 } from './named-failure';
 import { proposeRatesSchemaFor, ratesFromForm } from './rate-form-schema';
@@ -93,6 +93,12 @@ const DECISION_FAILURES: NamedFailures = {
   exchange_rate_not_pending: {
     formError: 'This rate has already been decided. Refresh the page to see it.',
   },
+  exchange_rate_not_approved: {
+    formError: 'This rate is no longer in force. Refresh the page to see it.',
+  },
+  exchange_rate_revoker_is_approver: {
+    formError: 'You approved this rate, so someone else must revoke it.',
+  },
   exchange_rate_self_approval: {
     formError: 'You proposed this rate, so someone else must approve or reject it.',
   },
@@ -121,12 +127,74 @@ export async function rejectRateAction(
   formData: FormData,
 ): Promise<ActionResult> {
   const result = await runServerAction(
-    decisionInput.extend({ reason: rejectionReason }),
+    decisionInput.extend({ reason: requiredReason }),
     formData,
     (input) =>
       apiPost(
         `${EXCHANGE_RATES}/${input.rateId}/reject`,
         { reason: input.reason },
+        input.idempotencyKey,
+      ),
+  );
+  return namedFailure(result, DECISION_FAILURES);
+}
+
+/** Takes the rate in force out of use, with nothing in its place. */
+export async function revokeRateAction(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(
+    decisionInput.extend({ reason: requiredReason }),
+    formData,
+    (input) =>
+      apiPost(
+        `${EXCHANGE_RATES}/${input.rateId}/revoke`,
+        { reason: input.reason },
+        input.idempotencyKey,
+      ),
+  );
+  return namedFailure(result, DECISION_FAILURES);
+}
+
+const manyInput = z.object({
+  idempotencyKey,
+  rateIds: z
+    .string()
+    .transform((text, context): unknown => {
+      try {
+        return JSON.parse(text);
+      } catch {
+        context.addIssue({ code: 'custom', message: 'Choose the rates again.' });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(uuidSchema).min(1).max(100)),
+});
+
+/** Approves 1 to 100 pending rates, all or none. A refusal about one keeps its `rate_ids[n]`. */
+export async function approveRatesAction(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(manyInput, formData, (input) =>
+    apiPost(`${EXCHANGE_RATES}/approve`, { rate_ids: input.rateIds }, input.idempotencyKey),
+  );
+  return namedFailure(result, DECISION_FAILURES);
+}
+
+/** Rejects 1 to 100 pending rates for one reason, as `approveRatesAction` approves them. */
+export async function rejectRatesAction(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(
+    manyInput.extend({ reason: requiredReason }),
+    formData,
+    (input) =>
+      apiPost(
+        `${EXCHANGE_RATES}/reject`,
+        { rate_ids: input.rateIds, reason: input.reason },
         input.idempotencyKey,
       ),
   );

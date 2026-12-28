@@ -28,6 +28,7 @@ const PENDING: Tolerance = {
   decisionReason: null,
   retiredBy: null,
   retiredAt: null,
+  retirementReason: null,
 };
 const approvedBy = (decidedBy: string, over: Partial<Tolerance> = {}): Tolerance => ({
   ...PENDING,

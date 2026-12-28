@@ -16,7 +16,7 @@ import type { FakeExchangeRate } from '../state.mts';
 
 /**
  * The reference exchange rates (`ExchangeRateController`, `ExchangeRateService`; completion contract
- * section 3). Six routes, all tenant-wide, in the platform's order: the context, the query's or
+ * section 5). Nine routes, all tenant-wide, in the platform's order: the context, the query's or
  * body's binding, the permission with its view, then the service's own checks.
  *
  * Quirks kept: a page or size out of range is `422 accounting.history_page_invalid`; an inverted
@@ -30,7 +30,7 @@ import type { FakeExchangeRate } from '../state.mts';
  */
 
 const TYPES = ['DAILY', 'CLOSING'] as const;
-const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'] as const;
+const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED', 'REVOKED'] as const;
 const KNOWN_CURRENCIES: readonly string[] = ['KES', 'UGX', 'TZS', 'USD', 'EUR', 'GBP'];
 export const CURRENCY = /^[A-Z]{3}$/;
 const RATE = /^(?=.*[1-9])0*\d{1,10}(\.\d{1,10}0*)?$/;
@@ -106,6 +106,10 @@ function rateWire(rate: FakeExchangeRate, functionalCurrency: string) {
     decided_by: rate.decidedBy,
     decided_at: rate.decidedAt,
     decision_reason: rate.decisionReason,
+    superseded_by_rate_id: rate.supersededByRateId ?? null,
+    revoked_by: rate.revocation?.by ?? null,
+    revoked_at: rate.revocation?.at ?? null,
+    revocation_reason: rate.revocation?.reason ?? null,
     row_version: rate.rowVersion,
   };
 }
@@ -307,7 +311,7 @@ async function proposeRates(context: RouteContext): Promise<void> {
   );
 }
 
-/** A rejection's reason: required and at most 500 code points, never trimmed when stored. */
+/** A decision's reason: required and at most 500 code points, never trimmed when stored. */
 export function requireReason(reason: string | null, prefix: string): string {
   if (reason === null || reason.trim() === '') {
     throw problem(422, `accounting.${prefix}_reason_required`, 'A reason is required.');
@@ -319,6 +323,48 @@ export function requireReason(reason: string | null, prefix: string): string {
 }
 
 type RateAct = 'approve' | 'reject' | 'withdraw';
+
+/** Moves a pending rate, as one act or as one of several (`field` names it then). */
+function decide(
+  context: RouteContext,
+  access: AccessContext,
+  rate: FakeExchangeRate,
+  act: { verb: RateAct; reason: string | null; field?: string },
+) {
+  const { verb, reason, field } = act;
+  const callerId = access.claims.userId;
+  if (verb === 'withdraw' && rate.proposedBy !== callerId) {
+    throw refuse(403, 'exchange_rate_not_the_proposer', 'Not the proposer.', field);
+  }
+  if (verb !== 'withdraw' && rate.proposedBy === callerId) {
+    throw refuse(403, 'exchange_rate_self_approval', 'The proposer may not.', field);
+  }
+  if (verb === 'approve') {
+    const inForce = (context.state.exchangeRates ?? []).find(
+      (candidate) => candidate.status === 'APPROVED' && sameKey(candidate, rate),
+    );
+    if (inForce) {
+      inForce.status = 'SUPERSEDED';
+      inForce.supersededByRateId = rate.id;
+      inForce.rowVersion += 1;
+    }
+  }
+  rate.status = verb === 'approve' ? 'APPROVED' : verb === 'reject' ? 'REJECTED' : 'WITHDRAWN';
+  rate.decidedBy = callerId;
+  rate.decidedAt = new Date().toISOString();
+  rate.decisionReason = reason;
+  rate.rowVersion += 1;
+  return rateWire(rate, access.organisation.baseCurrencyCode);
+}
+
+function pendingRate(context: RouteContext, id: string, field?: string): FakeExchangeRate {
+  const rate = (context.state.exchangeRates ?? []).find((candidate) => candidate.id === id);
+  if (!rate) throw refuse(404, 'exchange_rate_not_found', 'No such exchange rate.', field);
+  if (rate.status !== 'PENDING') {
+    throw refuse(409, 'exchange_rate_not_pending', 'Not pending.', field);
+  }
+  return rate;
+}
 
 function decideRate(verb: RateAct): Route {
   const code = verb === 'withdraw' ? 'exchange_rate.propose' : 'exchange_rate.approve';
@@ -335,38 +381,83 @@ function decideRate(verb: RateAct): Route {
           : null;
       authorise(access, code);
       sendIdempotent(context, raw ?? {}, () => {
-        const callerId = access.claims.userId;
-        const decisionReason = verb === 'reject' ? requireReason(reason, 'exchange_rate') : null;
-        const rate = rateOr404(context, id);
-        if (rate.status !== 'PENDING') {
-          throw problem(409, 'accounting.exchange_rate_not_pending', 'Not pending.');
-        }
-        if (verb === 'withdraw' && rate.proposedBy !== callerId) {
-          throw problem(403, 'accounting.exchange_rate_not_the_proposer', 'Not the proposer.');
-        }
-        if (verb !== 'withdraw' && rate.proposedBy === callerId) {
-          throw problem(403, 'accounting.exchange_rate_self_approval', 'The proposer may not.');
-        }
-        if (verb === 'approve') {
-          const inForce = (context.state.exchangeRates ?? []).find(
-            (candidate) => candidate.status === 'APPROVED' && sameKey(candidate, rate),
-          );
-          if (inForce) {
-            inForce.status = 'SUPERSEDED';
-            inForce.rowVersion += 1;
-          }
-        }
-        rate.status =
-          verb === 'approve' ? 'APPROVED' : verb === 'reject' ? 'REJECTED' : 'WITHDRAWN';
-        rate.decidedBy = callerId;
-        rate.decidedAt = new Date().toISOString();
-        rate.decisionReason = decisionReason;
-        rate.rowVersion += 1;
-        return rateWire(rate, access.organisation.baseCurrencyCode);
+        const checked = verb === 'reject' ? requireReason(reason, 'exchange_rate') : null;
+        return decide(context, access, pendingRate(context, id), { verb, reason: checked });
       });
     },
   );
 }
+
+/** Several at once, all or none: every rate is judged before any moves. */
+function decideRates(verb: 'approve' | 'reject'): Route {
+  return route('POST', `/api/v1/accounting/exchange-rates/${verb}`, async (context) => {
+    const access = ratesAccess(context);
+    const raw = await readBody(context.req);
+    const body = objectBody(raw, verb === 'reject' ? ['rate_ids', 'reason'] : ['rate_ids']);
+    const reason = stringField(body, 'reason', { required: false });
+    const ids = body.rate_ids ?? null;
+    if (ids !== null && !Array.isArray(ids)) throw invalidJson();
+    if (ids === null || ids.length < 1 || ids.length > MAX_ITEMS) {
+      throw problem(400, 'validation_failed', 'Validation failed.', [
+        ids === null
+          ? { field: 'rate_ids', code: 'NotNull', message: 'must not be null' }
+          : { field: 'rate_ids', code: 'Size', message: `size must be between 1 and ${MAX_ITEMS}` },
+      ]);
+    }
+    const named = ids.map((id: unknown) => {
+      if (typeof id !== 'string' || !UUID.test(id)) throw invalidJson();
+      return id.toLowerCase();
+    });
+    authorise(access, 'exchange_rate.approve');
+    sendIdempotent(context, raw, () => {
+      const checked = verb === 'reject' ? requireReason(reason, 'exchange_rate') : null;
+      const field = (index: number) => `rate_ids[${index}]`;
+      const repeated = named.findIndex((id, index) => named.indexOf(id) !== index);
+      if (repeated >= 0) {
+        throw refuse(422, 'exchange_rate_batch_invalid', 'A rate is repeated.', field(repeated));
+      }
+      const rates = named.map((id, index) => pendingRate(context, id, field(index)));
+      const own = rates.findIndex((rate) => rate.proposedBy === access.claims.userId);
+      if (own >= 0) {
+        throw refuse(403, 'exchange_rate_self_approval', 'The proposer may not.', field(own));
+      }
+      return {
+        items: rates.map((rate) => decide(context, access, rate, { verb, reason: checked })),
+      };
+    });
+  });
+}
+
+/** Takes the rate in force out of use. Whoever approved it may not. */
+const revokeRate = route(
+  'POST',
+  '/api/v1/accounting/exchange-rates/:exchange_rate_id/revoke',
+  async (context) => {
+    const access = ratesAccess(context);
+    const id = pathId(context, 'exchange_rate_id');
+    const raw = await readBody(context.req);
+    const reason = stringField(objectBody(raw ?? {}, ['reason']), 'reason', { required: false });
+    authorise(access, 'exchange_rate.approve');
+    sendIdempotent(context, raw ?? {}, () => {
+      const checked = requireReason(reason, 'exchange_rate');
+      const rate = rateOr404(context, id);
+      if (rate.status !== 'APPROVED') {
+        throw refuse(409, 'exchange_rate_not_approved', 'Not approved.');
+      }
+      if (rate.decidedBy === access.claims.userId) {
+        throw refuse(403, 'exchange_rate_revoker_is_approver', 'The approver may not.');
+      }
+      rate.status = 'REVOKED';
+      rate.revocation = {
+        by: access.claims.userId,
+        at: new Date().toISOString(),
+        reason: checked,
+      };
+      rate.rowVersion += 1;
+      return rateWire(rate, access.organisation.baseCurrencyCode);
+    });
+  },
+);
 
 export const exchangeRateRoutes: readonly Route[] = [
   route('GET', '/api/v1/accounting/exchange-rates', listRates),
@@ -377,6 +468,9 @@ export const exchangeRateRoutes: readonly Route[] = [
     authorise(access, 'exchange_rate.view');
     sendNamed(context, rateWire(rateOr404(context, id), access.organisation.baseCurrencyCode));
   }),
+  decideRates('approve'),
+  decideRates('reject'),
+  revokeRate,
   decideRate('approve'),
   decideRate('reject'),
   decideRate('withdraw'),

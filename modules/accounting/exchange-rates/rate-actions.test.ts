@@ -50,11 +50,19 @@ vi.mock('@/lib/api/action-result', () => ({
   },
 }));
 
-const { approveRateAction, proposeRatesAction, rejectRateAction, withdrawRateAction } =
-  await import('./rate-actions');
+const {
+  approveRateAction,
+  approveRatesAction,
+  proposeRatesAction,
+  rejectRateAction,
+  rejectRatesAction,
+  revokeRateAction,
+  withdrawRateAction,
+} = await import('./rate-actions');
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 const ID = 'ea000000-0000-4000-8000-000000000001';
+const OTHER_ID = 'ea000000-0000-4000-8000-000000000002';
 const USD = { currencyCode: 'USD', rateType: 'DAILY', rateDate: '2026-09-04', rate: '129.50' };
 const EUR = { ...USD, currencyCode: 'EUR', rate: '151.2' };
 
@@ -150,6 +158,46 @@ describe('decisions', () => {
     );
   });
 
+  it('sends a revocation with its reason, and needs one', async () => {
+    await revokeRateAction(null, form({ rateId: ID, reason: ' Wrong source ' }));
+    expect(apiPost).toHaveBeenCalledWith(
+      `/api/v1/accounting/exchange-rates/${ID}/revoke`,
+      { reason: 'Wrong source' },
+      KEY,
+    );
+    const result = await revokeRateAction(null, form({ rateId: ID, reason: '' }));
+    expect(result).toMatchObject({ ok: false, fieldErrors: { reason: 'Give a reason.' } });
+  });
+
+  it('decides several at once, and keeps the rate a refusal names', async () => {
+    const rateIds = JSON.stringify([ID, OTHER_ID]);
+    await approveRatesAction(null, form({ rateIds }));
+    expect(apiPost).toHaveBeenLastCalledWith(
+      '/api/v1/accounting/exchange-rates/approve',
+      { rate_ids: [ID, OTHER_ID] },
+      KEY,
+    );
+    await rejectRatesAction(null, form({ rateIds, reason: 'Wrong day' }));
+    expect(apiPost).toHaveBeenLastCalledWith(
+      '/api/v1/accounting/exchange-rates/reject',
+      { rate_ids: [ID, OTHER_ID], reason: 'Wrong day' },
+      KEY,
+    );
+    refusal = 'accounting.exchange_rate_not_pending';
+    refusedField = 'rate_ids[1]';
+    const refused = await approveRatesAction(null, form({ rateIds }));
+    refusedField = undefined;
+    expect(refused).toMatchObject({ field: 'rate_ids[1]' });
+    expect(messageOf(refused)).toMatch(/already been decided/);
+  });
+
+  it('sends nothing without a rate', async () => {
+    for (const rateIds of ['[]', 'nonsense', '["nope"]']) {
+      expect((await approveRatesAction(null, form({ rateIds }))).ok).toBe(false);
+    }
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
   it('needs a reason to reject', async () => {
     const result = await rejectRateAction(null, form({ rateId: ID, reason: '  ' }));
     expect(result).toMatchObject({ ok: false, fieldErrors: { reason: 'Give a reason.' } });
@@ -160,6 +208,8 @@ describe('decisions', () => {
     ['exchange_rate_not_found', /no longer exists/],
     ['exchange_rate_not_pending', /already been decided/],
     ['exchange_rate_self_approval', /someone else must approve or reject it/],
+    ['exchange_rate_not_approved', /no longer in force/],
+    ['exchange_rate_revoker_is_approver', /someone else must revoke it/],
     ['exchange_rate_not_the_proposer', /Only the person who proposed this rate can withdraw it/],
     ['posting_retries_exhausted', /safe to retry/],
   ])('names %s, with or without the prefix', async (code, message) => {

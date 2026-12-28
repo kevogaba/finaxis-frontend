@@ -57,12 +57,23 @@ export function pendingDecisions(input: {
   };
 }
 
-/** What the reader may decide on a rate: only a pending one takes a decision. */
+export type ExchangeRateDecision = RateDecision | 'revoke';
+
+/**
+ * What the reader may decide on a rate: a pending one takes a decision, and the one in force is
+ * revoked by someone other than the person who approved it.
+ */
 export function openRateDecisions(
-  rate: Pick<ExchangeRate, 'status' | 'proposedBy'>,
+  rate: Pick<ExchangeRate, 'status' | 'proposedBy' | 'decidedBy'>,
   callerId: string,
   holder: PermissionHolder,
-): OpenDecisions<RateDecision> {
+): OpenDecisions<ExchangeRateDecision> {
+  if (rate.status === 'APPROVED') {
+    if (!canApproveRates(holder)) return { open: [] };
+    return rate.decidedBy !== null && isSameUser(rate.decidedBy, callerId)
+      ? { open: [], note: 'You approved this rate, so someone else must revoke it.' }
+      : { open: ['revoke'] };
+  }
   if (rate.status !== 'PENDING') return { open: [] };
   return pendingDecisions({
     isProposer: isSameUser(rate.proposedBy, callerId),
@@ -82,7 +93,18 @@ export function approveRateDescription(rate: ExchangeRate, inForce: RateInForce)
     : inForce.rate === null
       ? 'There is no approved rate for that day yet.'
       : `It replaces the approved rate of ${rateText(inForce.rate)}, which is then marked superseded.`;
-  return `${rateText(rate)} becomes the ${rateTitle(rate)}. ${replaces} An approved rate can't be revoked, only replaced by a correction.`;
+  return `${rateText(rate)} becomes the ${rateTitle(rate)}. ${replaces}`;
+}
+
+/** What revoking does. */
+export function revokeRateDescription(
+  rate: Pick<ExchangeRate, 'currencyCode' | 'rateType' | 'rateDate'>,
+): string {
+  const closing =
+    rate.rateType === 'CLOSING'
+      ? " The period can't close until another closing rate is approved."
+      : '';
+  return `The ${rateTitle(rate)} is no longer used, and nothing takes its place. Posted journals keep the rate they used.${closing}`;
 }
 
 /** The proposal form with a correction's currency, type and day filled in. */

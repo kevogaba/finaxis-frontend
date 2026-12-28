@@ -311,7 +311,11 @@ Everything here is checked tenant-wide. A mutation also needs `exchange_rate.vie
 | `POST /exchange-rates/{id}/reject`     | `exchange_rate.approve` | 200 rate, body `{reason}`                                            |
 | `POST /exchange-rates/{id}/withdraw`   | `exchange_rate.propose` | 200 rate, no body                                                    |
 
-There is no edit, delete, revoke or bulk decision.
+| `POST /exchange-rates/approve` | `exchange_rate.approve` | 200 `{items}` in request order. Body `{rate_ids}`, 1–100 |
+| `POST /exchange-rates/reject` | `exchange_rate.approve` | 200 `{items}` in request order. Body `{rate_ids, reason}` |
+| `POST /exchange-rates/{id}/revoke` | `exchange_rate.approve` | 200 rate, body `{reason}` |
+
+There is no edit or delete. Several rates are decided all or none.
 
 ### 5.1 Query, body and response
 
@@ -323,9 +327,12 @@ There is no edit, delete, revoke or bulk decision.
   at most 10 digits on each side of the point. All required. No rule limits the date.
 - **Response:** `id`, `currency_code`, `functional_currency_code`, `rate_type`, `rate_date`, `rate` (always ten
   decimals), `source`, `status`, `proposed_by`, `proposed_at`, `decided_by?`, `decided_at?`, `decision_reason?`
-  (only when `REJECTED`), `row_version`. A withdrawal fills `decided_by` with the proposer.
+  (only when `REJECTED`), `superseded_by_rate_id?`, `revoked_by?`, `revoked_at?`, `revocation_reason?`,
+  `row_version`. A withdrawal fills `decided_by` with the proposer.
 - **Statuses:** `PENDING`, then `APPROVED`, `REJECTED` or `WITHDRAWN`. Approving a rate makes the approved rate of
-  the same currency, type and date `SUPERSEDED`; it keeps its own decision and has no link to its successor.
+  the same currency, type and date `SUPERSEDED`; it keeps its own decision, and `superseded_by_rate_id` is its
+  successor (null on one superseded before platform `V125`). An approved rate that is revoked is `REVOKED`, with
+  nothing in its place.
 
 ### 5.2 Refusals, in the order they are checked
 
@@ -338,6 +345,12 @@ violations and doesn't say which item failed.
 | Approve  | 403 `forbidden`; 404 `exchange_rate_not_found`; 409 `exchange_rate_not_pending`; 403 `exchange_rate_self_approval`                                                                                                                        |
 | Reject   | 403 `forbidden`; 422 `exchange_rate_reason_required` or `exchange_rate_reason_too_long` (500); then as approve                                                                                                                            |
 | Withdraw | as approve, ending in 403 `exchange_rate_not_the_proposer`                                                                                                                                                                                |
+
+- **Several at once:** 400 `validation_failed` (`rate_ids`: none, or over 100); 403 `forbidden`; for a rejection the
+  reason; 422 `exchange_rate_batch_invalid` (a repeated rate); then 404 or 409 `exchange_rate_not_pending` for each
+  rate, and 403 `exchange_rate_self_approval`. A refusal about one rate names it as `rate_ids[n]`.
+- **Revoke:** 403 `forbidden`; 422 for the reason, as a rejection; 404; 409 `exchange_rate_not_approved`; 403
+  `exchange_rate_revoker_is_approver`. The proposer may revoke.
 
 Codes other than `forbidden` and `validation_failed` have the `accounting.` prefix. Every mutation can also
 answer 409 `accounting.posting_retries_exhausted`.
@@ -357,7 +370,7 @@ Everything here is checked tenant-wide. A mutation also needs `exchange_rate.vie
 | `POST /exchange-rate-tolerances/{id}/approve`  | `exchange_rate_tolerance.approve` | 200 tolerance, no body                                     |
 | `POST /exchange-rate-tolerances/{id}/reject`   | `exchange_rate_tolerance.approve` | 200 tolerance, body `{reason}`                             |
 | `POST /exchange-rate-tolerances/{id}/withdraw` | `exchange_rate_tolerance.propose` | 200 tolerance, no body                                     |
-| `POST /exchange-rate-tolerances/{id}/retire`   | `exchange_rate_tolerance.approve` | 200 tolerance, no body and no reason                       |
+| `POST /exchange-rate-tolerances/{id}/retire`   | `exchange_rate_tolerance.approve` | 200 tolerance, body `{reason}`                             |
 
 ### 6.1 Query, body and response
 
@@ -367,7 +380,7 @@ Everything here is checked tenant-wide. A mutation also needs `exchange_rate.vie
   422, not a violation.
 - **Response:** `id`, `currency_code?`, `band_bps`, `max_rate_age_days`, `status`, `proposed_by`, `proposed_at`,
   `decided_by?`, `decided_at?`, `decision_reason?` (only when `REJECTED`), `retired_by?`, `retired_at?`,
-  `row_version`.
+  `retirement_reason?` (null when its replacement retired it), `row_version`.
 - **Statuses:** `PENDING`, then `APPROVED`, `REJECTED` or `WITHDRAWN`. An approved one ends as `RETIRED`, by the
   retire route or when its replacement is approved; it keeps the decision that approved it.
 
@@ -379,7 +392,7 @@ Everything here is checked tenant-wide. A mutation also needs `exchange_rate.vie
 | Approve  | 403 `forbidden`; 404 `…_not_found`; 409 `…_not_pending`; 403 `…_self_approval`; 403 `…_retirer_is_approver` when the caller approved the one it replaces                                                                                          |
 | Reject   | 403 `forbidden`; 422 `…_reason_required` or `…_reason_too_long` (500); 404; 409 `…_not_pending`; 403 `…_self_approval`                                                                                                                            |
 | Withdraw | 403 `forbidden`; 404; 409 `…_not_pending`; 403 `…_not_the_proposer`                                                                                                                                                                               |
-| Retire   | 403 `forbidden`; 404; 409 `…_not_approved`; 403 `…_retirer_is_approver`. The proposer may retire                                                                                                                                                  |
+| Retire   | 403 `forbidden`; 422 for the reason, as reject; 404; 409 `…_not_approved`; 403 `…_retirer_is_approver`. The proposer may retire                                                                                                                   |
 
 `…` stands for `exchange_rate_tolerance`. The prefix and `posting_retries_exhausted` are as in section 5.2.
 

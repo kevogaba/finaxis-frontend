@@ -26,7 +26,7 @@ import {
  *
  * Quirks kept: a band or an age out of range is a `422`, not a violation; only a named currency is
  * checked; approving a second tolerance for the same scope retires the first, which its own approver
- * may not do; retiring takes no reason and the proposer may do it.
+ * may not do; retiring takes a required reason and the proposer may do it.
  *
  * Not modelled (the fake's limits): `functional_currency_unavailable`, `posting_retries_exhausted`,
  * `system_actor_refused`.
@@ -48,6 +48,7 @@ const toleranceWire = (row: FakeExchangeRateTolerance) => ({
   decision_reason: row.decisionReason,
   retired_by: row.retiredBy,
   retired_at: row.retiredAt,
+  retirement_reason: row.retirementReason ?? null,
   row_version: row.rowVersion,
 });
 
@@ -154,18 +155,21 @@ function decideTolerance(verb: ToleranceAct): Route {
     const id = pathId(context, 'tolerance_id');
     const raw = await readBody(context.req);
     const reason =
-      verb === 'reject'
-        ? stringField(objectBody(raw, ['reason']), 'reason', { required: false })
+      verb === 'reject' || verb === 'retire'
+        ? stringField(objectBody(raw ?? {}, ['reason']), 'reason', { required: false })
         : null;
     authorise(access, code);
     sendIdempotent(context, raw ?? {}, () => {
       const callerId = access.claims.userId;
-      const decisionReason =
-        verb === 'reject' ? requireReason(reason, 'exchange_rate_tolerance') : null;
+      const checked =
+        verb === 'reject' || verb === 'retire'
+          ? requireReason(reason, 'exchange_rate_tolerance')
+          : null;
       const row = toleranceOr404(context, id);
       if (verb === 'retire') {
         if (row.status !== 'APPROVED') throw refused(409, 'not_approved');
         retire(row, callerId);
+        row.retirementReason = checked ?? undefined;
         return toleranceWire(row);
       }
       if (row.status !== 'PENDING') throw refused(409, 'not_pending');
@@ -179,7 +183,7 @@ function decideTolerance(verb: ToleranceAct): Route {
       row.status = verb === 'approve' ? 'APPROVED' : verb === 'reject' ? 'REJECTED' : 'WITHDRAWN';
       row.decidedBy = callerId;
       row.decidedAt = new Date().toISOString();
-      row.decisionReason = decisionReason;
+      row.decisionReason = checked;
       row.rowVersion += 1;
       return toleranceWire(row);
     });

@@ -54,6 +54,7 @@ test.describe('fake API tolerances', () => {
       decision_reason: null,
       retired_by: null,
       retired_at: null,
+      retirement_reason: null,
       row_version: 0,
       people: [
         { id: ACCOUNTING_SCENARIO_IDS.members.accountant.user, display_name: 'Ama Accountant' },
@@ -108,13 +109,25 @@ test.describe('fake API tolerances', () => {
       await outcome(await post(request, headers, `/${RATE_TOLERANCE_IDS.defaultPending}/approve`)),
     ).toEqual([403, T('retirer_is_approver')]);
     expect(
-      await outcome(await post(request, headers, `/${RATE_TOLERANCE_IDS.defaultApproved}/retire`)),
+      await outcome(
+        await post(request, headers, `/${RATE_TOLERANCE_IDS.defaultApproved}/retire`, {
+          reason: 'x',
+        }),
+      ),
     ).toEqual([403, T('retirer_is_approver')]);
     expect(
-      await outcome(await post(request, headers, `/${RATE_TOLERANCE_IDS.gbpRejected}/retire`)),
+      await outcome(
+        await post(request, headers, `/${RATE_TOLERANCE_IDS.gbpRejected}/retire`, { reason: 'x' }),
+      ),
     ).toEqual([409, T('not_approved')]);
-    const retired = await post(request, headers, `/${RATE_TOLERANCE_IDS.eurApproved}/retire`);
-    expect(await retired.json()).toMatchObject({ status: 'RETIRED', retired_by: approver.user });
+    const eur = `/${RATE_TOLERANCE_IDS.eurApproved}/retire`;
+    expect(await outcome(await post(request, headers, eur))).toEqual([422, T('reason_required')]);
+    const retired = await post(request, headers, eur, { reason: 'No longer traded' });
+    expect(await retired.json()).toMatchObject({
+      status: 'RETIRED',
+      retired_by: approver.user,
+      retirement_reason: 'No longer traded',
+    });
   });
 
   test('approving a replacement retires the one in force', async ({ request }) => {

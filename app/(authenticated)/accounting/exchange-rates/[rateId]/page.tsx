@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import CurrencyExchangeOutlined from '@mui/icons-material/CurrencyExchangeOutlined';
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
@@ -29,6 +30,7 @@ import {
   openRateDecisions,
   RATES_PATH,
   ratesForDayHref,
+  revokeRateDescription,
   rateText,
   rateTitle,
 } from '@/modules/accounting/exchange-rates/rate-rules';
@@ -36,6 +38,12 @@ import { findRateInForce, getExchangeRate } from '@/modules/accounting/exchange-
 import { EXCHANGE_RATE_TYPES, labelFor } from '@/modules/accounting/reference-data';
 
 export const metadata: Metadata = { title: 'Exchange rate' };
+
+const STATUS_TEXT: Readonly<Partial<Record<string, string>>> = {
+  APPROVED: 'This is the rate in force. An approved correction for the same day replaces it.',
+  SUPERSEDED: 'A later approved correction replaced this rate, so it is no longer used.',
+  REVOKED: 'This rate was revoked, so it is no longer used.',
+};
 
 interface ExchangeRatePageProps {
   params: Promise<{ rateId: string }>;
@@ -80,7 +88,7 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
   const callerId = profile.user_id;
   const { open, note } = openRateDecisions(rate, callerId, holder);
   const [names, inForce] = await Promise.all([
-    resolveUserNames([rate.proposedBy, ...(rate.decidedBy === null ? [] : [rate.decidedBy])]),
+    resolveUserNames([rate.proposedBy, rate.decidedBy, rate.revokedBy].filter((id) => id !== null)),
     // Read only for someone who can approve: it words the approval.
     open.includes('approve') ? findRateInForce(rate) : { known: false as const },
   ]);
@@ -100,7 +108,7 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
       ? []
       : [
           {
-            // A superseded rate keeps the decision that approved it.
+            // A superseded or revoked rate keeps the decision that approved it.
             label:
               rate.status === 'REJECTED'
                 ? 'Rejected by'
@@ -113,14 +121,27 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
     ...(rate.decisionReason === null
       ? []
       : [{ label: 'Reason for rejecting', value: rate.decisionReason }]),
+    ...(rate.supersededByRateId === null
+      ? []
+      : [
+          {
+            label: 'Replaced by',
+            value: (
+              <Link component={NextLink} href={`${RATES_PATH}/${rate.supersededByRateId}`}>
+                The correction
+              </Link>
+            ),
+          },
+        ]),
+    ...(rate.revokedBy === null
+      ? []
+      : [
+          { label: 'Revoked by', value: actedBy(rate.revokedBy, rate.revokedAt) },
+          { label: 'Reason for revoking', value: rate.revocationReason ?? '' },
+        ]),
   ];
 
-  const statusText =
-    rate.status === 'APPROVED'
-      ? "This is the rate in force. An approved rate can't be revoked, only replaced by an approved correction for the same day."
-      : rate.status === 'SUPERSEDED'
-        ? 'A later approved correction replaced this rate, so it is no longer used.'
-        : undefined;
+  const statusText = STATUS_TEXT[rate.status];
 
   const links: HeaderAction[] =
     rate.status === 'APPROVED' && canProposeRates(holder)
@@ -144,6 +165,7 @@ export default async function ExchangeRatePage({ params }: ExchangeRatePageProps
               decisions={open}
               links={links}
               approveDescription={approveRateDescription(rate, inForce)}
+              revokeDescription={revokeRateDescription(rate)}
               contextOrganisationId={
                 selected.kind === 'resolved' ? selected.context.organization.id : undefined
               }

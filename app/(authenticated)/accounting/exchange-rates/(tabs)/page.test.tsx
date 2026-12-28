@@ -23,6 +23,9 @@ vi.mock('@/modules/accounting/exchange-rates/rate-actions', () => ({
   approveRateAction: vi.fn(),
   rejectRateAction: vi.fn(),
   withdrawRateAction: vi.fn(),
+  revokeRateAction: vi.fn(),
+  approveRatesAction: vi.fn(),
+  rejectRatesAction: vi.fn(),
 }));
 vi.mock('@/lib/api/lookups', () => ({
   getOrganisationTimeZone: () => Promise.resolve('UTC'),
@@ -77,6 +80,10 @@ const RATE: ExchangeRate = {
   decidedBy: null,
   decidedAt: null,
   decisionReason: null,
+  supersededByRateId: null,
+  revokedBy: null,
+  revokedAt: null,
+  revocationReason: null,
 };
 
 function holding(...codes: string[]) {
@@ -137,6 +144,26 @@ describe('Exchange rates page', () => {
     expect(within(table).getByText('129.65 KES per 1 USD')).toBeInTheDocument();
     expect(within(table).getByText('Ama Accountant')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Propose rates' })).toBeNull();
+  });
+
+  it('lets an approver choose the rates waiting for them, never their own', async () => {
+    listExchangeRates.mockResolvedValue(
+      pageOf([
+        RATE,
+        { ...RATE, id: 'own', currencyCode: 'GBP', proposedBy: 'u-me' },
+        { ...RATE, id: 'done', currencyCode: 'EUR', status: 'APPROVED', decidedBy: 'u-maker' },
+      ]),
+    );
+    holding('exchange_rate.view', 'exchange_rate.approve');
+    const { unmount } = await list();
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([
+      'Select all rates you can decide',
+      'Select USD daily rate for 4 Sep 2026',
+    ]);
+    unmount();
+    holding('exchange_rate.view');
+    await list();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it("shows the open tab's own action", async () => {
@@ -210,7 +237,7 @@ describe('Exchange rate record', () => {
     expect(findRateInForce).not.toHaveBeenCalled();
   });
 
-  it('says an approved rate is replaced, not revoked, and starts the correction', async () => {
+  it('says an approved rate is in force, and starts the correction', async () => {
     holding('exchange_rate.view', 'exchange_rate.propose');
     getExchangeRate.mockResolvedValue({
       ...RATE,
@@ -219,12 +246,41 @@ describe('Exchange rate record', () => {
       decidedAt: '2026-09-07T07:00:00Z',
     });
     await record();
-    expect(screen.getByText(/can't be revoked, only replaced/)).toBeInTheDocument();
+    expect(screen.getByText(/^This is the rate in force/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Propose a correction' })).toHaveAttribute(
       'href',
       '/accounting/exchange-rates/new?currency=USD&type=DAILY&date=2026-09-04',
     );
     // A person whose name can't be read is never shown as an id.
     expect(screen.getByText(/^Another member, /)).toBeInTheDocument();
+  });
+
+  it('links a superseded rate to its correction, and says who revoked one and why', async () => {
+    holding('exchange_rate.view');
+    const decided = { decidedBy: 'u-maker', decidedAt: '2026-09-07T07:00:00Z' };
+    getExchangeRate.mockResolvedValue({
+      ...RATE,
+      ...decided,
+      status: 'SUPERSEDED',
+      supersededByRateId: 'ea000000-0000-4000-8000-000000000009',
+    });
+    const { unmount } = await record();
+    expect(screen.getByRole('link', { name: 'The correction' })).toHaveAttribute(
+      'href',
+      '/accounting/exchange-rates/ea000000-0000-4000-8000-000000000009',
+    );
+    unmount();
+    getExchangeRate.mockResolvedValue({
+      ...RATE,
+      ...decided,
+      status: 'REVOKED',
+      revokedBy: 'u-maker',
+      revokedAt: '2026-09-07T08:00:00Z',
+      revocationReason: 'Taken from the wrong table.',
+    });
+    await record();
+    expect(screen.getByText('Taken from the wrong table.')).toBeInTheDocument();
+    expect(screen.getByText('Revoked by')).toBeInTheDocument();
   });
 });

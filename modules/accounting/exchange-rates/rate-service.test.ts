@@ -29,6 +29,10 @@ const RATE = {
   decided_by: null,
   decided_at: null,
   decision_reason: null,
+  superseded_by_rate_id: null,
+  revoked_by: null,
+  revoked_at: null,
+  revocation_reason: null,
   row_version: 1,
 };
 

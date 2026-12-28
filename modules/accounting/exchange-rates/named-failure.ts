@@ -27,7 +27,7 @@ export function namedFailure(result: ActionResult, failures: NamedFailures): Act
 const REASON_REQUIRED = 'Give a reason.';
 const REASON_TOO_LONG = 'Keep the reason under 500 characters.';
 
-export const rejectionReason = z
+export const requiredReason = z
   .string({ error: REASON_REQUIRED })
   .trim()
   .min(1, REASON_REQUIRED)

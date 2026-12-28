@@ -10,7 +10,7 @@ import {
   namedFailure,
   REASON_REQUIRED_FAILURE,
   REASON_TOO_LONG_FAILURE,
-  rejectionReason,
+  requiredReason,
   type NamedFailures,
 } from './named-failure';
 import { toleranceSchema } from './tolerance-contract';
@@ -100,10 +100,7 @@ const DECISION_FAILURES: NamedFailures = {
 
 const decisionInput = z.object({ idempotencyKey, toleranceId: uuidSchema });
 
-async function decide(
-  verb: 'approve' | 'withdraw' | 'retire',
-  formData: FormData,
-): Promise<ActionResult> {
+async function decide(verb: 'approve' | 'withdraw', formData: FormData): Promise<ActionResult> {
   const result = await runServerAction(decisionInput, formData, (input) =>
     apiPost(`${EXCHANGE_RATE_TOLERANCES}/${input.toleranceId}/${verb}`, {}, input.idempotencyKey),
   );
@@ -125,26 +122,33 @@ export async function withdrawToleranceAction(
   return decide('withdraw', formData);
 }
 
+async function decideWithReason(
+  verb: 'reject' | 'retire',
+  formData: FormData,
+): Promise<ActionResult> {
+  const result = await runServerAction(
+    decisionInput.extend({ reason: requiredReason }),
+    formData,
+    (input) =>
+      apiPost(
+        `${EXCHANGE_RATE_TOLERANCES}/${input.toleranceId}/${verb}`,
+        { reason: input.reason },
+        input.idempotencyKey,
+      ),
+  );
+  return namedFailure(result, DECISION_FAILURES);
+}
+
 export async function retireToleranceAction(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return decide('retire', formData);
+  return decideWithReason('retire', formData);
 }
 
 export async function rejectToleranceAction(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const result = await runServerAction(
-    decisionInput.extend({ reason: rejectionReason }),
-    formData,
-    (input) =>
-      apiPost(
-        `${EXCHANGE_RATE_TOLERANCES}/${input.toleranceId}/reject`,
-        { reason: input.reason },
-        input.idempotencyKey,
-      ),
-  );
-  return namedFailure(result, DECISION_FAILURES);
+  return decideWithReason('reject', formData);
 }

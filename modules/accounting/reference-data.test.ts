@@ -251,6 +251,7 @@ describe('exchange rate reference data', () => {
       'REJECTED',
       'WITHDRAWN',
       'SUPERSEDED',
+      'REVOKED',
     ]);
   });
 
