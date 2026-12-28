@@ -64,7 +64,7 @@ export function IdentifierChangeForm({
     name: 'value',
     label: chosen === '' ? 'Number or contact' : what,
     required: true,
-    help: onRecord(mask, false),
+    help: onRecord(mask),
   } as const;
   const dated = takesExpiry(chosen);
   return (

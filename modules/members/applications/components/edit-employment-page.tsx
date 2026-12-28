@@ -57,7 +57,7 @@ export function EditEmploymentPage({
                 key={rowVersion}
                 {...change}
                 defaults={employmentDefaults([], employment)}
-                mask={employment.payrollNumber}
+                mask={employment.payrollNumber ?? undefined}
                 removes={remove}
               />
             );

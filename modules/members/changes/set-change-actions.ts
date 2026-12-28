@@ -102,9 +102,26 @@ export async function proposeEmployment(
     async (sent) => {
       const set = await getMemberEmployments(sent.memberId);
       requireVersion(set, sent);
-      const { values, entryId } = sent;
+      const { values, entryId, removes } = sent;
+      const removesNumber = values.removesPayrollNumber === true;
+      const stated = removes
+        ? []
+        : employmentsWire({
+            ...values,
+            ...(removesNumber && { payrollNumber: '' }),
+            others: [],
+          });
       return await proposeChange(sent, {
-        employments: sent.removes ? [] : employmentsWire({ ...values, others: [] }),
+        employments: entryId === undefined ? stated : [],
+        // Named by its id, so a payroll number left blank stays as it is held.
+        ...(entryId !== undefined &&
+          !removes && {
+            amended_employments: stated.map((employment) => ({
+              employment_id: entryId,
+              employment,
+              ...(removesNumber && { remove_payroll_number: true }),
+            })),
+          }),
         kept_employment_ids: set.employments.flatMap(({ id }) => (id === entryId ? [] : [id])),
       });
     },

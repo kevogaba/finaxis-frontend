@@ -159,6 +159,29 @@ describe('proposeEmployment', () => {
     });
   });
 
+  it('names the one that changes by its id, so a number left blank stays', async () => {
+    const blank = { ...values, payrollNumber: '' };
+    await expect(proposeEmployment(null, sent(blank, { entryId: E1 }))).rejects.toThrow(
+      '/changes/',
+    );
+    const terms = { employer_id: EMPLOYER, from_date: '01-03-2015', to_date: '31-12-2019' };
+    expect(proposed()).toEqual({
+      row_version: 4,
+      employments: [],
+      amended_employments: [{ employment_id: E1, employment: terms }],
+      kept_employment_ids: [E2],
+      documents: true,
+    });
+  });
+
+  it('takes the number off only when asked, whatever was typed before', async () => {
+    const form = sent({ ...values, removesPayrollNumber: true }, { entryId: E1 });
+    await expect(proposeEmployment(null, form)).rejects.toThrow('/changes/');
+    const [amended] = proposed().amended_employments as { employment: object }[];
+    expect(amended).toMatchObject({ employment_id: E1, remove_payroll_number: true });
+    expect(amended?.employment).not.toHaveProperty('payroll_number');
+  });
+
   it('takes one off', async () => {
     const form = sent(values, { entryId: E1, removes: '1' });
     await expect(proposeEmployment(null, form)).rejects.toThrow('/changes/');

@@ -657,6 +657,7 @@ const PROPOSAL_KEYS = [
   'kept_related_party_ids',
   'amended_related_parties',
   'kept_employment_ids',
+  'amended_employments',
 ];
 
 /** The ids a section keeps as they are. */
@@ -677,6 +678,20 @@ function amendedParties(listed: unknown) {
   return statedParties(items.map((item) => item.party)).map((entry, at) => ({
     id: ids[at] ?? '',
     ...entry,
+  }));
+}
+
+function amendedEmployments(listed: unknown) {
+  if (listed === undefined || listed === null) return [];
+  if (!Array.isArray(listed) || listed.length > 20) throw invalidBody();
+  const items = listed.map((item: unknown) =>
+    objectBody(item, ['employment_id', 'employment', 'remove_payroll_number']),
+  );
+  const ids = keptIds(items.map((item) => item.employment_id));
+  return statedEmployments(items.map((item) => item.employment)).map((employment, at) => ({
+    id: ids[at] ?? '',
+    employment,
+    removes: items[at]?.remove_payroll_number === true,
   }));
 }
 
@@ -748,6 +763,7 @@ async function propose(context: RouteContext): Promise<void> {
     parties: keptIds(body.kept_related_party_ids),
     amended: amendedParties(body.amended_related_parties),
     employments: keptIds(body.kept_employment_ids),
+    amendedEmployments: amendedEmployments(body.amended_employments),
   };
   requireTenantContext(access);
   sendIdempotent(
@@ -817,10 +833,19 @@ async function propose(context: RouteContext): Promise<void> {
           return { share: allocationPercent, party };
         }),
       ]);
-      const employments = withKept(
-        sets.employments,
-        kept.employments.map((_id, at, ids) => {
-          const held = heldEntry(member.employments, ids, at, 'kept_employment_ids');
+      const changedIds = kept.amendedEmployments.map(({ id }) => id);
+      const employments = withKept(sets.employments, [
+        ...kept.amendedEmployments.map(({ employment, removes }, at) => {
+          const held = heldEntry(member.employments, changedIds, at, 'amended_employments');
+          const keeps = !removes && employment.employerId === held.employerId;
+          return {
+            ...employment,
+            payrollNumber: employment.payrollNumber ?? (keeps ? held.payrollNumber : undefined),
+          };
+        }),
+        ...kept.employments.map((_id, at, ids) => {
+          const others = member.employments?.filter(({ id }) => !changedIds.includes(id));
+          const held = heldEntry(others, ids, at, 'kept_employment_ids');
           return {
             employerId: held.employerId,
             payrollNumber: held.payrollNumber,
@@ -828,7 +853,7 @@ async function propose(context: RouteContext): Promise<void> {
             toDate: held.toDate,
           };
         }),
-      );
+      ]);
       Object.assign(after, {
         ...(identifiers && {
           identifiers: plannedIdentifiers(context, access, member, identifiers),

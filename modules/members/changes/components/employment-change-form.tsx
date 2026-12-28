@@ -3,7 +3,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
-import { onRecord } from '../../applications/components/draft-form-parts';
 import { employmentLabels, EmploymentFields } from '../../applications/components/employment-form';
 import {
   employmentFormSchema,
@@ -18,7 +17,8 @@ interface EmploymentChangeFormProps extends SetChangeForm {
   defaults: EmploymentFormValues;
   /** The employers to choose from when one is added. */
   choices?: EmployerChoices;
-  mask?: string | null;
+  /** The payroll number on record, as it is shown. */
+  mask?: string;
   removes?: boolean;
 }
 
@@ -55,11 +55,7 @@ export function EmploymentChangeForm({
                 helper: 'What the record will have',
                 labels: employmentLabels(choices !== undefined),
                 content: (
-                  <EmploymentFields
-                    control={control}
-                    choices={choices}
-                    payrollHelp={onRecord(mask, true)}
-                  />
+                  <EmploymentFields control={control} choices={choices} payrollMask={mask} />
                 ),
               },
             ]

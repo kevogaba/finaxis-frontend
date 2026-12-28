@@ -358,6 +358,8 @@ Withdraw is its proposer's (403 `member.change_not_proposer`).
 A set is stated whole, but nobody has to know a hidden value to keep it. `kept_identifier_ids`, `kept_related_party_ids` and
 `kept_employment_ids` name entries that stay as they are, by their `id`. `amended_related_parties` (`{ related_party_id, party }`) changes a person in
 place: a `contact`, `guardian_contact` or `identification_number` left out stays as it is held, the last only while `identification_type` does.
+`amended_employments` (`{ employment_id, employment, remove_payroll_number }`) does the same for an employment: a `payroll_number` left
+out stays as it is held while the employer is the same, and `remove_payroll_number: true` takes it off.
 The set is what is stated, then what is amended, then what is kept, and a refusal names a place in that order. 422
 `member.kept_entry_unknown` is an id the member doesn't hold or one named twice; 422 `member.too_many_entries` counts them all.
 

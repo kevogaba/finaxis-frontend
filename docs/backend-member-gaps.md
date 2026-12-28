@@ -167,10 +167,10 @@ a real change, and an entry left out was a removal.
 
 **Frontend handling.** A form asks only for the entry it changes. The others are kept by their ids, and what is hidden of a next of kin,
 nominee or beneficiary stays while its field is left blank. So a contact that is optional can be replaced here but not taken off alone:
-the person is taken off and added again.
+the person is taken off and added again. A payroll number left blank stays too, and is taken off with a choice of its own.
 
 **Resolution.** `kept_identifier_ids`, `kept_related_party_ids`, `kept_employment_ids` and `amended_related_parties` on the proposal, in the
-platform's member changes pull request.
+platform's member changes pull request, and `amended_employments` in its payroll number one.
 
 ## MG-22. A member's people are ids alone (P2, Answered)
 
