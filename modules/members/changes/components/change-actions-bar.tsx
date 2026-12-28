@@ -64,6 +64,8 @@ export function ChangeActionsBar({
           },
         }
       : undefined;
+  const reject = button('reject', 'Reject');
+  const withdraw = button('withdraw', 'Withdraw change');
   const dialog = (id: ChangeAct, done: string) => ({
     open: open === id,
     contextOrganisationId,
@@ -85,7 +87,8 @@ export function ChangeActionsBar({
       <HeaderActions
         subject={subject}
         primary={button('approve', 'Approve')}
-        secondary={button('reject', 'Reject') ?? button('withdraw', 'Withdraw change')}
+        secondary={reject ?? withdraw}
+        more={reject && withdraw ? [withdraw] : []}
       />
       <ReasonDialog
         {...dialog('approve', 'Change approved')}

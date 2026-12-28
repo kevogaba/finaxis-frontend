@@ -1,6 +1,7 @@
 import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { formatAmount, trimToMinorUnit } from '@/lib/accounting/money';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import type {
   BylawLimitBreach,
   BylawParameters,
@@ -137,12 +138,15 @@ export interface BylawDecisionInput {
   /** A value is looser than the law, so the platform refuses the approval. */
   beyondLaw: boolean;
   holder: PermissionHolder;
+  /** The society's check that a second person decides; `unknown` where it can't be read, and then
+   * the platform's refusal explains. On when left out. */
+  secondPerson?: SwitchState;
 }
 
 /**
  * The decisions a version's record offers the caller, and why the proposer is not offered them all.
- * Only a PENDING version has any: its proposer may withdraw it and never decides it, and a second
- * person approves or rejects it (ADR 0062 D6). One that goes beyond the law is only rejected or
+ * Only a PENDING version has any: its proposer may withdraw it, and a second person approves or
+ * rejects it (ADR 0062 D6), or the proposer too once the society turned that off. One that goes beyond the law is only rejected or
  * withdrawn; the record's notice says why. The codes count tenant-wide only.
  */
 export function openBylawDecisions({
@@ -151,20 +155,25 @@ export function openBylawDecisions({
   callerId,
   beyondLaw,
   holder,
+  secondPerson = 'on',
 }: BylawDecisionInput): {
   decisions: BylawDecision[];
   note: string | null;
 } {
   if (status !== 'PENDING') return { decisions: [], note: null };
-  const decides = canTenantWide(holder, 'bylaw.approve');
-  if (proposedBy !== callerId) {
-    if (!decides) return { decisions: [], note: null };
-    return { decisions: beyondLaw ? ['reject'] : ['approve', 'reject'], note: null };
-  }
-  const withdraws = canTenantWide(holder, 'bylaw.propose');
+  const own = proposedBy === callerId;
+  const approver = canTenantWide(holder, 'bylaw.approve');
+  const decides = approver && (!own || secondPerson !== 'on');
+  const withdraws = own && canTenantWide(holder, 'bylaw.propose');
   return {
-    decisions: withdraws ? ['withdraw'] : [],
+    decisions: [
+      ...(decides && !beyondLaw ? (['approve'] as const) : []),
+      ...(decides ? (['reject'] as const) : []),
+      ...(withdraws ? (['withdraw'] as const) : []),
+    ],
     note:
-      withdraws || decides ? 'You proposed these by-laws, so someone else must decide them.' : null,
+      own && !decides && (withdraws || approver)
+        ? 'You proposed these by-laws, so someone else must decide them.'
+        : null,
   };
 }

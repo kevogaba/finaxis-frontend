@@ -408,10 +408,26 @@ const PROOFS: Readonly<Partial<Record<FakeMemberIdentifier['type'], string>>> = 
   REGISTRATION_NUMBER: 'REGISTRATION_CERTIFICATE',
 };
 
-/** `requireSecondPerson`: whoever started or submitted it neither checks nor decides. */
-function requireSecondPerson(access: AccessContext, member: FakeMember, code: string): void {
+/** `requireSecondPerson`: whoever started or submitted it neither checks nor decides, unless the
+ * society turned that check off. */
+function requireSecondPerson(
+  state: RunState,
+  access: AccessContext,
+  member: FakeMember,
+  code: 'member.verifier_is_maker' | 'member.checker_is_maker',
+): void {
   const actor = access.membership.userId;
-  if (member.createdBy === actor || member.submittedBy === actor) {
+  const own = member.createdBy === actor || member.submittedBy === actor;
+  if (
+    own &&
+    makerCheckerRequired(
+      state,
+      access.organisation.id,
+      code === 'member.verifier_is_maker'
+        ? 'require_maker_checker_for_identity_verification'
+        : 'require_maker_checker_for_member_applications',
+    )
+  ) {
     throw problem(403, code, 'A second person does this.');
   }
 }
@@ -462,7 +478,7 @@ async function verifyIdentifier(context: RouteContext): Promise<void> {
         const open: FakeMember['status'][] = ['ACTIVE', 'DORMANT', 'SUSPENDED'];
         requireState(member, rowVersion, open, 'member.verification_not_open');
       } else {
-        requireSecondPerson(access, member, 'member.verifier_is_maker');
+        requireSecondPerson(context.state, access, member, 'member.verifier_is_maker');
         requireState(member, rowVersion, ['SUBMITTED'], 'member.not_submitted');
       }
       const held = member.identifiers?.find(({ id }) => id === context.params.identifier_id);
@@ -543,7 +559,7 @@ async function completeVerification(context: RouteContext): Promise<void> {
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = mutableMember(context, access, VERIFY);
-    requireSecondPerson(access, member, 'member.verifier_is_maker');
+    requireSecondPerson(context.state, access, member, 'member.verifier_is_maker');
     requireState(member, rowVersion, ['SUBMITTED'], 'member.not_submitted');
     requireVerified(member);
     move(context, access, member, {
@@ -576,7 +592,7 @@ async function decide(
   requireTenantContext(access);
   sendIdempotent(context, raw, () => {
     const member = mutableMember(context, access, APPROVE);
-    requireSecondPerson(access, member, 'member.checker_is_maker');
+    requireSecondPerson(context.state, access, member, 'member.checker_is_maker');
     requireState(member, rowVersion, states, code);
     move(context, access, member, { ...step(member, access, reason), reason });
     return mutationAnswer(member);

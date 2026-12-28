@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const { BackendApiError } = await import('@/auth/backend-api');
-const { listSettings, readMakerCheckerSwitch } = await import('./settings-service');
+const { listSettings, readMakerCheckerSwitch, switchForOwn } = await import('./settings-service');
 
 /** Parses `raw` with whatever schema the call site passes, so a schema miss rejects like the real `apiGet`. */
 const wire =
@@ -132,16 +132,35 @@ describe('readMakerCheckerSwitch (BG-08, decision Q4)', () => {
     );
   });
 
-  it('answers unknown without settings.view tenant-wide, reading nothing', async () => {
-    apiGet.mockClear();
-    await expect(readMakerCheckerSwitch('user_invites', { permissions: [] })).resolves.toBe(
-      'unknown',
-    );
+  it('reads the list every member may read without settings.view tenant-wide', async () => {
+    const states = wire({
+      switches: [
+        { setting: 'require_maker_checker_for_employers', second_person_required: false },
+        { setting: 'require_maker_checker_for_bylaws', second_person_required: true },
+      ],
+    });
+    apiGet.mockImplementation(states);
+    await expect(readMakerCheckerSwitch('employers', { permissions: [] })).resolves.toBe('off');
     // A branch-scoped grant doesn't count: the platform checks it tenant-wide.
     await expect(
-      readMakerCheckerSwitch('user_invites', { permissions: ['settings.view'] }),
-    ).resolves.toBe('unknown');
+      readMakerCheckerSwitch('bylaws', { permissions: ['settings.view'] }),
+    ).resolves.toBe('on');
+    await expect(readMakerCheckerSwitch('kyc_reviews', { permissions: [] })).resolves.toBe(
+      'unknown',
+    );
+    expect(apiGet).toHaveBeenLastCalledWith(
+      '/api/v1/tenant/maker-checker-switches',
+      expect.anything(),
+    );
+    apiGet.mockReset();
+  });
+
+  it('reads nothing for somebody else’s request', async () => {
+    apiGet.mockClear();
+    await expect(switchForOwn(false, 'employers', VIEWER)).resolves.toBe('on');
     expect(apiGet).not.toHaveBeenCalled();
+    apiGet.mockImplementationOnce(wire(setting('false')));
+    await expect(switchForOwn(true, 'employers', VIEWER)).resolves.toBe('off');
   });
 
   it('answers unknown when the read fails', async () => {

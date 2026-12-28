@@ -11,7 +11,7 @@ import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
 import { sendIdempotent, sendIdempotentWith } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeMember, FakeMemberExit } from '../state.mts';
+import type { FakeMember, FakeMemberExit, RunState } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
 import { move, requireState } from './member-applications.mts';
@@ -121,6 +121,7 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
         decided_at: dropped.decidedAt,
         rejection_reason: dropped.rejectionReason,
       })),
+    maker_ids: exit.status === 'REQUESTED' ? makersOf(context.state, exit) : [],
     requested_by: exit.requestedBy,
     requested_at: exit.requestedAt,
     decided_by: exit.decidedBy ?? null,
@@ -129,6 +130,18 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
   };
 }
 const wireOf = (iso: string) => iso.split('-').reverse().join('-');
+
+/** `MemberExitReadiness.makers`: who recorded it, stated its resolution or added its evidence. */
+function makersOf(state: RunState, exit: FakeMemberExit): string[] {
+  const evidence = [exit.deathRecordId, exit.signedFormId];
+  const member = state.members?.find(({ id }) => id === exit.memberId);
+  const uploaded = (member?.documents ?? [])
+    .filter(({ id }) => evidence.includes(id))
+    .map(({ uploadedBy }) => uploadedBy);
+  return [...new Set([exit.requestedBy, exit.resolutionBy, ...uploaded])]
+    .filter((id) => id !== undefined)
+    .toSorted();
+}
 
 /** The nominees of a completed death without a contact a message can reach. */
 function nomineesToCall({ state }: RouteContext, access: AccessContext, exit: FakeMemberExit) {
@@ -438,14 +451,7 @@ function drop(
 /** `MemberExitCompletionService`: the maker first, then each thing that stands in the way. */
 function complete(context: RouteContext, { access, member, exit }: Hand): string {
   const { userId } = access.membership;
-  const evidence = [exit.deathRecordId, exit.signedFormId];
-  const makers = [
-    exit.requestedBy,
-    exit.resolutionBy,
-    ...(member.documents ?? [])
-      .filter(({ id }) => evidence.includes(id))
-      .map(({ uploadedBy }) => uploadedBy),
-  ];
+  const makers = makersOf(context.state, exit);
   const second = makerCheckerRequired(
     context.state,
     access.organisation.id,

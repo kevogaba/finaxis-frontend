@@ -201,21 +201,21 @@ one. `created_by` is who uploaded; who approved learns it from the refusal. **As
 **Gap.** `pending_change_id` says that a change waits. A status request and an exit have no such field, so the record needs two more
 reads on every page. **Frontend handling.** It makes them. **Ask.** `pending_status_request_id` and `open_exit_id` on the member.
 
-## MG-26. A request does not say whether it needs a second person (P2, Open)
+## MG-26. A request does not say whether it needs a second person (P2, Answered)
 
 **Gap.** Each decision has a switch of its own, which only a holder of `settings.view` can read. An officer without it can't be told
 before they act whether they may decide on what they asked for.
 
-**Frontend handling.** Where the switch can't be read the action is offered, and the refusal explains. **Ask.** Whether this person
-may decide, on each request.
+**Resolution.** `GET /api/v1/tenant/maker-checker-switches` answers every switch to every active member, in the platform's member
+decisions pull request. A page asks it only for who is on both sides. Until it is served, the action is offered and the refusal explains.
 
-## MG-27. An exit does not say who added its evidence (P3, Open)
+## MG-27. An exit does not say who added its evidence (P3, Answered)
 
 **Gap.** Whoever recorded an exit, stated its resolution or added its evidence may not complete it. The exit names only who recorded it, so
 the others learn it from the refusal.
 
-**Frontend handling.** Complete is left out for who recorded the exit, and the refusal explains for the others. **Ask.** Whether this person
-may complete it, as in MG-26.
+**Resolution.** An open exit has `maker_ids`, all of them, in the same pull request. Complete is left out for each while the switch is
+on. Until it is served, only who recorded the exit is known, and the refusal explains for the others.
 
 ## Built since: what the open issues did not mention
 

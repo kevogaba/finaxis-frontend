@@ -28,6 +28,17 @@ describe('BylawDecisionActions', () => {
     expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Withdraw']);
   });
 
+  it('keeps the withdrawal in the menu for a proposer who may also decide', async () => {
+    renderActions(['approve', 'reject', 'withdraw']);
+    const user = userEvent.setup();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Version 2' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Withdraw' }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Withdraw this proposal?' }),
+    ).toBeInTheDocument();
+  });
+
   it('confirms an approval, saying what it does to the version before it', async () => {
     renderActions(['approve', 'reject']);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Approve' }));

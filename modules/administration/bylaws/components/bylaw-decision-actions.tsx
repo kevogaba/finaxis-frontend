@@ -64,15 +64,12 @@ export function BylawDecisionActions({
     },
   }));
   const approve = items.find((item) => item.id === 'approve');
+  const [counterpart, ...rest] = items.filter((item) => item !== approve);
   const idField = <input type="hidden" name="versionId" value={versionId} />;
 
   return (
     <>
-      <HeaderActions
-        subject={subject}
-        primary={approve}
-        secondary={items.find((item) => item !== approve)}
-      />
+      <HeaderActions subject={subject} primary={approve} secondary={counterpart} more={rest} />
       {CONFIRMED.map(({ kind, title, description, success, tone, action }) => (
         <ConfirmDialog
           key={kind}

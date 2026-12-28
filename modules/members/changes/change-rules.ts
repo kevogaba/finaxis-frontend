@@ -3,6 +3,7 @@ import { withViews } from '@/auth/permission-views';
 import { humanizeEnum } from '@/components/data-display/status-chip';
 import { countryName } from '@/lib/countries';
 import { formatBusinessDate } from '@/lib/format';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import { languageName } from '@/modules/administration/regulatory-profile/profile-rules';
 import { MEMBER_CAPTURE, MEMBER_CHANGE_APPROVE } from '../members-permissions';
 import type { MemberPerson } from '../record/member-record-contract';
@@ -310,40 +311,60 @@ const holdsAtBranches = (
     canAllAtBranch(holder, withViews([code]), branchId),
   );
 
+/** The two checks that can keep a proposer from approving their own change, as the society set
+ * them; `unknown` where they can't be read, and then the platform's refusal explains. */
+export interface ChangeSwitches {
+  changes: SwitchState;
+  /** Asked too of a change that adds a number a document proves. */
+  verification: SwitchState;
+}
+const BOTH_ON: ChangeSwitches = { changes: 'on', verification: 'on' };
+
+/** What the change adds that an approval also verifies: a phone number is typed again, not proven. */
+export const addsProvenNumber = (values: ChangeValues | null): boolean =>
+  numbersToType(values).some((type) => type !== 'PHONE');
+
 /** What this person could do to a pending change with the right branch selected. */
 function possibleActs(
   change: Decided,
   homeBranchId: string,
   userId: string | undefined,
   holder: PermissionHolder,
-): { code: string; acts: ChangeAct[] } | null {
-  if (change.status !== 'PENDING' || userId === undefined) return null;
-  if (change.proposedBy === userId) {
-    return canAllAtBranch(holder, withViews([MEMBER_CAPTURE]), homeBranchId)
-      ? { code: MEMBER_CAPTURE, acts: ['withdraw'] }
-      : null;
-  }
-  return holdsAtBranches(holder, MEMBER_CHANGE_APPROVE, homeBranchId, change)
-    ? {
-        code: MEMBER_CHANGE_APPROVE,
-        acts: change.values === null ? ['reject'] : ['approve', 'reject'],
-      }
-    : null;
+  switches: ChangeSwitches,
+): ChangeAct[] {
+  if (change.status !== 'PENDING' || userId === undefined) return [];
+  const own = change.proposedBy === userId;
+  const decides =
+    (!own || switches.changes !== 'on') &&
+    holdsAtBranches(holder, MEMBER_CHANGE_APPROVE, homeBranchId, change);
+  const approves =
+    decides &&
+    change.values !== null &&
+    (!own || switches.verification !== 'on' || !addsProvenNumber(change.values));
+  const withdraws = own && canAllAtBranch(holder, withViews([MEMBER_CAPTURE]), homeBranchId);
+  return [
+    ...(approves ? (['approve'] as const) : []),
+    ...(decides ? (['reject'] as const) : []),
+    ...(withdraws ? (['withdraw'] as const) : []),
+  ];
 }
 
+const codeOf = (act: ChangeAct) => (act === 'withdraw' ? MEMBER_CAPTURE : MEMBER_CHANGE_APPROVE);
+
 /**
- * What this person can do to a change now. Never both sides of it: who proposed it takes it back,
- * and somebody else decides.
+ * What this person can do to a change now. Who proposed it takes it back, and somebody else decides
+ * unless the society turned that off.
  */
-export function changeActs(
+export const changeActs = (
   change: Decided,
   homeBranchId: string,
   userId: string | undefined,
   holder: PermissionHolder,
-): ChangeAct[] {
-  const possible = possibleActs(change, homeBranchId, userId, holder);
-  return possible && can(holder, possible.code) ? possible.acts : [];
-}
+  switches: ChangeSwitches = BOTH_ON,
+): ChangeAct[] =>
+  possibleActs(change, homeBranchId, userId, holder, switches).filter((act) =>
+    can(holder, codeOf(act)),
+  );
 
 /** Whether this person can add files to the change, or take them off: who proposed it, while it
  * waits, where it was proposed with room for files. */
@@ -362,13 +383,15 @@ export function changeNote(
   homeBranchId: string,
   userId: string | undefined,
   holder: PermissionHolder,
+  switches: ChangeSwitches = BOTH_ON,
 ): string | undefined {
   if (change.status !== 'PENDING') return undefined;
-  const possible = possibleActs(change, homeBranchId, userId, holder);
-  if (possible && !can(holder, possible.code)) {
+  const possible = possibleActs(change, homeBranchId, userId, holder, switches);
+  if (possible.length > 0 && !possible.some((act) => can(holder, codeOf(act)))) {
     return 'To act on this change, choose the member’s branch at the top of the page.';
   }
-  return change.proposedBy === userId
-    ? 'You proposed this change, so somebody else has to approve it.'
-    : undefined;
+  if (change.proposedBy !== userId || possible.includes('approve')) return undefined;
+  return possible.includes('reject') && change.values !== null
+    ? 'You proposed this change and it adds a number a document proves, so somebody else has to approve it.'
+    : 'You proposed this change, so somebody else has to approve it.';
 }

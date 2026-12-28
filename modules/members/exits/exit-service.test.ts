@@ -43,6 +43,7 @@ const wire = {
       rejection_reason: 'It is not.',
     },
   ],
+  maker_ids: [USER],
   requested_by: USER,
   requested_at: '2026-12-20T07:00:00Z',
   decided_by: null,
@@ -73,8 +74,12 @@ describe('a member’s exits', () => {
       nomineesToCall: [{ fullName: 'Baraka', contact: null }],
       withdrawal: { requestedBy: USER, reason: 'A mistake.' },
       droppedCancellations: [{ outcome: 'REJECTED', rejectionReason: 'It is not.' }],
+      makerIds: [USER],
       rowVersion: 3,
     });
+    // A platform from before it named them.
+    const { maker_ids: _, ...older } = wire;
+    expect(exitPageSchema.parse({ items: [older], page }).items[0]?.makerIds).toEqual([]);
   });
 
   it('asks for the newest one, or a page', async () => {

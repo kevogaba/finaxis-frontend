@@ -54,7 +54,6 @@ const SELF_APPROVAL_NOTE_USERS =
   'Maker-checker is off for user invitations. You invited this person. Approving is allowed and recorded as a high-severity event.';
 const SELF_APPROVAL_NOTE_BRANCHES =
   'Maker-checker is off for branch creation. You drafted this branch. Activating is allowed and recorded as a high-severity event.';
-const MEMBERSHIP_MAKER_REFUSAL = 'You invited this person, so someone else must approve them.';
 const REMARK_HELPER = 'Recorded with the approval. Up to 500 characters.';
 /** A remark at the platform's bound (500 characters), in words, as an approver would write one. */
 const LONG_REMARK = 'Checked against the signed membership form and the branch roster. '
@@ -648,9 +647,8 @@ test.describe('approvals: user onboarding decisions', () => {
     await expect(mainText(page, PROVISIONING_NOTE)).toBeVisible();
   });
 
-  // Decision Q4: without settings.view the switch can't be read, so Approve stays enabled and the
-  // platform's named refusal explains itself, keeping the dialog open.
-  test('leaves Approve to the platform when the switch can’t be read, naming its refusal', async ({
+  // Without settings.view the switch is read from the list every member may open.
+  test('leaves Approve out for who invited them, without access to settings', async ({
     context,
     page,
   }, testInfo) => {
@@ -658,11 +656,10 @@ test.describe('approvals: user onboarding decisions', () => {
     await enterQueue(page);
     await openRequest(page, userPath(USERS.carol), 'Carol Wambui');
 
-    await expect(decision(page, 'Approve')).toBeEnabled();
-    await expect(page.getByText(SELF_APPROVAL_NOTE_USERS)).toHaveCount(0);
-    const dialog = await decide(page, 'Approve');
-    await expect(dialog.getByRole('alert')).toContainText(MEMBERSHIP_MAKER_REFUSAL);
-    await expect(dialog.getByRole('button', { name: 'Approve', exact: true })).toBeFocused();
+    await expect(
+      hero(page).getByText('You invited this user, so another administrator must approve them.'),
+    ).toBeVisible();
+    await expect(decision(page, 'Approve')).toHaveCount(0);
   });
 });
 

@@ -1,5 +1,6 @@
 import { withViews } from '@/auth/permission-views';
 import { canAllTenantWide, type PermissionHolder } from '@/auth/permissions';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import type { Employer } from './employer-contract';
 
 export const EMPLOYERS_PATH = '/members/employers';
@@ -50,17 +51,23 @@ export const managesEmployers = (holder: PermissionHolder): boolean =>
 const decidesEmployers = (holder: PermissionHolder): boolean =>
   canAllTenantWide(holder, withViews(['employer.approve']));
 
-/** What this person can do to the employer now. The proposer never decides, and only the proposer
- * withdraws; while something waits nothing else can be proposed. */
+/** What this person can do to the employer now. Only the proposer withdraws, and they decide only
+ * where the society turned the second person off: `secondPerson` is that switch, and where it can't
+ * be read the platform's refusal explains. While something waits nothing else can be proposed. */
 export function employerActions(
   employer: Employer,
   callerId: string,
   holder: PermissionHolder,
+  secondPerson: SwitchState = 'on',
 ): EmployerAction[] {
   const manages = managesEmployers(holder);
   if (waitingProposal(employer) !== null) {
-    if (employer.proposedBy === callerId) return manages ? ['withdraw'] : [];
-    return decidesEmployers(holder) ? ['approve', 'reject'] : [];
+    const own = employer.proposedBy === callerId;
+    const decides = (!own || secondPerson !== 'on') && decidesEmployers(holder);
+    return [
+      ...(decides ? (['approve', 'reject'] as const) : []),
+      ...(own && manages ? (['withdraw'] as const) : []),
+    ];
   }
   if (!manages) return [];
   if (employer.status === 'ACTIVE') return ['edit', 'deactivate'];

@@ -1576,6 +1576,21 @@ function membersChangesScenario(): RunState {
 }
 
 /** `members` whose KYC is reviewed every two years. */
+/** The society turned the second person of each of these decisions off. */
+const decidesAlone = (state: RunState, ...decisions: string[]): RunState => ({
+  ...state,
+  tenantSettings: [
+    ...state.tenantSettings,
+    ...decisions.map((decision) => ({
+      organisationId: IDS.greenfield,
+      key: `require_maker_checker_for_${decision}`,
+      value: 'false',
+      valueType: 'BOOLEAN' as const,
+      sensitive: false,
+    })),
+  ],
+});
+
 function membersKycScenario(): RunState {
   const state = membersScenario();
   const { person, addresses, documents, identifiers, relatedParties } = RECORDED_DETAILS;
@@ -7212,6 +7227,15 @@ const BUILDERS = {
       },
     ],
   }),
+  // The same person handles both sides, as far as each check that is off allows.
+  'members-queue-alone': () =>
+    decidesAlone(membersQueueScenario(), 'identity_verification', 'member_applications'),
+  'members-changes-alone': () => decidesAlone(membersChangesScenario(), 'member_changes'),
+  'members-kyc-alone': () => decidesAlone(membersKycScenario(), 'kyc_reviews'),
+  // Without `settings.view`: she learns it from the list every member may read.
+  'employers-alone': () =>
+    withoutPermission(decidesAlone(membersScenario(), 'employers'), 'settings.view'),
+  'bylaws-alone': () => decidesAlone(bylawsScenario(IDS.jane), 'bylaws'),
   'members-imported-alone': () => ({
     ...membersImportedScenario(),
     tenantSettings: [

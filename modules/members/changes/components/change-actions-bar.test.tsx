@@ -51,6 +51,17 @@ describe('ChangeActionsBar', () => {
     expect(await screen.findByText('Change approved')).toBeInTheDocument();
   });
 
+  it('keeps the withdrawal in the menu for a proposer who may also decide', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ChangeActionsBar {...props} acts={['approve', 'reject', 'withdraw']} />);
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Achieng Sample' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Withdraw change' }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Withdraw this change?' }),
+    ).toBeInTheDocument();
+  });
+
   it('asks for no number when the change writes none', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ChangeActionsBar {...props} acts={['approve', 'reject']} />);

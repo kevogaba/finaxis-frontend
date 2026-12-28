@@ -11,6 +11,7 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { toQueryString, toSearchParams } from '@/lib/api/query-string';
+import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import { readPeople } from '@/modules/members/changes/change-people';
 import { MemberReviewsTable } from '@/modules/members/kyc/components/kyc-review-tables';
 import { kycReviewsHref } from '@/modules/members/kyc/kyc-query';
@@ -56,7 +57,13 @@ export default async function MemberKycReviewsTab({
     profile,
   );
   const open = latest.ok ? latest.value : null;
-  const note = open && kycNote(open, member.value, profile?.user_id, permissionHolder(profile));
+  const holder = permissionHolder(profile);
+  const secondPerson = await switchForOwn(
+    open?.status === 'PENDING_APPROVAL' && open.submittedBy === profile?.user_id,
+    'kyc_reviews',
+    holder,
+  );
+  const note = open && kycNote(open, member.value, profile?.user_id, holder, secondPerson);
   return (
     <PageStack>
       {!latest.ok && (

@@ -35,6 +35,7 @@ const exit = {
   signedFormDocumentId: null,
   resolutionReference: null,
   requestedBy: 'u-2',
+  makerIds: ['u-2'],
   readyToComplete: false,
 };
 const asked = (by: string) => ({
@@ -155,6 +156,18 @@ describe('completing an exit', () => {
     );
     expect(exitActs(own, leaving, ME, completes, 'off')).toEqual(['complete']);
     expect(exitActs(own, leaving, ME, completes, 'unknown')).toEqual(['complete']);
+  });
+
+  it('is not for who added its evidence either, but they may decide on a cancellation', () => {
+    const helped = { ...ready, makerIds: ['u-2', ME] };
+    expect(exitActs(helped, leaving, ME, completes, 'on')).toEqual([]);
+    expect(exitNote(helped, leaving, ME, completes, 'on')).toBe(
+      'You added to this exit, so somebody else has to complete it.',
+    );
+    expect(exitActs(helped, leaving, ME, completes, 'off')).toEqual(['complete']);
+    expect(
+      exitActs({ ...asked('u-2'), makerIds: ['u-2', ME] }, leaving, ME, completes, 'on'),
+    ).toEqual(['approve-withdrawal', 'reject-withdrawal']);
   });
 
   it('leaves withdrawing to who may', () => {

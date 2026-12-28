@@ -24,6 +24,7 @@ import {
 import { getBylawVersion } from '@/modules/administration/bylaws/bylaw-service';
 import { BylawDecisionActions } from '@/modules/administration/bylaws/components/bylaw-decision-actions';
 import { BylawLegalNotice } from '@/modules/administration/bylaws/components/bylaw-legal-notice';
+import { switchForOwn } from '@/modules/administration/settings/settings-service';
 
 export const metadata: Metadata = { title: 'By-law version' };
 
@@ -101,12 +102,18 @@ export default async function BylawVersionPage({ params }: BylawVersionPageProps
     },
   ];
 
+  const callerId = selected.kind === 'resolved' ? selected.profile.user_id : '';
   const { decisions, note } = openBylawDecisions({
     status: version.status,
     proposedBy: version.proposedBy,
-    callerId: selected.kind === 'resolved' ? selected.profile.user_id : '',
+    callerId,
     beyondLaw: version.legalLimitBreaches.length > 0,
     holder,
+    secondPerson: await switchForOwn(
+      version.status === 'PENDING' && version.proposedBy === callerId,
+      'bylaws',
+      holder,
+    ),
   });
 
   return (

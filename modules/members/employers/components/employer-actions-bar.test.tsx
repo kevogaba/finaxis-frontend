@@ -55,6 +55,16 @@ describe('EmployerActionsBar', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the withdrawal in the menu for a proposer who may also decide', async () => {
+    const user = show(['approve', 'reject', 'withdraw'], 'CHANGE');
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Sample Tea Factory' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Withdraw' }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Withdraw this change?' }),
+    ).toBeInTheDocument();
+  });
+
   it('says what an approval does, and sends the version the page shows', async () => {
     approve.mockResolvedValue({ ok: true });
     const user = show(['approve', 'reject'], 'CHANGE');
