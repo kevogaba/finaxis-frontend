@@ -42,8 +42,18 @@ export type MappingSet = z.output<typeof mappingSetSchema>;
 export const mappingSetPageSchema = pageSchema(mappingSetSchema);
 
 export const mappingSchema = z
-  .object({ account_role: z.string(), account_id: uuidSchema })
-  .transform((mapping) => ({ role: mapping.account_role, accountId: mapping.account_id }));
+  .object({
+    account_role: z.string(),
+    account_id: uuidSchema,
+    account_code: z.string(),
+    account_name: z.string(),
+  })
+  .transform((mapping) => ({
+    role: mapping.account_role,
+    accountId: mapping.account_id,
+    accountCode: mapping.account_code,
+    accountName: mapping.account_name,
+  }));
 
 export type Mapping = z.output<typeof mappingSchema>;
 

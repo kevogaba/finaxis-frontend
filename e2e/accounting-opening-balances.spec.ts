@@ -356,7 +356,10 @@ test('an administrator cancels an abandoned draft', async ({ page, context }, te
   await expect(mainText(page, 'Cancelled with this reason: They left the company')).toBeVisible();
 });
 
-test('reverses the whole batch and shows the reversals', async ({ page, context }, testInfo) => {
+test('reverses the whole batch, and says where the reversals are', async ({
+  page,
+  context,
+}, testInfo) => {
   await authenticate(context, testInfo, 'opening-posted-as-administrator');
   await enter(page, RECORD, RECORD_HEADING);
   await button(page, 'Reverse batch').click();
@@ -364,8 +367,9 @@ test('reverses the whole batch and shows the reversals', async ({ page, context 
   await confirm(page, 'Reverse batch').click();
   await expect(statusChip(page, 'Reversed')).toBeVisible();
   await expect(
-    main(page).getByRole('list', { name: 'Reversal journals' }).getByRole('listitem'),
+    main(page).getByRole('list', { name: 'Opening journals' }).getByRole('listitem'),
   ).toHaveCount(2);
+  await expect(mainText(page, 'Open a journal to see the one that reversed it.')).toBeVisible();
 });
 
 test('is hidden from, and refused to, a member without the permission', async ({

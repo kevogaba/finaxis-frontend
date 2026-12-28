@@ -4,6 +4,7 @@ import {
   availableRequestDecisions,
   canAddPeriod,
   canCreateFiscalYear,
+  closerNote,
   closesFiscalYear,
   yearEndState,
   periodActionPermitted,
@@ -20,10 +21,10 @@ const ALL = wide([
   'fiscal_period.lock',
 ]);
 
-const FUTURE = { status: 'FUTURE' } as const;
-const OPEN = { status: 'OPEN' } as const;
-const CLOSED = { status: 'CLOSED' } as const;
-const LOCKED = { status: 'LOCKED' } as const;
+const FUTURE = { status: 'FUTURE', closedBy: null } as const;
+const OPEN = { status: 'OPEN', closedBy: null } as const;
+const CLOSED = { status: 'CLOSED', closedBy: null } as const;
+const LOCKED = { status: 'LOCKED', closedBy: null } as const;
 const ME = '0c000000-0000-4000-8000-00000000000a';
 const OTHER = '0c000000-0000-4000-8000-00000000000b';
 const pending = (requestedBy: string) => ({ status: 'PENDING', requestedBy }) as const;
@@ -53,25 +54,41 @@ describe('availablePeriodActions', () => {
     [CLOSED, ['reopen', 'lock']],
     [LOCKED, []],
   ])('offers only what $status allows', (period, actions) => {
-    expect(availablePeriodActions(ALL, period, null, 'unknown')).toEqual(actions);
+    expect(availablePeriodActions(ALL, period, null, 'unknown', ME)).toEqual(actions);
   });
 
   it('offers no close while a request is pending, and nothing else changes', () => {
-    expect(availablePeriodActions(ALL, OPEN, pending(OTHER), 'unknown')).toEqual([]);
-    expect(availablePeriodActions(ALL, CLOSED, pending(OTHER), 'unknown')).toEqual([
+    expect(availablePeriodActions(ALL, OPEN, pending(OTHER), 'unknown', ME)).toEqual([]);
+    expect(availablePeriodActions(ALL, CLOSED, pending(OTHER), 'unknown', ME)).toEqual([
       'reopen',
       'lock',
     ]);
   });
 
   it("follows the tenant's switch (R1)", () => {
-    expect(availablePeriodActions(ALL, OPEN, null, 'on')).toEqual(['requestClose']);
-    expect(availablePeriodActions(ALL, OPEN, null, 'off')).toEqual(['close']);
+    expect(availablePeriodActions(ALL, OPEN, null, 'on', ME)).toEqual(['requestClose']);
+    expect(availablePeriodActions(ALL, OPEN, null, 'off', ME)).toEqual(['close']);
+  });
+
+  it('leaves Reopen and Lock out for whoever closed it, and says why', () => {
+    const mine = { status: 'CLOSED', closedBy: { id: ME, displayName: 'Amina Otieno' } };
+    expect(availablePeriodActions(ALL, mine, null, 'unknown', ME)).toEqual([]);
+    expect(closerNote(ALL, mine, ME)).toBe(
+      'You closed this period, so someone else must reopen or lock it.',
+    );
+    const locker = wide(['fiscal_period.view', 'fiscal_period.lock']);
+    expect(closerNote(locker, mine, ME)).toBe(
+      'You closed this period, so someone else must lock it.',
+    );
+    // Nothing to explain to somebody else, or to a closer who could do neither anyway.
+    expect(availablePeriodActions(ALL, mine, null, 'unknown', OTHER)).toEqual(['reopen', 'lock']);
+    expect(closerNote(ALL, mine, OTHER)).toBeUndefined();
+    expect(closerNote(wide(['fiscal_period.view']), mine, ME)).toBeUndefined();
   });
 
   it('leaves out what the holder may not do', () => {
     const viewer = wide(['fiscal_period.view']);
-    expect(availablePeriodActions(viewer, OPEN, null, 'unknown')).toEqual([]);
+    expect(availablePeriodActions(viewer, OPEN, null, 'unknown', ME)).toEqual([]);
   });
 });
 

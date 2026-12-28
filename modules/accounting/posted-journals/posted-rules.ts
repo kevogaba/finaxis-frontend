@@ -8,7 +8,7 @@ import {
 } from '@/auth/permissions';
 import { fromWireDate } from '@/lib/accounting/wire-date';
 import { isActor } from '../people';
-import type { PostedJournal, PostedJournalLine } from './posted-contract';
+import type { PostedJournal } from './posted-contract';
 
 const VIEW_CODE = 'journal.view';
 
@@ -56,10 +56,12 @@ export function canPostBetweenBranches(holder: PermissionHolder, branchId: strin
 export interface ReversalContext {
   /** The selected branch's id, or `null` at All branches. */
   selectedBranchId: string | null;
-  /** The name of the journal's branch, when the caller resolved it (R5's sentence). */
+  /** The name of `reversalBranchId`'s branch, when the caller resolved it (R5's sentence). */
   branchName: string | null;
   /** Who is asking: who posted a journal, or prepared it, never reverses it. */
   callerId: string;
+  /** Whether they may post between branches there (`canPostBetweenBranches`). */
+  interBranch: boolean;
 }
 
 /** Entry types the platform never reverses one by one (`JournalReversalService`), and what to do. */
@@ -72,25 +74,34 @@ const NOT_REVERSIBLE: Readonly<Record<string, string | undefined>> = {
     "A surplus appropriation journal can't be reversed on its own. Reverse the appropriation instead.",
 };
 
-/** Modules whose own balances move with their journals: only they reverse them (platform's
- * `JournalReversalOwner`). The wire doesn't say which, so a new one is refused by name first. */
-const OWNED_BY_MODULE: Readonly<Record<string, string | undefined>> = {
-  shares: "This journal came from the members' shares, so it can only be reversed there.",
-};
+/** The branch a journal is reversed from: its own, or its posting's first when it covers several. */
+export function reversalBranchId(
+  journal: Pick<PostedJournal, 'branchId' | 'postingJournals'>,
+): string | null {
+  const [primary, ...others] = journal.postingJournals;
+  return primary !== undefined && others.length > 0 ? primary.branchId : journal.branchId;
+}
+
+/** What came first, for a module whose balances move with its journals: only it reverses them. */
+const OWNER_NAMES: Readonly<Record<string, string | undefined>> = { shares: "the members' shares" };
 
 /**
  * Whether the journal can be reversed from the selected context, and the note for a holder who
  * must do something else first. The refusals come in R6's order (a reversal, a closing, opening or
  * appropriation journal, an already-reversed journal, then one another module owns), then one the
- * caller posted or prepared, and then R5's branch rule.
+ * caller posted or prepared, then R5's branch rule, and the permission a posting across branches needs.
  */
 export function reversalState(
   journal: Pick<
     PostedJournal,
-    'entryType' | 'branchId' | 'reversedByJournalEntryId' | 'postedBy' | 'preparedBy'
-  > & {
-    lines: readonly Pick<PostedJournalLine, 'sourceModule'>[];
-  },
+    | 'entryType'
+    | 'branchId'
+    | 'reversedByJournalEntryId'
+    | 'reversedOnlyBy'
+    | 'postingJournals'
+    | 'postedBy'
+    | 'preparedBy'
+  >,
   context: ReversalContext,
 ): { open: boolean; note?: string } {
   if (journal.entryType === 'REVERSAL') return { open: false };
@@ -100,8 +111,13 @@ export function reversalState(
 
   if (journal.reversedByJournalEntryId !== null) return { open: false };
 
-  const owned = OWNED_BY_MODULE[journal.lines[0]?.sourceModule ?? ''];
-  if (owned !== undefined) return { open: false, note: owned };
+  if (journal.reversedOnlyBy !== null) {
+    const owner = OWNER_NAMES[journal.reversedOnlyBy] ?? 'another module';
+    return {
+      open: false,
+      note: `This journal came from ${owner}, so it can only be reversed there.`,
+    };
+  }
 
   if (isActor(context.callerId, journal.postedBy, journal.preparedBy)) {
     return {
@@ -110,13 +126,23 @@ export function reversalState(
     };
   }
 
-  if (journal.branchId !== null && journal.branchId !== context.selectedBranchId) {
+  const branchId = reversalBranchId(journal);
+  if (branchId !== null && branchId !== context.selectedBranchId) {
     return {
       open: false,
       note:
         context.branchName === null
           ? 'This journal was posted to a branch. Select that branch to reverse it.'
-          : `This journal was posted to ${context.branchName}. Select ${context.branchName} to reverse it.`,
+          : branchId !== journal.branchId
+            ? `This posting began at ${context.branchName}. Select ${context.branchName} to reverse it.`
+            : `This journal was posted to ${context.branchName}. Select ${context.branchName} to reverse it.`,
+    };
+  }
+
+  if (journal.postingJournals.length > 1 && !context.interBranch) {
+    return {
+      open: false,
+      note: 'This journal is part of a posting across branches. Reversing it needs permission to post between branches.',
     };
   }
 

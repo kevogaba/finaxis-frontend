@@ -9,6 +9,7 @@ const RUN_ID = 'eb000000-0000-4000-8000-000000000001';
 const LINE = {
   account_id: 'e4000000-0000-4000-8000-000000000010',
   account_code: '1000-3.2',
+  account_name: 'Bank, US dollars',
   branch_id: null,
   currency_code: 'USD',
   foreign_balance: '1000.000000',

@@ -41,6 +41,7 @@ const journal = (overrides: Record<string, unknown> = {}) => ({
   created_by: null,
   submitted_by: null,
   approved_by: null,
+  functional_currency_code: 'KES',
   lines: [line(), line({ line_number: 2, side: 'CREDIT' })],
   ...overrides,
 });

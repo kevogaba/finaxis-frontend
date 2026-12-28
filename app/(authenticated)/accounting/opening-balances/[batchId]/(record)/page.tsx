@@ -3,7 +3,6 @@ import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
@@ -21,22 +20,18 @@ import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { journalLineAccountNames } from '@/modules/accounting/journals/account-options';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
 import { OpeningFacts } from '@/modules/accounting/opening-balances/components/opening-facts';
 import { OpeningJournalsCard } from '@/modules/accounting/opening-balances/components/opening-journals-card';
 import { OpeningLinesTable } from '@/modules/accounting/opening-balances/components/opening-lines-table';
 import { OpeningTotals } from '@/modules/accounting/opening-balances/components/opening-totals';
 import type { OpeningBatch } from '@/modules/accounting/opening-balances/opening-contract';
-import { findOpeningJournals } from '@/modules/accounting/opening-balances/opening-journals';
 import { parseOpeningLinePaging } from '@/modules/accounting/opening-balances/opening-query';
 import { isRejectedDraft } from '@/modules/accounting/opening-balances/opening-rules';
 import {
   getOpeningBatch,
   listOpeningLines,
 } from '@/modules/accounting/opening-balances/opening-service';
-
-const NOTE_NO_CHART = 'Account names need access to the chart of accounts.';
 
 /** What a reader must know before anything else: why it came back, or what it is waiting for. */
 function StatusNote({ batch, userId }: { batch: OpeningBatch; userId: string }) {
@@ -102,31 +97,22 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
   }
 
   const items = lines.ok ? lines.value.items : [];
-  const hasJournals =
-    batch.postingRequestId !== null &&
-    (batch.status === 'POSTED' || batch.status === 'REVERSED') &&
-    canTenantWide(holder, 'journal.view');
-  const [{ accounts }, people, timeZone, journalsRead] = await Promise.all([
-    journalLineAccountNames(
-      holder,
-      items.map((line) => line.accountId),
-    ),
+  const { journals } = batch;
+  const showJournals = journals.length > 0 && canTenantWide(holder, 'journal.view');
+  const [people, timeZone, branchNames] = await Promise.all([
     resolveUserNames(
       [batch.createdBy, batch.submittedBy, batch.decidedBy, batch.reversedBy].filter(
         (id): id is string => id !== null,
       ),
     ),
     getOrganisationTimeZone(),
-    hasJournals ? load(findOpeningJournals(batch)) : null,
+    resolveBranchNames(
+      [...items, ...journals]
+        .map((entry) => entry.branchId)
+        .filter((id): id is string => id !== null),
+      selected.profile,
+    ),
   ]);
-  const journals = journalsRead?.ok ? journalsRead.value : null;
-  const branchNames = await resolveBranchNames(
-    [
-      ...items.map((line) => line.branchId),
-      ...(journals?.posted ?? []).map((journal) => journal.branchId),
-    ].filter((id): id is string => id !== null),
-    selected.profile,
-  );
 
   const lineCount = batch.lineCount ?? 0;
 
@@ -136,10 +122,11 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
       <SectionCard title="Details">
         <OpeningFacts batch={batch} people={people} timeZone={timeZone} />
       </SectionCard>
-      {hasJournals && (
+      {showJournals && (
         <OpeningJournalsCard
           openingDate={batch.openingDate}
           journals={journals}
+          reversed={batch.status === 'REVERSED'}
           branchNames={branchNames}
         />
       )}
@@ -169,15 +156,9 @@ export default async function OpeningBatchPage({ params, searchParams }: Opening
               <>
                 <OpeningLinesTable
                   lines={items}
-                  accounts={accounts}
                   branchNames={branchNames}
                   functionalCurrency={batch.functionalCurrencyCode}
                 />
-                {!canTenantWide(holder, 'gl_account.view') && (
-                  <Typography variant="body2" sx={{ p: 4, color: 'text.secondary' }}>
-                    {NOTE_NO_CHART}
-                  </Typography>
-                )}
                 <TablePaginationBar page={lines.value.page} />
               </>
             )}

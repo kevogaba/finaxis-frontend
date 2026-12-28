@@ -55,6 +55,7 @@ describe('CloseRequestHistory', () => {
         page={PAGE}
         callerId={CALLER}
         timeZone="Africa/Nairobi"
+        names={new Map()}
       />,
     );
 
@@ -74,6 +75,7 @@ describe('CloseRequestHistory', () => {
         page={{ ...PAGE, totalItems: 0, totalPages: 0 }}
         callerId={CALLER}
         timeZone="Africa/Nairobi"
+        names={new Map()}
       />,
     );
 

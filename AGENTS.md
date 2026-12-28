@@ -257,9 +257,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   is a nineteenth, named exception: a save replaces the whole set, so `readAllOpeningLines` reads every
   line (at most 2,000, in pages of 100) and opens the editor only when all of them belong to one
   `row_version`; the editor pages them in the browser, 25 at a time. Its pickers are option sets: the
-  chart up to 2,000 accounts, saying so when there are more, and the branch index. The record's Posted
-  journals are the opening date's first page of journals, at most 20 openings compared, with a link to
-  the paginated search.
+  chart up to 2,000 accounts, saying so when there are more, and the branch index.
   None is a data-listing directory, so no licence for an unbounded list. The
   batch list and the record's lines are paginated like any directory (plan
   `docs/superpowers/plans/2026-12-23-accounting-completion-03a-opening-balances.md`).
@@ -286,10 +284,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   when there are more) are a twenty-fourth, named exception: a regulatory pack's few templates beside the requests,
   which own the page's URL; no licence for an unbounded list. A template's accounts and the requests are paginated
   (plan `docs/superpowers/plans/2026-12-24-platform-drift-02a-chart-templates.md`).
-  A posted appropriation's journal (`findAppropriationJournal`: the
-  posting date's first page of 100 journals, at most 20 appropriations compared) is a twenty-fifth, named exception:
-  a lookup, no licence for an unbounded list. The appropriations list is paginated (plan
-  `docs/superpowers/plans/2026-12-24-platform-drift-04a-appropriations.md`).
+  The twenty-fifth is retired: a posted appropriation and a posted opening batch name their own journals.
   A member's identifiers (at most one of each type), employments (at most 20), signatories (at most 50), documents (at most 22) and next of kin,
   nominees and beneficiaries (at most 20 in one save) on their record (`modules/members/record`) are a twenty-sixth, named exception: one member's own bounded
   sets, which the platform answers whole; no licence for an unbounded list (plan

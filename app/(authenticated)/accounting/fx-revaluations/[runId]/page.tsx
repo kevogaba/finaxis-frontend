@@ -29,7 +29,6 @@ import {
   REVALUATIONS_PATH,
 } from '@/modules/accounting/fx-revaluations/revaluation-rules';
 import { getRevaluationRun } from '@/modules/accounting/fx-revaluations/revaluation-service';
-import { journalLineAccountNames } from '@/modules/accounting/journals/account-options';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
 import { canReadPostedJournals } from '@/modules/accounting/posted-journals/posted-rules';
 
@@ -92,16 +91,11 @@ export default async function RevaluationRunPage({
       }),
     );
   }
-  const [names, branchNames, { accounts }] = await Promise.all([
+  const [names, branchNames] = await Promise.all([
     resolveUserNames([run.createdBy]),
     resolveBranchNames(
       lines.flatMap((line) => (line.branchId === null ? [] : [line.branchId])),
       profile,
-    ),
-    // A run's lines name accounts by id only.
-    journalLineAccountNames(
-      holder,
-      lines.map((line) => line.accountId),
     ),
   ]);
   const date = formatBusinessDate(run.revaluationDate, 'short');
@@ -149,7 +143,6 @@ export default async function RevaluationRunPage({
               caption={LINES}
               lines={lines}
               functionalCurrency={run.functionalCurrencyCode}
-              accounts={accounts}
               branchNames={branchNames}
               canOpenAccounts={canTenantWide(holder, 'gl_account.view')}
               showJournals={canReadPostedJournals(holder)}

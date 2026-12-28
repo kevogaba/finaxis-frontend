@@ -59,9 +59,9 @@ const INTER_BRANCH_NEEDED =
 
 /**
  * Whether a 403 `forbidden` can only be the inter-branch check: the caller may still reverse, may
- * use the date they sent, and lacks `journal.post_inter_branch`. The wire doesn't say that a posting
- * covers several branches (AG-63), so this is read only once the platform has refused. A failed
- * read leaves the general sentence.
+ * use the date they sent, and lacks `journal.post_inter_branch`. The page offers no
+ * Reverse then, so this names it for a page read before the permission went. A failed read leaves
+ * the general sentence.
  */
 async function lacksInterBranch(postingDateSent: boolean): Promise<boolean> {
   try {

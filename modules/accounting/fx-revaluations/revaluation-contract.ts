@@ -17,8 +17,8 @@ const signedSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
 const lineSchema = z
   .object({
     account_id: uuidSchema,
-    /** Set by the preview only: a run's lines always answer null. */
-    account_code: z.string().nullable(),
+    account_code: z.string(),
+    account_name: z.string(),
     /** Null is the institution level: the total less the branches, never every branch. */
     branch_id: uuidSchema.nullable(),
     currency_code: z.string(),
@@ -33,6 +33,7 @@ const lineSchema = z
   .transform((line) => ({
     accountId: line.account_id,
     accountCode: line.account_code,
+    accountName: line.account_name,
     branchId: line.branch_id,
     currencyCode: line.currency_code,
     foreignBalance: line.foreign_balance,

@@ -101,6 +101,21 @@ function summaryFrom(wire: z.output<typeof summaryWireSchema>) {
   };
 }
 
+/** `PostedJournalResponse`: one of the journals a posting wrote, as the record that posted it names it. */
+export const journalOfPostingSchema = z
+  .object({
+    journal_entry_id: uuidSchema,
+    entry_number: z.string().regex(/^\d+$/),
+    branch_id: uuidSchema.nullable(),
+  })
+  .transform((journal) => ({
+    id: journal.journal_entry_id,
+    entryNumber: journal.entry_number,
+    branchId: journal.branch_id,
+  }));
+
+export type JournalOfPosting = z.output<typeof journalOfPostingSchema>;
+
 export const postedJournalSummarySchema = summaryWireSchema.transform(summaryFrom);
 
 export type PostedJournalSummary = z.output<typeof postedJournalSummarySchema>;
@@ -109,11 +124,17 @@ export type PostedJournalSummary = z.output<typeof postedJournalSummarySchema>;
 export const postedJournalSchema = summaryWireSchema
   .extend({
     reversed_by_journal_entry_id: uuidSchema.nullable(),
+    /** Every journal of its posting that the reader may see; `null` on the answer of a reversal. */
+    posting_journals: z.array(journalOfPostingSchema).nullable(),
+    /** The module that alone reverses it, with its own balance. */
+    reversed_only_by: z.string().nullable(),
     lines: z.array(lineWireSchema),
   })
   .transform((wire) => ({
     ...summaryFrom(wire),
     reversedByJournalEntryId: wire.reversed_by_journal_entry_id,
+    postingJournals: wire.posting_journals ?? [],
+    reversedOnlyBy: wire.reversed_only_by,
     lines: wire.lines.map((line) => postedJournalLineSchema.parse(line)),
   }));
 

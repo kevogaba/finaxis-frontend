@@ -14,7 +14,7 @@ import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
-import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatInstant } from '@/lib/format';
 import { holdsAccountingCode } from '@/modules/accounting/accounting-permissions';
@@ -103,20 +103,23 @@ export default async function MappingSetPage({ params }: MappingSetPageProps) {
     readsChart && mappings.ok
       ? await mappedAccounts(mappings.value.map((mapping) => mapping.accountId))
       : new Map<string, never>();
+  const names = await resolveUserNames(
+    [set.createdBy, set.submittedBy, set.decidedBy, set.retiredBy].filter((id) => id !== null),
+  );
   const next = mappingSetNextSteps(holder, set, callerId);
   // Never approve blind: the approver has to see which account each role gets.
   const blind = !mappings.ok && next.actions.includes('approve');
   const by = (person: string | null, at: string | null) => {
     if (person === null || at === null) return '—';
     const when = formatInstant(at, timeZone);
-    return `${requesterLabel(person, callerId)}, ${when.date} ${when.time}`;
+    return `${requesterLabel(person, callerId, names)}, ${when.date} ${when.time}`;
   };
   const details: DescriptionItem[] = [
     { label: 'Code', value: set.code },
     { label: 'Name', value: set.name },
     { label: 'Description', value: set.description ?? '—' },
     { label: 'Status', value: <MappingSetStatusChip status={set.status} /> },
-    { label: 'Created by', value: requesterLabel(set.createdBy, callerId) },
+    { label: 'Created by', value: requesterLabel(set.createdBy, callerId, names) },
     { label: 'Submitted by', value: by(set.submittedBy, set.submittedAt) },
     { label: 'Approved by', value: by(set.decidedBy, set.decidedAt) },
     { label: 'Retired by', value: by(set.retiredBy, set.retiredAt) },

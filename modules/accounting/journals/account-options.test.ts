@@ -291,38 +291,6 @@ describe('resolveJournalAccounts', () => {
   });
 });
 
-describe('journalLineAccountNames (S4-7)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('names the lines’ accounts from the chart index and returns the index for the currency', async () => {
-    const cash = account({ id: uuid(1), code: '1000', name: 'Cash on hand' });
-    listGlAccounts.mockResolvedValueOnce(page([cash], null));
-    getGlAccount.mockResolvedValueOnce(account({ id: uuid(7), code: '7000', name: 'Loans' }));
-    const holder: PermissionHolder = {
-      permissions: ['gl_account.view'],
-      tenantPermissions: ['gl_account.view'],
-    };
-
-    const result = await service.journalLineAccountNames(holder, [uuid(1), uuid(7)]);
-
-    expect(result.accounts).toEqual({
-      [uuid(1)]: { code: '1000', name: 'Cash on hand' },
-      [uuid(7)]: { code: '7000', name: 'Loans' },
-    });
-    expect(result.index?.accounts.get(uuid(1))).toBe(cash);
-  });
-
-  it('reads nothing without the chart permission tenant-wide', async () => {
-    const result = await service.journalLineAccountNames(withoutSettings, [uuid(1)]);
-
-    expect(listGlAccounts).not.toHaveBeenCalled();
-    expect(getGlAccount).not.toHaveBeenCalled();
-    expect(result).toEqual({ accounts: {}, index: null });
-  });
-});
-
 describe('unindexedAccountIds', () => {
   it('lists the distinct ids the index does not hold, in order of first use', () => {
     const cash = account({ id: uuid(1) });

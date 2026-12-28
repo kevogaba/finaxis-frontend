@@ -147,7 +147,16 @@ describe('appropriation form schema', () => {
     const declared = appropriation({
       surplusSource: 'DECLARED',
       narrative: null,
-      lines: [{ lineNumber: 1, kind: 'RESERVE_TRANSFER', accountId: STATUTORY, amount: '1.00' }],
+      lines: [
+        {
+          lineNumber: 1,
+          kind: 'RESERVE_TRANSFER',
+          accountId: STATUTORY,
+          accountCode: null,
+          accountName: null,
+          amount: '1.00',
+        },
+      ],
     });
     expect(formValuesOf(declared)).toMatchObject({
       declaredNetSurplus: '5000.00',
@@ -163,7 +172,14 @@ describe('appropriation form schema', () => {
       ...base,
       lines: [
         ...(base.lines ?? []),
-        { lineNumber: 3, kind: 'DIVIDEND', accountId: DIVIDENDS, amount: '750.00' },
+        {
+          lineNumber: 3,
+          kind: 'DIVIDEND',
+          accountId: DIVIDENDS,
+          accountCode: null,
+          accountName: null,
+          amount: '750.00',
+        },
       ],
     });
     expect(values.transfers).toEqual([{ accountId: WELFARE, amount: '500.00' }]);

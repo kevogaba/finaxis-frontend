@@ -68,7 +68,7 @@ test('creates a draft dated the day before the business date, and only one', asy
     status: 'DRAFT',
     row_version: 0,
     submitted_by: null,
-    // Only GET /{id} counts, and only approve and reverse name the journals.
+    // Only GET /{id} counts, and nothing is posted yet.
     total_debit: null,
     line_count: null,
     journals: null,
@@ -130,6 +130,8 @@ test('lists newest first with a status filter, and pages the lines', async ({ re
     line_number: 131,
     branch_id: null,
     account_id: EQUITY,
+    account_code: '3000-1.1',
+    account_name: 'Equity account 1.1',
     currency: 'KES',
     side: 'CREDIT',
     amount: '130000.000000',
@@ -297,7 +299,17 @@ test('approve posts one balanced journal per branch under one request', async ({
     });
   }
   const read = (await (await caller.get(SEEDED)).json()) as Batch;
-  expect(read).toMatchObject({ journals: null, total_debit: '500000.000000' });
+  expect(read).toMatchObject({
+    journals: approved.journals,
+    total_debit: '500000.000000',
+    people: expect.arrayContaining([{ id: read.created_by, display_name: expect.any(String) }]),
+  });
+  // Each names the others, the first one first.
+  const last = api(`/accounting/journals/${approved.journals[1]?.journal_entry_id ?? ''}`);
+  expect(await (await caller.get(last)).json()).toMatchObject({
+    posting_journals: approved.journals,
+    reversed_only_by: null,
+  });
 });
 
 test('the two-person rules, and reversing the whole batch', async ({ request }) => {

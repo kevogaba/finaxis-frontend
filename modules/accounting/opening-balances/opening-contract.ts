@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { trimToMinorUnit, trimTrailingZeros } from '@/lib/accounting/money';
 import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+import { journalOfPostingSchema } from '../posted-journals/posted-contract';
 
 /**
  * Opening balance batches (completion contract, section 4; platform `OpeningBalanceController`).
@@ -34,7 +35,8 @@ export const openingBatchSchema = z
     reversed_at: instantSchema.nullable(),
     reversal_posting_request_id: uuidSchema.nullable(),
     row_version: z.number().int().min(0),
-    // Only `GET /{id}` sends these three; every other route sends null.
+    // Only `GET /{id}` sends these four; the list sends null. The journals are its approval's.
+    journals: z.array(journalOfPostingSchema).nullable(),
     total_debit: decimalSchema.nullable(),
     total_credit: decimalSchema.nullable(),
     line_count: z.number().int().min(0).nullable(),
@@ -56,6 +58,7 @@ export const openingBatchSchema = z
     reversedAt: wire.reversed_at,
     reversalPostingRequestId: wire.reversal_posting_request_id,
     rowVersion: wire.row_version,
+    journals: wire.journals ?? [],
     totalDebit:
       wire.total_debit === null
         ? null
@@ -74,6 +77,8 @@ export const openingLineSchema = z
     line_number: z.number().int().min(1),
     branch_id: uuidSchema.nullable(),
     account_id: uuidSchema,
+    account_code: z.string(),
+    account_name: z.string(),
     currency: currencySchema,
     side: z.enum(['DEBIT', 'CREDIT']),
     amount: decimalSchema,
@@ -86,6 +91,8 @@ export const openingLineSchema = z
     /** `null` is the head office. */
     branchId: wire.branch_id,
     accountId: wire.account_id,
+    accountCode: wire.account_code,
+    accountName: wire.account_name,
     currency: wire.currency,
     side: wire.side,
     amount: trimToMinorUnit(wire.amount, wire.currency),

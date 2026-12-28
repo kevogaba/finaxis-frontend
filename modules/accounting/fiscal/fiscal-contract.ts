@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+import {
+  actorRefSchema,
+  businessDateSchema,
+  instantSchema,
+  pageSchema,
+  uuidSchema,
+} from '@/lib/api/wire';
 
 /**
  * Wire shapes for the fiscal calendar (contract C.3). Enum fields (`status`, `kind`, `pattern`) are
@@ -65,6 +71,8 @@ const fiscalPeriodWireSchema = z.object({
   start_date: businessDateSchema,
   end_date: businessDateSchema,
   status: z.string(),
+  /** Who last closed it, on the period's own read only; they may neither reopen nor lock it. */
+  closed_by: actorRefSchema,
 });
 
 export const fiscalPeriodSchema = fiscalPeriodWireSchema.transform((period) => ({
@@ -75,6 +83,7 @@ export const fiscalPeriodSchema = fiscalPeriodWireSchema.transform((period) => (
   startDate: period.start_date,
   endDate: period.end_date,
   status: period.status,
+  closedBy: period.closed_by,
 }));
 
 export type FiscalPeriod = z.output<typeof fiscalPeriodSchema>;

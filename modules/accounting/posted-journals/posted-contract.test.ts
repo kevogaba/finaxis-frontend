@@ -53,6 +53,8 @@ function journal(overrides: Record<string, unknown> = {}) {
     prepared_by: null,
     submitted_by: null,
     reversed_by_journal_entry_id: null,
+    posting_journals: null,
+    reversed_only_by: null,
     lines: [line(), line({ line_number: 2, side: 'CREDIT', account_id: LINE_ID })],
     ...overrides,
   };

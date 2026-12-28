@@ -36,7 +36,6 @@ import {
   type AppropriationSection,
 } from '@/modules/accounting/appropriations/appropriation-sections';
 import {
-  findAppropriationJournal,
   getAppropriation,
   isAppropriationNotFound,
 } from '@/modules/accounting/appropriations/appropriation-service';
@@ -44,8 +43,7 @@ import { AppropriationActionBar } from '@/modules/accounting/appropriations/comp
 import { AppropriationFacts } from '@/modules/accounting/appropriations/components/appropriation-facts';
 import { AppropriationLinesTable } from '@/modules/accounting/appropriations/components/appropriation-lines-table';
 import { AppropriationStatusChip } from '@/modules/accounting/appropriations/components/appropriation-status-chip';
-import { journalLineAccountNames } from '@/modules/accounting/journals/account-options';
-import type { PostedJournalSummary } from '@/modules/accounting/posted-journals/posted-contract';
+import type { JournalOfPosting } from '@/modules/accounting/posted-journals/posted-contract';
 import {
   canPostPriorPeriod,
   reversalDateRule,
@@ -55,7 +53,6 @@ import { getBusinessDate } from '@/modules/administration/business-date/business
 export const metadata: Metadata = { title: 'Surplus appropriation' };
 
 const EYEBROW = `${accountingWorkspace.name} · Surplus appropriation`;
-const NOTE_NO_CHART = 'Account names need access to the chart of accounts.';
 
 /** What the stored reason was given for, by status. */
 const REASON_LEADS: Readonly<Record<string, string | undefined>> = {
@@ -93,26 +90,16 @@ function StatusNote({ appropriation, userId }: { appropriation: Appropriation; u
   );
 }
 
-/** The journal it posted, or a way to it when it couldn't be read or found. */
-function JournalCard({
-  journal,
-  postingDate,
-}: {
-  journal: PostedJournalSummary | null;
-  postingDate: string;
-}) {
+/** The journal its approval posted, and the way to the others of that day. */
+function JournalCard({ journal, postingDate }: { journal: JournalOfPosting; postingDate: string }) {
   const iso = fromWireDate(postingDate);
   return (
     <SectionCard title="Posted journal">
       <Box sx={{ p: 4, display: 'grid', gap: 3 }}>
         <Typography variant="body2">
-          {journal === null ? (
-            "The journal couldn't be found from here."
-          ) : (
-            <Link component={NextLink} href={`/accounting/journals/${journal.id}`}>
-              {`Journal ${journal.entryNumber}`}
-            </Link>
-          )}
+          <Link component={NextLink} href={`/accounting/journals/${journal.id}`}>
+            {`Journal ${journal.entryNumber}`}
+          </Link>
         </Typography>
         <Typography variant="body2">
           <Link component={NextLink} href={`/accounting/journals?from=${iso}&to=${iso}`}>
@@ -169,14 +156,9 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
         Edit
       </Button>
     );
-  const showJournal =
-    appropriation.postingRequestId !== null && canTenantWide(holder, 'journal.view');
+  const journal = canTenantWide(holder, 'journal.view') ? appropriation.journal : null;
 
-  const [{ accounts }, people, timeZone, journal, business] = await Promise.all([
-    journalLineAccountNames(
-      holder,
-      lines.map((line) => line.accountId),
-    ),
+  const [people, timeZone, business] = await Promise.all([
     resolveUserNames(
       [
         appropriation.createdBy,
@@ -186,7 +168,6 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
       ].filter((id): id is string => id !== null),
     ),
     getOrganisationTimeZone(),
-    showJournal ? load(findAppropriationJournal(appropriation)) : null,
     next.actions.includes('reverse') ? load(getBusinessDate()) : null,
   ]);
 
@@ -218,27 +199,15 @@ export default async function AppropriationPage({ params }: AppropriationPagePro
         <SectionCard title="Details" actions={edit('year')}>
           <AppropriationFacts appropriation={appropriation} people={people} timeZone={timeZone} />
         </SectionCard>
-        {showJournal && (
-          <JournalCard
-            journal={journal?.ok ? journal.value : null}
-            postingDate={appropriation.postingDate}
-          />
+        {journal !== null && (
+          <JournalCard journal={journal} postingDate={appropriation.postingDate} />
         )}
         <SectionCard
           title="Transfers"
           description="What moves out of retained earnings."
           actions={edit('lines')}
         >
-          <AppropriationLinesTable
-            lines={lines}
-            accounts={accounts}
-            currency={appropriation.functionalCurrencyCode}
-          />
-          {!canTenantWide(holder, 'gl_account.view') && (
-            <Typography variant="body2" sx={{ p: 4, color: 'text.secondary' }}>
-              {NOTE_NO_CHART}
-            </Typography>
-          )}
+          <AppropriationLinesTable lines={lines} currency={appropriation.functionalCurrencyCode} />
         </SectionCard>
       </PageStack>
     </>

@@ -17,6 +17,8 @@ import {
   isoOfWire,
   nextEntryNumber,
   wireOfIso,
+  journalRef,
+  journalsOfRequest,
 } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -32,6 +34,7 @@ import type {
 import { openingShareTotals } from '../share-openings.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
 import {
+  accountName,
   chartOf,
   glAccountIdForCode,
   OPENING_EXTRA_ACCOUNTS,
@@ -711,12 +714,6 @@ const interBranchAccount = (state: RunState): FakeGlAccount | undefined =>
 
 const flipped = (side: string): string => (side === 'DEBIT' ? 'CREDIT' : 'DEBIT');
 
-const journalRef = (entry: FakeJournalEntry) => ({
-  journal_entry_id: entry.id,
-  entry_number: entry.entryNumber,
-  branch_id: entry.branchId,
-});
-
 /** The inter-branch line that balances one branch of several, or none when it already balances. */
 function interBranchLine(lines: readonly FakeOpeningLine[]): FakeJournalLine[] {
   const debit = sideTotal(lines, 'DEBIT');
@@ -943,7 +940,8 @@ export const openingBalanceRoutes: readonly Route[] = [
   route('GET', `${BASE}/:batch_id`, (context) => {
     const caller = access(context, 'opening_balance.view');
     const batch = batchOr404(context.state, idParam(context));
-    sendNamed(context, batchWire(caller, batch, { totals: true }));
+    const journals = journalsOfRequest(context.state, batch.postingRequestId);
+    sendNamed(context, batchWire(caller, batch, { totals: true, journals }));
   }),
   route('GET', `${BASE}/:batch_id/lines`, (context) => {
     access(context, 'opening_balance.view');
@@ -954,7 +952,16 @@ export const openingBalanceRoutes: readonly Route[] = [
       context.state.openingMovesOnLinesRead = false;
       batch.rowVersion += 1;
     }
-    sendNamed(context, pageOf(batch.lines.map(lineWire), context.query));
+    sendNamed(
+      context,
+      pageOf(
+        batch.lines.map((line, index) => ({
+          ...lineWire(line, index),
+          ...accountName(context.state, line.accountId),
+        })),
+        context.query,
+      ),
+    );
   }),
   route('POST', BASE, async (context) => {
     const caller = access(context, 'opening_balance.prepare');

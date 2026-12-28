@@ -24,6 +24,8 @@ function journal(overrides: Partial<PostedJournal>): PostedJournal {
     narrative: 'Rent for September',
     reversesJournalEntryId: null,
     reversedByJournalEntryId: null,
+    postingJournals: [],
+    reversedOnlyBy: null,
     postedAt: '2026-09-07T08:30:00Z',
     postedBy: null,
     preparedBy: null,

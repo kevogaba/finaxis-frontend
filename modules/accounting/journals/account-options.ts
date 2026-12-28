@@ -166,25 +166,6 @@ export async function readFunctionalCurrency(
   return chart.ok ? functionalCurrencyFrom(chart.value) : null;
 }
 
-/**
- * The code and name of each account that lines naming only its id refer to (an opening batch, an
- * appropriation, a revaluation), read only where the holder may read the chart tenant-wide. `index` is the chart index this request read,
- * which the functional currency reads too; `null` without the chart.
- */
-export async function journalLineAccountNames(
-  holder: PermissionHolder,
-  ids: readonly string[],
-): Promise<{ accounts: Record<string, { code: string; name: string }>; index: ChartIndex | null }> {
-  if (!canTenantWide(holder, 'gl_account.view')) return { accounts: {}, index: null };
-  const read = await load(getChartIndex());
-  const index = read.ok ? read.value : null;
-  const found = await resolveJournalAccounts(ids, index);
-  const accounts = Object.fromEntries(
-    [...found].map(([id, account]) => [id, { code: account.code, name: account.name }]),
-  );
-  return { accounts, index };
-}
-
 /** The distinct ids the index does not hold, in order of first use. */
 export function unindexedAccountIds(ids: readonly string[], index: ChartIndex | null): string[] {
   return [...new Set(ids)].filter((id) => !index?.accounts.has(id));

@@ -16,6 +16,7 @@ import {
   isoOfWire,
   nextEntryNumber,
   wireOfIso,
+  journalsOfRequest,
 } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -24,7 +25,7 @@ import type { FakeAppropriation, FakeJournalEntry, FakeJournalLine, RunState } f
 import { retainedEarningsOf } from '../year-end.mts';
 import { requireWithinLimit } from './authority-limits.mts';
 import { fiscalPeriodCovering, fiscalYearSeedId } from './fiscal-calendar.mts';
-import { APPROPRIATION_ACCOUNTS, chartOf } from './gl-accounts.mts';
+import { accountName, APPROPRIATION_ACCOUNTS, chartOf } from './gl-accounts.mts';
 import { ensureManualJournalsSeeded } from './manual-journals.mts';
 
 /**
@@ -321,7 +322,7 @@ function reversalOf(
 
 // --- Wire shape -------------------------------------------------------------------------------
 
-/** The list sends no lines; only approve and reverse name the journal. */
+/** The list sends no lines and no journal. */
 const itemWire = (
   item: FakeAppropriation,
   extra: { listed?: boolean; journal?: FakeJournalEntry } = {},
@@ -356,6 +357,8 @@ const itemWire = (
           line_number: index + 1,
           kind: line.kind,
           gl_account_id: line.accountId,
+          account_code: null,
+          account_name: null,
           amount: line.amount,
         })),
   journal:
@@ -631,7 +634,16 @@ export const appropriationRoutes: readonly Route[] = [
   }),
   route('GET', `${BASE}/:appropriation_id`, (context) => {
     access(context, 'appropriation.view');
-    sendNamed(context, itemWire(itemOr404(context)));
+    const item = itemOr404(context);
+    const [journal] = journalsOfRequest(context.state, item.postingRequestId);
+    const wire = itemWire(item, { journal });
+    sendNamed(context, {
+      ...wire,
+      lines: wire.lines?.map((line) => ({
+        ...line,
+        ...accountName(context.state, line.gl_account_id),
+      })),
+    });
   }),
   route('POST', BASE, async (context) => {
     const caller = access(context, 'appropriation.prepare');

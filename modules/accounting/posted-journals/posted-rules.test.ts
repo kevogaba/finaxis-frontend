@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
 import type { ActorRef } from '@/lib/api/wire';
+import type { JournalOfPosting } from './posted-contract';
 import {
   canPostPriorPeriod,
   canReadPostedJournals,
@@ -21,6 +22,7 @@ const context = (overrides: Partial<ReversalContext> = {}): ReversalContext => (
   selectedBranchId: null,
   branchName: null,
   callerId: ME.id,
+  interBranch: false,
   ...overrides,
 });
 
@@ -30,7 +32,8 @@ const journal = (
     branchId: string | null;
     reversedByJournalEntryId: string | null;
     postingDate: string;
-    lines: readonly { sourceModule: string }[];
+    reversedOnlyBy: string | null;
+    postingJournals: JournalOfPosting[];
     postedBy: ActorRef;
     preparedBy: ActorRef;
   }> = {},
@@ -39,7 +42,8 @@ const journal = (
   branchId: null,
   reversedByJournalEntryId: null,
   postingDate: '15-08-2026',
-  lines: [{ sourceModule: 'accounting' }],
+  reversedOnlyBy: null,
+  postingJournals: [] as JournalOfPosting[],
   postedBy: SOMEONE,
   preparedBy: SOMEONE,
   ...overrides,
@@ -143,11 +147,37 @@ describe('reversalState (R6, then R5)', () => {
     ).toEqual({ open: false, note });
   });
 
-  it('a journal that shares posted is closed: only shares reverses it', () => {
-    expect(reversalState(journal({ lines: [{ sourceModule: 'shares' }] }), context())).toEqual({
+  it.each([
+    ['shares', "the members' shares"],
+    ['deposits', 'another module'],
+  ])('a journal only %s reverses is closed, naming where it came from', (module, owner) => {
+    expect(reversalState(journal({ reversedOnlyBy: module }), context())).toEqual({
       open: false,
-      note: "This journal came from the members' shares, so it can only be reversed there.",
+      note: `This journal came from ${owner}, so it can only be reversed there.`,
     });
+  });
+
+  it('a posting across branches needs the inter-branch permission', () => {
+    const across = journal({
+      branchId: HEAD_OFFICE,
+      postingJournals: [
+        { id: 'j-1', entryNumber: '1', branchId: HEAD_OFFICE },
+        { id: 'j-2', entryNumber: '2', branchId: WESTLANDS },
+      ],
+    });
+    expect(reversalState(across, context({ selectedBranchId: HEAD_OFFICE }))).toEqual({
+      open: false,
+      note: 'This journal is part of a posting across branches. Reversing it needs permission to post between branches.',
+    });
+    const at = { selectedBranchId: HEAD_OFFICE, interBranch: true };
+    expect(reversalState(across, context(at))).toEqual({ open: true });
+    // A later journal of the posting is reversed from the first one's branch, not its own.
+    expect(
+      reversalState(
+        { ...across, branchId: WESTLANDS },
+        context({ selectedBranchId: WESTLANDS, branchName: 'Head Office', interBranch: true }),
+      ).note,
+    ).toBe('This posting began at Head Office. Select Head Office to reverse it.');
   });
 
   it('a reversed journal is closed without a word: the record shows its reversal', () => {

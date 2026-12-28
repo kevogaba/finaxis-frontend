@@ -21,6 +21,8 @@ interface CloseRequestHistoryProps {
   page: PageMetadata;
   callerId: string | null;
   timeZone: string;
+  /** The names of those who asked and decided, by id. */
+  names: ReadonlyMap<string, string>;
 }
 
 const DASH = '—';
@@ -40,6 +42,7 @@ export function CloseRequestHistory({
   page,
   callerId,
   timeZone,
+  names,
 }: CloseRequestHistoryProps) {
   return (
     <SectionCard title="Close requests">
@@ -71,7 +74,7 @@ export function CloseRequestHistory({
                 {requests.map((request) => (
                   <TableRow key={request.id}>
                     <TableCell>{instantLabel(request.requestedAt, timeZone)}</TableCell>
-                    <TableCell>{requesterLabel(request.requestedBy, callerId)}</TableCell>
+                    <TableCell>{requesterLabel(request.requestedBy, callerId, names)}</TableCell>
                     <TableCell sx={{ overflowWrap: 'anywhere', maxWidth: 280 }}>
                       {request.requestReason}
                     </TableCell>
@@ -85,7 +88,7 @@ export function CloseRequestHistory({
                     <TableCell>
                       {request.decidedBy === null
                         ? DASH
-                        : requesterLabel(request.decidedBy, callerId)}
+                        : requesterLabel(request.decidedBy, callerId, names)}
                     </TableCell>
                     <TableCell>{instantLabel(request.decidedAt, timeZone)}</TableCell>
                     <TableCell sx={{ overflowWrap: 'anywhere', maxWidth: 280 }}>

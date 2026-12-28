@@ -501,11 +501,29 @@ const lineWire = (
 });
 
 /** `JournalResponse`: the summary with its lines and `reversed_by_journal_entry_id`. */
+/** `PostedJournalResponse`: a journal as the record that posted it names it. */
+export const journalRef = (entry: FakeJournalEntry) => ({
+  journal_entry_id: entry.id,
+  entry_number: entry.entryNumber,
+  branch_id: entry.branchId,
+});
+
+/** Every journal one posting request wrote, in number order. */
+export const journalsOfRequest = (state: RunState, requestId: string | null) =>
+  requestId === null
+    ? []
+    : entriesOf(state)
+        .filter((entry) => entry.request.id === requestId)
+        .sort((a, b) => Number(a.entryNumber) - Number(b.entryNumber));
+
 export function entryWire(access: AccessContext, entry: FakeJournalEntry) {
   const { state } = access;
   return {
     ...summaryWire(access, entry),
     reversed_by_journal_entry_id: reversedByOf(state, entry),
+    posting_journals: journalsOfRequest(state, entry.request.id).map(journalRef),
+    // Its module keeps a balance that moves with the journal, so it alone reverses it.
+    reversed_only_by: entry.request.sourceModule === 'shares' ? 'shares' : null,
     lines: entry.lines.map((line, index) => lineWire(state, entry, line, index)),
   };
 }

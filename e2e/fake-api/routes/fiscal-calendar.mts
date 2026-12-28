@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  actorRef,
   requireAuthority,
   requireContext,
   requirePermission,
@@ -7,7 +8,15 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, problem, readBody, sendNoContent, stringField, UUID } from '../http.mts';
+import {
+  objectBody,
+  problem,
+  readBody,
+  sendJson,
+  sendNoContent,
+  stringField,
+  UUID,
+} from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { sendNamed } from '../named.mts';
@@ -258,6 +267,7 @@ const periodWire = (period: FakeFiscalPeriod) => ({
   start_date: wireOf(period.startDate),
   end_date: wireOf(period.endDate),
   status: period.status,
+  closed_by: null as ReturnType<typeof actorRef>,
 });
 
 /** `FiscalYearStatusResponse`, derived on every read (never stored). */
@@ -1036,7 +1046,11 @@ export const fiscalCalendarRoutes: readonly Route[] = [
     const access = calendarAccess(context);
     requireAuthority(access, ['fiscal_period.view']);
     const cal = calendarOf(context.state);
-    sendNamed(context, periodWire(periodOr404(cal, idParam(context, 'period_id'))));
+    const period = periodOr404(cal, idParam(context, 'period_id'));
+    sendJson(context.res, 200, {
+      ...periodWire(period),
+      closed_by: actorRef(access, access.organisation.id, period.lastClosedBy),
+    });
   }),
 
   route('GET', '/api/v1/accounting/fiscal-periods/:period_id/close-evidence', (context) => {

@@ -20,6 +20,7 @@ import {
   lineageWire,
   nextEntryNumber,
   summaryWire,
+  journalRef,
 } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -140,13 +141,6 @@ const postingRetriesExhausted = () =>
     'accounting.posting_retries_exhausted',
     'The ledger was busy. Retry the request; it is safe to retry.',
   );
-
-/** `PostedJournalResponse`: one journal of a reversal, which this fake never spreads over branches. */
-const journalRef = (entry: FakeJournalEntry) => ({
-  journal_entry_id: entry.id,
-  entry_number: entry.entryNumber,
-  branch_id: entry.branchId,
-});
 
 /**
  * The browser trigger for `posting_retries_exhausted`: reversing this seeded branchless manual

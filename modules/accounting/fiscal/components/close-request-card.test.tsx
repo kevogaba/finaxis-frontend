@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import type { CloseRequest } from '../fiscal-contract';
 import { CloseRequestCard } from './close-request-card';
@@ -19,9 +19,18 @@ const REQUEST: CloseRequest = {
   decisionReason: null,
   rowVersion: 1,
 };
-function renderCard(request: CloseRequest, callerId: string | null) {
+function renderCard(
+  request: CloseRequest,
+  callerId: string | null,
+  names: ReadonlyMap<string, string> = new Map(),
+) {
   renderWithProviders(
-    <CloseRequestCard request={request} callerId={callerId} timeZone="Africa/Nairobi" />,
+    <CloseRequestCard
+      request={request}
+      callerId={callerId}
+      timeZone="Africa/Nairobi"
+      names={names}
+    />,
   );
 }
 
@@ -32,7 +41,11 @@ describe('CloseRequestCard', () => {
     expect(screen.getByText('You')).toBeInTheDocument();
   });
 
-  it('names another member by short id', () => {
+  it('names another member, or shows a short id for one outside the organisation', () => {
+    renderCard(REQUEST, CALLER, new Map([[OTHER, 'Brian Mwangi']]));
+    expect(screen.getByText('Brian Mwangi')).toBeInTheDocument();
+    cleanup();
+
     renderCard(REQUEST, CALLER);
 
     expect(screen.getByText(`Another member (${OTHER.slice(0, 8)})`)).toBeInTheDocument();

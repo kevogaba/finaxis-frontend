@@ -111,6 +111,7 @@ function periodOf(number: number, status: string): FiscalPeriod {
     startDate: '01-01-2026',
     endDate: '31-01-2026',
     status,
+    closedBy: null,
   };
 }
 

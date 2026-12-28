@@ -13,6 +13,7 @@ const PERIODS: FiscalPeriod[] = [
     startDate: '01-01-2026',
     endDate: '31-01-2026',
     status: 'CLOSED',
+    closedBy: null,
   },
   {
     id: '22222222-2222-4222-8222-222222222222',
@@ -22,6 +23,7 @@ const PERIODS: FiscalPeriod[] = [
     startDate: '01-02-2026',
     endDate: '28-02-2026',
     status: 'ARCHIVED',
+    closedBy: null,
   },
 ];
 

@@ -43,6 +43,7 @@ vi.mock('@/modules/accounting/mapping-sets/mapping-actions', () => ({
 }));
 vi.mock('@/lib/api/lookups', () => ({
   getOrganisationTimeZone: () => Promise.resolve('Africa/Nairobi'),
+  resolveUserNames: () => Promise.resolve(new Map()),
 }));
 vi.mock('@/lib/api/load', async () => {
   const { describeProblem } = await import('@/lib/api/problem');
@@ -114,7 +115,9 @@ const showRecord = async (setId = ID) =>
 beforeEach(() => {
   vi.clearAllMocks();
   getMappingSet.mockResolvedValue(set());
-  listMappings.mockResolvedValue([{ role: 'CASH', accountId: CASH }]);
+  listMappings.mockResolvedValue([
+    { role: 'CASH', accountId: CASH, accountCode: '1000-2.2', accountName: 'Till' },
+  ]);
   const cash = {
     id: CASH,
     code: '1000-2.2',

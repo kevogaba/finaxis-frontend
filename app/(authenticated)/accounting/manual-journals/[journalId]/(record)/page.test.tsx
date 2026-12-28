@@ -61,6 +61,7 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
     createdBy: null,
     submittedBy: null,
     approvedBy: null,
+    functionalCurrencyCode: 'KES',
     lines: [
       {
         lineNumber: 1,

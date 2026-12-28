@@ -84,6 +84,8 @@ const WIRE_REVERSAL_RESPONSE = {
     narrative: 'Posted to the wrong account',
     reverses_journal_entry_id: ID,
     reversed_by_journal_entry_id: null,
+    posting_journals: null,
+    reversed_only_by: null,
     posted_at: '2026-09-07T10:00:00Z',
     posted_by: null,
     prepared_by: null,

@@ -91,6 +91,7 @@ function journal(overrides: Partial<ManualJournal>): ManualJournal {
         : { id: 'someone-1', displayName: 'Brian Mwangi' },
     submittedBy: null,
     approvedBy: null,
+    functionalCurrencyCode: 'KES',
     lines: [],
     ...overrides,
   };

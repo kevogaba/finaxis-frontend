@@ -3,7 +3,6 @@ import { notFound, redirect } from 'next/navigation';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
-import { permissionHolder } from '@/auth/permissions';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
 import { ErrorState } from '@/components/data-display/error-state';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
@@ -14,12 +13,12 @@ import {
 import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import { load } from '@/lib/api/load';
-import { getOrganisationTimeZone } from '@/lib/api/lookups';
+import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { toQueryString, toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
-import { readFunctionalCurrency } from '@/modules/accounting/journals/account-options';
+import { requesterLabel } from '@/modules/accounting/fiscal/components/request-people';
 import { JournalLinesTable } from '@/modules/accounting/journals/components/journal-lines-table';
 import {
   JournalRevisions,
@@ -28,6 +27,7 @@ import {
 import type { ManualJournalRevision } from '@/modules/accounting/journals/journal-contract';
 import { parseRevisionsQuery } from '@/modules/accounting/journals/journal-query';
 import {
+  getManualJournal,
   isRevisionPageInvalid,
   listManualJournalRevisions,
   resolveBranchNames,
@@ -80,7 +80,6 @@ export default async function ManualJournalRevisionsPage({
   ]);
   // The layout has already gated the record for a resolved holder.
   if (selected.kind !== 'resolved') return null;
-  const holder = permissionHolder(selected.profile);
 
   const result = await load(listManualJournalRevisions(journalId, requested));
   if (!result.ok && isRevisionPageInvalid(result.problem.code)) redirect(base);
@@ -98,14 +97,17 @@ export default async function ManualJournalRevisionsPage({
   }
 
   const revisions = result.value.items;
-  const [functionalCurrency, branchNames] = await Promise.all([
-    readFunctionalCurrency(holder, 'when needed'),
+  const [journal, names, branchNames] = await Promise.all([
+    // The layout has read it already.
+    load(getManualJournal(journalId)),
+    resolveUserNames(revisions.map((revision) => revision.amendedBy)),
     resolveBranchNames(
       revisions.flatMap((revision) => (revision.branchId === null ? [] : [revision.branchId])),
       selected.profile,
     ),
   ]);
 
+  const functionalCurrency = journal.ok ? journal.value.functionalCurrencyCode : null;
   const views: RevisionView[] = revisions.map((revision) => {
     const branchLabel =
       revision.branchId === null
@@ -116,7 +118,7 @@ export default async function ManualJournalRevisionsPage({
       key: String(revision.revisionNumber),
       number: revision.revisionNumber,
       amendedAt: `${date} ${time}`,
-      amendedBy: revision.amendedBy,
+      amendedBy: requesterLabel(revision.amendedBy, selected.profile.user_id, names),
       header: revisionHeader(revision, branchLabel),
       lines: <JournalLinesTable lines={revision.lines} functionalCurrency={functionalCurrency} />,
     };
@@ -138,7 +140,7 @@ export default async function ManualJournalRevisionsPage({
         <ListNavigationProgress />
         <ListBusyRegion>
           <Box sx={{ p: 3 }}>
-            <JournalRevisions revisions={views} callerUserId={selected.profile.user_id} />
+            <JournalRevisions revisions={views} />
           </Box>
           <TablePaginationBar page={result.value.page} />
         </ListBusyRegion>

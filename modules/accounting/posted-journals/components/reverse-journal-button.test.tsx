@@ -39,12 +39,14 @@ const NAMED_FAILURE = {
 function renderButton(
   overrides: Partial<{
     date: ReversalDateRule;
+    postingJournals: number;
   }> = {},
 ) {
   renderWithProviders(
     <ReverseJournalButton
       journalId={JOURNAL_ID}
       entryNumber="1001"
+      postingJournals={overrides.postingJournals ?? 1}
       date={overrides.date ?? NO_FIELD}
       contextOrganisationId="org-1"
     />,
@@ -54,6 +56,16 @@ function renderButton(
 describe('ReverseJournalButton', () => {
   beforeEach(() => {
     reverseJournalAction.mockReset();
+  });
+
+  it('says that a posting across branches is reversed whole', async () => {
+    const user = userEvent.setup();
+    renderButton({ postingJournals: 3 });
+
+    await user.click(screen.getByRole('button', { name: 'Reverse' }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'its 3 journals are reversed together',
+    );
   });
 
   it('requires a reason before submitting', async () => {

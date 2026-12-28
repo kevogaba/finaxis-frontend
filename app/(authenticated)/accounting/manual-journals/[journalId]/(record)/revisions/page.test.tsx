@@ -21,6 +21,7 @@ vi.mock('@/modules/accounting/journals/journal-service', async (importOriginal) 
 vi.mock('@/lib/api/lookups', () => ({
   getOrganisationTimeZone: () => Promise.resolve('Africa/Nairobi'),
   getBranchIndex: () => Promise.resolve(new Map()),
+  resolveUserNames: () => Promise.resolve(new Map()),
 }));
 
 vi.mock('@/lib/api/load', async () => {

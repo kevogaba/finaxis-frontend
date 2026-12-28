@@ -35,7 +35,6 @@ import {
   revaluationState,
 } from '@/modules/accounting/fx-revaluations/revaluation-rules';
 import { getRevaluationPreview } from '@/modules/accounting/fx-revaluations/revaluation-service';
-import { journalLineAccountNames } from '@/modules/accounting/journals/account-options';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
 import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 
@@ -89,16 +88,10 @@ export default async function PeriodRevaluationPage({ params }: PeriodRevaluatio
   }
 
   const preview = result.value;
-  const [branchNames, { accounts }] = await Promise.all([
-    resolveBranchNames(
-      preview.lines.flatMap((line) => (line.branchId === null ? [] : [line.branchId])),
-      resolved.profile,
-    ),
-    journalLineAccountNames(
-      holder,
-      preview.lines.map((line) => line.accountId),
-    ),
-  ]);
+  const branchNames = await resolveBranchNames(
+    preview.lines.flatMap((line) => (line.branchId === null ? [] : [line.branchId])),
+    resolved.profile,
+  );
   const state = revaluationState(preview);
   const date = formatBusinessDate(preview.revaluationDate, 'short');
   const today = businessDate?.ok ? businessDate.value.date : null;
@@ -183,7 +176,6 @@ export default async function PeriodRevaluationPage({ params }: PeriodRevaluatio
               caption={LINES}
               lines={preview.lines}
               functionalCurrency={preview.functionalCurrencyCode}
-              accounts={accounts}
               branchNames={branchNames}
               canOpenAccounts={canTenantWide(holder, 'gl_account.view')}
             />

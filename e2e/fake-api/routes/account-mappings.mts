@@ -15,7 +15,7 @@ import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS } from '../scenarios.mts';
 import type { FakeMappingSet, RunState } from '../state.mts';
-import { chartOf, glAccountIdForCode } from './gl-accounts.mts';
+import { accountName, chartOf, glAccountIdForCode } from './gl-accounts.mts';
 
 /**
  * Account mapping sets (`AccountMappingSetController`, completion contract section 9). Offset pages;
@@ -385,7 +385,15 @@ export const accountMappingRoutes: readonly Route[] = [
     historyPage([], context.query);
     const { mappings } = setOr404(context.state, id);
     const items = ACCOUNT_ROLE_NAMES.flatMap((role) =>
-      mappings[role] === undefined ? [] : [{ account_role: role, account_id: mappings[role] }],
+      mappings[role] === undefined
+        ? []
+        : [
+            {
+              account_role: role,
+              account_id: mappings[role],
+              ...accountName(context.state, mappings[role]),
+            },
+          ],
     );
     sendNamed(context, historyPage(items, context.query));
   }),
