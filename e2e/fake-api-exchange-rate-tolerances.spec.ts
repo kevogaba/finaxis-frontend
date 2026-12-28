@@ -55,6 +55,9 @@ test.describe('fake API tolerances', () => {
       retired_by: null,
       retired_at: null,
       row_version: 0,
+      people: [
+        { id: ACCOUNTING_SCENARIO_IDS.members.accountant.user, display_name: 'Ama Accountant' },
+      ],
     });
     const approved = (await (await get('?status=APPROVED')).json()) as { items: Tolerance[] };
     expect(approved.items.map((row) => row.id)).toEqual([

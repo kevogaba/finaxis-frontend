@@ -56,8 +56,8 @@ test.describe('exchange rates: list', () => {
     await expect(rowsOf(page, TABLE)).toHaveCount(11);
     await expect(table(page).getByText('151.2 KES per 1 EUR')).toBeVisible();
     await expect(mainText(page, '25 rates')).toBeVisible();
-    // A reader with no read of people sees no id, and may not propose.
-    await expect(table(page).getByText('Another member').first()).toBeVisible();
+    // A reader with no read of people sees who proposed each one too, and may not propose.
+    await expect(table(page).getByText('Ama Accountant').first()).toBeVisible();
     await expect(main(page).getByRole('link', { name: 'Propose rates' })).toHaveCount(0);
 
     await main(page).getByRole('button', { name: 'Next page' }).click();

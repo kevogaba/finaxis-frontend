@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { canSee, requireAuthority, requireContext, requireTenantContext } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeKycReview, FakeMember, RunState } from '../state.mts';
@@ -52,7 +53,7 @@ const openReview = (state: RunState, member: FakeMember) =>
 function list(context: RouteContext): void {
   const { member } = visibleMember(context);
   const page = pageOf(reviewsOf(context.state, member).reverse(), context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((review) => ({
       id: review.id,
@@ -99,7 +100,7 @@ function queue(context: RouteContext): void {
     })
     .sort((a, b) => a.review.dueOn.localeCompare(b.review.dueOn));
   const page = pageOf(rows, query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map(({ review, member }) => ({
       id: review.id,
@@ -318,7 +319,7 @@ function standingOf(context: RouteContext, { access, member }: ReturnType<typeof
 }
 
 const standing = (context: RouteContext): void => {
-  sendJson(context.res, 200, standingOf(context, visibleMember(context)));
+  sendNamed(context, standingOf(context, visibleMember(context)));
 };
 
 /** `GuarantorEligibilityService` (#550). No product holds anything against a member yet. */
@@ -328,7 +329,7 @@ function guarantorEligibility(context: RouteContext): void {
     ...standingOf(context, seen).restrictions,
     ...(seen.member.memberType === 'INDIVIDUAL' ? [] : ['NOT_INDIVIDUAL']),
   ];
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: seen.member.id,
     eligible: reasons.length === 0,
     reasons,

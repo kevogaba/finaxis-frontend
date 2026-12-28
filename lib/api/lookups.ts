@@ -1,6 +1,8 @@
 import 'server-only';
 import { cache } from 'react';
 import { z } from 'zod';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { knownPeople } from './people';
 import { apiGet } from './tenant-api';
 import { pageSchema } from './wire';
 
@@ -52,14 +54,21 @@ export const getTenantUser = cache(
   },
 );
 
+/** Names by id: those the records read in this request gave (`people`), then one read for each other. */
 // ponytail: one read per distinct visible ID (≤ 2 × page size, usually a handful of actors). Swap
 // for a paged user index like getBranchIndex if the read budget (600/min) ever bites.
 export async function resolveUserNames(
   ids: readonly string[],
 ): Promise<ReadonlyMap<string, string>> {
+  const known = knownPeople();
   const unique = [...new Set(ids)];
-  const users = await Promise.all(unique.map((id) => getTenantUser(id)));
-  return new Map(users.flatMap((user) => (user ? [[user.id, user.displayName] as const] : [])));
+  const users = await Promise.all(
+    unique.map(async (id) => {
+      const name = known.get(id) ?? (await getTenantUser(id))?.displayName;
+      return name === undefined ? [] : [[id, name] as const];
+    }),
+  );
+  return new Map(users.flat());
 }
 
 const BRANCH_PAGE_SIZE = 100;
@@ -183,11 +192,15 @@ export const getOrganisationTimeZone = cache(async (): Promise<string> => {
   }
 });
 
-/** The country a phone number without a `+` is read in, as the platform reads it; `''` for a reader
- * without `tenant.view`, who chooses the country beside the number. */
+/** The country a phone number without a `+` is read in, as the platform reads it. The profile has it
+ * for everybody; a platform that doesn't say it there yet tells only a reader with `tenant.view`, and
+ * for the others it is `''`: they choose the country beside the number. */
 export const getOrganisationCountry = cache(async (): Promise<string> => {
   try {
-    return (await getTenantFacts()).country_code ?? '';
+    const selected = await getCurrentContextProfile();
+    const own =
+      selected.kind === 'resolved' ? selected.profile.organisation?.country_code : undefined;
+    return own ?? (await getTenantFacts()).country_code ?? '';
   } catch {
     return '';
   }

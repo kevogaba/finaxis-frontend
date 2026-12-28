@@ -7,17 +7,10 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import {
-  objectBody,
-  problem,
-  readBody,
-  sendJson,
-  sendNoContent,
-  stringField,
-  UUID,
-} from '../http.mts';
+import { objectBody, problem, readBody, sendNoContent, stringField, UUID } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import { ACCOUNTING_SCENARIO_IDS } from '../scenarios.mts';
@@ -913,9 +906,8 @@ export const fiscalCalendarRoutes: readonly Route[] = [
     const years = [...cal.years].sort((a, b) =>
       a.startDate < b.startDate ? 1 : a.startDate > b.startDate ? -1 : 0,
     );
-    sendJson(
-      context.res,
-      200,
+    sendNamed(
+      context,
       pageWire(years, params, (year) => yearWire(cal, year)),
     );
   }),
@@ -924,7 +916,7 @@ export const fiscalCalendarRoutes: readonly Route[] = [
     const access = calendarAccess(context);
     requireAuthority(access, ['fiscal_period.view']);
     const cal = calendarOf(context.state);
-    sendJson(context.res, 200, yearWire(cal, yearOr404(cal, idParam(context, 'year_id'))));
+    sendNamed(context, yearWire(cal, yearOr404(cal, idParam(context, 'year_id'))));
   }),
 
   route('GET', '/api/v1/accounting/fiscal-years/:year_id/close-preview', (context) => {
@@ -932,7 +924,7 @@ export const fiscalCalendarRoutes: readonly Route[] = [
     requireAuthority(access, ['fiscal_period.view']);
     const cal = calendarOf(context.state);
     const year = yearOr404(cal, idParam(context, 'year_id'));
-    sendJson(context.res, 200, closePreviewWire(context.state, year));
+    sendNamed(context, closePreviewWire(context.state, year));
   }),
 
   route('POST', '/api/v1/accounting/fiscal-years', async (context) => {
@@ -1037,14 +1029,14 @@ export const fiscalCalendarRoutes: readonly Route[] = [
       .filter((period) => yearParam === null || period.fiscalYearId === yearParam.toLowerCase())
       .filter((period) => statusParam === null || period.status === statusParam)
       .sort(byStart);
-    sendJson(context.res, 200, pageWire(listed, params, periodWire));
+    sendNamed(context, pageWire(listed, params, periodWire));
   }),
 
   route('GET', '/api/v1/accounting/fiscal-periods/:period_id', (context) => {
     const access = calendarAccess(context);
     requireAuthority(access, ['fiscal_period.view']);
     const cal = calendarOf(context.state);
-    sendJson(context.res, 200, periodWire(periodOr404(cal, idParam(context, 'period_id'))));
+    sendNamed(context, periodWire(periodOr404(cal, idParam(context, 'period_id'))));
   }),
 
   route('GET', '/api/v1/accounting/fiscal-periods/:period_id/close-evidence', (context) => {
@@ -1057,7 +1049,7 @@ export const fiscalCalendarRoutes: readonly Route[] = [
       sendNoContent(context.res);
       return;
     }
-    sendJson(context.res, 200, evidenceWire(evidence));
+    sendNamed(context, evidenceWire(evidence));
   }),
 
   route('POST', '/api/v1/accounting/fiscal-periods/:period_id/open', async (context) => {
@@ -1150,7 +1142,7 @@ export const fiscalCalendarRoutes: readonly Route[] = [
     const cal = calendarOf(context.state);
     const period = periodOr404(cal, idParam(context, 'period_id'));
     const params = pageParams(context.query, historyPageInvalid);
-    sendJson(context.res, 200, pageWire(historyOf(cal, period.id), params, requestWire));
+    sendNamed(context, pageWire(historyOf(cal, period.id), params, requestWire));
   }),
 
   route(

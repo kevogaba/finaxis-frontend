@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, stringField } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { atStorageScale } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
@@ -148,14 +149,14 @@ export const balanceWatchThresholdRoutes: readonly Route[] = [
     const matching = (context.state.balanceWatchThresholds ?? []).filter(
       (row) => status === null || row.status === status,
     );
-    sendJson(context.res, 200, pageOf(newestFirst(matching).map(thresholdWire), context.query));
+    sendNamed(context, pageOf(newestFirst(matching).map(thresholdWire), context.query));
   }),
   route('POST', THRESHOLDS, proposeThreshold),
   route('GET', `${THRESHOLDS}/:threshold_id`, (context) => {
     const access = ratesAccess(context);
     const id = pathId(context, 'threshold_id');
     authorise(access, 'gl_account.view');
-    sendJson(context.res, 200, thresholdWire(thresholdOr404(context, id)));
+    sendNamed(context, thresholdWire(thresholdOr404(context, id)));
   }),
   decideThreshold('approve'),
   decideThreshold('reject'),

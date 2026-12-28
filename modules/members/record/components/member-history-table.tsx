@@ -17,7 +17,7 @@ export function MemberHistoryTable({
   timeZone,
 }: {
   entries: readonly MemberTransition[];
-  /** The platform names nobody (MG-22): an actor this reader can't look up is their short id. */
+  /** An actor nobody names is their short id. */
   actorNames: ReadonlyMap<string, string>;
   timeZone: string;
 }) {

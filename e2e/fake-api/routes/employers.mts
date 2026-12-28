@@ -8,8 +8,9 @@ import {
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
 import { recordAuditEvent } from '../audit-log.mts';
-import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeEmployer } from '../state.mts';
@@ -101,7 +102,7 @@ function listEmployers(context: RouteContext): void {
         (employer.name.toLowerCase().includes(q) || employer.code.toLowerCase().includes(q)),
     )
     .sort((a, b) => a.code.localeCompare(b.code) || a.id.localeCompare(b.id));
-  sendJson(context.res, 200, pageOf(matching.map(wire), query));
+  sendNamed(context, pageOf(matching.map(wire), query));
 }
 
 function employerId({ params }: RouteContext): string {
@@ -120,7 +121,7 @@ function getEmployer(context: RouteContext): void {
   const access = requireContext(context);
   const id = employerId(context);
   requireView(access);
-  sendJson(context.res, 200, wire(employerOf(access, id)));
+  sendNamed(context, wire(employerOf(access, id)));
 }
 
 // --- Mutations ----------------------------------------------------------------------------------

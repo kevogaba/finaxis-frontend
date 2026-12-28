@@ -134,13 +134,14 @@ with `member.capture`.
 **Frontend handling.** Adding an employment is left out without `employer.view`, and the page says why. **Ask.** Let `member.capture`
 list active employers (id, code and name).
 
-## MG-18. An officer may be unable to read the institution's country (P2, Open)
+## MG-18. An officer may be unable to read the institution's country (P2, Answered)
 
 **Gap.** The platform reads a phone number without a `+` in the organisation's country. Only `GET /api/v1/tenant` gives that
 country, under `tenant.view`, which nothing pairs with `member.capture`. `/auth/me` does not carry it.
 
 **Frontend handling.** The phone field starts on the institution's country when it can be read. Otherwise the person chooses the
-country code, and nothing is guessed. **Ask.** Add the organisation's `country_code` to `/auth/me`.
+country code, and nothing is guessed. **Resolution.** `/auth/me` answers the organisation's `country_code`, in the platform's member reads
+pull request, and the phone field starts on it for everybody.
 
 ## MG-19. A related party's phone number is not checked or normalised (P2, Open)
 
@@ -170,7 +171,7 @@ a real change, and an entry left out is a removal.
 that propose one ask for each hidden value again, and refuse one whose length or end differs from its mask, so a slip in the hidden part
 alone still gets through. **Ask.** Let an entry name the row it keeps by id, without its value.
 
-## MG-22. A member's people are ids alone (P2, Open)
+## MG-22. A member's people are ids alone (P2, Answered)
 
 **Gap.** `created_by`, `submitted_by`, `decided_by`, a transition's `actor_id`, a change's `proposed_by` and a review's actors are
 ids. Naming one needs `user.view`, which officers do not hold. The accounting routes answer `{ id, display_name }` without it.
@@ -178,7 +179,9 @@ Status requests, exits, imports and the requests to turn a switch off are the sa
 
 **Decided** (owner, 2026-12-26): the platform should send the names.
 
-**Frontend handling.** "You" for the reader's own id, a name where the reader holds `user.view`, and otherwise the start of the id. **Ask.** The same `{ id, display_name }` here.
+**Resolution.** Every read of a record that names staff has `people` (`[{id, display_name}]`) beside the ids, in the platform's member facts
+pull request. `apiGet` keeps those names for the request, and `resolveUserNames` uses them before it looks anybody up. Until it is served,
+a name needs `user.view`, and the start of the id is shown without it.
 
 ## MG-23. A change does not say what it still needs (P2, Open)
 

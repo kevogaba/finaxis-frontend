@@ -352,6 +352,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `/login`) and on a stale or missing context (to `/select-context`) and otherwise never throws;
   render its `ErrorState` on the failure branch instead of swallowing it. `lib/api/problem.ts`'s
   `describeProblem` never echoes backend response text back to the UI.
+  The platform names the staff of a record beside their ids (`people`). `apiGet` keeps those names for the request
+  (`lib/api/people.ts`), so a page names people with `resolveUserNames` after reading the record, and no schema holds `people`.
 - Maintain accessibility: one `h1` per page, visible focus rings, labelled form fields, errors
   associated with their fields, `prefers-reduced-motion` respected, no serious/critical axe
   violations.

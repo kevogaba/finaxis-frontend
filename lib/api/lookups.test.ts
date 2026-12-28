@@ -3,6 +3,12 @@ import type { z } from 'zod';
 import { BackendApiError } from '@/auth/backend-api';
 
 const apiGet = vi.fn();
+const getCurrentContextProfile = vi.fn();
+vi.mock('@/auth/context-service', () => ({
+  getCurrentContextProfile: () => getCurrentContextProfile() as unknown,
+}));
+const known = new Map<string, string>();
+vi.mock('./people', () => ({ knownPeople: () => known }));
 vi.mock('./tenant-api', () => ({ apiGet: (...args: unknown[]) => apiGet(...args) as unknown }));
 
 const {
@@ -32,6 +38,9 @@ const envelope = (number: number, hasNext: boolean) => ({
 });
 
 beforeEach(() => {
+  known.clear();
+  getCurrentContextProfile.mockReset();
+  getCurrentContextProfile.mockResolvedValue({ kind: 'none' });
   apiGet.mockReset();
 });
 
@@ -49,6 +58,12 @@ describe('lookups', () => {
     expect(names.has('u2')).toBe(false);
     expect(apiGet.mock.calls.filter(([path]) => String(path).endsWith('/u1'))).toHaveLength(1);
     expect(apiGet).toHaveBeenCalledWith('/api/v1/tenant/users/u1', expect.anything());
+  });
+
+  it('reads nobody the record has named already', async () => {
+    known.set('u1', 'Jane');
+    expect(await resolveUserNames(['u1'])).toEqual(new Map([['u1', 'Jane']]));
+    expect(apiGet).not.toHaveBeenCalled();
   });
 
   it('pages through branches until the last page', async () => {
@@ -163,6 +178,15 @@ describe('lookups', () => {
     await expect(getOrganisationCountry()).resolves.toBe('KE');
     apiGet.mockRejectedValueOnce(new BackendApiError(403));
     await expect(getOrganisationCountry()).resolves.toBe('');
+  });
+
+  it('reads the country from the profile, which needs no permission', async () => {
+    getCurrentContextProfile.mockResolvedValueOnce({
+      kind: 'resolved',
+      profile: { organisation: { country_code: 'TZ' } },
+    });
+    await expect(getOrganisationCountry()).resolves.toBe('TZ');
+    expect(apiGet).not.toHaveBeenCalled();
   });
 
   it('indexes roles by id across pages, sorted by name, keeping an unknown status', async () => {

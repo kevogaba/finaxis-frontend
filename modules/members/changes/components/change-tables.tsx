@@ -14,7 +14,7 @@ import { changeHref } from '../change-query';
 import { sectionList } from '../change-rules';
 
 interface People {
-  /** Names who an id is: the platform names nobody (MG-22). */
+  /** Names who an id is. */
   person: (id: string) => string;
   timeZone: string;
 }

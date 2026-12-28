@@ -1234,3 +1234,7 @@ requests for a member's agreement to guarantee (`/acknowledgements`) aren't show
   `share_request_pending` or `share_opening_pending`.
 - **A standing** may name `SHARE_BUILDUP_OVERDUE`: the member has paid less for their shares than is due.
 - **Message events** `member.shares.overdue`, and `member.contact.changed` (SMS alone, since `V88`), which this document had left out.
+- **People:** a read of a record that names staff by id also has `people`, a list of `{id, display_name}` for each of them. Somebody who
+  isn't a member of the institution (the platform's staff, the system) is left out, and a write's answer has `null`. Accounting's
+  records do the same.
+- **`GET /auth/me`** answers `organisation.country_code`, the country a phone number without a `+` is read in.

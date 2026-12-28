@@ -43,6 +43,7 @@ test.describe('fake API member changes (platform #545, #808)', () => {
       proposed_by: IDS.checker,
       proposed_at: '2026-07-03T08:15:00Z',
       row_version: 1,
+      people: [{ id: IDS.checker, display_name: 'Second Checker' }],
     });
     const own = (await (await get(OF)).json()) as { items: { id: string }[] };
     expect(own.items.map(({ id }) => id)).toEqual([

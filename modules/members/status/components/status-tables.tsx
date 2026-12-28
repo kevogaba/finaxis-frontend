@@ -16,7 +16,7 @@ import { statusChangesHref } from '../status-query';
 import { statusKindLabel } from '../status-rules';
 
 interface People {
-  /** Names who an id is: the platform names nobody (MG-22). */
+  /** Names who an id is. */
   person: (id: string) => string;
   timeZone: string;
 }

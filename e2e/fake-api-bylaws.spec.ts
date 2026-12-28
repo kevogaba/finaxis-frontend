@@ -57,6 +57,10 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
       decided_at: '2026-07-03T09:00:00Z',
       decision_reason: null,
       row_version: 1,
+      people: [
+        { id: IDS.checker, display_name: 'Second Checker' },
+        { id: IDS.jane, display_name: 'Backend Jane Manager' },
+      ],
     });
 
     const superseded = (await (await get(`${PATH}?status=SUPERSEDED`)).json()) as {

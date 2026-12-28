@@ -8,8 +8,9 @@ import {
 } from '../access.mts';
 import type { AccessContext, BranchVisibility } from '../access.mts';
 import { sideOf } from '../member-change-side.mts';
-import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeChangeSide, FakeMember, FakeMemberChange, RunState } from '../state.mts';
@@ -288,7 +289,7 @@ function changeOf(context: RouteContext, member: FakeMember): FakeMemberChange {
 function list(context: RouteContext): void {
   const { member } = visibleMember(context);
   const page = pageOf(changesOf(context.state, member).reverse(), context.query);
-  sendJson(context.res, 200, { ...page, items: page.items.map(wireSummary) });
+  sendNamed(context, { ...page, items: page.items.map(wireSummary) });
 }
 
 /** `GET /member-changes`: the oldest first, of the members the reader may see. */
@@ -308,7 +309,7 @@ function queue(context: RouteContext): void {
   });
   rows.sort((a, b) => a.change.proposedAt.localeCompare(b.change.proposedAt));
   const page = pageOf(rows, context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map(({ change, member }) => {
       const { decided_by: _by, decided_at: _at, ...summary } = wireSummary(change);
@@ -339,7 +340,7 @@ function detail(context: RouteContext): void {
       expires_on: file.expiresOn,
       uploaded_at: file.uploadedAt,
     };
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...wireSummary(change),
     decision_reason: change.decisionReason ?? null,
     values: wireValues(context.state, change, own, requireView(access)),

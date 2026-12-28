@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { canSee, requireAuthority, requireContext, requireTenantContext } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody } from '../http.mts';
 import { sendIdempotentWith } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeMember, FakeStatusRequest } from '../state.mts';
@@ -53,7 +54,7 @@ function list(context: RouteContext): void {
     .filter(({ memberId }) => memberId === member.id)
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   const page = pageOf(own, context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((request) => ({
       id: request.id,
@@ -92,7 +93,7 @@ function queue(context: RouteContext): void {
     })
     .sort((a, b) => a.request.requestedAt.localeCompare(b.request.requestedAt));
   const page = pageOf(rows, query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map(({ request, member }) => ({
       id: request.id,

@@ -189,6 +189,7 @@ export const authRoutes: Route[] = [
         code: access.organisation.code,
         name: access.organisation.displayName,
         status: access.organisation.status,
+        country_code: access.organisation.countryCode,
       },
       membership: { id: access.membership.id, status: access.membership.status },
       selected_branch: selected ? profileBranch(selected) : null,

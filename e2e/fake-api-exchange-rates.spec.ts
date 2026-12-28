@@ -77,6 +77,10 @@ test.describe('fake API exchange rates: reads', () => {
       decided_at: '2026-09-07T07:02:00Z',
       decision_reason: null,
       row_version: 1,
+      people: [
+        { id: accountant.user, display_name: 'Ama Accountant' },
+        { id: approver.user, display_name: 'Ola Approver' },
+      ],
     });
 
     const ids = async (query: string) =>

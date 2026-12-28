@@ -25,7 +25,7 @@ export function ImportsTable({
   timeZone,
 }: {
   imports: readonly MemberImport[];
-  /** Names who an id is: the platform names nobody (MG-22). */
+  /** Names who an id is. */
   person: (id: string) => string;
   timeZone: string;
 }) {

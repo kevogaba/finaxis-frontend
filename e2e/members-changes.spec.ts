@@ -88,6 +88,17 @@ test.describe('changes to a member', () => {
     await expect(mainText(page, '1 change')).toBeVisible();
   });
 
+  test('names who proposed a change to somebody who can’t look people up', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'members-changes-names');
+    await enterAdmin(page, QUEUE, { heading: 'Changes' });
+    await expect(table(page, 'Changes').getByRole('row').nth(1)).toContainText('Second Checker');
+    await page.goto(CHANGE);
+    await expect(mainText(page, 'Second Checker')).toBeVisible();
+  });
+
   test('downloads a file proposed with a change', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'members-changes');
     await enterAdmin(page, CHANGE, { heading: 'Achieng Sample' });

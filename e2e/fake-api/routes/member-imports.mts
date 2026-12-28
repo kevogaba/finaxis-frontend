@@ -6,8 +6,9 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, readRawBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, readRawBody } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeImportFinding, FakeMemberImport } from '../state.mts';
@@ -296,7 +297,7 @@ export const memberImportRoutes: Route[] = [
       .filter((batch) => !status || batch.status === status)
       .sort((a, b) => b.proposedAt.localeCompare(a.proposedAt));
     const page = pageOf(batches, context.query);
-    sendJson(context.res, 200, { ...page, items: page.items.map(wireImport) });
+    sendNamed(context, { ...page, items: page.items.map(wireImport) });
   }),
 
   route('GET', `${PATH}/template`, (context) => {
@@ -314,7 +315,7 @@ export const memberImportRoutes: Route[] = [
     const numbers = (context.state.members ?? [])
       .filter(({ organisationId }) => organisationId === access.organisation.id)
       .map(({ memberNumber }) => numberOf(memberNumber));
-    sendJson(context.res, 200, {
+    sendNamed(context, {
       batch: wireImport(batch),
       highest_legacy_number: batch.highestNumber,
       next_member_number: Math.max(0, ...numbers) + 1,

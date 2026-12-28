@@ -16,7 +16,7 @@ export function IdentityChecksTable({
   timeZone,
 }: {
   checks: readonly IdentityCheck[];
-  /** The platform names nobody (MG-22): a checker this reader can't look up is their short id. */
+  /** A checker nobody names is their short id. */
   actorNames: ReadonlyMap<string, string>;
   timeZone: string;
 }) {

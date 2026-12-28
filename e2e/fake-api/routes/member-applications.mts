@@ -9,8 +9,9 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, problem, readBody, sendJson } from '../http.mts';
+import { objectBody, pageOf, problem, readBody } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
+import { sendNamed } from '../named.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeMember, FakeMemberIdentifier, RunState } from '../state.mts';
@@ -79,7 +80,7 @@ function captureOptions(context: RouteContext): void {
   const today = businessDateOf(state, access.organisation.id);
   const bylaws = today === null ? undefined : bylawsInForce(state, access.organisation.id, today);
   const order = ['INDIVIDUAL', 'JOINT', 'GROUP', 'CORPORATE'];
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_types: bylaws
       ? order.filter((type) =>
           bylaws.parameters.allowed_member_types.some((allowed) => allowed === type),
@@ -267,7 +268,7 @@ function readiness(context: RouteContext): void {
   const notCounting = member.signatories?.some(
     ({ memberId }) => !countsForMandate(context.state.members?.find(({ id }) => id === memberId)),
   );
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     member_id: member.id,
     row_version: member.rowVersion,
     requirements,
@@ -283,7 +284,7 @@ function readiness(context: RouteContext): void {
 function transitions(context: RouteContext): void {
   const { member } = visibleMember(context);
   const page = pageOf([...(member.transitions ?? [])].reverse(), context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((entry) => ({
       id: entry.id,
@@ -526,7 +527,7 @@ function verifications(context: RouteContext): void {
   if (!UUID_PATTERN.test(id)) throw invalidParameter('identifier_id');
   const checks = (member.identityChecks ?? []).filter(({ identifierId }) => identifierId === id);
   const page = pageOf(checks.reverse(), context.query);
-  sendJson(context.res, 200, {
+  sendNamed(context, {
     ...page,
     items: page.items.map((check) => ({
       id: check.id,
@@ -678,7 +679,7 @@ function admissionFee(context: RouteContext): void {
   const { access, member } = visibleMember(context);
   const { state } = context;
   const answer = (over: Record<string, unknown>) => {
-    sendJson(context.res, 200, {
+    sendNamed(context, {
       state: 'NONE',
       amount: null,
       currency_code: null,

@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import type { z } from 'zod';
 import { BackendApiError, backendApi, backendStream } from '@/auth/backend-api';
 import { readContextToken } from '@/auth/context-cookie';
+import { collectPeople, knownPeople } from './people';
 
 async function contextRequest(): Promise<{ requestHeaders: Headers; contextToken: string }> {
   const requestHeaders = await headers();
@@ -11,6 +12,12 @@ async function contextRequest(): Promise<{ requestHeaders: Headers; contextToken
     throw new BackendApiError(403, { code: 'invalid_active_tenant_context' });
   }
   return { requestHeaders, contextToken };
+}
+
+/** Validates a read, and keeps the names it gives for `resolveUserNames`. */
+function parsed<S extends z.ZodType>(schema: S, body: unknown): z.output<S> {
+  collectPeople(body, knownPeople());
+  return schema.parse(body);
 }
 
 /**
@@ -23,7 +30,7 @@ async function contextRequest(): Promise<{ requestHeaders: Headers; contextToken
  */
 export async function apiGet<S extends z.ZodType>(path: string, schema: S): Promise<z.output<S>> {
   const { requestHeaders, contextToken } = await contextRequest();
-  return schema.parse(await backendApi.get<unknown>(path, requestHeaders, contextToken));
+  return parsed(schema, await backendApi.get<unknown>(path, requestHeaders, contextToken));
 }
 
 /** `apiGet` for a read that must see changes made since an identical read in the same render. */
@@ -32,7 +39,7 @@ export async function apiGetFresh<S extends z.ZodType>(
   schema: S,
 ): Promise<z.output<S>> {
   const { requestHeaders, contextToken } = await contextRequest();
-  return schema.parse(await backendApi.getFresh<unknown>(path, requestHeaders, contextToken));
+  return parsed(schema, await backendApi.getFresh<unknown>(path, requestHeaders, contextToken));
 }
 
 /**
@@ -45,7 +52,10 @@ export async function apiSearch<S extends z.ZodType>(
   schema: S,
 ): Promise<z.output<S>> {
   const { requestHeaders, contextToken } = await contextRequest();
-  return schema.parse(await backendApi.postRead<unknown>(path, body, requestHeaders, contextToken));
+  return parsed(
+    schema,
+    await backendApi.postRead<unknown>(path, body, requestHeaders, contextToken),
+  );
 }
 
 /** GET a context-scoped file the platform streams, unparsed. Failures are `BackendApiError`s. */
