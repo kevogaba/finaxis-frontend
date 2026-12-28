@@ -67,7 +67,7 @@ test.describe('proposing a change to a member', () => {
     await main(page).locator('input[type="file"]').setInputFiles(pdf);
     await press(page, 'Add document');
     await expect(table(page, 'Documents')).toContainText('Signing mandate');
-    await expect(main(page).getByText(/Needs a signing mandate/)).toHaveCount(0);
+    await expect(page.getByText(/Needs a signing mandate/)).toHaveCount(0);
 
     await press(page, 'Remove Signing mandate');
     await page

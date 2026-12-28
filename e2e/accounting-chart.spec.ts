@@ -215,15 +215,12 @@ test.describe('chart of accounts: the list', () => {
 
     await selectMuiOption(page, 'Status', /^Pending approval$/);
     await expect(page).toHaveURL(/status=PENDING_APPROVAL/);
-    const statuses = page.getByRole('main').getByRole('table').getByText('Active', { exact: true });
-    await expect(statuses).toHaveCount(0);
+    await expect(page.getByText('Active', { exact: true })).toHaveCount(0);
 
     await selectMuiOption(page, 'Status', /^All statuses$/);
     await selectMuiOption(page, 'Class', /^Income$/);
     await expect(page).toHaveURL(/account_class=INCOME/);
-    await expect(
-      page.getByRole('main').getByRole('table').getByText('Asset', { exact: true }),
-    ).toHaveCount(0);
+    await expect(page.getByText('Asset', { exact: true })).toHaveCount(0);
 
     await selectMuiOption(page, 'Balance watch', /^Clearing$/);
     await expect(mainText(page, 'No accounts match')).toBeVisible();

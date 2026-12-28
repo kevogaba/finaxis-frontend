@@ -214,7 +214,7 @@ test.describe('posted journals: search', () => {
     await expect(page).toHaveURL(/entry_type=REVERSAL/);
     const table = page.getByRole('main').getByRole('table');
     await expect(table.getByText('Reversal', { exact: true }).first()).toBeVisible();
-    await expect(table.getByText('Manual', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Manual', { exact: true })).toHaveCount(0);
 
     await selectMuiOption(page, 'Type', /^Year-end closing$/);
     await expect(mainText(page, 'No journals were posted in this window.')).toBeVisible();

@@ -118,7 +118,7 @@ test.describe('data requests', () => {
     await enterAdmin(page, '/members', { heading: 'Data requests' });
     await expect(page).toHaveURL((url) => url.pathname === PATH);
     await expect(rows(page, 'Data requests')).toHaveCount(5);
-    await expect(main(page).getByText(/^Member [0-9a-f]{8}$/)).toHaveCount(0);
+    await expect(page.getByText(/^Member [0-9a-f]{8}$/)).toHaveCount(0);
     // A name, and no link to a record they may not open.
     await expect(rows(page, 'Data requests').nth(1).getByRole('link')).toHaveCount(1);
   });
@@ -129,7 +129,7 @@ test.describe('data requests', () => {
       heading: 'Record a data request',
     });
     await expect(mainText(page, /due 30 days later/)).toBeVisible();
-    await expect(main(page).getByLabel(/Due on/)).toHaveCount(0);
+    await expect(page.getByLabel(/Due on/)).toHaveCount(0);
     await main(page)
       .getByRole('combobox', { name: /What they ask for/ })
       .click();
