@@ -261,7 +261,6 @@ describe('trial balance page', () => {
     resolved(['accounting_report.view', 'accounting_report.export']);
     await show(`fiscal_period_id=${PERIOD_ID}&exclude_closing_journals=true`);
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
-    expect(screen.getByText('The file includes the closing journals.')).toBeInTheDocument();
   });
 
   it('drops any other value of the closing journals filter from the URL', async () => {

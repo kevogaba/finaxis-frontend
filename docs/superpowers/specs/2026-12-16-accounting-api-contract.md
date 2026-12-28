@@ -292,6 +292,10 @@ Notes:
 | `control` | bool   | `true`: only control accounts; `false`: only the others; absent: all                            |
 | `q`       | string | 1 to 100 characters: accounts whose code starts with it or whose name contains it, in any case  |
 
+`status`, `account_class`, `account_usage`, `currency_code` and `balance_watch` each keep the accounts with that one value. Every filter
+given must match, and a value the platform doesn't know is `400 invalid_parameter`. `GET /manual-journals` takes `branch_id` and `q` (a part
+of the title, or the start of the external reference) beside its status and dates, and `GET /journals` takes `entry_type`.
+
 Cancelled drafts are not listed. The order is code order.
 
 ### B.3 Request and response fields
@@ -963,8 +967,9 @@ Notes:
   `tenant-export`. The export's `Content-Disposition` is
   `attachment; filename="trial-balance-<from dd-MM-yyyy>-<to dd-MM-yyyy>.csv"`, with `Cache-Control: no-store`;
   with `branch_id` the export permission is checked at that branch, otherwise tenant-wide.
-- `IncomeStatementResponse` carries **no** `functional_currency_code` (unlike the trial balance and the
-  balance sheet); the frontend takes the currency from elsewhere.
+- The export takes `exclude_closing_journals`, as the trial balance does.
+- Every report names its `functional_currency_code`. `IncomeStatementResponse` has `books_opened_on` (date?: the posted opening balances)
+  and `covers_from` (date?: the first day of the window the books cover, `null` for none of it), the latter in its `comparative` too.
 
 ### F.2 Response fields
 
@@ -980,7 +985,7 @@ negative), `debit_movement` (decimal, functional), `credit_movement` (decimal, f
 `account_currency_debit_movement`, `account_currency_credit_movement`, `account_currency_closing_signed`
 (decimals in the account's own currency; the closing and opening are signed).
 
-**`AccountLedgerPageResponse`**: `account_id` (uuid), `branch_id` (uuid?), `from_date`, `to_date` (dates),
+**`AccountLedgerPageResponse`**: `account_id` (uuid), `account_code`, `account_name`, `account_class` (strings), `branch_id` (uuid?), `from_date`, `to_date` (dates),
 `functional_currency_code`, `account_currency_code` (strings), `opening_signed` (decimal, functional, signed),
 `account_currency_opening_signed` (decimal), `movements` (`LedgerMovementResponse[]`), `closing_signed`
 (decimal, functional, signed: the balance after this page's last line), `account_currency_closing_signed`
@@ -993,12 +998,13 @@ negative), `debit_movement` (decimal, functional), `credit_movement` (decimal, f
 `account_currency_debit` (decimal; `0` when a credit), `account_currency_credit` (decimal; `0` when a debit),
 `account_currency_running_balance_signed` (decimal, signed).
 
-**`AccountRollupResponse`**: `{ "items": AccountRollupNodeResponse[] }`, in code order, not paged.
+**`AccountRollupResponse`**: `functional_currency_code`, `branch_id` (uuid?), `fiscal_period_id` (uuid?), `from_date`, `to_date` and `items`
+(`AccountRollupNodeResponse[]`), in code order, not paged.
 
 **`AccountRollupNodeResponse`**: `account_id`, `account_code`, `account_name`, `account_class`,
 `parent_account_id` (uuid?), `depth` (int), `own_signed` (decimal, signed), `subtree_signed` (decimal, signed).
 
-**`BalanceSheetResponse`**: `functional_currency_code` (string), `branch_id` (uuid?), `as_of_date` (date),
+**`BalanceSheetResponse`**: `functional_currency_code` (string), `books_opened_on` (date?), `branch_id` (uuid?), `as_of_date` (date),
 `assets` (`BalanceSheetSectionResponse`), `liabilities` (section), `equity` (section),
 `current_earnings` (decimal string), `total_assets` (decimal string), `total_liabilities_and_equity` (decimal
 string), `balanced` (bool).

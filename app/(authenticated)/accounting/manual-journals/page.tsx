@@ -19,6 +19,7 @@ import {
 import { ListToolbar } from '@/components/data-display/list-toolbar';
 import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
+import { withAppliedBranch } from '@/lib/api/branch-options';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { toSearchParams } from '@/lib/api/query-string';
@@ -38,6 +39,7 @@ import {
   listManualJournals,
   resolveBranchNames,
 } from '@/modules/accounting/journals/journal-service';
+import { postedBranchOptions } from '@/modules/accounting/posted-journals/posted-service';
 
 export const metadata: Metadata = { title: 'Manual journals' };
 
@@ -103,6 +105,11 @@ export default async function ManualJournalsPage({ searchParams }: JournalsPageP
     ? { ...requested, cursor: null, trail: [] }
     : requested;
   let note = requested.malformed;
+  // A manual journal is read tenant-wide, so every branch of the institution is offered.
+  const branchOptionsRead = postedBranchOptions(
+    { tenantWide: true, branchIds: [] },
+    resolved.profile,
+  );
   let result = await load(listManualJournals(query));
   // The backend refuses a cursor it cannot read (400 invalid_parameter): show the first page.
   if (!result.ok && query.cursor !== null && result.problem.code === 'invalid_parameter') {
@@ -126,11 +133,16 @@ export default async function ManualJournalsPage({ searchParams }: JournalsPageP
   const branchIds = journals.flatMap((journal) =>
     journal.branchId === null ? [] : [journal.branchId],
   );
-  const branchNames = await resolveBranchNames(branchIds, resolved.profile);
+  const [branchNames, branchOptions] = await Promise.all([
+    resolveBranchNames(branchIds, resolved.profile),
+    branchOptionsRead,
+  ]);
   const onFirstPage = query.cursor === null;
   const endOfList = journals.length === 0 && !onFirstPage;
   const noJournalsAtAll = journals.length === 0 && onFirstPage;
-  const filtered = query.status !== null || query.from !== null || query.to !== null;
+  const filtered = [query.status, query.branchId, query.search, query.from, query.to].some(
+    (filter) => filter !== null,
+  );
   const dated = query.from !== null || query.to !== null;
 
   return (
@@ -143,12 +155,27 @@ export default async function ManualJournalsPage({ searchParams }: JournalsPageP
             resultLabel={`${journals.length} ${journals.length === 1 ? 'journal' : 'journals'} on this page`}
             fields={[
               {
+                kind: 'search',
+                name: 'q',
+                label: 'Search',
+                placeholder: 'Title, or start of a reference',
+                clears: ['cursor', 'trail'],
+              },
+              {
                 kind: 'select',
                 name: 'status',
                 label: 'Status',
                 allLabel: 'All statuses',
                 options: MANUAL_JOURNAL_STATUSES,
                 // A new filter starts from the first page, never from a cursor of the old one.
+                clears: ['cursor', 'trail'],
+              },
+              {
+                kind: 'select',
+                name: 'branch_id',
+                label: 'Branch',
+                allLabel: 'Every branch',
+                options: withAppliedBranch(branchOptions, query.branchId),
                 clears: ['cursor', 'trail'],
               },
               {

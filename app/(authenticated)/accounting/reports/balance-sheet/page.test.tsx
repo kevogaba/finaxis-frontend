@@ -71,6 +71,7 @@ const UNBALANCED =
 const sheet = balanceSheetSchema.parse({
   functional_currency_code: 'KES',
   branch_id: null,
+  books_opened_on: null,
   as_of_date: '07-09-2026',
   assets: { section: 'ASSETS', total: '0', lines: [] },
   liabilities: { section: 'LIABILITIES', total: '0', lines: [] },

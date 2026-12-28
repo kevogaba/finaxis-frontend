@@ -251,6 +251,7 @@ describe('posted journals page', () => {
       from: '2026-01-01',
       to: '2026-09-07',
       branchId: WESTLANDS,
+      entryType: null,
       cursor: CURSOR,
       size: 50,
     });

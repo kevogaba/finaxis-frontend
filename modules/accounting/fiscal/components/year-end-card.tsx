@@ -137,8 +137,8 @@ export function YearEndClosed({ endDate, canReadJournals, canReadReports }: Year
           {`This year is closed. Any closing journals are dated ${formatBusinessDate(endDate, 'short')}. To correct the year, reopen its last period first.`}
         </Typography>
         {canReadJournals && (
-          <Link component={NextLink} href={`/accounting/journals?${window}`}>
-            Journals posted on the last day
+          <Link component={NextLink} href={`/accounting/journals?${window}&entry_type=CLOSING`}>
+            Closing journals
           </Link>
         )}
         {canReadReports && (

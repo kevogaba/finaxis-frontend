@@ -25,7 +25,6 @@ import { toSearchParams } from '@/lib/api/query-string';
 import { fromWireDate } from '@/lib/accounting/wire-date';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
 import { getFiscalPeriod } from '@/modules/accounting/fiscal/fiscal-service';
-import { readFunctionalCurrency } from '@/modules/accounting/journals/account-options';
 import { completeWindow, windowProblem } from '@/modules/accounting/posted-journals/posted-query';
 import { IncomeStatementView } from '@/modules/accounting/reports/components/income-statement-view';
 import { ReportNotes } from '@/modules/accounting/reports/components/report-notes';
@@ -198,9 +197,8 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
     span.kind === 'period'
       ? { fiscalPeriodId: span.fiscalPeriodId }
       : { from: span.from, to: span.to };
-  const [read, currency, periodRead] = await Promise.all([
+  const [read, periodRead] = await Promise.all([
     load(getIncomeStatement(reportScope, branchId, comparative)),
-    readFunctionalCurrency(context.holder, null),
     span.kind === 'period' && canTenantWide(context.holder, 'fiscal_period.view')
       ? load(getFiscalPeriod(span.fiscalPeriodId))
       : Promise.resolve(null),
@@ -277,9 +275,7 @@ export default async function IncomeStatementPage({ searchParams }: IncomeStatem
     ),
   ).size;
   const resultLabel = `${lineCount} ${lineCount === 1 ? 'account' : 'accounts'} with movements`;
-  const statementView = (
-    <IncomeStatementView statement={statement} currency={currency} ledgerHref={ledgerHref} />
-  );
+  const statementView = <IncomeStatementView statement={statement} ledgerHref={ledgerHref} />;
 
   if (span.kind === 'period') {
     return frame(

@@ -205,6 +205,21 @@ test.describe('posted journals: search', () => {
     expect(url.searchParams.has('trail')).toBe(false);
   });
 
+  test('filters by type, and says so when there are none', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-approver-with-reads');
+    await enter(page, LIST, LIST_HEADING);
+    await visit(page, WINDOW_URL, LIST_HEADING);
+
+    await selectMuiOption(page, 'Type', /^Reversal$/);
+    await expect(page).toHaveURL(/entry_type=REVERSAL/);
+    const table = page.getByRole('main').getByRole('table');
+    await expect(table.getByText('Reversal', { exact: true }).first()).toBeVisible();
+    await expect(table.getByText('Manual', { exact: true })).toHaveCount(0);
+
+    await selectMuiOption(page, 'Type', /^Year-end closing$/);
+    await expect(mainText(page, 'No journals were posted in this window.')).toBeVisible();
+  });
+
   test('filters to Head Office (16 entries, one page) and back to All branches', async ({
     context,
     page,

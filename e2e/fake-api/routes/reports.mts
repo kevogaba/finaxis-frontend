@@ -530,6 +530,23 @@ function shiftDay(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 }
 
+/** `BooksOpening`: when the books opened, and the first day of a window they cover. ISO in, wire out. */
+function booksOpening(state: RunState) {
+  const openedOn = (state.openingBatches ?? []).find(
+    ({ status }) => status === 'POSTED',
+  )?.openingDate;
+  return {
+    openedOn: openedOn === undefined ? null : wireOfIso(openedOn),
+    coversFrom: (window: Pick<Span, 'from' | 'to'>) => {
+      const firstDay =
+        openedOn !== undefined && shiftDay(openedOn, 1) > window.from
+          ? shiftDay(openedOn, 1)
+          : window.from;
+      return firstDay <= window.to ? wireOfIso(firstDay) : null;
+    },
+  };
+}
+
 /** `ComparativeDates.window`: it starts the day after the prior date of the window's eve. */
 function comparativeSpan(span: Span): Span {
   return {
@@ -556,6 +573,7 @@ function incomeStatementFigures(state: RunState, branchId: string | null, span: 
     fiscal_period_id: span.periodId,
     from_date: wireOfIso(span.from),
     to_date: wireOfIso(span.to),
+    covers_from: booksOpening(state).coversFrom(span),
     income: {
       section: 'INCOME',
       lines: income.map((line) => line.wire),
@@ -842,18 +860,14 @@ function classifiedStatement(
   const lines = (state.classification?.lines ?? []).filter(
     (line) => line.scheme === scheme && line.inForce,
   );
-  const opened = (state.openingBatches ?? []).find((batch) => batch.status === 'POSTED');
+  const opening = booksOpening(state);
   const year = (window: Span) => {
-    const firstDay =
-      opened !== undefined && shiftDay(opened.openingDate, 1) > window.from
-        ? shiftDay(opened.openingDate, 1)
-        : window.from;
     return {
       fiscal_period_id: window.periodId,
       from_date: wireOfIso(window.from),
       to_date: wireOfIso(window.to),
-      covers_from: firstDay <= window.to ? wireOfIso(firstDay) : null,
-      books_opened_on: opened === undefined ? null : wireOfIso(opened.openingDate),
+      covers_from: opening.coversFrom(window),
+      books_opened_on: opening.openedOn,
       ...figures(
         state,
         branchId,
@@ -912,7 +926,7 @@ export const reportRoutes: readonly Route[] = [
   }),
 
   // TrialBalanceExportController: the export code with its view, at the branch or tenant-wide, before any
-  // lookup; the file has no totals, window or branch, and always includes closing journals.
+  // lookup; the file has no totals, window or branch.
   route('GET', '/api/v1/accounting/reports/trial-balance/export', (context) => {
     const access = reportAccess(context);
     const { query, state } = context;
@@ -920,12 +934,13 @@ export const reportRoutes: readonly Route[] = [
     const to = wireDateParam(query, 'to');
     const periodId = uuidParam(query, 'fiscal_period_id');
     const branchId = uuidParam(query, 'branch_id');
+    const excludeClosing = booleanParam(query, 'exclude_closing_journals');
 
     if (branchId === null) requirePermission(access, EXPORT_CODE);
     else requireBranchPermission(access, EXPORT_CODE, branchId);
     const span = spanOf(state, { periodId, from, to });
     requireBranchInOrganisation(access, branchId);
-    const lines = trialBalanceLines(state, branchId, span, false);
+    const lines = trialBalanceLines(state, branchId, span, excludeClosing);
     if (lines.length > (state.reportExportCap ?? 10_000)) {
       throw problem(
         400,
@@ -988,7 +1003,14 @@ export const reportRoutes: readonly Route[] = [
           subtree_signed: figure(subtree.length, sumOf(subtree, signedFunctional)),
         };
       });
-    sendJson(context.res, 200, { items });
+    sendJson(context.res, 200, {
+      functional_currency_code: GREENFIELD_FUNCTIONAL_CURRENCY,
+      branch_id: branchId,
+      fiscal_period_id: span.periodId,
+      from_date: wireOfIso(span.from),
+      to_date: wireOfIso(span.to),
+      items,
+    });
   }),
 
   route('GET', '/api/v1/accounting/reports/income-statement', (context) => {
@@ -1004,7 +1026,9 @@ export const reportRoutes: readonly Route[] = [
     const span = spanOf(state, { periodId, from, to });
     requireBranchInOrganisation(access, branchId);
     sendJson(context.res, 200, {
+      functional_currency_code: GREENFIELD_FUNCTIONAL_CURRENCY,
       branch_id: branchId,
+      books_opened_on: booksOpening(state).openedOn,
       ...incomeStatementFigures(state, branchId, span),
       comparative: comparative
         ? incomeStatementFigures(state, branchId, comparativeSpan(span))
@@ -1032,6 +1056,7 @@ export const reportRoutes: readonly Route[] = [
     sendJson(context.res, 200, {
       functional_currency_code: GREENFIELD_FUNCTIONAL_CURRENCY,
       branch_id: branchId,
+      books_opened_on: booksOpening(state).openedOn,
       ...balanceSheetFigures(state, branchId, asOf),
       comparative: comparative ? balanceSheetFigures(state, branchId, priorYear(asOf)) : null,
     });
@@ -1139,6 +1164,9 @@ export const reportRoutes: readonly Route[] = [
 
     sendJson(context.res, 200, {
       account_id: account.id,
+      account_code: account.code,
+      account_name: account.name,
+      account_class: account.accountClass,
       branch_id: branchId,
       from_date: wireOfIso(from),
       to_date: wireOfIso(to),

@@ -53,7 +53,7 @@ export async function getTrialBalance(
 
 /**
  * The platform path of the trial balance CSV for our own URL's parameters: a period, or an ISO
- * window, and a branch. `null` when they aren't usable. The file always includes closing journals.
+ * window, a branch, and whether to leave closing journals out. `null` when they aren't usable.
  */
 export function trialBalanceExportPath(params: URLSearchParams): string | null {
   const { scope, branchId } = parsePeriodicReportQuery(params);
@@ -64,7 +64,11 @@ export function trialBalanceExportPath(params: URLSearchParams): string | null {
     scope.kind === 'period'
       ? { fiscalPeriodId: scope.fiscalPeriodId }
       : { from: scope.from ?? '', to: scope.to ?? '' };
-  return `${REPORTS}/trial-balance/export${toQueryString(scopeQuery(span, branchId))}`;
+  return `${REPORTS}/trial-balance/export${toQueryString({
+    ...scopeQuery(span, branchId),
+    exclude_closing_journals:
+      params.get('exclude_closing_journals') === 'true' ? 'true' : undefined,
+  })}`;
 }
 
 /**

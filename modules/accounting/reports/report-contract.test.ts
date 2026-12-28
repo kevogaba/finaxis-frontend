@@ -152,6 +152,8 @@ function movement(overrides: Record<string, unknown> = {}) {
 function ledgerPage(overrides: Record<string, unknown> = {}) {
   return {
     account_id: ACCOUNT,
+    account_code: '1000-1.2',
+    account_name: 'Cash on hand',
     branch_id: null,
     from_date: '01-01-2026',
     to_date: '07-09-2026',
@@ -208,8 +210,11 @@ describe('ledgerPageSchema (contract F.2)', () => {
 });
 
 describe('accountRollupSchema (contract F.2)', () => {
-  it('parses a rollup item with parent_account_id null and depth 1, its zeros trimmed', () => {
+  it('parses a rollup item with parent_account_id null and depth 1, its amounts with every decimal of the currency', () => {
     const rollup = accountRollupSchema.parse({
+      functional_currency_code: 'KES',
+      from_date: '01-01-2026',
+      to_date: '07-09-2026',
       items: [
         {
           account_id: ACCOUNT,
@@ -230,7 +235,7 @@ describe('accountRollupSchema (contract F.2)', () => {
       accountClass: 'ASSET',
       parentAccountId: null,
       depth: 1,
-      ownSigned: '0',
+      ownSigned: '0.00',
       subtreeSigned: '98765432110379258.21',
     });
   });
@@ -245,6 +250,7 @@ describe('balanceSheetSchema (contract F.2)', () => {
     const sheet = balanceSheetSchema.parse({
       functional_currency_code: 'KES',
       branch_id: null,
+      books_opened_on: null,
       as_of_date: '07-09-2026',
       assets: section(
         'ASSETS',
@@ -293,6 +299,7 @@ describe('comparative figures (contract F.2, AG-24)', () => {
     const sheet = balanceSheetSchema.parse({
       functional_currency_code: 'KES',
       branch_id: null,
+      books_opened_on: null,
       as_of_date: '07-09-2026',
       assets: section('ASSETS', [], '0'),
       liabilities: section('LIABILITIES', [], '0'),
@@ -324,9 +331,12 @@ describe('comparative figures (contract F.2, AG-24)', () => {
   it('parses the income statement a year earlier', () => {
     const statement = incomeStatementSchema.parse({
       branch_id: null,
+      functional_currency_code: 'KES',
+      books_opened_on: '31-12-2025',
       fiscal_period_id: PERIOD,
       from_date: '01-01-2026',
       to_date: '31-01-2026',
+      covers_from: '01-01-2026',
       income: section('INCOME', [], '0'),
       expenses: section('EXPENSES', [], '0'),
       net_income: '0',
@@ -334,6 +344,7 @@ describe('comparative figures (contract F.2, AG-24)', () => {
         fiscal_period_id: null,
         from_date: '01-01-2025',
         to_date: '31-01-2025',
+        covers_from: '01-01-2025',
         income: section('INCOME', [], '12.500000'),
         expenses: section('EXPENSES', [], '0'),
         net_income: '12.500000',
@@ -342,18 +353,23 @@ describe('comparative figures (contract F.2, AG-24)', () => {
     expect(statement.comparative).toMatchObject({
       fromDate: '01-01-2025',
       toDate: '31-01-2025',
-      netIncome: '12.5',
+      netIncome: '12.50',
+      coversFrom: '01-01-2025',
+      booksOpenedOn: '31-12-2025',
     });
   });
 });
 
 describe('incomeStatementSchema (contract F.2)', () => {
-  it('parses an income statement with no functional currency field', () => {
+  it('parses an income statement in its functional currency, with what the books cover', () => {
     const statement = incomeStatementSchema.parse({
       branch_id: null,
+      functional_currency_code: 'KES',
+      books_opened_on: '31-12-2025',
       fiscal_period_id: PERIOD,
       from_date: '01-01-2026',
       to_date: '31-01-2026',
+      covers_from: '01-01-2026',
       income: section(
         'INCOME',
         [
@@ -377,20 +393,23 @@ describe('incomeStatementSchema (contract F.2)', () => {
     expect(statement.comparative).toBeNull();
     expect(statement.fiscalPeriodId).toBe(PERIOD);
     expect(statement.income.lines[0]).toMatchObject({
-      signedAmount: '-134215',
-      amount: '134215',
+      signedAmount: '-134215.00',
+      amount: '134215.00',
     });
-    expect(statement.income.total).toBe('134215');
-    expect(statement.netIncome).toBe('134215');
+    expect(statement.income.total).toBe('134215.00');
+    expect(statement.netIncome).toBe('134215.00');
     expect(statement.fromDate).toBe('01-01-2026');
   });
 
   it('tolerates an unknown section', () => {
     const statement = incomeStatementSchema.parse({
       branch_id: null,
+      functional_currency_code: 'KES',
+      books_opened_on: '31-12-2025',
       fiscal_period_id: null,
       from_date: '01-01-2026',
       to_date: '31-01-2026',
+      covers_from: '01-01-2026',
       income: section('OTHER', [], '0'),
       expenses: section('EXPENSES', [], '0'),
       net_income: '0',

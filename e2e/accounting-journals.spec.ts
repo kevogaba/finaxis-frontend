@@ -187,6 +187,42 @@ test.describe('manual journals: the list', () => {
     expect(url.searchParams.has('trail')).toBe(false);
   });
 
+  test('finds a journal by its title, and lists one branch', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-approver-with-reads');
+    await enter(page, JOURNALS, JOURNALS_HEADING);
+
+    const title = titleOf(45);
+    const search = page.getByRole('main').getByRole('searchbox', { name: 'Search' });
+    await search.fill(title.toUpperCase());
+    await search.press('Enter');
+    await expect(page).toHaveURL(/q=/);
+    await expectTitles(page, [title]);
+
+    await selectMuiOption(page, 'Branch', /^Westlands Branch$/);
+    await expect(page).toHaveURL(/branch_id=/);
+  });
+
+  test('names a branch it does not know in the filter, and can clear it', async ({
+    context,
+    page,
+  }, testInfo) => {
+    await authenticate(context, testInfo, 'accounting-as-approver-with-reads');
+    const unknown = '0badbeef-0000-4000-8000-000000000000';
+    await enter(page, JOURNALS, JOURNALS_HEADING);
+    await page.goto(`${JOURNALS}?branch_id=${unknown}`);
+
+    const main = page.getByRole('main');
+    await expect(main.getByRole('combobox', { name: 'Branch' })).toHaveText('Branch 0badbeef');
+    await expect(main.getByText('No journals match these filters.')).toBeVisible();
+
+    await selectMuiOption(page, 'Branch', /^Every branch$/);
+    await expect(page).not.toHaveURL(/branch_id=/);
+    await expect(main.getByRole('table', { name: LIST_TABLE })).toBeVisible();
+  });
+
   test('filters to Pending approval (five rows) and clears back', async ({
     context,
     page,

@@ -1200,6 +1200,14 @@ export const manualJournalRoutes: readonly Route[] = [
     if (status !== null && !STATUSES.includes(status)) {
       throw invalidParameter('The status is not valid.');
     }
+    const branchId = query.get('branch_id');
+    if (branchId !== null && !UUID.test(branchId)) {
+      throw invalidParameter('The branch_id parameter must be a uuid.');
+    }
+    const search = query.get('q')?.trim().toLowerCase();
+    if (search !== undefined && (search.length < 1 || Array.from(search).length > 100)) {
+      throw invalidParameter('The search text must be 1 to 100 characters.');
+    }
     const cursor = query.get('cursor');
     if (cursor !== null && !UUID.test(cursor)) throw invalidParameter('The cursor is not valid.');
     const from = windowBoundOf(query.get('from'), 'from');
@@ -1209,6 +1217,13 @@ export const manualJournalRoutes: readonly Route[] = [
     // A date window excludes a draft with no posting date.
     const matching = journalsOf(context.state)
       .filter((journal) => status === null || journal.status === status)
+      .filter((journal) => branchId === null || journal.branchId === branchId.toLowerCase())
+      .filter(
+        (journal) =>
+          search === undefined ||
+          journal.title.toLowerCase().includes(search) ||
+          (journal.externalReference?.toLowerCase().startsWith(search) ?? false),
+      )
       .filter(
         (journal) =>
           (from === null && to === null) ||

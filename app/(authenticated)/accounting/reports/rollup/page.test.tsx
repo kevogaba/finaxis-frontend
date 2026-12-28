@@ -27,12 +27,6 @@ vi.mock('@/modules/accounting/posted-journals/posted-service', () => ({
     postedBranchOptions(scope, profile) as unknown,
 }));
 
-const readFunctionalCurrency = vi.fn();
-vi.mock('@/modules/accounting/journals/account-options', () => ({
-  readFunctionalCurrency: (holder: unknown, index: unknown) =>
-    readFunctionalCurrency(holder, index) as unknown,
-}));
-
 const getFiscalPeriod = vi.fn();
 vi.mock('@/modules/accounting/fiscal/fiscal-service', () => ({
   getFiscalPeriod: (id: string) => getFiscalPeriod(id) as unknown,
@@ -77,11 +71,15 @@ const { default: RollupPage } = await import('./page');
 
 const HEAD_OFFICE = '0196c8a2-7d2f-7b1e-8a55-000000000001';
 const WESTLANDS = '0196c8a2-7d2f-7b1e-8a55-000000000002';
+const PERIOD = '0196c8a2-7d2f-7b1e-8a55-000000000777';
 const ROOT = '0196c8a2-7d2f-7b1e-8a55-0000000000r0';
 const ROOT_UUID = '0196c8a2-7d2f-7b1e-8a55-0000000000e1';
 
 function rollup(subtreeSigned = '-134215.000000') {
   return accountRollupSchema.parse({
+    functional_currency_code: 'KES',
+    from_date: '01-01-2026',
+    to_date: '07-09-2026',
     items: [
       {
         account_id: ROOT_UUID,
@@ -139,7 +137,6 @@ describe('account roll-up page', () => {
       { value: HEAD_OFFICE, label: 'Head Office' },
       { value: WESTLANDS, label: 'Westlands' },
     ]);
-    readFunctionalCurrency.mockReset().mockResolvedValue(null);
     getFiscalPeriod.mockReset();
     reportReads.getAccountRollup.mockReset().mockResolvedValue(rollup());
   });
@@ -179,21 +176,12 @@ describe('account roll-up page', () => {
     expect(screen.getByRole('link', { name: 'Whole chart' })).toBeInTheDocument();
   });
 
-  it('reads the functional currency with settings.view and formats with KES', async () => {
+  it('shows the currency and the window the roll-up names, a period without its read too', async () => {
     resolved(TENANT);
-    readFunctionalCurrency.mockResolvedValue('KES');
-    await show('from=2026-01-01&to=2026-09-07');
+    await show(`fiscal_period_id=${PERIOD}`);
 
-    expect(readFunctionalCurrency).toHaveBeenCalledWith(expect.anything(), null);
+    expect(getFiscalPeriod).not.toHaveBeenCalled();
     expect(screen.getAllByText('KES 134,215.00 Cr').length).toBeGreaterThan(0);
-  });
-
-  it('says the amounts are in the functional currency when the currency is unknown', async () => {
-    resolved(TENANT);
-    await show('from=2026-01-01&to=2026-09-07');
-
-    expect(
-      screen.getByText("Amounts are in the organisation's functional currency."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/1 Jan 2026 to 7 Sep 2026/)).toBeInTheDocument();
   });
 });

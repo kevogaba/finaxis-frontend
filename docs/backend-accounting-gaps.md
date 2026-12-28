@@ -27,15 +27,14 @@ Previous through a bounded `trail` of earlier cursors in the URL. No total is sh
 **Ask of the platform (optional).** Offer `total_items` or an offset page on the chart and manual
 journal lists so they match the rest of the API.
 
-## AG-2. The chart list has one filter (P1, Open)
+## AG-2. The chart list has one filter (P1, Answered)
 
-**Gap.** `GET /accounting/gl-accounts` accepts `cursor`, `size` and `control` only. No search by code
-or name, and no filter by class, usage, status, parent or currency.
+**Gap.** `GET /accounting/gl-accounts` accepted `cursor`, `size` and `control` only.
 
-**Frontend handling.** A flat list with the `control` filter. There is no status filter, so a
-"pending approval" view of accounts cannot be a query; see AG-3. With a large chart the list is
-browsed by cursor, which is slow to navigate. **Ask.** `code`/`name` search and `status`, `class`,
-`parent_account_id` filters.
+**Frontend handling.** The chart is searched (AG-8) and filtered by status, class, control and balance watch.
+
+**Resolution.** `status`, `account_class`, `account_usage`, `currency_code` and `balance_watch`, in the platform's list filters pull request.
+There is no filter by parent: the roll-up shows an account's sub-accounts.
 
 ## AG-3. No cross-resource accounting approval queue or count (P1, Closed)
 
@@ -53,14 +52,15 @@ tolerances have status filters; manual journals have a `status` filter.
 are reached from their own lists and records. Counts come from the page that was read, never from
 a scan. **Ask.** A pending-approval count and a cross-resource list, or the missing filters.
 
-## AG-4. Journal search needs a date window and has no other filters (P2, Open)
+## AG-4. Journal search needs a date window and has few filters (P2, Partly answered)
 
-**Gap.** `GET /accounting/journals` requires `from` and `to` and filters only by `branch_id` and
-`fiscal_period_id`. No filter by account, status, source, amount or text; entry numbers are found
+**Gap.** `GET /accounting/journals` requires `from` and `to` and filtered only by `branch_id` and `fiscal_period_id`; entry numbers are found
 only by `/by-number/{entry_number}`.
 
-**Frontend handling.** A required date window (defaulted to the current period), a branch filter,
-and a "go to entry number" box. **Ask.** `gl_account_id`, `source` and amount filters.
+**Frontend handling.** A required date window (defaulted to the year to date), a branch and a type filter, and a "go to entry number" box. An
+account's journals are its ledger.
+
+**Resolution.** `entry_type`, in the platform's list filters pull request. **Still open:** amount and source filters.
 
 ## AG-5. No reference-data endpoints (P2, Open)
 
@@ -187,7 +187,7 @@ ledger's is, and make the keyset cursors share one envelope and one error status
 - **AG-16: no accounting read of the functional currency.** The UI reads `base_currency` with `settings.view`,
   else derives it from a profit-and-loss account, else treats it as unknown and leaves balance to the server.
   Ask: `functional_currency_code` on the journal, or an accounting settings read.
-- **AG-17: the manual-journal list has no total, branch filter or text search.** The approvals area therefore
+- **AG-17: the manual-journal list has no total, branch filter or text search. Answered:** `branch_id` and `q` (a part of the title, or the start of the external reference), in the platform's list filters pull request. The list is still without a total; the approvals count is AG-3's. How it was: The approvals area therefore
   shows no count. Ask: `total_items` or a pending count, and `branch_id` and `q` filters.
 - **AG-3 (extended): exchange rates and tolerances** are listable by status (G.2) but join the approvals area
   with their own later-release slice.
@@ -225,11 +225,11 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 
 Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 
-- **AG-22: the ledger page carries no account code, name or class.** `AccountLedgerPageResponse` names the
+- **AG-22: the ledger page carries no account code, name or class. Answered:** the ledger page has `account_code`, `account_name` and `account_class`, in the platform's report facts pull request. How it was: `AccountLedgerPageResponse` names the
   account by id only, so a reader without `gl_account.view` cannot title the ledger. The UI names it through
   one roll-up read rooted at the account over the ledger's window and branch (R8). Ask: `account_code`,
   `account_name` and `account_class` on `AccountLedgerPageResponse`.
-- **AG-23: the roll-up and the income statement carry no `functional_currency_code`.** The trial balance and
+- **AG-23: the roll-up and the income statement carry no `functional_currency_code`. Answered:** both have `functional_currency_code`, in the platform's report facts pull request. How it was: The trial balance and
   the balance sheet carry one, so the UI reads the currency with `settings.view` (AG-16) for these two. Ask:
   add `functional_currency_code` to the roll-up and income statement responses, as the other two have.
 - **AG-24 (resolved by the platform at `d157449` and adopted): no report offers a comparative period.** The statements take one window (or one `as_of`), so a
@@ -244,7 +244,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   expires after 30 minutes and seals one position, so Previous needs earlier tokens the client cannot hold in
   a URL. The ledger offers First page and Next only (R7). Ask: a `prev_cursor`, or a short server-held cursor
   id that the client can keep in the URL.
-- **AG-27: the roll-up response carries no window.** `AccountRollupResponse` is `{items}` only. In period mode,
+- **AG-27: the roll-up response carries no window. Answered:** the roll-up has its currency, branch, period and dates, in the platform's report facts pull request. How it was: `AccountRollupResponse` is `{items}` only. In period mode,
   a reader without `fiscal_period.view` cannot resolve the period's dates, so a roll-up row's ledger link falls
   back to the ledger's default window instead of the roll-up's. Ask: return `from_date` and `to_date` (and the
   period id) on the roll-up response, then link with them.
@@ -262,7 +262,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-28: a manual journal has no preview.** A settlement line's realised gain or loss, an over-settlement and
   a rate outside the tolerance only show on submit or approve. Ask: a preview route like the posting rules' one,
   answering the lines as they would post and the first refusal.
-- **AG-29: a close doesn't name its closing journals.** Neither the close response nor the close evidence lists
+- **AG-29: a close doesn't name its closing journals. Answered:** the search filters by `entry_type`, in the platform's list filters pull request. A closed year links to its closing journals. How it was: Neither the close response nor the close evidence lists
   them, and the journal search has no entry-type filter. The year record links to every journal dated the year's
   last day instead. Ask: the closing journal ids on the close evidence, or an `entry_type` filter on the search.
 - **AG-30: a close request isn't checked until it is approved.** A year-end request with no retained earnings
@@ -316,7 +316,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
 - **AG-51: nothing lists the accounts over their balance-watch threshold.** Only the scheduled sweep measures it, as
   counts in metrics. The chart has no `balance_watch` filter either. Ask: a paged read of watched accounts with
   their balance and threshold.
-- **AG-52: the trial balance export can't leave closing journals out,** though the report can. Ask:
+- **AG-52: the trial balance export can't leave closing journals out,. Answered:** `exclude_closing_journals` on the export, in the platform's report facts pull request. The file has the figures on the page. How it was: though the report can. Ask:
   `exclude_closing_journals` on the export.
 - **AG-53: nothing serves the account roles, or says what uses a mapping set.** The 20 roles, their classes and
   the control-account rule are copied into the frontend (`modules/accounting/mapping-sets/account-roles.ts`). No
@@ -346,7 +346,7 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   needs `regulatory_policy.view`; anyone else is offered English. No route reads one template either, so a request
   names a template that is no longer offered by a short id. Ask: the languages on the tenant's template list, and the
   template's name and version on an adoption.
-- **AG-60: the balance sheet and the income statement don't say when the books opened.** A year before go-live their
+- **AG-60: the balance sheet and the income statement don't say when the books opened. Answered:** `books_opened_on` on both and `covers_from` on the income statement, in the platform's report facts pull request. How it was: A year before go-live their
   `comparative` is all zeros, with nothing to tell that apart from a year without postings; the cash flow and changes in
   equity carry `books_opened_on` and `covers_from`. The pages say the books may not have been open. Ask: the same two
   fields on these two statements.

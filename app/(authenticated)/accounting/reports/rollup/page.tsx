@@ -21,11 +21,10 @@ import {
 } from '@/components/data-display/list-toolbar';
 import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
-import { fromWireDate, toWireDate } from '@/lib/accounting/wire-date';
+import { fromWireDate } from '@/lib/accounting/wire-date';
 import { load } from '@/lib/api/load';
 import { toSearchParams } from '@/lib/api/query-string';
 import { accountingWorkspace } from '@/modules/accounting/accounting-module';
-import { readFunctionalCurrency } from '@/modules/accounting/journals/account-options';
 import { getFiscalPeriod } from '@/modules/accounting/fiscal/fiscal-service';
 import { completeWindow, windowProblem } from '@/modules/accounting/posted-journals/posted-query';
 import { ReportNotes } from '@/modules/accounting/reports/components/report-notes';
@@ -51,7 +50,6 @@ const DESCRIPTION =
   "The chart as a tree, with each account's own movement and its sub-accounts' movement.";
 const FORBIDDEN_DESCRIPTION = 'Reports need the report view permission.';
 const NO_PERIOD_NAME = 'the chosen period';
-const NOTE_CURRENCY = "Amounts are in the organisation's functional currency.";
 const NOT_IN_CHART = "That account isn't in the chart.";
 
 /** The span the report covers: one fiscal period, or an ISO window with both ends. */
@@ -65,7 +63,7 @@ interface RollupPageProps {
 /**
  * The account roll-up over a fiscal period or a date window, rooted at a chart account or the whole
  * chart (R1, R4-R6, R12). The URL is made canonical first; a window the platform would refuse is named
- * and never sent; then the one report read. The functional currency is read with `settings.view`.
+ * and never sent; then the one report read.
  */
 export default async function RollupPage({ searchParams }: RollupPageProps) {
   const params = toSearchParams(await searchParams);
@@ -164,7 +162,7 @@ export default async function RollupPage({ searchParams }: RollupPageProps) {
     </>
   );
 
-  const baseNotes = reportNotes({
+  const notes = reportNotes({
     scope: context.scope,
     branchId: branch.branchId,
     branchName,
@@ -178,23 +176,22 @@ export default async function RollupPage({ searchParams }: RollupPageProps) {
         <Box sx={{ display: 'grid', gap: 1.5, px: 4, py: 3 }}>
           <Alert severity="warning">{windowProblemMessage(problem, false)}</Alert>
         </Box>,
-        baseNotes,
+        notes,
         [],
         'No report run',
       );
     }
   }
 
-  // The period's name and dates are read only where the holder may (R5, R8); the currency with settings.view.
+  // The period's name is read only where the holder may (R5).
   const readName = span.kind === 'period' && canTenantWide(context.holder, 'fiscal_period.view');
   const readRange: ReportScope =
     span.kind === 'period'
       ? { fiscalPeriodId: span.fiscalPeriodId }
       : { from: span.from, to: span.to };
-  const [result, periodResult, currency] = await Promise.all([
+  const [result, periodResult] = await Promise.all([
     load(getAccountRollup(readRange, branch.branchId, rootAccountId)),
     readName ? load(getFiscalPeriod(span.fiscalPeriodId)) : null,
-    readFunctionalCurrency(context.holder, null),
   ]);
   // Only a period read carries dates; a window's result is null here.
   const period = periodResult?.ok ? periodResult.value : null;
@@ -203,14 +200,6 @@ export default async function RollupPage({ searchParams }: RollupPageProps) {
     periodName === null
       ? []
       : [{ label: `Fiscal period: ${periodName}`, removeParam: 'fiscal_period_id' }];
-  // The dates a ledger link opens with: the window, else the period's dates when they were read.
-  const windowIso: { from: string; to: string } | null =
-    span.kind === 'window'
-      ? { from: span.from, to: span.to }
-      : period !== null
-        ? { from: fromWireDate(period.startDate), to: fromWireDate(period.endDate) }
-        : null;
-  const notes = currency === null ? [...baseNotes, NOTE_CURRENCY] : baseNotes;
 
   if (!result.ok) {
     if (
@@ -273,35 +262,27 @@ export default async function RollupPage({ searchParams }: RollupPageProps) {
     );
   }
 
-  const items = result.value.items;
+  const { items, fromDate, toDate, functionalCurrencyCode } = result.value;
   const root =
     rootAccountId === null ? null : items.find((node) => node.accountId === rootAccountId);
   const drillHref = (accountId: string) =>
     reportHref(PATH, { ...scopeQuery, branch_id: branch.branchId, root_account_id: accountId });
   const ledgerHref = (accountId: string) =>
     reportHref(`/accounting/reports/ledger/${accountId}`, {
-      from: windowIso?.from,
-      to: windowIso?.to,
+      from: fromWireDate(fromDate),
+      to: fromWireDate(toDate),
       branch_id: branch.branchId,
     });
-  const datesLine =
-    span.kind === 'window'
-      ? { from: toWireDate(span.from), to: toWireDate(span.to) }
-      : period !== null
-        ? { from: period.startDate, to: period.endDate }
-        : null;
 
   return frame(
     <>
       <Box sx={{ display: 'grid', gap: 1.5, px: 4, pt: 3, pb: 2 }}>
-        {datesLine !== null && (
-          <ReportScopeLine
-            fromDate={datesLine.from}
-            toDate={datesLine.to}
-            periodName={periodName}
-            branchLabel={branchLabel}
-          />
-        )}
+        <ReportScopeLine
+          fromDate={fromDate}
+          toDate={toDate}
+          periodName={periodName}
+          branchLabel={branchLabel}
+        />
         {root !== null && root !== undefined && (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {`Rolled up from ${root.accountCode} ${root.accountName}`}
@@ -315,7 +296,7 @@ export default async function RollupPage({ searchParams }: RollupPageProps) {
       </Box>
       <RollupTable
         items={items}
-        currency={currency}
+        currency={functionalCurrencyCode}
         rootAccountId={rootAccountId}
         drillHref={drillHref}
         ledgerHref={ledgerHref}

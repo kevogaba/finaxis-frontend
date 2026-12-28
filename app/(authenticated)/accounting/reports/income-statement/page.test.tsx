@@ -38,12 +38,6 @@ vi.mock('@/modules/accounting/fiscal/fiscal-service', () => ({
   getFiscalPeriod: (periodId: unknown) => getFiscalPeriod(periodId) as unknown,
 }));
 
-const readFunctionalCurrency = vi.fn();
-vi.mock('@/modules/accounting/journals/account-options', () => ({
-  readFunctionalCurrency: (holder: unknown, index: unknown) =>
-    readFunctionalCurrency(holder, index) as unknown,
-}));
-
 vi.mock('@/lib/api/load', async () => {
   const { describeProblem } = await import('@/lib/api/problem');
   return {
@@ -82,6 +76,9 @@ const WINDOW_TOO_WIDE = 'A report covers at most 366 days. Narrow the dates.';
 
 function statement(overrides: Record<string, unknown> = {}) {
   return incomeStatementSchema.parse({
+    functional_currency_code: 'KES',
+    books_opened_on: null,
+    covers_from: '01-01-2026',
     branch_id: null,
     fiscal_period_id: null,
     from_date: '01-01-2026',
@@ -147,7 +144,6 @@ describe('income statement page', () => {
     postedBranchOptions.mockReset().mockResolvedValue([]);
     getIncomeStatement.mockReset().mockResolvedValue(statement());
     getFiscalPeriod.mockReset().mockResolvedValue({ name: 'August 2026' });
-    readFunctionalCurrency.mockReset().mockResolvedValue('KES');
     resolved(['accounting_report.view']);
   });
 

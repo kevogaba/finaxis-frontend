@@ -16,6 +16,13 @@ const BRANCH = '0b100000-0000-4000-8000-00000000000a';
 const params = (query: string) => new URLSearchParams(query);
 
 describe('parsePostedJournalsQuery', () => {
+  it('reads a known entry type, and drops any other', () => {
+    const read = (query: string) => parsePostedJournalsQuery(new URLSearchParams(query)).entryType;
+    expect(read('entry_type=CLOSING')).toBe('CLOSING');
+    expect(read('entry_type=closing')).toBeNull();
+    expect(read('')).toBeNull();
+  });
+
   it('defaults to a page of 20 with no window, branch or cursor', () => {
     expect(DEFAULT_POSTED_PAGE_SIZE).toBe(20);
     const query = parsePostedJournalsQuery(params(''));
@@ -26,6 +33,7 @@ describe('parsePostedJournalsQuery', () => {
       from: null,
       to: null,
       branchId: null,
+      entryType: null,
       malformed: false,
     });
   });

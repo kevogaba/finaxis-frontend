@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseChartQuery } from './chart-query';
+import { isChartFiltered, parseChartQuery, WHOLE_CHART } from './chart-query';
 
 describe('parseChartQuery', () => {
   it('reads control as true, false, or absent (all accounts)', () => {
@@ -11,6 +11,23 @@ describe('parseChartQuery', () => {
   it('treats any other control value as absent', () => {
     expect(parseChartQuery(new URLSearchParams('control=x')).control).toBeNull();
     expect(parseChartQuery(new URLSearchParams('control=1')).control).toBeNull();
+  });
+
+  it('keeps a filter it knows and drops any other', () => {
+    const read = (query: string) => parseChartQuery(new URLSearchParams(query));
+    expect(read('status=DRAFT&account_class=EQUITY&balance_watch=CLEARING')).toMatchObject({
+      status: 'DRAFT',
+      accountClass: 'EQUITY',
+      balanceWatch: 'CLEARING',
+    });
+    // The chart never lists a cancelled draft.
+    expect(read('status=CANCELLED&account_class=x&balance_watch=')).toEqual(WHOLE_CHART);
+  });
+
+  it('knows when the list leaves accounts out', () => {
+    expect(isChartFiltered(WHOLE_CHART)).toBe(false);
+    expect(isChartFiltered({ ...WHOLE_CHART, control: false })).toBe(true);
+    expect(isChartFiltered({ ...WHOLE_CHART, balanceWatch: 'SUSPENSE' })).toBe(true);
   });
 
   it('trims the search, and reads a blank one as none', () => {

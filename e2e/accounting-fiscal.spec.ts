@@ -428,6 +428,11 @@ test.describe('fiscal calendar: year-end close', () => {
 
     await visit(page, yearPath(FY2026), 'Fiscal year 2026');
     await expect(mainText(page, 'This year is closed.')).toBeVisible();
+    await page.getByRole('main').getByRole('link', { name: 'Closing journals' }).click();
+    await expect(page).toHaveURL(/entry_type=CLOSING/);
+    const journals = page.getByRole('main').getByRole('table');
+    await expect(journals.getByText('Year-end closing', { exact: true }).first()).toBeVisible();
+    await visit(page, yearPath(FY2026), 'Fiscal year 2026');
     await page
       .getByRole('main')
       .getByRole('link', { name: 'Trial balance before closing' })

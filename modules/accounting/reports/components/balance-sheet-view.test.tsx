@@ -12,6 +12,7 @@ const EARNINGS = 'Current earnings (profit not yet closed to retained earnings)'
 const wire = {
   functional_currency_code: 'KES',
   branch_id: null,
+  books_opened_on: null,
   as_of_date: '07-09-2026',
   assets: {
     section: 'ASSETS',
@@ -156,10 +157,16 @@ describe('BalanceSheetView', () => {
     expect(screen.queryByText(/no figures as of 7 Sep 2025/)).not.toBeInTheDocument();
   });
 
-  it('says so when there is nothing a year earlier', () => {
+  // A branch can have nothing yet long after the institution's books opened.
+  it.each([
+    [null, ' Your books may not have been open then.'],
+    ['31-12-2025', ' Your books opened on 31 Dec 2025.'],
+    ['31-12-2024', ''],
+  ])('says so when there is nothing a year earlier (books opened %s)', (booksOpenedOn, reason) => {
     const nil = { total: '0', lines: [] };
     const compared = balanceSheetSchema.parse({
       ...wire,
+      books_opened_on: booksOpenedOn,
       comparative: {
         as_of_date: '07-09-2025',
         assets: { section: 'ASSETS', ...nil },
@@ -173,10 +180,8 @@ describe('BalanceSheetView', () => {
     });
     renderWithProviders(<BalanceSheetView sheet={compared} ledgerHref={ledgerHref} />);
 
-    expect(
-      screen.getByText(
-        'There are no figures as of 7 Sep 2025. Your books may not have been open then.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('note').textContent.trim()).toBe(
+      `There are no figures as of 7 Sep 2025.${reason}`,
+    );
   });
 });

@@ -7439,6 +7439,8 @@ const BUILDERS = {
   'accounting-close-approval-as-all-roles': closeApprovalActingAs('allRoles'),
   // Year-end close: December 2026 is the year's last open period.
   'accounting-year-end-as-all-roles': yearEndActingAs('allRoles'),
+  'accounting-year-end-as-exporter': () =>
+    withBaselineGrants(yearEndActingAs('allRoles')(), ['accounting_report.export']),
   // Slice 4. The approver and the all-roles member at Head Office (a Head Office journal posts
   // there), and the no-accounting member with only a Head Office branch-scoped journal.view grant.
   'accounting-at-head-office-as-approver': accountingAtHeadOffice('approver'),

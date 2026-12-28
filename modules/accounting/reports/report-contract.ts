@@ -1,13 +1,12 @@
 import { z } from 'zod';
-import { trimToMinorUnit, trimTrailingZeros } from '@/lib/accounting/money';
+import { trimToMinorUnit } from '@/lib/accounting/money';
 import { businessDateSchema, uuidSchema } from '@/lib/api/wire';
 
 /**
  * Wire shapes for the accounting reports (contract F.2). Every wire field is snake_case; the
  * camelCase transform lives only here. Amounts are decimal strings end to end (A.4, R9): a functional
  * amount is trimmed by the functional currency's minor unit, an own-currency amount by its own
- * currency, and a statement (which carries no currency on the wire) by its own trailing zeros only:
- * the page formats it in the functional currency's own minor unit. A zero the
+ * currency. A zero the
  * platform fills in arrives as `0` and stays `0`. Dates are `dd-MM-yyyy` (`businessDateSchema`).
  * Enum-like fields (`account_class`, `section`, `entry_type`, `source_module`) are open strings, so a
  * value the backend adds displays as `Unknown (VALUE)` (see reference-data).
@@ -117,11 +116,13 @@ const ledgerMovementWire = z.object({
 /**
  * `AccountLedgerPageResponse`: one page of movements, oldest first. `next_cursor` is the sealed
  * token (kept unchanged; its shape is checked by `isLedgerCursor` where it is read), `null` on the
- * last page. There is no account code, name or class (AG-22).
+ * last page.
  */
 export const ledgerPageSchema = z
   .object({
     account_id: uuidSchema,
+    account_code: z.string(),
+    account_name: z.string(),
     branch_id: uuidSchema.nullable(),
     from_date: businessDateSchema,
     to_date: businessDateSchema,
@@ -139,6 +140,8 @@ export const ledgerPageSchema = z
     const own = wire.account_currency_code;
     return {
       accountId: wire.account_id,
+      accountCode: wire.account_code,
+      accountName: wire.account_name,
       branchId: wire.branch_id,
       fromDate: wire.from_date,
       toDate: wire.to_date,
@@ -178,12 +181,14 @@ export type LedgerMovement = LedgerPage['movements'][number];
 // --- F.2 AccountRollupResponse ---------------------------------------------------------------
 
 /**
- * `AccountRollupResponse` `{ items }`: every node beneath the root in code order, not paged. The
- * figures are movements in the window and the response has no currency field, so they trim to two
- * places.
+ * `AccountRollupResponse`: the window it covers and every node beneath the root in code order, not
+ * paged. The figures are movements in the window.
  */
 export const accountRollupSchema = z
   .object({
+    functional_currency_code: z.string(),
+    from_date: businessDateSchema,
+    to_date: businessDateSchema,
     items: z.array(
       z.object({
         account_id: uuidSchema,
@@ -198,6 +203,9 @@ export const accountRollupSchema = z
     ),
   })
   .transform((wire) => ({
+    functionalCurrencyCode: wire.functional_currency_code,
+    fromDate: wire.from_date,
+    toDate: wire.to_date,
     items: wire.items.map((node) => ({
       accountId: node.account_id,
       accountCode: node.account_code,
@@ -205,8 +213,8 @@ export const accountRollupSchema = z
       accountClass: node.account_class,
       parentAccountId: node.parent_account_id,
       depth: node.depth,
-      ownSigned: trimTrailingZeros(node.own_signed),
-      subtreeSigned: trimTrailingZeros(node.subtree_signed),
+      ownSigned: trimToMinorUnit(node.own_signed, wire.functional_currency_code),
+      subtreeSigned: trimToMinorUnit(node.subtree_signed, wire.functional_currency_code),
     })),
   }));
 
@@ -306,6 +314,8 @@ export const balanceSheetSchema = balanceSheetFiguresWire
   .extend({
     functional_currency_code: z.string(),
     branch_id: uuidSchema.nullable(),
+    /** The date of the posted opening balances; `null` when there are none. */
+    books_opened_on: businessDateSchema.nullable(),
     comparative: balanceSheetFiguresWire.nullable(),
   })
   .transform((wire) => {
@@ -313,6 +323,7 @@ export const balanceSheetSchema = balanceSheetFiguresWire
     return {
       functionalCurrencyCode: functional,
       branchId: wire.branch_id,
+      booksOpenedOn: wire.books_opened_on,
       ...balanceSheetFiguresFrom(wire, functional),
       comparative:
         wire.comparative === null ? null : balanceSheetFiguresFrom(wire.comparative, functional),
@@ -344,7 +355,10 @@ const incomeStatementSectionWire = z.object({
   total: decimalSchema,
 });
 
-function statementSectionFrom(wire: z.output<typeof incomeStatementSectionWire>) {
+function statementSectionFrom(
+  wire: z.output<typeof incomeStatementSectionWire>,
+  functional: string,
+) {
   return {
     section: wire.section,
     lines: wire.lines.map((line) => ({
@@ -354,10 +368,10 @@ function statementSectionFrom(wire: z.output<typeof incomeStatementSectionWire>)
       accountClass: line.account_class,
       parentAccountId: line.parent_account_id,
       depth: line.depth,
-      signedAmount: trimTrailingZeros(line.signed_amount),
-      amount: trimTrailingZeros(line.amount),
+      signedAmount: trimToMinorUnit(line.signed_amount, functional),
+      amount: trimToMinorUnit(line.amount, functional),
     })),
-    total: trimTrailingZeros(wire.total),
+    total: trimToMinorUnit(wire.total, functional),
   };
 }
 
@@ -366,37 +380,51 @@ const incomeStatementFiguresWire = z.object({
   fiscal_period_id: uuidSchema.nullable(),
   from_date: businessDateSchema,
   to_date: businessDateSchema,
+  /** The first day of the window the books cover; `null` when they cover none of it. */
+  covers_from: businessDateSchema.nullable(),
   income: incomeStatementSectionWire,
   expenses: incomeStatementSectionWire,
   net_income: decimalSchema,
 });
 
-function incomeStatementFiguresFrom(wire: z.output<typeof incomeStatementFiguresWire>) {
+function incomeStatementFiguresFrom(
+  wire: z.output<typeof incomeStatementFiguresWire>,
+  functional: string,
+  booksOpenedOn: string | null,
+) {
   return {
     fiscalPeriodId: wire.fiscal_period_id,
     fromDate: wire.from_date,
     toDate: wire.to_date,
-    income: statementSectionFrom(wire.income),
-    expenses: statementSectionFrom(wire.expenses),
-    netIncome: trimTrailingZeros(wire.net_income),
+    coversFrom: wire.covers_from,
+    booksOpenedOn,
+    income: statementSectionFrom(wire.income, functional),
+    expenses: statementSectionFrom(wire.expenses, functional),
+    netIncome: trimToMinorUnit(wire.net_income, functional),
   };
 }
 
 /**
- * `IncomeStatementResponse`: movements in the window. It has no `functional_currency_code` and no
- * own-currency fields, so every figure drops only its trailing zeros. `comparative` is the same
- * statement a year earlier, `null` unless asked for; it names no fiscal period.
+ * `IncomeStatementResponse`: movements in the window, with no own-currency fields. `comparative` is the
+ * same statement a year earlier, `null` unless asked for; it names no fiscal period.
  */
 export const incomeStatementSchema = incomeStatementFiguresWire
   .extend({
+    functional_currency_code: z.string(),
     branch_id: uuidSchema.nullable(),
+    books_opened_on: businessDateSchema.nullable(),
     comparative: incomeStatementFiguresWire.nullable(),
   })
-  .transform((wire) => ({
-    branchId: wire.branch_id,
-    ...incomeStatementFiguresFrom(wire),
-    comparative: wire.comparative === null ? null : incomeStatementFiguresFrom(wire.comparative),
-  }));
+  .transform((wire) => {
+    const figuresFrom = (figures: z.output<typeof incomeStatementFiguresWire>) =>
+      incomeStatementFiguresFrom(figures, wire.functional_currency_code, wire.books_opened_on);
+    return {
+      functionalCurrencyCode: wire.functional_currency_code,
+      branchId: wire.branch_id,
+      ...figuresFrom(wire),
+      comparative: wire.comparative === null ? null : figuresFrom(wire.comparative),
+    };
+  });
 
 export type IncomeStatement = z.output<typeof incomeStatementSchema>;
 export type IncomeStatementSection = IncomeStatement['income'];

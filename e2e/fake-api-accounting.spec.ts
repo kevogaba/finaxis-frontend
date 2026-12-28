@@ -2354,13 +2354,12 @@ test.describe('fake API reports (slice 6, contract F)', () => {
     ).toEqual({ status: 400, code: 'invalid_parameter' });
   });
 
-  test('the income statement YTD has income 4000-1.2 amount 134215.000000, empty expenses, net_income 134215.000000 and no functional_currency_code', async ({
+  test('the income statement YTD has income 4000-1.2 amount 134215.000000, empty expenses, net_income 134215.000000 and its functional currency', async ({
     request,
   }) => {
     const headers = await contextFor(request, 'accounting-as-controller', null);
-    const raw = await read<Record<string, unknown>>(request, `${INCOME}?${YTD}`, headers);
-    expect(raw).not.toHaveProperty('functional_currency_code');
-    const body = raw as unknown as IncomeWire;
+    const body = await read<IncomeWire>(request, `${INCOME}?${YTD}`, headers);
+    expect(body).toHaveProperty('functional_currency_code', 'KES');
     expect(sectionLine(body.income, '4000-1.2').amount).toBe('134215.000000');
     expect(body.expenses.lines).toHaveLength(0);
     expect(body.net_income).toBe('134215.000000');

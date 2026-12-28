@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext, type APIResponse } from '@playwright/test';
+import { fiscalPeriodSeedId } from './fake-api/routes/fiscal-calendar.mts';
 import { glAccountSeedId } from './fake-api/routes/gl-accounts.mts';
 import { balanceWatchThresholdSeedId, type ScenarioName } from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
@@ -125,5 +126,22 @@ test.describe('fake API trial balance export', () => {
     expect((await first.text()).split('\r\n')[0]).toMatch(/^account_id,account_code,/);
     for (let count = 0; count < 4; count += 1) expect((await read()).status()).toBe(200);
     expect((await read()).status()).toBe(429);
+  });
+
+  test('leaves the closing journals out when it is asked to', async ({ request }) => {
+    const headers = await enter(request, 'accounting-year-end-as-exporter');
+    const december = `/accounting/fiscal-periods/${fiscalPeriodSeedId(2026, 12)}`;
+    const closed = await request.post(api(`${december}/close`), {
+      headers: keyed(headers),
+      data: { reason: 'Year end' },
+    });
+    expect(closed.status()).toBe(200);
+    const rows = async (query: string) => {
+      const path = `/accounting/reports/trial-balance/export?from=01-01-2026&to=31-12-2026${query}`;
+      const response = await request.get(api(path), { headers });
+      expect(response.status()).toBe(200);
+      return response.text();
+    };
+    expect(await rows('&exclude_closing_journals=true')).not.toBe(await rows(''));
   });
 });

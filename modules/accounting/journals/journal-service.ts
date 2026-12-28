@@ -18,6 +18,8 @@ export interface ManualJournalsListQuery {
   cursor: string | null;
   size: number;
   status: string | null;
+  branchId: string | null;
+  search: string | null;
   /** ISO `yyyy-MM-dd`; sent as the wire's `dd-MM-yyyy`. */
   from: string | null;
   /** ISO `yyyy-MM-dd`; sent as the wire's `dd-MM-yyyy`. */
@@ -31,6 +33,8 @@ export function listManualJournals(query: ManualJournalsListQuery) {
       cursor: query.cursor === null ? undefined : uuidSchema.parse(query.cursor),
       size: query.size,
       status: query.status ?? undefined,
+      branch_id: query.branchId === null ? undefined : uuidSchema.parse(query.branchId),
+      q: query.search ?? undefined,
       from: query.from === null ? undefined : toWireDate(query.from),
       to: query.to === null ? undefined : toWireDate(query.to),
     })}`,

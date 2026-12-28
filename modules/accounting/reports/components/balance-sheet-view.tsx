@@ -5,6 +5,7 @@ import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { formatAmount, signedSide, sumAmounts } from '@/lib/accounting/money';
+import { fromWireDate } from '@/lib/accounting/wire-date';
 import { formatBusinessDate } from '@/lib/format';
 import type { BalanceSheet, BalanceSheetSection } from '../report-contract';
 import { joinComparativeLines } from '../report-comparison';
@@ -36,6 +37,15 @@ function sectionLines(
           },
         }),
   }));
+}
+
+/** Why a date has no figures, where the opening of the books explains it: a branch may have had
+ * nothing yet, long after they opened. */
+function whyNothing({ booksOpenedOn }: BalanceSheet, asOfDate: string): string | null {
+  if (booksOpenedOn === null) return 'Your books may not have been open then.';
+  return fromWireDate(asOfDate) < fromWireDate(booksOpenedOn)
+    ? `Your books opened on ${formatBusinessDate(booksOpenedOn, 'short')}.`
+    : null;
 }
 
 /**
@@ -128,7 +138,7 @@ export function BalanceSheetView({ sheet, ledgerHref }: BalanceSheetViewProps) {
       </Typography>
       {nothingEarlier && (
         <Alert severity="info" role="note">
-          There are no figures as of {earlier}. Your books may not have been open then.
+          There are no figures as of {earlier}. {whyNothing(sheet, comparative.asOfDate)}
         </Alert>
       )}
       {sections.map((entry) => (

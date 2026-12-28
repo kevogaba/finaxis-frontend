@@ -4,6 +4,7 @@ import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { load } from '@/lib/api/load';
 import { apiGet } from '@/lib/api/tenant-api';
 import type { GlAccount } from '@/modules/accounting/chart/chart-contract';
+import { WHOLE_CHART } from '@/modules/accounting/chart/chart-query';
 import { getGlAccount, listGlAccounts } from '@/modules/accounting/chart/chart-service';
 import { settingSchema } from '@/modules/administration/settings/settings-contract';
 import type { ManualJournalLine } from './journal-contract';
@@ -40,12 +41,9 @@ export const getChartIndex = cache(async (pageCeiling?: number): Promise<ChartIn
   let cursor: string | null = null;
   for (let page = 0; page < ceiling; page += 1) {
     const result = await listGlAccounts({
+      ...WHOLE_CHART,
       cursor,
-      trail: [],
       size: ACCOUNT_OPTION_PAGE_SIZE,
-      control: null,
-      search: null,
-      malformed: false,
     });
     result.items.forEach((account) => {
       accounts.set(account.id, account);

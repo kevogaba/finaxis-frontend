@@ -78,11 +78,11 @@ describe('YearEndPreview', () => {
 });
 
 describe('YearEndClosed', () => {
-  it('links to the last day’s journals and the trial balance before closing, each by permission', () => {
+  it('links to its closing journals and the trial balance before closing, each by permission', () => {
     renderWithProviders(<YearEndClosed endDate="31-12-2026" canReadJournals canReadReports />);
-    expect(screen.getByRole('link', { name: 'Journals posted on the last day' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Closing journals' })).toHaveAttribute(
       'href',
-      '/accounting/journals?from=2026-12-31&to=2026-12-31',
+      '/accounting/journals?from=2026-12-31&to=2026-12-31&entry_type=CLOSING',
     );
     expect(screen.getByRole('link', { name: 'Trial balance before closing' })).toHaveAttribute(
       'href',

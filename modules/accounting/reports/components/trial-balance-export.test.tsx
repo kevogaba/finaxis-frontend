@@ -16,10 +16,7 @@ describe('TrialBalanceExport', () => {
 
   it("downloads the report's own span and branch", async () => {
     downloadFile.mockResolvedValue({ ok: true });
-    renderWithProviders(
-      <TrialBalanceExport query="from=2026-01-01&to=2026-01-31" includesClosing={false} />,
-    );
-    expect(screen.getByRole('group')).not.toHaveAccessibleDescription();
+    renderWithProviders(<TrialBalanceExport query="from=2026-01-01&to=2026-01-31" />);
     await userEvent.click(button());
     expect(downloadFile).toHaveBeenCalledWith(
       '/api/tenant/accounting/trial-balance/export?from=2026-01-01&to=2026-01-31',
@@ -28,17 +25,10 @@ describe('TrialBalanceExport', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('says that the file includes closing journals when the page leaves them out', () => {
-    renderWithProviders(<TrialBalanceExport query="" includesClosing />);
-    expect(screen.getByRole('group', { name: 'Trial balance export' })).toHaveAccessibleDescription(
-      'The file includes the closing journals.',
-    );
-  });
-
   it('names a refusal, and clears it on the next try', async () => {
     downloadFile.mockResolvedValueOnce({ ok: false, status: 429, code: 'rate_limit_exceeded' });
     downloadFile.mockResolvedValueOnce({ ok: true });
-    renderWithProviders(<TrialBalanceExport query="" includesClosing={false} />);
+    renderWithProviders(<TrialBalanceExport query="" />);
     await userEvent.click(button());
     expect(await screen.findByRole('alert')).toHaveTextContent('Wait a minute');
     await userEvent.click(button());
