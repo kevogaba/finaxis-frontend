@@ -30,6 +30,8 @@ import type {
   FakeStatement,
   FakeStatementLine,
   FakeCashTransfer,
+  FakeCheckoffCycle,
+  FakeCheckoffLine,
   FakeCheque,
   FakeTellerApproval,
   FakePaymentFile,
@@ -3306,6 +3308,111 @@ function statementsScenario(): RunState {
       }),
       line({ ...{ direction: 'OUT', amount: '350.00' }, details: 'TARIFF', result: 'EXPLAINED' }),
       line({ ...{ direction: 'IN', amount: '900.00' }, details: 'OPENING', result: 'IGNORED' }),
+    ],
+  };
+}
+
+// #575: the months of the employers (V118), in the 5f block.
+export const CYCLE_IDS = {
+  /** The tea factory, this month: its list waits for the payment. */
+  waiting: '5f000000-0000-4000-8000-000000001801',
+  /** The transport company, this month: nobody there owes anything. */
+  failed: '5f000000-0000-4000-8000-000000001802',
+  /** The tea factory, last month: credited, so it can only be closed. */
+  credited: '5f000000-0000-4000-8000-000000001803',
+  closed: '5f000000-0000-4000-8000-000000001804',
+} as const;
+
+const CHECK_OFF_CODES = ['checkoff.view', 'checkoff.prepare', 'employer.view'] as const;
+
+/** The tea factory's staff: two pay, and two are left out, each for a reason of its own. */
+function checkOffScenario(): RunState {
+  const state = withAdminPermission(receiptsScenario(), ...CHECK_OFF_CODES);
+  const cycle = (
+    over: Pick<FakeCheckoffCycle, 'id' | 'employerId' | 'period' | 'status'> &
+      Partial<FakeCheckoffCycle>,
+  ): FakeCheckoffCycle => ({
+    ...{ organisationId: IDS.greenfield, layoutId: FILE_LAYOUT_IDS.schedule, asOf: '2026-09-07' },
+    ...{ failure: null, schedule: null, closedAt: null, rowVersion: 2 },
+    ...{ openedBy: IDS.checker, openedAt: '2026-09-07T06:20:00Z' },
+    ...over,
+  });
+  const staff: Partial<Record<string, string | null>> = {
+    [MEMBER_IDS.daudi]: 'TF/00102',
+    [MEMBER_IDS.westlands]: 'TF/00388',
+    [MEMBER_IDS.farida]: null,
+    [MEMBER_IDS.suspended]: 'TF/00290',
+  };
+  const line = (memberId: string, over: Partial<FakeCheckoffLine> = {}): FakeCheckoffLine => ({
+    ...{ cycleId: CYCLE_IDS.waiting, memberId, type: null, reference: null, amount: '0' },
+    ...{ overdue: '0', exclusion: null, payrollNumber: staff[memberId] ?? null },
+    ...over,
+  });
+  const shares = { type: 'SHARES', reference: SHARE_IDS.ordinary } as const;
+  return {
+    ...state,
+    members: state.members?.map((member) =>
+      member.id in staff
+        ? {
+            ...member,
+            employments: [
+              {
+                ...{ id: member.id.replace(/^1e0/, '1e5'), employerId: EMPLOYER_IDS.tea },
+                ...{ fromDate: '01-01-2022' },
+                ...(staff[member.id] && { payrollNumber: staff[member.id] ?? '' }),
+              },
+            ],
+          }
+        : member,
+    ),
+    obligations: [
+      ...(state.obligations ?? []),
+      {
+        ...{ memberId: MEMBER_IDS.farida, branchId: IDS.headOffice, type: 'SHARES' },
+        ...{ reference: SHARE_IDS.ordinary, name: 'Ordinary shares' },
+        ...{ due: '750', dueSince: '2026-09-01', accepts: null },
+      },
+    ],
+    checkoffCycles: [
+      cycle({
+        ...{ id: CYCLE_IDS.waiting, employerId: EMPLOYER_IDS.tea, period: '2026-09-01' },
+        ...{ status: 'SCHEDULED', openedBy: IDS.jane },
+        schedule: {
+          ...{ lineCount: 3, excludedCount: 2, amount: '5000' },
+          madeAt: '2026-09-07T06:21:00Z',
+        },
+      }),
+      cycle({
+        ...{ id: CYCLE_IDS.failed, employerId: EMPLOYER_IDS.transport, period: '2026-09-01' },
+        ...{ status: 'OPEN', failure: 'NOTHING_EXPECTED' },
+      }),
+      cycle({
+        ...{ id: CYCLE_IDS.credited, employerId: EMPLOYER_IDS.tea, period: '2026-08-01' },
+        ...{ status: 'RECONCILED', asOf: '2026-08-03', openedAt: '2026-08-03T06:20:00Z' },
+        schedule: {
+          ...{ lineCount: 214, excludedCount: 6, amount: '1482300' },
+          madeAt: '2026-08-03T06:24:00Z',
+        },
+      }),
+      cycle({
+        ...{ id: CYCLE_IDS.closed, employerId: EMPLOYER_IDS.schools, period: '2026-07-01' },
+        ...{ status: 'CLOSED', asOf: '2026-07-02', openedAt: '2026-07-02T06:20:00Z' },
+        ...{ closedAt: '2026-07-31T15:10:00Z' },
+        schedule: {
+          ...{ lineCount: 1906, excludedCount: 31, amount: '9720450' },
+          madeAt: '2026-07-02T06:29:00Z',
+        },
+      }),
+    ],
+    checkoffLines: [
+      line(MEMBER_IDS.daudi, {
+        ...{ type: 'FEE', reference: 'cheque:5f000000-0000-4000-8000-000000000602' },
+        ...{ amount: '500', overdue: '500' },
+      }),
+      line(MEMBER_IDS.daudi, { ...shares, amount: '3000', overdue: '1000' }),
+      line(MEMBER_IDS.westlands, { ...shares, amount: '1500' }),
+      line(MEMBER_IDS.farida, { exclusion: 'NO_PAYROLL_NUMBER' }),
+      line(MEMBER_IDS.suspended, { exclusion: 'NOT_ACTIVE' }),
     ],
   };
 }
@@ -8739,6 +8846,8 @@ const BUILDERS = {
       ...['file_profile.manage', 'settlement_account.propose', 'settlement_account.approve'],
       ...['account_mapping.view', 'gl_account.view'],
     ),
+  'check-off': () => checkOffScenario(),
+  'check-off-view-only': () => withoutPermission(checkOffScenario(), 'checkoff.prepare'),
   statements: () => statementsScenario(),
   'statements-view-only': () => withoutPermission(statementsScenario(), 'statement.import'),
   // The statements alone: no account has a name.

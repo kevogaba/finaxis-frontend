@@ -1077,6 +1077,36 @@ export interface FakeReceiptPart {
   amount: string;
 }
 
+/** An employer's month (platform `checkoff_cycle`, V118). Dates `yyyy-mm-dd`. */
+export interface FakeCheckoffCycle {
+  id: string;
+  organisationId: string;
+  employerId: string;
+  /** The first day of the month. */
+  period: string;
+  status: 'OPEN' | 'BUILDING' | 'SCHEDULED' | 'REMITTED' | 'RECONCILED' | 'CLOSED';
+  layoutId: string | null;
+  asOf: string | null;
+  failure: 'NOTHING_EXPECTED' | 'NOT_ENCODABLE' | 'TOO_MANY_MEMBERS' | null;
+  schedule: { lineCount: number; excludedCount: number; amount: string; madeAt: string } | null;
+  openedBy: string | null;
+  openedAt: string;
+  closedAt: string | null;
+  rowVersion: number;
+}
+
+/** What a member should pay to one obligation, or why they are left out (`checkoff_schedule_line`). */
+export interface FakeCheckoffLine {
+  cycleId: string;
+  memberId: string;
+  type: FakeObligation['type'] | null;
+  reference: string | null;
+  amount: string;
+  overdue: string;
+  exclusion: 'LEFT_EMPLOYER' | 'NOT_ACTIVE' | 'NO_PAYROLL_NUMBER' | null;
+  payrollNumber: string | null;
+}
+
 /** A statement of a bank account or a float (platform `statement_import`, V115). Dates `yyyy-mm-dd`. */
 export interface FakeStatement {
   id: string;
@@ -1889,6 +1919,8 @@ export interface RunState {
   /** The newest last. */
   cheques?: FakeCheque[];
   statements?: FakeStatement[];
+  checkoffCycles?: FakeCheckoffCycle[];
+  checkoffLines?: FakeCheckoffLine[];
   statementLines?: FakeStatementLine[];
   differences?: FakeDifference[];
   /** What members can pay, in the order the by-laws pay it. */

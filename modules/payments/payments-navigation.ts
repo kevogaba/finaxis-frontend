@@ -1,4 +1,5 @@
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import CountertopsOutlined from '@mui/icons-material/CountertopsOutlined';
 import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
@@ -6,6 +7,7 @@ import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 import {
+  CHECKOFF_VIEW,
   PAYOUT_VIEW,
   RECEIPT_VIEW,
   SETTLEMENT_ACCOUNT_VIEW,
@@ -49,6 +51,13 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     anyBranch: true,
     // The page's other tabs, with their records.
     ownPages: /^\/payments\/(cash-transfers|bank-movements|teller-approvals)(\/|$)/,
+  },
+  {
+    href: '/payments/check-off',
+    label: 'Check-off',
+    icon: BadgeOutlined,
+    requiresAny: [CHECKOFF_VIEW],
+    tenantWide: true,
   },
   {
     href: '/payments/statements',
