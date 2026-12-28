@@ -69,6 +69,7 @@ export function DraftTextField<V extends FieldValues>({
       disabled={disabled}
       multiline={multiline}
       minRows={multiline ? 3 : undefined}
+      maxRows={multiline ? 12 : undefined}
       name={field.name}
       value={field.value}
       onChange={field.onChange}

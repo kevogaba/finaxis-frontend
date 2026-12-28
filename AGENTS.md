@@ -408,6 +408,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   more) and its layout picker (one page of 100 layouts of its kind, saying so when there are more) are a fifty-third, named exception:
   pickers' option sets, no licence for an unbounded list. The months and a month's lines are paginated (plan
   `docs/superpowers/plans/2026-12-28-payments-21-check-off.md`).
+  What an employer paid (`modules/payments/check-off`, `/payments/check-off/[cycleId]/files`): the newest 5 files on a month's page,
+  the newest 20 payments of the employer that a file is joined to, saying so when there are more, and a file's comparison with the list
+  (one row for each of the six results) are a fifty-fourth, named exception: a preview, a picker's option set and one file's totals, no
+  licence for an unbounded list. The people of a file are paginated (plan
+  `docs/superpowers/plans/2026-12-28-payments-22-employer-files.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

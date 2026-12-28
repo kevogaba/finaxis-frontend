@@ -14,6 +14,8 @@ export interface ReceiptQuery {
   branchId?: string;
   /** Set by the member's own record, never read from an address. */
   memberId?: string;
+  /** Set by a month of check-off, never read from an address. */
+  employerId?: string;
   /** `dd-MM-yyyy`, as the platform takes them; both ends are included. */
   from?: string;
   to?: string;
@@ -49,6 +51,7 @@ export const receiptListApiPath = (query: ReceiptQuery): string =>
     status: query.status,
     branch_id: query.branchId,
     member_id: query.memberId,
+    employer_id: query.employerId,
     from: query.from,
     to: query.to,
     page: query.page,

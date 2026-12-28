@@ -115,6 +115,7 @@ function list(context: RouteContext): void {
         is('channel', receipt.channel) &&
         is('status', receipt.status) &&
         is('member_id', receipt.memberId) &&
+        is('employer_id', receipt.employerId) &&
         (number === undefined || receipt.number === number) &&
         (from === null || receipt.businessDate >= from) &&
         (to === null || receipt.businessDate <= to),

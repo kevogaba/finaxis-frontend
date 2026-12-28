@@ -32,6 +32,8 @@ import type {
   FakeCashTransfer,
   FakeCheckoffCycle,
   FakeCheckoffLine,
+  FakeRemittance,
+  FakeRemittanceLine,
   FakeCheque,
   FakeTellerApproval,
   FakePaymentFile,
@@ -3413,6 +3415,111 @@ function checkOffScenario(): RunState {
       line(MEMBER_IDS.westlands, { ...shares, amount: '1500' }),
       line(MEMBER_IDS.farida, { exclusion: 'NO_PAYROLL_NUMBER' }),
       line(MEMBER_IDS.suspended, { exclusion: 'NOT_ACTIVE' }),
+    ],
+  };
+}
+
+// #581: the files the tea factory sent back (V123), in the 5f block.
+export const EMPLOYER_FILE_IDS = {
+  /** Read; it says 5,300: Daudi as asked, Westlands less, and somebody nobody knows. */
+  current: '5f000000-0000-4000-8000-000000001811',
+  /** Last month's: refused, then sent again and credited. */
+  refused: '5f000000-0000-4000-8000-000000001812',
+  credited: '5f000000-0000-4000-8000-000000001813',
+  /** What the factory paid: 500 less than the file says, and all of it. */
+  short: '5f000000-0000-4000-8000-000000000451',
+  whole: '5f000000-0000-4000-8000-000000000452',
+} as const;
+
+/** `submittedBy` left Westlands' 500 unpaid, where somebody did. */
+function employerFilesScenario(submittedBy: string | null = null, secondPerson = true): RunState {
+  const state = withAdminPermission(checkOffScenario(), 'checkoff.approve');
+  const template = state.receipts?.find(({ id }) => id === RECEIPT_IDS.bank);
+  if (!template) throw new Error('Somebody paid into the bank.');
+  const payment = (id: string, number: string, amount: string): FakeReceipt => ({
+    ...template,
+    ...{ id, number, amount, status: 'SPLIT', employerId: EMPLOYER_IDS.tea, memberId: null },
+    ...{ reference: `RTGS ${number}`, parts: [], recordedAt: '2026-09-07T07:30:00Z' },
+  });
+  const file = (
+    over: Pick<FakeRemittance, 'id' | 'cycleId' | 'status' | 'uploadedAt'> &
+      Partial<FakeRemittance>,
+  ): FakeRemittance => ({
+    ...{ organisationId: IDS.greenfield, layoutId: FILE_LAYOUT_IDS.remittance, findings: [] },
+    ...{ lineCount: null, amount: null, receiptId: null, submittedBy: null, submittedAt: null },
+    ...{ decidedBy: null, decidedAt: null, reason: null, creditedAt: null, rowVersion: 1 },
+    ...{ uploadedBy: IDS.checker, digest: over.id, content: '' },
+    ...over,
+  });
+  const unpaid = submittedBy === null ? '0' : '500';
+  const line = (
+    number: number,
+    over: Pick<FakeRemittanceLine, 'memberId' | 'payrollNumber' | 'amount' | 'expected'> &
+      Partial<FakeRemittanceLine>,
+  ): FakeRemittanceLine => ({
+    id: `5f000000-0000-4000-8000-00000000182${String(number)}`,
+    ...{ remittanceId: EMPLOYER_FILE_IDS.current, lineNumber: number + 1, unpaid: '0' },
+    ...{ variance: 'NONE', receiptId: null },
+    ...over,
+  });
+  return {
+    ...state,
+    tenantSettings: secondPerson
+      ? state.tenantSettings
+      : [
+          ...state.tenantSettings,
+          {
+            organisationId: IDS.greenfield,
+            key: 'require_maker_checker_for_checkoff_shortfalls',
+            value: 'false',
+            valueType: 'BOOLEAN',
+            sensitive: false,
+          },
+        ],
+    receipts: [
+      ...(state.receipts ?? []),
+      payment(EMPLOYER_FILE_IDS.short, 'R00000451', '4800'),
+      payment(EMPLOYER_FILE_IDS.whole, 'R00000452', '5300'),
+    ],
+    remittances: [
+      file({
+        ...{ id: EMPLOYER_FILE_IDS.current, cycleId: CYCLE_IDS.waiting },
+        ...{ status: submittedBy === null ? 'READ' : 'PENDING', lineCount: 3, amount: '5300' },
+        uploadedAt: '2026-09-07T07:00:00Z',
+        ...(submittedBy !== null && {
+          ...{ submittedBy, submittedAt: '2026-09-07T07:45:00Z' },
+          receiptId: EMPLOYER_FILE_IDS.short,
+        }),
+      }),
+      file({
+        ...{ id: EMPLOYER_FILE_IDS.refused, cycleId: CYCLE_IDS.credited, status: 'REFUSED' },
+        uploadedAt: '2026-08-28T07:00:00Z',
+        findings: [
+          { line: 14, code: 'AMOUNT_INVALID' },
+          { line: 97, code: 'PAYROLL_NUMBER_INVALID' },
+        ],
+      }),
+      file({
+        ...{ id: EMPLOYER_FILE_IDS.credited, cycleId: CYCLE_IDS.credited, status: 'CREDITED' },
+        ...{ uploadedAt: '2026-08-28T08:10:00Z', lineCount: 208, amount: '1482300' },
+        ...{ submittedBy: IDS.checker, submittedAt: '2026-08-28T08:20:00Z' },
+        ...{ receiptId: '5f000000-0000-4000-8000-000000000453' },
+        creditedAt: '2026-08-28T08:26:00Z',
+      }),
+    ],
+    remittanceLines: [
+      line(1, {
+        ...{ memberId: MEMBER_IDS.daudi, payrollNumber: 'TF/00102', amount: '3500' },
+        expected: '3500',
+      }),
+      line(2, {
+        ...{ memberId: MEMBER_IDS.westlands, payrollNumber: 'TF/00388', amount: '1000' },
+        ...{ expected: '1500', variance: 'SHORT', unpaid },
+      }),
+      line(3, {
+        ...{ memberId: null, payrollNumber: 'TF/00991', amount: '800', expected: '0' },
+        variance: 'UNKNOWN',
+      }),
     ],
   };
 }
@@ -8847,6 +8954,13 @@ const BUILDERS = {
       ...['account_mapping.view', 'gl_account.view'],
     ),
   'check-off': () => checkOffScenario(),
+  // #581: what employers say they deducted; the last word says who submitted it.
+  'employer-files': () => employerFilesScenario(),
+  'employer-files-asked': () => employerFilesScenario(IDS.checker),
+  'employer-files-own': () => employerFilesScenario(IDS.jane),
+  'employer-files-alone': () => employerFilesScenario(IDS.jane, false),
+  'employer-files-view-only': () =>
+    withoutPermission(employerFilesScenario(), 'checkoff.prepare', 'checkoff.approve'),
   'check-off-view-only': () => withoutPermission(checkOffScenario(), 'checkoff.prepare'),
   statements: () => statementsScenario(),
   'statements-view-only': () => withoutPermission(statementsScenario(), 'statement.import'),
