@@ -21,7 +21,7 @@ import type {
 } from '../state.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
 import { invalidParameter } from './members.mts';
-import { makerCheckerRequired } from './settings.mts';
+import { makerCheckerRequired, receiptsOnly } from './settings.mts';
 import {
   cents,
   forbidden,
@@ -106,6 +106,9 @@ async function contribute(context: RouteContext): Promise<void> {
   }
   const { amount } = body;
   const { state } = context;
+  if (receiptsOnly(state, access.organisation.id)) {
+    throw refuse(409, 'pay_through_receipt', 'The society takes money through receipts only.');
+  }
   sendIdempotent(
     context,
     raw,

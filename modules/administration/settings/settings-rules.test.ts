@@ -94,6 +94,7 @@ describe('settings rules', () => {
       setting('legacy.operational_profile', { group: null }),
       setting('member_number_padding', { group: 'Members' }),
       setting('new_key', { group: 'Security' }),
+      setting('payments_mapping_set_id', { group: 'Payments' }),
       setting('require_maker_checker_for_user_invites', { group: 'Approvals' }),
     ];
     const keys = (section: SettingsSection) => settingsOf(section, all).map(({ key }) => key);
@@ -106,6 +107,7 @@ describe('settings rules', () => {
     ]);
     expect(keys('approvals')).toEqual(['require_maker_checker_for_user_invites']);
     expect(keys('members')).toEqual(['member_number_padding']);
+    expect(keys('payments')).toEqual(['payments_mapping_set_id']);
   });
 
   it('changes the time zone, the ordinary switches, the member-number format and the retention, and nothing else', () => {
@@ -122,21 +124,50 @@ describe('settings rules', () => {
       'member_contact_change_notice_enabled',
       'member_fee_mapping_set_id',
       'member_exit_signed_request_required',
+      'payments_mapping_set_id',
+      'cash_denominations',
+      'payments_through_receipts',
     ]);
   });
 
-  it.each(EDITABLE_KEYS)('offers Edit on %s, and Reset only once a value is stored', (key) => {
-    expect(settingActions(setting(key, { value: 'true', isDefault: false }), ADMIN)).toEqual({
-      edit: true,
-      reset: true,
-      blocked: null,
-    });
-    expect(settingActions(setting(key, { value: 'true', isDefault: true }), ADMIN)).toEqual({
+  it('never offers to turn payments through receipts off again', () => {
+    const only = (value: string) =>
+      setting('payments_through_receipts', { value, isDefault: value === 'false' });
+    expect(settingActions(only('false'), ADMIN)).toEqual({
       edit: true,
       reset: false,
       blocked: null,
     });
+    expect(settingActions(only('true'), ADMIN)).toEqual(NONE);
+    expect(switchChange('payments_through_receipts', true)?.description).toMatch(
+      /^This can't be undone\./,
+    );
   });
+
+  it('reads notes and coins as the platform does', () => {
+    const problem = (value: string) => settingValueProblem('cash_denominations', value);
+    expect(problem('1000,500, 0.5')).toBeNull();
+    expect(problem('1000')).toBeNull();
+    expect(problem('1000 500')).toMatch(/comma/);
+    expect(problem('1000,')).toMatch(/comma/);
+  });
+
+  // The switch to receipts goes on once (above).
+  it.each(EDITABLE_KEYS.filter((key) => key !== 'payments_through_receipts'))(
+    'offers Edit on %s, and Reset only once a value is stored',
+    (key) => {
+      expect(settingActions(setting(key, { value: 'true', isDefault: false }), ADMIN)).toEqual({
+        edit: true,
+        reset: true,
+        blocked: null,
+      });
+      expect(settingActions(setting(key, { value: 'true', isDefault: true }), ADMIN)).toEqual({
+        edit: true,
+        reset: false,
+        blocked: null,
+      });
+    },
+  );
 
   it('offers nothing on base currency, retention or a stored extra, whatever is_default says', () => {
     // base_currency always reads is_default: false (it mirrors the organisation's column).

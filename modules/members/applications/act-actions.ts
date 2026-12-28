@@ -158,6 +158,10 @@ const FEE_PROBLEMS: Readonly<Record<string, string>> = {
     'the proof of payment has no payment reference. Withdraw this application and start it again with one',
   'member.admission_fee_currency':
     "the entrance fee is not in the institution's own currency. Ask your administrator to correct the by-laws",
+  'member.admission_fee_not_held':
+    "the entrance fee hasn't been received. Record it under Payments first",
+  'member.admission_fee_not_cleared':
+    "the entrance fee's posting rule doesn't take the money from the account for money received. Ask whoever keeps the accounts to change it",
   'accounting.posting_retries_exhausted':
     'the accounts were busy, and nothing was posted. Try again',
 };

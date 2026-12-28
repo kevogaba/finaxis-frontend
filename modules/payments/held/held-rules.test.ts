@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
-import { takesCashFrom, usesHeldMoney } from './held-rules';
+import { recordsMoneyFrom, takesCashFrom, usesHeldMoney } from './held-rules';
 
 const BRANCH = '08000000-0000-4000-8000-000000000001';
 const holds = (...codes: string[]): PermissionHolder => ({
@@ -27,5 +27,14 @@ describe('takesCashFrom', () => {
     expect(takesCashFrom(teller, 'SUBMITTED')).toBe(true);
     expect(takesCashFrom(teller, 'EXITED')).toBe(false);
     expect(takesCashFrom(holds('till.view'), 'ACTIVE')).toBe(false);
+  });
+});
+
+describe('recordsMoneyFrom', () => {
+  it('is for who records receipts, from somebody who has not left', () => {
+    const holder = holds('receipt.view', 'receipt.record', 'settlement_account.view');
+    expect(recordsMoneyFrom(holder, 'APPROVED')).toBe(true);
+    expect(recordsMoneyFrom(holder, 'EXITED')).toBe(false);
+    expect(recordsMoneyFrom(holds('receipt.view'), 'ACTIVE')).toBe(false);
   });
 });

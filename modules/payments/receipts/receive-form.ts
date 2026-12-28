@@ -14,7 +14,8 @@ export const PAYER_CHOICES = {
   unknown: 'Not known yet',
 } as const;
 
-export const startReceivingSchema = (currencyCode: string) =>
+/** `payerKnown` when the page opened for one member. */
+export const startReceivingSchema = (currencyCode: string, payerKnown = false) =>
   z
     .object({
       accountId: z.string().regex(UUID_PATTERN, 'Choose where the money is.'),
@@ -24,7 +25,7 @@ export const startReceivingSchema = (currencyCode: string) =>
       employerId: z.string(),
     })
     .superRefine(({ from, memberNumber, employerId }, context) => {
-      if (from === 'member' && memberNumber === '') {
+      if (!payerKnown && from === 'member' && memberNumber === '') {
         context.addIssue({
           code: 'custom',
           path: ['memberNumber'],

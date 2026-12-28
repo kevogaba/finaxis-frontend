@@ -22,6 +22,7 @@ import { HeldMoneyTable } from '@/modules/payments/held/components/held-money-ta
 import {
   heldMoneyPath,
   memberPaymentsPath,
+  recordsMoneyFrom,
   takesCashFrom,
   usesHeldMoney,
 } from '@/modules/payments/held/held-rules';
@@ -41,7 +42,12 @@ import {
 } from '@/modules/payments/payout-accounts/payout-account-rules';
 import { getMemberPayoutAccounts } from '@/modules/payments/payout-accounts/payout-account-service';
 import { ReceiptTable } from '@/modules/payments/receipts/components/receipt-table';
-import { SCOPED_RECEIPTS_NOTE, takeCashPath } from '@/modules/payments/receipts/receipt-rules';
+import { TakeMoneyButtons } from '@/modules/payments/receipts/components/take-money-buttons';
+import {
+  receiveFromPath,
+  SCOPED_RECEIPTS_NOTE,
+  takeCashPath,
+} from '@/modules/payments/receipts/receipt-rules';
 import { listReceipts } from '@/modules/payments/receipts/receipt-service';
 
 /** The newest payouts on a member's record; the rest are among everybody's. */
@@ -194,16 +200,10 @@ export default async function MemberPaymentsPage({
         <SectionCard
           title="Receipts"
           actions={
-            takesCashFrom(holder, status) && (
-              <Button
-                component={NextLink}
-                href={takeCashPath(memberId)}
-                variant="outlined"
-                size="small"
-              >
-                Take cash
-              </Button>
-            )
+            <TakeMoneyButtons
+              cashHref={takesCashFrom(holder, status) ? takeCashPath(memberId) : null}
+              receiveHref={recordsMoneyFrom(holder, status) ? receiveFromPath(memberId) : null}
+            />
           }
         >
           {!receipts.ok ? (

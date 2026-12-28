@@ -52,6 +52,9 @@ interface ReceivePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+const payerLine = (member: { displayName: string; memberNumber: string | null }) =>
+  [member.displayName, member.memberNumber].filter(Boolean).join(' · ');
+
 /** Money already in a bank account or float: where, how much and whose, then what it pays. */
 export default async function ReceivePage({ searchParams }: ReceivePageProps) {
   const query = toSearchParams(await searchParams);
@@ -109,9 +112,18 @@ export default async function ReceivePage({ searchParams }: ReceivePageProps) {
   }
   const chosen = options.some(({ value }) => value === accountId);
   if (!chosen || payer === null || cashAmountProblem(amount, currencyCode) !== null) {
-    const employers = canAnywhere(holder, EMPLOYER_VIEW)
-      ? await load(registeredEmployerOptions())
-      : null;
+    const known = payer?.from === 'member' ? await load(getMember(payer.id)) : null;
+    if (known?.ok === false) {
+      return page(
+        <Paper>
+          <ErrorState problem={known.problem} />
+        </Paper>,
+      );
+    }
+    const employers =
+      known === null && canAnywhere(holder, EMPLOYER_VIEW)
+        ? await load(registeredEmployerOptions())
+        : null;
     return page(
       <PageStack>
         {employers?.ok === false && (
@@ -120,8 +132,20 @@ export default async function ReceivePage({ searchParams }: ReceivePageProps) {
             to try again.
           </Alert>
         )}
-        <SectionCard title="The money">
+        <SectionCard
+          title="The money"
+          actions={
+            known && (
+              <Link component={NextLink} href={RECEIVE_PATH} variant="body2">
+                Somebody else paid
+              </Link>
+            )
+          }
+        >
           <StartReceivingForm
+            // The form keeps what was typed for one payer only.
+            key={known?.value.id}
+            payerId={known?.value.id}
             accounts={accounts.value}
             employers={employers?.ok ? employers.value.options : null}
             employersHelp={
@@ -135,6 +159,7 @@ export default async function ReceivePage({ searchParams }: ReceivePageProps) {
           />
         </SectionCard>
       </PageStack>,
+      known ? payerLine(known.value) : undefined,
     );
   }
 
@@ -156,7 +181,7 @@ export default async function ReceivePage({ searchParams }: ReceivePageProps) {
   const obligations = read?.ok ? read.value : null;
   const branchLabel = (id: string) => branches.get(id)?.name ?? `Branch ${shortId(id)}`;
   const who = member?.ok
-    ? [member.value.displayName, member.value.memberNumber].filter(Boolean).join(' · ')
+    ? payerLine(member.value)
     : employer?.ok
       ? employer.value.name
       : 'Nobody known yet';
@@ -180,10 +205,13 @@ export default async function ReceivePage({ searchParams }: ReceivePageProps) {
         actions={
           <Link
             component={NextLink}
-            href={`${RECEIVE_PATH}${toQueryString({ account: accountId, amount })}`}
+            href={`${RECEIVE_PATH}${toQueryString({
+              ...{ account: accountId, amount: '' },
+              ...(payer.from === 'member' && { from: 'member', id: payer.id }),
+            })}`}
             variant="body2"
           >
-            Change the amount or payer
+            {payer.from === 'member' ? 'Change the amount' : 'Change the amount or payer'}
           </Link>
         }
       >

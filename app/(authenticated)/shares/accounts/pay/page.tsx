@@ -18,6 +18,16 @@ import { resolveBranchNames } from '@/modules/accounting/journals/journal-servic
 import { getMember } from '@/modules/members/record/member-record-service';
 import { FindPayerForm } from '@/modules/shares/accounts/components/find-payer-form';
 import { SharePaymentForm } from '@/modules/shares/accounts/components/share-payment-form';
+import { readReceiptsOnly } from '@/modules/administration/settings/settings-service';
+import { operatesTills } from '@/modules/payments/payments-permissions';
+import { TakeMoneyButtons } from '@/modules/payments/receipts/components/take-money-buttons';
+import {
+  RECEIVE_PATH,
+  receiveFromPath,
+  recordsReceipts,
+  TAKE_CASH_PATH,
+  takeCashPath,
+} from '@/modules/payments/receipts/receipt-rules';
 import { paymentAt, paysForShares, recordsPayments } from '@/modules/shares/accounts/payment-rules';
 import { paymentOptions } from '@/modules/shares/accounts/payment-service';
 import { memberSharesPath } from '@/modules/shares/accounts/share-account-rules';
@@ -47,6 +57,29 @@ export default async function SharePaymentPage({ searchParams }: SharePaymentPag
     return page(
       <Paper>
         <ForbiddenState />
+      </Paper>,
+    );
+  }
+  if ((await readReceiptsOnly(holder)) === 'on') {
+    const payer = UUID_PATTERN.test(memberId) ? memberId : null;
+    const cash = operatesTills(holder);
+    const receives = recordsReceipts(holder);
+    return page(
+      <Paper>
+        <EmptyState
+          title="Payments for shares are taken as receipts"
+          description={
+            cash || receives
+              ? 'Take the money as a receipt, and choose there how much of it pays for shares.'
+              : 'Ask a colleague who holds a till, or who records money received.'
+          }
+          action={
+            <TakeMoneyButtons
+              cashHref={cash ? (payer ? takeCashPath(payer) : TAKE_CASH_PATH) : null}
+              receiveHref={receives ? (payer ? receiveFromPath(payer) : RECEIVE_PATH) : null}
+            />
+          }
+        />
       </Paper>,
     );
   }

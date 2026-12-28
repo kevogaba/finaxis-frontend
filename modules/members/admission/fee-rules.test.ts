@@ -44,6 +44,12 @@ describe('admissionBlock', () => {
     expect(admissionBlock(fee({ problems: ['member.payment_reference_missing'] }))).toMatch(
       /no payment reference/,
     );
+    expect(admissionBlock(fee({ problems: ['member.admission_fee_not_held'] }))).toMatch(
+      /Record it under Payments, and it is held for them/,
+    );
+    expect(admissionBlock(fee({ problems: ['member.admission_fee_not_cleared'] }))).toMatch(
+      /posting rule/,
+    );
     expect(
       admissionBlock(fee({ state: 'UNKNOWN', problems: ['member.business_date_missing'] })),
     ).toMatch(/^This applicant can’t be admitted yet: .*business date/);

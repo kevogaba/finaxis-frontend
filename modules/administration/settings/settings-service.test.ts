@@ -16,7 +16,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 const { BackendApiError } = await import('@/auth/backend-api');
-const { listSettings, readMakerCheckerSwitch, switchForOwn } = await import('./settings-service');
+const { listSettings, readMakerCheckerSwitch, readReceiptsOnly, switchForOwn } =
+  await import('./settings-service');
 
 /** Parses `raw` with whatever schema the call site passes, so a schema miss rejects like the real `apiGet`. */
 const wire =
@@ -172,5 +173,30 @@ describe('readMakerCheckerSwitch (BG-08, decision Q4)', () => {
     apiGet.mockRejectedValueOnce(new BackendApiError(401));
     await expect(readMakerCheckerSwitch('user_invites', VIEWER)).rejects.toThrow('NEXT_REDIRECT');
     expect(redirect).toHaveBeenCalledWith('/login?reason=session_expired');
+  });
+});
+
+describe('readReceiptsOnly', () => {
+  const VIEWER = { permissions: ['settings.view'], tenantPermissions: ['settings.view'] };
+  const only = (value: string) => ({
+    key: 'payments_through_receipts',
+    value,
+    value_type: 'BOOLEAN',
+    sensitive: false,
+    platform_admin_only: false,
+    is_default: false,
+    label: null,
+    description: null,
+    group: 'Payments',
+  });
+
+  it('is on for a stored true alone, and unknown to who may not read it', async () => {
+    apiGet.mockImplementationOnce(wire(only('true')));
+    await expect(readReceiptsOnly(VIEWER)).resolves.toBe('on');
+    apiGet.mockImplementationOnce(wire(only('false')));
+    await expect(readReceiptsOnly(VIEWER)).resolves.toBe('off');
+    apiGet.mockRejectedValueOnce(new BackendApiError(503, {}));
+    await expect(readReceiptsOnly(VIEWER)).resolves.toBe('unknown');
+    await expect(readReceiptsOnly({ permissions: ['settings.view'] })).resolves.toBe('unknown');
   });
 });

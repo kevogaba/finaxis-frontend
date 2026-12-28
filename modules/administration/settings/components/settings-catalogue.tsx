@@ -13,10 +13,10 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { TruncatedText } from '@/components/data-display/truncated-text';
 import type { TenantSetting } from '../settings-contract';
 import {
-  FEE_MAPPING_KEY,
   groupSettings,
   isEditableKey,
   mappingSetLabel,
+  namesMappingSet,
   settingActions,
   settingNote,
   settingValueLabel,
@@ -123,7 +123,7 @@ function CatalogueRow({
     ) : (
       <TruncatedText
         value={
-          setting.key === FEE_MAPPING_KEY && setting.value !== null && !setting.redacted
+          namesMappingSet(setting.key) && setting.value !== null && !setting.redacted
             ? mappingSetLabel(setting.value, mappingSets)
             : settingValueLabel(setting)
         }

@@ -26,6 +26,7 @@ export function StartReceivingForm({
   employersHelp,
   currencyCode,
   defaults,
+  payerId,
   contextOrganisationId,
 }: {
   accounts: Choices;
@@ -35,9 +36,14 @@ export function StartReceivingForm({
   currencyCode: string;
   /** What the address already says, for somebody who came back to change it. */
   defaults: Pick<StartReceivingValues, 'accountId' | 'amount'>;
+  /** The member the page opened for, whom the form then doesn't ask about. */
+  payerId?: string;
   contextOrganisationId: string;
 }) {
-  const schema = useMemo(() => startReceivingSchema(currencyCode), [currencyCode]);
+  const schema = useMemo(
+    () => startReceivingSchema(currencyCode, payerId !== undefined),
+    [currencyCode, payerId],
+  );
   const form = useForm<StartReceivingValues>({
     resolver: zodResolver(schema),
     defaultValues: { ...defaults, from: 'member', memberNumber: '', employerId: '' },
@@ -48,11 +54,12 @@ export function StartReceivingForm({
   const state = useDraftForm(form, {
     action: startReceiving,
     labels: {
-      ...{ accountId: 'Received in', amount: amountLabel, from: 'Who is it from' },
-      ...(from === 'member' && { memberNumber: 'Member number' }),
+      ...{ accountId: 'Received in', amount: amountLabel },
+      ...(payerId === undefined && { from: 'Who is it from' }),
+      ...(payerId === undefined && from === 'member' && { memberNumber: 'Member number' }),
       ...(from === 'employer' && { employerId: 'Employer' }),
     },
-    sent: { currencyCode },
+    sent: { currencyCode, ...(payerId !== undefined && { payerId }) },
     contextOrganisationId,
   });
   return (
@@ -66,16 +73,18 @@ export function StartReceivingForm({
         help={withLimits('Where the money is now.', accounts, 'accounts')}
       />
       <DraftTextField control={control} name="amount" label={amountLabel} required maxLength={24} />
-      <DraftSelect
-        control={control}
-        name="from"
-        label="Who is it from"
-        required
-        options={(['member', 'employer', 'unknown'] as const)
-          .filter((value) => value !== 'employer' || employers !== null)
-          .map((value) => ({ value, label: PAYER_CHOICES[value] }))}
-      />
-      {from === 'member' && (
+      {payerId === undefined && (
+        <DraftSelect
+          control={control}
+          name="from"
+          label="Who is it from"
+          required
+          options={(['member', 'employer', 'unknown'] as const)
+            .filter((value) => value !== 'employer' || employers !== null)
+            .map((value) => ({ value, label: PAYER_CHOICES[value] }))}
+        />
+      )}
+      {payerId === undefined && from === 'member' && (
         <DraftTextField
           control={control}
           name="memberNumber"
