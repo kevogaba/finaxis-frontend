@@ -20,12 +20,14 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { canReadPostedJournals } from '@/modules/accounting/posted-journals/posted-rules';
 import { readPeople } from '@/modules/members/changes/change-people';
+import { carriesForward } from '@/modules/payments/carry-forward/carry-rules';
+import { holdOnDay } from '@/modules/payments/carry-forward/carry-service';
+import { HoldsTheDay } from '@/modules/payments/carry-forward/components/holds-the-day';
 import { accountPath } from '@/modules/payments/accounts/settlement-account-rules';
 import { getAccount } from '@/modules/payments/accounts/settlement-account-service';
 import { SettleForm } from '@/modules/payments/differences/components/settle-form';
 import {
   answersFor,
-  daysLate,
   DIFFERENCES_PATH,
   lateness,
   PROBLEM_HELP,
@@ -41,7 +43,7 @@ import {
 } from '@/modules/payments/differences/difference-service';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import { viewsSettlementAccounts, viewsStatements } from '@/modules/payments/payments-permissions';
-import { businessToday } from '@/modules/payments/receipts/receipt-service';
+import { readToday } from '@/modules/payments/receipts/receipt-service';
 import { statementPath } from '@/modules/payments/statements/statement-rules';
 import { formatCash } from '@/modules/payments/tills/till-rules';
 
@@ -76,7 +78,7 @@ export default async function DifferencePage({ params }: DifferencePageProps) {
   const settles = open && settlesDifferences(holder);
   const timeZone = await getOrganisationTimeZone();
   const [today, person, account, record, madeFiles] = await Promise.all([
-    businessToday(),
+    readToday(),
     readPeople(settledBy === null ? [] : [settledBy], profile),
     viewsSettlementAccounts(holder) ? load(getAccount(difference.accountId)) : null,
     recordOf(difference, holder),
@@ -90,7 +92,8 @@ export default async function DifferencePage({ params }: DifferencePageProps) {
       ? formatDecimal(trimTrailingZeros(amount))
       : formatCash(amount, currencyCode);
   const answers = settles ? answersFor(read.value, holder, files.length > 0) : [];
-  const late = daysLate(difference, today);
+  const { late, left } = await holdOnDay(difference, today, holder);
+  const subject = { kind: 'DIFFERENCE' as const, id: difference.id };
   const statementId = line?.statementId ?? difference.statementId;
 
   const found: DescriptionItem[] = [
@@ -225,6 +228,15 @@ export default async function DifferencePage({ params }: DifferencePageProps) {
             Whoever settled this had a part in the money. The institution allows that in its
             settings.
           </Alert>
+        )}
+        {left !== null && (
+          <HoldsTheDay
+            subject={subject}
+            name={PROBLEM_LABELS[problem]}
+            left={left}
+            carries={carriesForward(holder)}
+            contextOrganisationId={selected.context.organization.id}
+          />
         )}
         <SectionCard title="What was found">
           <DescriptionList items={found} />

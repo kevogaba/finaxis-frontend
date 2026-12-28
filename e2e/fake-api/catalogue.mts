@@ -68,6 +68,7 @@ business_date.advance          MUTATION TENANT   CRITICAL settings   business_da
 business_date.reopen           MUTATION TENANT   CRITICAL settings   business_date.view        Reopen business date
 cob.start                      MUTATION TENANT   HIGH     settings   business_date.view        Start close of business
 cob.complete                   MUTATION TENANT   HIGH     settings   business_date.view        Complete close of business
+business_date.override         MUTATION TENANT   HIGH     settings   business_date.view        Authorise ending an unsettled day
 branch.update                  MUTATION TENANT   HIGH     branch     branch.view               Update branch
 user.update                    MUTATION PLATFORM HIGH     iam        user.view                 Update user profile
 membership.update              MUTATION TENANT   HIGH     iam        membership.view           Update membership
@@ -199,6 +200,7 @@ checkoff.approve MUTATION TENANT HIGH    payments   checkoff.view             Ap
 statement.view VIEW    TENANT   MEDIUM   payments   -                         View statements
 statement.import MUTATION TENANT MEDIUM  payments   statement.view            Import statements
 reconciliation_exception.resolve MUTATION TENANT HIGH payments statement.view Resolve reconciliation exceptions
+day_end.carry_forward MUTATION TENANT MEDIUM payments statement.view        Carry items past the end of the day
 payout.view VIEW       TENANT   LOW      payments   -                         View payouts
 payout.prepare MUTATION TENANT  MEDIUM   payments   payout.view               Prepare payouts
 payout.approve MUTATION TENANT  HIGH     payments   payout.view               Approve payouts

@@ -1,31 +1,68 @@
 import Box from '@mui/material/Box';
+import Link from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
+import type { PermissionHolder } from '@/auth/permissions';
 import { ErrorState } from '@/components/data-display/error-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip, type StatusTone } from '@/components/data-display/status-chip';
+import NextLink from '@/components/navigation/next-link';
 import type { ProblemView } from '@/lib/api/problem';
-import type { CobReadiness } from '../business-date-contract';
-import { readinessLabel } from '../readiness-rules';
+import type { CobReadiness, CobReadinessCheck } from '../business-date-contract';
+import { whereToSettle } from '../readiness-links';
+import { readinessGroups, readinessLabel } from '../readiness-rules';
 
 const RESULT: Record<string, { label: string; tone: StatusTone }> = {
-  PASS: { label: 'Pass', tone: 'success' },
-  WARN: { label: 'Warn', tone: 'warning' },
-  FAIL: { label: 'Fail', tone: 'error' },
+  PASS: { label: 'Done', tone: 'success' },
+  WARN: { label: 'Look', tone: 'warning' },
+  FAIL: { label: 'To do', tone: 'error' },
 };
 
-/** The platform's close-of-business readiness (BG-21): every check with its result and severity.
- * Advice only: starting is never refused. The words carry the meaning, the chip tone repeats it. */
+function Check({ check, holder }: { check: CobReadinessCheck; holder: PermissionHolder }) {
+  const result = RESULT[check.status];
+  const place = check.status === 'PASS' ? null : whereToSettle(check.code, holder);
+  return (
+    <Box
+      component="li"
+      sx={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 3,
+        px: 4,
+        py: 2.5,
+        borderBottom: 1,
+        borderColor: 'divider',
+        '&:last-of-type': { borderBottom: 0 },
+      }}
+    >
+      {result && <StatusChip value={check.status} label={result.label} tone={result.tone} />}
+      <Typography variant="body2" sx={{ flex: '1 1 240px', minWidth: 0, overflowWrap: 'anywhere' }}>
+        {readinessLabel(check)}
+      </Typography>
+      {place && (
+        <Link component={NextLink} href={place.href} variant="body2" underline="always">
+          {place.label}
+        </Link>
+      )}
+    </Box>
+  );
+}
+
+/** What the end of the day depends on (BG-21, platform #582): what still holds it open, with where
+ * to settle it, then what is only worth knowing, then what is done. */
 export function ReadinessCard({
   readiness,
   problem,
+  holder,
 }: {
   readiness: CobReadiness | null;
   problem?: ProblemView;
+  holder: PermissionHolder;
 }) {
   return (
     <SectionCard
       title="Close-of-business readiness"
-      description="Checks to look at before starting close of business. Automatic advance waits while a blocking check fails."
+      description="The day ends once nothing is left to do, or once a colleague agrees to end it anyway."
       actions={
         readiness && (
           <StatusChip
@@ -36,42 +73,24 @@ export function ReadinessCard({
         )
       }
     >
-      {!readiness ? (
-        problem && <ErrorState problem={problem} />
-      ) : (
-        <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-          {readiness.checks.map((check) => {
-            const result = RESULT[check.status];
-            return (
-              <Box
-                component="li"
-                key={check.code}
-                sx={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 3,
-                  px: 4,
-                  py: 2.5,
-                  borderBottom: 1,
-                  borderColor: 'divider',
-                  '&:last-of-type': { borderBottom: 0 },
-                }}
+      {!readiness
+        ? problem && <ErrorState problem={problem} />
+        : readinessGroups(readiness.checks).map(({ title, checks }) => (
+            <Box key={title} component="section" aria-label={title}>
+              <Typography
+                component="h3"
+                variant="subtitle2"
+                sx={{ px: 4, py: 2, bgcolor: 'action.hover' }}
               >
-                {result && (
-                  <StatusChip value={check.status} label={result.label} tone={result.tone} />
-                )}
-                <Typography variant="body2" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                  {readinessLabel(check)}
-                </Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  · {check.severity === 'BLOCKING' ? 'blocking' : 'advisory'}
-                </Typography>
+                {title}
+              </Typography>
+              <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {checks.map((check) => (
+                  <Check key={check.code} check={check} holder={holder} />
+                ))}
               </Box>
-            );
-          })}
-        </Box>
-      )}
+            </Box>
+          ))}
     </SectionCard>
   );
 }

@@ -16,6 +16,7 @@ export const PAYMENT_LISTS = [
   '/payments/check-off',
   '/payments/statements',
   '/payments/differences',
+  '/payments/carried-forward',
   '/payments/accounts',
   '/payments/file-layouts',
 ];

@@ -129,11 +129,11 @@ test.describe('business date', () => {
 
     await hero(page).getByRole('button', { name: 'Start close of business', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(/blocking check/)).toBeHidden();
-    await expect(dialog.getByRole('button', { name: 'Start anyway' })).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/stay unfinished/)).toHaveCount(0);
   });
 
-  test('names the failing checks and lets close of business start anyway', async ({
+  test('names what holds the day open, where to settle it, and offers no way to end it', async ({
     context,
     page,
   }, testInfo) => {
@@ -142,18 +142,24 @@ test.describe('business date', () => {
 
     const card = page.getByRole('region', { name: 'Close-of-business readiness' });
     await expect(card.getByText('Not ready', { exact: true })).toBeVisible();
-    await expect(card.getByText('2 manual journals waiting for approval')).toBeVisible();
-    await expect(card.getByText('1 manual journal still in draft')).toBeVisible();
-    await expect(card.getByText(/no open fiscal period/)).toBeVisible();
+    const left = card.getByRole('region', { name: 'Still to do' });
+    await expect(left.getByText('2 manual journals waiting for approval')).toBeVisible();
+    await expect(left.getByText('1 till still open')).toBeVisible();
+    await expect(left.getByText(/no open fiscal period/)).toBeVisible();
+    await expect(left.getByRole('link', { name: 'Open tills' })).toHaveAttribute(
+      'href',
+      '/payments/tills',
+    );
+    const known = card.getByRole('region', { name: 'Worth knowing' });
+    await expect(known.getByText('1 manual journal still in draft')).toBeVisible();
+    await expect(known.getByText('1 account outside the limits set')).toBeVisible();
 
-    await hero(page).getByRole('button', { name: 'Start close of business', exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByText(/2 blocking checks are failing/)).toBeVisible();
-    await dialog.getByRole('button', { name: 'Start anyway', exact: true }).click();
-    await expect(dialog).toBeHidden();
-    await expect(hero(page).getByText('Closing', { exact: true })).toBeVisible();
-    // Nothing left to start, so the card is gone.
-    await expect(card).toBeHidden();
+    for (const name of ['Start close of business', 'Advance date']) {
+      await expect(hero(page).getByRole('button', { name, exact: true })).toHaveCount(0);
+    }
+    await expect(
+      hero(page).getByRole('button', { name: 'End the day anyway', exact: true }),
+    ).toBeVisible();
   });
 
   test('hides readiness from someone who cannot start close of business', async ({
@@ -387,7 +393,7 @@ test.describe('business date', () => {
     const AXE_VIEWPORTS = [
       { label: 'desktop', width: 1280, height: 800, scenario: 'default' as const },
       { label: '375px', width: 375, height: 812, scenario: 'long-names' as const },
-      // The readiness card's longest rows, and the Start anyway warning, at the narrowest width.
+      // The readiness card's longest rows, and the request to end the day anyway, at the narrowest width.
       {
         label: '375px, not ready',
         width: 375,
@@ -428,7 +434,7 @@ test.describe('business date', () => {
           ).toEqual([]);
 
           await hero(page)
-            .getByRole('button', { name: 'Start close of business', exact: true })
+            .getByRole('button', { name: /^(Start close of business|End the day anyway)$/ })
             .click();
           const dialog = page.getByRole('dialog');
           await expect(dialog).toBeVisible();

@@ -33,6 +33,7 @@ import { authRoutes } from './routes/auth.mts';
 import { auditRoutes } from './routes/audit.mts';
 import { branchRoutes } from './routes/branches.mts';
 import { businessDateRoutes } from './routes/business-date.mts';
+import { dayEndRoutes } from './routes/day-end.mts';
 import { invitationRoutes } from './routes/invitations.mts';
 import { membershipRoutes } from './routes/memberships.mts';
 import { paymentFileProfileRoutes } from './routes/payment-file-profiles.mts';
@@ -122,6 +123,7 @@ const routes: Route[] = [
   ...tenantReadRoutes,
   ...auditRoutes,
   ...businessDateRoutes,
+  ...dayEndRoutes,
   ...branchRoutes,
   ...settingsRoutes,
   ...switchStateRoutes,

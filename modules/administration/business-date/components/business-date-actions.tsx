@@ -15,7 +15,7 @@ import {
   reopenBusinessDate,
   startCloseOfBusiness,
 } from '../business-date-actions';
-import type { BusinessDateAction } from '../business-date-rules';
+import { ENDS_DAY, type BusinessDateAction } from '../business-date-rules';
 
 /** I3's fallback focus target when a transition leaves no action button behind; the hero heading
  * in app/(authenticated)/admin/business-date/page.tsx carries this id. */
@@ -79,9 +79,8 @@ const COPY: Record<
 interface BusinessDateActionsProps {
   actions: readonly BusinessDateAction[];
   currentDate: string;
-  /** The failing blocking readiness checks, when there are any: the Start close of business dialog
-   * warns of them and its confirm reads "Start anyway" (Q6). */
-  startWarning?: string | null;
+  /** What a colleague allowed the day to end without, said again before it ends. */
+  unfinished?: string;
   /** I2: the organisation the page rendered for; forwarded to `ReasonDialog` as a hidden field. */
   contextOrganisationId?: string;
 }
@@ -89,7 +88,7 @@ interface BusinessDateActionsProps {
 export function BusinessDateActions({
   actions,
   currentDate,
-  startWarning = null,
+  unfinished,
   contextOrganisationId,
 }: BusinessDateActionsProps) {
   const notify = useToast();
@@ -152,8 +151,8 @@ export function BusinessDateActions({
             open={openAction === id}
             title={copy.title}
             description={description}
-            confirmLabel={id === 'cob.start' && startWarning ? 'Start anyway' : copy.label}
-            notice={id === 'cob.start' && startWarning ? startWarning : undefined}
+            confirmLabel={copy.label}
+            notice={ENDS_DAY.includes(id) ? unfinished : undefined}
             reason="optional"
             action={copy.action}
             contextOrganisationId={contextOrganisationId}

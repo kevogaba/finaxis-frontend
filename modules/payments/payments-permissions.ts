@@ -44,6 +44,8 @@ export const STATEMENT_VIEW = 'statement.view';
 export const STATEMENT_IMPORT = 'statement.import';
 /** Settling what a statement and the books don't agree on, for somebody who had no part in the money. */
 export const RECONCILIATION_RESOLVE = 'reconciliation_exception.resolve';
+/** Letting a day end without a statement, or with something past its last day. */
+export const DAY_END_CARRY_FORWARD = 'day_end.carry_forward';
 
 /** What employers are asked to deduct, and what they paid, checked tenant-wide: an employer's staff
  * belong to every branch. */

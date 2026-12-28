@@ -7,6 +7,7 @@ import { RecordTabs } from '@/components/data-display/record-tabs';
 import { SectionHeaderActions } from '@/components/data-display/section-header-actions';
 import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
+import { CARRIED_PATH } from '@/modules/payments/carry-forward/carry-rules';
 import { DIFFERENCES_PATH } from '@/modules/payments/differences/difference-rules';
 import { paymentsWorkspace } from '@/modules/payments/payments-module';
 import { viewsStatements } from '@/modules/payments/payments-permissions';
@@ -56,6 +57,7 @@ export default async function StatementsLayout({ children }: { children: ReactNo
         tabs={[
           { href: STATEMENTS_PATH, label: 'Imports' },
           { href: DIFFERENCES_PATH, label: 'Differences' },
+          { href: CARRIED_PATH, label: 'Left for tomorrow' },
         ]}
       />
       <TabContent>{children}</TabContent>

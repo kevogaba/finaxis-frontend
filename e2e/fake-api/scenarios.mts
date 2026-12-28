@@ -21,6 +21,7 @@ import type {
   FakeBalanceWatchThreshold,
   FakeReportingLine,
   FakeDataRequest,
+  FakeDayOverride,
   FakeEmployer,
   FakeFileLayout,
   FakeFileProfile,
@@ -8427,6 +8428,92 @@ function homeScenario(): RunState {
   };
 }
 
+/** A day that a till, two journals and the next period hold open. */
+function notReadyScenario(): RunState {
+  const state = withAdminPermission(greenfieldTenant(), 'business_date.override', 'till.view');
+  return {
+    ...state,
+    businessDates: state.businessDates.map((row) => ({
+      ...row,
+      readiness: {
+        pendingJournals: 2,
+        draftJournals: 1,
+        reconciliationBreaks: 0,
+        toleranceMatches: 0,
+        nextPeriodBlocked: true,
+        payments: { tills_closed: 1, receipts_cleared: 1, floats_within_limits: 1 },
+      },
+    })),
+  };
+}
+
+// #582: the requests to end a day anyway and the reasons given (V124), in the 60 block.
+export const DAY_END_IDS = {
+  today: '60000000-0000-4000-8000-000000000001',
+  rejected: '60000000-0000-4000-8000-000000000002',
+  used: '60000000-0000-4000-8000-000000000003',
+  carried: '60000000-0000-4000-8000-000000000011',
+} as const;
+
+function endOfDayScenario(over: Partial<FakeDayOverride> = {}): RunState {
+  const request: FakeDayOverride = {
+    ...{ id: DAY_END_IDS.today, organisationId: IDS.greenfield, date: '07-09-2026' },
+    failedChecks: [
+      ...['manual_journals_pending_approval', 'next_business_date_period_open'],
+      ...['tills_closed', 'receipts_cleared'],
+    ],
+    ...{ status: 'PENDING', reason: 'The teller at Kisumu went home ill with the keys.' },
+    ...{ proposedBy: IDS.checker, proposedAt: '2026-09-07T15:40:00Z' },
+    ...{ decidedBy: null, decisionReason: null, usedAt: null },
+    ...over,
+    decidedAt: over.decidedBy === undefined ? null : '2026-09-07T15:55:00Z',
+  };
+  return {
+    ...notReadyScenario(),
+    dayOverrides: [
+      request,
+      {
+        ...request,
+        ...{ id: DAY_END_IDS.rejected, date: '03-09-2026', status: 'REJECTED' },
+        ...{ failedChecks: ['payout_batches_decided'], reason: 'The file can wait.' },
+        ...{ proposedBy: IDS.jane, proposedAt: '2026-09-03T15:10:00Z' },
+        ...{ decidedBy: IDS.checker, decidedAt: '2026-09-03T15:30:00Z' },
+        decisionReason: 'Decide the file first. It takes a minute.',
+      },
+      {
+        ...request,
+        ...{ id: DAY_END_IDS.used, date: '02-09-2026', status: 'USED' },
+        ...{ failedChecks: ['tills_closed'], reason: 'No power at the branch.' },
+        ...{ proposedBy: IDS.jane, proposedAt: '2026-09-02T15:10:00Z' },
+        ...{ decidedBy: IDS.checker, decidedAt: '2026-09-02T15:30:00Z' },
+        usedAt: '2026-09-02T15:45:00Z',
+      },
+    ],
+  };
+}
+
+/** A day held open by a statement that is missing, a difference and unidentified money. */
+function heldByPaymentsScenario(): RunState {
+  const { suspenseItems, receipts } = unidentifiedScenario();
+  const state = withAdminPermission(
+    differencesScenario(),
+    ...['day_end.carry_forward', 'receipt.view', 'suspense.resolve'],
+  );
+  return {
+    ...state,
+    suspenseItems,
+    receipts,
+    carried: [
+      {
+        ...{ id: DAY_END_IDS.carried, organisationId: IDS.greenfield, date: '04-09-2026' },
+        ...{ subject: 'settlement_account_id', subjectId: SETTLEMENT_IDS.bank },
+        ...{ reason: 'The bank sends it on Monday.', createdBy: IDS.checker },
+        createdAt: '2026-09-04T15:20:00Z',
+      },
+    ],
+  };
+}
+
 /** One of each kind that waits in payments, taken from the scenarios of their own pages. */
 function paymentApprovalsScenario(): RunState {
   const state = withAdminPermission(
@@ -8602,22 +8689,24 @@ const BUILDERS = {
       'cob.complete',
     ),
   // Two journals awaiting approval and one draft: close of business is allowed but not ready.
-  'business-date-not-ready': () => {
-    const state = greenfieldTenant();
-    return {
-      ...state,
-      businessDates: state.businessDates.map((row) => ({
-        ...row,
-        readiness: {
-          pendingJournals: 2,
-          draftJournals: 1,
-          reconciliationBreaks: 0,
-          toleranceMatches: 0,
-          nextPeriodBlocked: true,
-        },
-      })),
+  'business-date-not-ready': () => notReadyScenario(),
+  'end-of-day-asked': () => endOfDayScenario(),
+  'end-of-day-own': () => endOfDayScenario({ proposedBy: IDS.jane }),
+  'end-of-day-self-approval': () => {
+    const state = endOfDayScenario({ proposedBy: IDS.jane });
+    const key = 'require_maker_checker_for_end_of_day_overrides';
+    const off = {
+      ...{ organisationId: IDS.greenfield, key, value: 'false' },
+      ...{ valueType: 'BOOLEAN', sensitive: false },
     };
+    return { ...state, tenantSettings: [...state.tenantSettings, off] };
   },
+  'end-of-day-agreed': () =>
+    endOfDayScenario({ status: 'APPROVED', proposedBy: IDS.jane, decidedBy: IDS.checker }),
+  'end-of-day-agreed-by-me': () => endOfDayScenario({ status: 'APPROVED', decidedBy: IDS.jane }),
+  'end-of-day-payments': () => heldByPaymentsScenario(),
+  'end-of-day-payments-view-only': () =>
+    withoutPermission(heldByPaymentsScenario(), 'day_end.carry_forward'),
   'business-date-busy': () => ({ ...greenfieldTenant(), lockTimeoutsRemaining: 1 }),
   'business-date-no-history': () => ({ ...greenfieldTenant(), businessDateHistory: [] }),
   // Layer 15 (profile).

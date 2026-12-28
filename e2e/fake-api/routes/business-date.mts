@@ -6,6 +6,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeBusinessDate, RunState } from '../state.mts';
+import { failingOf, readinessChecks, requireMayEnd } from './day-end.mts';
 
 const BASE = '/api/v1/tenant/business-date';
 const DATE = /^(\d{2})-(\d{2})-(\d{4})$/;
@@ -54,81 +55,6 @@ function takeLock(state: RunState): void {
   }
 }
 
-interface Check {
-  code: string;
-  severity: 'BLOCKING' | 'ADVISORY';
-  status: 'PASS' | 'FAIL' | 'WARN';
-  detail: string;
-  count?: number;
-}
-
-/** The platform's eight checks in its order (`CobReadiness`), `detail` included though the UI
- * never shows it, and `count` only on the three accounting-fed checks (omitted otherwise). */
-function readinessChecks(record: FakeBusinessDate): Check[] {
-  const input = record.readiness;
-  const open = record.status === 'OPEN';
-  const pending = input?.pendingJournals ?? 0;
-  const drafts = input?.draftJournals ?? 0;
-  const breaks = input?.reconciliationBreaks ?? 0;
-  const tolerance = input?.toleranceMatches ?? 0;
-  return [
-    {
-      code: 'business_date_open',
-      severity: 'BLOCKING',
-      status: open ? 'PASS' : 'FAIL',
-      detail: `The business date is ${record.status}.`,
-    },
-    {
-      code: 'organisation_active',
-      severity: 'BLOCKING',
-      status: 'PASS',
-      detail: 'The organisation is ACTIVE.',
-    },
-    {
-      code: 'manual_journals_pending_approval',
-      severity: 'BLOCKING',
-      status: pending > 0 ? 'FAIL' : 'PASS',
-      detail: `${pending} manual journal(s) await approval.`,
-      count: pending,
-    },
-    {
-      code: 'manual_journals_draft',
-      severity: 'ADVISORY',
-      status: drafts > 0 ? 'WARN' : 'PASS',
-      detail: `${drafts} draft manual journal(s).`,
-      count: drafts,
-    },
-    {
-      code: 'reconciliation_breaks',
-      severity: 'ADVISORY',
-      status: breaks > 0 ? 'WARN' : 'PASS',
-      detail: `${breaks} control account(s) with a break.`,
-      count: breaks,
-    },
-    {
-      code: 'reconciliation_tolerance_matches',
-      severity: 'ADVISORY',
-      status: tolerance > 0 ? 'WARN' : 'PASS',
-      detail: `${tolerance} reconciliation(s) passed on a tolerance.`,
-      count: tolerance,
-    },
-    {
-      code: 'next_business_date_period_open',
-      severity: 'BLOCKING',
-      status: input?.nextPeriodBlocked ? 'FAIL' : 'PASS',
-      detail: input?.nextPeriodBlocked
-        ? 'No fiscal period covers the next business date.'
-        : "Accounting is not in use; the next business date's period is not checked.",
-    },
-    {
-      code: 'retained_earnings_account_designated',
-      severity: 'ADVISORY',
-      status: 'PASS',
-      detail: 'No fiscal year is due to close; no retained-earnings account is needed yet.',
-    },
-  ];
-}
-
 const toWire = (record: FakeBusinessDate) => ({
   organisation_id: record.organisationId,
   current_business_date: record.date,
@@ -157,6 +83,7 @@ function transition(
       if (record.status !== from) {
         throw problem(409, 'conflict', `The business date must be ${from}.`);
       }
+      if (permission === 'cob.start') requireMayEnd(access, record);
       record.status = to;
       context.state.businessDateHistory.unshift({
         organisationId: record.organisationId,
@@ -186,17 +113,16 @@ export const businessDateRoutes: Route[] = [
     sendJson(context.res, 200, toWire(currentFor(context.state, access)));
   }),
 
-  // `cob.start` plus the `business_date.view` it implies, tenant-wide (BG-33); advice only, so the
-  // transitions below never consult it.
+  // `cob.start` plus the `business_date.view` it implies, tenant-wide (BG-33).
   route('GET', `${BASE}/cob/readiness`, (context) => {
     const access = viewer(context);
     requirePermission(access, 'cob.start');
     const record = currentFor(context.state, access);
-    const checks = readinessChecks(record);
+    const checks = readinessChecks(access, record);
     sendJson(context.res, 200, {
       business_date: record.date,
       status: record.status,
-      ready: !checks.some((check) => check.severity === 'BLOCKING' && check.status === 'FAIL'),
+      ready: failingOf(checks).length === 0,
       checks,
     });
   }),
@@ -247,6 +173,7 @@ export const businessDateRoutes: Route[] = [
           'The new business date must be after the current one.',
         );
       }
+      requireMayEnd(access, record);
       const previous = record.date;
       record.date = next;
       context.state.businessDateHistory.unshift({

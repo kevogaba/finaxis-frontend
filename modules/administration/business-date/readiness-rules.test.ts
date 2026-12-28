@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cobReadinessSchema } from './business-date-contract';
-import { failingBlockingChecks, readinessLabel, startWarning } from './readiness-rules';
+import {
+  failingBlockingChecks,
+  problemName,
+  readinessGroups,
+  readinessLabel,
+} from './readiness-rules';
 
 const wire = (checks: unknown[], ready = false) =>
   cobReadinessSchema.parse({ business_date: '07-09-2026', status: 'OPEN', ready, checks });
@@ -74,23 +79,35 @@ describe('readiness labels', () => {
   });
 });
 
-describe('start warning', () => {
-  it('is null when nothing blocks, or when readiness is unknown', () => {
-    expect(startWarning(null)).toBeNull();
-    expect(
-      startWarning(wire([check('manual_journals_draft', 'ADVISORY', 'WARN', 2)], true)),
-    ).toBeNull();
+describe('what holds the day open', () => {
+  const { checks, ...rest } = wire([
+    check('organisation_active', 'BLOCKING', 'PASS'),
+    check('manual_journals_draft', 'ADVISORY', 'WARN', 1),
+    check('tills_closed', 'BLOCKING', 'FAIL', 2),
+  ]);
+
+  it('is the blocking checks that fail, and no advice', () => {
+    expect(failingBlockingChecks({ checks, ...rest }).map(({ code }) => code)).toEqual([
+      'tills_closed',
+    ]);
   });
 
-  it('names each failing blocking check', () => {
-    const readiness = wire([
-      check('manual_journals_pending_approval', 'BLOCKING', 'FAIL', 2),
-      check('organisation_active', 'BLOCKING', 'PASS'),
-      check('manual_journals_draft', 'ADVISORY', 'WARN', 1),
+  it('comes first, then what is worth knowing, then what is done', () => {
+    expect(
+      readinessGroups(checks).map((group) => [group.title, group.checks.map(readinessLabel)]),
+    ).toEqual([
+      ['Still to do', ['2 tills still open']],
+      ['Worth knowing', ['1 manual journal still in draft']],
+      ['Done', ['Institution is active']],
     ]);
-    expect(failingBlockingChecks(readiness)).toHaveLength(1);
-    expect(startWarning(readiness)).toContain(
-      '1 blocking check is failing: 2 manual journals waiting for approval.',
-    );
+  });
+
+  it('leaves out a group that has nothing', () => {
+    expect(readinessGroups(checks.slice(0, 1)).map(({ title }) => title)).toEqual(['Done']);
+  });
+
+  it('is named without a number where only its code is known', () => {
+    expect(problemName('tills_closed')).toBe('Tills still open');
+    expect(problemName('some_new_check')).toBe('Check some new check');
   });
 });
