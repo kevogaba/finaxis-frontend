@@ -63,7 +63,7 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
     await isProposed(page);
     // Whoever proposed it didn't type the payroll number: it stays, and stays hidden from them.
     await expect(mainText(page, '****0417').first()).toBeVisible();
-    await expect(mainText(page, 'TF/00417')).toHaveCount(0);
+    await expect(page.getByText('TF/00417')).toHaveCount(0);
   });
 
   test('takes a payroll number off with a choice of its own', async ({
@@ -105,7 +105,7 @@ test.describe('proposing a change to values a record hides (MG-21)', () => {
     await isProposed(page);
     // Whoever proposed it didn't type the contact, so it stays hidden from them.
     await expect(mainText(page, 'Otieno Renamed').first()).toBeVisible();
-    await expect(mainText(page, /0700000102|\+254700000102/)).toHaveCount(0);
+    await expect(page.getByText(/0700000102|\+254700000102/)).toHaveCount(0);
   });
 
   for (const a11yCase of A11Y_CASES) {
