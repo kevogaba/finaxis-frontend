@@ -30,27 +30,38 @@ export default async function SendCashPage() {
   // The authenticated layout has already sent an unresolved context to selection.
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
-  const refuse = (description: string) => (
-    <PaymentsProblem section={SECTION} title={TITLE} problem={null} description={description} />
+  const refuse = (description: string, heading?: string) => (
+    <PaymentsProblem
+      section={SECTION}
+      title={TITLE}
+      problem={null}
+      heading={heading}
+      description={description}
+    />
   );
+  const NOT_NOW = 'You can’t send cash now';
   if (!operatesTills(holder)) return refuse("Your role doesn't let you hold a till.");
   const mine = await load(getMyTill());
   if (!mine.ok) return <PaymentsProblem section={SECTION} title={TITLE} problem={mine.problem} />;
   const { held } = mine.value;
   if (!held || held.session.status === 'CLOSED') {
-    return refuse('You hold no till now. Open one under My till first.');
+    return refuse('You hold no till now. Open one under My till first.', NOT_NOW);
   }
   const { till, session } = held;
   if (!canActAtBranch(holder, CASH_TRANSFER_REQUEST, till.branchId)) {
     return refuse("Your role doesn't let you send cash. Ask a supervisor.");
   }
   if (session.differenceStatus === 'PENDING') {
-    return refuse('A supervisor has to decide on the difference of your till first.');
+    return refuse('A supervisor has to decide on the difference of your till first.', NOT_NOW);
   }
   if (till.kind === 'VAULT' && session.status !== 'OPEN') {
-    return refuse('The vault was counted. Count it again under My till to send cash from it.');
+    return refuse(
+      'The vault was counted. Count it again under My till to send cash from it.',
+      NOT_NOW,
+    );
   }
-  if (compareAmounts(till.cashBalance, '0') === 0) return refuse('Your till holds no cash.');
+  if (compareAmounts(till.cashBalance, '0') === 0)
+    return refuse('Your till holds no cash.', NOT_NOW);
   const branches = await getBranchIndex();
   const destinations = await destinationChoices(
     till,

@@ -114,12 +114,14 @@ export const takeCashBody = (
   total: string,
   values: PaymentValues,
   idempotencyKey: string,
+  approvalId?: string,
 ) => ({
   member_id: memberId,
   amount: total,
   reference: values.reference || counterReference(idempotencyKey),
   payer_reference: values.payer || null,
   ...statedSplit(total, values),
+  ...(approvalId !== undefined && { teller_approval_id: approvalId }),
 });
 
 /** Money already in an account. Neither id is sent for money nobody is known to own. */

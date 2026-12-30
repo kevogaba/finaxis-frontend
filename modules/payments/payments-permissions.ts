@@ -14,6 +14,8 @@ export const TILL_SESSION_OPERATE = 'till_session.operate';
 export const TILL_SESSION_SUPERVISE = 'till_session.supervise';
 export const CASH_TRANSFER_REQUEST = 'cash_transfer.request';
 export const CASH_TRANSFER_APPROVE = 'cash_transfer.approve';
+/** Approving cash above a teller's own limit. The approver's limit must cover it too. */
+export const TELLER_TRANSACTION_APPROVE = 'teller_transaction.approve';
 /** Cash between tills of two branches needs this where it arrives too. */
 export const POST_INTER_BRANCH = 'journal.post_inter_branch';
 

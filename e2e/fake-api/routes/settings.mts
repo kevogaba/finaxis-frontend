@@ -347,6 +347,11 @@ const GUARDED_SWITCHES = [
     'When on, the person who asked to move cash between tills and the vault cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
   ],
   [
+    'require_maker_checker_for_teller_limits',
+    "Require a second person for cash above a teller's limit",
+    "When on, cash above a teller's own limit is approved by another person whose limit covers it. When off, a teller who holds the approval permission may approve their own, and the approval is audited as high severity. Turning it off departs from the separation of duties that SASRA guideline 12.a asks for.",
+  ],
+  [
     'require_maker_checker_for_till_variances',
     "Require a second person for a till's excess or shortage",
     'When on, a person cannot approve the excess or shortage of the till they hold. When off, they may if they supervise tills, and the approval is audited as high severity.',

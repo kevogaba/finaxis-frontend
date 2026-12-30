@@ -9,6 +9,7 @@ import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { paymentsWorkspace } from '@/modules/payments/payments-module';
 import { viewsTills } from '@/modules/payments/payments-permissions';
+import { TELLER_APPROVALS_PATH } from '@/modules/payments/teller-approvals/teller-approval-rules';
 import { managesTills, TILLS_PATH } from '@/modules/payments/tills/till-rules';
 import { TRANSFERS_PATH } from '@/modules/payments/transfers/transfer-rules';
 
@@ -31,7 +32,7 @@ export default async function CashLayout({ children }: { children: ReactNode }) 
       <PageHeader
         eyebrow={paymentsWorkspace.name}
         title="Tills and cash"
-        description="Where each branch keeps its cash, who holds it now, and cash on its way between tills."
+        description="Where each branch keeps its cash, who holds it now, cash on its way between tills, and what tellers ask to do above their limit."
         actions={
           managesTills(holder) && (
             <SectionHeaderActions
@@ -51,6 +52,7 @@ export default async function CashLayout({ children }: { children: ReactNode }) 
         tabs={[
           { href: TILLS_PATH, label: 'Tills and vaults' },
           { href: TRANSFERS_PATH, label: 'Cash between tills' },
+          { href: TELLER_APPROVALS_PATH, label: 'Above a limit' },
         ]}
       />
       <TabContent>{children}</TabContent>

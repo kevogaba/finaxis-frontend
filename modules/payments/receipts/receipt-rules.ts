@@ -18,8 +18,8 @@ export const RECEIPTS_PATH = '/payments/receipts';
 export const receiptPath = (receiptId: string) => `${RECEIPTS_PATH}/${receiptId}`;
 export const TAKE_CASH_PATH = '/payments/till/take';
 /** The address holds ids and an amount, never the member's name or number. */
-export const takeCashPath = (memberId: string, amount?: string) =>
-  `${TAKE_CASH_PATH}?member=${memberId}${amount ? `&amount=${encodeURIComponent(amount)}` : ''}`;
+export const takeCashPath = (memberId: string, amount?: string, approvalId?: string) =>
+  `${TAKE_CASH_PATH}${toQueryString({ member: memberId, amount, approval: approvalId })}`;
 
 export const RECEIVE_PATH = `${RECEIPTS_PATH}/new`;
 /** Whose money arrived in an account: a member's, an employer's for its staff, or nobody knows. */

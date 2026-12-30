@@ -30,6 +30,8 @@ import {
   takeCashPath,
 } from '@/modules/payments/receipts/receipt-rules';
 import { getObligations } from '@/modules/payments/receipts/receipt-service';
+import { allowsCash } from '@/modules/payments/teller-approvals/teller-approval-rules';
+import { getTellerApproval } from '@/modules/payments/teller-approvals/teller-approval-service';
 import { cashAmountProblem } from '@/modules/payments/transfers/transfer-form';
 
 /** Never the member's name or number: a title is kept in the browser's history. */
@@ -47,19 +49,28 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
   const query = toSearchParams(await searchParams);
   const memberId = query.get('member') ?? '';
   const amount = query.get('amount') ?? '';
+  const approvalId = query.get('approval') ?? '';
   const selected = await getCurrentContextProfile();
   // The authenticated layout has already sent an unresolved context to selection.
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
-  const refuse = (description: string) => (
-    <PaymentsProblem section={SECTION} title={TITLE} problem={null} description={description} />
+  const refuse = (description: string, heading?: string) => (
+    <PaymentsProblem
+      section={SECTION}
+      title={TITLE}
+      problem={null}
+      heading={heading}
+      description={description}
+    />
   );
   if (!operatesTills(holder)) return refuse("Your role doesn't let you hold a till.");
   const mine = await load(getMyTill());
   if (!mine.ok) return <PaymentsProblem section={SECTION} title={TITLE} problem={mine.problem} />;
   const { held, businessDate } = mine.value;
   const refusal = cashRefusal(held, businessDate, holder);
-  if (held === null || refusal !== null) return refuse(refusal ?? 'You have no till open.');
+  if (held === null || refusal !== null) {
+    return refuse(refusal ?? 'You have no till open.', 'You can’t take cash now');
+  }
   const { till, session } = held;
   const contextOrganisationId = selected.context.organization.id;
   const page = (children: ReactNode, who?: string) => (
@@ -98,9 +109,10 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
   if (cashAmountProblem(amount, till.currencyCode) !== null) {
     return page(start(member.value.id), who);
   }
-  const [read, branches] = await Promise.all([
+  const [read, branches, approval] = await Promise.all([
     load(getObligations(memberId, amount)),
     getBranchIndex(),
+    UUID_PATTERN.test(approvalId) ? load(getTellerApproval(approvalId)) : null,
   ]);
   if (!read.ok) {
     return page(
@@ -110,9 +122,19 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
       who,
     );
   }
+  const approved =
+    approval?.ok === true &&
+    allowsCash(approval.value, { sessionId: session.id, memberId, amount });
   const branchLabel = (id: string) => branches.get(id)?.name ?? `Branch ${shortId(id)}`;
   return page(
     <PageStack>
+      {approval !== null && (
+        <Alert severity={approved ? 'success' : 'warning'}>
+          {approved
+            ? 'A colleague approved this. The approval is good once, for exactly this amount.'
+            : 'The approval in this address can’t be used: it is good once, for one member and amount, until your till closes.'}
+        </Alert>
+      )}
       {!reachesBranches(holder, till.branchId, branchesPaid(read.value)) && (
         <Alert severity="warning">
           Part of this goes to another branch, and your role doesn’t let you pass money on to it.
@@ -135,6 +157,8 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
           amount={amount}
           read={read.value}
           rows={obligationRows(read.value, till.branchId, branchLabel)}
+          {...(approved && { approvalId })}
+          who={who}
           contextOrganisationId={contextOrganisationId}
         />
       </SectionCard>

@@ -34,8 +34,8 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: PointOfSaleOutlined,
     requiresAny: [TILL_VIEW],
     anyBranch: true,
-    // The page's other tab, with its records.
-    ownPages: /^\/payments\/cash-transfers(\/|$)/,
+    // The page's other tabs, with their records.
+    ownPages: /^\/payments\/(cash-transfers|teller-approvals)(\/|$)/,
   },
   {
     href: '/payments/accounts',

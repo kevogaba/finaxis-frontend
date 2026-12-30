@@ -24,8 +24,14 @@ export default async function CountTillPage() {
   const selected = await getCurrentContextProfile();
   // The authenticated layout has already sent an unresolved context to selection.
   if (selected.kind !== 'resolved') return null;
-  const refuse = (description: string) => (
-    <PaymentsProblem section={SECTION} title={TITLE} problem={null} description={description} />
+  const refuse = (description: string, heading?: string) => (
+    <PaymentsProblem
+      section={SECTION}
+      title={TITLE}
+      problem={null}
+      heading={heading}
+      description={description}
+    />
   );
   const holder = permissionHolder(selected.profile);
   if (!operatesTills(holder)) {
@@ -39,6 +45,7 @@ export default async function CountTillPage() {
       held?.session.status === 'BALANCING'
         ? 'You counted this till already. Choose Count again under My till to change it.'
         : 'You have no till open.',
+      'There is no cash to count now',
     );
   }
   const { till, session } = held;

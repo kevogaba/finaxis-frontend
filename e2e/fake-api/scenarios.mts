@@ -27,6 +27,7 @@ import type {
   FakeSettlementAccount,
   FakeCashTransfer,
   FakeCheque,
+  FakeTellerApproval,
   FakeTill,
   FakeObligation,
   FakeReceipt,
@@ -3525,6 +3526,73 @@ function receiptsScenario(...till: Parameters<typeof myTillScenario>): RunState 
     employers: employersSeed(),
     receipts: receiptsSeed(front),
     obligations: obligationsSeed(),
+  };
+}
+
+export const TELLER_APPROVAL_IDS = {
+  /** Asked by the second checker at the side window. */
+  asked: '5f000000-0000-4000-8000-000000000801',
+  /** Above what a colleague may approve too. */
+  tooMuch: '5f000000-0000-4000-8000-000000000802',
+  used: '5f000000-0000-4000-8000-000000000803',
+  rejected: '5f000000-0000-4000-8000-000000000804',
+  /** Asked by Jane at the front counter. */
+  own: '5f000000-0000-4000-8000-000000000805',
+} as const;
+
+/** What tellers asked to take above their limit; `own` is Jane's request, where there is one. */
+function tellerLimitScenario(
+  own: FakeTellerApproval['status'] | null = null,
+  secondPerson = true,
+): RunState {
+  const state = withAdminPermission(receiptsScenario(), 'teller_transaction.approve');
+  const [front, , ...others] = state.tillSessions ?? [];
+  const side = others.find(({ tillId }) => tillId === TILL_IDS.done);
+  if (!front || !side) throw new Error('Two tills are open.');
+  const asked = (over: Partial<FakeTellerApproval> & { id: string }): FakeTellerApproval => ({
+    ...{ organisationId: IDS.greenfield, sessionId: side.id, operation: 'RECEIPT' },
+    ...{ memberId: MEMBER_IDS.daudi, amount: '620000', receiptId: null, status: 'PENDING' },
+    ...{ requestedBy: IDS.checker, requestedAt: '2026-09-07T08:10:00Z' },
+    ...{ decidedBy: null, decidedAt: null, decisionReason: null, selfApproved: false },
+    ...over,
+  });
+  const decided = { decidedBy: IDS.jane, decidedAt: '2026-09-07T07:05:00Z' };
+  return {
+    ...state,
+    tellerApprovals: [
+      asked({ id: TELLER_APPROVAL_IDS.asked }),
+      asked({
+        ...{ id: TELLER_APPROVAL_IDS.tooMuch, amount: '2500000' },
+        requestedAt: '2026-09-07T08:00:00Z',
+      }),
+      asked({
+        ...{ id: TELLER_APPROVAL_IDS.used, amount: '750000', status: 'USED', ...decided },
+        ...{ receiptId: RECEIPT_IDS.daudi, requestedAt: '2026-09-07T07:00:00Z' },
+      }),
+      asked({
+        ...{ id: TELLER_APPROVAL_IDS.rejected, amount: '900000', status: 'REJECTED', ...decided },
+        ...{ decisionReason: 'Take it through the bank.', requestedAt: '2026-09-07T06:50:00Z' },
+      }),
+      ...(own === null
+        ? []
+        : [
+            asked({
+              ...{ id: TELLER_APPROVAL_IDS.own, sessionId: front.id, amount: '600000' },
+              ...{ requestedBy: IDS.jane, requestedAt: '2026-09-07T08:20:00Z', status: own },
+              ...(own === 'APPROVED' && { ...decided, decidedBy: IDS.checker }),
+            }),
+          ]),
+    ],
+    ...(!secondPerson && {
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          ...{ key: 'require_maker_checker_for_teller_limits', value: 'false' },
+          ...{ valueType: 'BOOLEAN', sensitive: false },
+        },
+      ],
+    }),
   };
 }
 
@@ -7849,6 +7917,13 @@ const BUILDERS = {
   'my-till-one-branch': () => tellerOfHeadOffice(),
   'my-till-asked': () => ownTransferScenario(true),
   'my-till-self-approval': () => ownTransferScenario(false),
+  'teller-limits': () => tellerLimitScenario(),
+  'teller-limits-asked': () => tellerLimitScenario('PENDING'),
+  'teller-limits-self-approval': () => tellerLimitScenario('PENDING', false),
+  'teller-limits-approved': () => tellerLimitScenario('APPROVED'),
+  'teller-limits-view-only': () =>
+    withoutPermission(tellerLimitScenario(), 'teller_transaction.approve'),
+  'teller-limits-empty': () => receiptsScenario(),
   'tills-empty': () => ({ ...tillsScenario(), tills: [], tillSessions: [] }),
   shares: () => sharesScenario(),
   'shares-pending': () => sharesScenario(IDS.checker),
