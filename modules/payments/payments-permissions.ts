@@ -45,6 +45,13 @@ export const STATEMENT_IMPORT = 'statement.import';
 /** Settling what a statement and the books don't agree on, for somebody who had no part in the money. */
 export const RECONCILIATION_RESOLVE = 'reconciliation_exception.resolve';
 
+/** What employers are asked to deduct, and what they paid, checked tenant-wide: an employer's staff
+ * belong to every branch. */
+export const CHECKOFF_VIEW = 'checkoff.view';
+export const CHECKOFF_PREPARE = 'checkoff.prepare';
+/** Approving that some of an employer's staff stay unpaid. */
+export const CHECKOFF_APPROVE = 'checkoff.approve';
+
 /** The Payments reads a grant at one branch opens too. */
 export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [
   TILL_VIEW,
@@ -71,12 +78,16 @@ export const viewsSettlementAccounts = (holder: PermissionHolder): boolean =>
 export const viewsStatements = (holder: PermissionHolder): boolean =>
   canTenantWide(holder, STATEMENT_VIEW);
 
+export const viewsCheckOff = (holder: PermissionHolder): boolean =>
+  canTenantWide(holder, CHECKOFF_VIEW);
+
 /** Whether the holder sees the Payments workspace: a read of one of its pages. */
 export const holdsPaymentsAccess = (holder: PermissionHolder): boolean =>
   viewsTills(holder) ||
   viewsReceipts(holder) ||
   viewsPayouts(holder) ||
   viewsStatements(holder) ||
+  viewsCheckOff(holder) ||
   viewsSettlementAccounts(holder);
 
 /** Where the workspace opens, for a holder `holdsPaymentsAccess` admits: a teller's own till, unless
@@ -87,5 +98,6 @@ export const paymentsLanding = (holder: PermissionHolder): string => {
   if (viewsTills(holder)) return '/payments/tills';
   if (viewsReceipts(holder)) return '/payments/receipts';
   if (viewsPayouts(holder)) return '/payments/payouts';
-  return viewsStatements(holder) ? '/payments/statements' : '/payments/accounts';
+  if (viewsStatements(holder)) return '/payments/statements';
+  return viewsCheckOff(holder) ? '/payments/check-off' : '/payments/accounts';
 };

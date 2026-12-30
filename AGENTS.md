@@ -404,6 +404,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   saying so when there are more) and the statement lines that may show an arrival (those of the same amount in the account's newest
   10 statements, 100 lines each) are a fifty-second, named exception: a picker's option set and a lookup, no licence for an unbounded
   list. The movements are paginated (plan `docs/superpowers/plans/2026-12-27-payments-20-bank-movements.md`).
+  Check-off's Employer filter and picker (`modules/payments/check-off`: the ACTIVE employers, at most 500, saying so when there are
+  more) and its layout picker (one page of 100 layouts of its kind, saying so when there are more) are a fifty-third, named exception:
+  pickers' option sets, no licence for an unbounded list. The months and a month's lines are paginated (plan
+  `docs/superpowers/plans/2026-12-28-payments-21-check-off.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

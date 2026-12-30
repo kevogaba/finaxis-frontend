@@ -53,7 +53,7 @@ export interface Choices {
 }
 
 /** The layouts in use for one kind of file: one page of 100, by code. `null` when they can't be read. */
-async function layoutChoices(kind: FileKind): Promise<Choices | null> {
+export async function layoutChoices(kind: FileKind): Promise<Choices | null> {
   const page = await load(listFileLayouts({ kind, status: 'ACTIVE', page: 0, size: 100 }));
   if (!page.ok) return null;
   return {

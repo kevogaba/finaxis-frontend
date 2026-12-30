@@ -115,3 +115,8 @@ each row once, and a receipt links to the list, not to its own item.
 person may not call it off. Nothing finds an account's open statement lines by amount. **Workaround:** the page shows the sending by its
 journal, the platform refuses whoever sent it, and a person confirms an arrival from the lines of that amount in the account's newest
 10 statements (100 lines each).
+
+## PG-20 (P3): a deduction list doesn't say how many people are on it
+
+`GET /checkoff-cycles` counts the lines of a list (`line_count`), one for each thing a member pays, not its people. A line has no name, and
+the payroll number is only in the file. **Workaround:** the page says "lines", and reads each member on the page once for their name.

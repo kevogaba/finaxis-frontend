@@ -193,6 +193,9 @@ cash_transfer.approve MUTATION TENANT HIGH payments till.view                 Ap
 teller_transaction.approve MUTATION TENANT HIGH payments till.view            Approve cash above a teller's limit
 suspense.resolve MUTATION TENANT MEDIUM payments   receipt.view              Say whose suspense money is
 suspense.approve MUTATION TENANT HIGH   payments   receipt.view              Approve suspense resolutions
+checkoff.view VIEW     TENANT   LOW      payments   -                         View check-off
+checkoff.prepare MUTATION TENANT MEDIUM  payments   checkoff.view             Prepare check-off
+checkoff.approve MUTATION TENANT HIGH    payments   checkoff.view             Approve check-off shortfalls
 statement.view VIEW    TENANT   MEDIUM   payments   -                         View statements
 statement.import MUTATION TENANT MEDIUM  payments   statement.view            Import statements
 reconciliation_exception.resolve MUTATION TENANT HIGH payments statement.view Resolve reconciliation exceptions
