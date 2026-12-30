@@ -38,6 +38,9 @@ export function availableBusinessDateActions(
   );
 }
 
+/** What ends an open day, which the platform refuses while a blocking check fails (platform #582). */
+export const ENDS_DAY: readonly BusinessDateAction[] = ['cob.start', 'business_date.advance'];
+
 const EVENT_LABELS: Record<string, string> = {
   ADVANCED: 'Date advanced',
   COB_STARTED: 'Close of business started',

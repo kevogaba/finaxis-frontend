@@ -363,6 +363,40 @@ const BY_CODE: Record<string, Pick<ProblemView, 'title' | 'message'>> = {
     title: 'Busy — try again',
     message: 'Another business date change is in progress. Try again in a moment.',
   },
+  // Platform #582: what the end of a day depends on.
+  'lifecycle.end_of_day_blocked': {
+    title: "The day can't end yet",
+    message:
+      'Some checks still fail. Reload the page to see what is left to do, or ask to end the day anyway.',
+  },
+  'lifecycle.end_of_day_operator_authorised': {
+    title: 'Someone else must end the day',
+    message: 'You approved ending this day with things unfinished, so a colleague has to end it.',
+  },
+  'lifecycle.end_of_day_nothing_to_override': {
+    title: 'The day may end',
+    message: 'Nothing holds this day open any more. Reload the page and end it.',
+  },
+  'lifecycle.end_of_day_override_open': {
+    title: 'Already asked',
+    message: 'Someone already asked to end this day. Reload the page to see the request.',
+  },
+  'lifecycle.end_of_day_override_not_pending': {
+    title: 'Already decided',
+    message: 'This request was already decided or withdrawn. Reload the page.',
+  },
+  'lifecycle.end_of_day_override_stale': {
+    title: 'The day has moved on',
+    message: 'This is no longer the open business date, so nothing was changed. Reload the page.',
+  },
+  'lifecycle.end_of_day_override_self_decision': {
+    title: 'Someone else must decide',
+    message: 'You asked for this, so a colleague must decide it.',
+  },
+  'lifecycle.end_of_day_override_not_requester': {
+    title: 'Not your request',
+    message: 'Only the person who asked can withdraw this.',
+  },
   // Platform #505: an institution's data key. A refusal names no key, tenant or reference, so the copy
   // says what to do and never echoes the backend's detail.
   'data_keys.no_active_key': {

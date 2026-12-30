@@ -416,6 +416,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   The names on a page of payment approvals (`/payments/approvals`, `modules/payments/approvals`) are one member or employer read a row, at
   most the page's size, because the platform names none. The approvals are paginated (plan
   `docs/superpowers/plans/2026-12-28-payments-23-approvals.md`).
+  What was left for tomorrow today (`modules/payments/carry-forward`, `carriedToday`: one page of 100 reasons of one day) and the newest 20
+  requests to end a day anyway behind Business date's own buttons (`newestOverrides`) are a fifty-fifth, named exception: lookups, no
+  licence for an unbounded list. Both have a paginated list, and the names on a page of reasons are one read a row, because the platform
+  names none (plan `docs/superpowers/plans/2026-12-28-payments-24-end-of-day.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -546,6 +550,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   page always says what the till should hold. Everything that waits for a decision is one list, `/payments/approvals`, which leaves out
   what the reader asked for: **a new kind of payments approval joins `PAYMENT_APPROVAL_KINDS`** in `approval-rules.ts`, with the page it
   is decided on. The platform's gaps: `docs/backend-payment-gaps.md`.
+- A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person
+  approved: `dayGate` (`modules/administration/business-date/override-rules.ts`) decides what the page offers. **A new readiness check gets
+  its words in `readiness-rules.ts` and the page that settles it in `readiness-links.ts`.** A missing statement, unidentified money or a
+  difference past its last day may be left for tomorrow with a reason, from its own page.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

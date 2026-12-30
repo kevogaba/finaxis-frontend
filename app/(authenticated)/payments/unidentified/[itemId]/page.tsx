@@ -23,7 +23,7 @@ import { readMembers } from '@/modules/members/data-requests/request-service';
 import { registeredEmployerOptions } from '@/modules/members/employers/employer-service';
 import { EMPLOYER_VIEW } from '@/modules/members/members-permissions';
 import { getAccount } from '@/modules/payments/accounts/settlement-account-service';
-import { daysLate, lateness } from '@/modules/payments/differences/difference-rules';
+import { lateness } from '@/modules/payments/differences/difference-rules';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import {
   RECEIPT_RECORD,
@@ -37,13 +37,16 @@ import {
   typedReference,
 } from '@/modules/payments/receipts/receipt-rules';
 import {
-  businessToday,
+  readToday,
   employerNames,
   getObligations,
   getReceipt,
   namedParts,
 } from '@/modules/payments/receipts/receipt-service';
 import { formatCash } from '@/modules/payments/tills/till-rules';
+import { carriesForward } from '@/modules/payments/carry-forward/carry-rules';
+import { holdOnDay } from '@/modules/payments/carry-forward/carry-service';
+import { HoldsTheDay } from '@/modules/payments/carry-forward/components/holds-the-day';
 import { ClaimActions } from '@/modules/payments/unidentified/components/claim-actions-bar';
 import { ClaimForm } from '@/modules/payments/unidentified/components/claim-form';
 import type { Claim } from '@/modules/payments/unidentified/unidentified-contract';
@@ -99,7 +102,7 @@ export default async function UnidentifiedItemPage({ params }: UnidentifiedItemP
   const [came, today, timeZone, branches, members, employers, person, secondPerson, plan, choices] =
     await Promise.all([
       load(getReceipt(item.receiptId)),
-      businessToday(),
+      readToday(),
       getOrganisationTimeZone(),
       getBranchIndex(),
       readMembers(ids(claims.map(({ memberId }) => memberId)), holder),
@@ -127,7 +130,8 @@ export default async function UnidentifiedItemPage({ params }: UnidentifiedItemP
     const { date, time } = formatInstant(instant, timeZone);
     return `${date} · ${time}`;
   };
-  const late = daysLate({ open, settleBy: item.settleBy }, today);
+  const { late, left } = await holdOnDay({ open, settleBy: item.settleBy }, today, holder);
+  const subject = { kind: 'UNIDENTIFIED' as const, id: item.id };
 
   const memberName = (id: string) => {
     const member = members.get(id);
@@ -317,6 +321,15 @@ export default async function UnidentifiedItemPage({ params }: UnidentifiedItemP
             We couldn&apos;t work out what this money would pay. Reload the page to see it before
             you approve.
           </Alert>
+        )}
+        {left !== null && (
+          <HoldsTheDay
+            subject={subject}
+            name={`${amount} nobody recognises`}
+            left={left}
+            carries={carriesForward(holder)}
+            contextOrganisationId={contextOrganisationId}
+          />
         )}
         <SectionCard title="The money">
           <DescriptionList items={found} />

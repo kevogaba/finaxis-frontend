@@ -163,7 +163,40 @@ export interface FakeBusinessDate {
     toleranceMatches: number;
     /** `null` passes; otherwise the next business date's period is not open. */
     nextPeriodBlocked: boolean;
+    /** How many of what a payments check counts, by its code (platform #582). Missing statements and
+     * what is past its last day are counted from the state instead. */
+    payments?: Record<string, number>;
   };
+}
+
+/** A request to end a day although some checks fail (platform #582, V124). */
+export interface FakeDayOverride {
+  id: string;
+  organisationId: string;
+  /** dd-MM-yyyy, as the business date is kept. */
+  date: string;
+  failedChecks: string[];
+  status: 'PENDING' | 'APPROVED' | 'USED' | 'REJECTED' | 'WITHDRAWN';
+  reason: string;
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  usedAt: string | null;
+}
+
+/** Why something stayed open when a day ended (platform #582, V124). */
+export interface FakeCarried {
+  id: string;
+  organisationId: string;
+  /** dd-MM-yyyy. */
+  date: string;
+  subject: 'settlement_account_id' | 'suspense_item_id' | 'reconciliation_exception_id';
+  subjectId: string;
+  reason: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export interface FakeBusinessDateEvent {
@@ -1956,6 +1989,10 @@ export interface RunState {
   tellerApprovals?: FakeTellerApproval[];
   undoRequests?: FakeUndoRequest[];
   suspenseItems?: FakeSuspenseItem[];
+  /** The newest first. */
+  dayOverrides?: FakeDayOverride[];
+  /** The newest first. */
+  carried?: FakeCarried[];
   payoutAccounts?: FakePayoutAccount[];
   payouts?: FakePayout[];
   paymentFiles?: FakePaymentFile[];

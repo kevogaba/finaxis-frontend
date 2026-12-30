@@ -46,7 +46,8 @@ export type MakerCheckerKind =
   | 'member_payout_accounts'
   | 'payout_batches'
   | 'suspense_resolutions'
-  | 'checkoff_shortfalls';
+  | 'checkoff_shortfalls'
+  | 'end_of_day_overrides';
 
 /**
  * A maker-checker switch (BG-08, ADR 0032): on unless the tenant stored the literal `"false"`

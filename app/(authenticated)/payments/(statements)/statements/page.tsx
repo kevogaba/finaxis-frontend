@@ -18,6 +18,9 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
+import { carriesForward } from '@/modules/payments/carry-forward/carry-rules';
+import { carriedToday } from '@/modules/payments/carry-forward/carry-service';
+import { LeaveForTomorrow } from '@/modules/payments/carry-forward/components/leave-for-tomorrow';
 import { viewsStatements } from '@/modules/payments/payments-permissions';
 import { readToday } from '@/modules/payments/receipts/receipt-service';
 import { CoverageTable } from '@/modules/payments/statements/components/coverage-table';
@@ -46,7 +49,9 @@ export default async function StatementsPage({ searchParams }: StatementsPagePro
   const params = toSearchParams(await searchParams);
   const query = parseStatementQuery(params);
   const selected = await getCurrentContextProfile();
-  const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
+  // The authenticated layout has already sent an unresolved context to selection.
+  if (selected.kind !== 'resolved') return null;
+  const holder = permissionHolder(selected.profile);
   // The section's layout says so to a reader without them.
   if (!viewsStatements(holder)) return null;
   const [statements, accounts, timeZone, today] = await Promise.all([
@@ -61,7 +66,21 @@ export default async function StatementsPage({ searchParams }: StatementsPagePro
       redirect(hrefWith(STATEMENTS_PATH, params, { page: page === 0 ? null : String(page) }));
     }
   }
-  const coverage = await readCoverage(accounts, today.ok ? today.value : null);
+  const [coverage, carried] = await Promise.all([
+    readCoverage(
+      query.accountId === undefined
+        ? accounts
+        : { ...accounts, items: accounts.items.filter(({ id }) => id === query.accountId) },
+      today.ok ? today.value : null,
+    ),
+    today.ok ? carriedToday(today.value) : null,
+  ]);
+  const left = new Set(
+    (carried?.ok ? carried.value : [])
+      .filter(({ subject }) => subject.kind === 'STATEMENT')
+      .map(({ subject }) => subject.id),
+  );
+  const contextOrganisationId = selected.context.organization.id;
   const items = statements.ok ? statements.value.items : [];
   const total = statements.ok ? statements.value.page.totalItems : 0;
   const fields: ToolbarField[] = [
@@ -93,7 +112,9 @@ export default async function StatementsPage({ searchParams }: StatementsPagePro
         <SectionCard
           title="Accounts today"
           description={`The day can’t end while one of these has no statement for it, unless somebody gives the reason.${
-            coverage.more ? ` Only the first ${String(COVERED_ACCOUNTS)} accounts are shown.` : ''
+            coverage.more
+              ? ` Only the first ${String(COVERED_ACCOUNTS)} accounts are shown: choose another under Account below to see it here.`
+              : ''
           }${
             coverage.unseen
               ? ' The institution has more than 100 accounts, and only the first 100 were looked through.'
@@ -102,7 +123,27 @@ export default async function StatementsPage({ searchParams }: StatementsPagePro
         >
           {accounts.problem !== null && <ErrorState problem={accounts.problem} />}
           {coverage.rows.length > 0 && !today.ok && <ErrorState problem={today.problem} />}
-          {coverage.rows.length > 0 && <CoverageTable rows={coverage.rows} />}
+          {coverage.rows.length > 0 && carried?.ok === false && (
+            <ErrorState problem={carried.problem} />
+          )}
+          {coverage.rows.length > 0 && (
+            <CoverageTable
+              rows={coverage.rows}
+              left={left}
+              leave={
+                // Without what was left today, nobody can say what still has to be.
+                carriesForward(holder) && carried?.ok
+                  ? ({ id, name }) => (
+                      <LeaveForTomorrow
+                        subject={{ kind: 'STATEMENT', id }}
+                        name={`The statement of ${name}`}
+                        contextOrganisationId={contextOrganisationId}
+                      />
+                    )
+                  : undefined
+              }
+            />
+          )}
         </SectionCard>
       )}
       <ListNavigationProvider>

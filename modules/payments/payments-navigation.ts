@@ -75,7 +75,7 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     requiresAny: [STATEMENT_VIEW],
     tenantWide: true,
     // The page's other tabs, with their records.
-    ownPages: /^\/payments\/differences(\/|$)/,
+    ownPages: /^\/payments\/(differences|carried-forward)(\/|$)/,
   },
   {
     href: '/payments/accounts',

@@ -44,8 +44,8 @@ export const READINESS_SEVERITIES = ['BLOCKING', 'ADVISORY'] as const;
 export const READINESS_RESULTS = ['PASS', 'FAIL', 'WARN'] as const;
 
 /**
- * `GET /tenant/business-date/cob/readiness` (platform #168, ADR 0038): advice only, a snapshot the
- * platform's start and complete do not consult. `detail` is backend prose and is dropped here: a
+ * `GET /tenant/business-date/cob/readiness` (platform #168, ADR 0038). Since platform #582 the day
+ * ends only when no blocking check fails, or under an approved request. `detail` is backend prose and is dropped here: a
  * check is explained by its `code` (readiness-rules.ts). `count` is absent on the lifecycle checks
  * and on `next_business_date_period_open`, so it is nullable, never zero.
  */
