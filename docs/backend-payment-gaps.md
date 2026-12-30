@@ -92,3 +92,8 @@ found with `?receipt_id=` (added for this page).
 
 `GET /members/{id}/payout-accounts` lists a member's accounts and `.../details` opens a waiting one, but nothing answers one account.
 **Workaround:** an account's page finds it among the member's newest 100.
+
+## PG-16 (P3): a cheque can't be found by its payout
+
+`GET /cheques` filters by member, account, branch and status, not by payout, and a payout doesn't name its cheque. **Workaround:** a
+payout's page looks for it among the newest 100 cheques written for its member.

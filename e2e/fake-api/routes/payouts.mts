@@ -69,7 +69,7 @@ export const payoutWire = (payout: FakePayout) => ({
 export const payoutsOf = ({ state, organisation }: AccessContext) =>
   (state.payouts ??= []).filter(({ organisationId }) => organisationId === organisation.id);
 
-function payoutReader(context: RouteContext) {
+export function payoutReader(context: RouteContext) {
   const access = requireContext(context);
   requireTenantContext(access);
   const visibility = branchVisibility(access, VIEW);

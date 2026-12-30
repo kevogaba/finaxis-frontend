@@ -1094,6 +1094,9 @@ export interface FakeCheque {
   bounceFee: string | null;
   bounceFeePaid: string | null;
   drawer: string | null;
+  /** Who wrote one of the institution's own, and when; a member's has its receipt for that. */
+  writtenBy?: string;
+  writtenAt?: string;
 }
 
 /** Something a member can pay (platform `ObligationProvider`, #569). */

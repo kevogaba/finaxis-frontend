@@ -6,6 +6,7 @@ export const PAYMENT_LISTS = [
   '/payments/payouts',
   '/payments/payment-files',
   '/payments/payout-accounts',
+  '/payments/cheques-written',
   '/payments/tills',
   '/payments/cash-transfers',
   '/payments/teller-approvals',

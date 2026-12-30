@@ -1,27 +1,38 @@
 import { randomUUID } from 'node:crypto';
-import { branchVisibility, canSee, mutationVisibility } from '../access.mts';
+import {
+  branchVisibility,
+  canSee,
+  mutationVisibility,
+  requireContext,
+  requirePermission,
+  requireTenantContext,
+} from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { objectBody, pageOf, readBody, sendJson, stringField, UUID } from '../http.mts';
+import { objectBody, pageOf, problem, readBody, sendJson, stringField, UUID } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeCheque, FakeReceipt } from '../state.mts';
 import { wireOf } from './fiscal-calendar.mts';
 import { isoOfWire } from './members.mts';
+import { payoutReader, payoutsOf } from './payouts.mts';
 import { amountOf, keepReceipt, paid, payingMember } from './receipts.mts';
 import { receiptReader, receiptsOf } from './receipts.mts';
 import { AMOUNT, audit, money, notValid, openDay, pathId, refuse } from './tills.mts';
 import { unseen, writer } from './tills.mts';
 
 /**
- * The cheques members pay with: recorded, cleared and bounced (platform #580: `ChequeController`).
- * Mirrors the platform's status codes and check order.
+ * The cheques members pay with, and those the institution writes to pay them (platform #580:
+ * `ChequeController`, and `PayoutController`'s cheque). Mirrors the platform's status codes and
+ * check order.
  *
- * Not modelled: the institution's own cheques beyond reading one, and the ledger.
+ * Not modelled: the ledger, so whoever wrote a cheque stands for who posted its journal.
  */
 
 const PATH = '/api/v1/cheques';
 const RECORD = 'receipt.record';
+const PREPARE = 'payout.prepare';
+const APPROVE = 'payout.approve';
 const BOUNCE = 'receipt.approve_reversal';
 const REASONS = [
   ...['INSUFFICIENT_FUNDS', 'ACCOUNT_CLOSED', 'PAYMENT_STOPPED', 'NOT_IN_ORDER'],
@@ -36,23 +47,27 @@ const chequesOf = ({ state, organisation }: AccessContext) =>
 const receiptOf = (access: AccessContext, cheque: FakeCheque) =>
   receiptsOf(access).find(({ id }) => id === cheque.receiptId);
 
+/** What a cheque of the institution pays. */
+const payoutOf = (access: AccessContext, cheque: FakeCheque) =>
+  payoutsOf(access).find(({ id }) => id === cheque.payoutId);
+
 const branchOf = (access: AccessContext, cheque: FakeCheque) =>
-  receiptOf(access, cheque)?.branchId ??
-  access.state.settlementAccounts?.find(({ id }) => id === cheque.accountId)?.branchId ??
-  '';
+  (receiptOf(access, cheque) ?? payoutOf(access, cheque))?.branchId ?? '';
 
 function chequeWire(access: AccessContext, cheque: FakeCheque) {
   const receipt = receiptOf(access, cheque);
+  const payout = payoutOf(access, cheque);
+  const subject = receipt ?? payout;
   return {
     id: cheque.id,
     direction: cheque.direction,
     status: cheque.status,
     receipt_id: cheque.receiptId,
     payout_id: cheque.payoutId,
-    number: receipt?.number ?? 'P00000001',
-    member_id: receipt?.memberId ?? null,
+    number: subject?.number ?? '',
+    member_id: subject?.memberId ?? null,
     branch_id: branchOf(access, cheque),
-    amount: money(receipt?.amount ?? '1000'),
+    amount: money(subject?.amount ?? '0'),
     currency_code: 'KES',
     settlement_account_id: cheque.accountId,
     cheque_number: cheque.chequeNumber,
@@ -63,8 +78,8 @@ function chequeWire(access: AccessContext, cheque: FakeCheque) {
     bounce_reason: cheque.bounceReason,
     bounce_fee: cheque.bounceFee && money(cheque.bounceFee),
     bounce_fee_paid: cheque.bounceFeePaid && money(cheque.bounceFeePaid),
-    recorded_by: receipt?.recordedBy ?? null,
-    recorded_at: receipt?.recordedAt ?? '2026-09-04T10:00:00Z',
+    recorded_by: receipt?.recordedBy ?? cheque.writtenBy ?? null,
+    recorded_at: receipt?.recordedAt ?? cheque.writtenAt ?? '2026-09-04T10:00:00Z',
     row_version: 0,
   };
 }
@@ -75,7 +90,8 @@ const details = (access: AccessContext, cheque: FakeCheque) => ({
 });
 
 function list(context: RouteContext): void {
-  const { access, visibility } = receiptReader(context);
+  const written = context.query.get('direction') === 'OUT';
+  const { access, visibility } = (written ? payoutReader : receiptReader)(context);
   const { query } = context;
   const branchId = query.get('branch_id');
   if (branchId !== null && !canSee(visibility, branchId)) throw unseen(visibility);
@@ -100,8 +116,13 @@ function list(context: RouteContext): void {
 
 function detail(context: RouteContext): void {
   const id = pathId(context, 'cheque_id');
-  const { access, visibility } = receiptReader(context);
+  const access = requireContext(context);
+  requireTenantContext(access);
   const cheque = chequesOf(access).find((candidate) => candidate.id === id);
+  const visibility = branchVisibility(
+    access,
+    cheque?.direction === 'OUT' ? 'payout.view' : 'receipt.view',
+  );
   if (!cheque || !canSee(visibility, branchOf(access, cheque))) throw unseen(visibility);
   sendJson(context.res, 200, details(access, cheque));
 }
@@ -244,10 +265,109 @@ const bounce = (context: RouteContext) =>
     }
   });
 
+/** Records the cheque written for an approved payout, whose money leaves the account at once. */
+async function write(context: RouteContext): Promise<void> {
+  const id = pathId(context, 'payout_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['settlement_account_id', 'cheque_number']);
+  const accountId = stringField(body, 'settlement_account_id', { required: true }) ?? '';
+  const chequeNumber = plain(stringField(body, 'cheque_number', { required: true }) ?? '');
+  if (!UUID.test(accountId)) throw notValid();
+  const access = writer(context, PREPARE);
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      if (!/^[0-9A-Z]{1,20}$/.test(chequeNumber)) {
+        throw refuse(422, 'cheque_number_invalid', 'Letters and digits, at most 20.');
+      }
+      const visibility = mutationVisibility(access, PREPARE);
+      const payout = payoutsOf(access).find((one) => one.id === id);
+      const account = access.state.settlementAccounts?.find((one) => one.id === accountId);
+      if (!payout || !canSee(visibility, payout.branchId)) throw unseen(visibility);
+      if (!account || !canSee(visibility, account.branchId)) throw unseen(visibility);
+      if (account.kind !== 'BANK') {
+        throw refuse(422, 'cheque_account_invalid', 'Not a bank account of this currency.');
+      }
+      if (account.status !== 'APPROVED') {
+        throw refuse(409, 'settlement_account_not_approved', 'The account is not in use.');
+      }
+      if (payout.channel !== 'CHEQUE' || payout.status !== 'APPROVED') {
+        throw refuse(409, 'payout_wrong_status', 'Only an approved cheque payout.');
+      }
+      const today = openDay(access);
+      if (payout.branchId !== account.branchId) {
+        requirePermission(access, 'journal.post_inter_branch');
+      }
+      const used = chequesOf(access).some(
+        (one) =>
+          one.direction === 'OUT' &&
+          one.accountId === accountId &&
+          one.chequeNumber === chequeNumber,
+      );
+      if (used) throw refuse(409, 'cheque_number_already_used', 'It was used before.');
+      const cheque: FakeCheque = {
+        ...{ id: randomUUID(), organisationId: access.organisation.id, direction: 'OUT' },
+        ...{ status: 'ISSUED', receiptId: null, payoutId: id, accountId, chequeNumber },
+        ...{ bankCode: null, chequeDate: today, drawer: null, settledOn: null },
+        ...{ bounceReason: null, bounceFee: null, bounceFeePaid: null },
+        ...{ writtenBy: access.claims.userId, writtenAt: new Date().toISOString() },
+      };
+      (access.state.cheques ??= []).push(cheque);
+      Object.assign(payout, { status: 'ISSUED', accountId, rowVersion: payout.rowVersion + 1 });
+      audit(access, 'CHEQUE', cheque.id, 'cheque.draw');
+      return chequeWire(access, cheque);
+    },
+    201,
+  );
+}
+
+/** Says what became of a cheque the institution wrote. */
+const became =
+  (permission: string, change: (access: AccessContext, cheque: FakeCheque) => void) =>
+  async (context: RouteContext): Promise<void> => {
+    const id = pathId(context, 'cheque_id');
+    const raw = await readBody(context.req);
+    objectBody(raw, []);
+    const access = writer(context, permission);
+    sendIdempotent(context, raw, () => {
+      const visibility = mutationVisibility(access, permission);
+      const cheque = chequesOf(access).find((candidate) => candidate.id === id);
+      if (!cheque || !canSee(visibility, branchOf(access, cheque))) throw unseen(visibility);
+      if (cheque.status !== 'ISSUED') {
+        throw refuse(409, 'cheque_state_invalid', 'The cheque is settled.');
+      }
+      const today = openDay(access);
+      change(access, cheque);
+      cheque.settledOn = today;
+      audit(access, 'CHEQUE', id, `cheque.${cheque.status.toLowerCase()}`);
+      return chequeWire(access, cheque);
+    });
+  };
+
+const present = became(PREPARE, (access, cheque) => {
+  cheque.status = 'PRESENTED';
+  Object.assign(payoutOf(access, cheque) ?? {}, {
+    ...{ status: 'CONFIRMED', externalReference: cheque.chequeNumber },
+  });
+});
+
+const cancel = became(APPROVE, (access, cheque) => {
+  requirePermission(access, 'journal.reverse');
+  if (cheque.writtenBy === access.claims.userId) {
+    throw problem(403, 'accounting.journal_self_reversal', 'Whoever posted it never reverses it.');
+  }
+  cheque.status = 'CANCELLED';
+  Object.assign(payoutOf(access, cheque) ?? {}, { status: 'FAILED', failureCode: 'NOT_SENT' });
+});
+
 export const chequeRoutes: Route[] = [
   route('GET', PATH, list),
   route('POST', PATH, record),
   route('GET', `${PATH}/:cheque_id`, detail),
   route('POST', `${PATH}/:cheque_id/clear`, clear),
   route('POST', `${PATH}/:cheque_id/bounce`, bounce),
+  route('POST', `${PATH}/:cheque_id/present`, present),
+  route('POST', `${PATH}/:cheque_id/cancel`, cancel),
+  route('POST', '/api/v1/payouts/:payout_id/cheque', write),
 ];

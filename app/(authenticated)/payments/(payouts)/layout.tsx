@@ -20,6 +20,7 @@ import {
   preparesFiles,
 } from '@/modules/payments/payment-files/payment-file-rules';
 import { PAYOUTS_PATH } from '@/modules/payments/payouts/payout-rules';
+import { WRITTEN_CHEQUES_PATH } from '@/modules/payments/written-cheques/written-cheque-rules';
 
 /** Money on its way to members, and where each of them is paid: one header, a tab for each. */
 export default async function PayoutsLayout({ children }: { children: ReactNode }) {
@@ -61,10 +62,11 @@ export default async function PayoutsLayout({ children }: { children: ReactNode 
         label="Paying members"
         tabs={[
           { href: PAYOUTS_PATH, label: 'Payouts' },
-          // The other two are read tenant-wide only.
+          // Payment files and where members are paid are read tenant-wide only.
           ...(viewsPaymentFiles(holder)
             ? [{ href: PAYMENT_FILES_PATH, label: 'Payment files' }]
             : []),
+          { href: WRITTEN_CHEQUES_PATH, label: 'Cheques written' },
           ...(viewsAllPayoutAccounts(holder)
             ? [{ href: PAYOUT_ACCOUNTS_PATH, label: 'Where members are paid' }]
             : []),
