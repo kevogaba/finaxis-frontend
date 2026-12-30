@@ -13,6 +13,7 @@ import { authenticate, selectMuiOption } from './support/auth';
 
 const PATH = '/payments/till/pay';
 const LIST = 'To be paid in cash';
+const SAVINGS = 'Savings to be paid in cash';
 const main = (page: Page) => page.getByRole('main');
 const button = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name });
 const link = (page: Page, name: string | RegExp) => main(page).getByRole('link', { name });
@@ -101,6 +102,33 @@ test.describe('cash paid out at a till', () => {
     await dialog.getByRole('button', { name: 'Ask for approval' }).click();
     await expect(mainText(page, /^Pay cash to Daudi/)).toBeVisible();
     await expect(link(page, 'Open the payout')).toBeVisible();
+  });
+
+  test('of savings needs no approval of the payout', async ({ context, page }, testInfo) => {
+    await authenticate(context, testInfo, 'cash-out-savings');
+    await enterAdmin(page, '/payments/till', { heading: 'Front counter' });
+    await page.goto(PATH);
+    await expect(rowsOf(page, SAVINGS)).toHaveCount(3);
+    const approved = page.getByRole('table', { name: LIST, exact: true });
+    await expect(approved.getByRole('row')).toHaveCount(4);
+    await page.goto(`${PATH}?member=${MEMBER_IDS.esther}`);
+    await expect(rowsOf(page, SAVINGS)).toHaveCount(2);
+    await expect(mainText(page, 'Nothing to pay in cash')).toHaveCount(0);
+    // Its own page sends the teller to the till, and offers nobody an approval.
+    await page.goto(`/payments/payouts/${PAYOUT_IDS.savings}`);
+    await expect(mainText(page, /^A teller can pay it from their till/)).toBeVisible();
+    await expect(button(page, 'Approve')).toHaveCount(0);
+    await link(page, 'Pay it at my till').click();
+    await selectMuiOption(page, 'Identity seen', /^National ID$/);
+    await button(page, /^Pay KES\s2,000\.00$/).click();
+    await expect(heading(page, /^Give the member KES\s2,000\.00$/)).toBeVisible();
+    // Above the teller's limit a colleague is asked, as for other cash.
+    await page.goto(`${PATH}/${PAYOUT_IDS.largeSavings}`);
+    await selectMuiOption(page, 'Identity seen', /^Passport$/);
+    await button(page, /^Pay KES\s550,000\.00$/).click();
+    await button(page, 'Ask for approval').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Ask for approval' }).click();
+    await expect(mainText(page, /^Pay cash to Daudi/)).toBeVisible();
   });
 
   test('is paid once with the approval', async ({ context, page }, testInfo) => {

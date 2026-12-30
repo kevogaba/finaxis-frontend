@@ -6,6 +6,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeTellerApproval, FakeTill, FakeTillSession } from '../state.mts';
+import { payableInCash } from './payouts.mts';
 import { makerCheckerRequired } from './settings.mts';
 import {
   AMOUNT,
@@ -88,7 +89,7 @@ function actOf(
   const visibility = mutationVisibility(access, 'payout.view');
   const payout = access.state.payouts?.find(({ id }) => id === asked.payoutId);
   if (!payout || !canSee(visibility, payout.branchId)) throw unseen(visibility);
-  if (payout.channel !== 'CASH' || payout.status !== 'APPROVED') {
+  if (!payableInCash(payout)) {
     throw refuse(409, 'payout_wrong_status', 'The payout is not approved to be paid in cash.');
   }
   const { memberId, amount } = payout;

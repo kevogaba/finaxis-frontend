@@ -51,6 +51,7 @@ export const FAILURE_LABELS: Record<FailureCode, string> = {
 
 /** What the institution owes the money for. */
 export function payoutSource(sourceModule: string): string {
+  if (sourceModule === 'deposits') return 'Savings';
   if (sourceModule === 'shares') return 'Dividend';
   return sourceModule === 'payments' ? 'Money held' : 'Other money owed';
 }
@@ -58,6 +59,14 @@ export function payoutSource(sourceModule: string): string {
 /** A file pays these, so a file's approval approves them. */
 export const paidByFile = (channel: PayoutChannel): channel is 'BANK' | 'MOBILE_MONEY' =>
   channel === 'BANK' || channel === 'MOBILE_MONEY';
+
+/** Savings withdrawn in cash: no approval of its own, because the teller's limit decides. */
+export const paidByTeller = ({
+  status,
+  channel,
+  tellerDecides,
+}: Pick<Payout, 'status' | 'channel' | 'tellerDecides'>): boolean =>
+  tellerDecides && channel === 'CASH' && status === 'PENDING';
 
 export type PayoutAct = 'approve' | 'channel' | 'cancel' | 'confirm' | 'fail';
 
@@ -68,14 +77,15 @@ interface Caller {
   secondPerson: SwitchState;
 }
 
-type Decided = Pick<Payout, 'status' | 'channel' | 'batchId' | 'branchId' | 'requestedBy'>;
+type Decided = Pick<
+  Payout,
+  'status' | 'channel' | 'tellerDecides' | 'batchId' | 'branchId' | 'requestedBy'
+>;
 
 /** What this person can do to a payout now. The platform refuses what this page can't know, such as
  * who approved the file it is in. */
-export function payoutActs(
-  { status, channel, batchId, branchId, requestedBy }: Decided,
-  { userId, holder, secondPerson }: Caller,
-): PayoutAct[] {
+export function payoutActs(payout: Decided, { userId, holder, secondPerson }: Caller): PayoutAct[] {
+  const { status, channel, batchId, branchId, requestedBy } = payout;
   const prepares = canActAtBranch(holder, PAYOUT_PREPARE, branchId);
   const reverses = canReverseJournals(holder);
   if (status === 'ISSUED') {
@@ -88,7 +98,8 @@ export function payoutActs(
   const decides = canActAtBranch(holder, PAYOUT_APPROVE, branchId);
   const acts: PayoutAct[] = [];
   if (status === 'PENDING') {
-    if (decides && !paidByFile(channel) && !(mine && secondPerson === 'on')) acts.push('approve');
+    const alone = !paidByFile(channel) && !paidByTeller(payout);
+    if (decides && alone && !(mine && secondPerson === 'on')) acts.push('approve');
     if (prepares) acts.push('channel');
   }
   // The ledger never lets whoever released the money take it back.
@@ -114,6 +125,9 @@ export function payoutNote(
               channel === 'BANK' ? 'bank account' : 'mobile money number'
             }, so no payment file will pay this. Add one, or choose another way.`
           : 'It waits for the next payment file.';
+      }
+      if (paidByTeller(payout)) {
+        return 'A teller can pay it from their till, within their own limit. Above it, or without one, a colleague approves it first.';
       }
       if (!mine || !canActAtBranch(holder, PAYOUT_APPROVE, branchId)) {
         return 'It is paid once a second person approves it.';

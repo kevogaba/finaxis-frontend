@@ -3,6 +3,7 @@ import { compareAmounts } from '@/lib/accounting/money';
 import { MY_TILL_PATH } from '../my-till/my-till-rules';
 import { TILL_SESSION_OPERATE, viewsPayouts } from '../payments-permissions';
 import type { Payout } from '../payouts/payout-contract';
+import { paidByTeller } from '../payouts/payout-rules';
 import { reachesBranches } from '../receipts/receipt-rules';
 import type { HeldTill } from '../tills/till-contract';
 
@@ -37,14 +38,18 @@ export function payingRefusal(
 
 /** Why this payout can't be paid with this till, or `null` when it can. */
 export function payoutRefusal(
-  payout: Pick<Payout, 'channel' | 'status' | 'amount' | 'currencyCode' | 'branchId'>,
+  payout: Pick<
+    Payout,
+    'channel' | 'status' | 'tellerDecides' | 'amount' | 'currencyCode' | 'branchId'
+  >,
   { till }: Pick<HeldTill, 'till'>,
   holder: PermissionHolder,
 ): string | null {
   if (payout.channel !== 'CASH') return 'This isn’t to be paid in cash.';
-  if (payout.status === 'PENDING') return 'It waits for a second person to approve it.';
+  const ready = payout.status === 'APPROVED' || paidByTeller(payout);
+  if (!ready && payout.status === 'PENDING') return 'It waits for a second person to approve it.';
   if (payout.status === 'CONFIRMED') return 'It was paid already. Don’t pay it again.';
-  if (payout.status !== 'APPROVED') return 'It isn’t to be paid any more.';
+  if (!ready) return 'It isn’t to be paid any more.';
   if (payout.currencyCode !== till.currencyCode) return 'Your till holds another currency.';
   if (!reachesBranches(holder, till.branchId, [payout.branchId])) {
     return 'It belongs to another branch, and your role doesn’t let you pay for that branch. Ask a colleague who may.';

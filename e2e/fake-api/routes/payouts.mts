@@ -41,6 +41,10 @@ const FAILURES = [
 const notValid = () => problem(400, 'validation_failed', 'Request validation failed.');
 const byFile = ({ channel }: FakePayout) => channel === 'BANK' || channel === 'MOBILE_MONEY';
 
+/** Cash a teller may pay: approved, or savings, which nobody approves (platform #595). */
+export const payableInCash = ({ channel, status, tellerDecides }: FakePayout) =>
+  channel === 'CASH' && (status === 'APPROVED' || (tellerDecides === true && status === 'PENDING'));
+
 export const payoutWire = (payout: FakePayout) => ({
   id: payout.id,
   payout_number: payout.number,
@@ -51,6 +55,7 @@ export const payoutWire = (payout: FakePayout) => ({
   amount: payout.amount,
   currency_code: 'KES',
   channel: payout.channel,
+  teller_decides: payout.tellerDecides ?? false,
   status: payout.status,
   payout_batch_id: payout.batchId,
   settlement_account_id: payout.accountId,
@@ -149,6 +154,7 @@ const approve: Change = (access, payout) => {
   requireStatus(payout, 'PENDING');
   requireNoFile(payout);
   if (byFile(payout)) throw refuse(409, 'payout_wrong_status', 'A payment file pays it.');
+  if (payableInCash(payout)) throw refuse(409, 'payout_wrong_status', 'A teller pays it.');
   const key = 'require_maker_checker_for_payout_batches';
   const own = payout.requestedBy === access.claims.userId;
   if (own && makerCheckerRequired(access.state, access.organisation.id, key)) {

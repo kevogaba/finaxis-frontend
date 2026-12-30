@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Link from '@mui/material/Link';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
@@ -24,7 +26,7 @@ import { getMyTill } from '@/modules/payments/my-till/my-till-service';
 import { operatesTills, PAYOUT_VIEW } from '@/modules/payments/payments-permissions';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import { SCOPED_PAYOUTS_NOTE } from '@/modules/payments/payouts/payout-rules';
-import { listPayouts } from '@/modules/payments/payouts/payout-service';
+import { listPayouts, savingsToPay } from '@/modules/payments/payouts/payout-service';
 
 const TITLE = 'Pay cash out';
 const SECTION = 'My till';
@@ -61,7 +63,7 @@ export default async function PayCashPage({ searchParams }: PayCashPageProps) {
   if (held === null || refusal !== null) {
     return refuse(refusal ?? 'You have no till open.', 'You can’t pay cash now');
   }
-  const [payouts, timeZone] = await Promise.all([
+  const [payouts, savings, timeZone] = await Promise.all([
     load(
       listPayouts({
         ...{ channel: 'CASH', status: 'APPROVED' },
@@ -69,6 +71,7 @@ export default async function PayCashPage({ searchParams }: PayCashPageProps) {
         ...parsePaging(query, 20),
       }),
     ),
+    load(savingsToPay(memberId)),
     getOrganisationTimeZone(),
   ]);
   if (payouts.ok) {
@@ -78,18 +81,21 @@ export default async function PayCashPage({ searchParams }: PayCashPageProps) {
     }
   }
   const items = payouts.ok ? payouts.value.items : [];
+  const withdrawn = savings.ok ? savings.value.payouts : [];
   const members = await readMembers(
-    [...items.map((payout) => payout.memberId), ...(memberId ? [memberId] : [])],
+    [...[...items, ...withdrawn].map((payout) => payout.memberId), ...(memberId ? [memberId] : [])],
     holder,
   );
   const one = memberId && (members.get(memberId)?.displayName ?? 'this member');
+  const everything = one ? `To be paid to ${one}` : 'Everybody who can be paid now';
+  const title = withdrawn.length > 0 ? 'Other money, already approved' : everything;
   const scope = canTenantWide(holder, PAYOUT_VIEW) ? '' : ` ${SCOPED_PAYOUTS_NOTE}`;
   return (
     <>
       <PageHeader
         eyebrow={`Payments · ${SECTION}`}
         title={TITLE}
-        description={`${held.till.name} · payouts that are approved and to be paid in cash`}
+        description={`${held.till.name} · what members can be paid in cash now`}
       />
       <PageStack>
         {memberId === undefined && (
@@ -97,8 +103,35 @@ export default async function PayCashPage({ searchParams }: PayCashPageProps) {
             <FindPayeeForm contextOrganisationId={selected.context.organization.id} />
           </SectionCard>
         )}
+        {(withdrawn.length > 0 || !savings.ok || savings.value.capped) && (
+          <SectionCard
+            title="Savings members are taking out"
+            description={`You pay these up to your own limit. Above it, or if you have none, a colleague approves first.${scope}`}
+          >
+            {!savings.ok ? (
+              <ErrorState problem={savings.problem} />
+            ) : (
+              <Stack spacing={1}>
+                {withdrawn.length > 0 && (
+                  <CashPayoutTable
+                    savings
+                    payouts={withdrawn}
+                    members={members}
+                    timeZone={timeZone}
+                  />
+                )}
+                {savings.value.capped && (
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Only the newest 100 cash payouts that wait were looked through. Find the member
+                    by their number to see theirs.
+                  </Typography>
+                )}
+              </Stack>
+            )}
+          </SectionCard>
+        )}
         <SectionCard
-          title={one ? `To be paid to ${one}` : 'Everybody who can be paid now'}
+          title={title}
           description={`Open one to pay it.${scope}`}
           actions={
             one && (
@@ -112,7 +145,9 @@ export default async function PayCashPage({ searchParams }: PayCashPageProps) {
             <ErrorState problem={payouts.problem} />
           ) : items.length === 0 ? (
             <EmptyState
-              title="Nothing to pay in cash"
+              title={
+                withdrawn.length > 0 ? 'Nothing else to pay in cash' : 'Nothing to pay in cash'
+              }
               description={
                 one
                   ? 'If they expect money, look for it under Paying members: it may wait for an approval, or be paid another way.'

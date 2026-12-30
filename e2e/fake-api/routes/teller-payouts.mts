@@ -4,7 +4,7 @@ import { objectBody, readBody, stringField, UUID } from '../http.mts';
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import { payoutsOf, payoutWire } from './payouts.mts';
+import { payableInCash, payoutsOf, payoutWire } from './payouts.mts';
 import { approvalFor } from './teller-approvals.mts';
 import {
   audit,
@@ -46,7 +46,7 @@ async function payCash(context: RouteContext): Promise<void> {
       throw refuse(403, 'till_session_not_teller', 'Only the person who holds the till.');
     }
     if (payout.sessionId === id) return payoutWire(payout);
-    if (payout.channel !== 'CASH' || payout.status !== 'APPROVED') {
+    if (!payableInCash(payout)) {
       throw refuse(409, 'payout_wrong_status', 'The payout is not approved to be paid in cash.');
     }
     if (till.kind === 'VAULT') throw refuse(409, 'till_not_for_members', 'This is a vault.');

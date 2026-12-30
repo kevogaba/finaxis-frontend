@@ -420,6 +420,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   requests to end a day anyway behind Business date's own buttons (`newestOverrides`) are a fifty-fifth, named exception: lookups, no
   licence for an unbounded list. Both have a paginated list, and the names on a page of reasons are one read a row, because the platform
   names none (plan `docs/superpowers/plans/2026-12-28-payments-24-end-of-day.md`).
+  The savings a teller can pay (`savingsToPay` in `modules/payments/payouts`: those among the newest 100 cash payouts that wait, saying so
+  when there are more, PG-22) are a fifty-sixth, named exception: a bounded lookup, no licence for an unbounded list. The other cash
+  payouts are paginated (platform #595).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
