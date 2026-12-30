@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/data-display/empty-state';
 import { PageHeader } from '@/components/shell/page-header';
 import { readFunctionalCurrency } from '@/modules/accounting/journals/account-options';
 import { AccountWizard } from '@/modules/payments/accounts/components/account-wizard';
-import { SettlementAccountProblem } from '@/modules/payments/accounts/components/settlement-account-problem';
+import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import { proposesAccounts } from '@/modules/payments/accounts/settlement-account-rules';
 import {
   accountLayoutChoices,
@@ -25,7 +25,8 @@ export default async function NewAccountPage() {
   const holder = permissionHolder(selected.profile);
   if (!proposesAccounts(holder)) {
     return (
-      <SettlementAccountProblem
+      <PaymentsProblem
+        section="Bank accounts and floats"
         title={TITLE}
         problem={null}
         description="Your role doesn't let you add accounts."

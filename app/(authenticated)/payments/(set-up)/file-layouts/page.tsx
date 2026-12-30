@@ -32,7 +32,7 @@ interface FileLayoutsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** How each bank, mobile-money provider and employer lays out its files. The workspace's layout has
+/** How each bank, mobile-money provider and employer lays out its files. The section's layout has
  * already refused a reader without the view. */
 export default async function FileLayoutsPage({ searchParams }: FileLayoutsPageProps) {
   const params = toSearchParams(await searchParams);

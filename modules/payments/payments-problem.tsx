@@ -4,19 +4,22 @@ import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageHeader } from '@/components/shell/page-header';
 import type { ProblemView } from '@/lib/api/problem';
 
-/** An account's page when what it shows can't be read: `null` without the permission. */
-export function SettlementAccountProblem({
+/** A page of Payments when what it shows can't be read: `null` without the permission. */
+export function PaymentsProblem({
+  section,
   title,
   problem,
   description,
 }: {
+  /** The part of the workspace the page is in, as in "Tills and cash". */
+  section: string;
   title: string;
   problem: ProblemView | null;
   description?: string;
 }) {
   return (
     <>
-      <PageHeader eyebrow="Payments · Bank accounts and floats" title={title} />
+      <PageHeader eyebrow={`Payments · ${section}`} title={title} />
       <Paper>
         {problem === null || problem.code === 'forbidden' ? (
           <ForbiddenState description={description} />

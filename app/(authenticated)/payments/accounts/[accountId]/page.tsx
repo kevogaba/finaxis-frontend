@@ -14,7 +14,7 @@ import { getBranchIndex, getOrganisationTimeZone, resolveUserNames } from '@/lib
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatInstant, shortId } from '@/lib/format';
 import { SettlementAccountActions } from '@/modules/payments/accounts/components/settlement-account-actions';
-import { SettlementAccountProblem } from '@/modules/payments/accounts/components/settlement-account-problem';
+import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import {
   accountActs,
   ACCOUNTS_PATH,
@@ -44,7 +44,9 @@ export default async function AccountPage({ params }: AccountPageProps) {
   const read = await load(getAccount(accountId));
   if (!read.ok) {
     if (read.problem.code === 'resource_not_found') notFound();
-    return <SettlementAccountProblem title="Account" problem={read.problem} />;
+    return (
+      <PaymentsProblem section="Bank accounts and floats" title="Account" problem={read.problem} />
+    );
   }
   const account = read.value;
   const holder = permissionHolder(selected.profile);

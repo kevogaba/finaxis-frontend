@@ -32,7 +32,7 @@ interface AccountsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** The bank accounts, mobile money floats and cheque clearing accounts. The workspace's layout has
+/** The bank accounts, mobile money floats and cheque clearing accounts. The section's layout has
  * already refused a reader without the view. */
 export default async function AccountsPage({ searchParams }: AccountsPageProps) {
   const params = toSearchParams(await searchParams);

@@ -208,6 +208,7 @@ const RELOADS: ReadonlySet<string> = new Set([
   'member.employer_stale',
   'member.employer_change_pending',
   'payments.settlement_account_stale',
+  'payments.till_stale',
   'idempotency_key_reused',
 ]);
 

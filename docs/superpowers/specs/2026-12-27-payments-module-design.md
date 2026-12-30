@@ -91,9 +91,9 @@ a receipt or a payout by its number.
 
 ## What the platform does not give
 
-Recorded in `docs/backend-payment-gaps.md` when the page that meets it is built. Known now: files go up to 20 MiB, above the 5.5 MB this app
-takes in a Server Action, so statements and employers' files need an upload route of their own; crediting a list of 98,000 people takes over
-an hour and holds the day open, so its page follows the work instead of waiting for it.
+Recorded in `docs/backend-payment-gaps.md` when the page that meets it is built. Known now: files go up to 10 MiB, above the 5.5 MB this app
+takes in a Server Action, so statements and employers' files need an upload route of their own; crediting a list of 98,000 people takes about
+47 minutes and holds the day open, so its page follows the work instead of waiting for it.
 
 ## Left to the builder
 

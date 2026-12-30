@@ -25,6 +25,8 @@ import type {
   FakeFileLayout,
   FakeFileProfile,
   FakeSettlementAccount,
+  FakeTill,
+  FakeTillSession,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
   FakeChangeSide,
@@ -3209,6 +3211,112 @@ function paymentsScenario(pendingProposer: string = IDS.checker): RunState {
       ),
     })),
     settlementAccounts: settlementAccountsSeed(pendingProposer),
+  };
+}
+
+// #570 and #574: the tills and vaults (V114), in the 5f block.
+export const TILL_IDS = {
+  /** Head Office. */
+  vault: '5f000000-0000-4000-8000-000000000001',
+  /** Open, held by the second checker, above its limit. */
+  open: '5f000000-0000-4000-8000-000000000002',
+  /** Counted short, waiting for a decision. */
+  short: '5f000000-0000-4000-8000-000000000003',
+  /** Closed for the day by the second checker, empty. */
+  done: '5f000000-0000-4000-8000-000000000004',
+  westlandsVault: '5f000000-0000-4000-8000-000000000005',
+  /** Closed for good. */
+  retired: '5f000000-0000-4000-8000-000000000006',
+} as const;
+
+function tillsSeed(): FakeTill[] {
+  const till = (over: Pick<FakeTill, 'id' | 'code' | 'name'> & Partial<FakeTill>): FakeTill => ({
+    organisationId: IDS.greenfield,
+    branchId: IDS.headOffice,
+    kind: 'TILL',
+    status: 'ACTIVE',
+    cashLimit: '100000',
+    cashBalance: '0',
+    rowVersion: 3,
+    ...over,
+  });
+  return [
+    till({
+      ...{ id: TILL_IDS.vault, code: 'VAULT-HQ', name: 'Head Office vault', kind: 'VAULT' },
+      ...{ cashLimit: '2000000', cashBalance: '845000' },
+    }),
+    till({ id: TILL_IDS.open, code: 'TILL-1', name: 'Front counter', cashBalance: '112450.5' }),
+    till({ id: TILL_IDS.short, code: 'TILL-2', name: 'Second counter', cashBalance: '38200' }),
+    till({ id: TILL_IDS.done, code: 'TILL-3', name: 'Side window' }),
+    till({
+      ...{ id: TILL_IDS.westlandsVault, code: 'VAULT-WL', name: 'Westlands vault' },
+      ...{ kind: 'VAULT', branchId: IDS.westlands, cashLimit: null, cashBalance: '310000' },
+    }),
+    till({ id: TILL_IDS.retired, code: 'OLD-1', name: 'Old counter', status: 'CLOSED' }),
+  ];
+}
+
+/** `shortTeller` holds the till that was counted short. */
+function tillSessionsSeed(shortTeller: string): FakeTillSession[] {
+  const day = (
+    number: number,
+    over: Pick<FakeTillSession, 'tillId'> & Partial<FakeTillSession>,
+  ): FakeTillSession => ({
+    id: `5f000000-0000-4000-8000-0000000001${String(number).padStart(2, '0')}`,
+    tellerId: IDS.checker,
+    businessDate: '2026-09-07',
+    status: 'OPEN',
+    openingBalance: '0',
+    openedAt: '2026-09-07T05:30:00Z',
+    expected: null,
+    counted: null,
+    denominations: null,
+    varianceStatus: null,
+    varianceReason: null,
+    varianceDecidedBy: null,
+    varianceDecidedAt: null,
+    varianceSelfApproved: false,
+    varianceJournalId: null,
+    reopenedBy: null,
+    reopenedAt: null,
+    reopenReason: null,
+    closedAt: null,
+    rowVersion: 1,
+    ...over,
+  });
+  const closed = { status: 'CLOSED', expected: '0', counted: '0', denominations: [] } as const;
+  return [
+    day(1, { tillId: TILL_IDS.open }),
+    day(2, {
+      ...{ tillId: TILL_IDS.short, tellerId: shortTeller, status: 'BALANCING' },
+      ...{ expected: '38200', counted: '38100', varianceStatus: 'PENDING' },
+      denominations: [
+        { value: '1000.00', count: 38 },
+        { value: '100.00', count: 1 },
+      ],
+      varianceReason: 'One hundred less after the last payment.',
+    }),
+    day(3, {
+      ...{ tillId: TILL_IDS.short, ...closed, denominations: [] },
+      ...{ businessDate: '2026-09-04', openedAt: '2026-09-04T05:40:00Z' },
+      closedAt: '2026-09-04T14:05:00Z',
+    }),
+    day(4, {
+      ...{ tillId: TILL_IDS.done, ...closed },
+      denominations: [],
+      closedAt: '2026-09-07T13:50:00Z',
+    }),
+  ];
+}
+
+function tillsScenario(shortTeller: string = IDS.checker): RunState {
+  return {
+    ...withAdminPermission(
+      paymentsScenario(),
+      ...['till.view', 'till.manage', 'till_session.supervise'],
+    ),
+    tills: tillsSeed(),
+    tillSessions: tillSessionsSeed(shortTeller),
   };
 }
 
@@ -7272,6 +7380,35 @@ const BUILDERS = {
     settlementAccounts: [],
     mappingSets: [],
   }),
+  // #570 and #574: the tills, and for the person who holds the one that was counted short: with the
+  // second person on, and off.
+  tills: () => tillsScenario(),
+  'tills-own-difference': () => tillsScenario(IDS.jane),
+  'tills-self-approval': () => {
+    const state = tillsScenario(IDS.jane);
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          key: 'require_maker_checker_for_till_variances',
+          value: 'false',
+          valueType: 'BOOLEAN',
+          sensitive: false,
+        },
+      ],
+    };
+  },
+  // Every code of the tills at Head Office alone, and nothing else of Payments.
+  'tills-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario(
+      ...['till.view', 'till.manage', 'till_session.supervise'],
+    );
+    return { ...tillsScenario(), roles, roleAssignments };
+  },
+  'tills-reader': () => withoutPermission(tillsScenario(), 'till.manage', 'till_session.supervise'),
+  'tills-empty': () => ({ ...tillsScenario(), tills: [], tillSessions: [] }),
   shares: () => sharesScenario(),
   'shares-pending': () => sharesScenario(IDS.checker),
   'shares-own-pending': () => sharesScenario(IDS.jane),
