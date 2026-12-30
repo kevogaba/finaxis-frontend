@@ -5286,7 +5286,10 @@ export const DEPOSIT_ACCOUNT_IDS = {
 
 /** Six members' accounts. The recorded member's everyday savings have 31 movements: an opening
  * balance, 28 payments and a mistaken one that was undone. */
-function depositAccountsSeed(): Pick<RunState, 'depositAccounts' | 'depositMovements'> {
+function depositAccountsSeed(): Pick<
+  RunState,
+  'depositAccounts' | 'depositMovements' | 'depositPlans'
+> {
   const members = membersSeed();
   const account = (
     id: string,
@@ -5347,7 +5350,21 @@ function depositAccountsSeed(): Pick<RunState, 'depositAccounts' | 'depositMovem
   const day = (index: number) => String(index + 1).padStart(2, '0');
   const months = ['02', '03', '04', '05', '06', '07', '08'];
   const mistaken = movement(ids.savings, 'CREDIT', '5000.00', '2026-06-02');
+  const plan = (serial: number, amount: string, from: string, createdAt: string) => ({
+    id: `60400000-0000-4000-8000-${String(serial).padStart(12, '0')}`,
+    accountId: ids.deposits,
+    amount,
+    from,
+    createdAt,
+    createdBy: IDS.checker,
+  });
   return {
+    // The second was stated over, for the same month.
+    depositPlans: [
+      plan(1, '2000.00', '2026-01-01', '2026-01-05T09:00:00Z'),
+      plan(2, '2500.00', '2026-02-01', '2026-01-26T09:00:00Z'),
+      plan(3, '3000.00', '2026-02-01', '2026-01-28T09:00:00Z'),
+    ],
     depositAccounts: [
       account(ids.deposits, MEMBER_IDS.recorded, deposits, { heldAmount: '30000.00' }),
       account(ids.savings, MEMBER_IDS.recorded, everyday, { accruedInterest: '84.20' }),
@@ -5421,7 +5438,19 @@ function depositAccountsScenario(...codes: string[]): RunState {
       more(DEPOSIT_ACCOUNT_IDS.childProduct, 'CHILDREN', "Children's savings"),
       more(DEPOSIT_ACCOUNT_IDS.targetProduct, 'TARGET', 'Saving for a goal'),
     ],
-    depositProductVersions,
+    depositProductVersions: [
+      ...(depositProductVersions ?? []),
+      ...[DEPOSIT_ACCOUNT_IDS.childProduct, DEPOSIT_ACCOUNT_IDS.targetProduct].map(
+        (productId, index) =>
+          depositRules({
+            id: `60000000-0000-4000-8000-0000000000${String(41 + index)}`,
+            productId,
+            versionNumber: 1,
+            status: 'APPROVED',
+            terms: SAVINGS_TERMS,
+          }),
+      ),
+    ],
     depositPack,
     tenantSettings,
     ...depositAccountsSeed(),
@@ -5429,6 +5458,7 @@ function depositAccountsScenario(...codes: string[]): RunState {
 }
 
 const VIEWS_DEPOSITS = ['bosa_deposit.view', 'savings.view'];
+const KEEPS_DEPOSITS = ['bosa_deposit.maintain', 'savings.maintain', 'bylaw.view'];
 
 /** `share_account` and `share_movement` (V102), in the 5b block. */
 export const SHARE_ACCOUNT_IDS = {
@@ -9948,6 +9978,11 @@ const BUILDERS = {
     const { roles, roleAssignments } = membersBranchScopedScenario(...VIEWS_DEPOSITS);
     return { ...depositAccountsScenario(), roles, roleAssignments };
   },
+  // Someone who opens and changes accounts, and the by-laws' least monthly amount.
+  'deposit-accounts-keeper': () => ({
+    ...depositAccountsScenario(...VIEWS_DEPOSITS, ...KEEPS_DEPOSITS),
+    bylaws: bylawsScenario().bylaws,
+  }),
   'deposit-accounts-savings-only': () => depositAccountsScenario('savings.view'),
   'deposit-accounts-bosa-only': () => depositAccountsScenario('bosa_deposit.view'),
   'deposit-accounts-empty': () => ({

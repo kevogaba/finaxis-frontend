@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { DEPOSIT_ACCOUNT_IDS, IDS, MEMBER_IDS, type ScenarioName } from './fake-api/scenarios.mts';
+import {
+  DEPOSIT_ACCOUNT_IDS,
+  DEPOSIT_IDS,
+  IDS,
+  MEMBER_IDS,
+  type ScenarioName,
+} from './fake-api/scenarios.mts';
 import { api, contextFor } from './support/fake-api';
 
 type Body = Record<string, unknown> & { items: Record<string, unknown>[] };
@@ -91,6 +97,72 @@ test.describe('fake API deposit accounts (platform #588, #594)', () => {
     });
     const savings = (await (await reader(request, 'deposit-accounts-savings-only'))(path)).body;
     expect(savings).toMatchObject({ bosa: null, savings: { page: { total_items: 3 } } });
+  });
+});
+
+test.describe('fake API opening and changing accounts (platform #588)', () => {
+  const keeper = async (request: APIRequestContext, scenario: ScenarioName) => {
+    const headers = await contextFor(request, scenario, null);
+    return async (method: 'post' | 'put', path: string, data: unknown, key = randomUUID()) => {
+      const response = await request[method](api(`/deposits${path}`), {
+        headers: { ...headers, 'Idempotency-Key': key },
+        data,
+      });
+      return { status: response.status(), body: (await response.json()) as Body };
+    };
+  };
+
+  test('opens once for a key, and one member deposit account of a product', async ({ request }) => {
+    const send = await keeper(request, 'deposit-accounts-keeper');
+    const body = {
+      member_id: MEMBER_IDS.daudi,
+      bosa_product_id: DEPOSIT_IDS.deposits,
+      monthly_amount: '2500',
+      interest_route: null,
+    };
+    const key = randomUUID();
+    const first = await send('post', '/bosa-accounts', body, key);
+    expect(first).toMatchObject({
+      status: 201,
+      body: { account_number: 'D-GF-000004-DEPOSITS', status: 'OPEN' },
+    });
+    expect((await send('post', '/bosa-accounts', body, key)).body.id).toBe(first.body.id);
+    expect((await send('post', '/bosa-accounts', body)).body.code).toBe('deposits.account_exists');
+  });
+
+  test('refuses in the platform’s words', async ({ request }) => {
+    const send = await keeper(request, 'deposit-accounts-keeper');
+    const code = async (method: 'post' | 'put', path: string, data: unknown) =>
+      (await send(method, path, data)).body.code;
+    const savings = (member: string, product: string, details: unknown = null) =>
+      code('post', '/savings-accounts', {
+        member_id: member,
+        savings_product_id: product,
+        details,
+      });
+    const { ordinary, holiday, deposits } = DEPOSIT_IDS;
+    expect(await savings(MEMBER_IDS.suspended, ordinary)).toBe('deposits.member_not_eligible');
+    expect(await savings(MEMBER_IDS.daudi, deposits)).toBe('deposits.product_unknown');
+    expect(await savings(MEMBER_IDS.daudi, holiday)).toBe('deposits.product_not_in_force');
+    expect(await savings(MEMBER_IDS.daudi, DEPOSIT_ACCOUNT_IDS.childProduct)).toBe(
+      'deposits.account_details_invalid',
+    );
+    const plan = (account: string, monthly_amount: string, effective_from: string) =>
+      code('post', `/bosa-accounts/${account}/contribution-plans`, {
+        monthly_amount,
+        effective_from,
+      });
+    const { exited, deposits: account } = DEPOSIT_ACCOUNT_IDS;
+    expect(await plan(exited, '2500', '01-10-2026')).toBe('deposits.account_closed');
+    expect(await plan(account, '2500', '02-10-2026')).toBe('deposits.plan_start_invalid');
+    expect(await plan(account, '1999', '01-10-2026')).toBe('deposits.plan_below_minimum');
+    expect(await plan(account, '2500.005', '01-10-2026')).toBe('deposits.amount_invalid');
+  });
+
+  test('is refused to someone who only reads', async ({ request }) => {
+    const send = await keeper(request, 'deposit-accounts');
+    const path = `/bosa-accounts/${DEPOSIT_ACCOUNT_IDS.deposits}/interest-route`;
+    expect((await send('put', path, { interest_route: 'CASH' })).status).toBe(403);
   });
 });
 

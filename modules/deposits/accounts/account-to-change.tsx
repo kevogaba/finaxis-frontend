@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import Paper from '@mui/material/Paper';
+import { getCurrentContextProfile } from '@/auth/context-service';
+import { permissionHolder, type PermissionHolder } from '@/auth/permissions';
+import { EmptyState } from '@/components/data-display/empty-state';
+import { PageHeader } from '@/components/shell/page-header';
+import { load } from '@/lib/api/load';
+import { uuidSchema } from '@/lib/api/wire';
+import { DepositProblemPage } from '../components/deposit-problem';
+import type { DepositFamily } from '../families';
+import { viewsAccounts } from '../deposits-permissions';
+import type { DepositAccountRecord } from './deposit-account-contract';
+import { changesAccount } from './deposit-account-rules';
+import { getDepositAccount } from './deposit-account-service';
+
+type AccountToChange =
+  | { ok: false; page: ReactNode }
+  | {
+      ok: true;
+      read: DepositAccountRecord;
+      holder: PermissionHolder;
+      contextOrganisationId: string;
+    };
+
+/** The account a form changes, or what the page says instead of the form. */
+export async function accountToChange(
+  family: DepositFamily,
+  accountId: string,
+  title: string,
+): Promise<AccountToChange> {
+  const problem = (page: ReactNode) => ({ ok: false as const, page });
+  const selected = await getCurrentContextProfile();
+  if (selected.kind !== 'resolved') return problem(null);
+  const holder = permissionHolder(selected.profile);
+  const eyebrow = 'Deposits and savings · Account';
+  if (!uuidSchema.safeParse(accountId).success || !viewsAccounts(holder, family)) {
+    return problem(<DepositProblemPage eyebrow={eyebrow} title={title} problem={null} />);
+  }
+  const read = await load(getDepositAccount(family, accountId));
+  if (!read.ok) {
+    return problem(<DepositProblemPage eyebrow={eyebrow} title={title} problem={read.problem} />);
+  }
+  const { account } = read.value;
+  if (account.status === 'CLOSED') {
+    return problem(
+      <>
+        <PageHeader eyebrow={eyebrow} title={title} description={account.accountNumber} />
+        <Paper>
+          <EmptyState title="This account is closed" description="Nothing can change on it." />
+        </Paper>
+      </>,
+    );
+  }
+  if (!changesAccount(holder, family, account)) {
+    return problem(
+      <DepositProblemPage
+        eyebrow={eyebrow}
+        title={title}
+        problem={null}
+        description="Your role doesn't let you change accounts of this branch."
+      />,
+    );
+  }
+  return {
+    ok: true,
+    read: read.value,
+    holder,
+    contextOrganisationId: selected.context.organization.id,
+  };
+}

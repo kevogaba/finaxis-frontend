@@ -12,9 +12,11 @@ import {
   accountPageSchema,
   accountRecordSchema,
   memberStatementSchema,
+  monthlyAmountPageSchema,
   movementPageSchema,
   statementSchema,
 } from './deposit-account-contract';
+import { amountNow } from './deposit-account-rules';
 import { accountsApiPath, type DepositAccountQuery } from './deposit-account-query';
 
 const path = (family: DepositFamily, accountId: string) =>
@@ -40,6 +42,21 @@ export async function listDepositMovements(
     `${path(family, accountId)}/movements${toQueryString({ page: query.page, size: query.size })}`,
     movementPageSchema,
   );
+}
+
+/** One page of the monthly amounts a member agreed to for their deposits, the latest month first. */
+export async function listMonthlyAmounts(accountId: string, query: { page: number; size: number }) {
+  return await apiGet(
+    `${path('bosa', accountId)}/contribution-plans${toQueryString({ page: query.page, size: query.size })}`,
+    monthlyAmountPageSchema,
+  );
+}
+
+/** The monthly amount that counts on `today`, among the newest 100, or `null` when none was agreed. A failed
+ * read rejects: it must never pass for a member without an agreement. */
+export async function monthlyAmountNow(accountId: string, today: string) {
+  const { items } = await listMonthlyAmounts(accountId, { page: 0, size: 100 });
+  return amountNow(items, today);
 }
 
 export interface StatementQuery {

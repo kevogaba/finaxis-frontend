@@ -12,7 +12,13 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
-import { accountPath, statementPath } from '@/modules/deposits/accounts/deposit-account-rules';
+import { DepositAccountActions } from '@/modules/deposits/accounts/components/deposit-account-actions';
+import {
+  accountPath,
+  changesAccount,
+  monthlyPath,
+  statementPath,
+} from '@/modules/deposits/accounts/deposit-account-rules';
 import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-service';
 import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
@@ -38,7 +44,8 @@ export default async function DepositAccountLayout({
   if (family === null || !UUID_PATTERN.test(accountId)) notFound();
   const selected = await getCurrentContextProfile();
   if (selected.kind !== 'resolved') return null;
-  if (!viewsAccounts(permissionHolder(selected.profile), family)) {
+  const holder = permissionHolder(selected.profile);
+  if (!viewsAccounts(holder, family)) {
     return <DepositProblemPage eyebrow={EYEBROW} title="Account" problem={null} />;
   }
   const read = await load(getDepositAccount(family, accountId));
@@ -70,12 +77,22 @@ export default async function DepositAccountLayout({
           .filter(Boolean)
           .join(' · ')}
         status={<StatusChip value={account.status} />}
+        actions={
+          changesAccount(holder, family, account) && (
+            <DepositAccountActions
+              account={account}
+              savings={account.savings !== null}
+              contextOrganisationId={selected.context.organization.id}
+            />
+          )
+        }
       />
       <RecordTabs
         label="Account sections"
         tabs={[
           { href: accountPath(family, accountId), label: 'Overview' },
           { href: statementPath(family, accountId), label: 'Statement' },
+          ...(family === 'bosa' ? [{ href: monthlyPath(accountId), label: 'Monthly amount' }] : []),
         ]}
       />
       <TabContent>{children}</TabContent>

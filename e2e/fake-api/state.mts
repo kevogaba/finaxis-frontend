@@ -840,6 +840,17 @@ export interface FakeDepositAccount {
   termRunning: boolean;
 }
 
+/** `deposit_contribution_plan` (V127), in the order they were stated. */
+export interface FakeDepositPlan {
+  id: string;
+  accountId: string;
+  amount: string;
+  /** ISO, the first of a month. */
+  from: string;
+  createdAt: string;
+  createdBy: string;
+}
+
 /** `deposit_movement` (V127), in the order they were posted. */
 export interface FakeDepositMovement {
   id: string;
@@ -2043,6 +2054,7 @@ export interface RunState {
   depositAccounts?: FakeDepositAccount[];
   /** Oldest first. */
   depositMovements?: FakeDepositMovement[];
+  depositPlans?: FakeDepositPlan[];
   shareAccounts?: FakeShareAccount[];
   /** Oldest first. */
   shareMovements?: FakeShareMovement[];

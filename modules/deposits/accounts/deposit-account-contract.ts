@@ -245,3 +245,26 @@ export const memberStatementSchema = z.object({
   bosa: pageSchema(statedAccountSchema).nullable(),
   savings: pageSchema(statedAccountSchema).nullable(),
 });
+
+/** What a member agreed to pay into their deposits each month. For one month the last stated counts. */
+export const monthlyAmountPageSchema = pageSchema(
+  z
+    .object({
+      id: uuidSchema,
+      monthly_amount: z.string(),
+      currency_code: z.string(),
+      effective_from: businessDateSchema,
+      created_at: instantSchema,
+      created_by: uuidSchema.nullable(),
+    })
+    .transform((plan) => ({
+      id: plan.id,
+      amount: plan.monthly_amount,
+      currencyCode: plan.currency_code,
+      /** The first day of a month. */
+      from: plan.effective_from,
+      createdAt: plan.created_at,
+      createdBy: plan.created_by,
+    })),
+);
+export type MonthlyAmount = z.output<typeof monthlyAmountPageSchema>['items'][number];

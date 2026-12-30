@@ -11,6 +11,7 @@ export const ACCOUNT_NUMBER_MAX = 100;
 export interface DepositAccountQuery {
   /** An account's number or a member's, matched whole. */
   number?: string;
+  memberId?: string;
   productId?: string;
   branchId?: string;
   status?: AccountStatus;
@@ -41,6 +42,7 @@ export function accountsApiPath(family: DepositFamily, query: DepositAccountQuer
   const { accountsApi, productIdKey } = familyInfo(family);
   return `${accountsApi}${toQueryString({
     number: query.number,
+    member_id: query.memberId,
     [productIdKey]: query.productId,
     branch_id: query.branchId,
     status: query.status,
