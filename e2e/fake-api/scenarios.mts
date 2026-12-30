@@ -16,6 +16,9 @@ import type {
   FakeShareAccount,
   FakeShareMovement,
   FakeShareTransfer,
+  FakeDepositProduct,
+  FakeDepositProductType,
+  FakeDepositProductVersion,
   FakeShareProductVersion,
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
@@ -5041,6 +5044,226 @@ function sharesScenario(pendingProposer?: string): RunState {
   };
 }
 
+/** `deposit_product` and `deposit_product_version` (V126), in the 60 block. */
+export const DEPOSIT_IDS = {
+  deposits: '60000000-0000-4000-8000-000000000001',
+  ordinary: '60000000-0000-4000-8000-000000000002',
+  fixed: '60000000-0000-4000-8000-000000000003',
+  /** Created, with no rules yet. */
+  holiday: '60000000-0000-4000-8000-000000000004',
+  depositsApproved: '60000000-0000-4000-8000-000000000011',
+  ordinaryFirst: '60000000-0000-4000-8000-000000000012',
+  ordinaryApproved: '60000000-0000-4000-8000-000000000013',
+  fixedApproved: '60000000-0000-4000-8000-000000000014',
+  /** The pending versions of `deposits-pending` and its like. */
+  ordinaryPending: '60000000-0000-4000-8000-000000000015',
+  fixedPending: '60000000-0000-4000-8000-000000000016',
+  mappingSet: '60000000-0000-4000-8000-000000000021',
+  /** Approved, and mapping no account for deposits. */
+  otherMappingSet: '60000000-0000-4000-8000-000000000022',
+} as const;
+
+type DepositTerms = FakeDepositProductVersion['terms'];
+const SAVINGS_TERMS: DepositTerms = {
+  effectiveFrom: '2026-01-01',
+  dayCount: 'ACTUAL_365',
+  mappingSetId: DEPOSIT_IDS.mappingSet,
+  minimumInterestBalance: '1000',
+  interestPayment: 'MONTHLY',
+  rateTiers: [
+    { from: '0', rate: '2' },
+    { from: '50000', rate: '4' },
+  ],
+  tierMethod: 'WHOLE',
+  minimumBalance: '500',
+  withdrawalLimitCount: 4,
+  withdrawalsFrom: null,
+  withdrawalsTo: null,
+  charges: { withdrawal: '30', monthly: null, belowMinimum: '50' },
+  dormancyMonths: 12,
+  termMonthsMin: null,
+  termMonthsMax: null,
+  callNoticeDays: null,
+  earlyInterestPercent: null,
+};
+const FIXED_TERMS: DepositTerms = {
+  ...SAVINGS_TERMS,
+  minimumInterestBalance: '0',
+  interestPayment: 'AT_MATURITY',
+  rateTiers: [
+    { from: '0', rate: '7' },
+    { from: '500000', rate: '8.5' },
+  ],
+  minimumBalance: '0',
+  withdrawalLimitCount: null,
+  charges: null,
+  dormancyMonths: null,
+  termMonthsMin: 3,
+  termMonthsMax: 24,
+  earlyInterestPercent: '50',
+};
+
+function depositRules(
+  overrides: Partial<FakeDepositProductVersion> &
+    Pick<FakeDepositProductVersion, 'id' | 'productId' | 'versionNumber' | 'status' | 'terms'>,
+): FakeDepositProductVersion {
+  const pending = overrides.status === 'PENDING';
+  return {
+    effectiveTo: null,
+    proposedBy: IDS.checker,
+    proposedAt: '2026-07-02T09:00:00Z',
+    decidedBy: pending ? null : IDS.jane,
+    decidedAt: pending ? null : '2026-07-03T09:00:00Z',
+    decisionReason: null,
+    rowVersion: pending ? 0 : 1,
+    ...overrides,
+  };
+}
+
+/** One product of member deposits, and three of savings: ordinary with two versions, fixed with one,
+ * and holiday savings without rules. Payments go through receipts, which deposits need. */
+function depositsScenario(pendingProposer?: string): RunState {
+  const state = withAdminPermission(
+    greenfieldTenant(),
+    'account_mapping.view',
+    'bosa_product.view',
+    'bosa_product.propose',
+    'bosa_product.approve',
+    'savings_product.view',
+    'savings_product.propose',
+    'savings_product.approve',
+  );
+  const product = (
+    id: string,
+    code: string,
+    name: string,
+    productType: FakeDepositProductType,
+  ): FakeDepositProduct => ({
+    id,
+    organisationId: IDS.greenfield,
+    code,
+    name,
+    productType,
+    currencyCode: 'KES',
+    createdAt: '2026-06-01T08:00:00Z',
+  });
+  const mappingSet = (id: string, code: string, name: string, roles: readonly string[]) => ({
+    id,
+    code,
+    name,
+    description: null,
+    status: 'APPROVED',
+    statusReason: null,
+    createdBy: IDS.checker,
+    submittedBy: IDS.checker,
+    submittedAt: '2026-06-01T08:00:00Z',
+    decidedBy: IDS.jane,
+    decidedAt: '2026-06-01T09:00:00Z',
+    retiredBy: null,
+    retiredAt: null,
+    rowVersion: 2,
+    mappings: Object.fromEntries(roles.map((role) => [role, `account of ${role}`])),
+  });
+  const { deposits, ordinary, fixed, holiday } = DEPOSIT_IDS;
+  const versions = [
+    depositRules({
+      id: DEPOSIT_IDS.depositsApproved,
+      productId: deposits,
+      versionNumber: 1,
+      status: 'APPROVED',
+      terms: {
+        ...SAVINGS_TERMS,
+        interestPayment: 'YEARLY',
+        rateTiers: [],
+        tierMethod: null,
+        minimumBalance: '0',
+        withdrawalLimitCount: null,
+        charges: null,
+        dormancyMonths: null,
+      },
+    }),
+    depositRules({
+      id: DEPOSIT_IDS.ordinaryFirst,
+      productId: ordinary,
+      versionNumber: 1,
+      status: 'SUPERSEDED',
+      effectiveTo: '2025-12-31',
+      terms: {
+        ...SAVINGS_TERMS,
+        effectiveFrom: '2025-01-01',
+        rateTiers: [{ from: '0', rate: '3' }],
+        charges: null,
+      },
+    }),
+    depositRules({
+      id: DEPOSIT_IDS.ordinaryApproved,
+      productId: ordinary,
+      versionNumber: 2,
+      status: 'APPROVED',
+      terms: SAVINGS_TERMS,
+    }),
+    depositRules({
+      id: DEPOSIT_IDS.fixedApproved,
+      productId: fixed,
+      versionNumber: 1,
+      status: 'APPROVED',
+      terms: FIXED_TERMS,
+    }),
+  ];
+  if (pendingProposer !== undefined) {
+    versions.push(
+      depositRules({
+        id: DEPOSIT_IDS.ordinaryPending,
+        productId: ordinary,
+        versionNumber: 3,
+        status: 'PENDING',
+        proposedBy: pendingProposer,
+        terms: {
+          ...SAVINGS_TERMS,
+          effectiveFrom: '2026-10-01',
+          rateTiers: [
+            { from: '0', rate: '2.5' },
+            { from: '50000', rate: '4.5' },
+          ],
+          charges: { withdrawal: '35', monthly: null, belowMinimum: '50' },
+        },
+      }),
+      depositRules({
+        id: DEPOSIT_IDS.fixedPending,
+        productId: fixed,
+        versionNumber: 2,
+        status: 'PENDING',
+        proposedBy: pendingProposer,
+        terms: { ...FIXED_TERMS, effectiveFrom: '2026-10-01', earlyInterestPercent: '40' },
+      }),
+    );
+  }
+  return {
+    ...state,
+    mappingSets: [
+      mappingSet(DEPOSIT_IDS.mappingSet, 'DEPOSITS', 'Deposits and savings', [
+        'MEMBER_DEPOSITS',
+        'SAVINGS_DEPOSITS',
+      ]),
+      mappingSet(DEPOSIT_IDS.otherMappingSet, 'SHARES', 'Member shares', ['SHARE_CAPITAL']),
+    ],
+    depositProducts: [
+      product(deposits, 'DEPOSITS', 'Monthly deposits', 'MEMBER_DEPOSIT'),
+      product(ordinary, 'ORDINARY', 'Everyday savings', 'ORDINARY'),
+      product(fixed, 'FIXED', 'Fixed deposit', 'FIXED'),
+      product(holiday, 'HOLIDAY', 'Holiday savings', 'HOLIDAY'),
+    ],
+    depositProductVersions: versions,
+    depositPack: {
+      productTypesAllowed: [
+        ...(['MEMBER_DEPOSIT', 'ORDINARY', 'TARGET'] as const),
+        ...(['CHILDREN', 'HOLIDAY', 'FIXED', 'CALL'] as const),
+      ],
+    },
+    tenantSettings: [...state.tenantSettings, storedSetting('payments_through_receipts', 'true')],
+  };
+}
+
 /** `share_account` and `share_movement` (V102), in the 5b block. */
 export const SHARE_ACCOUNT_IDS = {
   /** The recorded member's two: ordinary shares at Head Office, and savers shares. */
@@ -9514,6 +9737,44 @@ const BUILDERS = {
   // No pack version states the share keys yet, as on the platform today.
   'shares-pack-unset': () => ({ ...sharesScenario(), sharePack: undefined }),
   'shares-no-mapping-sets': () => ({ ...sharesScenario(), mappingSets: [] }),
+  // #587: the products of member deposits and savings. No pack version says yet which kinds of savings
+  // the law allows, so `deposits-pack-unset` is the platform today.
+  deposits: () => depositsScenario(),
+  'deposits-pending': () => depositsScenario(IDS.checker),
+  'deposits-own-pending': () => depositsScenario(IDS.jane),
+  'deposits-self-approval': () => {
+    const state = depositsScenario(IDS.jane);
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        storedSetting('require_maker_checker_for_deposit_products', 'false'),
+      ],
+    };
+  },
+  'deposits-reader': () =>
+    withoutPermission(
+      depositsScenario(IDS.checker),
+      ...['bosa_product.propose', 'bosa_product.approve'],
+      ...['savings_product.propose', 'savings_product.approve'],
+    ),
+  'deposits-bosa-reader': () =>
+    withoutPermission(
+      depositsScenario(IDS.checker),
+      ...['bosa_product.propose', 'bosa_product.approve', 'savings_product.view'],
+      ...['savings_product.propose', 'savings_product.approve'],
+    ),
+  'deposits-empty': () => ({
+    ...depositsScenario(),
+    depositProducts: [],
+    depositProductVersions: [],
+  }),
+  'deposits-pack-unset': () => ({ ...depositsScenario(), depositPack: undefined }),
+  'deposits-no-mapping-sets': () => ({ ...depositsScenario(), mappingSets: [] }),
+  'deposits-no-receipts': () => ({
+    ...depositsScenario(),
+    tenantSettings: greenfieldTenant().tenantSettings,
+  }),
   bylaws: () => bylawsScenario(),
   'bylaws-pending': () => bylawsScenario(IDS.checker),
   'bylaws-own-pending': () => bylawsScenario(IDS.jane),

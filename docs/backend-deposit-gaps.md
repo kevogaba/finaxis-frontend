@@ -1,0 +1,33 @@
+# Backend deposit gaps
+
+What the Deposits and savings workspace needs and the platform's deposit API does not give. The frontend does **not** change the
+backend: each gap is handled in the UI and listed here so that it can be raised in the platform repository.
+
+- **Evidence:** `kevogaba/finaxis-platform` `main` at `11aabf6e`, by reading the routes. No live probes.
+- Entries are `DG-n`, **Open** until the platform closes them. Priorities: P1 blocks an honest screen, P2 has a
+  workaround, P3 is a convenience.
+- Each pull request of the module adds the gaps its own pages meet.
+- Companion: [`superpowers/specs/2026-12-30-deposits-module-design.md`](superpowers/specs/2026-12-30-deposits-module-design.md).
+
+## DG-1 (P2): no list of the rules that wait for approval
+
+`GET /tenant/savings-products/{id}/versions` and its `bosa` twin list one product's versions and take no status, so an approver can't be
+told how many wait across products. The one approvals list planned for every kind of deposit request closes this.
+**Workaround:** the products list says "New rules waiting" beside each product that has some.
+
+## DG-2 (P2): the product lists carry no rules
+
+They answer the code, name, kind and currency only, not the rates or whether the product is on offer.
+**Workaround:** one read of a product's versions for each row, at most the page's size.
+
+## DG-3 (P2): a product doesn't say which rules apply today
+
+A version approved for a later day ends the one before it at once, although that one still applies until then.
+**Workaround:** the version in force is found by date in the product's newest 100 versions. Older ones would be missed, which takes a
+hundred later proposals.
+
+## DG-4 (P1): the regulatory packs don't say yet which kinds of savings the law allows
+
+`deposit_product_types_allowed` is in no pack version, so every rule proposed for a product is refused with
+`regulatory.parameter_missing`. A platform administrator publishes it.
+**Workaround:** the form says who can add it.

@@ -84,6 +84,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         accounting: <TenantNotifications />,
         members: <TenantNotifications />,
         shares: <TenantNotifications />,
+        deposits: <TenantNotifications />,
         payments: <TenantNotifications />,
         'platform-administration': <PlatformNotifications />,
       }}

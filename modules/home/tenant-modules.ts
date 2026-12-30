@@ -1,5 +1,6 @@
 import type { ElementType } from 'react';
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import SavingsOutlined from '@mui/icons-material/SavingsOutlined';
 import DonutLargeOutlined from '@mui/icons-material/DonutLargeOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
@@ -14,6 +15,9 @@ import { accountingNavigationItems } from '@/modules/accounting/accounting-navig
 import { holdsAccountingAccess } from '@/modules/accounting/accounting-permissions';
 import { administrationModule } from '@/modules/administration/administration-module';
 import { administrationNavigationItems } from '@/modules/administration/administration-navigation';
+import { depositsWorkspace } from '@/modules/deposits/deposits-module';
+import { depositsNavigationItems } from '@/modules/deposits/deposits-navigation';
+import { depositsLanding, holdsDepositsAccess } from '@/modules/deposits/deposits-permissions';
 import { membersLanding } from '@/modules/members/members-landing';
 import { membersWorkspace } from '@/modules/members/members-module';
 import { membersNavigationItems } from '@/modules/members/members-navigation';
@@ -25,7 +29,8 @@ import { sharesWorkspace } from '@/modules/shares/shares-module';
 import { sharesNavigationItems } from '@/modules/shares/shares-navigation';
 import { holdsSharesAccess, sharesLanding } from '@/modules/shares/shares-permissions';
 
-export type TenantModuleId = 'members' | 'shares' | 'payments' | 'accounting' | 'administration';
+export type TenantModuleId =
+  'members' | 'shares' | 'deposits' | 'payments' | 'accounting' | 'administration';
 
 interface TenantModule {
   id: TenantModuleId;
@@ -82,6 +87,16 @@ export const TENANT_MODULES: readonly TenantModule[] = [
     ],
     opens: holdsSharesAccess,
     landing: sharesLanding,
+  },
+  {
+    ...depositsWorkspace,
+    description: 'Member deposits, savings and products',
+    icon: SavingsOutlined,
+    root: '/deposits',
+    navigation: depositsNavigationItems,
+    preferred: ['/deposits/products'],
+    opens: holdsDepositsAccess,
+    landing: depositsLanding,
   },
   {
     ...paymentsWorkspace,

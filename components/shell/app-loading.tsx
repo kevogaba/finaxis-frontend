@@ -6,6 +6,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { PageSkeleton } from '@/components/data-display/page-skeletons';
 import { shapeFor } from '@/components/data-display/route-skeleton';
+import { DEPOSIT_LISTS } from './deposit-lists';
 import { MEMBER_LISTS } from './member-lists';
 import { PAYMENT_LISTS } from './payment-lists';
 import { SHARE_LISTS } from './share-lists';
@@ -20,6 +21,7 @@ const WORKSPACES: readonly (string | undefined)[] = [
   'accounting',
   'members',
   'shares',
+  'deposits',
   'payments',
   'platform-admin',
   'profile',
@@ -64,7 +66,11 @@ export function AppLoading() {
                 pathname,
                 `/${workspace}/${section}`,
                 'list',
-                workspace === 'shares' ? SHARE_LISTS : [],
+                workspace === 'shares'
+                  ? SHARE_LISTS
+                  : workspace === 'deposits'
+                    ? DEPOSIT_LISTS
+                    : [],
               );
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>

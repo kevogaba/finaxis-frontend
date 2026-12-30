@@ -27,6 +27,7 @@ describe('homeModules', () => {
     expect(ids(EVERYTHING)).toEqual([
       'members',
       'shares',
+      'deposits',
       'payments',
       'accounting',
       'administration',
@@ -62,6 +63,7 @@ describe('homeModules', () => {
     expect(homeModules(EVERYTHING).map(({ href }) => href)).toEqual([
       '/members',
       '/shares/accounts',
+      '/deposits/products',
       // Whoever looks after everybody's tills starts there.
       '/payments/tills',
       '/accounting',
@@ -71,7 +73,7 @@ describe('homeModules', () => {
   });
 
   it('lists up to five quick links, or four and how many pages there are', () => {
-    const [members, shares, , accounting, administration] = homeModules(EVERYTHING);
+    const [members, shares, , , accounting, administration] = homeModules(EVERYTHING);
     expect(shares).toMatchObject({
       href: '/shares/accounts',
       links: [
