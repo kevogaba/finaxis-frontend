@@ -157,6 +157,7 @@ const NOTHING_TO_SAVE = [
   'modules/accounting/posting-rules/components/dry-run-form.tsx',
   'modules/accounting/posting-rules/components/preview-version-form.tsx',
   'modules/members/find/components/find-member.tsx',
+  'modules/payments/cheques/components/start-cheque-form.tsx',
   'modules/payments/receipts/components/start-cash-form.tsx',
   'modules/payments/receipts/components/start-receiving-form.tsx',
   'modules/shares/accounts/components/find-payer-form.tsx',

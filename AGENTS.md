@@ -358,6 +358,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   Recording money received (`/payments/receipts/new`) offers one page of 100 accounts in use (`receivingAccounts`) and the first 500
   employers, saying so when there are more: a forty-first, named exception, pickers' option sets, no licence for an unbounded list
   (plan `docs/superpowers/plans/2026-12-27-payments-07-money-in.md`).
+  Recording a member's cheque (`/payments/cheques/new`) offers, from the same page of 100 accounts, each bank account with the account of its
+  branch where cheques wait (`chequeAccounts`), saying so when there are more: a forty-second, named exception, a picker's option set, no
+  licence for an unbounded list. The cheques are paginated, with one member read a row (PG-12; plan
+  `docs/superpowers/plans/2026-12-27-payments-08-cheques.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

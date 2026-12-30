@@ -1075,6 +1075,27 @@ export interface FakeReceiptPart {
   amount: string;
 }
 
+/** A cheque a member paid with, or one of the institution's own (platform `cheque`, #580). */
+export interface FakeCheque {
+  id: string;
+  organisationId: string;
+  direction: 'IN' | 'OUT';
+  status: 'RECEIVED' | 'CLEARED' | 'BOUNCED' | 'ISSUED' | 'PRESENTED' | 'CANCELLED';
+  receiptId: string | null;
+  payoutId: string | null;
+  /** The bank account it is paid into, or drawn on. */
+  accountId: string;
+  chequeNumber: string;
+  bankCode: string | null;
+  /** ISO dates. */
+  chequeDate: string;
+  settledOn: string | null;
+  bounceReason: string | null;
+  bounceFee: string | null;
+  bounceFeePaid: string | null;
+  drawer: string | null;
+}
+
 /** Something a member can pay (platform `ObligationProvider`, #569). */
 export interface FakeObligation {
   memberId: string;
@@ -1617,6 +1638,8 @@ export interface RunState {
   cashTransfers?: FakeCashTransfer[];
   /** The newest last. */
   receipts?: FakeReceipt[];
+  /** The newest last. */
+  cheques?: FakeCheque[];
   /** What members can pay, in the order the by-laws pay it. */
   obligations?: FakeObligation[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */

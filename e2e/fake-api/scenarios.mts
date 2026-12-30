@@ -26,6 +26,7 @@ import type {
   FakeFileProfile,
   FakeSettlementAccount,
   FakeCashTransfer,
+  FakeCheque,
   FakeTill,
   FakeObligation,
   FakeReceipt,
@@ -3532,6 +3533,98 @@ const moneyInScenario = (): RunState => ({
   ...withAdminPermission(receiptsScenario(), 'employer.view'),
   settlementAccounts: settlementAccountsSeed(IDS.checker),
 });
+
+export const CHEQUE_IDS = {
+  waiting: '5f000000-0000-4000-8000-000000000701',
+  /** Recorded by Jane. */
+  own: '5f000000-0000-4000-8000-000000000702',
+  cleared: '5f000000-0000-4000-8000-000000000703',
+  bounced: '5f000000-0000-4000-8000-000000000704',
+  /** The institution's own. */
+  issued: '5f000000-0000-4000-8000-000000000705',
+  /** Where a member's cheque waits at Head Office. */
+  clearing: '5f000000-0000-4000-8000-000000000709',
+} as const;
+
+/** The receipts, with a member's cheque in each state and one the institution drew. */
+function chequesScenario(): RunState {
+  const base = withAdminPermission(moneyInScenario(), 'receipt.approve_reversal', 'bylaw.view');
+  const accounts = settlementAccountsSeed(IDS.checker);
+  const last = accounts.at(-1);
+  if (!last) throw new Error('There are accounts.');
+  const cheque = (
+    over: Pick<FakeCheque, 'id' | 'chequeNumber'> & Partial<FakeCheque>,
+  ): FakeCheque => ({
+    ...{ organisationId: IDS.greenfield, direction: 'IN', status: 'RECEIVED', payoutId: null },
+    ...{ accountId: SETTLEMENT_IDS.bank, bankCode: '01', chequeDate: '2026-09-02', drawer: null },
+    ...{ receiptId: over.id.replace('0000000007', '0000000008'), settledOn: null },
+    ...{ bounceReason: null, bounceFee: null, bounceFeePaid: null },
+    ...over,
+  });
+  const receipt = (
+    { receiptId, chequeNumber }: FakeCheque,
+    over: Pick<FakeReceipt, 'number' | 'amount' | 'memberId' | 'recordedAt'> & Partial<FakeReceipt>,
+  ): FakeReceipt => ({
+    ...{ id: receiptId ?? '', organisationId: IDS.greenfield, channel: 'CHEQUE' },
+    ...{ branchId: IDS.headOffice, accountId: CHEQUE_IDS.clearing, sessionId: null },
+    ...{ employerId: null, businessDate: '2026-09-04', valueDate: '2026-09-04', payer: null },
+    ...{ status: 'UNCLEARED', byPolicy: true, recordedBy: IDS.checker, reversedAt: null },
+    ...{ reference: `CHEQUE:01:${chequeNumber}:${over.memberId ?? ''}`, parts: [] },
+    ...over,
+  });
+  const waiting = cheque({ id: CHEQUE_IDS.waiting, chequeNumber: '000184', drawer: 'Umoja Farm' });
+  const own = cheque({ id: CHEQUE_IDS.own, chequeNumber: '000077' });
+  const cleared = cheque({
+    ...{ id: CHEQUE_IDS.cleared, chequeNumber: '551200', status: 'CLEARED' },
+    settledOn: '2026-09-04',
+  });
+  const bounced = cheque({
+    ...{ id: CHEQUE_IDS.bounced, chequeNumber: '009931', status: 'BOUNCED' },
+    ...{ settledOn: '2026-09-04', bounceReason: 'INSUFFICIENT_FUNDS' },
+    ...{ bounceFee: '500', bounceFeePaid: '200' },
+  });
+  return {
+    ...base,
+    bylaws: bylawsScenario().bylaws,
+    settlementAccounts: [
+      ...accounts,
+      {
+        ...last,
+        ...{ id: CHEQUE_IDS.clearing, code: 'CHEQUES_IN', name: 'Cheques waiting to clear' },
+        ...{ status: 'APPROVED', decisionReason: null },
+      },
+    ],
+    cheques: [
+      cleared,
+      bounced,
+      cheque({
+        ...{ id: CHEQUE_IDS.issued, chequeNumber: '700001', direction: 'OUT', status: 'ISSUED' },
+        ...{ receiptId: null, payoutId: '5f000000-0000-4000-8000-000000000799', bankCode: null },
+      }),
+      waiting,
+      own,
+    ],
+    receipts: [
+      ...(base.receipts ?? []),
+      receipt(cleared, {
+        ...{ number: 'R00000021', amount: '8000', memberId: MEMBER_IDS.esther },
+        ...{ status: 'ALLOCATED', recordedAt: '2026-09-01T08:00:00Z' },
+      }),
+      receipt(bounced, {
+        ...{ number: 'R00000022', amount: '15000', memberId: MEMBER_IDS.daudi },
+        ...{ status: 'BOUNCED', recordedAt: '2026-09-01T09:00:00Z' },
+      }),
+      receipt(waiting, {
+        ...{ number: 'R00000023', amount: '45000', memberId: MEMBER_IDS.daudi },
+        recordedAt: '2026-09-04T08:20:00Z',
+      }),
+      receipt(own, {
+        ...{ number: 'R00000024', amount: '2500', memberId: MEMBER_IDS.esther },
+        ...{ recordedBy: IDS.jane, recordedAt: '2026-09-04T09:20:00Z' },
+      }),
+    ],
+  };
+}
 
 /** Jane has the front counter open, the second checker the vault and the side window. */
 function myTillScenario(
@@ -7726,6 +7819,10 @@ const BUILDERS = {
   // The person's own till (#570): none yet, open, counted level with its cash gone, over its limit,
   // where no notes are listed, for a teller alone, and with a transfer they asked for themselves.
   receipts: () => receiptsScenario(),
+  cheques: chequesScenario,
+  'cheques-no-accounts': moneyInScenario,
+  'cheques-view-only': () =>
+    withoutPermission(chequesScenario(), 'receipt.record', 'receipt.approve_reversal'),
   'money-in': moneyInScenario,
   'money-in-no-accounts': () => ({ ...moneyInScenario(), settlementAccounts: [] }),
   'receipts-empty': () => ({ ...receiptsScenario(), receipts: [] }),

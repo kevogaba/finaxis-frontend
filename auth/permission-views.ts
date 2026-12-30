@@ -143,6 +143,7 @@ export const PERMISSION_VIEWS: Readonly<Record<string, readonly string[]>> = {
   'cash_transfer.request': ['till.view'],
   'cash_transfer.approve': ['till.view'],
   'receipt.record': ['receipt.view'],
+  'receipt.approve_reversal': ['receipt.view'],
   'statement.import': ['statement.view'],
   'payout.prepare': ['payout.view'],
   'payout.approve': ['payout.view'],

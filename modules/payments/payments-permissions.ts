@@ -20,6 +20,8 @@ export const POST_INTER_BRANCH = 'journal.post_inter_branch';
 /** Money received, read at its own branch, and taking or recording it. */
 export const RECEIPT_VIEW = 'receipt.view';
 export const RECEIPT_RECORD = 'receipt.record';
+/** Undoing a receipt that somebody else asked to undo, and saying that a cheque bounced. */
+export const RECEIPT_APPROVE_REVERSAL = 'receipt.approve_reversal';
 
 /** The Payments reads a grant at one branch opens too. */
 export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [

@@ -3,35 +3,17 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
-import { apiPost, apiSearch } from '@/lib/api/tenant-api';
+import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { explainAll, formValues, type Explained } from '@/modules/members/applications/draft-input';
-import { memberPageSchema } from '@/modules/members/register/member-contract';
 import { explainPosting } from '../posting-failures';
 import { cashAmount } from '../transfers/transfer-form';
+import { ANY_MONEY, findMember, NO_SUCH_MEMBER, NOTHING_TAKEN } from './receipt-payer';
 import { LAST_DAY, startReceivingSchema } from './receive-form';
 import { receiptPath, receivePath, takeCashPath } from './receipt-rules';
 import { paymentSchema, receiveBody, startCashSchema, takeCashBody } from './take-cash-form';
 
 const currencyCode = z.string().regex(/^[A-Z]{3}$/);
-
-/** The one member with this number the caller can view. The number goes in the search's body. */
-async function findMember(memberNumber: string): Promise<string | null> {
-  const { items } = await apiSearch(
-    '/api/v1/members/search',
-    { member_number: memberNumber, page: 0, size: 2 },
-    memberPageSchema,
-  );
-  return items[0]?.id ?? null;
-}
-
-const NO_SUCH_MEMBER: ActionResult = {
-  ok: false,
-  formError: 'Check the highlighted field and try again.',
-  fieldErrors: { memberNumber: 'No member you can view has this number.' },
-  code: 'validation_failed',
-  requestId: null,
-};
 
 const startInput = z
   .object({
@@ -61,7 +43,6 @@ export async function startCash(
   return search.unknown ? NO_SUCH_MEMBER : result;
 }
 
-const NOTHING_TAKEN = 'Nothing was recorded.';
 const CHANGED_SINCE =
   'What the member owes changed since this page opened, so nothing was recorded. Reload the page and look at the split again.';
 
@@ -78,10 +59,6 @@ const EXPLAINED: readonly Explained[] = [
     { payer: 'Keep this to 200 plain characters.' },
   ],
   [
-    'payments.receipt_member_left',
-    `This member has left the institution, so no money is taken for them. ${NOTHING_TAKEN}`,
-  ],
-  [
     'payments.receipt_part_declined',
     `One of these no longer takes this money. ${NOTHING_TAKEN} Reload the page and look at the split again.`,
   ],
@@ -89,10 +66,7 @@ const EXPLAINED: readonly Explained[] = [
   ['payments.split_obligation_unknown', CHANGED_SINCE],
   ['payments.split_obligation_exceeded', CHANGED_SINCE],
   ['payments.split_duplicate', CHANGED_SINCE],
-  [
-    'payments.clearing_not_designated',
-    `The institution hasn’t chosen the account money passes through when it is received. ${NOTHING_TAKEN} Ask whoever keeps the accounts to set it.`,
-  ],
+  ...ANY_MONEY,
 ];
 
 const AT_TILL: readonly Explained[] = [

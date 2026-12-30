@@ -7,7 +7,6 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
-import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -15,14 +14,12 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import { PageHeader } from '@/components/shell/page-header';
 import { viewableBranchOptions, withAppliedBranch } from '@/lib/api/branch-options';
 import { load } from '@/lib/api/load';
 import { getBranchIndexResult } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { readMembers } from '@/modules/members/data-requests/request-service';
-import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import { RECEIPT_VIEW, viewsReceipts } from '@/modules/payments/payments-permissions';
 import { ReceiptTable } from '@/modules/payments/receipts/components/receipt-table';
 import { CHANNELS, RECEIPT_STATUSES } from '@/modules/payments/receipts/receipt-contract';
@@ -34,16 +31,12 @@ import {
 import {
   CHANNEL_LABELS,
   RECEIPT_STATUS_LABELS,
-  RECEIVE_PATH,
   RECEIPTS_PATH,
-  recordsReceipts,
   SCOPED_RECEIPTS_NOTE,
 } from '@/modules/payments/receipts/receipt-rules';
 import { employerNames, listReceipts } from '@/modules/payments/receipts/receipt-service';
 
 export const metadata: Metadata = { title: 'Receipts' };
-
-const TITLE = 'Receipts';
 
 interface ReceiptsPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -57,9 +50,8 @@ export default async function ReceiptsPage({ searchParams }: ReceiptsPageProps) 
   // The authenticated layout has already sent an unresolved context to selection.
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
-  if (!viewsReceipts(holder)) {
-    return <PaymentsProblem section={TITLE} title={TITLE} problem={null} />;
-  }
+  // The section's layout says so to a reader without them.
+  if (!viewsReceipts(holder)) return null;
   const [receipts, branches] = await Promise.all([
     load(listReceipts(query)),
     getBranchIndexResult(),
@@ -123,65 +115,50 @@ export default async function ReceiptsPage({ searchParams }: ReceiptsPageProps) 
   ];
   const total = receipts.ok ? receipts.value.page.totalItems : 0;
   return (
-    <>
-      <PageHeader
-        eyebrow="Payments"
-        title={TITLE}
-        description="All money that came in, and what it paid."
-        actions={
-          recordsReceipts(holder) && (
-            <HeaderActions
-              subject="receipts"
-              primary={{ id: 'record', label: 'Record money received', href: RECEIVE_PATH }}
-            />
-          )
-        }
-      />
-      <ListNavigationProvider>
-        <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
-          <ListToolbar
-            timeZone="UTC"
-            resultLabel={
-              receipts.ok ? `${String(total)} ${total === 1 ? 'receipt' : 'receipts'}` : ''
-            }
-            fields={fields}
-          />
-          <ListNavigationProgress />
-          <ListBusyRegion>
-            {notes.length > 0 && (
-              <Box sx={{ display: 'grid', gap: 1.5, px: 4, py: 3 }}>
-                {notes.map((note) => (
-                  <Alert key={note} severity="info" role="note">
-                    {note}
-                  </Alert>
-                ))}
-              </Box>
-            )}
-            {!receipts.ok ? (
-              receipts.problem.code === 'forbidden' && query.branchId !== undefined ? (
-                <EmptyState
-                  title="You don't have access to this branch's receipts."
-                  description="Choose one of your branches in the Branch filter, or clear it."
-                />
-              ) : (
-                <ErrorState problem={receipts.problem} />
-              )
-            ) : items.length === 0 ? (
+    <ListNavigationProvider>
+      <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
+        <ListToolbar
+          timeZone="UTC"
+          resultLabel={
+            receipts.ok ? `${String(total)} ${total === 1 ? 'receipt' : 'receipts'}` : ''
+          }
+          fields={fields}
+        />
+        <ListNavigationProgress />
+        <ListBusyRegion>
+          {notes.length > 0 && (
+            <Box sx={{ display: 'grid', gap: 1.5, px: 4, py: 3 }}>
+              {notes.map((note) => (
+                <Alert key={note} severity="info" role="note">
+                  {note}
+                </Alert>
+              ))}
+            </Box>
+          )}
+          {!receipts.ok ? (
+            receipts.problem.code === 'forbidden' && query.branchId !== undefined ? (
               <EmptyState
-                title="No receipts"
-                description={
-                  isFiltered(query)
-                    ? 'No receipts match these filters.'
-                    : 'Money shows here as soon as it is received.'
-                }
+                title="You don't have access to this branch's receipts."
+                description="Choose one of your branches in the Branch filter, or clear it."
               />
             ) : (
-              <ReceiptTable receipts={items} names={{ members, employers }} />
-            )}
-            {receipts.ok && <TablePaginationBar page={receipts.value.page} />}
-          </ListBusyRegion>
-        </Paper>
-      </ListNavigationProvider>
-    </>
+              <ErrorState problem={receipts.problem} />
+            )
+          ) : items.length === 0 ? (
+            <EmptyState
+              title="No receipts"
+              description={
+                isFiltered(query)
+                  ? 'No receipts match these filters.'
+                  : 'Money shows here as soon as it is received.'
+              }
+            />
+          ) : (
+            <ReceiptTable receipts={items} names={{ members, employers }} />
+          )}
+          {receipts.ok && <TablePaginationBar page={receipts.value.page} />}
+        </ListBusyRegion>
+      </Paper>
+    </ListNavigationProvider>
   );
 }

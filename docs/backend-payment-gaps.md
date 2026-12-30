@@ -69,3 +69,9 @@ page's size.
 `POST /receipts` checks `receipt.record` at the account's branch, but the accounts are listed for `settlement_account.view`
 tenant-wide only. **Workaround:** Record money received is offered to who holds both, and its accounts are those of the
 branches where they may record.
+
+## PG-12 (P3): a cheque and its receipt name less than a reader needs
+
+`GET /cheques` answers the member's id, never their name, and `GET /receipts/{id}` doesn't say which cheque it came from.
+**Workaround:** the list reads each member on the page once, and a receipt shows the cheque's number, read out of its reference,
+with no link to the cheque.
