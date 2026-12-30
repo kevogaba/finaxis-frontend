@@ -4,6 +4,7 @@ import { declarationPath, INTEREST_APPROVE } from '../interest/interest-rules';
 import { rulesPath } from '../products/deposit-product-rules';
 import { REQUEST_KINDS } from '../requests/deposit-request-contract';
 import { REQUEST_WORDS, requestPath } from '../requests/deposit-request-rules';
+import { casePath, UNCLAIMED_APPROVE } from '../unclaimed/unclaimed-rules';
 import type { DepositApproval } from './deposit-approval-contract';
 
 export const DEPOSIT_APPROVALS_PATH = '/deposits/approvals';
@@ -44,6 +45,11 @@ export const DEPOSIT_APPROVAL_KINDS = {
     code: INTEREST_APPROVE,
     tenantWide: true,
     href: ({ recordId }) => declarationPath(recordId),
+  },
+  UNCLAIMED_SAVINGS: {
+    label: 'Unclaimed savings',
+    code: UNCLAIMED_APPROVE,
+    href: ({ recordId }) => casePath(recordId),
   },
 } as const satisfies Record<string, ApprovalKind<Waiting>>;
 

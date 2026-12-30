@@ -72,3 +72,9 @@ day of each row, at most the page's size.
 somebody is still owed. Nothing tells the two apart.
 **Workaround:** the page follows a payment for 30 seconds and then shows what is still owed, with "Pay what is still owed", which never pays
 anybody twice.
+
+## DG-12 (P3): unclaimed savings don't say how much is at stake
+
+`GET /deposits/unclaimed-savings` and a case itself carry `amount` only once the money left the account, no currency, and don't say when the
+member used the account since. An account doesn't name its case either.
+**Workaround:** one account read for each row, at most the page's size, and for a case. An account's page doesn't mention its case.

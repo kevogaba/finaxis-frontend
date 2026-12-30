@@ -14,6 +14,7 @@ import type {
   FakeAppropriation,
   FakeDividend,
   FakeSavingsWithdrawal,
+  FakeUnclaimedCase,
   FakeShareAccount,
   FakeShareMovement,
   FakeShareTransfer,
@@ -5938,6 +5939,68 @@ function depositInterestScenario(
   };
 }
 
+/** `deposit-unclaimed` (V135), in the 62 block. */
+export const UNCLAIMED_IDS = {
+  /** The dormant member's 4,300.00, whatever the scenario makes of it. */
+  current: '62100000-0000-4000-8000-000000000002',
+  /** 2,150.00 of a member at Westlands, which the reserve holds. */
+  reserved: '62100000-0000-4000-8000-000000000001',
+  reservedAccount: '62200000-0000-4000-8000-000000000001',
+} as const;
+
+/** Savings nobody used: the member and their family were told in June, and the days are over. */
+function unclaimedScenario(current: Partial<FakeUnclaimedCase>, ...codes: string[]): RunState {
+  const state = depositAccountsScenario(...['savings.view', 'journal.post'], ...codes);
+  const { dormant } = DEPOSIT_ACCOUNT_IDS;
+  const template = state.depositAccounts?.find(({ id }) => id === dormant);
+  const [any] = state.depositMovements ?? [];
+  if (!template || !any) throw new Error('The dormant member has savings.');
+  const account: FakeDepositAccount = {
+    ...{ ...template, id: UNCLAIMED_IDS.reservedAccount, memberId: MEMBER_IDS.westlands },
+    ...{ accountNumber: 'S-GF-000016-ORDINARY', branchId: IDS.westlands, status: 'CLOSED' },
+    closedOn: '2026-07-20',
+  };
+  const movement = (serial: number, over: Partial<FakeDepositMovement>): FakeDepositMovement => ({
+    ...{ ...any, id: `62300000-0000-4000-8000-00000000000${String(serial)}` },
+    ...{ accountId: account.id, sourceReference: `unclaimed:${String(serial)}` },
+    ...over,
+  });
+  const one = (id: string, over: Partial<FakeUnclaimedCase>): FakeUnclaimedCase => ({
+    ...{ id, accountId: dormant, presumedOn: '2026-02-14', destination: 'SOCIETY_RESERVE' },
+    ...{ noticeDays: 60, needsMeeting: true, status: 'NOTIFIED', minute: null },
+    ...{ memberToldOn: '2026-06-01', kinToldOn: '2026-06-08', proposedBy: null, proposedAt: null },
+    ...{ returnReason: null, decidedBy: null, decidedAt: null, amount: null },
+    externalReference: null,
+    ...over,
+  });
+  return {
+    ...state,
+    depositAccounts: [...(state.depositAccounts ?? []), account],
+    depositMovements: [
+      ...(state.depositMovements ?? []),
+      movement(1, { type: 'OPENING', amount: '2150.00', valueDate: '2026-01-05' }),
+      movement(2, { type: 'UNCLAIMED', amount: '-2150.00', valueDate: '2026-07-20' }),
+    ],
+    unclaimedCases: [
+      one(UNCLAIMED_IDS.current, current),
+      one(UNCLAIMED_IDS.reserved, {
+        ...{ accountId: account.id, status: 'RESERVED', minute: DIVIDEND_EVIDENCE },
+        ...{ memberToldOn: '2026-05-04', kinToldOn: null, amount: '2150.00' },
+        ...{ proposedBy: IDS.checker, proposedAt: '2026-07-17T08:00:00Z' },
+        ...{ decidedBy: IDS.jane, decidedAt: '2026-07-20T09:00:00Z' },
+      }),
+    ],
+  };
+}
+
+const MANAGES_UNCLAIMED = 'unclaimed_asset.manage';
+const DECIDES_UNCLAIMED = 'unclaimed_asset.approve';
+/** Everything the law asks for is there, and somebody proposed it. */
+const unclaimedPending = (proposedBy: string): Partial<FakeUnclaimedCase> => ({
+  ...{ status: 'PENDING', minute: DIVIDEND_EVIDENCE },
+  ...{ proposedBy, proposedAt: '2026-09-02T08:15:00Z' },
+});
+
 const PREPARES_INTEREST = 'bosa_interest.prepare';
 const DECIDES_INTEREST = ['bosa_interest.approve', 'journal.view', 'journal.reverse'];
 /** Approved by neither the caller nor the declarer, so the caller may undo it. */
@@ -10658,6 +10721,33 @@ const BUILDERS = {
   }),
   'deposit-instructions': depositInstructionsScenario,
   'deposits-behind': depositsBehindScenario,
+  'deposit-unclaimed': () =>
+    unclaimedScenario(
+      { status: 'OPEN', memberToldOn: null, kinToldOn: null },
+      ...[MANAGES_UNCLAIMED, 'savings.maintain'],
+    ),
+  'deposit-unclaimed-ready': () => unclaimedScenario({}, MANAGES_UNCLAIMED, 'savings.maintain'),
+  'deposit-unclaimed-pending': () =>
+    unclaimedScenario(unclaimedPending(IDS.checker), DECIDES_UNCLAIMED),
+  'deposit-unclaimed-alone': () =>
+    decidesAlone(
+      unclaimedScenario(
+        { ...unclaimedPending(IDS.jane), destination: 'AUTHORITY' },
+        ...[MANAGES_UNCLAIMED, DECIDES_UNCLAIMED],
+      ),
+      'unclaimed_assets',
+    ),
+  'deposit-unclaimed-used': () => {
+    const state = unclaimedScenario({}, MANAGES_UNCLAIMED, 'savings.maintain');
+    return {
+      ...state,
+      depositAccounts: state.depositAccounts?.map((account) =>
+        account.id === DEPOSIT_ACCOUNT_IDS.dormant
+          ? { ...account, status: 'OPEN', lastMemberActivityOn: '2026-08-20', dormantSince: null }
+          : account,
+      ),
+    };
+  },
   'deposit-interest-to-declare': () => depositInterestScenario(null, PREPARES_INTEREST),
   'deposit-interest-surplus': depositInterestSurplusScenario,
   'deposit-interest-pending': () => depositInterestScenario({}, ...DECIDES_INTEREST),

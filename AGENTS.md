@@ -477,6 +477,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   amount aside for it (one read each, as the dividend form does): a sixty-seventh, named exception, pickers' option sets, no licence for an
   unbounded list. The declarations and a declaration's members are paginated (plan
   `docs/superpowers/plans/2026-12-30-deposits-13-yearly-interest.md`).
+  The balances on a page of unclaimed savings (`/deposits/unclaimed`, `accountsOf` in `modules/deposits/unclaimed`) are one account read a row,
+  at most the page's size, because the platform's list names none (DG-12): a sixty-eighth, named exception, a lookup, no licence for an
+  unbounded list. The list is paginated (plan `docs/superpowers/plans/2026-12-30-deposits-14-unclaimed-savings.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

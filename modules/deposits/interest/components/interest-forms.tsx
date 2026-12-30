@@ -3,24 +3,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
-import type { FormAction } from '@/lib/api/action-result';
 import type { SelectOption } from '@/lib/countries';
-import { FileField } from '@/modules/members/applications/components/document-form';
 import {
   DraftForm,
   DraftSelect,
   DraftTextField,
 } from '@/modules/members/applications/components/draft-form-parts';
 import { useDraftForm } from '@/modules/members/applications/components/use-draft-form';
-import { attachMinute, declareInterest, proposeLeavingRate } from '../interest-actions';
-import { declarationPath, INTEREST_PATH, LEAVING_RATES_PATH } from '../interest-rules';
+import { declareInterest, proposeLeavingRate } from '../interest-actions';
+import { INTEREST_PATH, LEAVING_RATES_PATH } from '../interest-rules';
 import {
   declareInterestSchema,
   leavingRateSchema,
-  minuteFormSchema,
   type DeclareInterestValues,
   type LeavingRateValues,
-  type MinuteFormValues,
 } from '../interest-schemas';
 
 /** The one option there is, chosen already. */
@@ -150,42 +146,6 @@ export function LeavingRateForm({
         required
         help="The business date or later, within a year. It replaces the rate used until then."
       />
-    </DraftForm>
-  );
-}
-
-export function MinuteForm({
-  declarationId,
-  contextOrganisationId,
-}: {
-  declarationId: string;
-  contextOrganisationId: string;
-}) {
-  const form = useForm<MinuteFormValues>({
-    resolver: zodResolver(minuteFormSchema) as never,
-    defaultValues: { file: null },
-  });
-  const { control, getValues } = form;
-  useUnsavedForm(control);
-  // A file has no JSON form, so it goes beside the values.
-  const action: FormAction = async (previous, formData) => {
-    const file = getValues('file');
-    if (file) formData.set('file', file);
-    return await attachMinute(previous, formData);
-  };
-  const state = useDraftForm(form, {
-    action,
-    labels: { file: 'File' },
-    sent: { declarationId },
-    contextOrganisationId,
-  });
-  return (
-    <DraftForm
-      state={state}
-      submitLabel="Attach minute"
-      cancelHref={declarationPath(declarationId)}
-    >
-      <FileField control={control} />
     </DraftForm>
   );
 }

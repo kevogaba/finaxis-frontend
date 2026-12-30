@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { compareAmounts } from '@/lib/accounting/money';
-import { documentFile } from '@/modules/members/applications/documents-schema';
 
 /** The forms that declare interest, read by the forms and by their Server Actions. */
 
@@ -30,6 +29,3 @@ export const leavingRateSchema = z.object({
   effectiveFrom: z.iso.date('Choose the first day.'),
 });
 export type LeavingRateValues = z.output<typeof leavingRateSchema>;
-
-export const minuteFormSchema = z.object({ file: documentFile });
-export type MinuteFormValues = z.input<typeof minuteFormSchema>;

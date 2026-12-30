@@ -30,13 +30,12 @@ import { moveSavings } from './savings-transfers.mts';
 import { unseen } from './savings-withdrawals.mts';
 import { makerCheckerRequired } from './settings.mts';
 import { cents, wireAmount } from './share-accounts.mts';
+import { casesAt } from './unclaimed-savings.mts';
 
 /**
  * Freezing, unfreezing and holding an account, asked by one person and approved by another (platform
  * #588 and #590, `DepositAccountRequestService`), what is held, and the one list of what waits for a
  * decision in deposits (`DepositApprovalController`).
- *
- * Not modelled: unclaimed savings, which come with their own screens.
  */
 
 const KINDS: readonly FakeDepositRequest['kind'][] = [
@@ -140,6 +139,20 @@ const holds =
     });
   };
 
+/** The case a member's return ends: one still open, or one whose money the reserve holds. */
+const caseOf = (state: RunState, account: FakeDepositAccount) =>
+  state.unclaimedCases?.find(
+    ({ accountId, status }) =>
+      accountId === account.id && ['OPEN', 'NOTIFIED', 'PENDING', 'RESERVED'].includes(status),
+  );
+/** The case that emptied and closed the account. */
+const leftWith = (state: RunState, account: FakeDepositAccount) =>
+  account.status !== 'CLOSED'
+    ? undefined
+    : state.unclaimedCases?.find(
+        ({ accountId, amount }) => accountId === account.id && amount !== null,
+      );
+
 /** `DepositRequestActs.requirePossible`: what the account must be for the act. */
 function requirePossible(
   state: RunState,
@@ -147,7 +160,13 @@ function requirePossible(
   { kind, holdId }: Pick<FakeDepositRequest, 'kind' | 'holdId'>,
 ): void {
   const { status } = account;
-  if (status === 'CLOSED') throw refuse(409, 'account_closed', 'The account is closed.');
+  const left = kind === 'REACTIVATE' ? leftWith(state, account) : undefined;
+  if (left?.status === 'REMITTED' || left?.status === 'RECLAIMED') {
+    throw refuse(409, 'unclaimed_at_authority', 'The authority holds the money.');
+  }
+  if (status === 'CLOSED' && left?.status !== 'RESERVED') {
+    throw refuse(409, 'account_closed', 'The account is closed.');
+  }
   if (kind === 'RELEASE_HOLD') {
     const hold = holdsOf(state, account.id).find(({ id }) => id === holdId);
     if (hold?.status !== 'ACTIVE' || hold.kind !== 'LEGAL') {
@@ -157,7 +176,7 @@ function requirePossible(
   const possible = {
     FREEZE: status !== 'FROZEN',
     UNFREEZE: status === 'FROZEN',
-    REACTIVATE: status === 'DORMANT',
+    REACTIVATE: status === 'DORMANT' || caseOf(state, account) !== undefined,
     PLACE_HOLD: true,
     RELEASE_HOLD: true,
     END_TERM: account.termRunning,
@@ -267,12 +286,22 @@ function perform(state: RunState, access: AccessContext, request: FakeDepositReq
     case 'UNFREEZE':
       account.status = 'OPEN';
       break;
-    case 'REACTIVATE':
+    case 'REACTIVATE': {
+      const one = caseOf(state, account);
+      if (one?.status === 'RESERVED') {
+        if (access.claims.branchId !== account.branchId) {
+          throw problem(403, 'accounting.context_mismatch', 'The branch is not the active one.');
+        }
+        moveSavings(access, account, 'TRANSFER_IN', cents(one.amount ?? '0'), one.id);
+        Object.assign(account, { closedOn: null });
+      }
+      if (one) one.status = one.status === 'RESERVED' ? 'RESTORED' : 'RETURNED';
       Object.assign(account, {
         ...{ status: 'OPEN', dormantSince: null },
         lastMemberActivityOn: businessDay(state, access),
       });
       break;
+    }
     case 'PLACE_HOLD': {
       const amount = request.holdAmount ?? '0';
       const reference = request.holdReference ?? '';
@@ -411,13 +440,28 @@ const interestKind: ApprovalKind = {
         ...{ label: 'Monthly deposits', parent: declaration.productId, kind: declaration.kind },
       })),
 };
-/** Unclaimed savings are of these too: they come with their screens. */
+const unclaimedKind: ApprovalKind = {
+  type: 'UNCLAIMED_SAVINGS',
+  code: 'unclaimed_asset.approve',
+  waiting: (context, access) =>
+    casesAt(context, access, 'all')
+      .filter(({ status }) => status === 'PENDING')
+      .map((one) => {
+        const account = accountOf(context.state, one);
+        return {
+          ...{ id: one.id, by: one.proposedBy ?? '', at: one.proposedAt ?? '' },
+          ...{ label: account.accountNumber, parent: account.id },
+          ...{ member: account.memberId, branch: account.branchId },
+        };
+      }),
+};
 const APPROVAL_KINDS: readonly ApprovalKind[] = [
   requestsKind('BOSA_ACCOUNT_REQUEST', BOSA),
   requestsKind('SAVINGS_ACCOUNT_REQUEST', SAVINGS),
   termsKind('BOSA_PRODUCT_TERMS', BOSA),
   termsKind('SAVINGS_PRODUCT_TERMS', SAVINGS),
   interestKind,
+  unclaimedKind,
 ];
 
 /** Where the caller may decide it, or null when nowhere. */
