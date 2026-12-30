@@ -114,7 +114,8 @@ export const CASH_FLOW_SECTIONS: ReferenceTable = [
 
 /** `ControlSubledgerKind`, `SubledgerProofProvider.kt`. */
 export const CONTROL_SUBLEDGER_KINDS: ReferenceTable = [
-  { value: 'SAVINGS_DEPOSITS', label: 'Savings deposits' },
+  { value: 'SAVINGS_DEPOSITS', label: 'Savings (FOSA)' },
+  { value: 'MEMBER_DEPOSITS', label: 'Member deposits (BOSA)' },
   { value: 'SHARE_CAPITAL', label: 'Share capital' },
   { value: 'LOAN_PRINCIPAL', label: 'Loan principal' },
   { value: 'ACCRUED_INTEREST_RECEIVABLE', label: 'Accrued interest receivable' },
@@ -180,6 +181,7 @@ export const JOURNAL_ENTRY_TYPES: ReferenceTable = [
   { value: 'CLOSING', label: 'Year-end closing' },
   { value: 'OPENING', label: 'Opening balances' },
   { value: 'APPROPRIATION', label: 'Surplus appropriation' },
+  { value: 'ACCRUAL', label: 'Accrued interest' },
 ];
 
 /** `PostingRequestStatus`, `domain/LedgerModel.kt` (contract E.4). */

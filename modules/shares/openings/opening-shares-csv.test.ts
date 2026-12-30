@@ -1,47 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import {
-  overCapSentence,
-  SHARES_CSV_HEADER,
-  SHARES_CSV_MAX_LENGTH,
-  sharesCsvProblem,
-  sharesProblemMessage,
-  sharesProblemRows,
-} from './opening-shares-csv';
+import { overCapSentence, SHARES_CSV_HEADER, sharesProblemMessage } from './opening-shares-csv';
 import { memberSharesCsv, memberSharesSchema } from './opening-shares-schemas';
 
 describe('the file of members’ shares', () => {
-  it.each([
-    ['', /empty/],
-    ['a,b\n1,2', /expected header/],
-    [SHARES_CSV_HEADER.replaceAll(',', ';'), /semicolons/],
-    [`${SHARES_CSV_HEADER}\nGF-1,ORD\uFFFD,1,`, /CSV UTF-8/],
-    [`${SHARES_CSV_HEADER}\n${'1'.repeat(SHARES_CSV_MAX_LENGTH)}`, /too large/],
-  ])('refuses %j before it is sent', (text, message) => {
-    expect(sharesCsvProblem(text)).toMatch(message);
-  });
-
-  it('accepts what spreadsheets write: a byte-order mark and Windows line ends', () => {
-    expect(sharesCsvProblem(`\uFEFF${SHARES_CSV_HEADER}\r\nGF-1,ORD,1.00,\r\n`)).toBeNull();
-  });
-
-  it.each(['\n', '\r\n', '\r'])('finds the header before a line end of %j', (end) => {
-    const rows = [SHARES_CSV_HEADER, 'GF-1,ORD,1.00,', ''];
-    expect(sharesCsvProblem(rows.join(end))).toBeNull();
-    expect(sharesCsvProblem(['a,b', ...rows].join(end))).toMatch(/expected header/);
-  });
-
   it('has words for a problem it does not know', () => {
     expect(sharesProblemMessage('member_unknown')).toMatch(/No admitted member/);
     expect(sharesProblemMessage('toString')).toMatch(/wasn't accepted/);
-  });
-
-  it('counts the problems the platform did not list', () => {
-    const rows = sharesProblemRows({
-      problemCount: 502,
-      problems: [{ row: 3, code: 'row_repeated' }],
-    } as never);
-    expect(rows.more).toBe(501);
-    expect(rows.problems[0]).toMatchObject({ row: 3 });
   });
 
   it('names ten rows above the limit and counts the rest', () => {

@@ -22,13 +22,14 @@ import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
+import { DetailComparison } from '@/modules/accounting/opening-balances/components/detail-comparison';
+import { compareDetail } from '@/modules/accounting/opening-balances/opening-detail';
 import { parseOpeningLinePaging } from '@/modules/accounting/opening-balances/opening-query';
 import { openingNextSteps } from '@/modules/accounting/opening-balances/opening-rules';
 import { getOpeningBatch } from '@/modules/accounting/opening-balances/opening-service';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { OpeningSharesTable } from '@/modules/shares/openings/components/opening-shares-table';
-import { ShareComparison } from '@/modules/shares/openings/components/share-comparison';
-import { compareShares, openingSharesPath } from '@/modules/shares/openings/opening-shares-rules';
+import { openingSharesPath, SHARES_WORDS } from '@/modules/shares/openings/opening-shares-rules';
 import {
   getOpeningShareTotals,
   listOpeningShares,
@@ -82,7 +83,7 @@ export default async function OpeningMemberSharesPage({
   const items = lines.ok ? lines.value.items : [];
   const ledger = ledgerRead.ok ? ledgerRead.value : null;
   const comparison = totals.ok
-    ? compareShares(ledger ?? [], totals.value, batch.functionalCurrencyCode)
+    ? compareDetail(ledger ?? [], totals.value, batch.functionalCurrencyCode)
     : [];
   const [members, branchNames] = await Promise.all([
     readMembers(
@@ -126,7 +127,8 @@ export default async function OpeningMemberSharesPage({
             />
           )
         ) : (
-          <ShareComparison
+          <DetailComparison
+            words={SHARES_WORDS}
             rows={comparison}
             branchLabel={branchLabel}
             currencyCode={batch.functionalCurrencyCode}

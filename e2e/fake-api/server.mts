@@ -11,6 +11,7 @@ import { dividendRoutes } from './routes/dividends.mts';
 import { shareBuildupRoutes } from './routes/share-buildup.mts';
 import { shareRequestRoutes } from './routes/share-requests.mts';
 import { shareAccountRoutes } from './routes/share-accounts.mts';
+import { depositOpeningRoutes } from './routes/deposit-openings.mts';
 import { shareOpeningRoutes } from './routes/share-openings.mts';
 import { depositAccountRoutes } from './routes/deposit-accounts.mts';
 import { depositProductRoutes } from './routes/deposit-products.mts';
@@ -83,6 +84,7 @@ const routes: Route[] = [
   ...depositAccountRoutes,
   ...shareProductRoutes,
   ...shareOpeningRoutes,
+  ...depositOpeningRoutes,
   ...shareAccountRoutes,
   ...sharePaymentRoutes,
   ...shareRequestRoutes,

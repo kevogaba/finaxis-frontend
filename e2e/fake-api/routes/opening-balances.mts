@@ -41,12 +41,14 @@ import type {
   FakeOpeningLine,
   RunState,
 } from '../state.mts';
+import { openingDepositTotals } from '../deposit-openings.mts';
 import { openingShareTotals } from '../share-openings.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
 import {
   accountName,
   chartOf,
   glAccountIdForCode,
+  OPENING_DEPOSIT_CONTROLS,
   OPENING_EXTRA_ACCOUNTS,
   OPENING_INTER_BRANCH_ID,
   OPENING_SHARE_CAPITAL_ID,
@@ -168,6 +170,25 @@ const shareLines = (): FakeOpeningLine[] =>
     seedLine(OPENING_SHARE_CAPITAL_ID, 'CREDIT', amount, branchId),
   ]);
 
+/** Members' deposits, savings and the interest owed on them, by branch, and the cash behind them. */
+const depositLines = (): FakeOpeningLine[] => {
+  const { MEMBER_DEPOSITS, SAVINGS_DEPOSITS, ACCRUED_INTEREST_PAYABLE } = OPENING_DEPOSIT_CONTROLS;
+  return (
+    [
+      [MEMBER_DEPOSITS, IDS.headOffice, '52000.00'],
+      [MEMBER_DEPOSITS, IDS.westlands, '25000.00'],
+      [SAVINGS_DEPOSITS, IDS.headOffice, '112500.00'],
+      [SAVINGS_DEPOSITS, IDS.westlands, '3000.00'],
+      [ACCRUED_INTEREST_PAYABLE, IDS.headOffice, '1250.00'],
+    ] as const
+  )
+    .map(([account, branchId, amount]) => seedLine(account, 'CREDIT', amount, branchId))
+    .concat(
+      seedLine(glAccountIdForCode('1000-1.2'), 'DEBIT', '165750.00', IDS.headOffice),
+      seedLine(glAccountIdForCode('1000-1.2'), 'DEBIT', '28000.00', IDS.westlands),
+    );
+};
+
 function seedBatches(state: RunState): FakeOpeningBatch[] {
   const submitted = { submittedBy: MAKER, submittedAt: '2026-09-07T07:00:00Z' };
   const decided = { decidedBy: CHECKER, decidedAt: '2026-09-07T07:30:00Z' };
@@ -218,6 +239,8 @@ function seedBatches(state: RunState): FakeOpeningBatch[] {
     }
     case 'shares':
       return [seedBatch(1, { description: 'Balances from the old system', lines: shareLines() })];
+    case 'deposits':
+      return [seedBatch(1, { description: 'Balances from the old system', lines: depositLines() })];
     case 'sharesPending':
       return [
         seedBatch(1, {
@@ -716,7 +739,39 @@ function contentProblems(state: RunState, caller: AccessContext, batch: FakeOpen
   ];
 }
 
-/** A control account needs a module that answers for its detail; share capital has one. */
+/** What the members' accounts of a batch add up to on one control account, by branch. */
+function detailOf(
+  state: RunState,
+  batchId: string,
+  kind: string,
+): { branch_id: string; amount: string }[] | null {
+  const deposits = (family: 'bosa' | 'savings') =>
+    openingDepositTotals(state, state.depositOpeningLines ?? [], batchId, family);
+  switch (kind) {
+    case 'SHARE_CAPITAL':
+      return openingShareTotals(state.shareOpeningLines ?? [], batchId);
+    case 'MEMBER_DEPOSITS':
+      return deposits('bosa');
+    case 'SAVINGS_DEPOSITS':
+      return deposits('savings');
+    case 'ACCRUED_INTEREST_PAYABLE':
+      return deposits('savings')
+        .filter((total) => Number(total.accrued_interest) > 0)
+        .map((total) => ({ ...total, amount: total.accrued_interest }));
+    default:
+      return null;
+  }
+}
+
+/** The control accounts a module answers for, in the platform's order. */
+const DETAILED = [
+  'SHARE_CAPITAL',
+  'MEMBER_DEPOSITS',
+  'SAVINGS_DEPOSITS',
+  'ACCRUED_INTEREST_PAYABLE',
+];
+
+/** A control account needs a module that answers for its detail. */
 function requireSubledgerDetail(
   state: RunState,
   batch: FakeOpeningBatch,
@@ -726,7 +781,8 @@ function requireSubledgerDetail(
     .map((line) => chart.get(line.accountId))
     .find(
       (account) =>
-        account?.isControlAccount === true && account.controlSubledgerKind !== 'SHARE_CAPITAL',
+        account?.isControlAccount === true &&
+        !DETAILED.includes(account.controlSubledgerKind ?? ''),
     );
   if (control !== undefined) {
     throw refuse(
@@ -735,23 +791,21 @@ function requireSubledgerDetail(
       `No module answers for the ${control.controlSubledgerKind ?? ''} subsidiary ledger yet, so an opening batch cannot open that control account.`,
     );
   }
-  requireShareDetail(state, batch, chart);
+  for (const kind of DETAILED) requireDetailAgrees(state, batch, chart, kind);
 }
 
-/** Every branch's share capital line, a credit, equals its members' shares. */
-function requireShareDetail(
+/** Every branch's line on the control account, a credit, equals its members' accounts. */
+function requireDetailAgrees(
   state: RunState,
   batch: FakeOpeningBatch,
   chart: ReadonlyMap<string, FakeGlAccount>,
+  kind: string,
 ): void {
   const lines = batch.lines.filter(
-    (line) => chart.get(line.accountId)?.controlSubledgerKind === 'SHARE_CAPITAL',
+    (line) => chart.get(line.accountId)?.controlSubledgerKind === kind,
   );
   const members = new Map<string | null, string>(
-    openingShareTotals(state.shareOpeningLines ?? [], batch.id).map((total) => [
-      total.branch_id,
-      total.amount,
-    ]),
+    (detailOf(state, batch.id, kind) ?? []).map((total) => [total.branch_id, total.amount]),
   );
   const agrees =
     members.size === lines.length &&
@@ -764,7 +818,7 @@ function requireShareDetail(
     throw refuse(
       422,
       'opening_subledger_detail_mismatch',
-      'The SHARE_CAPITAL detail does not equal the control account lines.',
+      `The ${kind} detail does not equal the control account lines.`,
     );
   }
 }

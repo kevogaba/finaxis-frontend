@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import Paper from '@mui/material/Paper';
 import { PageStack } from '@/components/data-display/page-stack';
 import { getBranchIndex } from '@/lib/api/lookups';
-import { OpeningSharesFormPage } from '@/modules/shares/openings/components/opening-shares-form-page';
-import { SharesCsvGuide } from '@/modules/shares/openings/components/shares-csv-guide';
+import { OpeningDetailFormPage } from '@/modules/accounting/opening-balances/components/opening-detail-form-page';
+import { DetailCsvGuide } from '@/modules/accounting/opening-balances/components/detail-csv-guide';
 import { SharesImportForm } from '@/modules/shares/openings/components/shares-import-form';
+import { SHARES_CSV_COLUMNS, SHARES_CSV_NOTES } from '@/modules/shares/openings/opening-shares-csv';
+import { backToShares } from '@/modules/shares/openings/opening-shares-rules';
 
 export const metadata: Metadata = { title: "Load members' shares" };
 
@@ -16,8 +18,9 @@ interface LoadMemberSharesPageProps {
 export default async function LoadMemberSharesPage({ params }: LoadMemberSharesPageProps) {
   const { batchId } = await params;
   return (
-    <OpeningSharesFormPage
+    <OpeningDetailFormPage
       batchId={batchId}
+      back={backToShares(batchId)}
       title="Load members' shares"
       description="Fill in the template with one row for each member and product. The file is checked before anything is loaded, and the batch stays a draft."
     >
@@ -32,10 +35,10 @@ export default async function LoadMemberSharesPage({ params }: LoadMemberSharesP
                 contextOrganisationId={organisationId}
               />
             </Paper>
-            <SharesCsvGuide />
+            <DetailCsvGuide columns={SHARES_CSV_COLUMNS} notes={SHARES_CSV_NOTES} />
           </PageStack>
         );
       }}
-    </OpeningSharesFormPage>
+    </OpeningDetailFormPage>
   );
 }

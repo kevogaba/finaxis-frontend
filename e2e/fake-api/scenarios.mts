@@ -18,6 +18,7 @@ import type {
   FakeShareTransfer,
   FakeDepositAccount,
   FakeDepositMovement,
+  FakeDepositOpeningLine,
   FakeDepositProduct,
   FakeDepositProductType,
   FakeDepositProductVersion,
@@ -8276,6 +8277,67 @@ function openingSharesActingAs(
   };
 }
 
+/**
+ * An opening batch with members' deposits and savings at two branches. The Head Office members'
+ * deposits are 12,000.00 short of their line; the savings, and the interest owed on them, agree.
+ */
+function openingDepositsActingAs(codes: readonly string[]): () => RunState {
+  return () => {
+    const { depositProducts, depositProductVersions, depositPack } = depositsScenario();
+    const line = (
+      memberId: string,
+      productId: string,
+      branchId: string,
+      amount: string,
+      more: Partial<FakeDepositOpeningLine> = {},
+    ): FakeDepositOpeningLine => ({
+      batchId: OPENING_SHARES_BATCH,
+      memberId,
+      productId,
+      branchId,
+      amount: `${amount}.000000`,
+      monthlyAmount: null,
+      oldAccountNumber: null,
+      lastActivityOn: null,
+      accruedInterest: null,
+      term: null,
+      ...more,
+    });
+    const { deposits, ordinary, fixed } = DEPOSIT_IDS;
+    return {
+      ...openingActingAs('accountant', 'deposits', ['opening_balance.prepare', ...codes])(),
+      members: membersSeed(),
+      depositProducts,
+      depositProductVersions,
+      depositPack,
+      depositOpeningLines: [
+        line(MEMBER_IDS.recorded, deposits, IDS.headOffice, '40000', {
+          monthlyAmount: '2000.000000',
+        }),
+        line(MEMBER_IDS.westlands, deposits, IDS.westlands, '25000'),
+        line(MEMBER_IDS.recorded, ordinary, IDS.headOffice, '12500', {
+          oldAccountNumber: 'SAV/0042',
+          lastActivityOn: '2026-08-14',
+          accruedInterest: '250.000000',
+        }),
+        line(MEMBER_IDS.daudi, fixed, IDS.headOffice, '100000', {
+          oldAccountNumber: 'FD 7',
+          accruedInterest: '1000.000000',
+          term: {
+            ratePercent: '10.5',
+            placedOn: '2026-03-01',
+            maturesOn: '2027-03-01',
+            instruction: 'ROLL_PRINCIPAL',
+          },
+        }),
+        line(MEMBER_IDS.westlands, ordinary, IDS.westlands, '3000', {
+          oldAccountNumber: 'SAV/0100',
+        }),
+      ],
+    };
+  };
+}
+
 /** A member of the tenant with one surplus appropriation, its journals left as they are. */
 function appropriationActingAs(
   member: AccountingMemberKey,
@@ -10364,6 +10426,14 @@ const BUILDERS = {
     'opening_balance.approve',
     'member.view',
   ]),
+  // Members' opening deposits and savings (#591, #601): their preparer, and one who reads neither
+  // members nor products.
+  'opening-deposits-as-preparer': openingDepositsActingAs([
+    'member.view',
+    'bosa_product.view',
+    'savings_product.view',
+  ]),
+  'opening-deposits-as-plain-preparer': openingDepositsActingAs([]),
   // Surplus appropriation, by who acts and where the one appropriation stands.
   'appropriation-draft-as-preparer': appropriationActingAs('accountant', 'draft', [
     'appropriation.prepare',

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { SectionCard } from '@/components/data-display/section-card';
 import { MemberSharesForm } from '@/modules/shares/openings/components/member-shares-form';
-import { OpeningSharesFormPage } from '@/modules/shares/openings/components/opening-shares-form-page';
+import { OpeningDetailFormPage } from '@/modules/accounting/opening-balances/components/opening-detail-form-page';
 import { shareProductChoices } from '@/modules/shares/openings/opening-shares-service';
+import { backToShares } from '@/modules/shares/openings/opening-shares-rules';
 
 export const metadata: Metadata = { title: "Add member's shares" };
 
@@ -13,8 +14,9 @@ interface AddMemberSharesPageProps {
 export default async function AddMemberSharesPage({ params }: AddMemberSharesPageProps) {
   const { batchId } = await params;
   return (
-    <OpeningSharesFormPage
+    <OpeningDetailFormPage
       batchId={batchId}
+      back={backToShares(batchId)}
       title="Add member's shares"
       description="If this member is already listed for the product, what you enter replaces it."
     >
@@ -31,6 +33,6 @@ export default async function AddMemberSharesPage({ params }: AddMemberSharesPag
           </SectionCard>
         );
       }}
-    </OpeningSharesFormPage>
+    </OpeningDetailFormPage>
   );
 }

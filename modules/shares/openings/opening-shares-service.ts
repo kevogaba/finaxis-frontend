@@ -5,12 +5,11 @@ import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { load } from '@/lib/api/load';
-import { listGlAccounts } from '@/modules/accounting/chart/chart-service';
-import { readAllOpeningLines } from '@/modules/accounting/opening-balances/opening-service';
+import type { LedgerDetailLine } from '@/modules/accounting/opening-balances/opening-detail';
+import { readLedgerDetailLines } from '@/modules/accounting/opening-balances/opening-detail-service';
 import { listShareProducts } from '../products/share-product-service';
 import { SHARE_PRODUCT_VIEW } from '../shares-permissions';
 import { openingShareLinePageSchema, openingShareTotalsSchema } from './opening-shares-contract';
-import type { LedgerShareLine } from './opening-shares-rules';
 
 const path = (batchId: string) => `/api/v1/share-openings/${uuidSchema.parse(batchId)}`;
 
@@ -27,36 +26,13 @@ export const getOpeningShareTotals = cache(async (batchId: string) => {
   return await apiGet(`${path(batchId)}/totals`, openingShareTotalsSchema);
 });
 
-/**
- * The batch's own lines on the share capital control account, to compare with the members'. `null`
- * when they can't be told: no access to the chart, no such account, or the batch changed while it was
- * read. The platform can't filter a batch's lines by account (SG-5), so all of them are read: at most
- * 2,000, as the line editor does.
- */
+/** The batch's own lines on the share capital control account, or `null` when they can't be told. */
 export async function readLedgerShareLines(
   batchId: string,
   holder: PermissionHolder,
-): Promise<readonly LedgerShareLine[] | null> {
-  if (!canTenantWide(holder, 'gl_account.view')) return null;
-  const controls = await listGlAccounts({
-    cursor: null,
-    trail: [],
-    size: 100,
-    control: true,
-    status: null,
-    accountClass: null,
-    balanceWatch: null,
-    search: null,
-    malformed: false,
-  });
-  const shareCapital = new Set(
-    controls.items
-      .filter((account) => account.controlSubledgerKind === 'SHARE_CAPITAL')
-      .map((account) => account.id),
-  );
-  if (shareCapital.size === 0) return null;
-  const read = await readAllOpeningLines(batchId);
-  return read.complete ? read.lines.filter((line) => shareCapital.has(line.accountId)) : null;
+): Promise<readonly LedgerDetailLine[] | null> {
+  const lines = await readLedgerDetailLines(batchId, holder, ['SHARE_CAPITAL']);
+  return lines?.get('SHARE_CAPITAL') ?? null;
 }
 
 export interface ShareProductChoice {
