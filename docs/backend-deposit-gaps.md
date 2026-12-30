@@ -31,3 +31,14 @@ hundred later proposals.
 `deposit_product_types_allowed` is in no pack version, so every rule proposed for a product is refused with
 `regulatory.parameter_missing`. A platform administrator publishes it.
 **Workaround:** the form says who can add it.
+
+## DG-5 (P3): an account names its member by id only
+
+Account lists, an account and its statement carry `member_id`, not the member's number or name.
+**Workaround:** one member read for each row, at most the page's size. The member's name is left out for a reader who can't open members.
+
+## DG-6 (P2): an account's own read leaves out what is held and what interest it earned
+
+`GET .../{account_id}` answers the balance and what is available, which is never below zero, so a legal order for more than there is can't be
+told from one for all of it. Interest earned and not yet added is on the statement only.
+**Workaround:** the account's page reads one line of today's statement, which carries both.

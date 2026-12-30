@@ -94,7 +94,7 @@ export const TENANT_MODULES: readonly TenantModule[] = [
     icon: SavingsOutlined,
     root: '/deposits',
     navigation: depositsNavigationItems,
-    preferred: ['/deposits/products'],
+    preferred: ['/deposits/accounts', '/deposits/products'],
     opens: holdsDepositsAccess,
     landing: depositsLanding,
   },

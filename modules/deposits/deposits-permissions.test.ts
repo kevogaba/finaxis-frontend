@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { visibleNavigationItems } from '@/components/shell/navigation-items';
 import { depositsNavigationItems } from './deposits-navigation';
-import { depositsLanding, holdsDepositsAccess } from './deposits-permissions';
+import { accountFamilies, depositsLanding, holdsDepositsAccess } from './deposits-permissions';
 
 const wide = (...codes: string[]) => ({ permissions: codes, tenantPermissions: codes });
 const atOneBranch = (code: string) => ({
@@ -21,5 +21,16 @@ describe('access to Deposits and savings', () => {
 
     expect(holdsDepositsAccess(atOneBranch('savings_product.view'))).toBe(false);
     expect(labels(atOneBranch('savings_product.view'))).toEqual([]);
+  });
+
+  it('opens on the accounts first, for a grant at any branch', () => {
+    expect(depositsLanding(wide('savings.view', 'savings_product.view'))).toBe(
+      '/deposits/accounts',
+    );
+    const reader = atOneBranch('bosa_deposit.view');
+    expect(holdsDepositsAccess(reader)).toBe(true);
+    expect(accountFamilies(reader)).toEqual(['bosa']);
+    expect(depositsLanding(reader)).toBe('/deposits/accounts/member-deposits');
+    expect(labels(reader)).toEqual(['Accounts']);
   });
 });

@@ -16,6 +16,8 @@ import type {
   FakeShareAccount,
   FakeShareMovement,
   FakeShareTransfer,
+  FakeDepositAccount,
+  FakeDepositMovement,
   FakeDepositProduct,
   FakeDepositProductType,
   FakeDepositProductVersion,
@@ -5264,6 +5266,170 @@ function depositsScenario(pendingProposer?: string): RunState {
   };
 }
 
+/** `deposit_account` and `deposit_movement` (V127), in the 60 block. */
+export const DEPOSIT_ACCOUNT_IDS = {
+  /** The recorded member's four: deposits, everyday savings, savings with a name, a fixed deposit. */
+  deposits: '60100000-0000-4000-8000-000000000001',
+  savings: '60100000-0000-4000-8000-000000000002',
+  schoolFees: '60100000-0000-4000-8000-000000000003',
+  fixed: '60100000-0000-4000-8000-000000000004',
+  /** Daudi's savings for a child. */
+  child: '60100000-0000-4000-8000-000000000005',
+  frozen: '60100000-0000-4000-8000-000000000006',
+  westlands: '60100000-0000-4000-8000-000000000007',
+  dormant: '60100000-0000-4000-8000-000000000008',
+  /** Member deposits, paid back when their member left. */
+  exited: '60100000-0000-4000-8000-000000000009',
+  childProduct: '60000000-0000-4000-8000-000000000005',
+  targetProduct: '60000000-0000-4000-8000-000000000006',
+} as const;
+
+/** Six members' accounts. The recorded member's everyday savings have 31 movements: an opening
+ * balance, 28 payments and a mistaken one that was undone. */
+function depositAccountsSeed(): Pick<RunState, 'depositAccounts' | 'depositMovements'> {
+  const members = membersSeed();
+  const account = (
+    id: string,
+    memberId: string,
+    [productId, code]: readonly [string, string],
+    more: Partial<FakeDepositAccount> = {},
+  ): FakeDepositAccount => {
+    const holder = members.find((candidate) => candidate.id === memberId);
+    const bosa = productId === DEPOSIT_IDS.deposits;
+    return {
+      id,
+      organisationId: IDS.greenfield,
+      accountNumber: `${bosa ? 'D' : 'S'}-${holder?.memberNumber ?? ''}-${code}`,
+      memberId,
+      productId,
+      branchId: holder?.homeBranchId ?? IDS.headOffice,
+      status: 'OPEN',
+      openedOn: '2026-01-05',
+      closedOn: null,
+      heldAmount: '0.00',
+      accruedInterest: '0.00',
+      interestRoute: null,
+      name: null,
+      target: null,
+      child: null,
+      lastMemberActivityOn: bosa ? null : '2026-08-28',
+      dormantSince: null,
+      termRunning: false,
+      ...more,
+    };
+  };
+  let count = 0;
+  const movement = (
+    accountId: string,
+    type: FakeDepositMovement['type'],
+    amount: string,
+    valueDate: string,
+    more: Partial<FakeDepositMovement> = {},
+  ): FakeDepositMovement => {
+    count += 1;
+    const serial = String(count).padStart(12, '0');
+    return {
+      id: `60200000-0000-4000-8000-${serial}`,
+      accountId,
+      type,
+      amount,
+      valueDate,
+      sourceReference: `${type.toLowerCase()}:${serial}`,
+      journalEntryId: `60300000-0000-4000-8000-${serial}`,
+      reversesMovementId: null,
+      createdBy: IDS.checker,
+      ...more,
+    };
+  };
+  const ids = DEPOSIT_ACCOUNT_IDS;
+  const deposits = [DEPOSIT_IDS.deposits, 'DEPOSITS'] as const;
+  const everyday = [DEPOSIT_IDS.ordinary, 'ORDINARY'] as const;
+  const day = (index: number) => String(index + 1).padStart(2, '0');
+  const months = ['02', '03', '04', '05', '06', '07', '08'];
+  const mistaken = movement(ids.savings, 'CREDIT', '5000.00', '2026-06-02');
+  return {
+    depositAccounts: [
+      account(ids.deposits, MEMBER_IDS.recorded, deposits, { heldAmount: '30000.00' }),
+      account(ids.savings, MEMBER_IDS.recorded, everyday, { accruedInterest: '84.20' }),
+      account(ids.schoolFees, MEMBER_IDS.recorded, [ids.targetProduct, 'TARGET'], {
+        name: 'School fees',
+        target: { amount: '60000.00', on: '2027-01-04' },
+      }),
+      account(ids.fixed, MEMBER_IDS.recorded, [DEPOSIT_IDS.fixed, 'FIXED'], { termRunning: true }),
+      account(ids.child, MEMBER_IDS.daudi, [ids.childProduct, 'CHILDREN'], {
+        child: { name: 'Amani Sample', bornOn: '2019-04-12' },
+      }),
+      account(ids.frozen, MEMBER_IDS.farida, everyday, { status: 'FROZEN' }),
+      account(ids.westlands, MEMBER_IDS.westlands, deposits, { interestRoute: 'SAVINGS' }),
+      account(ids.dormant, MEMBER_IDS.dormant, everyday, {
+        status: 'DORMANT',
+        openedOn: '2024-03-01',
+        lastMemberActivityOn: '2025-02-14',
+        dormantSince: '2026-02-14',
+      }),
+      account(ids.exited, MEMBER_IDS.exited, deposits, {
+        status: 'CLOSED',
+        closedOn: '2026-05-29',
+      }),
+    ],
+    depositMovements: [
+      movement(ids.deposits, 'OPENING', '45000.00', '2026-01-05'),
+      ...months.map((month) => movement(ids.deposits, 'CREDIT', '3000.00', `2026-${month}-27`)),
+      movement(ids.savings, 'OPENING', '10000.00', '2026-01-05'),
+      ...Array.from({ length: 28 }, (_, index) =>
+        movement(ids.savings, 'CREDIT', '500.00', `2026-02-${day(index)}`),
+      ),
+      mistaken,
+      movement(ids.savings, 'REVERSAL', '-5000.00', '2026-06-03', {
+        reversesMovementId: mistaken.id,
+      }),
+      movement(ids.schoolFees, 'TRANSFER_IN', '15000.00', '2026-03-02'),
+      movement(ids.fixed, 'TRANSFER_IN', '100000.00', '2026-07-01'),
+      movement(ids.child, 'CREDIT', '8000.00', '2026-04-06'),
+      movement(ids.frozen, 'CREDIT', '12500.00', '2026-03-16'),
+      movement(ids.westlands, 'CREDIT', '20000.00', '2026-01-05'),
+      movement(ids.dormant, 'OPENING', '4300.00', '2026-01-05'),
+      movement(ids.exited, 'OPENING', '36000.00', '2026-01-05'),
+      movement(ids.exited, 'REFUND', '-36000.00', '2026-05-28'),
+    ],
+  };
+}
+
+/** The members of `members` with deposit and savings accounts, under the products of `deposits`. */
+function depositAccountsScenario(...codes: string[]): RunState {
+  const { mappingSets, depositProducts, depositProductVersions, depositPack, tenantSettings } =
+    depositsScenario();
+  const more = (id: string, code: 'CHILDREN' | 'TARGET', name: string): FakeDepositProduct => ({
+    id,
+    organisationId: IDS.greenfield,
+    code,
+    name,
+    productType: code,
+    currencyCode: 'KES',
+    createdAt: '2026-06-01T08:00:00Z',
+  });
+  return {
+    ...withAdminPermission(
+      membersScenario(),
+      'bosa_product.view',
+      'savings_product.view',
+      ...codes,
+    ),
+    mappingSets,
+    depositProducts: [
+      ...(depositProducts ?? []),
+      more(DEPOSIT_ACCOUNT_IDS.childProduct, 'CHILDREN', "Children's savings"),
+      more(DEPOSIT_ACCOUNT_IDS.targetProduct, 'TARGET', 'Saving for a goal'),
+    ],
+    depositProductVersions,
+    depositPack,
+    tenantSettings,
+    ...depositAccountsSeed(),
+  };
+}
+
+const VIEWS_DEPOSITS = ['bosa_deposit.view', 'savings.view'];
+
 /** `share_account` and `share_movement` (V102), in the 5b block. */
 export const SHARE_ACCOUNT_IDS = {
   /** The recorded member's two: ordinary shares at Head Office, and savers shares. */
@@ -9774,6 +9940,20 @@ const BUILDERS = {
   'deposits-no-receipts': () => ({
     ...depositsScenario(),
     tenantSettings: greenfieldTenant().tenantSettings,
+  }),
+  // #588 and #594: the members' accounts, read tenant-wide, at Head Office only, savings alone, and
+  // with none yet.
+  'deposit-accounts': () => depositAccountsScenario(...VIEWS_DEPOSITS),
+  'deposit-accounts-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario(...VIEWS_DEPOSITS);
+    return { ...depositAccountsScenario(), roles, roleAssignments };
+  },
+  'deposit-accounts-savings-only': () => depositAccountsScenario('savings.view'),
+  'deposit-accounts-bosa-only': () => depositAccountsScenario('bosa_deposit.view'),
+  'deposit-accounts-empty': () => ({
+    ...depositAccountsScenario(...VIEWS_DEPOSITS),
+    depositAccounts: [],
+    depositMovements: [],
   }),
   bylaws: () => bylawsScenario(),
   'bylaws-pending': () => bylawsScenario(IDS.checker),

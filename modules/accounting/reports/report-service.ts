@@ -215,11 +215,8 @@ export const getAccountBalance = cache(async (accountId: string, branchId: strin
  * and without the `accounting.` prefix. Anything else is `null`.
  */
 export function ledgerCursorRefusal(code: string | null): 'invalid' | 'stale' | null {
-  if (code === 'accounting.report_cursor_invalid' || code === 'report_cursor_invalid') {
-    return 'invalid';
-  }
-  if (code === 'accounting.report_cursor_stale' || code === 'report_cursor_stale') {
-    return 'stale';
-  }
-  return null;
+  // An account's own statement (shares, deposits) says `statement` where the ledger says `report`.
+  const refused = /^(?:accounting\.)?(?:report|statement)_cursor_(invalid|stale)$/.exec(code ?? '');
+  if (refused === null) return null;
+  return refused[1] === 'stale' ? 'stale' : 'invalid';
 }

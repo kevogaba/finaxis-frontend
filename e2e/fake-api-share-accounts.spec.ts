@@ -70,7 +70,10 @@ test.describe('fake API share accounts (platform #554, #439)', () => {
     // The cursor is sealed for its own dates.
     const other = window.replace('31-12-2026', '30-12-2026');
     const refused = await get(`${other}&cursor=${cursor}`);
-    expect([refused.status, refused.body.code]).toEqual([422, 'accounting.report_cursor_invalid']);
+    expect([refused.status, refused.body.code]).toEqual([
+      422,
+      'accounting.statement_cursor_invalid',
+    ]);
     expect((await get(window.replace('01-02-2026', '01-02-2027'))).status).toBe(422);
   });
 });
