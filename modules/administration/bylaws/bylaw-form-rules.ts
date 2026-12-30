@@ -8,20 +8,26 @@ import { toWireDate } from '@/lib/accounting/wire-date';
 import {
   DIVIDEND_BASES,
   DIVIDEND_ELIGIBILITIES,
+  EXCESS_ROUTES,
   MEMBER_TYPES,
+  OBLIGATION_TYPES,
   PAYOUT_ROUTES,
   type BylawParameters,
+  type ObligationType,
 } from './bylaw-contract';
 
 /**
  * The propose form's rules (`POST /api/v1/tenant/bylaws`, platform `BylawParameterCatalog`). The form
  * and the Server Action read the same bounds. A version is proposed whole: the membership values are
- * required, and a value about shares or dividends left empty is one the version does not state.
+ * required, and a value about shares, dividends or payments left empty is one the version does not state.
  */
 
 export const MAX_NOTICE_DAYS = 365;
 export const MAX_DORMANCY_MONTHS = 120;
 export const MAX_BUILDUP_MONTHS = 120;
+
+/** The four places in the order a payment is used, each a field of its own. */
+export const PRIORITY_FIELDS = ['paysFirst', 'paysSecond', 'paysThird', 'paysFourth'] as const;
 
 const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
 const CURRENCY = /^[A-Z]{3}$/;
@@ -46,6 +52,8 @@ function optional(valid: (value: string) => boolean, message: string) {
     .refine((value) => value === '' || valid(value), message);
 }
 
+const place = z.enum(['', ...OBLIGATION_TYPES]);
+
 /** The fields as the form holds them: the date ISO (from `type="date"`), the numbers as typed. */
 const formFields = z.object({
   effectiveFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose the start date.'),
@@ -62,19 +70,25 @@ const formFields = z.object({
   dividendEligibility: z.enum(['', ...DIVIDEND_ELIGIBILITIES]),
   dividendDeductsShareArrears: z.enum(['', 'true', 'false']),
   dividendDefaultPayoutRoute: z.enum(['', ...PAYOUT_ROUTES]),
+  paysFirst: place,
+  paysSecond: place,
+  paysThird: place,
+  paysFourth: place,
+  excessMoneyRoute: z.enum(['', ...EXCESS_ROUTES]),
+  chequeBounceFee: optional((value) => AMOUNT.test(value), AMOUNT_MESSAGE),
 });
 
 export type BylawFormValues = z.infer<typeof formFields>;
 
 /** An amount takes the decimals its currency has; zeros past them carry no value. */
 function checkAmounts(
-  values: { entranceFee: string; minimumShareCapital: string },
+  values: { entranceFee: string; minimumShareCapital: string; chequeBounceFee: string },
   currencyCode: string,
   ctx: z.RefinementCtx,
 ): void {
   if (!CURRENCY.test(currencyCode)) return;
   const digits = currencyFractionDigits(currencyCode);
-  for (const name of ['entranceFee', 'minimumShareCapital'] as const) {
+  for (const name of ['entranceFee', 'minimumShareCapital', 'chequeBounceFee'] as const) {
     // zod runs this after a failed pattern too, and that field has its message already.
     if (!AMOUNT.test(values[name])) continue;
     if (fractionDigitsOf(trimTrailingZeros(values[name])) <= digits) continue;
@@ -89,9 +103,30 @@ function checkAmounts(
   }
 }
 
+type Priority = Record<(typeof PRIORITY_FIELDS)[number], ObligationType | ''>;
+
+/** The whole order or none: the platform takes each kind once, so nothing is left out unnoticed. */
+function checkPriority(values: Priority, ctx: z.RefinementCtx): void {
+  const places = PRIORITY_FIELDS.map((name) => values[name]);
+  if (places.every((type) => type === '')) return;
+  PRIORITY_FIELDS.forEach((name, index) => {
+    const type = values[name];
+    const repeated = type !== '' && places.indexOf(type) < index;
+    if (type !== '' && !repeated) return;
+    ctx.addIssue({
+      code: 'custom',
+      path: [name],
+      message: repeated
+        ? 'This is chosen already. Choose each one once.'
+        : 'Choose one, or set all four to "Not stated".',
+    });
+  });
+}
+
 export function bylawFormSchema(currencyCode: string) {
   return formFields.superRefine((values, ctx) => {
     checkAmounts(values, currencyCode, ctx);
+    checkPriority(values, ctx);
   });
 }
 
@@ -112,24 +147,29 @@ export const bylawProposalSchema = formFields
   })
   .superRefine((values, ctx) => {
     checkAmounts(values, values.currencyCode, ctx);
+    checkPriority(values, ctx);
   });
 
 export type BylawProposal = z.output<typeof bylawProposalSchema>;
+
+/** An optional amount as typed; empty is not stated. */
+function moneyOf(typed: string, currency: string) {
+  const amount = typed.trim();
+  return amount === '' ? null : { amount, currency };
+}
 
 /** A checked form's values as a version holds them; an empty optional one is not stated. */
 export function bylawParametersOf(
   values: Omit<BylawFormValues, 'effectiveFrom'>,
   currencyCode: string,
 ): BylawParameters {
+  const priority = PRIORITY_FIELDS.map((name) => values[name]).filter((type) => type !== '');
   return {
     entranceFee: { amount: values.entranceFee.trim(), currency: currencyCode },
     exitNoticeDays: Number(values.exitNoticeDays),
     dormancyMonths: Number(values.dormancyMonths),
     allowedMemberTypes: values.allowedMemberTypes,
-    minimumShareCapital:
-      values.minimumShareCapital.trim() === ''
-        ? null
-        : { amount: values.minimumShareCapital.trim(), currency: currencyCode },
+    minimumShareCapital: moneyOf(values.minimumShareCapital, currencyCode),
     shareBuildupMonths:
       values.shareBuildupMonths.trim() === '' ? null : Number(values.shareBuildupMonths),
     dividendBasis: values.dividendBasis || null,
@@ -139,6 +179,9 @@ export function bylawParametersOf(
         ? null
         : values.dividendDeductsShareArrears === 'true',
     dividendDefaultPayoutRoute: values.dividendDefaultPayoutRoute || null,
+    paymentAllocationPriority: priority.length > 0 ? priority : null,
+    excessMoneyRoute: values.excessMoneyRoute || null,
+    chequeBounceFee: moneyOf(values.chequeBounceFee, currencyCode),
   };
 }
 
@@ -156,6 +199,9 @@ export function proposalBody(values: BylawProposal) {
     dividend_eligibility: stated.dividendEligibility,
     dividend_deducts_share_arrears: stated.dividendDeductsShareArrears,
     dividend_default_payout_route: stated.dividendDefaultPayoutRoute,
+    payment_allocation_priority: stated.paymentAllocationPriority,
+    excess_money_route: stated.excessMoneyRoute,
+    cheque_bounce_fee: stated.chequeBounceFee,
   };
   return {
     effective_from: toWireDate(values.effectiveFrom),
@@ -175,6 +221,8 @@ function flagText(flag: boolean | null) {
  * them, or nothing. The start date is never copied.
  */
 export function bylawFormDefaults(current: BylawParameters | null): BylawFormValues {
+  const [paysFirst = '', paysSecond = '', paysThird = '', paysFourth = ''] =
+    current?.paymentAllocationPriority ?? [];
   return {
     effectiveFrom: '',
     entranceFee: current?.entranceFee.amount ?? '',
@@ -187,5 +235,11 @@ export function bylawFormDefaults(current: BylawParameters | null): BylawFormVal
     dividendEligibility: current?.dividendEligibility ?? '',
     dividendDeductsShareArrears: flagText(current?.dividendDeductsShareArrears ?? null),
     dividendDefaultPayoutRoute: current?.dividendDefaultPayoutRoute ?? '',
+    paysFirst,
+    paysSecond,
+    paysThird,
+    paysFourth,
+    excessMoneyRoute: current?.excessMoneyRoute ?? '',
+    chequeBounceFee: current?.chequeBounceFee?.amount ?? '',
   };
 }

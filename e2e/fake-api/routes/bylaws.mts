@@ -28,7 +28,9 @@ const CHOICES = {
   dividend_basis: ['YEAR_END_BALANCE', 'WEIGHTED_AVERAGE'],
   dividend_eligibility: ['HOLDER_AT_YEAR_END', 'HELD_DURING_YEAR'],
   dividend_default_payout_route: ['SAVINGS', 'CASH', 'REINVEST', 'PAYABLE'],
+  excess_money_route: ['SAVINGS', 'PAYABLE'],
 } as const;
+const OBLIGATION_TYPES = ['FEE', 'LOAN', 'SHARES', 'DEPOSIT'];
 const KEYS = [
   'entrance_fee',
   'exit_notice_days',
@@ -37,6 +39,8 @@ const KEYS = [
   'minimum_share_capital',
   'share_buildup_months',
   'dividend_deducts_share_arrears',
+  'payment_allocation_priority',
+  'cheque_bounce_fee',
   ...Object.keys(CHOICES),
 ];
 
@@ -212,17 +216,19 @@ function memberTypes(value: unknown): string[] {
   return known;
 }
 
-/** The optional keys about shares and dividends (#551): only those stated are answered. */
-function shareValues(stated: Map<string, unknown>, currencyCode: string): Partial<Parameters> {
+/** The optional keys about shares, dividends (#551) and payments (#566): only those stated are answered. */
+function optionalValues(stated: Map<string, unknown>, currencyCode: string): Partial<Parameters> {
   const values: Partial<Parameters> = {};
-  const minimum = 'minimum_share_capital';
-  if (stated.has(minimum)) values[minimum] = money(minimum, stated.get(minimum), currencyCode);
+  for (const key of ['minimum_share_capital', 'cheque_bounce_fee'] as const) {
+    if (stated.has(key)) values[key] = money(key, stated.get(key), currencyCode);
+  }
   const months = 'share_buildup_months';
   if (stated.has(months)) values[months] = whole(months, stated.get(months), 0, 120);
   for (const key of [
     'dividend_basis',
     'dividend_eligibility',
     'dividend_default_payout_route',
+    'excess_money_route',
   ] as const) {
     if (!stated.has(key)) continue;
     const choice = (CHOICES[key] as readonly unknown[]).includes(stated.get(key));
@@ -234,6 +240,15 @@ function shareValues(stated: Map<string, unknown>, currencyCode: string): Partia
     const flag = stated.get(deducts);
     if (typeof flag !== 'boolean') throw refuse('value_invalid', `${deducts} is true or false.`);
     values[deducts] = flag;
+  }
+  const priority = 'payment_allocation_priority';
+  if (stated.has(priority)) {
+    const order = stated.get(priority);
+    const types: unknown[] = Array.isArray(order) ? order : [];
+    if (types.length !== 4 || !OBLIGATION_TYPES.every((type) => types.includes(type))) {
+      throw refuse('value_invalid', `${priority} is a list of each obligation type once.`);
+    }
+    values[priority] = types as string[];
   }
   return values;
 }
@@ -255,7 +270,7 @@ function canonical(inputs: readonly Input[], currencyCode: string): Parameters {
     exit_notice_days: whole('exit_notice_days', valueOf('exit_notice_days'), 0, 365),
     dormancy_months: whole('dormancy_months', valueOf('dormancy_months'), 1, 120),
     allowed_member_types: memberTypes(valueOf('allowed_member_types')),
-    ...shareValues(stated, currencyCode),
+    ...optionalValues(stated, currencyCode),
   };
 }
 

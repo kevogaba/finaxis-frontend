@@ -19,6 +19,7 @@ import { formatBusinessDate, formatInstant } from '@/lib/format';
 import {
   membershipItems,
   openBylawDecisions,
+  paymentItems,
   shareItems,
 } from '@/modules/administration/bylaws/bylaw-rules';
 import { getBylawVersion } from '@/modules/administration/bylaws/bylaw-service';
@@ -149,6 +150,9 @@ export default async function BylawVersionPage({ params }: BylawVersionPageProps
           description="What members hold, and how a dividend is worked out and paid."
         >
           <DescriptionList items={shareItems(version.parameters)} />
+        </SectionCard>
+        <SectionCard title="Payments" description="How a member's money is used when it comes in.">
+          <DescriptionList items={paymentItems(version.parameters)} />
         </SectionCard>
         <SectionCard
           title="Details"

@@ -3,8 +3,9 @@ import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib
 
 /**
  * The institution's by-laws (`GET /api/v1/tenant/bylaws`, platform #534, ADR 0062 D6). Each version
- * states the four membership values, and any of the six about shares and dividends (ADR 0064): one not
- * stated is `null` here. Money is a decimal string in the functional currency, never a number; dates are `dd-MM-yyyy`; instants are ISO-8601 with their offset.
+ * states the four membership values, and any of the six about shares and dividends (ADR 0064) and the
+ * three about payments (ADR 0067): one not stated is `null` here. Money is a decimal string in the
+ * functional currency, never a number; dates are `dd-MM-yyyy`; instants are ISO-8601 with their offset.
  */
 
 export const BYLAW_STATUSES = [
@@ -20,6 +21,11 @@ export const DIVIDEND_BASES = ['YEAR_END_BALANCE', 'WEIGHTED_AVERAGE'] as const;
 export const DIVIDEND_ELIGIBILITIES = ['HOLDER_AT_YEAR_END', 'HELD_DURING_YEAR'] as const;
 export const PAYOUT_ROUTES = ['SAVINGS', 'CASH', 'REINVEST', 'PAYABLE'] as const;
 
+/** What a member's money can pay (platform `ObligationType`), in the order used when none is stated. */
+export const OBLIGATION_TYPES = ['FEE', 'LOAN', 'SHARES', 'DEPOSIT'] as const;
+export const EXCESS_ROUTES = ['PAYABLE', 'SAVINGS'] as const;
+
+export type ObligationType = (typeof OBLIGATION_TYPES)[number];
 export type BylawStatus = (typeof BYLAW_STATUSES)[number];
 export type MemberType = (typeof MEMBER_TYPES)[number];
 
@@ -40,6 +46,9 @@ const parametersSchema = z
     dividend_eligibility: z.enum(DIVIDEND_ELIGIBILITIES).optional(),
     dividend_deducts_share_arrears: z.boolean().optional(),
     dividend_default_payout_route: z.enum(PAYOUT_ROUTES).optional(),
+    payment_allocation_priority: z.array(z.enum(OBLIGATION_TYPES)).optional(),
+    excess_money_route: z.enum(EXCESS_ROUTES).optional(),
+    cheque_bounce_fee: moneySchema.optional(),
   })
   .transform((values) => ({
     entranceFee: values.entrance_fee,
@@ -52,6 +61,9 @@ const parametersSchema = z
     dividendEligibility: values.dividend_eligibility ?? null,
     dividendDeductsShareArrears: values.dividend_deducts_share_arrears ?? null,
     dividendDefaultPayoutRoute: values.dividend_default_payout_route ?? null,
+    paymentAllocationPriority: values.payment_allocation_priority ?? null,
+    excessMoneyRoute: values.excess_money_route ?? null,
+    chequeBounceFee: values.cheque_bounce_fee ?? null,
   }));
 
 /** A value looser than the law, and the limit the platform applies in its place (ADR 0062 P13). */

@@ -57,6 +57,12 @@ const PROPOSAL = {
   dividendEligibility: '',
   dividendDeductsShareArrears: '',
   dividendDefaultPayoutRoute: '',
+  paysFirst: '',
+  paysSecond: '',
+  paysThird: '',
+  paysFourth: '',
+  excessMoneyRoute: '',
+  chequeBounceFee: '',
 };
 
 describe('by-law actions', () => {

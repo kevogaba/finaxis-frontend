@@ -49,6 +49,8 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
         minimum_share_capital: { amount: '20000', currency: 'KES' },
         share_buildup_months: 12,
         dividend_basis: 'WEIGHTED_AVERAGE',
+        payment_allocation_priority: ['FEE', 'SHARES', 'LOAN', 'DEPOSIT'],
+        cheque_bounce_fee: { amount: '500', currency: 'KES' },
       },
       legal_limit_breaches: [],
       proposed_by: IDS.checker,
@@ -114,6 +116,28 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
     }
     const created = await propose('01-10-2026', { ...VALUES, ...shares });
     expect(await created.json()).toMatchObject({ parameters: shares });
+  });
+
+  test('takes the optional by-laws about payments, and refuses their wrong values', async ({
+    request,
+  }) => {
+    const { propose } = await client(request, 'bylaws');
+    const payments = {
+      payment_allocation_priority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
+      excess_money_route: 'SAVINGS',
+      cheque_bounce_fee: { amount: '0', currency: 'KES' },
+    };
+    for (const wrong of [
+      { payment_allocation_priority: ['LOAN', 'FEE', 'SHARES'] },
+      { payment_allocation_priority: ['LOAN', 'FEE', 'SHARES', 'LOAN'] },
+      { excess_money_route: 'CASH' },
+      { cheque_bounce_fee: { amount: '1.001', currency: 'KES' } },
+    ]) {
+      const refused = await propose('01-10-2026', { ...VALUES, ...payments, ...wrong });
+      expect(await codeOf(refused), JSON.stringify(wrong)).toBe('member.bylaw_value_invalid');
+    }
+    const created = await propose('01-10-2026', { ...VALUES, ...payments });
+    expect(await created.json()).toMatchObject({ parameters: payments });
   });
 
   test('refuses each inadmissible proposal by its code', async ({ request }) => {
