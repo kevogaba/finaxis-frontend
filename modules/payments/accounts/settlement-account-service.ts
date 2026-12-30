@@ -15,6 +15,7 @@ import { readMakerCheckerSwitch } from '@/modules/administration/settings/settin
 import type { FileKind } from '../file-layouts/file-layout-contract';
 import { getFileLayout, listFileLayouts } from '../file-layouts/file-layout-service';
 import {
+  accountBalanceSchema,
   settlementAccountPageSchema,
   settlementAccountSchema,
   type SettlementAccount,
@@ -34,6 +35,14 @@ export const getAccount = cache(async (accountId: string) => {
     settlementAccountSchema,
   );
 });
+
+/** What is on an account now. */
+export function getAccountBalance(accountId: string) {
+  return apiGet(
+    `/api/v1/tenant/settlement-accounts/${uuidSchema.parse(accountId)}/float`,
+    accountBalanceSchema,
+  );
+}
 
 /** A picker's choices, and whether there are more than it holds. */
 export interface Choices {

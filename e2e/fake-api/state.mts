@@ -951,6 +951,8 @@ export interface FakeFileProfile {
 
 /** A bank account, mobile money float or cheque clearing account (platform #568, V113). */
 export interface FakeSettlementAccount {
+  /** What the ledger says is on it, `0` when left out. */
+  balance?: string;
   id: string;
   organisationId: string;
   code: string;
@@ -1331,6 +1333,41 @@ export interface FakeCashTransfer {
   receivedBy: string | null;
   receivedAt: string | null;
   journalEntryId: string | null;
+  cancelledBy: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+}
+
+/** Where money leaves or arrives. */
+export interface FakeTreasuryEnd {
+  kind: 'VAULT' | 'ACCOUNT';
+  id: string;
+}
+
+/** Money between a vault, a bank account and a float (platform #576). */
+export interface FakeTreasuryTransfer {
+  id: string;
+  organisationId: string;
+  from: FakeTreasuryEnd;
+  to: FakeTreasuryEnd;
+  amount: string;
+  /** ISO. */
+  expectedOn: string;
+  status: 'PENDING' | 'APPROVED' | 'SENT' | 'RECEIVED' | 'REJECTED' | 'WITHDRAWN' | 'CANCELLED';
+  requestReason: string | null;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  selfApproved: boolean;
+  reference: string | null;
+  /** Never answered by the platform (PG-19). */
+  sentBy: string | null;
+  sentJournalId: string | null;
+  receivedBy: string | null;
+  receivedAt: string | null;
+  receivedJournalId: string | null;
   cancelledBy: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -1840,6 +1877,7 @@ export interface RunState {
   tillSessions?: FakeTillSession[];
   tillMovements?: FakeTillMovement[];
   cashTransfers?: FakeCashTransfer[];
+  treasuryTransfers?: FakeTreasuryTransfer[];
   tellerApprovals?: FakeTellerApproval[];
   undoRequests?: FakeUndoRequest[];
   suspenseItems?: FakeSuspenseItem[];

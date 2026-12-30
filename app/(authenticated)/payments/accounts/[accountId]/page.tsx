@@ -5,6 +5,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { ErrorState } from '@/components/data-display/error-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
@@ -14,6 +15,7 @@ import { getBranchIndex, getOrganisationTimeZone, resolveUserNames } from '@/lib
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatInstant, shortId } from '@/lib/format';
 import { SettlementAccountActions } from '@/modules/payments/accounts/components/settlement-account-actions';
+import { formatCash } from '@/modules/payments/tills/till-rules';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import {
   accountActs,
@@ -26,10 +28,17 @@ import {
 import {
   accountNames,
   getAccount,
+  getAccountBalance,
   readAccountSwitch,
 } from '@/modules/payments/accounts/settlement-account-service';
 
 export const metadata: Metadata = { title: 'Bank account or float' };
+
+const POSITION_LABELS = {
+  BELOW: 'Less than it should keep',
+  WITHIN: 'Within its limits',
+  ABOVE: 'More than it should keep',
+};
 
 interface AccountPageProps {
   params: Promise<{ accountId: string }>;
@@ -51,7 +60,7 @@ export default async function AccountPage({ params }: AccountPageProps) {
   const account = read.value;
   const holder = permissionHolder(selected.profile);
   const userId = selected.profile.user_id;
-  const [timeZone, branches, names, people, secondPerson] = await Promise.all([
+  const [timeZone, branches, names, people, secondPerson, balance] = await Promise.all([
     getOrganisationTimeZone(),
     getBranchIndex(),
     accountNames(account, holder),
@@ -59,6 +68,7 @@ export default async function AccountPage({ params }: AccountPageProps) {
       [account.proposedBy, account.decidedBy, account.closedBy].filter((id) => id !== null),
     ),
     readAccountSwitch(account, userId, holder),
+    account.status === 'APPROVED' ? load(getAccountBalance(account.id)) : null,
   ]);
   const { acts, note } = accountActs(account, userId, holder, secondPerson);
   /** Who did something and when, as two rows. */
@@ -100,6 +110,39 @@ export default async function AccountPage({ params }: AccountPageProps) {
         note={note}
       />
       <PageStack>
+        {balance && (
+          <SectionCard
+            title="On it now"
+            description="What the ledger holds, not what the bank says."
+          >
+            {balance.ok ? (
+              <DescriptionList
+                items={[
+                  {
+                    label: 'Balance',
+                    value: formatCash(balance.value.balance, balance.value.currencyCode),
+                  },
+                  ...(account.floatMinimum === null && account.floatMaximum === null
+                    ? []
+                    : [
+                        {
+                          label: 'Against its limits',
+                          value: (
+                            <StatusChip
+                              value={balance.value.position}
+                              label={POSITION_LABELS[balance.value.position]}
+                              tone={balance.value.position === 'WITHIN' ? 'success' : 'warning'}
+                            />
+                          ),
+                        },
+                      ]),
+                ]}
+              />
+            ) : (
+              <ErrorState problem={balance.problem} />
+            )}
+          </SectionCard>
+        )}
         <SectionCard
           title="The account"
           description={

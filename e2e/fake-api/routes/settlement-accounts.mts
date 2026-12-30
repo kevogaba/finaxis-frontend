@@ -398,6 +398,25 @@ export const settlementAccountRoutes: Route[] = [
     const id = accountId(context);
     sendJson(context.res, 200, wire(findAccount(reader(context), id)));
   }),
+  route('GET', `${PATH}/:settlement_account_id/float`, (context) => {
+    const id = accountId(context);
+    const account = findAccount(reader(context), id);
+    const { floatMinimum: least, floatMaximum: most, currencyCode, balance = '0' } = account;
+    const at = Number(balance);
+    sendJson(context.res, 200, {
+      settlement_account_id: id,
+      currency_code: currencyCode,
+      balance: at.toFixed(6),
+      float_minimum: amountText(least, currencyCode),
+      float_maximum: amountText(most, currencyCode),
+      position:
+        least !== null && at < Number(least)
+          ? 'BELOW'
+          : most !== null && at > Number(most)
+            ? 'ABOVE'
+            : 'WITHIN',
+    });
+  }),
   route('PUT', `${PATH}/:settlement_account_id/settings`, updateSettings),
   route('POST', `${PATH}/:settlement_account_id/approve`, decision('approve')),
   route('POST', `${PATH}/:settlement_account_id/reject`, decision('reject')),

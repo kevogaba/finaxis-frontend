@@ -26,8 +26,8 @@ made there too. A sample is never sent.
 ## PG-3 (P2): an account doesn't say how much is on it
 
 `GET /tenant/settlement-accounts` answers no balance and no date of the last statement. **Workaround:** the list leaves both
-columns of the design out. The balance and its limits are read from the float positions of platform #576, and the last statement
-comes with the statements' own pages.
+columns of the design out. An approved account's own page reads the balance (`GET .../{id}/float`, platform #576), and the
+Statements tab says when each account's last statement was.
 
 ## PG-4 (P3): the accounts can be filtered by their status only
 
@@ -101,11 +101,17 @@ payout's page looks for it among the newest 100 cheques written for its member.
 ## PG-17 (P3): the list of differences names no amount
 
 `GET /reconciliation-exceptions` answers the IDs of the statement's line and of what we recorded, without their amount, reference or
-direction. **Workaround:** the list reads each difference on the page once, with the receipt or payout it is about. A movement between
-accounts shows no amount there.
+direction. **Workaround:** the list reads each difference on the page once, with the receipt or payout it is about.
 
 ## PG-18 (P3): the list of unidentified money doesn't say what came with it
 
 `GET /suspense-items` answers the receipt's id, without its reference, what the payer wrote or the account it came to, and it doesn't say
 whether an answer waits for a decision. Nothing finds an item by its receipt. **Workaround:** the list reads the receipt and the item of
 each row once, and a receipt links to the list, not to its own item.
+
+## PG-19 (P3): a movement to or from the bank says little about its sending and arriving
+
+`GET /treasury-transfers` filters by one status and one date only, and its answer doesn't say who sent the money or when, though that
+person may not call it off. Nothing finds an account's open statement lines by amount. **Workaround:** the page shows the sending by its
+journal, the platform refuses whoever sent it, and a person confirms an arrival from the lines of that amount in the account's newest
+10 statements (100 lines each).

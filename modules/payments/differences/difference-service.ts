@@ -7,9 +7,16 @@ import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { formatInstant } from '@/lib/format';
 import type { SelectOption } from '@/lib/countries';
-import { viewsPaymentFiles, viewsPayouts, viewsReceipts } from '../payments-permissions';
+import {
+  viewsPaymentFiles,
+  viewsPayouts,
+  viewsReceipts,
+  viewsTills,
+} from '../payments-permissions';
 import { countOfPayouts } from '../payment-files/payment-file-rules';
 import { listPaymentFiles } from '../payment-files/payment-file-service';
+import { movementPath } from '../movements/movement-rules';
+import { getMovement } from '../movements/movement-service';
 import { payoutPath } from '../payouts/payout-rules';
 import { getPayout } from '../payouts/payout-service';
 import { receiptPath } from '../receipts/receipt-rules';
@@ -40,7 +47,7 @@ export interface NamedRecord {
   href: string;
 }
 
-/** The receipt or payout a difference is about; `null` when there is none, or the reader can't see it. */
+/** The receipt, payout or movement a difference is about; `null` when there is none, or the reader can't see it. */
 export async function recordOf(
   { record }: Pick<Difference, 'record'>,
   holder: PermissionHolder,
@@ -55,6 +62,11 @@ export async function recordOf(
     const read = await load(getPayout(record.id));
     if (!read.ok) return null;
     return { name: read.value.number, amount: read.value.amount, href: payoutPath(record.id) };
+  }
+  if (record?.kind === 'TRANSFER' && viewsTills(holder)) {
+    const read = await load(getMovement(record.id));
+    if (!read.ok) return null;
+    return { name: 'Movement', amount: read.value.amount, href: movementPath(record.id) };
   }
   return null;
 }
