@@ -7,13 +7,23 @@ export const MAX_STATEMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_DAYS = 366;
 export const FILE_HELP = 'At most 10 MB and 150,000 lines.';
 
-function fileProblem(file: File | null | undefined): string | null {
-  if (!file) return 'Choose the file of the statement.';
-  if (file.size === 0) return 'This file is empty. Choose another.';
-  return file.size > MAX_STATEMENT_BYTES
-    ? 'This file is larger than 10 MB. Import a shorter period at a time.'
-    : null;
-}
+/** A file of data, with what to say when there is none and when it is too large. */
+export const dataFile = (missing: string, tooLarge: string) =>
+  z
+    .custom<File | null>((value) => value === null || value === undefined || value instanceof File)
+    .superRefine((file, context) => {
+      // A form that holds no file yet has `null`, and a request without one `undefined`.
+      const problem = !(file as File | null | undefined)
+        ? missing
+        : file?.size === 0
+          ? 'This file is empty. Choose another.'
+          : (file?.size ?? 0) > MAX_STATEMENT_BYTES
+            ? tooLarge
+            : null;
+      if (problem) context.addIssue({ code: 'custom', message: problem });
+    })
+    // Neither is let through above.
+    .transform((file) => file ?? z.NEVER);
 
 const day = (missing: string) => z.iso.date({ error: missing, abort: true });
 
@@ -22,16 +32,10 @@ export const statementFormSchema = z
     accountId: z.string().regex(UUID_PATTERN, 'Choose the account.'),
     from: day('Enter the first day.'),
     to: day('Enter the last day.'),
-    file: z
-      .custom<File | null>(
-        (value) => value === null || value === undefined || value instanceof File,
-      )
-      .superRefine((file, context) => {
-        const problem = fileProblem(file);
-        if (problem) context.addIssue({ code: 'custom', message: problem });
-      })
-      // Neither is let through above.
-      .transform((file) => file ?? z.NEVER),
+    file: dataFile(
+      'Choose the file of the statement.',
+      'This file is larger than 10 MB. Import a shorter period at a time.',
+    ),
   })
   .superRefine(({ from, to }, context) => {
     const message =

@@ -6,6 +6,7 @@ import {
   enterAdmin,
   expectA11yCaseApplied,
   expectNoSeriousOrCriticalViolations,
+  headerMenuItem,
   mainText,
   rowsOf,
 } from './support/admin';
@@ -97,7 +98,7 @@ test.describe('check-off', () => {
     await expect(mainText(page, /The list couldn’t be made\./)).toBeVisible();
     await expect(link(page, 'Make the list')).toBeVisible();
     await page.goto(record(CYCLE_IDS.waiting));
-    await link(page, 'Make the list again').click();
+    await headerMenuItem(page, 'Sample Tea Factory, September 2026', 'Make the list again');
     await expect(heading(page, 'Make the list')).toBeVisible();
     await button(page, 'Make the list').click();
     await expect(heading(page, 'Sample Tea Factory, September 2026')).toBeVisible();
@@ -111,7 +112,7 @@ test.describe('check-off', () => {
     });
     await expect(button(page, 'Close the month')).toHaveCount(0);
     await page.goto(record(CYCLE_IDS.credited));
-    await button(page, 'Close the month').click();
+    await headerMenuItem(page, 'Sample Tea Factory, August 2026', 'Close the month');
     await page
       .getByRole('dialog', { name: 'Close the month?' })
       .getByRole('button', { name: 'Close the month' })

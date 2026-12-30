@@ -120,3 +120,8 @@ journal, the platform refuses whoever sent it, and a person confirms an arrival 
 
 `GET /checkoff-cycles` counts the lines of a list (`line_count`), one for each thing a member pays, not its people. A line has no name, and
 the payroll number is only in the file. **Workaround:** the page says "lines", and reads each member on the page once for their name.
+
+## PG-21 (P3): an employer's receipt doesn't say which file it explains
+
+`GET /receipts` answers an employer's payments, also those that already explain another file, and a file is found only by its month.
+**Workaround:** the payment form offers the newest 20, and the platform refuses one that is used, which the form says under the payment.

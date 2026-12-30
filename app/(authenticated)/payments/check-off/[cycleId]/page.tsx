@@ -36,6 +36,7 @@ import { KeepCurrent } from '@/modules/members/imports/components/keep-current';
 import { EMPLOYER_VIEW } from '@/modules/members/members-permissions';
 import { FileDownload } from '@/modules/members/record/components/file-download';
 import { CycleActions } from '@/modules/payments/check-off/components/cycle-actions-bar';
+import { RemittanceTable } from '@/modules/payments/check-off/components/remittance-tables';
 import { ListLineTable } from '@/modules/payments/check-off/components/list-line-table';
 import { LEFT_OUT, parseListLineQuery } from '@/modules/payments/check-off/cycle-query';
 import {
@@ -52,6 +53,8 @@ import {
   preparesCheckOff,
 } from '@/modules/payments/check-off/cycle-rules';
 import { getCycle, listListLines, namedLines } from '@/modules/payments/check-off/cycle-service';
+import { importsRemittances, isUnfinished } from '@/modules/payments/check-off/remittance-rules';
+import { latestRemittances } from '@/modules/payments/check-off/remittance-service';
 import { DayFigures } from '@/modules/payments/my-till/components/day-figures';
 import { viewsCheckOff } from '@/modules/payments/payments-permissions';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
@@ -90,12 +93,14 @@ export default async function CyclePage({ params, searchParams }: CyclePageProps
   const query = parseListLineQuery(search);
   // A list that couldn't be made still says who was left out.
   const hasLines = status !== 'BUILDING' && (list !== null || failure !== null);
-  const [timeZone, person, names, today, lines] = await Promise.all([
+  const answered = list !== null && status !== 'BUILDING';
+  const [timeZone, person, names, today, lines, files] = await Promise.all([
     getOrganisationTimeZone(),
     readPeople(openedBy === null ? [] : [openedBy], profile),
     employerNames([employerId], holder),
     businessToday(),
     hasLines ? load(listListLines(cycleId, query)) : null,
+    answered ? load(latestRemittances(cycleId)) : null,
   ]);
   if (lines?.ok) {
     const page = lastPageIfPastEnd(lines.value.page);
@@ -117,6 +122,9 @@ export default async function CyclePage({ params, searchParams }: CyclePageProps
     const { date, time } = formatInstant(instant, timeZone);
     return `${date} · ${time}`;
   };
+  const latest = files?.ok ? files.value.items : [];
+  // An unfinished file holds the month: no new list, and it isn't closed.
+  const held = latest.some(isUnfinished);
   const total = lines?.ok ? lines.value.page.totalItems : 0;
   const details: DescriptionItem[] = [
     {
@@ -158,7 +166,9 @@ export default async function CyclePage({ params, searchParams }: CyclePageProps
           <CycleActions
             cycleId={cycleId}
             subject={`${employer}, ${month}`}
-            acts={cycleActs(cycle, today, holder)}
+            acts={held ? [] : cycleActs(cycle, today, holder)}
+            imports={files?.ok === true && importsRemittances(cycle, latest[0], holder)}
+            answered={latest.length > 0}
             contextOrganisationId={selected.context.organization.id}
           />
         }
@@ -201,6 +211,22 @@ export default async function CyclePage({ params, searchParams }: CyclePageProps
                 }}
               />
             </Box>
+          </SectionCard>
+        )}
+        {files !== null && (!files.ok || latest.length > 0) && (
+          <SectionCard
+            title="What they deducted"
+            description={
+              files.ok && files.value.page.totalItems > latest.length
+                ? `The latest ${String(latest.length)} of ${String(files.value.page.totalItems)} files.`
+                : 'The files the employer sent back.'
+            }
+          >
+            {files.ok ? (
+              <RemittanceTable files={latest} timeZone={timeZone} />
+            ) : (
+              <ErrorState problem={files.problem} />
+            )}
           </SectionCard>
         )}
         {lines !== null && (

@@ -282,6 +282,11 @@ const GUARDED_SWITCHES = [
     'When on, whoever submitted a KYC review cannot approve it or send it back.',
   ],
   [
+    'require_maker_checker_for_checkoff_shortfalls',
+    "Require a second person to approve who an employer's payment leaves unpaid",
+    'When on, the person who marked who stays unpaid because an employer paid less than its file says cannot approve it.',
+  ],
+  [
     'require_maker_checker_for_guarantor_forms',
     'Second person for guarantor forms',
     'A signed guarantor form counts only once someone else confirms it.',

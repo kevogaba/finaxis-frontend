@@ -1107,6 +1107,51 @@ export interface FakeCheckoffLine {
   payrollNumber: string | null;
 }
 
+/** What an employer says it deducted (platform `checkoff_remittance`, V123). */
+export interface FakeRemittance {
+  id: string;
+  organisationId: string;
+  cycleId: string;
+  layoutId: string;
+  status:
+    | 'UPLOADED'
+    | 'REFUSED'
+    | 'READ'
+    | 'PENDING'
+    | 'APPROVED'
+    | 'CREDITED'
+    | 'REJECTED'
+    | 'WITHDRAWN';
+  findings: { line: number; code: string }[];
+  lineCount: number | null;
+  amount: string | null;
+  receiptId: string | null;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  reason: string | null;
+  creditedAt: string | null;
+  uploadedBy: string;
+  uploadedAt: string;
+  rowVersion: number;
+  digest: string;
+  content: string;
+}
+
+export interface FakeRemittanceLine {
+  id: string;
+  remittanceId: string;
+  lineNumber: number | null;
+  memberId: string | null;
+  payrollNumber: string;
+  amount: string;
+  expected: string;
+  unpaid: string;
+  variance: 'NONE' | 'SHORT' | 'EXCESS' | 'STOPPED' | 'LEFT_EMPLOYMENT' | 'UNKNOWN';
+  receiptId: string | null;
+}
+
 /** A statement of a bank account or a float (platform `statement_import`, V115). Dates `yyyy-mm-dd`. */
 export interface FakeStatement {
   id: string;
@@ -1921,6 +1966,8 @@ export interface RunState {
   statements?: FakeStatement[];
   checkoffCycles?: FakeCheckoffCycle[];
   checkoffLines?: FakeCheckoffLine[];
+  remittances?: FakeRemittance[];
+  remittanceLines?: FakeRemittanceLine[];
   statementLines?: FakeStatementLine[];
   differences?: FakeDifference[];
   /** What members can pay, in the order the by-laws pay it. */
