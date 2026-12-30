@@ -13,7 +13,7 @@ import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '..
 import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeTill, FakeTillSession } from '../state.mts';
+import type { FakeTill, FakeTillMovement, FakeTillSession } from '../state.mts';
 import { UUID_PATTERN } from './business-calendar.mts';
 import { businessDateOf, wireOf } from './fiscal-calendar.mts';
 import { makerCheckerRequired } from './settings.mts';
@@ -24,23 +24,25 @@ import { makerCheckerRequired } from './settings.mts';
  * one branch gets that branch's tills, and an unknown id is a 403 for it. Mirrors the platform's
  * status codes and check order.
  *
+ * What its holder does to it is in `till-days.mts`, and the cash between tills in `cash-transfers.mts`.
+ *
  * Not modelled (the fake's limits): the journal a difference posts is an id alone, and the open
  * transfers that keep a till from being closed.
  */
 
 const TILLS = '/api/v1/tills';
-const SESSIONS = '/api/v1/till-sessions';
+export const SESSIONS = '/api/v1/till-sessions';
 const VIEW = 'till.view';
 const MANAGE = 'till.manage';
 const SUPERVISE = 'till_session.supervise';
-const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
+export const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
 
-const refuse = (status: number, code: string, detail: string) =>
+export const refuse = (status: number, code: string, detail: string) =>
   problem(status, `payments.${code}`, detail);
-const notValid = () => problem(400, 'validation_failed', 'Validation failed.');
-const money = (amount: string) => Number(amount).toFixed(2);
+export const notValid = () => problem(400, 'validation_failed', 'Validation failed.');
+export const money = (amount: string) => Number(amount).toFixed(2);
 
-const tillWire = (till: FakeTill) => ({
+export const tillWire = (till: FakeTill) => ({
   id: till.id,
   branch_id: till.branchId,
   code: till.code,
@@ -57,7 +59,7 @@ const tillWire = (till: FakeTill) => ({
 const differenceOf = ({ counted, expected }: FakeTillSession) =>
   counted === null || expected === null ? null : Number(counted) - Number(expected);
 
-const sessionWire = (session: FakeTillSession) => {
+export const sessionWire = (session: FakeTillSession) => {
   const difference = differenceOf(session);
   return {
     id: session.id,
@@ -85,32 +87,39 @@ const sessionWire = (session: FakeTillSession) => {
   };
 };
 
-const tillsOf = ({ state, organisation }: AccessContext) =>
+export const tillsOf = ({ state, organisation }: AccessContext) =>
   (state.tills ??= []).filter((till) => till.organisationId === organisation.id);
-const sessionsOf = ({ state }: AccessContext, tillId: string) =>
+export const sessionsOf = ({ state }: AccessContext, tillId: string) =>
   (state.tillSessions ??= [])
     .filter((session) => session.tillId === tillId)
     .sort((a, b) => b.openedAt.localeCompare(a.openedAt));
 
 /** `unseen`: an id the caller can't see is a 404 only for a tenant-wide holder. */
-const unseen = (visibility: BranchVisibility) =>
+export const unseen = (visibility: BranchVisibility) =>
   visibility === 'all'
     ? problem(404, 'resource_not_found', 'Resource not found.')
     : problem(403, 'forbidden', 'You are not permitted to perform this action.');
 
-function pathId({ params }: RouteContext, name: string): string {
+export function pathId({ params }: RouteContext, name: string): string {
   const id = params[name] ?? '';
   if (!UUID_PATTERN.test(id)) throw problem(400, 'invalid_parameter', `Invalid ${name}.`);
   return id;
 }
 
-function findTill(access: AccessContext, id: string, visibility: BranchVisibility): FakeTill {
+export function findTill(
+  access: AccessContext,
+  id: string,
+  visibility: BranchVisibility,
+): FakeTill {
   const till = tillsOf(access).find((candidate) => candidate.id === id);
   if (!till || !canSee(visibility, till.branchId)) throw unseen(visibility);
   return till;
 }
 
-function reader(context: RouteContext): { access: AccessContext; visibility: BranchVisibility } {
+export function reader(context: RouteContext): {
+  access: AccessContext;
+  visibility: BranchVisibility;
+} {
   const access = requireContext(context);
   requireTenantContext(access);
   const visibility = branchVisibility(access, VIEW);
@@ -120,14 +129,19 @@ function reader(context: RouteContext): { access: AccessContext; visibility: Bra
   return { access, visibility };
 }
 
-function writer(context: RouteContext, permission: string): AccessContext {
+export function writer(context: RouteContext, permission: string): AccessContext {
   const access = requireContext(context);
   requireAuthority(access, [permission]);
   requireTenantContext(access);
   return access;
 }
 
-function audit(access: AccessContext, entityType: string, entityId: string, action: string): void {
+export function audit(
+  access: AccessContext,
+  entityType: string,
+  entityId: string,
+  action: string,
+): void {
   recordAuditEvent(access.state, access, {
     entityType,
     entityId,
@@ -259,6 +273,25 @@ async function close(context: RouteContext): Promise<void> {
   });
 }
 
+/** Changes a till's cash and keeps the movement on the day, as `TillCash` does. */
+export function moveCash(
+  { state }: AccessContext,
+  till: FakeTill,
+  session: FakeTillSession,
+  amount: number,
+  type: FakeTillMovement['type'],
+  origin: FakeTillMovement['origin'],
+): void {
+  Object.assign(till, {
+    cashBalance: (Number(till.cashBalance) + amount).toFixed(2),
+    rowVersion: till.rowVersion + 1,
+  });
+  (state.tillMovements ??= []).push({
+    ...{ id: randomUUID(), sessionId: session.id, type, amount: amount.toFixed(2), origin },
+    at: new Date().toISOString(),
+  });
+}
+
 function supervised(access: AccessContext, sessionId: string) {
   const visibility = mutationVisibility(access, SUPERVISE);
   const session = access.state.tillSessions?.find(({ id }) => id === sessionId);
@@ -266,7 +299,7 @@ function supervised(access: AccessContext, sessionId: string) {
   return { session, till: findTill(access, session.tillId, visibility) };
 }
 
-function openDay(access: AccessContext): string {
+export function openDay(access: AccessContext): string {
   const { state, organisation } = access;
   const day = state.businessDates.find(({ organisationId }) => organisationId === organisation.id);
   const date = businessDateOf(state, organisation.id);
@@ -303,7 +336,8 @@ async function approveVariance(context: RouteContext): Promise<void> {
     if (access.claims.branchId !== till.branchId) {
       throw problem(403, 'accounting.context_mismatch', 'The branch is not the active one.');
     }
-    Object.assign(till, { cashBalance: session.counted, rowVersion: till.rowVersion + 1 });
+    const difference = Number(session.counted) - Number(session.expected);
+    moveCash(access, till, session, difference, difference > 0 ? 'OVER' : 'SHORT', null);
     Object.assign(session, {
       varianceStatus: 'APPROVED',
       varianceDecidedBy: access.claims.userId,

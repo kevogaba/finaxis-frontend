@@ -342,6 +342,11 @@ const GUARDED_SWITCHES = [
     "When on, the person who asked for a transfer cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity. Either way the approval names the committee's minute.",
   ],
   [
+    'require_maker_checker_for_cash_transfers',
+    'Require a second person to approve a cash transfer',
+    'When on, the person who asked to move cash between tills and the vault cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
+  ],
+  [
     'require_maker_checker_for_till_variances',
     "Require a second person for a till's excess or shortage",
     'When on, a person cannot approve the excess or shortage of the till they hold. When off, they may if they supervise tills, and the approval is audited as high severity.',

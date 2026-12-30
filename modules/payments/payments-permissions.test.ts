@@ -6,6 +6,7 @@ import { holdsPaymentsAccess, paymentsLanding } from './payments-permissions';
 
 const ACCOUNTS = 'settlement_account.view';
 const TILLS = 'till.view';
+const OPERATE = 'till_session.operate';
 
 const tenantWide = (...codes: string[]): PermissionHolder => ({
   permissions: codes,
@@ -32,6 +33,15 @@ describe('access to Payments', () => {
     const holder = { permissions: [], branchPermissions: { [TILLS]: ['branch-1'] } };
     expect(holdsPaymentsAccess(holder)).toBe(true);
     expect(pagesOf(holder, [TILLS])).toEqual([paymentsLanding(holder)]);
+  });
+
+  it("opens on a teller's own till, and on every till for who also looks after them", () => {
+    const teller = tenantWide(TILLS, OPERATE);
+    expect(paymentsLanding(teller)).toBe('/payments/till');
+    expect(pagesOf(teller, [TILLS, OPERATE])).toEqual(['/payments/till', '/payments/tills']);
+    expect(paymentsLanding(tenantWide(TILLS, OPERATE, 'till_session.supervise'))).toBe(
+      '/payments/tills',
+    );
   });
 
   it('is closed to a holder of the accounts at one branch: the platform checks it tenant-wide', () => {

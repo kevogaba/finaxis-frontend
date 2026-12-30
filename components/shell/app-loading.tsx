@@ -56,14 +56,16 @@ export function AppLoading() {
       : workspace === 'members'
         ? // It opens on its register, whose records sit right beneath it.
           shapeFor(pathname, '/members', 'list', MEMBER_LISTS)
-        : section === undefined
-          ? 'overview'
-          : shapeFor(
-              pathname,
-              `/${workspace}/${section}`,
-              'list',
-              workspace === 'shares' ? SHARE_LISTS : workspace === 'payments' ? PAYMENT_LISTS : [],
-            );
+        : workspace === 'payments'
+          ? shapeFor(pathname, '/payments', 'list', PAYMENT_LISTS)
+          : section === undefined
+            ? 'overview'
+            : shapeFor(
+                pathname,
+                `/${workspace}/${section}`,
+                'list',
+                workspace === 'shares' ? SHARE_LISTS : [],
+              );
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
       {!WITHOUT_RAIL.includes(workspace) && (

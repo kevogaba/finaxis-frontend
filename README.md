@@ -209,7 +209,8 @@ app/
 │   │                            # their compulsory shares (behind/), the dividends
 │   │                            # (dividends/) and the share products (products/), a product's versions
 │   │                            # and their terms
-│   ├── payments/              # Payments workspace (tenant contexts): the tills and vaults (tills/), the
+│   ├── payments/              # Payments workspace (tenant contexts): a teller's own till (till/), the
+│   │                            # tills and vaults and the cash between them ((cash)/, two tabs), the
 │   │                            # bank accounts and mobile money floats (accounts/) and how each bank and employer lays out its files
 │   │                            # (file-layouts/), two tabs under one header ((set-up)/)
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
@@ -340,7 +341,8 @@ modules/
 │                                # products/ (contract, schemas, rules, service, Server Actions, forms)
 ├── payments/                  # Payments module: access check, navigation, what a person may do to a
 │                                # proposal (proposal-acts.ts), tills/ (contract, rules, forms, service and
-│                                # Server Actions), accounts/ (bank accounts and floats) and
+│                                # Server Actions), my-till/ (the holder's day and count),
+│                                # transfers/ (cash between tills), accounts/ (bank accounts and floats) and
 │                                # file-layouts/ (contract, form rules, the reader of a sample, which stays
 │                                # in the browser, Server Actions and the form)
 ├── members/                   # Members module (the society's members, not staff memberships): access

@@ -25,7 +25,9 @@ import type {
   FakeFileLayout,
   FakeFileProfile,
   FakeSettlementAccount,
+  FakeCashTransfer,
   FakeTill,
+  FakeTillMovement,
   FakeTillSession,
   FakeExchangeRate,
   FakeExchangeRateTolerance,
@@ -3317,6 +3319,175 @@ function tillsScenario(shortTeller: string = IDS.checker): RunState {
     ),
     tills: tillsSeed(),
     tillSessions: tillSessionsSeed(shortTeller),
+  };
+}
+
+/** The cash between tills of the `my-till` scenarios. */
+export const TRANSFER_IDS = {
+  /** From the vault to the front counter, approved: whoever holds the counter receives it. */
+  coming: '5f000000-0000-4000-8000-000000000201',
+  /** From the side window to the vault, asked for by the second checker. */
+  asked: '5f000000-0000-4000-8000-000000000202',
+  /** How the front counter got its first cash. */
+  received: '5f000000-0000-4000-8000-000000000203',
+  /** From the front counter to the vault, asked for by whoever holds the counter. */
+  own: '5f000000-0000-4000-8000-000000000204',
+} as const;
+
+const MY_TILL_CODES = [
+  ...['till_session.operate', 'cash_transfer.request', 'cash_transfer.approve'],
+  ...['journal.view', 'journal.post_inter_branch'],
+] as const;
+
+function transfersSeed(): FakeCashTransfer[] {
+  const transfer = (
+    over: Pick<FakeCashTransfer, 'id' | 'fromTillId' | 'toTillId' | 'amount'> &
+      Partial<FakeCashTransfer>,
+  ): FakeCashTransfer => ({
+    organisationId: IDS.greenfield,
+    status: 'PENDING',
+    requestReason: null,
+    requestedBy: IDS.checker,
+    requestedAt: '2026-09-07T06:00:00Z',
+    decidedBy: null,
+    decidedAt: null,
+    decisionReason: null,
+    selfApproved: false,
+    receivedBy: null,
+    receivedAt: null,
+    journalEntryId: null,
+    cancelledBy: null,
+    cancelledAt: null,
+    cancelReason: null,
+    ...over,
+  });
+  const approved = { decidedBy: IDS.checker, selfApproved: true } as const;
+  return [
+    transfer({
+      ...{ id: TRANSFER_IDS.received, fromTillId: TILL_IDS.vault, toTillId: TILL_IDS.open },
+      ...{ amount: '50000', status: 'RECEIVED', requestReason: 'Cash to start the day.' },
+      ...{ requestedAt: '2026-09-07T05:35:00Z', ...approved, decidedAt: '2026-09-07T05:36:00Z' },
+      ...{ receivedBy: IDS.jane, receivedAt: '2026-09-07T05:40:00Z' },
+      journalEntryId: '5f000000-0000-4000-8000-000000000291',
+    }),
+    transfer({
+      ...{ id: TRANSFER_IDS.coming, fromTillId: TILL_IDS.vault, toTillId: TILL_IDS.open },
+      ...{ amount: '30000', status: 'APPROVED', requestedAt: '2026-09-07T09:10:00Z' },
+      ...{ ...approved, decidedAt: '2026-09-07T09:12:00Z' },
+    }),
+    transfer({
+      ...{ id: TRANSFER_IDS.asked, fromTillId: TILL_IDS.done, toTillId: TILL_IDS.vault },
+      ...{ amount: '20000', requestReason: 'Too much for the window.' },
+      requestedAt: '2026-09-07T09:30:00Z',
+    }),
+  ];
+}
+
+function movementsSeed(sessionId: string): FakeTillMovement[] {
+  const rows: readonly [FakeTillMovement['type'], string, string, string?][] = [
+    ['TRANSFER_IN', '50000', '05:40'],
+    ['RECEIPT', '12500', '06:15', MEMBER_IDS.daudi],
+    ['RECEIPT', '1000', '06:40', MEMBER_IDS.esther],
+    ['REVERSAL', '-1000', '06:45', MEMBER_IDS.esther],
+    ['PAYOUT', '-2500', '07:20', MEMBER_IDS.farida],
+    ['RECEIPT', '3250.5', '08:05'],
+  ];
+  return rows.map(([type, amount, time, memberId], index) => {
+    const number = String(index + 1).padStart(2, '0');
+    const kind = type === 'PAYOUT' ? 'PAYOUT' : 'RECEIPT';
+    return {
+      id: `5f000000-0000-4000-8000-0000000003${number}`,
+      ...{ sessionId, type, amount },
+      origin:
+        type === 'TRANSFER_IN'
+          ? { type: 'CASH_TRANSFER', id: TRANSFER_IDS.received, number: null, memberId: null }
+          : {
+              type: kind,
+              id: `5f000000-0000-4000-8000-0000000004${number}`,
+              number: `${kind === 'PAYOUT' ? 'P' : 'R'}000001${number}`,
+              memberId: memberId ?? null,
+            },
+      at: `2026-09-07T${time}:00Z`,
+    };
+  });
+}
+
+/** Jane has the front counter open, the second checker the vault and the side window. */
+function myTillScenario(
+  day: Partial<FakeTillSession> = {},
+  till: Partial<FakeTill> = {},
+  denominations: string | null = '1000,500,200,100,50,20,10,5,1,0.5',
+): RunState {
+  const base = withAdminPermission(tillsScenario(), ...MY_TILL_CODES);
+  const [first, ...others] = tillSessionsSeed(IDS.checker);
+  if (!first) throw new Error('The tills have a first day.');
+  const front = { ...first, tellerId: IDS.jane, ...day };
+  const sessions = others
+    .filter(({ businessDate, tillId }) => businessDate !== '2026-09-07' || tillId === TILL_IDS.done)
+    .map((session) =>
+      session.tillId === TILL_IDS.done
+        ? {
+            ...session,
+            ...{ status: 'OPEN' as const, expected: null, counted: null, denominations: null },
+            closedAt: null,
+          }
+        : session,
+    );
+  const vaultDay: FakeTillSession = {
+    ...first,
+    ...{ id: '5f000000-0000-4000-8000-000000000109', tillId: TILL_IDS.vault },
+    openingBalance: '895000',
+  };
+  return {
+    ...base,
+    tills: tillsSeed().map((seeded) =>
+      seeded.id === TILL_IDS.open
+        ? { ...seeded, cashBalance: '63250.5', ...till }
+        : seeded.id === TILL_IDS.done
+          ? { ...seeded, cashBalance: '41000' }
+          : seeded,
+    ),
+    tillSessions: [front, vaultDay, ...sessions],
+    tillMovements: movementsSeed(front.id),
+    cashTransfers: transfersSeed(),
+    ...(denominations !== null && {
+      tenantSettings: [
+        ...base.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          ...{ key: 'cash_denominations', value: denominations },
+          ...{ valueType: 'STRING', sensitive: false },
+        },
+      ],
+    }),
+  };
+}
+
+/** The front counter's holder asked to send all of its cash to the vault. */
+function ownTransferScenario(secondPerson: boolean): RunState {
+  const state = myTillScenario();
+  const [seeded] = transfersSeed();
+  if (!seeded) throw new Error('There is a first transfer.');
+  const own: FakeCashTransfer = {
+    ...seeded,
+    ...{ id: TRANSFER_IDS.own, fromTillId: TILL_IDS.open, toTillId: TILL_IDS.vault },
+    ...{ amount: '20000', status: 'PENDING', requestReason: null, requestedBy: IDS.jane },
+    ...{ requestedAt: '2026-09-07T09:40:00Z', decidedBy: null, decidedAt: null },
+    ...{ selfApproved: false, receivedBy: null, receivedAt: null, journalEntryId: null },
+  };
+  return {
+    ...state,
+    cashTransfers: [...(state.cashTransfers ?? []), own],
+    ...(!secondPerson && {
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          ...{ key: 'require_maker_checker_for_cash_transfers', value: 'false' },
+          ...{ valueType: 'BOOLEAN', sensitive: false },
+        },
+      ],
+    }),
   };
 }
 
@@ -6635,6 +6806,29 @@ function chartTemplateActingAs(
   };
 }
 
+/** The holder of a till whose role is for Head Office alone, so it counts only while that branch is
+ * selected. */
+function tellerOfHeadOffice(): RunState {
+  const state = withBranchSelection(withoutPermission(myTillScenario(), ...MY_TILL_CODES));
+  const roleId = '0c1b0000-0000-4000-8000-000000000011';
+  const codes = ['till.view', 'till_session.operate', 'cash_transfer.request'];
+  state.roles.push({
+    ...role(roleId, IDS.greenfield, 'HQ_TELLER', 'Head Office teller', codes),
+    systemRole: false,
+  });
+  state.roleAssignments.push({
+    ...tenantRoleAssignment(
+      '0c1b0000-0000-4000-8000-000000000012',
+      IDS.greenfield,
+      state.actorUserId,
+      roleId,
+    ),
+    scopeType: 'BRANCH',
+    branchId: IDS.headOffice,
+  });
+  return state;
+}
+
 /** A member who holds `code` at Westlands alone: the platform refuses a read it checks tenant-wide,
  * whichever branch is selected. */
 function branchReaderOf(code: string): () => RunState {
@@ -7408,6 +7602,28 @@ const BUILDERS = {
     return { ...tillsScenario(), roles, roleAssignments };
   },
   'tills-reader': () => withoutPermission(tillsScenario(), 'till.manage', 'till_session.supervise'),
+  // The person's own till (#570): none yet, open, counted level with its cash gone, over its limit,
+  // where no notes are listed, for a teller alone, and with a transfer they asked for themselves.
+  'my-till-none': () => ({
+    ...withAdminPermission(tillsScenario(), ...MY_TILL_CODES),
+    cashTransfers: [],
+  }),
+  'my-till': () => myTillScenario(),
+  'my-till-emptied': () =>
+    myTillScenario(
+      { status: 'BALANCING', expected: '63250.5', counted: '63250.5', denominations: [] },
+      { cashBalance: '0' },
+    ),
+  'my-till-over-limit': () => myTillScenario({}, { cashLimit: '60000' }),
+  'my-till-no-notes': () => myTillScenario({}, {}, null),
+  'my-till-teller': () =>
+    withoutPermission(
+      myTillScenario(),
+      ...['till.manage', 'till_session.supervise', 'cash_transfer.approve'],
+    ),
+  'my-till-one-branch': () => tellerOfHeadOffice(),
+  'my-till-asked': () => ownTransferScenario(true),
+  'my-till-self-approval': () => ownTransferScenario(false),
   'tills-empty': () => ({ ...tillsScenario(), tills: [], tillSessions: [] }),
   shares: () => sharesScenario(),
   'shares-pending': () => sharesScenario(IDS.checker),

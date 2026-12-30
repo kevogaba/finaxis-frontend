@@ -7,8 +7,6 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
-import { ForbiddenState } from '@/components/data-display/forbidden-state';
-import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -16,14 +14,12 @@ import {
 } from '@/components/data-display/list-pending-indicator';
 import { ListToolbar, type ToolbarField } from '@/components/data-display/list-toolbar';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
-import { PageHeader } from '@/components/shell/page-header';
 import { viewableBranchOptions, withAppliedBranch } from '@/lib/api/branch-options';
 import { load } from '@/lib/api/load';
 import { getBranchIndexResult, resolveUserNames } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { shortId } from '@/lib/format';
-import { paymentsWorkspace } from '@/modules/payments/payments-module';
 import { TILL_VIEW, viewsTills } from '@/modules/payments/payments-permissions';
 import { TillTable } from '@/modules/payments/tills/components/till-table';
 import { TILL_STATUSES } from '@/modules/payments/tills/till-contract';
@@ -49,31 +45,8 @@ export default async function TillsPage({ searchParams }: TillsPageProps) {
   const query = parseTillQuery(params);
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
-  const header = (
-    <PageHeader
-      eyebrow={paymentsWorkspace.name}
-      title="Tills and cash"
-      description="Where each branch keeps its cash, and who holds it now."
-      actions={
-        managesTills(holder) && (
-          <HeaderActions
-            subject="tills and cash"
-            primary={{ id: 'new-till', label: 'New till', href: `${TILLS_PATH}/new` }}
-          />
-        )
-      }
-    />
-  );
-  if (!viewsTills(holder)) {
-    return (
-      <>
-        {header}
-        <Paper>
-          <ForbiddenState />
-        </Paper>
-      </>
-    );
-  }
+  // The section's layout says so to a reader without them.
+  if (!viewsTills(holder)) return null;
   const [tills, branches] = await Promise.all([load(listTills(query)), getBranchIndexResult()]);
   if (tills.ok) {
     const page = lastPageIfPastEnd(tills.value.page);
@@ -119,58 +92,55 @@ export default async function TillsPage({ searchParams }: TillsPageProps) {
   ];
   const total = tills.ok ? tills.value.page.totalItems : 0;
   return (
-    <>
-      {header}
-      <ListNavigationProvider>
-        <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
-          <ListToolbar
-            timeZone="UTC"
-            resultLabel={tills.ok ? `${String(total)} ${total === 1 ? 'till' : 'tills'}` : ''}
-            fields={fields}
-          />
-          <ListNavigationProgress />
-          <ListBusyRegion>
-            {notes.length > 0 && (
-              <Box sx={{ display: 'grid', gap: 1.5, px: 4, py: 3 }}>
-                {notes.map((note) => (
-                  <Alert key={note} severity="info" role="note">
-                    {note}
-                  </Alert>
-                ))}
-              </Box>
-            )}
-            {!tills.ok ? (
-              tills.problem.code === 'forbidden' && query.branchId !== undefined ? (
-                <EmptyState
-                  title="You don't have access to this branch's tills."
-                  description="Choose one of your branches in the Branch filter, or clear it."
-                />
-              ) : (
-                <ErrorState problem={tills.problem} />
-              )
-            ) : items.length === 0 ? (
+    <ListNavigationProvider>
+      <Paper sx={{ overflow: 'hidden', position: 'relative' }}>
+        <ListToolbar
+          timeZone="UTC"
+          resultLabel={tills.ok ? `${String(total)} ${total === 1 ? 'till' : 'tills'}` : ''}
+          fields={fields}
+        />
+        <ListNavigationProgress />
+        <ListBusyRegion>
+          {notes.length > 0 && (
+            <Box sx={{ display: 'grid', gap: 1.5, px: 4, py: 3 }}>
+              {notes.map((note) => (
+                <Alert key={note} severity="info" role="note">
+                  {note}
+                </Alert>
+              ))}
+            </Box>
+          )}
+          {!tills.ok ? (
+            tills.problem.code === 'forbidden' && query.branchId !== undefined ? (
               <EmptyState
-                title="No tills"
-                description={
-                  query.status !== undefined || query.branchId !== undefined
-                    ? 'No tills match these filters.'
-                    : managesTills(holder)
-                      ? 'Add the vault of each branch first, then a till for each teller.'
-                      : 'No till has been added yet.'
-                }
+                title="You don't have access to this branch's tills."
+                description="Choose one of your branches in the Branch filter, or clear it."
               />
             ) : (
-              <TillTable
-                tills={items}
-                sessions={sessions}
-                people={people}
-                branchLabel={(id) => branches.entries.get(id)?.name ?? `Branch ${shortId(id)}`}
-              />
-            )}
-            {tills.ok && <TablePaginationBar page={tills.value.page} />}
-          </ListBusyRegion>
-        </Paper>
-      </ListNavigationProvider>
-    </>
+              <ErrorState problem={tills.problem} />
+            )
+          ) : items.length === 0 ? (
+            <EmptyState
+              title="No tills"
+              description={
+                query.status !== undefined || query.branchId !== undefined
+                  ? 'No tills match these filters.'
+                  : managesTills(holder)
+                    ? 'Add the vault of each branch first, then a till for each teller.'
+                    : 'No till has been added yet.'
+              }
+            />
+          ) : (
+            <TillTable
+              tills={items}
+              sessions={sessions}
+              people={people}
+              branchLabel={(id) => branches.entries.get(id)?.name ?? `Branch ${shortId(id)}`}
+            />
+          )}
+          {tills.ok && <TablePaginationBar page={tills.value.page} />}
+        </ListBusyRegion>
+      </Paper>
+    </ListNavigationProvider>
   );
 }
