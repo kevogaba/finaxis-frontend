@@ -35,6 +35,7 @@ export interface Family {
   slug: 'bosa' | 'savings';
   view: string;
   maintain: string;
+  approve: string;
   productParam: string;
   statuses: readonly FakeDepositAccount['status'][];
 }
@@ -42,6 +43,7 @@ export const BOSA: Family = {
   slug: 'bosa',
   view: 'bosa_deposit.view',
   maintain: 'bosa_deposit.maintain',
+  approve: 'bosa_deposit.approve',
   productParam: 'bosa_product_id',
   statuses: ['OPEN', 'FROZEN', 'CLOSED'],
 };
@@ -49,6 +51,7 @@ export const SAVINGS: Family = {
   slug: 'savings',
   view: 'savings.view',
   maintain: 'savings.maintain',
+  approve: 'savings.approve',
   productParam: 'savings_product_id',
   statuses: ['OPEN', 'FROZEN', 'DORMANT', 'CLOSED'],
 };

@@ -8,15 +8,21 @@ import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import { INTEREST_ROUTES } from '@/modules/administration/bylaws/bylaw-contract';
 import { INTEREST_ROUTE_LABELS } from '@/modules/administration/bylaws/bylaw-rules';
+import type { DepositFamily } from '../../families';
+import { AskRequestDialog } from '../../requests/components/ask-request-dialog';
+import type { RequestKind } from '../../requests/deposit-request-contract';
+import { newHoldPath, REQUEST_WORDS } from '../../requests/deposit-request-rules';
 import { chooseInterestRoute } from '../deposit-account-actions';
 import type { DepositAccount } from '../deposit-account-contract';
 import { detailsPath, newMonthlyPath } from '../deposit-account-rules';
 
 interface DepositAccountActionsProps {
-  account: Pick<DepositAccount, 'id' | 'accountNumber' | 'interestRoute'>;
-  savings: boolean;
+  account: Pick<DepositAccount, 'id' | 'accountNumber' | 'interestRoute' | 'currencyCode'>;
+  family: DepositFamily;
   /** Keeps accounts at its branch. */
   changes: boolean;
+  /** What they can ask a second person for now. */
+  asks: readonly RequestKind[];
   /** The page money is taken out on, where the reader may. */
   takeOutHref: string | null;
   /** Where money is moved, and pays what the member owes, where the reader may. */
@@ -27,34 +33,62 @@ interface DepositAccountActionsProps {
 /** What can be done on an account by someone who keeps accounts, or takes money out, at its branch. */
 export function DepositAccountActions({
   account,
-  savings,
+  family,
   changes,
+  asks,
   takeOutHref,
   moving,
   contextOrganisationId,
 }: DepositAccountActionsProps) {
   const notify = useToast();
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState<Exclude<RequestKind, 'PLACE_HOLD'> | null>(null);
   const subject = `account ${account.accountNumber}`;
-  if (savings) {
+  const askItems = asks.map((kind) => {
+    const item = { id: kind, label: REQUEST_WORDS[kind].label };
+    if (kind === 'PLACE_HOLD') return { ...item, href: newHoldPath(family, account.id) };
+    return {
+      ...item,
+      onSelect: () => {
+        setAsking(kind);
+      },
+    };
+  });
+  const askDialog = (
+    <AskRequestDialog
+      account={{ ...account, family }}
+      kind={asking}
+      onClose={() => {
+        setAsking(null);
+      }}
+      contextOrganisationId={contextOrganisationId}
+    />
+  );
+  if (family === 'savings') {
     return (
-      <HeaderActions
-        subject={subject}
-        primary={
-          takeOutHref === null
-            ? null
-            : { id: 'withdraw', label: 'Take money out', href: takeOutHref }
-        }
-        secondary={moving === null ? null : { id: 'move', label: 'Move money', href: moving.move }}
-        more={[
-          ...(moving === null
-            ? []
-            : [{ id: 'owed', label: 'Pay what the member owes', href: moving.payOwed }]),
-          ...(changes
-            ? [{ id: 'details', label: 'Change details', href: detailsPath(account.id) }]
-            : []),
-        ]}
-      />
+      <>
+        <HeaderActions
+          subject={subject}
+          primary={
+            takeOutHref === null
+              ? null
+              : { id: 'withdraw', label: 'Take money out', href: takeOutHref }
+          }
+          secondary={
+            moving === null ? null : { id: 'move', label: 'Move money', href: moving.move }
+          }
+          more={[
+            ...(moving === null
+              ? []
+              : [{ id: 'owed', label: 'Pay what the member owes', href: moving.payOwed }]),
+            ...(changes
+              ? [{ id: 'details', label: 'Change details', href: detailsPath(account.id) }]
+              : []),
+            ...askItems,
+          ]}
+        />
+        {askDialog}
+      </>
     );
   }
   return (
@@ -74,8 +108,10 @@ export function DepositAccountActions({
               setOpen(true);
             },
           },
+          ...askItems,
         ]}
       />
+      {askDialog}
       <ReasonDialog
         open={open}
         title="Where should the yearly interest go?"

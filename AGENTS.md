@@ -456,6 +456,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   more, each with what may leave it) are a sixty-third, named exception: a picker's option set, no licence for an unbounded list. Taking
   savings out in cash is two writes, the withdrawal under the form's key and the payment under one derived from it, so a second try finishes
   the first and never takes the money twice (plan `docs/superpowers/plans/2026-12-30-deposits-08-till.md`).
+  The request that waits about an account, on its record (`waitingRequest` in `modules/deposits/requests`: among the newest 100 that wait in
+  its family, because the platform can't be asked for one account's, DG-9), is a sixty-fourth, named exception: a lookup, no licence for an
+  unbounded list. An account's pledges and holds and the approvals (`/deposits/approvals`) are paginated (plan
+  `docs/superpowers/plans/2026-12-30-deposits-09-requests.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -594,7 +598,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   add nothing up for them. What can be used of an account is never its balance, because pledges and legal orders keep a part. A printed
   statement carries the member's number and never their name, and `readWholeStatement` is a Server Action that only reads, because paper needs
   every page. An account opens in the member's home branch and is changed at its own (`opensFor`, `changesAccount`), with no second person
-  and nothing posted, so the selected branch doesn't matter beyond giving the permission. The platform's gaps:
+  and nothing posted, so the selected branch doesn't matter beyond giving the permission. Freezing, bringing back into use and legal holds are
+  asked on the account and decided on the request's own page, `requestActs`; a pledge comes and goes with its loan and is never changed here.
+  What waits for a decision is one list, `/deposits/approvals`, built on `lib/approval-kinds.ts` and `ApprovalList` as Payments' is: **a new
+  kind of deposits approval joins `DEPOSIT_APPROVAL_KINDS`** in `deposit-approval-rules.ts`, with the page it is decided on. The platform's gaps:
   `docs/backend-deposit-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person
   approved: `dayGate` (`modules/administration/business-date/override-rules.ts`) decides what the page offers. **A new readiness check gets

@@ -19,10 +19,12 @@ interface FamilyInfo {
   productsApi: string;
   versionsApi: string;
   openingsApi: string;
+  requestsApi: string;
   /** The version's own name for its product on the wire. */
   productIdKey: 'savings_product_id' | 'bosa_product_id';
   accountView: string;
   accountMaintain: string;
+  accountApprove: string;
   productView: string;
   productPropose: string;
   productApprove: string;
@@ -40,9 +42,11 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
     productsApi: '/api/v1/tenant/savings-products',
     versionsApi: '/api/v1/tenant/savings-product-versions',
     openingsApi: '/api/v1/deposits/savings-openings',
+    requestsApi: '/api/v1/deposits/savings-account-requests',
     productIdKey: 'savings_product_id',
     accountView: 'savings.view',
     accountMaintain: 'savings.maintain',
+    accountApprove: 'savings.approve',
     productView: 'savings_product.view',
     productPropose: 'savings_product.propose',
     productApprove: 'savings_product.approve',
@@ -58,9 +62,11 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
     productsApi: '/api/v1/tenant/bosa-products',
     versionsApi: '/api/v1/tenant/bosa-product-versions',
     openingsApi: '/api/v1/deposits/bosa-openings',
+    requestsApi: '/api/v1/deposits/bosa-account-requests',
     productIdKey: 'bosa_product_id',
     accountView: 'bosa_deposit.view',
     accountMaintain: 'bosa_deposit.maintain',
+    accountApprove: 'bosa_deposit.approve',
     productView: 'bosa_product.view',
     productPropose: 'bosa_product.propose',
     productApprove: 'bosa_product.approve',

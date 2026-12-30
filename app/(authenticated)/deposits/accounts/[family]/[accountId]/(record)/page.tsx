@@ -37,6 +37,8 @@ import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyOfSlug } from '@/modules/deposits/families';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
 import { depositsToday } from '@/modules/deposits/products/deposit-product-service';
+import { WaitingRequest } from '@/modules/deposits/requests/components/waiting-request';
+import { waitingRequest } from '@/modules/deposits/requests/deposit-request-service';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { WaitingNotices } from '@/modules/deposits/withdrawals/components/waiting-notices';
 import { listWithdrawals } from '@/modules/deposits/withdrawals/withdrawal-service';
@@ -78,7 +80,7 @@ export default async function DepositAccountPage({
       }),
     );
   }
-  const [members, bylaws, monthly, now, notices] = await Promise.all([
+  const [members, bylaws, monthly, now, notices, waiting] = await Promise.all([
     readMembers([account.memberId], holder),
     family === 'bosa' ? readBylaws(holder) : null,
     family === 'bosa' ? load(monthlyAmountNow(accountId, today)) : null,
@@ -87,6 +89,7 @@ export default async function DepositAccountPage({
     family === 'savings'
       ? load(listWithdrawals({ accountId, status: 'NOTICE', page: 0, size: NOTICES_SHOWN }))
       : null,
+    waitingRequest(family, accountId), // cached: the layout's read, for whoever can ask
   ]);
   const member = members.get(account.memberId);
   const money = (amount: string) => formatMoney(amount, account.currencyCode);
@@ -152,8 +155,10 @@ export default async function DepositAccountPage({
     { label: 'Opened', value: day(account.openedOn) },
     ...(account.closedOn === null ? [] : [{ label: 'Closed', value: day(account.closedOn) }]),
   ];
+  const request = waiting.ok ? waiting.value.request : null;
   return (
     <PageStack>
+      {request && <WaitingRequest family={family} request={request} />}
       <SectionCard
         title="Details"
         description={

@@ -23,6 +23,8 @@ import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-s
 import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
+import { askableKinds, holdsPath } from '@/modules/deposits/requests/deposit-request-rules';
+import { waitingRequest } from '@/modules/deposits/requests/deposit-request-service';
 import { movePath, payOwedPath } from '@/modules/deposits/transfers/transfer-rules';
 import {
   offersTaking,
@@ -71,6 +73,9 @@ export default async function DepositAccountLayout({
   const changes = changesAccount(holder, family, account);
   const takesOut = offersWithdrawal(holder, account);
   const moves = offersTaking(holder, TRANSFER, account);
+  const waiting = changes ? await waitingRequest(family, accountId) : null;
+  // Only one request can wait, so nothing is offered beside one.
+  const asks = !changes || (waiting?.ok && waiting.value.request) ? [] : askableKinds(account);
   const { name, accountsPath } = familyInfo(family);
   return (
     <>
@@ -91,8 +96,9 @@ export default async function DepositAccountLayout({
           (changes || takesOut || moves) && (
             <DepositAccountActions
               account={account}
-              savings={account.savings !== null}
+              family={family}
               changes={changes}
+              asks={asks}
               takeOutHref={takesOut ? takeOutPath(accountId) : null}
               moving={moves ? { move: movePath(accountId), payOwed: payOwedPath(accountId) } : null}
               contextOrganisationId={selected.context.organization.id}
@@ -105,6 +111,7 @@ export default async function DepositAccountLayout({
         tabs={[
           { href: accountPath(family, accountId), label: 'Overview' },
           { href: statementPath(family, accountId), label: 'Statement' },
+          { href: holdsPath(family, accountId), label: 'Pledges and holds' },
           ...(family === 'bosa' ? [{ href: monthlyPath(accountId), label: 'Monthly amount' }] : []),
         ]}
       />

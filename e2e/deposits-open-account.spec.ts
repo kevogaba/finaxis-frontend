@@ -113,7 +113,10 @@ test.describe('opening and changing an account', () => {
   test('changes what a savings account is for', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, SCENARIO);
     await enterAdmin(page, SCHOOL_FEES, { heading: 'S-GF-000001-TARGET' });
-    await main(page).getByRole('link', { name: 'Change details' }).click();
+    await main(page)
+      .getByRole('button', { name: /^More actions/ })
+      .click();
+    await page.getByRole('menuitem', { name: 'Change details' }).click();
     const name = main(page).getByRole('textbox', { name: 'Name for this account' });
     await expect(name).toHaveValue('School fees');
     await expect(main(page).getByLabel('Reach it by')).toHaveValue('2027-01-04');

@@ -1,7 +1,9 @@
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
+import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import OutputOutlined from '@mui/icons-material/OutputOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
+import { DEPOSIT_APPROVAL_KINDS, DEPOSIT_APPROVALS_PATH } from './approvals/deposit-approval-rules';
 import { DEPOSITS_ANY_BRANCH_CODES } from './deposits-permissions';
 import { familyInfo } from './families';
 
@@ -19,6 +21,13 @@ export const depositsNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Withdrawals',
     icon: OutputOutlined,
     requiresAny: [familyInfo('savings').accountView],
+    anyBranch: true,
+  },
+  {
+    href: DEPOSIT_APPROVALS_PATH,
+    label: 'Approvals',
+    icon: FactCheckOutlined,
+    requiresAny: Object.values(DEPOSIT_APPROVAL_KINDS).map(({ code }) => code),
     anyBranch: true,
   },
   {
