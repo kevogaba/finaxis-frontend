@@ -347,6 +347,11 @@ const GUARDED_SWITCHES = [
     'When on, the person who asked to move cash between tills and the vault cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
   ],
   [
+    'require_maker_checker_for_suspense_resolutions',
+    'Require a second person to settle unidentified money',
+    'When on, the person who says whose unidentified money it is, or that it was sent back, cannot approve that. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
+  ],
+  [
     'require_maker_checker_for_teller_limits',
     "Require a second person for cash above a teller's limit",
     "When on, cash above a teller's own limit is approved by another person whose limit covers it. When off, a teller who holds the approval permission may approve their own, and the approval is audited as high severity. Turning it off departs from the separation of duties that SASRA guideline 12.a asks for.",

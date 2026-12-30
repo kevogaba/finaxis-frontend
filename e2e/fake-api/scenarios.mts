@@ -26,6 +26,7 @@ import type {
   FakeFileProfile,
   FakeSettlementAccount,
   FakeDifference,
+  FakeSuspenseClaim,
   FakeStatement,
   FakeStatementLine,
   FakeCashTransfer,
@@ -4121,6 +4122,148 @@ function differencesScenario(importedBy: string = IDS.checker, independent = tru
           {
             organisationId: IDS.greenfield,
             key: 'require_maker_checker_for_payment_exceptions',
+            value: 'false',
+            valueType: 'BOOLEAN',
+            sensitive: false,
+          },
+        ],
+  };
+}
+
+// #577: money nobody recognises (V119), in the 5f block.
+export const UNIDENTIFIED_IDS = {
+  /** 3,200.00 into the float, three days late; one answer was rejected. */
+  late: '5f000000-0000-4000-8000-000000001601',
+  /** 4,500.00, which a colleague says is Daudi's. */
+  asked: '5f000000-0000-4000-8000-000000001602',
+  /** 60,000.00, which Jane says is the tea factory's. */
+  own: '5f000000-0000-4000-8000-000000001603',
+  /** The 7,500.00 of receipt R00000012. */
+  new: '5f000000-0000-4000-8000-000000001604',
+  found: '5f000000-0000-4000-8000-000000001605',
+  sentBack: '5f000000-0000-4000-8000-000000001606',
+} as const;
+
+function unidentifiedScenario(secondPerson = true): RunState {
+  const state = withAdminPermission(
+    receiptsScenario(),
+    ...['suspense.resolve', 'suspense.approve', 'journal.view', 'employer.view'],
+  );
+  const template = state.receipts?.find(({ id }) => id === RECEIPT_IDS.unknown);
+  if (!template) throw new Error('Nobody knows whose R00000012 is.');
+  const receipts: FakeReceipt[] = [];
+  const came = (
+    number: number,
+    amount: string,
+    businessDate: string,
+    payer: string,
+    over: Partial<FakeReceipt> = {},
+  ): string => {
+    const id = `5f000000-0000-4000-8000-${String(1620 + number).padStart(12, '0')}`;
+    receipts.push({
+      ...{ ...template, id, amount, payer, businessDate, valueDate: businessDate },
+      ...{ number: `R000000${String(20 + number)}`, reference: `FT2624${String(number)}UM7` },
+      ...{ recordedAt: `${businessDate}T07:30:00Z`, ...over },
+    });
+    return id;
+  };
+  const claim = (
+    number: number,
+    over: Pick<FakeSuspenseClaim, 'kind' | 'reason'> & Partial<FakeSuspenseClaim>,
+  ): FakeSuspenseClaim => ({
+    id: `5f000000-0000-4000-8000-${String(1640 + number).padStart(12, '0')}`,
+    ...{ memberId: null, employerId: null, refundReference: null, status: 'PENDING' },
+    ...{ requestedBy: IDS.checker, requestedAt: '2026-09-07T06:00:00Z', decidedBy: null },
+    ...{ decidedAt: null, decisionReason: null },
+    ...over,
+  });
+  const waits = {
+    status: 'OPEN',
+    settleBy: '2026-09-11',
+    escalatedOn: null,
+    closedOn: null,
+  } as const;
+  const decided = {
+    ...{ requestedAt: '2026-09-04T09:00:00Z', decidedBy: IDS.jane },
+    decidedAt: '2026-09-04T12:00:00Z',
+  };
+  return {
+    ...state,
+    settlementAccounts: settlementAccountsSeed(IDS.checker),
+    suspenseItems: [
+      {
+        ...{ ...waits, id: UNIDENTIFIED_IDS.late, openedOn: '2026-09-01' },
+        ...{ settleBy: '2026-09-04', escalatedOn: '2026-09-05' },
+        receiptId: came(1, '3200', '2026-09-01', 'J MWANGI', {
+          ...{ channel: 'MOBILE_MONEY', accountId: SETTLEMENT_IDS.float },
+        }),
+        claims: [
+          claim(1, {
+            ...{ kind: 'IDENTIFY', memberId: MEMBER_IDS.esther, status: 'REJECTED', ...decided },
+            reason: 'She pays on this day every month.',
+            decisionReason: 'Esther says she paid nothing in September.',
+          }),
+        ],
+      },
+      {
+        ...{ ...waits, id: UNIDENTIFIED_IDS.asked, openedOn: '2026-09-04' },
+        receiptId: came(2, '4500', '2026-09-04', 'DAUDI K SHARES'),
+        claims: [
+          claim(2, {
+            ...{ kind: 'IDENTIFY', memberId: MEMBER_IDS.daudi },
+            reason: 'Daudi brought the bank slip to the counter.',
+          }),
+        ],
+      },
+      {
+        ...{ ...waits, id: UNIDENTIFIED_IDS.own, openedOn: '2026-09-04' },
+        receiptId: came(3, '60000', '2026-09-04', 'KTF SALARIES AUG'),
+        claims: [
+          claim(3, {
+            ...{ kind: 'EMPLOYER', employerId: EMPLOYER_IDS.tea, requestedBy: IDS.jane },
+            reason: 'Their accountant confirmed it by phone.',
+          }),
+        ],
+      },
+      {
+        ...{ ...waits, id: UNIDENTIFIED_IDS.new, openedOn: '2026-09-07' },
+        ...{ receiptId: RECEIPT_IDS.unknown, claims: [] },
+      },
+      {
+        ...{ id: UNIDENTIFIED_IDS.found, status: 'IDENTIFIED', openedOn: '2026-09-02' },
+        ...{ settleBy: '2026-09-07', escalatedOn: null, closedOn: '2026-09-04' },
+        receiptId: came(4, '1500', '2026-09-02', 'ESTHER', {
+          ...{ status: 'ALLOCATED', memberId: MEMBER_IDS.esther },
+        }),
+        claims: [
+          claim(4, {
+            ...{ kind: 'IDENTIFY', memberId: MEMBER_IDS.esther, status: 'APPROVED', ...decided },
+            reason: 'She sent a photo of the slip.',
+          }),
+        ],
+      },
+      {
+        ...{ id: UNIDENTIFIED_IDS.sentBack, status: 'REFUNDED', openedOn: '2026-09-02' },
+        ...{ settleBy: '2026-09-07', escalatedOn: null, closedOn: '2026-09-04' },
+        receiptId: came(5, '820', '2026-09-02', 'WRONG ACCOUNT', {
+          ...{ status: 'REVERSED', reversedAt: '2026-09-04T12:00:00Z' },
+        }),
+        claims: [
+          claim(5, {
+            ...{ kind: 'REFUND', refundReference: 'FT26247RV2', status: 'APPROVED', ...decided },
+            reason: 'The bank wrote that the sender took it back.',
+          }),
+        ],
+      },
+    ],
+    receipts: [...receipts, ...(state.receipts ?? [])],
+    tenantSettings: secondPerson
+      ? state.tenantSettings
+      : [
+          ...state.tenantSettings,
+          {
+            organisationId: IDS.greenfield,
+            key: 'require_maker_checker_for_suspense_resolutions',
             value: 'false',
             valueType: 'BOOLEAN',
             sensitive: false,
@@ -8598,6 +8741,13 @@ const BUILDERS = {
     withoutPermission(
       withoutPermission(paymentFilesScenario(), 'payout.approve'),
       'payout.prepare',
+    ),
+  unidentified: () => unidentifiedScenario(),
+  'unidentified-self-approval': () => unidentifiedScenario(false),
+  'unidentified-view-only': () =>
+    withoutPermission(
+      withoutPermission(unidentifiedScenario(), 'suspense.resolve'),
+      'suspense.approve',
     ),
   'undo-requests': () => undoScenario(),
   'undo-requests-own': () => undoScenario(IDS.jane),

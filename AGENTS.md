@@ -396,6 +396,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   once a row, because the platform's list names no amount, PG-17) and the payment files a line may be (`filesOfAmount`: of the same account
   and amount among the newest 100) are a fiftieth, named exception: lookups and a picker's option set, no licence for an unbounded list. The
   differences are paginated (plan `docs/superpowers/plans/2026-12-27-payments-18-differences.md`).
+  What a row of the unidentified money came with and whether an answer waits (two reads a row, at most the page's size, PG-18) and the
+  answers on its record (the latest 10 of those the platform sends whole) are a fifty-first, named exception: lookups and one record's
+  own history, no licence for an unbounded list. The list is paginated, and the form's Employer picker is the option set described above
+  (plan `docs/superpowers/plans/2026-12-27-payments-19-unidentified-money.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

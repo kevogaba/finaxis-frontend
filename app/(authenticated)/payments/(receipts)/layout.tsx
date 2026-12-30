@@ -15,10 +15,11 @@ import {
   RECEIVE_PATH,
   recordsReceipts,
 } from '@/modules/payments/receipts/receipt-rules';
+import { UNIDENTIFIED_PATH } from '@/modules/payments/unidentified/unidentified-rules';
 import { UNDO_REQUESTS_PATH } from '@/modules/payments/undoing/undo-rules';
 
-/** Money that came in, the cheques that are not money yet, and what somebody asked to undo: one header,
- * a tab for each. */
+/** Money that came in, the cheques that are not money yet, what nobody recognises, and what somebody
+ * asked to undo: one header, a tab for each. */
 export default async function ReceiptsLayout({ children }: { children: ReactNode }) {
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
@@ -61,6 +62,7 @@ export default async function ReceiptsLayout({ children }: { children: ReactNode
         tabs={[
           { href: RECEIPTS_PATH, label: 'All receipts' },
           { href: CHEQUES_PATH, label: 'Cheques received' },
+          { href: UNIDENTIFIED_PATH, label: 'Unidentified money' },
           { href: UNDO_REQUESTS_PATH, label: 'Undo requests' },
         ]}
       />

@@ -42,6 +42,7 @@ import {
 } from '@/modules/payments/receipts/receipt-service';
 import { formatCash } from '@/modules/payments/tills/till-rules';
 import type { UndoRequest } from '@/modules/payments/undoing/undo-contract';
+import { UNIDENTIFIED_PATH } from '@/modules/payments/unidentified/unidentified-rules';
 import { undoActs, undoLabel } from '@/modules/payments/undoing/undo-rules';
 import { latestUndoRequest, readUndoSwitch } from '@/modules/payments/undoing/undo-service';
 
@@ -235,7 +236,17 @@ export default async function ReceiptPage({ params, searchParams }: ReceiptPageP
       <PageStack>
         <SectionCard title="What it paid">
           {named.length === 0 ? (
-            <EmptyState title="It has paid nothing" description={WITHOUT_PARTS[receipt.status]} />
+            <EmptyState
+              title="It has paid nothing"
+              description={WITHOUT_PARTS[receipt.status]}
+              action={
+                receipt.status === 'IN_SUSPENSE' && (
+                  <Link component={NextLink} href={UNIDENTIFIED_PATH} variant="body2">
+                    See unidentified money
+                  </Link>
+                )
+              }
+            />
           ) : (
             <ReceiptPartsTable
               parts={named}

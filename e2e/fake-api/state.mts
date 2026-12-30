@@ -1202,6 +1202,33 @@ export interface FakeUndoRequest {
   selfApproved: boolean;
 }
 
+/** Money whose owner nobody knows, with what was said of it, the newest last (platform #577, V119). */
+export interface FakeSuspenseItem {
+  id: string;
+  receiptId: string;
+  status: 'OPEN' | 'IDENTIFIED' | 'REFUNDED' | 'REVERSED';
+  /** ISO dates. */
+  openedOn: string;
+  settleBy: string | null;
+  escalatedOn: string | null;
+  closedOn: string | null;
+  claims: FakeSuspenseClaim[];
+}
+export interface FakeSuspenseClaim {
+  id: string;
+  kind: 'IDENTIFY' | 'EMPLOYER' | 'REFUND';
+  memberId: string | null;
+  employerId: string | null;
+  refundReference: string | null;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
 /** Where a member is paid (platform `member_payout_account`, #572, V116). */
 export interface FakePayoutAccount {
   id: string;
@@ -1815,6 +1842,7 @@ export interface RunState {
   cashTransfers?: FakeCashTransfer[];
   tellerApprovals?: FakeTellerApproval[];
   undoRequests?: FakeUndoRequest[];
+  suspenseItems?: FakeSuspenseItem[];
   payoutAccounts?: FakePayoutAccount[];
   payouts?: FakePayout[];
   paymentFiles?: FakePaymentFile[];
