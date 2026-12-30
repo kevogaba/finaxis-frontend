@@ -23,7 +23,13 @@ import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-s
 import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
-import { offersWithdrawal, takeOutPath } from '@/modules/deposits/withdrawals/withdrawal-rules';
+import { movePath, payOwedPath } from '@/modules/deposits/transfers/transfer-rules';
+import {
+  offersTaking,
+  offersWithdrawal,
+  takeOutPath,
+  TRANSFER,
+} from '@/modules/deposits/withdrawals/withdrawal-rules';
 
 /** Never the member's name or number: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Deposit account' };
@@ -64,6 +70,7 @@ export default async function DepositAccountLayout({
   const branches = await resolveBranchNames([account.branchId], selected.profile);
   const changes = changesAccount(holder, family, account);
   const takesOut = offersWithdrawal(holder, account);
+  const moves = offersTaking(holder, TRANSFER, account);
   const { name, accountsPath } = familyInfo(family);
   return (
     <>
@@ -81,12 +88,13 @@ export default async function DepositAccountLayout({
           .join(' · ')}
         status={<StatusChip value={account.status} />}
         actions={
-          (changes || takesOut) && (
+          (changes || takesOut || moves) && (
             <DepositAccountActions
               account={account}
               savings={account.savings !== null}
               changes={changes}
               takeOutHref={takesOut ? takeOutPath(accountId) : null}
+              moving={moves ? { move: movePath(accountId), payOwed: payOwedPath(accountId) } : null}
               contextOrganisationId={selected.context.organization.id}
             />
           )

@@ -36,7 +36,8 @@ const ONE = `${ALL}/:withdrawal_id`;
 const STATUSES = ['NOTICE', 'POSTED', 'RETURNED', 'CANCELLED'];
 
 const notFound = () => problem(404, 'resource_not_found', 'The requested resource was not found.');
-const unseen = (visibility: BranchVisibility) => (visibility === 'all' ? notFound() : forbidden());
+export const unseen = (visibility: BranchVisibility) =>
+  visibility === 'all' ? notFound() : forbidden();
 
 function wire(state: RunState, withdrawal: FakeSavingsWithdrawal) {
   const account = state.depositAccounts?.find(({ id }) => id === withdrawal.accountId);
@@ -63,7 +64,7 @@ function wire(state: RunState, withdrawal: FakeSavingsWithdrawal) {
 }
 
 /** What bounds a withdrawal of the account today, in cents. */
-function outlookOf(access: AccessContext, account: FakeDepositAccount) {
+export function outlookOf(access: AccessContext, account: FakeDepositAccount) {
   const { state } = access;
   const today = businessDay(state, access);
   const terms = state.depositProductVersions?.find(

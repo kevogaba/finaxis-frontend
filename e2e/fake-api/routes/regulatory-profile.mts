@@ -201,7 +201,19 @@ function profileFor(state: RunState, access: AccessContext) {
     // The chart template scenarios add a language to the pack.
     supported_languages: state.chartTemplates?.languages ?? stored('supported_languages'),
     default_language: stored('default_language'),
-    parameters: parameters.map((parameter) => ({ ...parameter })),
+    parameters: [
+      ...parameters.map((parameter) => ({ ...parameter })),
+      ...(state.memberTransfersAllowed === undefined
+        ? []
+        : [
+            {
+              parameter_key: 'member_to_member_transfer_allowed',
+              value_type: 'BOOLEAN',
+              value: state.memberTransfersAllowed,
+              source_citation: 'Sample law, section 1',
+            },
+          ]),
+    ],
   };
 }
 

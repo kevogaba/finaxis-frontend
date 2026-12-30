@@ -7,6 +7,7 @@ import { PageSkeleton, type SkeletonShape } from './page-skeletons';
 const FORM_SEGMENTS: readonly string[] = [
   'new',
   'edit',
+  'move',
   'amend',
   'import',
   'lines',
@@ -18,6 +19,7 @@ const FORM_SEGMENTS: readonly string[] = [
   'find',
   'withdraw',
   'pay',
+  'pay-owed',
   'transfer',
   'count',
 ];

@@ -448,6 +448,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   for a member (at most 50, which the platform answers whole) are a sixty-first, named exception: lookups, a preview and a form's choices, no
   licence for an unbounded list. The withdrawals and the notices are paginated (plan
   `docs/superpowers/plans/2026-12-30-deposits-06-withdrawals.md`).
+  The accounts money can be moved to (`memberDestinations` in `modules/deposits/transfers`: one member's first 100 of each family, saying so when
+  there are more) and what they owe, which the platform answers whole, are a sixty-second, named exception: a picker's option set and one
+  member's own bounded set, no licence for an unbounded list. What moves money for good asks once more with `LastQuestion`, and the form
+  behind it sends with its one idempotency key (plan `docs/superpowers/plans/2026-12-30-deposits-07-moving.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
