@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { UnsavedChangesProvider, useUnsavedChanges } from '@/components/navigation/unsaved-changes';
 import { renderWithProviders } from '@/test/test-utils';
 import { ListToolbar } from './list-toolbar';
 import { ListNavigationProvider } from './list-navigation-context';
@@ -82,6 +83,39 @@ const PAGE = {
 const NAIROBI = 'Africa/Nairobi';
 
 describe('ListToolbar', () => {
+  it('asks before a choice that discards what is unsaved, and only then', async () => {
+    function Ticked() {
+      useUnsavedChanges(true);
+      return null;
+    }
+    search = '';
+    const user = userEvent.setup();
+    const show = (discardsUnsaved: boolean) =>
+      renderWithProviders(
+        <UnsavedChangesProvider>
+          <Ticked />
+          <ListToolbar
+            fields={FIELDS.map((field) => ({ ...field, discardsUnsaved }))}
+            resultLabel=""
+            timeZone="UTC"
+          />
+        </UnsavedChangesProvider>,
+      );
+    const choose = async () => {
+      await user.click(screen.getByRole('combobox', { name: 'Entity type' }));
+      await user.click(screen.getByRole('option', { name: 'Branch' }));
+    };
+    const { unmount } = show(true);
+    await choose();
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    unmount();
+
+    show(false);
+    await choose();
+    expect(push).toHaveBeenCalledOnce();
+  });
+
   beforeEach(() => {
     push.mockReset();
     search = 'entityType=USER&page=2';

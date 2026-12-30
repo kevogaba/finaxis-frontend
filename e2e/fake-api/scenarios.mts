@@ -28,6 +28,7 @@ import type {
   FakeCashTransfer,
   FakeCheque,
   FakeTellerApproval,
+  FakePaymentFile,
   FakePayout,
   FakePayoutAccount,
   FakeUndoRequest,
@@ -3732,6 +3733,90 @@ function payoutsScenario(releasedBy: string = IDS.checker, secondPerson = true):
         },
       ],
     }),
+  };
+}
+
+/** The files that pay members, and the payouts their scenario adds. */
+export const PAYMENT_FILE_IDS = {
+  /** Sent from the main bank account: one of its payouts failed, and one isn't known yet. */
+  made: '5f000000-0000-4000-8000-000000001201',
+  /** Two payouts wait in it for a second person; who made it is the scenario's. */
+  pending: '5f000000-0000-4000-8000-000000001202',
+  /** Approved, with one payout that is still being booked. */
+  booking: '5f000000-0000-4000-8000-000000001203',
+  rejected: '5f000000-0000-4000-8000-000000001204',
+} as const;
+
+function paymentFilesScenario(madeBy: string = IDS.checker, secondPerson = true): RunState {
+  const state = payoutsScenario(IDS.checker, secondPerson);
+  const template = state.payouts?.find(({ id }) => id === PAYOUT_IDS.bank);
+  const bankAccount = state.payoutAccounts?.find(({ id }) => id === PAYOUT_ACCOUNT_IDS.daudi);
+  if (!template || !bankAccount) throw new Error('Daudi is owed a dividend, paid by bank.');
+  let made = 200;
+  const payout = (
+    over: Partial<FakePayout> & Pick<FakePayout, 'memberId' | 'amount'>,
+  ): FakePayout => ({
+    ...template,
+    id: `5f000000-0000-4000-8000-00000000${String(1120 + (++made - 200))}`,
+    number: `P${String(made).padStart(8, '0')}`,
+    requestedAt: '2026-09-06T07:00:00Z',
+    ...over,
+  });
+  const file = (
+    over: Pick<FakePaymentFile, 'id' | 'count' | 'total' | 'proposedAt'> & Partial<FakePaymentFile>,
+  ): FakePaymentFile => ({
+    ...{ organisationId: IDS.greenfield, accountId: SETTLEMENT_IDS.bank },
+    ...{ layoutId: FILE_LAYOUT_IDS.payouts, status: 'PENDING', proposedBy: IDS.checker },
+    ...{ decidedBy: null, decidedAt: null, decisionReason: null, selfApproved: false },
+    ...{ exportedAt: null, rowVersion: 0 },
+    ...over,
+  });
+  const pending = { batchId: PAYMENT_FILE_IDS.pending };
+  const booking = {
+    ...{ batchId: PAYMENT_FILE_IDS.booking, accountId: SETTLEMENT_IDS.bank },
+    ...{ decidedBy: IDS.jane, decidedAt: '2026-09-06T10:00:00Z' },
+  };
+  return {
+    ...state,
+    payouts: [
+      ...(state.payouts ?? []),
+      payout({ memberId: MEMBER_IDS.esther, amount: '1200.00', ...pending }),
+      payout({ memberId: MEMBER_IDS.daudi, amount: '950.00', ...pending }),
+      payout({ memberId: MEMBER_IDS.daudi, amount: '300.00', status: 'APPROVED', ...booking }),
+      payout({ memberId: MEMBER_IDS.esther, amount: '410.00', status: 'ISSUED', ...booking }),
+      // These wait beside Daudi's dividend for a file from the bank account. Farida has no account.
+      payout({ memberId: MEMBER_IDS.esther, amount: '2000.00' }),
+      payout({ memberId: MEMBER_IDS.farida, amount: '900.00' }),
+    ],
+    payoutAccounts: [
+      ...(state.payoutAccounts ?? []),
+      {
+        ...bankAccount,
+        ...{ id: '5f000000-0000-4000-8000-000000001009', memberId: MEMBER_IDS.esther },
+        preferred: false,
+      },
+    ],
+    paymentFiles: [
+      file({
+        ...{ id: PAYMENT_FILE_IDS.made, count: 2, total: '3760.00', status: 'EXPORTED' },
+        ...{ proposedAt: '2026-09-04T08:00:00Z', decidedBy: IDS.jane },
+        ...{ decidedAt: '2026-09-04T09:00:00Z', exportedAt: '2026-09-04T09:10:00Z' },
+      }),
+      file({
+        ...{ id: PAYMENT_FILE_IDS.pending, count: 2, total: '2150.00' },
+        ...{ proposedAt: '2026-09-07T08:00:00Z', proposedBy: madeBy },
+      }),
+      file({
+        ...{ id: PAYMENT_FILE_IDS.booking, count: 2, total: '710.00', status: 'APPROVED' },
+        ...{ proposedAt: '2026-09-06T08:00:00Z', decidedBy: IDS.jane },
+        decidedAt: '2026-09-06T10:00:00Z',
+      }),
+      file({
+        ...{ id: PAYMENT_FILE_IDS.rejected, count: 1, total: '5120.00', status: 'REJECTED' },
+        ...{ proposedAt: '2026-09-05T08:00:00Z', decidedBy: IDS.jane },
+        ...{ decidedAt: '2026-09-05T09:00:00Z', decisionReason: 'Daudi asked us to wait a day.' },
+      }),
+    ],
   };
 }
 
@@ -8172,6 +8257,14 @@ const BUILDERS = {
   'payouts-self-approval': () => payoutsScenario(IDS.jane, false),
   'payouts-view-only': () =>
     withoutPermission(withoutPermission(payoutsScenario(), 'payout.approve'), 'payout.prepare'),
+  'payment-files': () => paymentFilesScenario(),
+  'payment-files-own': () => paymentFilesScenario(IDS.jane),
+  'payment-files-self-approval': () => paymentFilesScenario(IDS.jane, false),
+  'payment-files-view-only': () =>
+    withoutPermission(
+      withoutPermission(paymentFilesScenario(), 'payout.approve'),
+      'payout.prepare',
+    ),
   'undo-requests': () => undoScenario(),
   'undo-requests-own': () => undoScenario(IDS.jane),
   'undo-requests-self-approval': () => undoScenario(IDS.jane, false),
