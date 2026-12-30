@@ -23,12 +23,13 @@ const account = (overrides: Partial<MappableAccount> = {}): MappableAccount => (
   currencyCode: 'KES',
   accountClass: 'ASSET',
   isControlAccount: false,
+  designation: null,
   usable: true,
   ...overrides,
 });
 
 describe('account roles', () => {
-  it("pins the platform's 20 roles, their classes and the control rule, in its order", () => {
+  it("pins the platform's 24 roles, their classes and the control rule, in its order", () => {
     expect(
       ACCOUNT_ROLES.map(
         (role) => `${role.value} ${role.classes.join('/')}${role.control ? ' control' : ''}`,
@@ -54,6 +55,10 @@ describe('account roles', () => {
       'CLEARING ASSET/LIABILITY',
       'DIVIDEND_RESERVE EQUITY',
       'MEMBER_PAYABLE LIABILITY control',
+      'PAYOUTS_CLEARING ASSET/LIABILITY',
+      'CASH_OVER_SHORT INCOME/EXPENSE',
+      'TRANSIT ASSET',
+      'SUSPENSE LIABILITY control',
     ]);
   });
 
@@ -65,7 +70,26 @@ describe('account roles', () => {
     expect(canHoldRole(account({ usable: false }), roleOf('CASH'))).toBe(false);
   });
 
-  it('counts only an active, postable account without a designation as usable', () => {
+  it('takes a designated account only for the role that asks for its designation', () => {
+    const receipts = account({ designation: 'RECEIPTS_CLEARING' });
+    expect(canHoldRole(receipts, roleOf('CLEARING'))).toBe(true);
+    expect(canHoldRole(account(), roleOf('CLEARING'))).toBe(true);
+    expect(canHoldRole(receipts, roleOf('PAYOUTS_CLEARING'))).toBe(false);
+    expect(canHoldRole(receipts, roleOf('CASH'))).toBe(false);
+
+    const payouts = account({ designation: 'PAYOUTS_CLEARING' });
+    expect(canHoldRole(payouts, roleOf('PAYOUTS_CLEARING'))).toBe(true);
+    expect(canHoldRole(account(), roleOf('PAYOUTS_CLEARING'))).toBe(false);
+    expect(canHoldRole(payouts, roleOf('CLEARING'))).toBe(false);
+
+    const overShort = { accountClass: 'EXPENSE', designation: 'CASH_OVER_SHORT' };
+    expect(canHoldRole(account(overShort), roleOf('CASH_OVER_SHORT'))).toBe(true);
+    expect(canHoldRole(account({ accountClass: 'EXPENSE' }), roleOf('CASH_OVER_SHORT'))).toBe(
+      false,
+    );
+  });
+
+  it('counts only an active, postable account as usable, and keeps its designation', () => {
     const gl = {
       id: 'a',
       code: '1',
@@ -93,7 +117,9 @@ describe('account roles', () => {
     expect(toMappableAccount(gl).usable).toBe(true);
     expect(toMappableAccount({ ...gl, status: 'INACTIVE' }).usable).toBe(false);
     expect(toMappableAccount({ ...gl, usage: 'HEADER' }).usable).toBe(false);
-    expect(toMappableAccount({ ...gl, designation: 'INTER_BRANCH' }).usable).toBe(false);
+    const interBranch = toMappableAccount({ ...gl, designation: 'INTER_BRANCH' });
+    expect(interBranch.designation).toBe('INTER_BRANCH');
+    expect(canHoldRole(interBranch, roleOf('CASH'))).toBe(false);
   });
 
   it('names the roles a set leaves out, in order, and an unknown role by its value', () => {

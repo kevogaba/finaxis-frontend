@@ -90,22 +90,20 @@ export default async function EditMappingSetPage({ params }: EditMappingSetPageP
   return (
     <>
       {header}
-      <Paper>
-        <MappingSetForm
-          draft={{ id: set.id, rowVersion: set.rowVersion, code: set.code }}
-          initial={{
-            name: set.name,
-            description: set.description ?? '',
-            accounts: Object.fromEntries(
-              mappings.map((mapping) => [mapping.role, mapping.accountId]),
-            ),
-          }}
-          accounts={options.value.accounts}
-          truncated={options.value.truncated}
-          cancelHref={`/accounting/mapping-sets/${set.id}`}
-          contextOrganisationId={resolved?.context.organization.id}
-        />
-      </Paper>
+      <MappingSetForm
+        draft={{ id: set.id, rowVersion: set.rowVersion, code: set.code }}
+        initial={{
+          name: set.name,
+          description: set.description ?? '',
+          accounts: Object.fromEntries(
+            mappings.map((mapping) => [mapping.role, mapping.accountId]),
+          ),
+        }}
+        accounts={options.value.accounts}
+        truncated={options.value.truncated}
+        cancelHref={`/accounting/mapping-sets/${set.id}`}
+        contextOrganisationId={resolved?.context.organization.id}
+      />
     </>
   );
 }

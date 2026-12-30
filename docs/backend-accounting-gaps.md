@@ -323,8 +323,8 @@ Re-verified at `2e6453a` (the platform checkout, read only) on 2026-12-17.
   their balance and threshold.
 - **AG-52: the trial balance export can't leave closing journals out,. Answered:** `exclude_closing_journals` on the export, in the platform's report facts pull request. The file has the figures on the page. How it was: though the report can. Ask:
   `exclude_closing_journals` on the export.
-- **AG-53: nothing serves the account roles, or says what uses a mapping set.** The 20 roles, their classes and
-  the control-account rule are copied into the frontend (`modules/accounting/mapping-sets/account-roles.ts`). No
+- **AG-53: nothing serves the account roles, or says what uses a mapping set.** The 24 roles, their classes,
+  the designations they ask for and the control-account rule are copied into the frontend (`modules/accounting/mapping-sets/account-roles.ts`). No
   route tells which posting rules need a role the set lacks, or which rules or products use a set, so the
   approval dialog warns about every unmapped role and the retire dialog can only ask people to check first. Ask:
   a role catalogue with its classes, and a coverage and "used by" read on a set.

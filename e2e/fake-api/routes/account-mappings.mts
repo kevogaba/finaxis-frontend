@@ -31,6 +31,8 @@ import { accountName, chartOf, glAccountIdForCode } from './gl-accounts.mts';
 interface RoleRule {
   classes: readonly string[];
   control: boolean;
+  designation?: string;
+  alsoDesignated?: string;
 }
 
 const rule = (classes: string, control = false): RoleRule => ({
@@ -57,9 +59,13 @@ const ROLES: Readonly<Record<string, RoleRule>> = {
   LOSS_ALLOWANCE: rule('ASSET LIABILITY'),
   IMPAIRMENT_EXPENSE: rule('EXPENSE'),
   RECOVERY_INCOME: rule('INCOME'),
-  CLEARING: rule('ASSET LIABILITY'),
+  CLEARING: { ...rule('ASSET LIABILITY'), alsoDesignated: 'RECEIPTS_CLEARING' },
   DIVIDEND_RESERVE: rule('EQUITY'),
   MEMBER_PAYABLE: rule('LIABILITY', true),
+  PAYOUTS_CLEARING: { ...rule('ASSET LIABILITY'), designation: 'PAYOUTS_CLEARING' },
+  CASH_OVER_SHORT: { ...rule('INCOME EXPENSE'), designation: 'CASH_OVER_SHORT' },
+  TRANSIT: rule('ASSET'),
+  SUSPENSE: rule('LIABILITY', true),
 };
 export const ACCOUNT_ROLE_NAMES: readonly string[] = Object.keys(ROLES);
 
@@ -223,7 +229,7 @@ function setOr404(state: RunState, id: string): FakeMappingSet {
   return set;
 }
 
-/** The body's `mappings`: 1 to 18 `{account_role, account_id}` items (the bean's checks). */
+/** The body's `mappings`: 1 to 24 `{account_role, account_id}` items (the bean's checks). */
 function mappingsOf(value: unknown): [role: string, accountId: string][] {
   if (!Array.isArray(value)) throw invalidJson();
   if (value.length < 1 || value.length > ACCOUNT_ROLE_NAMES.length) {
@@ -240,8 +246,8 @@ function mappingsOf(value: unknown): [role: string, accountId: string][] {
   });
 }
 
-/** `AccountMappingCompatibility`: each account exists, is active and postable, holds no designation
- * and fits its role. The refusal names the role, never the account. */
+/** `AccountMappingCompatibility`: each account exists, is active and postable, holds the
+ * designation its role asks for (none for most) and fits its role. The refusal names the role, never the account. */
 function requireMappable(state: RunState, mappings: Readonly<Record<string, string>>): void {
   for (const role of ACCOUNT_ROLE_NAMES) {
     const accountId = mappings[role];
@@ -253,7 +259,8 @@ function requireMappable(state: RunState, mappings: Readonly<Record<string, stri
       allowed !== undefined &&
       account.status === 'ACTIVE' &&
       account.usage === 'POSTABLE' &&
-      account.designation === null &&
+      (account.designation === (allowed.designation ?? null) ||
+        (account.designation !== null && account.designation === allowed.alsoDesignated)) &&
       allowed.classes.includes(account.accountClass) &&
       (allowed.control || !account.isControlAccount);
     if (!fits) {

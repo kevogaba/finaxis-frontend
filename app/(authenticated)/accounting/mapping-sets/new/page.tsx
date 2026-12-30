@@ -81,27 +81,23 @@ export default async function NewMappingSetPage({ searchParams }: NewMappingSetP
             if you need its accounts.
           </Alert>
         )}
-        <Paper>
-          <MappingSetForm
-            initial={
-              copied
-                ? {
-                    name: copied.name,
-                    description: copied.description ?? '',
-                    accounts: Object.fromEntries(
-                      mappings.map((mapping) => [mapping.role, mapping.accountId]),
-                    ),
-                  }
-                : undefined
-            }
-            accounts={options.value.accounts}
-            truncated={options.value.truncated}
-            cancelHref={
-              copied ? `/accounting/mapping-sets/${copied.id}` : '/accounting/mapping-sets'
-            }
-            contextOrganisationId={resolved?.context.organization.id}
-          />
-        </Paper>
+        <MappingSetForm
+          initial={
+            copied
+              ? {
+                  name: copied.name,
+                  description: copied.description ?? '',
+                  accounts: Object.fromEntries(
+                    mappings.map((mapping) => [mapping.role, mapping.accountId]),
+                  ),
+                }
+              : undefined
+          }
+          accounts={options.value.accounts}
+          truncated={options.value.truncated}
+          cancelHref={copied ? `/accounting/mapping-sets/${copied.id}` : '/accounting/mapping-sets'}
+          contextOrganisationId={resolved?.context.organization.id}
+        />
       </PageStack>
     </>
   );

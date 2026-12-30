@@ -5,11 +5,9 @@ import { unstable_rethrow } from 'next/navigation';
 import { useForm, useFormState } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import NextLink from '@/components/navigation/next-link';
+import { WizardForm, type WizardStep } from '@/components/data-display/wizard-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import type { ActionResult } from '@/lib/api/action-result';
 import { applyFieldErrors } from '@/lib/apply-field-errors';
@@ -17,6 +15,7 @@ import {
   ACCOUNT_ROLES,
   canHoldRole,
   type AccountRole,
+  type AccountRoleCode,
   type MappableAccount,
 } from '../account-roles';
 import { amendMappingSetAction, createMappingSetAction } from '../mapping-actions';
@@ -30,6 +29,66 @@ const TRUNCATED =
 const UNSUITABLE = "One role has an account it can't use any more. Choose another, or clear it.";
 
 const ROLES: readonly AccountRole[] = ACCOUNT_ROLES;
+const TEXT_FIELDS = ['code', 'name', 'description'] as const;
+
+const FIRST: WizardStep = { label: 'The set', helper: 'What the set is called' };
+
+/** The roles by what they are for, at most eight a step. Every role is in exactly one group: the
+ * type refuses a missing one, and the unit test a repeated one. */
+export const ROLE_STEPS = [
+  {
+    label: 'Cash',
+    helper: 'Money held, on its way or not yet explained',
+    roles: [
+      'CASH',
+      'SETTLEMENT',
+      'CLEARING',
+      'PAYOUTS_CLEARING',
+      'TRANSIT',
+      'SUSPENSE',
+      'CASH_OVER_SHORT',
+    ],
+  },
+  {
+    label: 'Loans',
+    helper: 'What members borrow, its interest and its losses',
+    roles: [
+      'PRINCIPAL',
+      'INTEREST_RECEIVABLE',
+      'INTEREST_INCOME',
+      'INTEREST_IN_SUSPENSE',
+      'LOSS_ALLOWANCE',
+      'IMPAIRMENT_EXPENSE',
+      'RECOVERY_INCOME',
+    ],
+  },
+  {
+    label: 'Fees',
+    helper: 'Charges and penalties',
+    roles: ['FEES', 'FEES_RECEIVABLE', 'PENALTY_INCOME'],
+  },
+  {
+    label: "Members' money",
+    helper: 'Savings, shares and what is owed to members',
+    roles: [
+      'MEMBER_DEPOSITS',
+      'SHARE_CAPITAL',
+      'INTEREST_EXPENSE',
+      'INTEREST_PAYABLE',
+      'DIVIDEND_RESERVE',
+      'MEMBER_PAYABLE',
+      'TAX_PAYABLE',
+    ],
+  },
+] as const satisfies readonly (WizardStep & { roles: readonly AccountRoleCode[] })[];
+
+const STEPS: readonly WizardStep[] = [FIRST, ...ROLE_STEPS];
+
+/** The roles a step asks for: none on the first. */
+const rolesAt = (step: number): readonly AccountRole[] => {
+  const codes: readonly string[] = ROLE_STEPS[step - 1]?.roles ?? [];
+  return codes.flatMap((code) => ROLES.find((role) => role.value === code) ?? []);
+};
 
 interface MappingSetFormProps {
   /** Edit: the draft being changed. Its code is fixed. */
@@ -43,8 +102,8 @@ interface MappingSetFormProps {
 }
 
 /**
- * Create or edit a mapping set: the text fields, then one optional account for each of the 20
- * roles. One idempotency key per mount, so a retry replays. A save replaces every account.
+ * Create or edit a mapping set: the text fields, then one optional account for each of the 24
+ * roles, a few on each step. One idempotency key per mount, so a retry replays. A save replaces every account.
  */
 export function MappingSetForm({
   draft,
@@ -55,17 +114,19 @@ export function MappingSetForm({
   contextOrganisationId,
 }: MappingSetFormProps) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const { control, register, handleSubmit, setError, trigger } = useForm<MappingSetFormValues>({
-    resolver: zodResolver(mappingSetFormSchema),
-    defaultValues: {
-      code: draft?.code ?? '',
-      name: initial?.name ?? '',
-      description: initial?.description ?? '',
-      accounts: Object.fromEntries(
-        ROLES.map((role) => [role.value, initial?.accounts[role.value] ?? '']),
-      ),
-    },
-  });
+  const [step, setStep] = useState(0);
+  const { control, register, handleSubmit, setError, clearErrors, trigger, getValues } =
+    useForm<MappingSetFormValues>({
+      resolver: zodResolver(mappingSetFormSchema),
+      defaultValues: {
+        code: draft?.code ?? '',
+        name: initial?.name ?? '',
+        description: initial?.description ?? '',
+        accounts: Object.fromEntries(
+          ROLES.map((role) => [role.value, initial?.accounts[role.value] ?? '']),
+        ),
+      },
+    });
   useUnsavedForm(control);
   const { errors } = useFormState({ control });
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
@@ -89,20 +150,40 @@ export function MappingSetForm({
   );
   const failure = state && !state.ok ? state : null;
 
+  // A refused code, name or description is on the first step: go back to it, whoever is looking.
+  const [handled, setHandled] = useState(failure);
+  if (failure !== handled) {
+    setHandled(failure);
+    if (failure && TEXT_FIELDS.some((name) => name in failure.fieldErrors)) setStep(0);
+  }
   useEffect(() => {
-    if (failure) applyFieldErrors(setError, failure.fieldErrors, ['code', 'name', 'description']);
+    if (failure) applyFieldErrors(setError, failure.fieldErrors, [...TEXT_FIELDS]);
   }, [failure, setError]);
 
-  const onValid = (values: MappingSetFormValues) => {
-    const chosen = Object.entries(values.accounts).filter(([, id]) => id !== '');
-    const unsuitable = ROLES.find((role) => {
-      const account = accounts.find((candidate) => candidate.id === values.accounts[role.value]);
-      return account !== undefined && !canHoldRole(account, role);
+  /** Whether every account chosen on a step can still hold its role. */
+  const suitable = (at: number) =>
+    rolesAt(at).every((role) => {
+      const id = getValues(`accounts.${role.value}`);
+      const account = accounts.find((candidate) => candidate.id === id);
+      return account === undefined || canHoldRole(account, role);
     });
-    if (unsuitable) {
+
+  const onContinue = async () => {
+    if (step === 0 && !(await trigger([...TEXT_FIELDS], { shouldFocus: true }))) return;
+    if (!suitable(step)) {
       setError('root', { message: UNSUITABLE });
       return;
     }
+    clearErrors();
+    setStep(step + 1);
+  };
+
+  const onValid = (values: MappingSetFormValues) => {
+    if (!suitable(step)) {
+      setError('root', { message: UNSUITABLE });
+      return;
+    }
+    const chosen = Object.entries(values.accounts).filter(([, id]) => id !== '');
     const formData = new FormData();
     formData.set('idempotencyKey', idempotencyKey);
     if (draft) formData.set('rowVersion', String(draft.rowVersion));
@@ -120,82 +201,94 @@ export function MappingSetForm({
   const listMessage: unknown = errors.accounts?.message;
   const accountsMessage = typeof listMessage === 'string' ? listMessage : null;
 
+  const last = step === STEPS.length - 1;
+  const alerts = [
+    failure && (
+      <Alert key="failure" severity="error">
+        {failure.formError}
+        {failure.requestId && ` Reference: ${failure.requestId}`}
+      </Alert>
+    ),
+    errors.root?.message && (
+      <Alert key="unsuitable" severity="error">
+        {errors.root.message}
+      </Alert>
+    ),
+    last && accountsMessage && (
+      <Alert key="accounts" severity="error">
+        {accountsMessage}
+      </Alert>
+    ),
+    step > 0 && truncated && (
+      <Alert key="truncated" severity="info">
+        {TRUNCATED}
+      </Alert>
+    ),
+  ].filter(Boolean);
+
   return (
-    <Box
-      component="form"
-      noValidate
+    <WizardForm
+      label={draft ? 'Edit mapping set' : 'New mapping set'}
+      steps={STEPS}
+      active={step}
       onSubmit={(event) => {
-        void handleSubmit(onValid)(event);
+        if (last) {
+          void handleSubmit(onValid)(event);
+          return;
+        }
+        event.preventDefault();
+        void onContinue();
       }}
-      sx={{ p: 4.5, display: 'grid', gap: 4 }}
+      onBack={() => {
+        clearErrors('root');
+        setStep(step - 1);
+      }}
+      cancelHref={cancelHref}
+      submitLabel={draft ? 'Save changes' : 'Create draft'}
+      pending={pending}
+      alerts={alerts.length > 0 ? alerts : undefined}
     >
-      {failure && (
-        <Alert severity="error">
-          {failure.formError}
-          {failure.requestId && ` Reference: ${failure.requestId}`}
-        </Alert>
-      )}
-      {errors.root?.message && <Alert severity="error">{errors.root.message}</Alert>}
-      <Box sx={{ display: 'grid', gap: 4, maxWidth: 640 }}>
-        <TextField
-          label="Code"
-          required
-          disabled={draft !== undefined}
-          {...register('code')}
-          error={Boolean(errors.code)}
-          helperText={
-            errors.code?.message ??
-            (draft
-              ? "A set's code can't change."
-              : 'Capital letters, digits, dots, underscores or hyphens, e.g. KE-LOANS-1. Once the set is approved, its code can never be used again.')
-          }
-          slotProps={{ htmlInput: { maxLength: 64, spellCheck: false } }}
-        />
-        <TextField
-          label="Name"
-          required
-          {...register('name')}
-          error={Boolean(errors.name)}
-          helperText={errors.name?.message}
-          slotProps={{ htmlInput: { maxLength: 200 } }}
-        />
-        <TextField
-          label="Description"
-          multiline
-          minRows={2}
-          {...register('description')}
-          error={Boolean(errors.description)}
-          helperText={errors.description?.message}
-          slotProps={{ htmlInput: { maxLength: 1000 } }}
-        />
-      </Box>
-      <Box component="section" aria-labelledby="mapping-roles-heading">
-        <Typography id="mapping-roles-heading" component="h2" variant="h5">
-          Accounts by role
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-          Choose the account each role posts to. Leave a role blank if your posting rules don&apos;t
-          use it. Each list shows only the accounts that can hold the role.
-        </Typography>
-        {truncated && (
-          <Alert severity="info" sx={{ mt: 3 }}>
-            {TRUNCATED}
-          </Alert>
-        )}
-        {accountsMessage && (
-          <Alert severity="error" sx={{ mt: 3 }}>
-            {accountsMessage}
-          </Alert>
-        )}
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 4,
-            mt: 4,
-            gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-          }}
-        >
-          {ROLES.map((role) => (
+      {step === 0 ? (
+        <>
+          <TextField
+            label="Code"
+            required
+            disabled={draft !== undefined}
+            {...register('code')}
+            error={Boolean(errors.code)}
+            helperText={
+              errors.code?.message ??
+              (draft
+                ? "A set's code can't change."
+                : 'Capital letters, digits, dots, underscores or hyphens, e.g. KE-LOANS-1. Once the set is approved, its code can never be used again.')
+            }
+            slotProps={{ htmlInput: { maxLength: 64, spellCheck: false } }}
+          />
+          <TextField
+            label="Name"
+            required
+            {...register('name')}
+            error={Boolean(errors.name)}
+            helperText={errors.name?.message}
+            slotProps={{ htmlInput: { maxLength: 200 } }}
+          />
+          <TextField
+            label="Description"
+            multiline
+            minRows={2}
+            {...register('description')}
+            error={Boolean(errors.description)}
+            helperText={errors.description?.message}
+            slotProps={{ htmlInput: { maxLength: 1000 } }}
+          />
+        </>
+      ) : (
+        <>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Leave a role blank if your posting rules don&apos;t use it. Each list shows only the
+            accounts that can hold the role.
+          </Typography>
+          {rolesAt(step).map((role) => (
             <RoleAccountPicker
               key={role.value}
               control={control}
@@ -204,16 +297,8 @@ export function MappingSetForm({
               accounts={accounts}
             />
           ))}
-        </Box>
-      </Box>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 2 }}>
-        <Button component={NextLink} href={cancelHref} variant="outlined" disabled={pending}>
-          Cancel
-        </Button>
-        <Button type="submit" variant="contained" loading={pending}>
-          {draft ? 'Save changes' : 'Create draft'}
-        </Button>
-      </Box>
-    </Box>
+        </>
+      )}
+    </WizardForm>
   );
 }

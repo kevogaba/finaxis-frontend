@@ -20,7 +20,7 @@ export const mappingSetFields = {
   description: z.string().trim().max(1000, 'Keep the description to 1,000 characters.'),
 };
 
-/** The form: one account, or none, for each of the 20 roles. */
+/** The form: one account, or none, for each of the 24 roles. */
 export const mappingSetFormSchema = z
   .object({ ...mappingSetFields, accounts: z.record(z.string(), optionalAccount) })
   .refine((values) => Object.values(values.accounts).some((id) => id !== ''), {

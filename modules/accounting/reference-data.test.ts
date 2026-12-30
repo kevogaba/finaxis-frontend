@@ -74,6 +74,9 @@ describe('accounting reference data (contract B.4)', () => {
       'RETAINED_EARNINGS',
       'STATUTORY_RESERVE',
       'INTER_BRANCH',
+      'RECEIPTS_CLEARING',
+      'PAYOUTS_CLEARING',
+      'CASH_OVER_SHORT',
     ]);
     expect(values(CONTROL_SUBLEDGER_KINDS)).toEqual([
       'SAVINGS_DEPOSITS',
@@ -95,6 +98,9 @@ describe('accounting reference data (contract B.4)', () => {
     expect(labelFor(DESIGNATIONS, 'RETAINED_EARNINGS')).toBe('Retained earnings');
     expect(labelFor(DESIGNATIONS, 'STATUTORY_RESERVE')).toBe('Statutory reserve');
     expect(labelFor(DESIGNATIONS, 'INTER_BRANCH')).toBe('Inter-branch');
+    expect(labelFor(DESIGNATIONS, 'RECEIPTS_CLEARING')).toBe('Receipts clearing');
+    expect(labelFor(DESIGNATIONS, 'PAYOUTS_CLEARING')).toBe('Payouts clearing');
+    expect(labelFor(DESIGNATIONS, 'CASH_OVER_SHORT')).toBe('Cash over and short');
     expect(labelFor(GL_ACCOUNT_STATUSES, 'PENDING_APPROVAL')).toBe('Pending approval');
     expect(labelFor(CONTROL_SUBLEDGER_KINDS, 'ACCRUED_INTEREST_RECEIVABLE')).toBe(
       'Accrued interest receivable',

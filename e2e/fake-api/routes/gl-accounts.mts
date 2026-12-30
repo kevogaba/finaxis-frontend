@@ -44,6 +44,9 @@ const DESIGNATIONS: readonly string[] = [
   'RETAINED_EARNINGS',
   'STATUTORY_RESERVE',
   'INTER_BRANCH',
+  'RECEIPTS_CLEARING',
+  'PAYOUTS_CLEARING',
+  'CASH_OVER_SHORT',
 ];
 const SUBLEDGER_KINDS: readonly string[] = [
   'SAVINGS_DEPOSITS',
@@ -598,6 +601,10 @@ function requireDesignationShape(
 ): void {
   if (account.designation === null) return;
   const pnl = account.accountClass === 'INCOME' || account.accountClass === 'EXPENSE';
+  const clearing =
+    account.balanceWatch === 'CLEARING' &&
+    !account.isContraAccount &&
+    !account.manualPostingAllowed;
   const shapes: Record<string, boolean> = {
     FX_ROUNDING: pnl && account.manualPostingAllowed,
     FX_REVALUATION: pnl && !account.manualPostingAllowed,
@@ -613,6 +620,9 @@ function requireDesignationShape(
       !account.manualPostingAllowed &&
       account.balanceWatch === null &&
       !account.isMonetary,
+    RECEIPTS_CLEARING: clearing,
+    PAYOUTS_CLEARING: clearing,
+    CASH_OVER_SHORT: pnl && !account.isContraAccount && !account.manualPostingAllowed,
   };
   const fits =
     shapes[account.designation] === true &&

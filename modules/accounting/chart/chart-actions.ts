@@ -222,6 +222,15 @@ const TRANSITION_FAILURES: Record<Transition, Failures> = {
     inter_branch_account_in_use: {
       formError: "This is the inter-branch account, so it can't be deactivated.",
     },
+    receipts_clearing_account_in_use: {
+      formError: "This is the receipts clearing account, so it can't be deactivated.",
+    },
+    payouts_clearing_account_in_use: {
+      formError: "This is the payouts clearing account, so it can't be deactivated.",
+    },
+    cash_over_short_account_in_use: {
+      formError: "This is the cash over and short account, so it can't be deactivated.",
+    },
     gl_account_referenced_by_mapping_set: {
       formError: 'An approved account mapping set uses this account.',
     },
