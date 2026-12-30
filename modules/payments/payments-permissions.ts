@@ -52,12 +52,33 @@ export const CHECKOFF_PREPARE = 'checkoff.prepare';
 /** Approving that some of an employer's staff stay unpaid. */
 export const CHECKOFF_APPROVE = 'checkoff.approve';
 
-/** The Payments reads a grant at one branch opens too. */
+/** What decides a request in Payments, any of which opens Approvals. What employers paid and
+ * the society's own accounts are decided only for the whole institution. */
+export const PAYMENT_APPROVE_CODES: readonly string[] = [
+  TELLER_TRANSACTION_APPROVE,
+  TILL_SESSION_SUPERVISE,
+  CASH_TRANSFER_APPROVE,
+  RECEIPT_APPROVE_REVERSAL,
+  SUSPENSE_APPROVE,
+  PAYOUT_APPROVE,
+  CHECKOFF_APPROVE,
+  MEMBER_PAYOUT_ACCOUNT_APPROVE,
+  SETTLEMENT_ACCOUNT_APPROVE,
+];
+
+/** The Payments codes a grant at one branch opens a page with too. */
 export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [
   TILL_VIEW,
   TILL_SESSION_OPERATE,
   RECEIPT_VIEW,
   PAYOUT_VIEW,
+  TELLER_TRANSACTION_APPROVE,
+  TILL_SESSION_SUPERVISE,
+  CASH_TRANSFER_APPROVE,
+  RECEIPT_APPROVE_REVERSAL,
+  SUSPENSE_APPROVE,
+  PAYOUT_APPROVE,
+  MEMBER_PAYOUT_ACCOUNT_APPROVE,
 ];
 
 export const viewsTills = (holder: PermissionHolder): boolean => canAnywhere(holder, TILL_VIEW);
