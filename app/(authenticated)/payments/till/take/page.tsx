@@ -14,17 +14,18 @@ import { load } from '@/lib/api/load';
 import { getBranchIndex } from '@/lib/api/lookups';
 import { toSearchParams } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { formatBusinessDate, shortId } from '@/lib/format';
+import { shortId } from '@/lib/format';
 import { getMember } from '@/modules/members/record/member-record-service';
 import { getMyTill } from '@/modules/payments/my-till/my-till-service';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import { operatesTills } from '@/modules/payments/payments-permissions';
-import type { SplitRow } from '@/modules/payments/receipts/components/split-table';
 import { StartCashForm } from '@/modules/payments/receipts/components/start-cash-form';
 import { TakeCashForm } from '@/modules/payments/receipts/components/take-cash-form';
 import {
+  branchesPaid,
   cashRefusal,
-  partName,
+  explainObligations,
+  obligationRows,
   reachesBranches,
   takeCashPath,
 } from '@/modules/payments/receipts/receipt-rules';
@@ -104,43 +105,15 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
   if (!read.ok) {
     return page(
       <Paper>
-        <ErrorState
-          problem={
-            read.problem.code === 'payments.receipt_member_left'
-              ? {
-                  ...read.problem,
-                  title: 'This member has left the institution',
-                  message: 'No money is taken for somebody who has left.',
-                }
-              : read.problem
-          }
-        />
+        <ErrorState problem={explainObligations(read.problem)} />
       </Paper>,
       who,
     );
   }
-  const { obligations, plan } = read.value;
   const branchLabel = (id: string) => branches.get(id)?.name ?? `Branch ${shortId(id)}`;
-  const rows = obligations.map((one): SplitRow => ({
-    name: partName(one.type, one.reference, one.name),
-    due: one.due,
-    accepts: one.accepts,
-    note:
-      [
-        one.dueSince && `Due since ${formatBusinessDate(one.dueSince, 'short')}`,
-        one.branchId !== till.branchId && `Kept at ${branchLabel(one.branchId)}`,
-      ]
-        .filter(Boolean)
-        .join(' · ') || null,
-  }));
-  const paidAt = obligations.flatMap(({ type, reference, branchId }) =>
-    plan?.parts.some((part) => part.type === type && part.reference === reference)
-      ? [branchId]
-      : [],
-  );
   return page(
     <PageStack>
-      {!reachesBranches(holder, till.branchId, paidAt) && (
+      {!reachesBranches(holder, till.branchId, branchesPaid(read.value)) && (
         <Alert severity="warning">
           Part of this goes to another branch, and your role doesn’t let you pass money on to it.
           Change the split, or ask a colleague who may.
@@ -161,7 +134,7 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
           memberId={memberId}
           amount={amount}
           read={read.value}
-          rows={rows}
+          rows={obligationRows(read.value, till.branchId, branchLabel)}
           contextOrganisationId={contextOrganisationId}
         />
       </SectionCard>

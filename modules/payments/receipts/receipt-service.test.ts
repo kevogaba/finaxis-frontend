@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const apiGet = vi.fn();
 const getEmployer = vi.fn();
 const getShareProduct = vi.fn();
+const listAccounts = vi.fn();
+const getBusinessDate = vi.fn();
 vi.mock('@/lib/api/tenant-api', () => ({
   apiGet: (...args: unknown[]) => apiGet(...args) as unknown,
 }));
@@ -21,9 +23,22 @@ vi.mock('@/modules/members/employers/employer-service', () => ({
 vi.mock('@/modules/shares/products/share-product-service', () => ({
   getShareProduct: (id: string) => getShareProduct(id) as unknown,
 }));
+vi.mock('../accounts/settlement-account-service', () => ({
+  listAccounts: (query: unknown) => listAccounts(query) as unknown,
+}));
+vi.mock('@/modules/administration/business-date/business-date-service', () => ({
+  getBusinessDate: () => getBusinessDate() as unknown,
+}));
 
-const { employerNames, getObligations, getReceipt, getSlip, namedParts } =
-  await import('./receipt-service');
+const {
+  businessToday,
+  employerNames,
+  getObligations,
+  getReceipt,
+  getSlip,
+  namedParts,
+  receivingAccounts,
+} = await import('./receipt-service');
 
 const ID = '5f000000-0000-4000-8000-000000000101';
 const everywhere = (...codes: string[]) => ({ permissions: codes, tenantPermissions: codes });
@@ -71,5 +86,42 @@ describe('receipt service', () => {
     ]);
     getShareProduct.mockRejectedValue(new Error('down'));
     await expect(names('share_product.view')).resolves.toEqual(['Shares', 'Held for the member']);
+  });
+
+  it('offers the accounts in use at the branches where the holder records money', async () => {
+    const account = (id: string, kind: string, branchId: string) => ({
+      ...{ id, kind, branchId, name: `Account ${id}`, code: id, currencyCode: 'KES' },
+    });
+    listAccounts.mockResolvedValue({
+      items: [
+        account('B', 'BANK', 'hq'),
+        account('A', 'MOBILE_MONEY_FLOAT', 'hq'),
+        account('C', 'CHEQUE_CLEARING', 'hq'),
+        account('D', 'BANK', 'west'),
+      ],
+      page: { totalItems: 101 },
+    });
+    const codes = ['receipt.record', 'receipt.view'];
+    const holder = {
+      permissions: codes,
+      branchPermissions: Object.fromEntries(codes.map((code) => [code, ['hq']])),
+    };
+    await expect(receivingAccounts(holder)).resolves.toEqual({
+      options: [
+        { value: 'A', label: 'Account A (A)' },
+        { value: 'B', label: 'Account B (B)' },
+      ],
+      ...{ truncated: true, currencyCode: 'KES' },
+    });
+    await expect(receivingAccounts(everywhere())).resolves.toMatchObject({
+      ...{ options: [], currencyCode: null },
+    });
+  });
+
+  it('leaves the day to the platform when today can’t be read', async () => {
+    getBusinessDate.mockResolvedValue({ date: '07-09-2026' });
+    await expect(businessToday()).resolves.toBe('2026-09-07');
+    getBusinessDate.mockRejectedValue(new Error('no'));
+    await expect(businessToday()).resolves.toBe('9999-12-31');
   });
 });

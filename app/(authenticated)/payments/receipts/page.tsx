@@ -7,6 +7,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
+import { HeaderActions } from '@/components/data-display/header-actions';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -33,7 +34,9 @@ import {
 import {
   CHANNEL_LABELS,
   RECEIPT_STATUS_LABELS,
+  RECEIVE_PATH,
   RECEIPTS_PATH,
+  recordsReceipts,
   SCOPED_RECEIPTS_NOTE,
 } from '@/modules/payments/receipts/receipt-rules';
 import { employerNames, listReceipts } from '@/modules/payments/receipts/receipt-service';
@@ -125,6 +128,14 @@ export default async function ReceiptsPage({ searchParams }: ReceiptsPageProps) 
         eyebrow="Payments"
         title={TITLE}
         description="All money that came in, and what it paid."
+        actions={
+          recordsReceipts(holder) && (
+            <HeaderActions
+              subject="receipts"
+              primary={{ id: 'record', label: 'Record money received', href: RECEIVE_PATH }}
+            />
+          )
+        }
       />
       <ListNavigationProvider>
         <Paper sx={{ overflow: 'hidden', position: 'relative' }}>

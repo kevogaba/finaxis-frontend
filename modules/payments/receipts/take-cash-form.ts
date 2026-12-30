@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { compareAmounts, subtractAmounts, sumAmounts } from '@/lib/accounting/money';
+import { toWireDate } from '@/lib/accounting/wire-date';
 import { cashLimitProblem } from '../cash-limit';
 import { cashAmount } from '../transfers/transfer-form';
 import { OBLIGATION_TYPES, type MemberObligations } from './receipt-contract';
-import { counterReference } from './receipt-rules';
+import { counterReference, type Payer } from './receipt-rules';
 
-/** What taking a member's cash asks, read by the forms and by their Server Actions. */
+/** What taking a member's cash asks, and what it pays, read by the forms and by their Server Actions. */
 
-export const SLIP_NUMBER_MAX = 100;
+export const REFERENCE_MAX = 100;
 export const PAYER_MAX = 200;
 
 /** Who pays and how much. `asksMember` is off once the member is known. */
@@ -43,20 +44,33 @@ export function leftOver(total: string, parts: readonly { amount: string }[]): s
   return compareAmounts(left, '0') < 0 ? null : left;
 }
 
-/** `accepts` is the most each row takes, in the order of the rows, where the page knows it. */
-export const takeCashSchema = (
+const referenceText = z
+  .string()
+  .trim()
+  .max(REFERENCE_MAX, `Keep this to ${REFERENCE_MAX} characters.`);
+
+/** `accepts` is the most each row takes, in the order of the rows, where the page knows it. `today`
+ * is set for money already in an account, which names the day it arrived and the bank's reference. */
+export const paymentSchema = (
   currencyCode: string,
   total: string,
   accepts: readonly (string | null)[] = [],
+  today?: string,
 ) =>
   z
     .object({
-      slipNumber: z
-        .string()
-        .trim()
-        .max(SLIP_NUMBER_MAX, `Keep this to ${SLIP_NUMBER_MAX} characters.`),
+      reference:
+        today === undefined
+          ? referenceText
+          : referenceText.min(1, 'Enter the reference the bank or provider gave.'),
+      arrivedOn:
+        today === undefined
+          ? z.string()
+          : z.iso
+              .date({ error: 'Enter the day the money arrived.' })
+              .refine((day) => day <= today, "This is after today's business date."),
       payer: z.string().trim().max(PAYER_MAX, `Keep this to ${PAYER_MAX} characters.`),
-      /** Whether the teller says what the money pays, instead of the by-laws. */
+      /** Whether somebody says what the money pays, instead of the by-laws. */
       changed: z.boolean(),
       parts: z.array(
         z.object({
@@ -86,20 +100,40 @@ export const takeCashSchema = (
         refuse(last, 'This gives away more than the member paid.');
       }
     });
-export type TakeCashValues = z.output<ReturnType<typeof takeCashSchema>>;
+export type PaymentValues = z.output<ReturnType<typeof paymentSchema>>;
 
-export function takeCashBody(
+/** What a payment pays, as somebody states it; nothing where the by-laws decide. */
+function statedSplit(total: string, { changed, parts: rows }: PaymentValues) {
+  if (!changed) return {};
+  const parts = rows.filter(({ amount }) => /[1-9]/.test(amount));
+  return { split: { parts, held: leftOver(total, parts) ?? '0' } };
+}
+
+export const takeCashBody = (
   memberId: string,
   total: string,
-  values: TakeCashValues,
+  values: PaymentValues,
   idempotencyKey: string,
-) {
-  const parts = values.parts.filter(({ amount }) => /[1-9]/.test(amount));
-  return {
-    member_id: memberId,
-    amount: total,
-    reference: values.slipNumber || counterReference(idempotencyKey),
-    payer_reference: values.payer || null,
-    ...(values.changed && { split: { parts, held: leftOver(total, parts) ?? '0' } }),
-  };
-}
+) => ({
+  member_id: memberId,
+  amount: total,
+  reference: values.reference || counterReference(idempotencyKey),
+  payer_reference: values.payer || null,
+  ...statedSplit(total, values),
+});
+
+/** Money already in an account. Neither id is sent for money nobody is known to own. */
+export const receiveBody = (
+  accountId: string,
+  payer: Payer,
+  total: string,
+  values: PaymentValues,
+) => ({
+  settlement_account_id: accountId,
+  ...(payer.from === 'member' && { member_id: payer.id, ...statedSplit(total, values) }),
+  ...(payer.from === 'employer' && { employer_id: payer.id }),
+  amount: total,
+  reference: values.reference,
+  value_date: toWireDate(values.arrivedOn),
+  payer_reference: values.payer || null,
+});

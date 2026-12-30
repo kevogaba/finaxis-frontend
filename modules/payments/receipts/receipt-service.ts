@@ -1,14 +1,23 @@
 import 'server-only';
 import { cache } from 'react';
-import { canAnywhere, canTenantWide, type PermissionHolder } from '@/auth/permissions';
+import {
+  canActAtBranch,
+  canAnywhere,
+  canTenantWide,
+  type PermissionHolder,
+} from '@/auth/permissions';
+import { fromWireDate } from '@/lib/accounting/wire-date';
 import { load } from '@/lib/api/load';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { getBusinessDate } from '@/modules/administration/business-date/business-date-service';
 import { getEmployer } from '@/modules/members/employers/employer-service';
 import { EMPLOYER_VIEW } from '@/modules/members/members-permissions';
 import { getShareProduct } from '@/modules/shares/products/share-product-service';
 import { SHARE_PRODUCT_VIEW } from '@/modules/shares/shares-permissions';
+import { listAccounts, type Choices } from '../accounts/settlement-account-service';
+import { RECEIPT_RECORD } from '../payments-permissions';
 import {
   memberObligationsSchema,
   receiptDetailsSchema,
@@ -18,6 +27,7 @@ import {
 } from './receipt-contract';
 import { receiptListApiPath, RECEIPTS_API, type ReceiptQuery } from './receipt-query';
 import { partName } from './receipt-rules';
+import { LAST_DAY } from './receive-form';
 
 export const listReceipts = (query: ReceiptQuery) =>
   apiGet(receiptListApiPath(query), receiptPageSchema);
@@ -71,4 +81,33 @@ export async function namedParts<P extends { type: PartType; reference: string }
       };
     }),
   );
+}
+
+const ACCOUNTS_READ = 100;
+
+/** The accounts in use whose money the holder may record, by name: one page of 100. `currencyCode` is
+ * the institution's own, in which every one of them is kept. */
+export async function receivingAccounts(
+  holder: PermissionHolder,
+): Promise<Choices & { currencyCode: string | null }> {
+  const { items, page } = await listAccounts({
+    ...{ status: 'APPROVED', page: 0, size: ACCOUNTS_READ },
+  });
+  const usable = items.filter(
+    ({ kind, branchId }) =>
+      kind !== 'CHEQUE_CLEARING' && canActAtBranch(holder, RECEIPT_RECORD, branchId),
+  );
+  return {
+    options: usable
+      .map(({ id, name, code }) => ({ value: id, label: `${name} (${code})` }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    truncated: page.totalItems > items.length,
+    currencyCode: usable[0]?.currencyCode ?? null,
+  };
+}
+
+/** Today's business date, `yyyy-mm-dd`; the last day there is where it can't be read. */
+export async function businessToday(): Promise<string> {
+  const read = await load(getBusinessDate());
+  return read.ok ? fromWireDate(read.value.date) : LAST_DAY;
 }

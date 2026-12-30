@@ -5,14 +5,21 @@ import {
   splitRows,
   startCashSchema,
   takeCashBody,
-  takeCashSchema,
+  paymentSchema,
 } from './take-cash-form';
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
 const part = (amount: string, reference = 'a') => ({ type: 'SHARES' as const, reference, amount });
-const values = (over = {}) => ({ slipNumber: '', payer: '', changed: false, parts: [], ...over });
+const values = (over = {}) => ({
+  reference: '',
+  arrivedOn: '',
+  payer: '',
+  changed: false,
+  parts: [],
+  ...over,
+});
 const messages = (parts: ReturnType<typeof part>[], accepts?: (string | null)[]) =>
-  takeCashSchema('KES', '1000', accepts)
+  paymentSchema('KES', '1000', accepts)
     .safeParse(values({ changed: true, parts }))
     .error?.issues.map(({ path, message }) => [path.join('.'), message]) ?? [];
 
@@ -53,7 +60,7 @@ describe('taking cash', () => {
     expect(messages([part('x')])).toHaveLength(1);
     // The by-laws' own split is not the teller's to get wrong.
     const usual = values({ parts: [part('x')] });
-    expect(takeCashSchema('KES', '1000').safeParse(usual).success).toBe(true);
+    expect(paymentSchema('KES', '1000').safeParse(usual).success).toBe(true);
   });
 
   it('states a split only when the teller changed it', () => {
@@ -64,7 +71,7 @@ describe('taking cash', () => {
       payer_reference: null,
     });
     const changed = values({
-      ...{ changed: true, slipNumber: 'SLIP-1', payer: 'A neighbour' },
+      ...{ changed: true, reference: 'SLIP-1', payer: 'A neighbour' },
       parts: [part('300'), part('', 'b'), part('0.00', 'c')],
     });
     const body = takeCashBody('m', '1000', changed, KEY);

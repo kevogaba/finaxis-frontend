@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { HeldTill } from '../tills/till-contract';
+import type { MemberObligations } from './receipt-contract';
 import {
+  branchesPaid,
   cashRefusal,
   counterReference,
+  explainObligations,
+  obligationRows,
   partName,
   reachesBranches,
+  recordsReceipts,
   takeCashPath,
   typedReference,
 } from './receipt-rules';
@@ -65,5 +70,37 @@ describe('receipt rules', () => {
     expect(reachesBranches({ permissions: codes, tenantPermissions: codes }, 'hq', ['west'])).toBe(
       true,
     );
+  });
+
+  it('lists what a member can pay, and where it is kept when that is elsewhere', () => {
+    const one = { type: 'SHARES', due: '3000', dueSince: null, accepts: null, name: 'Shares' };
+    const read = {
+      obligations: [
+        { ...one, reference: 'a', branchId: 'hq', dueSince: '01-08-2026' },
+        { ...one, reference: 'b', branchId: 'west' },
+      ],
+      plan: { parts: [{ type: 'SHARES', reference: 'b', amount: '10' }], held: '0' },
+    } as unknown as MemberObligations;
+    const notes = obligationRows(read, 'hq', (id) => id.toUpperCase()).map(({ note }) => note);
+    expect(notes).toEqual([expect.stringMatching(/^Due since .*Aug/), 'Kept at WEST']);
+    expect(branchesPaid(read)).toEqual(['west']);
+    expect(branchesPaid({ ...read, plan: null })).toEqual([]);
+  });
+
+  it('records money in accounts only for who can choose one', () => {
+    const codes = ['receipt.view', 'receipt.record', 'settlement_account.view'];
+    const everywhere = (held: string[]) => ({ permissions: held, tenantPermissions: held });
+    expect(recordsReceipts(everywhere(codes))).toBe(true);
+    for (const code of codes) {
+      expect(recordsReceipts(everywhere(codes.filter((held) => held !== code)))).toBe(false);
+    }
+  });
+
+  it('says that a member who left pays nothing', () => {
+    const problem = { code: 'payments.receipt_member_left', title: 'x', message: 'y' };
+    const view = (code: string) =>
+      explainObligations({ ...problem, code } as Parameters<typeof explainObligations>[0]);
+    expect(view(problem.code).title).toContain('has left');
+    expect(view('other').title).toBe('x');
   });
 });

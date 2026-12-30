@@ -19,8 +19,8 @@ import { AMOUNT, audit, findTill, money, notValid, openDay, pathId, refuse } fro
 import { SESSIONS, unseen, writer } from './tills.mts';
 
 /**
- * Money received and what it paid, its slip, what a payment would pay, and taking cash at the
- * caller's own till (platform #573 and #578: `ReceiptController`, `MemberObligationController`,
+ * Money received and what it paid, its slip, what a payment would pay, recording money that is
+ * already in an account, and taking cash at the caller's own till (platform #573 and #578: `ReceiptController`, `MemberObligationController`,
  * `TellerController`). Mirrors the platform's status codes and check order.
  *
  * Not modelled: a product that declines its part, the approvals above a teller's limit (a cash
@@ -257,6 +257,116 @@ function statedPlan(value: unknown, open: readonly FakeObligation[], amount: num
   return { parts, held };
 }
 
+/** Pays what a member can pay, as stated or as the by-laws have it, and holds the rest for them. */
+function paid(
+  access: AccessContext,
+  member: FakeMember,
+  branchId: string,
+  amount: number,
+  split: unknown,
+): { byPolicy: boolean; parts: FakeReceiptPart[] } {
+  const open = owedBy(access, member.id);
+  const byPolicy = split === undefined || split === null;
+  const plan = byPolicy ? planOf(open, amount) : statedPlan(split, open, amount);
+  if (plan.parts.some(({ obligation }) => obligation.branchId !== branchId)) {
+    requirePermission(access, 'journal.post_inter_branch');
+  }
+  const parts: FakeReceiptPart[] = plan.parts.map((part) => {
+    const { obligation } = part;
+    obligation.due = String(Math.max(0, Number(obligation.due) - part.amount));
+    return {
+      ...{ id: randomUUID(), type: obligation.type, reference: obligation.reference },
+      ...{ branchId: obligation.branchId, amount: String(part.amount) },
+    };
+  });
+  if (plan.held > 0) {
+    parts.push({
+      ...{ id: randomUUID(), type: 'HELD', reference: member.id },
+      ...{ branchId: member.homeBranchId, amount: String(plan.held) },
+    });
+  }
+  return { byPolicy, parts };
+}
+
+function keep(
+  access: AccessContext,
+  made: Omit<FakeReceipt, 'id' | 'organisationId' | 'number' | 'recordedBy' | 'reversedAt'>,
+): FakeReceipt {
+  const receipts = (access.state.receipts ??= []);
+  const receipt: FakeReceipt = {
+    ...{ id: randomUUID(), organisationId: access.organisation.id },
+    number: `R${String(200 + receipts.length).padStart(8, '0')}`,
+    ...{ recordedBy: access.claims.userId, reversedAt: null },
+    ...made,
+  };
+  receipts.push(receipt);
+  audit(access, 'RECEIPT', receipt.id, 'receipt.record');
+  return receipt;
+}
+
+/** Money already in a bank account or float: a member's, an employer's, or nobody's yet. */
+async function receive(context: RouteContext): Promise<void> {
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, [
+    ...['settlement_account_id', 'member_id', 'employer_id', 'amount', 'reference'],
+    ...['value_date', 'payer_reference', 'split'],
+  ]);
+  const accountId = stringField(body, 'settlement_account_id', { required: true }) ?? '';
+  const memberId = stringField(body, 'member_id', { required: false });
+  const employerId = stringField(body, 'employer_id', { required: false });
+  const given = stringField(body, 'amount', { required: true }) ?? '';
+  const reference = (stringField(body, 'reference', { required: true }) ?? '').trim().toUpperCase();
+  const arrived = stringField(body, 'value_date', { required: true }) ?? '';
+  const payer = stringField(body, 'payer_reference', { required: false });
+  const ids = [accountId, memberId, employerId].filter((id) => id !== null);
+  if (!ids.every((id) => UUID.test(id)) || !AMOUNT.test(given)) throw notValid();
+  if (!/^\d{2}-\d{2}-\d{4}$/.test(arrived) || reference === '') throw notValid();
+  const access = writer(context, RECORD);
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      const { state, organisation } = access;
+      const visibility = mutationVisibility(access, RECORD);
+      const account = state.settlementAccounts?.find(
+        (one) => one.id === accountId && one.organisationId === organisation.id,
+      );
+      if (!account || !canSee(visibility, account.branchId)) throw unseen(visibility);
+      if (account.status !== 'APPROVED') {
+        throw refuse(409, 'settlement_account_not_approved', 'The account is not in use.');
+      }
+      if (account.kind === 'CHEQUE_CLEARING' || (memberId !== null && employerId !== null)) {
+        throw refuse(422, 'receipt_account_invalid', 'Not an account money is received in.');
+      }
+      const today = openDay(access);
+      const valueDate = isoOfWire(arrived);
+      if (valueDate > today) {
+        throw refuse(422, 'receipt_value_date_invalid', 'The money arrives after today.');
+      }
+      if (
+        receiptsOf(access).some((one) => one.accountId === accountId && one.reference === reference)
+      ) {
+        throw refuse(409, 'receipt_reference_conflict', 'The reference was used for this account.');
+      }
+      const amount = amountOf(given);
+      const member = memberId === null ? null : payingMember(access, memberId);
+      const { byPolicy, parts } =
+        member === null
+          ? { byPolicy: true, parts: [] }
+          : paid(access, member, account.branchId, amount, body.split);
+      const receipt = keep(access, {
+        channel: account.kind === 'BANK' ? 'BANK' : 'MOBILE_MONEY',
+        ...{ branchId: account.branchId, accountId, sessionId: null, memberId, employerId },
+        ...{ amount: given, byPolicy, parts, businessDate: today, valueDate, reference, payer },
+        status: member !== null ? 'ALLOCATED' : employerId !== null ? 'SPLIT' : 'IN_SUSPENSE',
+        recordedAt: new Date().toISOString(),
+      });
+      return detailsWire(receipt);
+    },
+    201,
+  );
+}
+
 async function takeCash(context: RouteContext): Promise<void> {
   const id = pathId(context, 'till_session_id');
   const raw = await readBody(context.req);
@@ -296,43 +406,19 @@ async function takeCash(context: RouteContext): Promise<void> {
       if (amount > TELLER_LIMIT) {
         throw refuse(403, 'authority_limit_exceeded', 'The amount is above your limit.');
       }
-      const open = owedBy(access, memberId);
-      const stated = body.split !== undefined && body.split !== null;
-      const plan = stated ? statedPlan(body.split, open, amount) : planOf(open, amount);
-      if (plan.parts.some(({ obligation }) => obligation.branchId !== till.branchId)) {
-        requirePermission(access, 'journal.post_inter_branch');
-      }
-      const parts: FakeReceiptPart[] = plan.parts.map(({ obligation, amount: paid }) => {
-        obligation.due = String(Math.max(0, Number(obligation.due) - paid));
-        return {
-          ...{ id: randomUUID(), type: obligation.type, reference: obligation.reference },
-          ...{ branchId: obligation.branchId, amount: String(paid) },
-        };
-      });
-      if (plan.held > 0) {
-        parts.push({
-          ...{ id: randomUUID(), type: 'HELD', reference: memberId },
-          ...{ branchId: member.homeBranchId, amount: String(plan.held) },
-        });
-      }
-      const receipts = (state.receipts ??= []);
+      const { byPolicy, parts } = paid(access, member, till.branchId, amount, body.split);
       const now = new Date().toISOString();
-      const receipt: FakeReceipt = {
-        ...{ id: randomUUID(), organisationId: access.organisation.id },
-        number: `R${String(200 + receipts.length).padStart(8, '0')}`,
+      const receipt = keep(access, {
         ...{ channel: 'CASH', branchId: till.branchId, accountId: null, sessionId: id },
-        ...{ memberId, employerId: null, amount: given, status: 'ALLOCATED', byPolicy: !stated },
+        ...{ memberId, employerId: null, amount: given, status: 'ALLOCATED', byPolicy },
         ...{ businessDate: session.businessDate, valueDate: session.businessDate },
-        ...{ reference, payer, recordedBy: access.claims.userId, recordedAt: now },
-        ...{ reversedAt: null, parts },
-      };
-      receipts.push(receipt);
+        ...{ reference, payer, recordedAt: now, parts },
+      });
       till.cashBalance = String(Number(till.cashBalance) + amount);
       (state.tillMovements ??= []).push({
         ...{ id: randomUUID(), sessionId: id, type: 'RECEIPT', amount: given, at: now },
         origin: { type: 'RECEIPT', id: receipt.id, number: receipt.number, memberId },
       });
-      audit(access, 'RECEIPT', receipt.id, 'receipt.record');
       return detailsWire(receipt);
     },
     201,
@@ -341,6 +427,7 @@ async function takeCash(context: RouteContext): Promise<void> {
 
 export const receiptRoutes: Route[] = [
   route('GET', '/api/v1/receipts', list),
+  route('POST', '/api/v1/receipts', receive),
   route('GET', '/api/v1/receipts/:receipt_id', (context) => {
     sendJson(context.res, 200, detailsWire(found(context).receipt));
   }),

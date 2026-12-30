@@ -63,3 +63,9 @@ selected branch where there is one, and reads the newest day of each. A till tak
 
 `GET /receipts` answers the ids of the member or employer. **Workaround:** the list reads each one on the page once, at most the
 page's size.
+
+## PG-11 (P2): who records money can't always choose where it is
+
+`POST /receipts` checks `receipt.record` at the account's branch, but the accounts are listed for `settlement_account.view`
+tenant-wide only. **Workaround:** Record money received is offered to who holds both, and its accounts are those of the
+branches where they may record.
