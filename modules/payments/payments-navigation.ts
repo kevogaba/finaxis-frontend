@@ -3,11 +3,13 @@ import CountertopsOutlined from '@mui/icons-material/CountertopsOutlined';
 import PointOfSaleOutlined from '@mui/icons-material/PointOfSaleOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
+import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
 import {
   PAYOUT_VIEW,
   RECEIPT_VIEW,
   SETTLEMENT_ACCOUNT_VIEW,
+  STATEMENT_VIEW,
   TILL_SESSION_OPERATE,
   TILL_VIEW,
 } from './payments-permissions';
@@ -47,6 +49,13 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     anyBranch: true,
     // The page's other tabs, with their records.
     ownPages: /^\/payments\/(cash-transfers|teller-approvals)(\/|$)/,
+  },
+  {
+    href: '/payments/statements',
+    label: 'Statements',
+    icon: RequestQuoteOutlined,
+    requiresAny: [STATEMENT_VIEW],
+    tenantWide: true,
   },
   {
     href: '/payments/accounts',

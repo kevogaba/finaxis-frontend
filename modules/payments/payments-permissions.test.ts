@@ -56,6 +56,15 @@ describe('access to Payments', () => {
     expect(pagesOf(holder, ['receipt.view'])).toEqual(['/payments/receipts']);
   });
 
+  it('opens on the statements for somebody who only reads those, tenant-wide', () => {
+    const holder = tenantWide('statement.view');
+    expect(holdsPaymentsAccess(holder)).toBe(true);
+    expect(paymentsLanding(holder)).toBe('/payments/statements');
+    expect(pagesOf(holder, ['statement.view'])).toEqual(['/payments/statements']);
+    const atBranch = { permissions: [], branchPermissions: { 'statement.view': ['branch-1'] } };
+    expect(holdsPaymentsAccess(atBranch)).toBe(false);
+  });
+
   it('opens on the payouts for a reader of those alone, at one branch too', () => {
     const atBranch = { permissions: [], branchPermissions: { 'payout.view': ['branch-1'] } };
     for (const holder of [tenantWide('payout.view'), atBranch]) {

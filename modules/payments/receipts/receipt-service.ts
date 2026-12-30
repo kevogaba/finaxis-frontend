@@ -7,7 +7,7 @@ import {
   type PermissionHolder,
 } from '@/auth/permissions';
 import { fromWireDate } from '@/lib/accounting/wire-date';
-import { load } from '@/lib/api/load';
+import { load, type Loaded } from '@/lib/api/load';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
@@ -106,8 +106,15 @@ export async function receivingAccounts(
   };
 }
 
-/** Today's business date, `yyyy-mm-dd`; the last day there is where it can't be read. */
-export async function businessToday(): Promise<string> {
+/** Today's business date, `yyyy-mm-dd`, or why it can't be read: for what compares with it. */
+export async function readToday(): Promise<Loaded<string>> {
   const read = await load(getBusinessDate());
-  return read.ok ? fromWireDate(read.value.date) : LAST_DAY;
+  return read.ok ? { ok: true, value: fromWireDate(read.value.date) } : read;
+}
+
+/** Today's business date, `yyyy-mm-dd`; the last day there is where it can't be read. It is a limit
+ * for a date field, never a day to compare with. */
+export async function businessToday(): Promise<string> {
+  const today = await readToday();
+  return today.ok ? today.value : LAST_DAY;
 }

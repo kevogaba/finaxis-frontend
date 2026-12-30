@@ -10,6 +10,7 @@ export const PAYMENT_LISTS = [
   '/payments/tills',
   '/payments/cash-transfers',
   '/payments/teller-approvals',
+  '/payments/statements',
   '/payments/accounts',
   '/payments/file-layouts',
 ];

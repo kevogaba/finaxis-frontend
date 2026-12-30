@@ -35,6 +35,10 @@ export const PAYOUT_APPROVE = 'payout.approve';
 export const MEMBER_PAYOUT_ACCOUNT_PROPOSE = 'member_payout_account.propose';
 export const MEMBER_PAYOUT_ACCOUNT_APPROVE = 'member_payout_account.approve';
 
+/** The statements of the bank accounts and floats, checked tenant-wide: an account is no branch's own. */
+export const STATEMENT_VIEW = 'statement.view';
+export const STATEMENT_IMPORT = 'statement.import';
+
 /** The Payments reads a grant at one branch opens too. */
 export const PAYMENTS_ANY_BRANCH_CODES: readonly string[] = [
   TILL_VIEW,
@@ -58,11 +62,15 @@ export const viewsPaymentFiles = viewsAllPayoutAccounts;
 export const viewsSettlementAccounts = (holder: PermissionHolder): boolean =>
   canTenantWide(holder, SETTLEMENT_ACCOUNT_VIEW);
 
+export const viewsStatements = (holder: PermissionHolder): boolean =>
+  canTenantWide(holder, STATEMENT_VIEW);
+
 /** Whether the holder sees the Payments workspace: a read of one of its pages. */
 export const holdsPaymentsAccess = (holder: PermissionHolder): boolean =>
   viewsTills(holder) ||
   viewsReceipts(holder) ||
   viewsPayouts(holder) ||
+  viewsStatements(holder) ||
   viewsSettlementAccounts(holder);
 
 /** Where the workspace opens, for a holder `holdsPaymentsAccess` admits: a teller's own till, unless
@@ -72,5 +80,6 @@ export const paymentsLanding = (holder: PermissionHolder): string => {
     return '/payments/till';
   if (viewsTills(holder)) return '/payments/tills';
   if (viewsReceipts(holder)) return '/payments/receipts';
-  return viewsPayouts(holder) ? '/payments/payouts' : '/payments/accounts';
+  if (viewsPayouts(holder)) return '/payments/payouts';
+  return viewsStatements(holder) ? '/payments/statements' : '/payments/accounts';
 };
