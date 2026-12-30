@@ -25,6 +25,18 @@ import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
 import { askableKinds, holdsPath } from '@/modules/deposits/requests/deposit-request-rules';
 import { waitingRequest } from '@/modules/deposits/requests/deposit-request-service';
+import { isTerm } from '@/modules/deposits/products/deposit-product-rules';
+import {
+  endEarlyPath,
+  endsOnNote,
+  MODE_LABELS,
+  placeTermPath,
+  placeTitle,
+  termEndPath,
+  termMode,
+  termsPath,
+} from '@/modules/deposits/terms/term-rules';
+import { getRunningTerm } from '@/modules/deposits/terms/term-service';
 import { movePath, payOwedPath } from '@/modules/deposits/transfers/transfer-rules';
 import {
   offersTaking,
@@ -76,6 +88,9 @@ export default async function DepositAccountLayout({
   const waiting = changes ? await waitingRequest(family, accountId) : null;
   // Only one request can wait, so nothing is offered beside one.
   const asks = !changes || (waiting?.ok && waiting.value.request) ? [] : askableKinds(account);
+  const running = account.savings?.termRunning ? await load(getRunningTerm(accountId)) : null;
+  const term = running?.ok ? running.value : null;
+  const mode = changes ? termMode(account, term) : null;
   const { name, accountsPath } = familyInfo(family);
   return (
     <>
@@ -101,10 +116,25 @@ export default async function DepositAccountLayout({
               asks={asks}
               takeOutHref={takesOut ? takeOutPath(accountId) : null}
               moving={moves ? { move: movePath(accountId), payOwed: payOwedPath(accountId) } : null}
+              term={
+                mode && {
+                  next:
+                    mode === 'place'
+                      ? {
+                          label: placeTitle(account.productType),
+                          href: placeTermPath(accountId),
+                          places: true,
+                        }
+                      : { label: MODE_LABELS[mode], href: termEndPath(accountId), places: false },
+                  endEarlyHref:
+                    mode !== 'place' && asks.length > 0 ? endEarlyPath(accountId) : null,
+                }
+              }
               contextOrganisationId={selected.context.organization.id}
             />
           )
         }
+        note={term?.endsOn ? endsOnNote(term.endsOn) : undefined}
       />
       <RecordTabs
         label="Account sections"
@@ -112,6 +142,7 @@ export default async function DepositAccountLayout({
           { href: accountPath(family, accountId), label: 'Overview' },
           { href: statementPath(family, accountId), label: 'Statement' },
           { href: holdsPath(family, accountId), label: 'Pledges and holds' },
+          ...(isTerm(account.productType) ? [{ href: termsPath(accountId), label: 'Terms' }] : []),
           ...(family === 'bosa' ? [{ href: monthlyPath(accountId), label: 'Monthly amount' }] : []),
         ]}
       />

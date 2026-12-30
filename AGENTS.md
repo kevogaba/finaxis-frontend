@@ -460,6 +460,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   its family, because the platform can't be asked for one account's, DG-9), is a sixty-fourth, named exception: a lookup, no licence for an
   unbounded list. An account's pledges and holds and the approvals (`/deposits/approvals`) are paginated (plan
   `docs/superpowers/plans/2026-12-30-deposits-09-requests.md`).
+  The member's other savings accounts that a fixed or call deposit is placed from or moves to (`otherSavings` in
+  `modules/deposits/terms`: of one page of 100 of the member's accounts, saying so when there are more) are a sixty-fifth, named
+  exception: a picker's option set, no licence for an unbounded list. An account's terms are paginated. What ending a deposit early costs is
+  always the platform's own figure (`getEarlyEnding`), shown to whoever asks and whoever approves, never worked out here (plan
+  `docs/superpowers/plans/2026-12-30-deposits-10-fixed-deposits.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

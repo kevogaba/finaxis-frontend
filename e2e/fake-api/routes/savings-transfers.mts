@@ -27,7 +27,7 @@ const ACCOUNT = '/api/v1/deposits/savings-accounts/:account_id';
 const MOST_SIGNERS = 50;
 
 /** The account the money leaves, and the most it can give. */
-function source(context: RouteContext, access: AccessContext, id: string) {
+export function source(context: RouteContext, access: AccessContext, id: string) {
   const visibility = mutationVisibility(access, TRANSFER);
   const account = seen(context, SAVINGS, access.organisation.id, visibility).find(
     (candidate) => candidate.id === id,
@@ -37,7 +37,11 @@ function source(context: RouteContext, access: AccessContext, id: string) {
 }
 
 /** What stops the money leaving: a withdrawal's reasons, but for the monthly count. */
-function requireLeaves(access: AccessContext, account: FakeDepositAccount, amount: string): void {
+export function requireLeaves(
+  access: AccessContext,
+  account: FakeDepositAccount,
+  amount: string,
+): void {
   const now = outlookOf(access, account);
   const [refused] = now.refusals.filter((code) => code !== 'withdrawal_limit_reached');
   if (refused) throw refuse(409, refused, 'Nothing leaves the account now.');
@@ -50,10 +54,10 @@ function requireLeaves(access: AccessContext, account: FakeDepositAccount, amoun
   }
 }
 
-function move(
+export function moveSavings(
   access: AccessContext,
   account: FakeDepositAccount,
-  type: 'TRANSFER_IN' | 'TRANSFER_OUT',
+  type: 'TRANSFER_IN' | 'TRANSFER_OUT' | 'INTEREST',
   amount: number,
   transferId: string,
 ): FakeDepositMovement {
@@ -128,8 +132,8 @@ const transfer =
         }
         requireLeaves(access, from, amount);
         const transferId = randomUUID();
-        const out = move(access, from, 'TRANSFER_OUT', -cents(amount), transferId);
-        const into = move(access, to, 'TRANSFER_IN', cents(amount), transferId);
+        const out = moveSavings(access, from, 'TRANSFER_OUT', -cents(amount), transferId);
+        const into = moveSavings(access, to, 'TRANSFER_IN', cents(amount), transferId);
         from.lastMemberActivityOn = out.valueDate;
         return {
           id: transferId,
@@ -171,7 +175,7 @@ async function payOwed(context: RouteContext): Promise<void> {
         left -= paid;
         one.due = wireAmount(cents(one.due) - paid);
       }
-      const out = move(access, from, 'TRANSFER_OUT', -cents(amount), randomUUID());
+      const out = moveSavings(access, from, 'TRANSFER_OUT', -cents(amount), randomUUID());
       from.lastMemberActivityOn = out.valueDate;
       return { movement_id: out.id, value_date: wireOfIso(out.valueDate) };
     },

@@ -65,7 +65,7 @@ export const REQUEST_WORDS: Record<RequestKind, KindWords> = {
     done: 'Legal hold lifted',
   },
   END_TERM: {
-    label: 'End a fixed deposit early',
+    label: 'End the deposit early',
     ask: 'End this deposit early?',
     effect: 'The member loses part of the interest, never the money they put in.',
     approving:
@@ -91,7 +91,8 @@ const isHoldKind = (kind: RequestKind) => kind === 'PLACE_HOLD' || kind === 'REL
 export const requestSwitch = (kind: RequestKind): 'deposit_holds' | 'deposit_accounts' =>
   isHoldKind(kind) ? 'deposit_holds' : 'deposit_accounts';
 
-/** What can be asked from an account's own menu as it is now. A hold is lifted from its row. */
+/** What can be asked from an account's own menu as it is now. A hold is lifted from its row, and a
+ * deposit is ended early on a page that says what it costs. */
 export function askableKinds({ status }: Pick<DepositAccount, 'status'>): RequestKind[] {
   switch (status) {
     case 'OPEN':

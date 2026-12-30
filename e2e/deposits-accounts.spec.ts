@@ -87,7 +87,7 @@ test.describe('deposit and savings accounts', () => {
     await page.goto(`${PATH}/savings/${DEPOSIT_ACCOUNT_IDS.child}`);
     await expect(mainText(page, /^Amani Sample, born /)).toBeVisible();
     await page.goto(`${PATH}/savings/${DEPOSIT_ACCOUNT_IDS.fixed}`);
-    await expect(mainText(page, /fixed for a period/)).toBeVisible();
+    await expect(mainText(page, /^This money is placed/)).toBeVisible();
     await page.goto(`${PATH}/savings/${DEPOSIT_ACCOUNT_IDS.dormant}`);
     await expect(mainText(page, 'Dormant since')).toBeVisible();
     await page.goto(`${PATH}/savings/${DEPOSIT_ACCOUNT_IDS.schoolFees}`);

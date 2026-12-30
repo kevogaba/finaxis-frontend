@@ -25,6 +25,7 @@ import type {
   FakeDepositProductType,
   FakeDepositProductVersion,
   FakeDepositRequest,
+  FakeDepositTerm,
   FakeShareProductVersion,
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
@@ -5707,6 +5708,104 @@ function depositRequestsScenario(): RunState {
   };
 }
 
+/** `deposit-terms`, in the 60 block. */
+export const DEPOSIT_TERM_IDS = {
+  callProduct: '60000000-0000-4000-8000-000000000007',
+  /** The recorded member's call deposit, which runs. */
+  call: '60100000-0000-4000-8000-000000000061',
+  /** Their fixed deposit with nothing in it. */
+  empty: '60100000-0000-4000-8000-000000000062',
+  /** The company's fixed deposit, whose money waits to be placed. */
+  company: '60100000-0000-4000-8000-000000000063',
+  /** Asked by the checker: to end the recorded member's fixed deposit early. */
+  ending: '60600000-0000-4000-8000-000000000005',
+} as const;
+
+/** Fixed and call deposits that run, one to place from other savings and one whose money waits.
+ * `tax` is the pack's on interest, left out where it doesn't say. */
+function depositTermsScenario(tax?: string): RunState {
+  const state = depositWithdrawalsScenario('savings.transfer', 'savings.approve');
+  const { fixed, savings } = DEPOSIT_ACCOUNT_IDS;
+  const running = state.depositAccounts?.find(({ id }) => id === fixed);
+  const company = state.depositAccounts?.find(({ id }) => id === WITHDRAWAL_IDS.companyAccount);
+  const [any] = state.depositMovements ?? [];
+  if (!running || !company || !any) throw new Error('The members have accounts.');
+  const credit = (serial: number, accountId: string, amount: string): FakeDepositMovement => ({
+    ...{ ...any, id: `60200000-0000-4000-8000-000000000${String(serial)}`, accountId, amount },
+    ...{ type: 'CREDIT', valueDate: '2026-08-03', sourceReference: `credit:${String(serial)}` },
+  });
+  const term = (
+    serial: number,
+    over: Pick<FakeDepositTerm, 'accountId' | 'principal' | 'placedOn'> & Partial<FakeDepositTerm>,
+  ): FakeDepositTerm => ({
+    id: `60800000-0000-4000-8000-00000000000${String(serial)}`,
+    ...{ status: 'RUNNING', ratePercent: '7', earlyInterestPercent: '50', months: 6 },
+    ...{ noticeDays: null, maturesOn: null, calledOn: null, instruction: 'ROLL_PRINCIPAL' },
+    ...{ transferTo: null, signedBy: [], endedOn: null, forfeited: null },
+    ...over,
+  });
+  return {
+    ...state,
+    interestTaxPercent: tax,
+    depositProducts: [
+      ...(state.depositProducts ?? []),
+      {
+        ...{ id: DEPOSIT_TERM_IDS.callProduct, organisationId: IDS.greenfield },
+        ...{ code: 'CALL', name: 'Call deposit', productType: 'CALL', currencyCode: 'KES' },
+        createdAt: '2026-06-01T08:00:00Z',
+      },
+    ],
+    depositProductVersions: [
+      ...(state.depositProductVersions ?? []),
+      depositRules({
+        ...{ id: '60000000-0000-4000-8000-000000000043', versionNumber: 1, status: 'APPROVED' },
+        productId: DEPOSIT_TERM_IDS.callProduct,
+        terms: {
+          ...FIXED_TERMS,
+          ...{ rateTiers: [{ from: '0', rate: '5' }], termMonthsMin: null, termMonthsMax: null },
+          callNoticeDays: 7,
+        },
+      }),
+    ],
+    depositAccounts: [
+      ...(state.depositAccounts ?? []).map((account) =>
+        account === running ? { ...running, accruedInterest: '1246.58' } : account,
+      ),
+      {
+        ...{ ...running, id: DEPOSIT_TERM_IDS.call, productId: DEPOSIT_TERM_IDS.callProduct },
+        ...{ accountNumber: 'S-GF-000001-CALL', accruedInterest: '219.18' },
+      },
+      {
+        ...{ ...running, id: DEPOSIT_TERM_IDS.empty, termRunning: false },
+        accountNumber: 'S-GF-000001-FIXED-2',
+      },
+      {
+        ...{ ...running, id: DEPOSIT_TERM_IDS.company, termRunning: false },
+        ...{ memberId: company.memberId, accountNumber: 'S-GF-000009-FIXED' },
+      },
+    ],
+    depositMovements: [
+      ...(state.depositMovements ?? []),
+      credit(911, DEPOSIT_TERM_IDS.call, '50000.00'),
+      credit(912, DEPOSIT_TERM_IDS.company, '250000.00'),
+    ],
+    depositTerms: [
+      term(1, {
+        ...{ accountId: fixed, principal: '90000.00', placedOn: '2026-01-01', ratePercent: '6.5' },
+        ...{ status: 'ROLLED', maturesOn: '2026-07-01', endedOn: '2026-07-01' },
+      }),
+      term(2, {
+        ...{ accountId: fixed, principal: '100000.00', placedOn: '2026-07-01' },
+        ...{ maturesOn: '2027-01-01', instruction: 'TRANSFER', transferTo: savings },
+      }),
+      term(3, {
+        ...{ accountId: DEPOSIT_TERM_IDS.call, principal: '50000.00', placedOn: '2026-08-03' },
+        ...{ ratePercent: '5', months: null, noticeDays: 7, instruction: null },
+      }),
+    ],
+  };
+}
+
 const VIEWS_DEPOSITS = ['bosa_deposit.view', 'savings.view'];
 const KEEPS_DEPOSITS = ['bosa_deposit.maintain', 'savings.maintain', 'bylaw.view'];
 
@@ -10319,6 +10418,20 @@ const BUILDERS = {
   }),
   'till-savings': () => tillSavingsScenario(),
   'till-savings-large': () => tillSavingsScenario(true),
+  'deposit-terms': () => depositTermsScenario('15'),
+  'deposit-terms-no-tax': () => depositTermsScenario(),
+  'deposit-terms-ending': () => ({
+    ...depositTermsScenario('15'),
+    depositRequests: [
+      {
+        ...{ id: DEPOSIT_TERM_IDS.ending, accountId: DEPOSIT_ACCOUNT_IDS.fixed, kind: 'END_TERM' },
+        ...{ status: 'PENDING', reason: 'The member needs the money for a hospital bill' },
+        ...{ holdAmount: null, holdReference: null, holdId: null },
+        ...{ requestedBy: IDS.checker, requestedAt: '2026-09-03T08:20:00Z' },
+        ...{ decidedBy: null, decidedAt: null, decisionReason: null },
+      },
+    ],
+  }),
   'deposit-transfers': depositTransfersScenario,
   // The law says no, and nothing tells what the member owes.
   'deposit-transfers-limited': () => ({
