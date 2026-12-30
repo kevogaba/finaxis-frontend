@@ -36,6 +36,7 @@ import { businessDateRoutes } from './routes/business-date.mts';
 import { invitationRoutes } from './routes/invitations.mts';
 import { membershipRoutes } from './routes/memberships.mts';
 import { paymentFileProfileRoutes } from './routes/payment-file-profiles.mts';
+import { settlementAccountRoutes } from './routes/settlement-accounts.mts';
 import { platformRecordRoutes } from './routes/platform-records.mts';
 import { packReferenceDataRoutes } from './routes/pack-reference-data.mts';
 import { regulatoryPackRoutes } from './routes/regulatory-packs.mts';
@@ -74,6 +75,7 @@ const routes: Route[] = [
   ...memberRoutes,
   ...employerRoutes,
   ...paymentFileProfileRoutes,
+  ...settlementAccountRoutes,
   ...dataRequestRoutes,
   ...businessCalendarRoutes,
   ...marketHolidayRoutes,

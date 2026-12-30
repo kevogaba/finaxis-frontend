@@ -256,7 +256,7 @@ async function retireProfile(context: RouteContext): Promise<void> {
     if (profile.status === 'RETIRED') {
       throw problem(409, 'payments.file_profile_retired', 'The file profile is retired.');
     }
-    if (access.state.fileProfilesInUse?.includes(id)) {
+    if (usedByAnAccount(access, id)) {
       throw problem(409, 'payments.file_profile_in_use', 'An account uses the file profile.');
     }
     Object.assign(profile, { status: 'RETIRED', rowVersion: profile.rowVersion + 1 });
@@ -264,6 +264,14 @@ async function retireProfile(context: RouteContext): Promise<void> {
     return wire(profile);
   });
 }
+
+/** A closed, rejected or withdrawn account no longer uses its layouts. */
+const usedByAnAccount = ({ state }: AccessContext, id: string) =>
+  (state.settlementAccounts ?? []).some(
+    (account) =>
+      ['PENDING', 'APPROVED'].includes(account.status) &&
+      [account.statementProfileId, account.payoutProfileId].includes(id),
+  );
 
 function audit(access: AccessContext, profile: FakeFileProfile, verb: string): void {
   recordAuditEvent(access.state, access, {

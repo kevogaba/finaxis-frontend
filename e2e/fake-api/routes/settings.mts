@@ -317,6 +317,11 @@ const GUARDED_SWITCHES = [
     'When on, a person who declared or submitted a dividend cannot approve or reverse it. When off, they may approve it if they hold the approval permission, and the approval is audited as high severity.',
   ],
   [
+    'require_maker_checker_for_settlement_accounts',
+    'Require a second person to approve a settlement account',
+    'When on, the person who proposed a settlement account cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
+  ],
+  [
     'require_maker_checker_for_share_products',
     'Require maker-checker for share products',
     "When on, the person who proposed a share product's terms cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity.",

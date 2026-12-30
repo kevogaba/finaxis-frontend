@@ -209,8 +209,9 @@ app/
 │   │                            # their compulsory shares (behind/), the dividends
 │   │                            # (dividends/) and the share products (products/), a product's versions
 │   │                            # and their terms
-│   ├── payments/              # Payments workspace (tenant contexts): how each bank and employer lays out
-│   │                            # its files (file-layouts/)
+│   ├── payments/              # Payments workspace (tenant contexts): the bank accounts and mobile money
+│   │                            # floats (accounts/) and how each bank and employer lays out its files
+│   │                            # (file-layouts/), two tabs under one header ((set-up)/)
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
@@ -337,9 +338,10 @@ modules/
 │                                # dividends/ (from the declaration to the payout),
 │                                # openings/ (members' opening shares) and
 │                                # products/ (contract, schemas, rules, service, Server Actions, forms)
-├── payments/                  # Payments module: access check, navigation and file-layouts/ (contract,
-│                                # form rules, the reader of a sample, which stays in the browser, Server
-│                                # Actions and the form)
+├── payments/                  # Payments module: access check, navigation, what a person may do to a
+│                                # proposal (proposal-acts.ts), accounts/ (bank accounts and floats) and
+│                                # file-layouts/ (contract, form rules, the reader of a sample, which stays
+│                                # in the browser, Server Actions and the form)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
 │                                # table), find/ (the search's criterion, read-only Server Action

@@ -22,3 +22,18 @@ listed here so that it can be raised in the platform repository.
 **Workaround:** the form reads a sample in the browser, by the platform's own rules (`DelimitedText`,
 `CsvStatementReader`), ported to `modules/payments/file-layouts/file-layout-sample.ts`. A change to those rules on the platform is
 made there too. A sample is never sent.
+
+## PG-3 (P2): an account doesn't say how much is on it
+
+`GET /tenant/settlement-accounts` answers no balance and no date of the last statement. **Workaround:** the list leaves both
+columns of the design out. The balance and its limits are read from the float positions of platform #576, and the last statement
+comes with the statements' own pages.
+
+## PG-4 (P3): the accounts can be filtered by their status only
+
+**Workaround:** the list has no filter by kind or branch.
+
+## PG-5 (P3): nobody can read an account number in full
+
+The platform masks it for every reader, so the design's "Show in full" is left out. **Workaround:** the record shows the last
+digits, enough to tell two accounts apart.

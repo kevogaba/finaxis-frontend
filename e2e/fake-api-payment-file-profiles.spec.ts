@@ -118,8 +118,8 @@ test.describe('fake API payment file profiles (platform #568, V113)', () => {
   test('retires one that no account uses, and only once', async ({ request }) => {
     const { post } = await profiles(request);
     const retire = (id: string) => post(`/${id}/retire`, {});
-    expect((await wire(await retire(FILE_LAYOUT_IDS.payouts))).status).toBe('RETIRED');
-    expect(await refusal(await retire(FILE_LAYOUT_IDS.payouts))).toEqual([
+    expect((await wire(await retire(FILE_LAYOUT_IDS.schedule))).status).toBe('RETIRED');
+    expect(await refusal(await retire(FILE_LAYOUT_IDS.schedule))).toEqual([
       409,
       'payments.file_profile_retired',
     ]);

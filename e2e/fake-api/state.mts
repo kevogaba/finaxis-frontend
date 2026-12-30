@@ -949,6 +949,36 @@ export interface FakeFileProfile {
   rowVersion: number;
 }
 
+/** A bank account, mobile money float or cheque clearing account (platform #568, V113). */
+export interface FakeSettlementAccount {
+  id: string;
+  organisationId: string;
+  code: string;
+  name: string;
+  kind: 'BANK' | 'MOBILE_MONEY_FLOAT' | 'CHEQUE_CLEARING';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'CLOSED';
+  branchId: string;
+  currencyCode: string;
+  mappingSetId: string;
+  glAccountId: string;
+  providerCode: string | null;
+  accountNumberMasked: string | null;
+  statementProfileId: string | null;
+  payoutProfileId: string | null;
+  statementExpected: boolean;
+  floatMinimum: string | null;
+  floatMaximum: string | null;
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  selfApproved: boolean;
+  closedBy: string | null;
+  closedAt: string | null;
+  rowVersion: number;
+}
+
 /** A member of the society (platform V76, #532), never a staff membership. */
 /** A step of a member's life (platform `member_transition_log`). */
 export interface FakeMemberTransition {
@@ -1446,8 +1476,8 @@ export interface RunState {
   employers?: FakeEmployer[];
   /** How the files of banks and employers are laid out (#568, V113). */
   fileProfiles?: FakeFileProfile[];
-  /** The ones a settlement account still uses, which can't be retired. */
-  fileProfilesInUse?: string[];
+  /** Where the institution's money is kept (#568, V113). */
+  settlementAccounts?: FakeSettlementAccount[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
   /** What accounting refuses to post an entrance fee with (`accounting.*`). */

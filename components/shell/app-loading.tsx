@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { PageSkeleton } from '@/components/data-display/page-skeletons';
 import { shapeFor } from '@/components/data-display/route-skeleton';
 import { MEMBER_LISTS } from './member-lists';
+import { PAYMENT_LISTS } from './payment-lists';
 import { SHARE_LISTS } from './share-lists';
 import { RAIL_EXPANDED_WIDTH } from './workspace-drawer';
 
@@ -61,7 +62,7 @@ export function AppLoading() {
               pathname,
               `/${workspace}/${section}`,
               'list',
-              workspace === 'shares' ? SHARE_LISTS : [],
+              workspace === 'shares' ? SHARE_LISTS : workspace === 'payments' ? PAYMENT_LISTS : [],
             );
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>

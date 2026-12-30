@@ -37,7 +37,8 @@ export type MakerCheckerKind =
   | 'share_products'
   | 'share_transfers'
   | 'share_reversals'
-  | 'dividends';
+  | 'dividends'
+  | 'settlement_accounts';
 
 /**
  * A maker-checker switch (BG-08, ADR 0032): on unless the tenant stored the literal `"false"`

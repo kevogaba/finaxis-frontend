@@ -6,7 +6,7 @@ import { holdsPaymentsAccess, paymentsLanding } from './payments-permissions';
 const VIEW = 'settlement_account.view';
 
 describe('access to Payments', () => {
-  it('opens on the file layouts for a tenant-wide holder of their view', () => {
+  it('opens on the accounts for a tenant-wide holder of their view', () => {
     const holder = { permissions: [VIEW], tenantPermissions: [VIEW] };
     expect(holdsPaymentsAccess(holder)).toBe(true);
     const pages = visibleNavigationItems(paymentsNavigationItems, holder);
