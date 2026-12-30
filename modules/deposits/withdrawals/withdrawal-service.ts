@@ -9,7 +9,9 @@ import { getMemberSignatories } from '@/modules/members/record/member-record-ser
 import { viewsPayouts } from '@/modules/payments/payments-permissions';
 import type { Payout } from '@/modules/payments/payouts/payout-contract';
 import { getPayout } from '@/modules/payments/payouts/payout-service';
+import { listDepositAccounts } from '../accounts/deposit-account-service';
 import { familyInfo } from '../families';
+import { accountLabel } from '../transfers/transfer-rules';
 import {
   withdrawalOutlookSchema,
   withdrawalPageSchema,
@@ -67,4 +69,30 @@ export async function signersOf(
     read.ok ? read.value.signatories.map((one) => [one.memberId, one.displayName]) : [],
   );
   return signatoryMemberIds.map((id) => ({ id, name: names.get(id) ?? `Member ${shortId(id)}` }));
+}
+
+/** The most accounts a teller is offered for one member: each is one more read. */
+const MOST_AT_TILL = 10;
+
+/** The member's open savings accounts kept at the till's branch, each with what a withdrawal of it would
+ * meet now, and how many are left out. */
+export async function savingsAtTill(
+  memberId: string,
+  till: { branchId: string; currencyCode: string },
+) {
+  const { items, page } = await listDepositAccounts('savings', {
+    ...{ memberId, status: 'OPEN' as const, branchId: till.branchId },
+    ...{ page: 0, size: MOST_AT_TILL },
+  });
+  const usable = items.filter(
+    ({ savings, currencyCode }) => !savings?.termRunning && currencyCode === till.currencyCode,
+  );
+  const accounts = await Promise.all(
+    usable.map(async (account) => ({
+      id: account.id,
+      label: accountLabel(account),
+      outlook: await getWithdrawalOutlook(account.id),
+    })),
+  );
+  return { accounts, more: page.totalItems > items.length };
 }

@@ -5569,6 +5569,48 @@ function depositWithdrawalsScenario(...codes: string[]): RunState {
   };
 }
 
+/** Jane's till, and savings members can take out at it. A `large` one holds more than the teller may
+ * pay alone, and its by-laws ask for no notice. */
+function tillSavingsScenario(large = false): RunState {
+  const savings = depositWithdrawalsScenario();
+  const till = cashOutScenario(large ? '900000' : '63250.5');
+  const [mine] = savings.depositMovements ?? [];
+  if (!mine) throw new Error('An account holds money.');
+  return {
+    ...savings,
+    ...withAdminPermission(
+      till,
+      ...[...VIEWS_DEPOSITS, 'savings.withdraw', 'savings.maintain', 'journal.post'],
+    ),
+    members: savings.members,
+    bylaws: large ? till.bylaws : savings.bylaws,
+    mappingSets: [...(till.mappingSets ?? []), ...(savings.mappingSets ?? [])],
+    payouts: [...(till.payouts ?? []), ...(savings.payouts ?? [])],
+    depositMovements: [
+      ...(savings.depositMovements ?? []),
+      ...(large
+        ? [
+            {
+              ...{ ...mine, id: '60200000-0000-4000-8000-000000000902', type: 'CREDIT' as const },
+              ...{ accountId: DEPOSIT_ACCOUNT_IDS.savings, amount: '700000.00' },
+              sourceReference: 'credit:902',
+            },
+          ]
+        : []),
+    ],
+    obligations: [
+      ...(till.obligations ?? []),
+      ...[
+        { reference: DEPOSIT_ACCOUNT_IDS.savings, name: 'Ordinary savings, S-GF-000001-ORDINARY' },
+        { reference: DEPOSIT_ACCOUNT_IDS.deposits, name: 'Monthly deposits, D-GF-000001-DEPOSITS' },
+      ].map((account) => ({
+        ...{ ...account, memberId: MEMBER_IDS.recorded, type: 'DEPOSIT' as const },
+        ...{ branchId: IDS.headOffice, due: '0', dueSince: null, accepts: null },
+      })),
+    ],
+  };
+}
+
 /** Savings moved and used to pay: the recorded member owes a fee and is behind on shares, and the law lets
  * members move money to each other. */
 function depositTransfersScenario(): RunState {
@@ -10189,6 +10231,8 @@ const BUILDERS = {
     ...depositWithdrawalsScenario(),
     roles: depositAccountsScenario('savings.view').roles,
   }),
+  'till-savings': () => tillSavingsScenario(),
+  'till-savings-large': () => tillSavingsScenario(true),
   'deposit-transfers': depositTransfersScenario,
   // The law says no, and nothing tells what the member owes.
   'deposit-transfers-limited': () => ({

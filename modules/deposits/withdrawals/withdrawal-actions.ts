@@ -3,12 +3,17 @@
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { BackendApiError } from '@/auth/backend-api';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
+import { derivedKey } from '@/lib/api/derived-key';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { explainAll, formValues, type Explained } from '@/modules/members/applications/draft-input';
+import { takenOutPath } from '@/modules/payments/cash-out/cash-out-rules';
+import { payoutPath } from '@/modules/payments/payouts/payout-rules';
 import { explainPosting } from '@/modules/payments/posting-failures';
 import { familyInfo } from '../families';
+import { sentTillSavingsSchema } from './till-savings-schemas';
 import { WITHDRAWALS_API } from './withdrawal-query';
 import { EXPLAINED_REFUSALS, PRODUCT_RULES, withdrawalPath } from './withdrawal-rules';
 import { paymentBody, sentPaymentSchema, sentWithdrawalSchema } from './withdrawal-schemas';
@@ -48,10 +53,15 @@ const EXPLAINED: readonly Explained[] = [
     'The institution has no business date yet. Ask your administrator to open it.',
   ],
 ];
+/** The platform said no, rather than failing to answer: asking again would hear the same. */
+const isRefusal = (status: number) =>
+  status >= 400 && status < 500 && status !== 401 && status !== 429;
+
 const explain = (result: ActionResult) =>
   explainPosting(explainAll(result, EXPLAINED), 'this withdrawal', PRODUCT_RULES);
 
 const written = z.object({ id: uuidSchema });
+const paid = z.object({ payout_id: uuidSchema });
 
 const takeOutInput = z
   .object({
@@ -88,6 +98,56 @@ export async function takeMoneyOut(
       },
     ),
   );
+}
+
+const PAYMENT_UNSURE =
+  'The money left the account, but we couldn’t confirm the payment, so don’t give the cash yet. Try again: nothing is taken or paid twice.';
+
+const tillInput = z
+  .object({ idempotencyKey: z.uuid(), sessionId: uuidSchema, values: z.string() })
+  .transform((input, context) => ({
+    ...input,
+    values: formValues(sentTillSavingsSchema)(input, context),
+  }));
+
+/**
+ * Takes savings out and pays them from the caller's own till: two writes of the platform, each with its
+ * own key, so a second try repeats neither. A payment the platform refuses, such as one above the
+ * teller's limit, leaves the money waiting at the till, and its page says what to do.
+ */
+export async function takeOutAtTill(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const step = { paying: false };
+  const result = await runServerAction(
+    tillInput,
+    formData,
+    async ({ sessionId, values, idempotencyKey }) => {
+      const { payout_id: payoutId } = paid.parse(
+        await apiPost(
+          `${familyInfo('savings').accountsApi}/${values.accountId}/withdrawals`,
+          { amount: values.amount, channel: 'CASH', signed_by: values.signedBy },
+          idempotencyKey,
+        ),
+      );
+      step.paying = true;
+      try {
+        await apiPost(
+          `/api/v1/till-sessions/${sessionId}/payouts`,
+          { payout_id: payoutId },
+          derivedKey(idempotencyKey, payoutId),
+        );
+      } catch (error) {
+        if (!(error instanceof BackendApiError) || !isRefusal(error.status)) throw error;
+        const above = error.code === 'payments.authority_limit_exceeded';
+        redirect(takenOutPath(payoutId, above));
+      }
+      redirect(`${payoutPath(payoutId)}?paid=1`);
+    },
+  );
+  if (step.paying && !result.ok) return { ...result, formError: PAYMENT_UNSURE };
+  return explain(result);
 }
 
 const payInput = z

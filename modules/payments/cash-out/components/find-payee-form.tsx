@@ -12,7 +12,14 @@ import { findPayee } from '../cash-out-actions';
 import { payeeSchema, type PayeeValues } from '../cash-out-form';
 
 /** Who is at the counter. Nothing is recorded here. */
-export function FindPayeeForm({ contextOrganisationId }: { contextOrganisationId: string }) {
+export function FindPayeeForm({
+  to = 'cash',
+  contextOrganisationId,
+}: {
+  /** What is shown once they are found: the cash that waits for them, or their savings. */
+  to?: 'cash' | 'savings';
+  contextOrganisationId: string;
+}) {
   const form = useForm<PayeeValues>({
     resolver: zodResolver(payeeSchema),
     defaultValues: { memberNumber: '' },
@@ -20,10 +27,15 @@ export function FindPayeeForm({ contextOrganisationId }: { contextOrganisationId
   const state = useDraftForm(form, {
     action: findPayee,
     labels: { memberNumber: 'Member number' },
+    sent: { to },
     contextOrganisationId,
   });
   return (
-    <DraftForm state={state} submitLabel="Show what they are owed" cancelHref={MY_TILL_PATH}>
+    <DraftForm
+      state={state}
+      submitLabel={to === 'savings' ? 'Show their savings' : 'Show what they are owed'}
+      cancelHref={MY_TILL_PATH}
+    >
       <DraftTextField
         control={form.control}
         name="memberNumber"

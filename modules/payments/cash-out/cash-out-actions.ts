@@ -10,22 +10,22 @@ import { payoutPath } from '../payouts/payout-rules';
 import { explainPosting } from '../posting-failures';
 import { findMember, NO_SUCH_MEMBER } from '../receipts/receipt-payer';
 import { payCashSchema, payeeSchema } from './cash-out-form';
-import { memberCashPath } from './cash-out-rules';
+import { memberCashPath, memberSavingsPath } from './cash-out-rules';
 
 const findInput = z
-  .object({ values: z.string() })
-  .transform((input, context) => formValues(payeeSchema)(input, context));
+  .object({ values: z.string(), to: z.enum(['cash', 'savings']) })
+  .transform((input, context) => ({ to: input.to, ...formValues(payeeSchema)(input, context) }));
 
-/** Shows what one member is to be paid. Their number goes in the search's body, and only their id in
+/** Shows what one member is to be paid, or the savings they can take out. Their number goes in the search's body, and only their id in
  * the address. */
 export async function findPayee(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
   const search = { unknown: false };
-  const result = await runServerAction(findInput, formData, async ({ memberNumber }) => {
+  const result = await runServerAction(findInput, formData, async ({ memberNumber, to }) => {
     const found = await findMember(memberNumber);
-    if (found !== null) redirect(memberCashPath(found));
+    if (found !== null) redirect((to === 'savings' ? memberSavingsPath : memberCashPath)(found));
     search.unknown = true;
   });
   return search.unknown ? NO_SUCH_MEMBER : result;

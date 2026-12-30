@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Link from '@mui/material/Link';
+import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { DescriptionList } from '@/components/data-display/description-list';
+import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import NextLink from '@/components/navigation/next-link';
@@ -20,7 +22,7 @@ import { payingRefusal, payoutRefusal } from '@/modules/payments/cash-out/cash-o
 import { getMyTill } from '@/modules/payments/my-till/my-till-service';
 import { operatesTills } from '@/modules/payments/payments-permissions';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
-import { payoutPath, payoutSource } from '@/modules/payments/payouts/payout-rules';
+import { paidByTeller, payoutPath, payoutSource } from '@/modules/payments/payouts/payout-rules';
 import { getPayout } from '@/modules/payments/payouts/payout-service';
 import { allowsPayout } from '@/modules/payments/teller-approvals/teller-approval-rules';
 import { getTellerApproval } from '@/modules/payments/teller-approvals/teller-approval-service';
@@ -31,6 +33,12 @@ export const metadata: Metadata = { title: 'Pay cash out' };
 
 const TITLE = 'Pay cash out';
 const SECTION = 'My till';
+const CANT_PAY = 'You can’t pay this now';
+const TAKEN_WARNING = (
+  <Alert severity="warning">
+    The money left the savings account and waits here. It isn’t paid yet, so don’t give the cash.
+  </Alert>
+);
 
 interface PayOnePageProps {
   params: Promise<{ payoutId: string }>;
@@ -41,7 +49,10 @@ interface PayOnePageProps {
 export default async function PayOnePage({ params, searchParams }: PayOnePageProps) {
   const { payoutId } = await params;
   if (!UUID_PATTERN.test(payoutId)) notFound();
-  const approvalId = toSearchParams(await searchParams).get('approval') ?? '';
+  const query = toSearchParams(await searchParams);
+  const approvalId = query.get('approval') ?? '';
+  /** Set right after the money left a savings account, when this till could not pay it. */
+  const taken = query.get('taken');
   const selected = await getCurrentContextProfile();
   // The authenticated layout has already sent an unresolved context to selection.
   if (selected.kind !== 'resolved') return null;
@@ -68,7 +79,30 @@ export default async function PayOnePage({ params, searchParams }: PayOnePagePro
     payingRefusal(held, businessDate, holder) ??
     (held === null ? null : payoutRefusal(payout, held, holder));
   if (held === null || refusal !== null) {
-    return refuse(refusal ?? 'You have no till open.', 'You can’t pay this now');
+    const why = refusal ?? 'You have no till open.';
+    // The till may have changed since the money left the account, which still has to be said.
+    if (taken === null || !(payout.status === 'APPROVED' || paidByTeller(payout))) {
+      return refuse(why, CANT_PAY);
+    }
+    return (
+      <>
+        <PageHeader eyebrow={`Payments · ${SECTION}`} title={TITLE} />
+        <PageStack>
+          {TAKEN_WARNING}
+          <Paper>
+            <ForbiddenState
+              title={CANT_PAY}
+              description={`${why} The payout waits until a teller can pay it.`}
+              action={
+                <Link component={NextLink} href={payoutPath(payout.id)}>
+                  See payout {payout.number}
+                </Link>
+              }
+            />
+          </Paper>
+        </PageStack>
+      </>
+    );
   }
   const [members, branches, approval] = await Promise.all([
     readMembers([payout.memberId], holder),
@@ -89,6 +123,7 @@ export default async function PayOnePage({ params, searchParams }: PayOnePagePro
         description={`${who} · ${held.till.name}`}
       />
       <PageStack>
+        {taken !== null && TAKEN_WARNING}
         {approval !== null && (
           <Alert severity={approved ? 'success' : 'warning'}>
             {approved
@@ -140,6 +175,7 @@ export default async function PayOnePage({ params, searchParams }: PayOnePagePro
             amount={payout.amount}
             currencyCode={payout.currencyCode}
             {...(approved && { approvalId })}
+            aboveLimit={taken === 'above' && !approved}
             who={who}
             contextOrganisationId={selected.context.organization.id}
           />

@@ -15,6 +15,13 @@ export const memberCashPath = (memberId: string) => `${PAY_CASH_PATH}?member=${m
 export const payCashPath = (payoutId: string, approvalId?: string) =>
   `${PAY_CASH_PATH}/${payoutId}${approvalId === undefined ? '' : `?approval=${approvalId}`}`;
 
+/** Savings a member takes out at the till, theirs once they were found. */
+export const TILL_SAVINGS_PATH = `${MY_TILL_PATH}/savings`;
+export const memberSavingsPath = (memberId: string) => `${TILL_SAVINGS_PATH}?member=${memberId}`;
+/** The page that pays savings which just left the account, and whether the teller needs an approval. */
+export const takenOutPath = (payoutId: string, above: boolean) =>
+  `${PAY_CASH_PATH}/${payoutId}?taken=${above ? 'above' : '1'}`;
+
 /** Why the reader can't pay any member in cash now, or `null` when they can. A till above its limit
  * may still pay: that is how it gets below. */
 export function payingRefusal(

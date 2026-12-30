@@ -19,7 +19,7 @@ import { SIGNERS_LABEL } from '../../components/signers-field';
 import { formatMoney } from '../../products/deposit-product-rules';
 import { takeMoneyOut } from '../withdrawal-actions';
 import type { WithdrawalOutlook } from '../withdrawal-contract';
-import { daysAfter, leftAfter, needsNotice, takeOutPath } from '../withdrawal-rules';
+import { daysAfter, needsNotice, takeOutPath, whatStays } from '../withdrawal-rules';
 import { withdrawalFormSchema, type WithdrawalValues } from '../withdrawal-schemas';
 import type { Signer } from '../withdrawal-service';
 import { CHANNEL_LABEL, PaymentFields } from './payment-fields';
@@ -48,7 +48,7 @@ export function WithdrawalForm({
   useUnsavedForm(control);
   const amount = useWatch({ control, name: 'amount' }).trim();
   const notice = /^\d+(\.\d+)?$/.test(amount) && needsNotice(outlook, amount);
-  const left = leftAfter(amount, outlook);
+  const stays = whatStays(amount, outlook);
   const labels = {
     amount: `Amount (${currencyCode})`,
     ...(notice
@@ -98,15 +98,7 @@ export function WithdrawalForm({
             required={requiredSignatories}
           />
           <Alert severity="info" role="note">
-            {left !== null && (
-              <>
-                {formatMoney(left, currencyCode)} stays in the account
-                {outlook.charge === null
-                  ? ''
-                  : ` after a charge of ${formatMoney(outlook.charge, currencyCode)}`}
-                .{' '}
-              </>
-            )}
+            {stays !== null && `${stays} `}
             The money leaves the account now. If the payment fails, it comes back.
           </Alert>
         </>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
 import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { useToast } from '@/components/providers/toast-provider';
-import { PAY_CASH_PATH } from '../../cash-out/cash-out-rules';
+import { PAY_CASH_PATH, TILL_SAVINGS_PATH } from '../../cash-out/cash-out-rules';
 import { TAKE_CASH_PATH } from '../../receipts/receipt-rules';
 import { SEND_CASH_PATH } from '../../transfers/transfer-rules';
 import { closeDay, resumeTill } from '../my-till-actions';
@@ -13,6 +13,7 @@ import { COUNT_PATH, type DayAct } from '../my-till-rules';
 const LABELS: Record<DayAct, string> = {
   take: 'Take cash',
   pay: 'Pay cash out',
+  savings: 'Take out savings',
   send: 'Send cash',
   count: 'Count and close',
   resume: 'Count again',
@@ -21,6 +22,7 @@ const LABELS: Record<DayAct, string> = {
 const LINKS: Partial<Record<DayAct, string>> = {
   take: TAKE_CASH_PATH,
   pay: PAY_CASH_PATH,
+  savings: TILL_SAVINGS_PATH,
   send: SEND_CASH_PATH,
   count: COUNT_PATH,
 };

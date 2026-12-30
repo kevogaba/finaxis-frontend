@@ -32,6 +32,7 @@ import {
   type DayAct,
 } from '@/modules/payments/my-till/my-till-rules';
 import { freeTills, getMyTill, listMovements } from '@/modules/payments/my-till/my-till-service';
+import { WITHDRAW as SAVINGS_WITHDRAW } from '@/modules/deposits/withdrawals/withdrawal-rules';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import {
   CASH_TRANSFER_REQUEST,
@@ -168,10 +169,12 @@ export default async function MyTillPage({ searchParams }: MyTillPageProps) {
   const permitted: Partial<Record<DayAct, string>> = {
     take: RECEIPT_RECORD,
     send: CASH_TRANSFER_REQUEST,
+    savings: SAVINGS_WITHDRAW,
   };
   const allowed = acts.filter((act) => {
     if (elsewhere !== null) return false;
-    if (act === 'pay') return payingRefusal(held, businessDate, holder) === null;
+    const pays = act === 'pay' || act === 'savings';
+    if (pays && payingRefusal(held, businessDate, holder) !== null) return false;
     const code = permitted[act];
     return code === undefined || canActAtBranch(holder, code, till.branchId);
   });
