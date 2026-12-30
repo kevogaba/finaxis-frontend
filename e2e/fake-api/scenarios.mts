@@ -26,6 +26,7 @@ import type {
   FakeDepositProductVersion,
   FakeDepositRequest,
   FakeDepositTerm,
+  FakeStandingInstruction,
   FakeShareProductVersion,
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
@@ -5806,6 +5807,62 @@ function depositTermsScenario(tax?: string): RunState {
   };
 }
 
+/** `deposit-instructions`, in the 60 block. */
+export const INSTRUCTION_IDS = {
+  /** To the recorded member's deposits, every month. */
+  monthly: '60900000-0000-4000-8000-000000000001',
+  /** To what they owe, whose last day failed. */
+  owed: '60900000-0000-4000-8000-000000000002',
+  paused: '60900000-0000-4000-8000-000000000003',
+} as const;
+
+/** What the recorded member wants moved from their everyday savings. */
+function depositInstructionsScenario(): RunState {
+  const { savings, deposits, schoolFees } = DEPOSIT_ACCOUNT_IDS;
+  let serial = 10;
+  const run = (
+    dueOn: string,
+    over: Partial<FakeStandingInstruction['runs'][number]> = {},
+  ): FakeStandingInstruction['runs'][number] => ({
+    id: `60900000-0000-4000-8000-0000000000${String((serial += 1))}`,
+    ...{ dueOn, status: 'DONE', attempts: 1, attemptedOn: dueOn, failureCode: null },
+    ...over,
+  });
+  const instruction = (
+    over: Pick<FakeStandingInstruction, 'id' | 'amount'> & Partial<FakeStandingInstruction>,
+  ): FakeStandingInstruction => ({
+    ...{ accountId: savings, kind: 'FIXED_AMOUNT', target: 'DEPOSIT_ACCOUNT' },
+    ...{ toAccountId: null, obligation: null, signedBy: [], frequency: 'MONTHLY' },
+    ...{ givenOn: '2026-06-20', startsOn: '2026-07-05', endsOn: null, retries: 3 },
+    ...{ nextRunOn: '2026-09-05', status: 'ACTIVE', runs: [] },
+    ...over,
+  });
+  return {
+    ...depositWithdrawalsScenario('savings.transfer'),
+    standingInstructions: [
+      instruction({
+        ...{ id: INSTRUCTION_IDS.monthly, amount: '5000.00', toAccountId: deposits },
+        runs: [run('2026-07-05'), run('2026-08-05')],
+      }),
+      instruction({
+        ...{ id: INSTRUCTION_IDS.owed, amount: '1500.00', target: 'OBLIGATION' },
+        ...{ obligation: 'SHARES', startsOn: '2026-09-01', nextRunOn: '2026-10-01' },
+        runs: [
+          run('2026-09-01', {
+            ...{ status: 'FAILED', attempts: 4, attemptedOn: '2026-09-04' },
+            failureCode: 'deposits.balance_insufficient',
+          }),
+        ],
+      }),
+      instruction({
+        ...{ id: INSTRUCTION_IDS.paused, amount: '50000.00', kind: 'SWEEP_ABOVE' },
+        ...{ toAccountId: schoolFees, frequency: 'QUARTERLY', startsOn: '2026-10-01' },
+        ...{ nextRunOn: null, status: 'PAUSED' },
+      }),
+    ],
+  };
+}
+
 const VIEWS_DEPOSITS = ['bosa_deposit.view', 'savings.view'];
 const KEEPS_DEPOSITS = ['bosa_deposit.maintain', 'savings.maintain', 'bylaw.view'];
 
@@ -10432,6 +10489,7 @@ const BUILDERS = {
       },
     ],
   }),
+  'deposit-instructions': depositInstructionsScenario,
   'deposit-transfers': depositTransfersScenario,
   // The law says no, and nothing tells what the member owes.
   'deposit-transfers-limited': () => ({

@@ -465,6 +465,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   exception: a picker's option set, no licence for an unbounded list. An account's terms are paginated. What ending a deposit early costs is
   always the platform's own figure (`getEarlyEnding`), shown to whoever asks and whoever approves, never worked out here (plan
   `docs/superpowers/plans/2026-12-30-deposits-10-fixed-deposits.md`).
+  The standing instructions of a savings account (`modules/deposits/instructions`): how the last time of each on a page went (`lastRuns`, one
+  read a row, at most the page's size), one instruction looked for among the account's newest 100 (`findInstruction`, DG-10), and the member's
+  other accounts in the form and as names (`memberAccounts`: one page of 100 of each family, saying so when there are more) are a sixty-sixth,
+  named exception: lookups and a picker's option set, no licence for an unbounded list. The instructions and an instruction's days are
+  paginated (plan `docs/superpowers/plans/2026-12-30-deposits-11-standing-instructions.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

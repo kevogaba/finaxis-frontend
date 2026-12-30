@@ -901,6 +901,35 @@ export interface FakeDepositTerm {
   forfeited: string | null;
 }
 
+/** `standing_instruction` and what became of its due dates (V134). */
+export interface FakeStandingInstruction {
+  id: string;
+  accountId: string;
+  kind: 'FIXED_AMOUNT' | 'SWEEP_ABOVE';
+  /** With two decimals. */
+  amount: string;
+  target: 'DEPOSIT_ACCOUNT' | 'OBLIGATION' | 'PAYOUT';
+  toAccountId: string | null;
+  obligation: 'FEE' | 'LOAN' | 'SHARES' | null;
+  signedBy: string[];
+  frequency: 'WEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY';
+  /** ISO, as every date here. */
+  givenOn: string;
+  startsOn: string;
+  endsOn: string | null;
+  nextRunOn: string | null;
+  retries: number;
+  status: 'ACTIVE' | 'PAUSED' | 'ENDED';
+  runs: {
+    id: string;
+    dueOn: string;
+    status: 'RETRYING' | 'DONE' | 'FAILED' | 'NOTHING_DUE';
+    attempts: number;
+    attemptedOn: string;
+    failureCode: string | null;
+  }[];
+}
+
 /** `deposit_hold` (V128). */
 export interface FakeDepositHold {
   id: string;
@@ -2148,6 +2177,8 @@ export interface RunState {
   savingsWithdrawals?: FakeSavingsWithdrawal[];
   depositRequests?: FakeDepositRequest[];
   depositTerms?: FakeDepositTerm[];
+  /** The oldest first. */
+  standingInstructions?: FakeStandingInstruction[];
   /** The pack's `interest_withholding_tax_percent`; left out where it doesn't say. */
   interestTaxPercent?: string;
   /** What the accounts' `heldAmount` adds up to, where a scenario lists it. */

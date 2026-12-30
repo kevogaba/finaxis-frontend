@@ -23,6 +23,10 @@ import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-s
 import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
+import {
+  hasInstructions,
+  instructionsPath,
+} from '@/modules/deposits/instructions/instruction-rules';
 import { askableKinds, holdsPath } from '@/modules/deposits/requests/deposit-request-rules';
 import { waitingRequest } from '@/modules/deposits/requests/deposit-request-service';
 import { isTerm } from '@/modules/deposits/products/deposit-product-rules';
@@ -143,6 +147,9 @@ export default async function DepositAccountLayout({
           { href: statementPath(family, accountId), label: 'Statement' },
           { href: holdsPath(family, accountId), label: 'Pledges and holds' },
           ...(isTerm(account.productType) ? [{ href: termsPath(accountId), label: 'Terms' }] : []),
+          ...(hasInstructions(account)
+            ? [{ href: instructionsPath(accountId), label: 'Standing instructions' }]
+            : []),
           ...(family === 'bosa' ? [{ href: monthlyPath(accountId), label: 'Monthly amount' }] : []),
         ]}
       />
