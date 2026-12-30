@@ -78,6 +78,7 @@ describe('proxy', () => {
       '/accounting/:path*',
       '/members/:path*',
       '/shares/:path*',
+      '/payments/:path*',
       '/platform-admin/:path*',
       '/profile/:path*',
     ]);

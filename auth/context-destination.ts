@@ -11,6 +11,7 @@ const ALLOWED_PREFIXES = [
   '/accounting',
   '/members',
   '/shares',
+  '/payments',
   '/platform-admin',
   '/profile',
 ] as const;
