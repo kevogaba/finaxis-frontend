@@ -383,6 +383,11 @@ const GUARDED_SWITCHES = [
     "When on, the person who asked to hold a member's deposits under a legal order, or to end such a hold, cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.",
   ],
   [
+    'require_maker_checker_for_deposit_interest',
+    'Require maker-checker for the yearly interest on member deposits',
+    'When on, the person who declared the interest cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.',
+  ],
+  [
     'require_maker_checker_for_deposit_products',
     'Require maker-checker for deposit and savings products',
     "When on, the person who proposed a deposit or savings product's terms cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.",

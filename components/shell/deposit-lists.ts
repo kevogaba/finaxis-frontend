@@ -6,4 +6,6 @@ export const DEPOSIT_LISTS = [
   '/deposits/withdrawals/notices',
   '/deposits/approvals',
   '/deposits/behind',
+  '/deposits/interest',
+  '/deposits/interest/leaving-rates',
 ];

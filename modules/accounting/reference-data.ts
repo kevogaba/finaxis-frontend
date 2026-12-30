@@ -155,6 +155,7 @@ export const APPROPRIATION_LINE_KINDS: ReferenceTable = [
   { value: 'STATUTORY_RESERVE', label: 'Statutory reserve' },
   { value: 'RESERVE_TRANSFER', label: 'Other reserve' },
   { value: 'DIVIDEND', label: "Members' dividend" },
+  { value: 'DEPOSIT_INTEREST', label: 'Yearly interest on member deposits' },
 ];
 
 /** `StatementSection`, `application/reporting/FinancialStatementModels.kt` (contract F.3). */

@@ -12,7 +12,7 @@ const UNREAD = "We couldn't read this account. It's kept as it is unless you cho
 interface ReserveAccountFieldProps {
   control: Control<AppropriationFormValues>;
   trigger: UseFormTrigger<AppropriationFormValues>;
-  name: `transfers.${number}.accountId` | 'dividendAccountId';
+  name: `transfers.${number}.accountId` | 'dividendAccountId' | 'depositInterestAccountId';
   label: string;
   help?: string;
   accounts: readonly TransferAccount[];

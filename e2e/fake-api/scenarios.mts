@@ -27,6 +27,7 @@ import type {
   FakeDepositRequest,
   FakeDepositTerm,
   FakeInterestDay,
+  FakeInterestDeclaration,
   FakeStandingInstruction,
   FakeShareProductVersion,
   FakeMessageTemplate,
@@ -5844,6 +5845,135 @@ function depositsBehindScenario(): RunState {
   };
 }
 
+/** `deposit-interest` (V131), in the 61 block. */
+export const INTEREST_IDS = {
+  /** Of 2025, whatever the scenario makes of it. */
+  current: '61100000-0000-4000-8000-000000000001',
+  /** Of 2024: everybody has it. */
+  paid: '61100000-0000-4000-8000-000000000002',
+  /** For members who leave: the one in force and the one that waits. */
+  leaving: '61100000-0000-4000-8000-000000000003',
+  leavingNext: '61100000-0000-4000-8000-000000000004',
+  surplus: '61200000-0000-4000-8000-000000000001',
+  /** Its books are still open, closed, and not over yet. */
+  year2025: '61300000-0000-4000-8000-000000002025',
+  year2024: '61300000-0000-4000-8000-000000002024',
+  year2026: '61300000-0000-4000-8000-000000002026',
+} as const;
+
+/** The year 2025 is over and its last month still open. `current` says what there is of its interest;
+ * nothing is declared for it without. Of the two members with deposits, the one at Westlands asked for
+ * savings they don't have, so theirs stays owed. */
+function depositInterestScenario(
+  current: Partial<FakeInterestDeclaration> | null,
+  ...codes: string[]
+): RunState {
+  const state = depositAccountsScenario(
+    ...['bosa_deposit.view', 'bylaw.view', 'fiscal_period.view'],
+    ...codes,
+  );
+  const year = (number: 2024 | 2025 | 2026) => ({
+    id: INTEREST_IDS[`year${number}`],
+    startDate: `${String(number)}-01-01`,
+    endDate: `${String(number)}-12-31`,
+  });
+  const declaration = (
+    id: string,
+    over: Partial<FakeInterestDeclaration>,
+  ): FakeInterestDeclaration => ({
+    ...{ id, productId: DEPOSIT_IDS.deposits, kind: 'YEAR', status: 'PENDING', ratePercent: '9.5' },
+    ...{ year: year(2025), appropriationId: null, effectiveFrom: null, minute: null },
+    ...{ taxPercent: null, declaredBy: IDS.checker, declaredAt: '2026-09-02T08:15:00Z' },
+    ...{ decidedBy: null, decidedAt: null, decisionReason: null, paid: {} },
+    ...{ reversedBy: null, reversedOn: null, reversalReason: null },
+    ...over,
+  });
+  const leaving = { kind: 'INTERIM', year: null } as const;
+  return {
+    ...state,
+    bylaws: bylawsScenario().bylaws?.map((version) => ({
+      ...version,
+      parameters: { ...version.parameters, deposit_interest_basis: 'WEIGHTED_AVERAGE' },
+    })),
+    depositPack: {
+      productTypesAllowed: state.depositPack?.productTypesAllowed ?? [],
+      interestTaxPercent: '5',
+    },
+    fiscalYears: ([2024, 2025, 2026] as const).map((number) => ({
+      ...year(number),
+      code: `FY${String(number)}`,
+      name: `Fiscal year ${String(number)}`,
+    })),
+    fiscalPeriods: ([2024, 2025, 2026] as const).map((number) => ({
+      ...year(number),
+      id: `61400000-0000-4000-8000-00000000${String(number)}`,
+      fiscalYearId: year(number).id,
+      number: 1,
+      name: `The whole of ${String(number)}`,
+      status: number === 2024 ? 'CLOSED' : 'OPEN',
+    })),
+    interestDeclarations: [
+      declaration(INTEREST_IDS.paid, {
+        ...{ status: 'PAID', ratePercent: '9', year: year(2024), minute: DIVIDEND_EVIDENCE },
+        ...{ declaredAt: '2025-03-03T08:15:00Z', decidedBy: IDS.jane, taxPercent: '5' },
+        decidedAt: '2025-03-04T09:00:00Z',
+        paid: Object.fromEntries(
+          [DEPOSIT_ACCOUNT_IDS.deposits, DEPOSIT_ACCOUNT_IDS.westlands].map((id) => [
+            id,
+            { route: 'DEPOSITS', on: '2025-03-10' },
+          ]),
+        ),
+      }),
+      declaration(INTEREST_IDS.leaving, {
+        ...{ ...leaving, status: 'APPROVED', ratePercent: '7', effectiveFrom: '2026-02-02' },
+        ...{ declaredAt: '2026-01-28T08:00:00Z', decidedBy: IDS.jane },
+        decidedAt: '2026-01-29T08:00:00Z',
+      }),
+      declaration(INTEREST_IDS.leavingNext, {
+        ...{ ...leaving, ratePercent: '7.25', effectiveFrom: '2026-10-01' },
+        declaredAt: '2026-09-01T08:00:00Z',
+      }),
+      ...(current === null ? [] : [declaration(INTEREST_IDS.current, current)]),
+    ],
+  };
+}
+
+const PREPARES_INTEREST = 'bosa_interest.prepare';
+const DECIDES_INTEREST = ['bosa_interest.approve', 'journal.view', 'journal.reverse'];
+/** Approved by neither the caller nor the declarer, so the caller may undo it. */
+const INTEREST_POSTED = {
+  status: 'POSTED',
+  decidedBy: 'a1700000-0000-4000-8000-000000000003',
+  decidedAt: '2026-09-03T09:00:00Z',
+} satisfies Partial<FakeInterestDeclaration>;
+
+/** The by-laws pay the interest out of the surplus, and an amount of 2025's is set aside for it. */
+function depositInterestSurplusScenario(): RunState {
+  const state = depositInterestScenario(null, PREPARES_INTEREST, 'appropriation.view');
+  const [surplus] = dividendsScenario(null).appropriations ?? [];
+  if (!surplus) throw new Error('A surplus was shared out.');
+  return {
+    ...state,
+    bylaws: state.bylaws?.map((version) => ({
+      ...version,
+      parameters: { ...version.parameters, deposit_interest_source: 'SURPLUS' },
+    })),
+    appropriations: [
+      {
+        ...surplus,
+        id: INTEREST_IDS.surplus,
+        lines: [
+          {
+            kind: 'DEPOSIT_INTEREST',
+            accountId: '5d100000-0000-4000-8000-000000000003',
+            amount: '9000.000000',
+          },
+        ],
+      },
+    ],
+  };
+}
+
 /** `deposit-instructions`, in the 60 block. */
 export const INSTRUCTION_IDS = {
   /** To the recorded member's deposits, every month. */
@@ -10528,6 +10658,29 @@ const BUILDERS = {
   }),
   'deposit-instructions': depositInstructionsScenario,
   'deposits-behind': depositsBehindScenario,
+  'deposit-interest-to-declare': () => depositInterestScenario(null, PREPARES_INTEREST),
+  'deposit-interest-surplus': depositInterestSurplusScenario,
+  'deposit-interest-pending': () => depositInterestScenario({}, ...DECIDES_INTEREST),
+  'deposit-interest-reader': () => depositInterestScenario({}),
+  'deposit-interest-own': () =>
+    depositInterestScenario({ declaredBy: IDS.jane }, PREPARES_INTEREST, ...DECIDES_INTEREST),
+  'deposit-interest-alone': () =>
+    decidesAlone(
+      depositInterestScenario({ declaredBy: IDS.jane }, PREPARES_INTEREST, ...DECIDES_INTEREST),
+      'deposit_interest',
+    ),
+  'deposit-interest-posted': () =>
+    depositInterestScenario(INTEREST_POSTED, PREPARES_INTEREST, ...DECIDES_INTEREST),
+  'deposit-interest-no-tax': () => {
+    const state = depositInterestScenario(
+      { ...INTEREST_POSTED, minute: DIVIDEND_EVIDENCE },
+      ...DECIDES_INTEREST,
+    );
+    return {
+      ...state,
+      depositPack: { productTypesAllowed: state.depositPack?.productTypesAllowed ?? [] },
+    };
+  },
   'deposit-transfers': depositTransfersScenario,
   // The law says no, and nothing tells what the member owes.
   'deposit-transfers-limited': () => ({

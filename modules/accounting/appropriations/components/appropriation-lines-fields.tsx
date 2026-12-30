@@ -20,6 +20,28 @@ const TRUNCATED =
   "The chart has more accounts than this form can list, so only the first 500 by code are offered. If you can't find an account, check its code in the chart of accounts.";
 const AMOUNT_INPUT = { htmlInput: { inputMode: 'decimal', autoComplete: 'off' } } as const;
 
+/** What is set aside for members, at most one line each. */
+const PURPOSES = [
+  {
+    purpose: 'dividend',
+    title: 'Dividend',
+    about:
+      'Optional. Setting it aside pays nobody: the dividend itself is declared later, and never for more than this.',
+    account: 'Dividend account',
+    help: 'The equity account that holds it until the dividend is paid.',
+    removing: 'Remove the dividend',
+  },
+  {
+    purpose: 'depositInterest',
+    title: 'Yearly interest on member deposits',
+    about:
+      'Optional. Only where your by-laws pay the interest from the surplus. It is declared later, and never for more than this.',
+    account: 'Interest account',
+    help: 'The equity account that holds it until the interest is posted.',
+    removing: 'Remove the interest',
+  },
+] as const;
+
 interface AppropriationLinesFieldsProps {
   form: UseFormReturn<AppropriationFormValues>;
   accounts: readonly TransferAccount[];
@@ -32,7 +54,7 @@ interface AppropriationLinesFieldsProps {
   headingLevel: 'h2' | 'h3';
 }
 
-/** Where the surplus goes: the statutory reserve, other reserves, and the members' dividend. */
+/** Where the surplus goes: the statutory reserve, other reserves, and what is set aside for members. */
 export function AppropriationLinesFields({
   form: { control, register, setFocus, setValue, trigger, formState },
   accounts,
@@ -44,11 +66,31 @@ export function AppropriationLinesFields({
 }: AppropriationLinesFieldsProps) {
   const { errors } = formState;
   const { fields, append, remove } = useFieldArray({ control, name: 'transfers' });
-  const [statutoryReserveAmount, transfers, dividendAccountId, dividendAmount] = useWatch({
+  const [
+    statutoryReserveAmount,
+    transfers,
+    dividendAccountId,
+    dividendAmount,
+    depositInterestAccountId,
+    depositInterestAmount,
+  ] = useWatch({
     control,
-    name: ['statutoryReserveAmount', 'transfers', 'dividendAccountId', 'dividendAmount'],
+    name: [
+      'statutoryReserveAmount',
+      'transfers',
+      'dividendAccountId',
+      'dividendAmount',
+      'depositInterestAccountId',
+      'depositInterestAmount',
+    ],
   });
-  const total = formTotal({ statutoryReserveAmount, transfers, dividendAmount });
+  const set = {
+    dividendAccountId,
+    dividendAmount,
+    depositInterestAccountId,
+    depositInterestAmount,
+  };
+  const total = formTotal({ statutoryReserveAmount, transfers, ...set });
   const atLimit = fields.length >= MAX_TRANSFERS;
   const money = (amount: string) =>
     currency === null ? formatDecimal(amount) : formatAmount(amount, currency);
@@ -147,46 +189,55 @@ export function AppropriationLinesFields({
           </Box>
         )}
       </Box>
-      <Box component="section" aria-labelledby="dividend-heading" sx={{ display: 'grid', gap: 4 }}>
-        <Box>
-          {heading('dividend-heading', 'Dividend')}
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
-            Optional. Setting it aside pays nobody: the dividend itself is declared later, and never
-            for more than this.
-          </Typography>
-        </Box>
-        <ReserveAccountField
-          control={control}
-          trigger={trigger}
-          name="dividendAccountId"
-          label="Dividend account"
-          help="The equity account that holds it until the dividend is paid."
-          accounts={accounts}
-        />
-        <TextField
-          label="Most it may pay"
-          {...register('dividendAmount')}
-          error={Boolean(errors.dividendAmount)}
-          helperText={errors.dividendAmount?.message}
-          slotProps={AMOUNT_INPUT}
-        />
-        {(dividendAccountId !== '' || dividendAmount !== '') && (
-          <Box>
-            <Button
-              size="small"
-              color="error"
-              startIcon={<DeleteOutlined />}
-              disabled={pending}
-              onClick={() => {
-                setValue('dividendAccountId', '', { shouldDirty: true });
-                setValue('dividendAmount', '', { shouldDirty: true });
-              }}
-            >
-              Remove the dividend
-            </Button>
+      {PURPOSES.map(({ purpose, title, about, account, help, removing }) => {
+        const [accountName, amountName] = [`${purpose}AccountId`, `${purpose}Amount`] as const;
+        return (
+          <Box
+            key={purpose}
+            component="section"
+            aria-labelledby={`${purpose}-heading`}
+            sx={{ display: 'grid', gap: 4 }}
+          >
+            <Box>
+              {heading(`${purpose}-heading`, title)}
+              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
+                {about}
+              </Typography>
+            </Box>
+            <ReserveAccountField
+              control={control}
+              trigger={trigger}
+              name={accountName}
+              label={account}
+              help={help}
+              accounts={accounts}
+            />
+            <TextField
+              label={`Most ${purpose === 'dividend' ? 'it' : 'the interest'} may pay`}
+              {...register(amountName)}
+              error={Boolean(errors[amountName])}
+              helperText={errors[amountName]?.message}
+              slotProps={AMOUNT_INPUT}
+            />
+            {(set[accountName] !== '' || set[amountName] !== '') && (
+              <Box>
+                <Button
+                  size="small"
+                  color="error"
+                  startIcon={<DeleteOutlined />}
+                  disabled={pending}
+                  onClick={() => {
+                    setValue(accountName, '', { shouldDirty: true });
+                    setValue(amountName, '', { shouldDirty: true });
+                  }}
+                >
+                  {removing}
+                </Button>
+              </Box>
+            )}
           </Box>
-        )}
-      </Box>
+        );
+      })}
       <Typography role="status" sx={{ fontWeight: 600 }}>
         Total from retained earnings: {money(total)}
         {limits?.retainedEarnings && ` of ${money(limits.retainedEarnings)}`}

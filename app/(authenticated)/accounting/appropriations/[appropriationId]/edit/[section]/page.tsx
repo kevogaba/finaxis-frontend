@@ -85,7 +85,7 @@ export default async function EditAppropriationPage({ params }: EditAppropriatio
     holder,
     [
       ...initial.transfers.map((transfer) => transfer.accountId),
-      ...(initial.dividendAccountId ? [initial.dividendAccountId] : []),
+      ...[initial.dividendAccountId, initial.depositInterestAccountId].filter(Boolean),
     ],
     appropriation.functionalCurrencyCode,
   );

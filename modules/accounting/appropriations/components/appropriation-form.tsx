@@ -124,12 +124,12 @@ export function AppropriationForm({
     const unsuitable = (id: string) =>
       accounts.some((account) => account.id === id && account.state === 'unsuitable');
     const transfer = values.transfers.findIndex(({ accountId }) => unsuitable(accountId));
-    if (draft?.section !== 'year' && (transfer !== -1 || unsuitable(values.dividendAccountId))) {
-      setError(
-        transfer === -1 ? 'dividendAccountId' : `transfers.${transfer}.accountId`,
-        { message: UNSUITABLE },
-        { shouldFocus: true },
-      );
+    const purpose = (['dividendAccountId', 'depositInterestAccountId'] as const).find((name) =>
+      unsuitable(values[name]),
+    );
+    const wrong = transfer === -1 ? purpose : (`transfers.${transfer}.accountId` as const);
+    if (draft?.section !== 'year' && wrong !== undefined) {
+      setError(wrong, { message: UNSUITABLE }, { shouldFocus: true });
       return;
     }
     const formData = new FormData();

@@ -23,7 +23,14 @@ export const APPROPRIATION_SECTIONS = {
     label: 'Transfers',
     helper: 'What moves out of retained earnings',
     edit: 'Edit transfers',
-    fields: ['statutoryReserveAmount', 'transfers', 'dividendAccountId', 'dividendAmount'],
+    fields: [
+      'statutoryReserveAmount',
+      'transfers',
+      'dividendAccountId',
+      'dividendAmount',
+      'depositInterestAccountId',
+      'depositInterestAmount',
+    ],
   },
 } as const satisfies Record<
   string,

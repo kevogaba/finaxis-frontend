@@ -65,3 +65,10 @@ the platform refuses a second request, which the page explains.
 result nor anything to filter by.
 **Workaround:** an instruction's page looks for it among the account's newest 100 and says so when it isn't there; the list reads the newest
 day of each row, at most the page's size.
+
+## DG-11 (P3): a payment of yearly interest doesn't say when it has ended
+
+`POST .../bosa-interest-declarations/{id}/pay` starts a job, and the declaration is `PAYING` both while the job runs and after it, when
+somebody is still owed. Nothing tells the two apart.
+**Workaround:** the page follows a payment for 30 seconds and then shows what is still owed, with "Pay what is still owed", which never pays
+anybody twice.

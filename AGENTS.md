@@ -472,6 +472,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   paginated (plan `docs/superpowers/plans/2026-12-30-deposits-11-standing-instructions.md`).
   Behind on deposits (`/deposits/behind`) is a keyset list like Behind on shares, on the same `BehindList` (`modules/members/behind`): its page
   may be empty and still have a next one, and its names are one member read a row. **A new list of members behind with something uses it too.**
+  The forms of the yearly interest on member deposits (`/deposits/interest/new` and `/leaving-rates/new`) offer one page of 100 member deposit
+  products, saying so when there are more, the newest 20 financial years that are over, and the newest 10 posted appropriations that set an
+  amount aside for it (one read each, as the dividend form does): a sixty-seventh, named exception, pickers' option sets, no licence for an
+  unbounded list. The declarations and a declaration's members are paginated (plan
+  `docs/superpowers/plans/2026-12-30-deposits-13-yearly-interest.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

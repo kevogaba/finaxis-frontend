@@ -453,6 +453,7 @@ const DRAFT_KEYS = [
   'statutory_reserve_amount',
   'transfers',
   'dividend',
+  'deposit_interest',
   'narrative',
 ];
 const TRANSFERS_MAX = 20;
@@ -473,6 +474,7 @@ type DraftInput = Pick<
   statutory: string | null;
   transfers: { accountId: string; amount: string }[];
   dividend: { accountId: string; amount: string } | null;
+  depositInterest: { accountId: string; amount: string } | null;
 };
 
 function patternField(body: Record<string, unknown>, key: string, pattern: RegExp): string | null {
@@ -499,6 +501,8 @@ function transferOf(raw: unknown, field: string): DraftInput['transfers'][number
 }
 
 function draftInput(body: Record<string, unknown>): DraftInput {
+  const purpose = (key: string) =>
+    body[key] === undefined || body[key] === null ? null : transferOf(body[key], key);
   const date = (key: string): string => {
     const wire = stringField(body, key, { required: false });
     if (wire === null) throw invalidField(key, 'NotNull');
@@ -517,10 +521,8 @@ function draftInput(body: Record<string, unknown>): DraftInput {
     declared: patternField(body, 'declared_net_surplus', SURPLUS),
     statutory: patternField(body, 'statutory_reserve_amount', AMOUNT),
     transfers: transfersOf(body.transfers),
-    dividend:
-      body.dividend === undefined || body.dividend === null
-        ? null
-        : transferOf(body.dividend, 'dividend'),
+    dividend: purpose('dividend'),
+    depositInterest: purpose('deposit_interest'),
     narrative: stringField(body, 'narrative', { required: false }),
   };
 }
@@ -534,8 +536,13 @@ function requireNarrative(input: DraftInput): void {
 /** The lines, the statutory reserve's first, each on an account that may take it. */
 function judgeLines(state: RunState, input: DraftInput): FakeAppropriation['lines'] {
   const chart = chartOf(state);
-  const dividends = input.dividend === null ? [] : [input.dividend];
-  const accounts = [...input.transfers, ...dividends].map(({ accountId }) => {
+  const purposes = [
+    ...(input.dividend === null ? [] : [{ kind: 'DIVIDEND', ...input.dividend }]),
+    ...(input.depositInterest === null
+      ? []
+      : [{ kind: 'DEPOSIT_INTEREST', ...input.depositInterest }]),
+  ];
+  const accounts = [...input.transfers, ...purposes].map(({ accountId }) => {
     const account = chart.find((candidate) => candidate.id === accountId);
     if (account === undefined) {
       throw refuse(404, 'gl_account_not_found', 'No such account exists for this organisation.');
@@ -574,8 +581,8 @@ function judgeLines(state: RunState, input: DraftInput): FakeAppropriation['line
       accountId,
       amount: atStorageScale(amount),
     })),
-    ...dividends.map(({ accountId, amount }) => ({
-      kind: 'DIVIDEND',
+    ...purposes.map(({ kind, accountId, amount }) => ({
+      kind,
       accountId,
       amount: atStorageScale(amount),
     })),
