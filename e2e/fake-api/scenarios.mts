@@ -28,6 +28,7 @@ import type {
   FakeCashTransfer,
   FakeCheque,
   FakeTellerApproval,
+  FakePayout,
   FakePayoutAccount,
   FakeUndoRequest,
   FakeTill,
@@ -3648,6 +3649,85 @@ function payoutAccountsScenario(proposedBy: string = IDS.checker, secondPerson =
         {
           organisationId: IDS.greenfield,
           ...{ key: 'require_maker_checker_for_member_payout_accounts', value: 'false' },
+          ...{ valueType: 'BOOLEAN', sensitive: false },
+        },
+      ],
+    }),
+  };
+}
+
+export const PAYOUT_IDS = {
+  /** A dividend of Daudi's a colleague released, to be paid by bank. */
+  bank: '5f000000-0000-4000-8000-000000001101',
+  /** Money held for Esther, in cash; who released it is the scenario's. */
+  cash: '5f000000-0000-4000-8000-000000001102',
+  /** Sent to Esther's phone by a payment file, and not confirmed yet. */
+  sent: '5f000000-0000-4000-8000-000000001103',
+  failed: '5f000000-0000-4000-8000-000000001104',
+  westlands: '5f000000-0000-4000-8000-000000001105',
+  /** Farida has no account of the kind it asks for. */
+  noAccount: '5f000000-0000-4000-8000-000000001106',
+} as const;
+
+function payoutsScenario(releasedBy: string = IDS.checker, secondPerson = true): RunState {
+  const state = withAdminPermission(
+    payoutAccountsScenario(),
+    ...['payout.prepare', 'payout.approve', 'journal.reverse'],
+  );
+  let made = 100;
+  const payout = (over: Partial<FakePayout> & Pick<FakePayout, 'id' | 'memberId' | 'amount'>) => ({
+    ...{
+      organisationId: IDS.greenfield,
+      branchId: IDS.headOffice,
+      sourceModule: 'shares' as const,
+    },
+    ...{ number: `P${String(++made).padStart(8, '0')}`, channel: 'BANK' as const, rowVersion: 0 },
+    ...{ status: 'PENDING' as const, batchId: null, accountId: null, sessionId: null },
+    ...{ externalReference: null, failureCode: null, decisionReason: null },
+    ...{ requestedBy: IDS.checker, requestedAt: '2026-09-05T07:00:00Z' },
+    ...{ decidedBy: null, decidedAt: null },
+    ...over,
+  });
+  const inFile = {
+    ...{ batchId: '5f000000-0000-4000-8000-000000001201', accountId: SETTLEMENT_IDS.bank },
+    ...{ decidedBy: IDS.checker, decidedAt: '2026-09-04T09:00:00Z' },
+  };
+  return {
+    ...state,
+    payouts: [
+      payout({ id: PAYOUT_IDS.bank, memberId: MEMBER_IDS.daudi, amount: '5120.00' }),
+      payout({
+        ...{ id: PAYOUT_IDS.cash, memberId: MEMBER_IDS.esther, amount: '800.00', channel: 'CASH' },
+        ...{ sourceModule: 'payments', requestedBy: releasedBy },
+        requestedAt: '2026-09-07T07:10:00Z',
+      }),
+      payout({
+        ...{ id: PAYOUT_IDS.sent, memberId: MEMBER_IDS.esther, amount: '2310.00' },
+        ...{ channel: 'MOBILE_MONEY', status: 'ISSUED', requestedAt: '2026-09-04T07:00:00Z' },
+        ...inFile,
+      }),
+      payout({
+        ...{ id: PAYOUT_IDS.failed, memberId: MEMBER_IDS.daudi, amount: '1450.00' },
+        ...{ status: 'FAILED', failureCode: 'NAME_MISMATCH', requestedAt: '2026-09-03T07:00:00Z' },
+        ...inFile,
+      }),
+      payout({
+        ...{ id: PAYOUT_IDS.westlands, memberId: MEMBER_IDS.westlands, amount: '3000.00' },
+        ...{ branchId: IDS.westlands, channel: 'CASH', status: 'APPROVED' },
+        ...{ decidedBy: IDS.jane, decidedAt: '2026-09-06T09:00:00Z' },
+        requestedAt: '2026-09-06T07:00:00Z',
+      }),
+      payout({
+        ...{ id: PAYOUT_IDS.noAccount, memberId: MEMBER_IDS.farida, amount: '640.00' },
+        ...{ channel: 'MOBILE_MONEY', requestedAt: '2026-09-02T07:00:00Z' },
+      }),
+    ],
+    ...(!secondPerson && {
+      tenantSettings: [
+        ...state.tenantSettings,
+        {
+          organisationId: IDS.greenfield,
+          ...{ key: 'require_maker_checker_for_payout_batches', value: 'false' },
           ...{ valueType: 'BOOLEAN', sensitive: false },
         },
       ],
@@ -8087,6 +8167,11 @@ const BUILDERS = {
       withoutPermission(payoutAccountsScenario(), 'member_payout_account.approve'),
       'member_payout_account.propose',
     ),
+  payouts: () => payoutsScenario(),
+  'payouts-own': () => payoutsScenario(IDS.jane),
+  'payouts-self-approval': () => payoutsScenario(IDS.jane, false),
+  'payouts-view-only': () =>
+    withoutPermission(withoutPermission(payoutsScenario(), 'payout.approve'), 'payout.prepare'),
   'undo-requests': () => undoScenario(),
   'undo-requests-own': () => undoScenario(IDS.jane),
   'undo-requests-self-approval': () => undoScenario(IDS.jane, false),

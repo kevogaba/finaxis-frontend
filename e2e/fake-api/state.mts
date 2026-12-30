@@ -1146,6 +1146,30 @@ export interface FakePayoutAccount {
   endedAt: string | null;
 }
 
+/** Money owed to a member and how it leaves (platform `payout_instruction`, #572, V116). */
+export interface FakePayout {
+  id: string;
+  organisationId: string;
+  number: string;
+  sourceModule: 'payments' | 'shares';
+  memberId: string;
+  branchId: string;
+  amount: string;
+  channel: 'BANK' | 'MOBILE_MONEY' | 'CASH' | 'CHEQUE';
+  status: 'PENDING' | 'APPROVED' | 'ISSUED' | 'CONFIRMED' | 'FAILED' | 'CANCELLED';
+  batchId: string | null;
+  accountId: string | null;
+  sessionId: string | null;
+  externalReference: string | null;
+  failureCode: string | null;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
 /** Cash above a teller's own limit (platform #578, V120). */
 export interface FakeTellerApproval {
   id: string;
@@ -1694,6 +1718,7 @@ export interface RunState {
   tellerApprovals?: FakeTellerApproval[];
   undoRequests?: FakeUndoRequest[];
   payoutAccounts?: FakePayoutAccount[];
+  payouts?: FakePayout[];
   /** The newest last. */
   receipts?: FakeReceipt[];
   /** The newest last. */

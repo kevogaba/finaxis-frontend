@@ -31,11 +31,13 @@ export const paymentsNavigationItems: readonly WorkspaceNavigationItem[] = [
     ownPages: /^\/payments\/(cheques|undo-requests)(\/|$)/,
   },
   {
-    href: '/payments/payout-accounts',
+    href: '/payments/payouts',
     label: 'Paying members',
     icon: PaymentsOutlined,
     requiresAny: [PAYOUT_VIEW],
-    tenantWide: true,
+    anyBranch: true,
+    // The page's other tab.
+    ownPages: /^\/payments\/payout-accounts(\/|$)/,
   },
   {
     href: '/payments/tills',

@@ -5,6 +5,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
+import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { ListNavigationProvider } from '@/components/data-display/list-navigation-context';
 import {
   ListBusyRegion,
@@ -41,8 +42,14 @@ export default async function PayoutAccountsPage({ searchParams }: PayoutAccount
   const selected = await getCurrentContextProfile();
   const profile = selected.kind === 'resolved' ? selected.profile : undefined;
   const holder = permissionHolder(profile);
-  // The section's layout says so to a reader without it.
-  if (!viewsAllPayoutAccounts(holder)) return null;
+  // The section is open to a reader at one branch, this tab isn't.
+  if (!viewsAllPayoutAccounts(holder)) {
+    return (
+      <Paper>
+        <ForbiddenState />
+      </Paper>
+    );
+  }
   const accounts = await load(listPayoutAccounts(query));
   if (accounts.ok) {
     const page = lastPageIfPastEnd(accounts.value.page);

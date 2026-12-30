@@ -28,6 +28,13 @@ import {
 import { getHeldMoney } from '@/modules/payments/held/held-service';
 import { RECEIPT_VIEW, viewsPayouts, viewsReceipts } from '@/modules/payments/payments-permissions';
 import { PayoutAccountTable } from '@/modules/payments/payout-accounts/components/payout-account-table';
+import { PayoutTable } from '@/modules/payments/payouts/components/payout-table';
+import {
+  memberPayoutsPath,
+  payBackPath,
+  paysHeldMoneyBack,
+} from '@/modules/payments/payouts/payout-rules';
+import { listPayouts } from '@/modules/payments/payouts/payout-service';
 import {
   newPayoutAccountPath,
   proposesPayoutAccount,
@@ -37,8 +44,11 @@ import { ReceiptTable } from '@/modules/payments/receipts/components/receipt-tab
 import { SCOPED_RECEIPTS_NOTE, takeCashPath } from '@/modules/payments/receipts/receipt-rules';
 import { listReceipts } from '@/modules/payments/receipts/receipt-service';
 
-/** What the institution holds for a member, where it pays them, and every payment it received from
- * them. Each part has its own permission. */
+/** The newest payouts on a member's record; the rest are among everybody's. */
+const PAYOUTS_SHOWN = 10;
+
+/** What the institution holds for a member, where it pays them, what it paid them, and every payment
+ * it received from them. Each part has its own permission. */
 export default async function MemberPaymentsPage({
   params,
   searchParams,
@@ -55,19 +65,21 @@ export default async function MemberPaymentsPage({
   if (!member.ok || selected.kind !== 'resolved') return null; // the layout renders the failure
   const holder = permissionHolder(selected.profile);
   const receives = viewsReceipts(holder);
-  // An applicant is paid nothing yet.
-  const pays = viewsPayouts(holder) && member.value.admittedOn !== null;
-  if (!receives && !pays) {
+  const readsPayouts = viewsPayouts(holder);
+  // An applicant has no account yet, but may be paid back what they had paid.
+  const pays = readsPayouts && member.value.admittedOn !== null;
+  if (!receives && !readsPayouts) {
     return (
       <Paper>
         <ForbiddenState />
       </Paper>
     );
   }
-  const [held, receipts, accounts, branches, timeZone] = await Promise.all([
+  const [held, receipts, accounts, payouts, branches, timeZone] = await Promise.all([
     receives ? load(getHeldMoney(memberId)) : null,
     receives ? load(listReceipts({ memberId, ...parsePaging(query, 20) })) : null,
     pays ? load(getMemberPayoutAccounts(memberId)) : null,
+    readsPayouts ? load(listPayouts({ memberId, page: 0, size: PAYOUTS_SHOWN })) : null,
     getBranchIndex(),
     getOrganisationTimeZone(),
   ]);
@@ -115,6 +127,9 @@ export default async function MemberPaymentsPage({
               hrefFor={(id) =>
                 usesHeldMoney(holder, status, id) ? heldMoneyPath(memberId, id) : null
               }
+              payBackHref={(id) =>
+                paysHeldMoneyBack(holder, id) ? payBackPath(memberId, id) : null
+              }
             />
           )}
         </SectionCard>
@@ -145,6 +160,33 @@ export default async function MemberPaymentsPage({
             />
           ) : (
             <PayoutAccountTable accounts={current} person={person} timeZone={timeZone} />
+          )}
+        </SectionCard>
+      )}
+      {payouts && (
+        <SectionCard
+          title="Payouts"
+          description="Money the institution paid the member, or still has to."
+          actions={
+            payouts.ok &&
+            payouts.value.page.totalItems > PAYOUTS_SHOWN && (
+              <Button
+                component={NextLink}
+                href={memberPayoutsPath(memberId)}
+                variant="outlined"
+                size="small"
+              >
+                {`View all ${String(payouts.value.page.totalItems)} payouts`}
+              </Button>
+            )
+          }
+        >
+          {!payouts.ok ? (
+            <ErrorState problem={payouts.problem} />
+          ) : payouts.value.items.length === 0 ? (
+            <EmptyState title="No payouts" description="Nothing was paid to the member yet." />
+          ) : (
+            <PayoutTable payouts={payouts.value.items} timeZone={timeZone} />
           )}
         </SectionCard>
       )}

@@ -375,6 +375,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   the platform has no read of one, PG-15), are a forty-fifth, named exception: one member's own accounts and a lookup, no licence for an
   unbounded list. Every member's accounts (`/payments/payout-accounts`) are paginated, and their names are one member read a row (plan
   `docs/superpowers/plans/2026-12-27-payments-12-payout-accounts.md`).
+  A member's newest 10 payouts on the same tab, with a link to all of theirs when there are more, and the accounts a waiting payout's page
+  reads to say whether a file can pay it, are a forty-sixth, named exception: a bounded preview and a lookup, no licence for an unbounded
+  list. The payouts (`/payments/payouts`) are paginated (plan `docs/superpowers/plans/2026-12-27-payments-13-payouts.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

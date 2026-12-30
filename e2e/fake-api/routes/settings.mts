@@ -357,6 +357,11 @@ const GUARDED_SWITCHES = [
     'When on, the person who proposed the bank or mobile-money account of a member cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
   ],
   [
+    'require_maker_checker_for_payout_batches',
+    'Require a second person to approve a payout batch',
+    'When on, the person who prepared a batch of payouts cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
+  ],
+  [
     'require_maker_checker_for_receipt_reversals',
     'Require a second person to undo a receipt',
     'When on, the person who asked to undo a receipt cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity. Nobody ever undoes a receipt they recorded themselves.',
