@@ -197,6 +197,8 @@ payout.prepare MUTATION TENANT  MEDIUM   payments   payout.view               Pr
 payout.approve MUTATION TENANT  HIGH     payments   payout.view               Approve payouts
 member_payout_account.propose MUTATION TENANT MEDIUM payments member.view,payout.view Propose payout details
 member_payout_account.approve MUTATION TENANT HIGH payments member.view,payout.view Approve payout details
+receipt.view VIEW      TENANT   LOW      payments   -                         View receipts
+receipt.record MUTATION TENANT  MEDIUM   payments   receipt.view              Record receipts
 `;
 
 export interface CatalogueEntry {

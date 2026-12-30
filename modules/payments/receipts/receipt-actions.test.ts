@@ -1,0 +1,109 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { z } from 'zod';
+
+type Write = (path: string, body: Record<string, unknown>, key: string) => Promise<unknown>;
+const { apiPost, apiSearch } = vi.hoisted(() => ({
+  apiPost: vi.fn<Write>(),
+  apiSearch: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+}));
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT:${to}`);
+  },
+}));
+vi.mock('@/lib/api/tenant-api', () => ({
+  apiPost: (...args: Parameters<Write>) => apiPost(...args),
+  apiSearch: (...args: unknown[]) => apiSearch(...args),
+}));
+// Validates and runs as the real one does; a refusal carries its code.
+class Refused extends Error {}
+vi.mock('@/lib/api/action-result', () => ({
+  runServerAction: async (
+    schema: z.ZodType,
+    formData: FormData,
+    run: (input: unknown) => Promise<unknown>,
+  ) => {
+    const parsed = schema.safeParse(Object.fromEntries(formData));
+    if (!parsed.success) return { ok: false, code: 'validation_failed', fieldErrors: {} };
+    try {
+      await run(parsed.data);
+    } catch (error) {
+      if (!(error instanceof Refused)) throw error;
+      return { ok: false, formError: 'Generic.', fieldErrors: {}, code: error.message };
+    }
+    return { ok: true };
+  },
+}));
+
+const { startCash, takeCash } = await import('./receipt-actions');
+
+const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
+const ID = '5f000000-0000-4000-8000-000000000001';
+const MEMBER = '1e000000-0000-4000-8000-000000000004';
+const form = (fields: Record<string, string>) => {
+  const data = new FormData();
+  const all = { idempotencyKey: KEY, currencyCode: 'KES', memberId: MEMBER, ...fields };
+  for (const [name, value] of Object.entries(all)) data.set(name, value);
+  return data;
+};
+const start = (memberId: string, memberNumber = '') =>
+  startCash(null, form({ memberId, values: JSON.stringify({ memberNumber, amount: '1200' }) }));
+const take = (amount = '1200') =>
+  takeCash(
+    null,
+    form({
+      ...{ sessionId: ID, amount },
+      values: JSON.stringify({ slipNumber: '', payer: '', changed: false, parts: [] }),
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  apiPost.mockResolvedValue({ receipt: { id: ID } });
+});
+
+describe('taking cash', () => {
+  it('finds the member by number, and puts only their id in the address', async () => {
+    apiSearch.mockResolvedValue({ items: [{ id: MEMBER }] });
+    await expect(start('', 'GF-000004')).rejects.toThrow(
+      `REDIRECT:/payments/till/take?member=${MEMBER}&amount=1200`,
+    );
+    expect(apiSearch.mock.calls[0]?.[1]).toEqual({ member_number: 'GF-000004', page: 0, size: 2 });
+    await expect(start(MEMBER)).rejects.toThrow('REDIRECT:');
+    expect(apiSearch).toHaveBeenCalledTimes(1);
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('says at the field that nobody has the number', async () => {
+    apiSearch.mockResolvedValue({ items: [] });
+    await expect(start('', 'GF-9')).resolves.toMatchObject({
+      ok: false,
+      fieldErrors: { memberNumber: 'No member you can view has this number.' },
+    });
+  });
+
+  it('takes the cash once, and opens its receipt', async () => {
+    await expect(take()).rejects.toThrow(`REDIRECT:/payments/receipts/${ID}?taken=1`);
+    expect(apiPost).toHaveBeenCalledWith(
+      `/api/v1/till-sessions/${ID}/receipts`,
+      {
+        ...{ member_id: MEMBER, amount: '1200', payer_reference: null },
+        reference: 'COUNTER-0B6F2F3A1C2D',
+      },
+      KEY,
+    );
+  });
+
+  it('sends no amount it cannot read, and explains a refusal', async () => {
+    await expect(take('-5')).resolves.toMatchObject({ ok: false });
+    expect(apiPost).not.toHaveBeenCalled();
+    apiPost.mockRejectedValue(new Refused('payments.receipt_reference_conflict'));
+    await expect(take()).resolves.toMatchObject({
+      fieldErrors: { slipNumber: expect.any(String) },
+    });
+    apiPost.mockRejectedValue(new Refused('payments.authority_limit_exceeded'));
+    await expect(take()).resolves.toMatchObject({
+      formError: expect.stringContaining('more than you may take') as string,
+    });
+  });
+});

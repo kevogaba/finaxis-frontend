@@ -351,6 +351,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   till (`readEnds`, PG-7). Together a thirty-ninth, named exception, pickers' option sets, a bounded preview and lookups, no licence
   for an unbounded list. The movements of a day and the transfers are paginated (plan
   `docs/superpowers/plans/2026-12-27-payments-05-my-till.md`).
+  What a member can pay (`getObligations`, on the Take cash page) is a fortieth, named exception: one member's own obligations, which the
+  platform answers whole; no licence for an unbounded list. The receipts are paginated, and the member or employer of each is one read
+  a row, at most the page's size, because the platform names neither (PG-10; plan
+  `docs/superpowers/plans/2026-12-27-payments-06-receipts.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

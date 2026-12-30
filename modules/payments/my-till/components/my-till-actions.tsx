@@ -4,17 +4,23 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
 import { HeaderActions, type HeaderAction } from '@/components/data-display/header-actions';
 import { useToast } from '@/components/providers/toast-provider';
+import { TAKE_CASH_PATH } from '../../receipts/receipt-rules';
 import { SEND_CASH_PATH } from '../../transfers/transfer-rules';
 import { closeDay, resumeTill } from '../my-till-actions';
 import { COUNT_PATH, type DayAct } from '../my-till-rules';
 
 const LABELS: Record<DayAct, string> = {
+  take: 'Take cash',
   send: 'Send cash',
   count: 'Count and close',
   resume: 'Count again',
   close: 'Close the till',
 };
-const LINKS: Partial<Record<DayAct, string>> = { send: SEND_CASH_PATH, count: COUNT_PATH };
+const LINKS: Partial<Record<DayAct, string>> = {
+  take: TAKE_CASH_PATH,
+  send: SEND_CASH_PATH,
+  count: COUNT_PATH,
+};
 
 /** What the holder of a till does next, the first act being the next step. */
 export function MyTillActions({

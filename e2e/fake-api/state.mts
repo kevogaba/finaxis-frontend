@@ -1042,6 +1042,52 @@ export interface FakeTillMovement {
   at: string;
 }
 
+/** Money received (platform #573, V117). `parts` is what it paid. */
+export interface FakeReceipt {
+  id: string;
+  organisationId: string;
+  number: string;
+  channel: 'CASH' | 'BANK' | 'MOBILE_MONEY' | 'CHEQUE' | 'CHECK_OFF' | 'INTERNAL';
+  branchId: string;
+  accountId: string | null;
+  sessionId: string | null;
+  memberId: string | null;
+  employerId: string | null;
+  amount: string;
+  /** ISO dates. */
+  businessDate: string;
+  valueDate: string;
+  reference: string;
+  payer: string | null;
+  status: 'UNCLEARED' | 'ALLOCATED' | 'IN_SUSPENSE' | 'SPLIT' | 'BOUNCED' | 'REVERSED';
+  /** Whether the by-laws made the split. */
+  byPolicy: boolean;
+  recordedBy: string;
+  recordedAt: string;
+  reversedAt: string | null;
+  parts: FakeReceiptPart[];
+}
+export interface FakeReceiptPart {
+  id: string;
+  type: 'FEE' | 'LOAN' | 'SHARES' | 'DEPOSIT' | 'HELD';
+  reference: string;
+  branchId: string;
+  amount: string;
+}
+
+/** Something a member can pay (platform `ObligationProvider`, #569). */
+export interface FakeObligation {
+  memberId: string;
+  type: 'FEE' | 'LOAN' | 'SHARES' | 'DEPOSIT';
+  reference: string;
+  name: string | null;
+  branchId: string;
+  due: string;
+  /** An ISO date. */
+  dueSince: string | null;
+  accepts: string | null;
+}
+
 /** Cash between two tills (platform #570, V114). */
 export interface FakeCashTransfer {
   id: string;
@@ -1569,6 +1615,10 @@ export interface RunState {
   tillSessions?: FakeTillSession[];
   tillMovements?: FakeTillMovement[];
   cashTransfers?: FakeCashTransfer[];
+  /** The newest last. */
+  receipts?: FakeReceipt[];
+  /** What members can pay, in the order the by-laws pay it. */
+  obligations?: FakeObligation[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */
   memberKeysUnavailable?: boolean;
   /** What accounting refuses to post an entrance fee with (`accounting.*`). */

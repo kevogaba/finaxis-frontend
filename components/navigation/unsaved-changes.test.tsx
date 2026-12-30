@@ -152,11 +152,12 @@ describe('UnsavedChangesProvider', () => {
   });
 });
 
-/** These send nothing that is kept: they try a rule with sample figures, or search. */
+/** These send nothing that is kept: they try a rule with sample figures, search, or say whose money it is. */
 const NOTHING_TO_SAVE = [
   'modules/accounting/posting-rules/components/dry-run-form.tsx',
   'modules/accounting/posting-rules/components/preview-version-form.tsx',
   'modules/members/find/components/find-member.tsx',
+  'modules/payments/receipts/components/start-cash-form.tsx',
   'modules/shares/accounts/components/find-payer-form.tsx',
 ];
 

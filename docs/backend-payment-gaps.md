@@ -58,3 +58,8 @@ the till holds now.
 
 `GET /tills` can't be filtered to the tills nobody has open. **Workaround:** the form looks at the first 50 tills in use, of the
 selected branch where there is one, and reads the newest day of each. A till taken meanwhile is refused at the field.
+
+## PG-10 (P2): the list of receipts names nobody
+
+`GET /receipts` answers the ids of the member or employer. **Workaround:** the list reads each one on the page once, at most the
+page's size.

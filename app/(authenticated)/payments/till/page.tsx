@@ -28,10 +28,15 @@ import {
   dayActs,
   dayFigures,
   MY_TILL_PATH,
+  type DayAct,
 } from '@/modules/payments/my-till/my-till-rules';
 import { freeTills, getMyTill, listMovements } from '@/modules/payments/my-till/my-till-service';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
-import { CASH_TRANSFER_REQUEST, operatesTills } from '@/modules/payments/payments-permissions';
+import {
+  CASH_TRANSFER_REQUEST,
+  operatesTills,
+  RECEIPT_RECORD,
+} from '@/modules/payments/payments-permissions';
 import { MovementsSection } from '@/modules/payments/tills/components/movements-section';
 import { TillCountSection } from '@/modules/payments/tills/components/till-count-section';
 import { dayState, formatCash, tillState } from '@/modules/payments/tills/till-rules';
@@ -151,12 +156,15 @@ export default async function MyTillPage({ searchParams }: MyTillPageProps) {
     moving?.items.some(({ fromTillId }) => fromTillId === till.id) ?? false,
   );
   const elsewhere = branchRefusal(holder, till, branchLabel(till.branchId));
-  const allowed =
-    elsewhere !== null
-      ? []
-      : canActAtBranch(holder, CASH_TRANSFER_REQUEST, till.branchId)
-        ? acts
-        : acts.filter((act) => act !== 'send');
+  const permitted: Partial<Record<DayAct, string>> = {
+    take: RECEIPT_RECORD,
+    send: CASH_TRANSFER_REQUEST,
+  };
+  const allowed = acts.filter((act) => {
+    if (elsewhere !== null) return false;
+    const code = permitted[act];
+    return code === undefined || canActAtBranch(holder, code, till.branchId);
+  });
   const state = session.status === 'CLOSED' ? dayState(session) : tillState(till, session);
   const format = (amount: string) => formatCash(amount, till.currencyCode);
   const { time } = formatInstant(session.openedAt, timeZone);
