@@ -15,8 +15,9 @@ import { resetSetting, updateSetting } from '../settings-actions';
 import {
   switchChange,
   TYPED_SETTINGS,
-  FEE_MAPPING_KEY,
+  mappingSetHelp,
   mappingSetLabel,
+  namesMappingSet,
   type EditableKey,
   type MappingSetChoices,
 } from '../settings-rules';
@@ -58,10 +59,12 @@ function TimeZoneField({ current, error }: TimeZoneFieldProps) {
 
 /** The approved mapping sets by name, posted as the id the platform stores. */
 function MappingSetField({
+  settingKey,
   current,
   choices: { sets, truncated },
   error,
 }: {
+  settingKey: string;
   current: string | null;
   choices: MappingSetChoices;
   error?: string;
@@ -77,9 +80,7 @@ function MappingSetField({
       error={Boolean(error)}
       helperText={
         error ??
-        (truncated
-          ? 'Only the first 100 approved sets are listed.'
-          : 'An approved set with an account for Settlement and one for Fees.')
+        (truncated ? 'Only the first 100 approved sets are listed.' : mappingSetHelp(settingKey))
       }
     >
       {sets.map(({ id }) => (
@@ -124,7 +125,7 @@ export function SettingActions({
   const editRef = useRef<HTMLButtonElement | null>(null);
   const previousReset = useRef<boolean | null>(null);
   const typed = TYPED_SETTINGS[settingKey];
-  const choices = settingKey === FEE_MAPPING_KEY ? mappingSets : null;
+  const choices = namesMappingSet(settingKey) ? mappingSets : null;
   const editsValue =
     settingKey === 'default_timezone' ||
     typed !== undefined ||
@@ -197,7 +198,12 @@ export function SettingActions({
                   helperText={fieldErrors.value ?? typed.problem}
                 />
               ) : choices ? (
-                <MappingSetField current={value} choices={choices} error={fieldErrors.value} />
+                <MappingSetField
+                  settingKey={settingKey}
+                  current={value}
+                  choices={choices}
+                  error={fieldErrors.value}
+                />
               ) : (
                 <TimeZoneField current={value} error={fieldErrors.value} />
               )}

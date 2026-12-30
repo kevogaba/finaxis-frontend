@@ -328,4 +328,25 @@ describe('SettingsCatalogue', () => {
       expect(within(row(LABEL)).queryByRole('button')).toBeNull();
     });
   });
+
+  it('shows receipts only as on, with nothing to turn it off', () => {
+    const LABEL = 'Payments through receipts only';
+    renderWithProviders(
+      <SettingsCatalogue
+        settings={[
+          setting('payments_through_receipts', LABEL, 'Payments', {
+            value: 'true',
+            valueType: 'BOOLEAN',
+            isDefault: false,
+          }),
+        ]}
+        truncated={false}
+        holder={ADMIN}
+        mappingSets={null}
+      />,
+    );
+    expect(row(LABEL)).toHaveTextContent('On');
+    expect(within(row(LABEL)).queryByRole('switch')).toBeNull();
+    expect(within(row(LABEL)).queryByRole('button')).toBeNull();
+  });
 });

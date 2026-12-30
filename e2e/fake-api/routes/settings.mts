@@ -28,6 +28,9 @@ const BASE_CURRENCY = 'base_currency';
 const AUTO_ADVANCE = 'business_date_auto_advance_enabled';
 /** Platform #379/#416 (ADR 0048): the opposite polarity, on only for a stored `true`. */
 const PERIOD_CLOSE = 'require_maker_checker_for_period_close';
+const PAYMENTS_SET = 'payments_mapping_set_id';
+/** Platform #583 (`ReceiptsCutover`): turned on once, for good. */
+const RECEIPTS_ONLY = 'payments_through_receipts';
 const PLATFORM_SETTING_PERMISSION = 'tenant_setting.manage_platform';
 /** TenantSettingCatalog.internalKeys: the platform's own rows, which reads treat as absent. */
 const INTERNAL = new Set(['settings.operational']);
@@ -239,6 +242,44 @@ const CATALOGUE = new Map<string, Definition>([
       description:
         "When on, a new member number carries the code of the member's home branch and a hyphen before the digits.",
       group: 'Members',
+    },
+  ],
+  [
+    PAYMENTS_SET,
+    {
+      valueType: 'STRING',
+      platformAdminOnly: false,
+      defaultValue: null,
+      label: 'Payments mapping set',
+      description:
+        'The id of the approved account mapping set the posting rules of tills and of money held for members resolve their account roles with. Unset, cash cannot be moved.',
+      group: 'Payments',
+      pattern: /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/,
+    },
+  ],
+  [
+    'cash_denominations',
+    {
+      valueType: 'STRING',
+      platformAdminOnly: false,
+      defaultValue: null,
+      label: 'Notes and coins',
+      description:
+        'The notes and coins a till is counted in, separated by commas, such as 1000,500,200,100,50. Unset, any value of the currency is accepted.',
+      group: 'Payments',
+      pattern: /^\d{1,9}(\.\d{1,3})?(, ?\d{1,9}(\.\d{1,3})?){0,29}$/,
+    },
+  ],
+  [
+    RECEIPTS_ONLY,
+    {
+      valueType: 'BOOLEAN',
+      platformAdminOnly: false,
+      defaultValue: 'false',
+      label: 'Payments through receipts only',
+      description:
+        'When on, shares and the entrance fee are paid through receipts only. It is refused until every product takes its money from the receipts clearing account, and cannot be turned off again.',
+      group: 'Payments',
     },
   ],
 ]);
@@ -468,6 +509,38 @@ export function makerCheckerRequired(
   return key === PERIOD_CLOSE ? row?.value === 'true' : row?.value !== 'false';
 }
 
+const stored = (state: RunState, organisationId: string, key: string) =>
+  state.tenantSettings.find((row) => row.organisationId === organisationId && row.key === key)
+    ?.value;
+
+/** `ReceiptsOnly`: whether every payment has to come through a receipt. */
+export const receiptsOnly = (state: RunState, organisationId: string): boolean =>
+  stored(state, organisationId, RECEIPTS_ONLY) === 'true';
+
+/** `ReceiptsCutover.require`: never off again, and on only once every product is ready. */
+function requireCutover({ state }: RouteContext, access: AccessContext, value: string | null) {
+  const { id } = access.organisation;
+  const on = receiptsOnly(state, id);
+  if (on && value !== 'true') {
+    throw problem(
+      409,
+      'lifecycle.payments_through_receipts_is_final',
+      'Payments through receipts cannot be turned off again.',
+    );
+  }
+  if (on || value !== 'true') return;
+  if (stored(state, id, PAYMENTS_SET) === undefined) {
+    throw problem(409, 'payments.mapping_set_missing', 'The payments mapping set is not set.');
+  }
+  if (state.receiptsNotReady) {
+    throw problem(
+      409,
+      'payments.cut_over_not_ready',
+      'These events do not take money from the receipts clearing account: SHARE_CONTRIBUTION.',
+    );
+  }
+}
+
 /** The service's order: unknown key → 422, platform-only → 403, `settings.update` (and its view)
  * → 403, then `base_currency` → 422. (A non-ACTIVE organisation's 409 comes first on the platform,
  * but the context check refuses it here before any route runs.) */
@@ -596,6 +669,7 @@ export const settingsRoutes: Route[] = [
     if (key === AUTO_ADVANCE && value === 'true')
       requirePermission(access, 'business_date.advance');
     sendIdempotent(context, body, () => {
+      if (key === RECEIPTS_ONLY) requireCutover(context, access, value);
       const row = rowOf(context, access, key);
       audit(context, access, key, row?.value ?? null, value, reason);
       if (row) {
@@ -631,6 +705,7 @@ export const settingsRoutes: Route[] = [
       context,
       body,
       () => {
+        if (key === RECEIPTS_ONLY) requireCutover(context, access, null);
         // 204 even when nothing was stored, with no audit row (TenantSettingsService.deactivate).
         const row = rowOf(context, access, key);
         if (row) {

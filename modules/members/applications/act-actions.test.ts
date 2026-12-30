@@ -224,6 +224,8 @@ describe('deciding on an application', () => {
     ],
     [admitApplication, 409, 'member.payment_reference_missing', undefined, /payment reference/],
     [admitApplication, 409, 'member.admission_fee_currency', undefined, /currency/],
+    [admitApplication, 409, 'member.admission_fee_not_held', undefined, /Payments/],
+    [admitApplication, 409, 'member.admission_fee_not_cleared', undefined, /posting rule/],
     [admitApplication, 409, 'accounting.posting_retries_exhausted', undefined, /Try again/],
     [
       admitApplication,

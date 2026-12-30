@@ -554,6 +554,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   approved: `dayGate` (`modules/administration/business-date/override-rules.ts`) decides what the page offers. **A new readiness check gets
   its words in `readiness-rules.ts` and the page that settles it in `readiness-links.ts`.** A missing statement, unidentified money or a
   difference past its last day may be left for tomorrow with a reason, from its own page.
+- An institution that turned `payments_through_receipts` on (Settings, Payments) takes every payment as a receipt, for good. **A page that
+  records a member's payment any other way asks `readReceiptsOnly` first** and sends the person to take cash or record money received
+  instead, as `/shares/accounts/pay` does. An applicant has no number to be found by: start their payment from their own record.
 - `ApplicationContext.branch` is nullable: `null` means All branches (institution level), not "no
   branch selected yet." Render it as `branch?.name ?? 'All branches'`, never assume a branch exists.
 

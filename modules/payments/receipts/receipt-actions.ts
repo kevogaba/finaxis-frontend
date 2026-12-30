@@ -165,10 +165,19 @@ export async function takeCash(
 }
 
 const startReceivingInput = z
-  .object({ idempotencyKey: z.uuid(), currencyCode, values: z.string() })
+  .object({
+    idempotencyKey: z.uuid(),
+    currencyCode,
+    /** The payer already known, an applicant too, who has no number to be found by. */
+    payerId: uuidSchema.optional(),
+    values: z.string(),
+  })
   .transform((input, context) => ({
     ...input,
-    values: formValues(startReceivingSchema(input.currencyCode))(input, context),
+    values: formValues(startReceivingSchema(input.currencyCode, input.payerId !== undefined))(
+      input,
+      context,
+    ),
   }));
 
 /** Goes on to the bank's own details and, for a member, to what the money pays. Nothing is recorded
@@ -178,16 +187,23 @@ export async function startReceiving(
   formData: FormData,
 ): Promise<ActionResult> {
   const search = { unknown: false };
-  const result = await runServerAction(startReceivingInput, formData, async ({ values }) => {
-    const { accountId, amount, from } = values;
-    if (from === 'unknown') redirect(receivePath(accountId, amount, { from }));
-    if (from === 'employer') {
-      redirect(receivePath(accountId, amount, { from, id: values.employerId }));
-    }
-    const id = await findMember(values.memberNumber);
-    if (id !== null) redirect(receivePath(accountId, amount, { from, id }));
-    search.unknown = true;
-  });
+  const result = await runServerAction(
+    startReceivingInput,
+    formData,
+    async ({ payerId, values }) => {
+      const { accountId, amount, from } = values;
+      if (payerId !== undefined) {
+        redirect(receivePath(accountId, amount, { from: 'member', id: payerId }));
+      }
+      if (from === 'unknown') redirect(receivePath(accountId, amount, { from }));
+      if (from === 'employer') {
+        redirect(receivePath(accountId, amount, { from, id: values.employerId }));
+      }
+      const id = await findMember(values.memberNumber);
+      if (id !== null) redirect(receivePath(accountId, amount, { from, id }));
+      search.unknown = true;
+    },
+  );
   return search.unknown ? NO_SUCH_MEMBER : result;
 }
 

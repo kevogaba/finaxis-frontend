@@ -1,5 +1,6 @@
 import { canActAtBranch, type PermissionHolder } from '@/auth/permissions';
 import { operatesTills, RECEIPT_RECORD, viewsReceipts } from '../payments-permissions';
+import { recordsReceipts } from '../receipts/receipt-rules';
 
 export const memberPaymentsPath = (memberId: string) => `/members/${memberId}/payments`;
 /** Using what one branch holds for a member. */
@@ -23,3 +24,7 @@ export const usesHeldMoney = (
 /** Whether taking this member's cash is offered. The page says what the till itself is missing. */
 export const takesCashFrom = (holder: PermissionHolder, memberStatus: string): boolean =>
   memberStatus !== LEFT && operatesTills(holder);
+
+/** The same for this member's money that is already in a bank account or float. */
+export const recordsMoneyFrom = (holder: PermissionHolder, memberStatus: string): boolean =>
+  memberStatus !== LEFT && recordsReceipts(holder);

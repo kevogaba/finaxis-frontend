@@ -31,6 +31,11 @@ const BLOCKS: Readonly<Record<string, string>> = {
     'This applicant can’t be admitted: the proof of payment has no payment reference. Withdraw the application and start it again with one.',
   'member.admission_fee_currency':
     'This applicant can’t be admitted: the entrance fee in the by-laws is not in the institution’s own currency. Ask your administrator to correct it.',
+  // The institution takes fees out of money it already received (platform #583).
+  'member.admission_fee_not_held':
+    'This applicant can’t be admitted yet: their entrance fee hasn’t been received. Record it under Payments, and it is held for them until they are admitted.',
+  'member.admission_fee_not_cleared':
+    'This applicant can’t be admitted yet: the entrance fee’s posting rule doesn’t take the money from the account for money received. Ask whoever keeps the accounts to change it.',
 };
 
 /** What the platform would refuse the admission for, or `null`. */

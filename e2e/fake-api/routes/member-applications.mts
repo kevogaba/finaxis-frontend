@@ -37,7 +37,8 @@ import {
   visibleMember,
 } from './members.mts';
 import { supportedLanguages } from './regulatory-profile.mts';
-import { makerCheckerRequired } from './settings.mts';
+import { heldFor, keepReceipt } from './receipts.mts';
+import { makerCheckerRequired, receiptsOnly } from './settings.mts';
 
 /**
  * What an application needs (platform #543, `MemberApplicationController`,
@@ -679,12 +680,45 @@ const referenceOf = (member: FakeMember) =>
   member.documents?.find(({ type }) => type === 'PROOF_OF_PAYMENT')?.paymentReference ?? null;
 
 /** `MemberEntranceFee.problems`: what the member register can see that would refuse the posting. */
-const feeProblems = (access: AccessContext, member: FakeMember): string[] => [
+const feeProblems = (access: AccessContext, member: FakeMember, fee: number): string[] => [
+  ...paymentProblems(access, member, fee),
   ...(access.claims.branchId === member.homeBranchId
     ? []
     : ['member.admission_branch_not_selected']),
-  ...(referenceOf(member) === null ? ['member.payment_reference_missing'] : []),
 ];
+
+/** A proof of payment, or money held for the applicant once receipts are the only way to pay. */
+function paymentProblems(access: AccessContext, member: FakeMember, fee: number): string[] {
+  if (!receiptsOnly(access.state, access.organisation.id)) {
+    return referenceOf(member) === null ? ['member.payment_reference_missing'] : [];
+  }
+  return holdingBranch(access, member, fee) === undefined ? ['member.admission_fee_not_held'] : [];
+}
+
+const holdingBranch = (access: AccessContext, member: FakeMember, fee: number) =>
+  [...heldFor(access, member.id)].find(([, held]) => held >= fee)?.[0];
+
+/** `HeldForAdmission.settle`, but for what else the held money could pay. */
+function settleFee(access: AccessContext, member: FakeMember, fee: number, today: string): void {
+  const branchId = holdingBranch(access, member, fee);
+  if (branchId === undefined) return;
+  const reference = `entrance-fee:${member.id}`;
+  keepReceipt(access, {
+    ...{ channel: 'INTERNAL', branchId, accountId: null, sessionId: null, memberId: member.id },
+    ...{ employerId: null, amount: String(fee), status: 'ALLOCATED', byPolicy: true, reference },
+    parts: [
+      {
+        id: randomUUID(),
+        type: 'FEE',
+        reference,
+        branchId: member.homeBranchId,
+        amount: String(fee),
+      },
+    ],
+    ...{ businessDate: today, valueDate: today, payer: null },
+    recordedAt: new Date().toISOString(),
+  });
+}
 
 const bylawsToday = (state: RunState, organisationId: string) => {
   const today = businessDateOf(state, organisationId);
@@ -761,7 +795,7 @@ function admissionFee(context: RouteContext): void {
     ...charged,
     state: 'DUE',
     payment_reference_recorded: reference !== null,
-    problems: feeProblems(access, member),
+    problems: feeProblems(access, member, Number(amount)),
     warnings: others > 0 ? ['PAYMENT_REFERENCE_ALREADY_USED'] : [],
     other_members_with_reference: others,
   });
@@ -787,7 +821,7 @@ const admit = (context: RouteContext) =>
       if (signatories) throw refusal(422, signatories.code, signatories.item);
       const fee = (feeBylaws(context.state, member) ?? bylaws).parameters.entrance_fee;
       const charges = Number(fee.amount) > 0;
-      const [unpaid] = charges ? feeProblems(access, member) : [];
+      const [unpaid] = charges ? feeProblems(access, member, Number(fee.amount)) : [];
       if (unpaid !== undefined) throw problem(409, unpaid, 'The fee is not payable.');
       if (context.state.entranceFeeRefusal !== undefined && charges) {
         throw problem(409, context.state.entranceFeeRefusal, 'The fee is not posted.');
@@ -798,6 +832,9 @@ const admit = (context: RouteContext) =>
       member.memberNumber = `GF-${String(Math.max(0, ...numbers) + 1).padStart(6, '0')}`;
       member.admittedOn = today.split('-').reverse().join('-');
       if (charges) {
+        if (receiptsOnly(context.state, organisationId)) {
+          settleFee(access, member, Number(fee.amount), today);
+        }
         member.feeJournal = {
           id: randomUUID(),
           reference: `JE-${member.memberNumber.slice(3)}`,

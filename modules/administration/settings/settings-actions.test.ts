@@ -158,6 +158,20 @@ describe('settings actions', () => {
     });
   });
 
+  it.each([
+    ['payments.business_day_not_open', /no business date/],
+    ['payments.mapping_set_missing', /Choose the payments mapping set first/],
+    ['payments.clearing_not_designated', /Clearing account/],
+    ['payments.cut_over_not_ready', /posting rules/],
+    ['lifecycle.payments_through_receipts_is_final', /can't be turned off again/],
+  ])('says what keeps receipts from being the only way: %s', async (code, words) => {
+    const key = 'payments_through_receipts';
+    apiPut.mockRejectedValueOnce(new BackendApiError(409, { code }));
+    await expect(
+      updateSetting(null, form({ idempotencyKey: KEY, key, value: 'true' })),
+    ).resolves.toMatchObject({ ok: false, formError: expect.stringMatching(words) });
+  });
+
   it('explains a refused automatic advance as the missing advance permission', async () => {
     apiPut.mockRejectedValue(new BackendApiError(403, { code: 'forbidden' }));
 

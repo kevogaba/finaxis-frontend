@@ -2013,6 +2013,8 @@ export interface RunState {
   memberKeysUnavailable?: boolean;
   /** What accounting refuses to post an entrance fee with (`accounting.*`). */
   entranceFeeRefusal?: string;
+  /** A product's posting rule doesn't take its money from the receipts clearing account yet. */
+  receiptsNotReady?: boolean;
   /** When this person searched the members, for the 30 a minute; the limit unless a scenario sets it. */
   memberSearchTimes?: number[];
   memberSearchesPerMinute?: number;

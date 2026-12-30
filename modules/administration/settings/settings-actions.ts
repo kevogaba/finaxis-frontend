@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiDelete, apiPut } from '@/lib/api/tenant-api';
+import { explainAll, type Explained } from '@/modules/members/applications/draft-input';
 import {
   AUTO_ADVANCE_KEY,
   AUTO_ADVANCE_NEEDS_PERMISSION,
@@ -26,12 +27,33 @@ const reason = z
 const baseInput = z.object({ idempotencyKey: z.uuid(), key: z.enum(EDITABLE_KEYS), reason });
 const updateInput = baseInput
   .extend({
-    value: z.string().trim().min(1, 'Choose a value.').max(64, 'Choose a value from the list.'),
+    value: z.string().trim().min(1, 'Choose a value.').max(500, 'Keep this under 500 characters.'),
   })
   .superRefine((input, ctx) => {
     const problem = settingValueProblem(input.key, input.value);
     if (problem) ctx.addIssue({ code: 'custom', path: ['value'], message: problem });
   });
+
+/** What keeps an institution from taking payments through receipts only, in the platform's order. */
+const RECEIPTS_ONLY: readonly Explained[] = [
+  [
+    'payments.business_day_not_open',
+    'The institution has no business date yet, so nothing was turned on. Set it under Business date first.',
+  ],
+  ['payments.mapping_set_missing', 'Nothing was turned on. Choose the payments mapping set first.'],
+  [
+    'payments.clearing_not_designated',
+    "Nothing was turned on. The payments mapping set's Clearing account has to be the one chosen for money received. Ask whoever keeps the accounts to put that right.",
+  ],
+  [
+    'payments.cut_over_not_ready',
+    'Nothing was turned on. The posting rules for entrance fees and for share payments have to take the money from the account for money received, and at least one doesn’t yet. Ask whoever keeps the accounts to change them.',
+  ],
+  [
+    'lifecycle.payments_through_receipts_is_final',
+    "Payments go through receipts only, and that can't be turned off again. Reload the page.",
+  ],
+];
 
 const settingPath = (key: string) => `/api/v1/tenant/settings/${encodeURIComponent(key)}`;
 // `reason` only when there is one (contract §D).
@@ -43,12 +65,15 @@ export async function updateSetting(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const result = await runServerAction(updateInput, formData, (input) =>
-    apiPut(
-      settingPath(input.key),
-      { value: input.value, ...reasonBody(input.reason) },
-      input.idempotencyKey,
+  const result = explainAll(
+    await runServerAction(updateInput, formData, (input) =>
+      apiPut(
+        settingPath(input.key),
+        { value: input.value, ...reasonBody(input.reason) },
+        input.idempotencyKey,
+      ),
     ),
+    RECEIPTS_ONLY,
   );
   if (result.ok) return result;
   if (result.code === 'invalid_operation') {
@@ -73,7 +98,10 @@ export async function resetSetting(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  return runServerAction(baseInput, formData, (input) =>
-    apiDelete(settingPath(input.key), input.idempotencyKey, reasonBody(input.reason)),
+  return explainAll(
+    await runServerAction(baseInput, formData, (input) =>
+      apiDelete(settingPath(input.key), input.idempotencyKey, reasonBody(input.reason)),
+    ),
+    RECEIPTS_ONLY,
   );
 }

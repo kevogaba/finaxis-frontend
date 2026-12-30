@@ -10,21 +10,24 @@ export const SETTING_GROUP_ORDER = [
   'Audit',
   'Approvals',
   'Members',
+  'Payments',
 ] as const;
 
 /** The page's tabs of settings (owner decision, 2026-12-26). */
-export type SettingsSection = 'general' | 'approvals' | 'members';
+export type SettingsSection = 'general' | 'approvals' | 'members' | 'payments';
 
 export const SETTINGS_TABS: readonly { href: string; label: string }[] = [
   { href: '/admin/settings', label: 'General' },
   { href: '/admin/settings/approvals', label: 'Approvals' },
   { href: '/admin/settings/members', label: 'Members' },
+  { href: '/admin/settings/payments', label: 'Payments' },
 ];
 
 /** The groups with a tab of their own. A large group the platform adds later gets one here. */
 const TAB_OF_GROUP: Record<string, SettingsSection> = {
   Approvals: 'approvals',
   Members: 'members',
+  Payments: 'payments',
 };
 
 /** One tab's settings. General takes what no other tab does, so a new group is never hidden. */
@@ -51,12 +54,29 @@ export const EDITABLE_KEYS = [
   'member_contact_change_notice_enabled',
   'member_fee_mapping_set_id',
   'member_exit_signed_request_required',
+  'payments_mapping_set_id',
+  'cash_denominations',
+  'payments_through_receipts',
 ] as const;
 export type EditableKey = (typeof EDITABLE_KEYS)[number];
 
 /** The approved mapping set an entrance fee is posted with (platform #544). It stores an id, so it is
  * chosen by name, by who can read the sets. */
 export const FEE_MAPPING_KEY = 'member_fee_mapping_set_id';
+/** The one tills and money held for members are posted with (platform #570 and #573). */
+export const PAYMENTS_MAPPING_KEY = 'payments_mapping_set_id';
+
+/** The settings that store a mapping set's id, with what the set has to hold. */
+const MAPPING_SET_KEYS: Readonly<Record<string, string>> = {
+  [FEE_MAPPING_KEY]: 'An approved set with an account for Settlement and one for Fees.',
+  [PAYMENTS_MAPPING_KEY]:
+    'An approved set whose Clearing account is the one money received passes through.',
+};
+export const namesMappingSet = (key: string): boolean => key in MAPPING_SET_KEYS;
+export const mappingSetHelp = (key: string): string | undefined => MAPPING_SET_KEYS[key];
+
+/** The switch to receipts (platform #583). It goes on once, for good. */
+export const RECEIPTS_ONLY_KEY = 'payments_through_receipts';
 
 export interface MappingSetChoices {
   sets: readonly { id: string; code: string; name: string }[];
@@ -97,6 +117,11 @@ export const TYPED_SETTINGS: Partial<
     field: 'Years',
     pattern: /^([7-9]|[1-9]\d|100)$/,
     problem: 'Enter a whole number from 7 to 100.',
+  },
+  cash_denominations: {
+    field: 'Notes and coins',
+    pattern: /^\d{1,9}(\.\d{1,3})?(, ?\d{1,9}(\.\d{1,3})?){0,29}$/,
+    problem: 'List up to 30 values with a comma between them, such as 1000,500,200,100,50.',
   },
 };
 
@@ -214,7 +239,9 @@ export function settingActions(
   setting: TenantSetting,
   holder: PermissionHolder,
 ): AllowedSettingActions {
-  const edit = !setting.redacted && isEditableKey(setting.key) && canUpdateSettings(holder);
+  const final = setting.key === RECEIPTS_ONLY_KEY && setting.value === 'true';
+  const edit =
+    !setting.redacted && !final && isEditableKey(setting.key) && canUpdateSettings(holder);
   const blocked =
     edit &&
     setting.key === AUTO_ADVANCE_KEY &&
@@ -254,6 +281,12 @@ const SWITCHES: Record<string, { name: string; on: string; off: string }> = {
     name: 'the signed request to leave',
     on: "A member who asks to leave won't leave before their signed request is on record.",
     off: 'A member who asks to leave can leave without a signed request on record.',
+  },
+  // Never offered to go off (`settingActions`).
+  [RECEIPTS_ONLY_KEY]: {
+    name: 'payments through receipts only',
+    on: "This can't be undone. From now on every payment for shares and every entrance fee is taken as a receipt: at a till, or into a bank account or float. An applicant's fee is held for them until they are admitted. Payments for shares can no longer be recorded under Shares.",
+    off: '',
   },
 };
 

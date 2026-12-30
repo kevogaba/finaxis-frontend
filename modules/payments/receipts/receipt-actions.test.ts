@@ -153,6 +153,24 @@ describe('recording money already in an account', () => {
     });
   });
 
+  it('goes on with the payer the page opened for, who may be an applicant with no number', async () => {
+    await expect(
+      startReceiving(
+        null,
+        form({
+          payerId: MEMBER,
+          values: JSON.stringify({
+            ...{ accountId: ID, amount: '1200', from: 'member' },
+            ...{ memberNumber: '', employerId: '' },
+          }),
+        }),
+      ),
+    ).rejects.toThrow(
+      `REDIRECT:/payments/receipts/new?account=${ID}&amount=1200&from=member&id=${MEMBER}`,
+    );
+    expect(apiSearch).not.toHaveBeenCalled();
+  });
+
   it('records it once, and opens its receipt', async () => {
     await expect(receive('member', MEMBER)).rejects.toThrow(`REDIRECT:/payments/receipts/${ID}`);
     expect(apiPost).toHaveBeenCalledWith(

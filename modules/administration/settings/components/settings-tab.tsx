@@ -19,7 +19,8 @@ export async function SettingsTab({ section }: { section: SettingsSection }) {
 
   const [settings, mappingSets, pending] = await Promise.all([
     load(listSettings()),
-    section === 'members' && canAllTenantWide(holder, withViews(['account_mapping.view']))
+    (section === 'members' || section === 'payments') &&
+    canAllTenantWide(holder, withViews(['account_mapping.view']))
       ? approvedMappingSets()
       : null,
     section === 'approvals' ? load(listPendingSwitchRequests()) : null,

@@ -8588,6 +8588,61 @@ function paymentApprovalsScenario(): RunState {
   };
 }
 
+const storedSetting = (key: string, value: string) => ({
+  ...{ organisationId: IDS.greenfield, key, value },
+  ...{ valueType: value === 'true' ? 'BOOLEAN' : 'STRING', sensitive: false },
+});
+
+/** Every payment comes through a receipt: a teller's till, the applicants and the share accounts. */
+function receiptsOnlyScenario(): RunState {
+  const [money, queue, shares, settings] = [
+    moneyInScenario(),
+    membersQueueScenario(),
+    sharePaymentsScenario(),
+    mappingSettingsScenario('PAYMENTS', 'Tills and receipts'),
+  ];
+  const codes = [money, queue, shares, settings].flatMap(
+    ({ roles }) => roles.find(({ id }) => id === IDS.tenantAdminRole)?.permissions ?? [],
+  );
+  return {
+    ...money,
+    roles: money.roles.map((role) =>
+      role.id === IDS.tenantAdminRole ? { ...role, permissions: [...new Set(codes)] } : role,
+    ),
+    members: queue.members,
+    bylaws: queue.bylaws,
+    mappingSets: settings.mappingSets,
+    memberKyc: queue.memberKyc,
+    shareProducts: shares.shareProducts,
+    shareProductVersions: shares.shareProductVersions,
+    shareAccounts: shares.shareAccounts,
+    shareMovements: shares.shareMovements,
+    tenantSettings: [
+      ...money.tenantSettings,
+      storedSetting('payments_mapping_set_id', FEE_SET_ID),
+      storedSetting('payments_through_receipts', 'true'),
+    ],
+  };
+}
+
+const FEE_SET_ID = '4b000000-0000-4000-8000-000000000001';
+/** The Settings page of somebody who reads the mapping sets, one of which is approved. */
+const mappingSettingsScenario = (code: string, name: string): RunState => ({
+  ...withAdminPermission(membersScenario(), 'account_mapping.view'),
+  mappingSets: [
+    {
+      ...{ id: FEE_SET_ID, code, name, description: null },
+      ...{ status: 'APPROVED', statusReason: null },
+      createdBy: IDS.checker,
+      submittedBy: IDS.checker,
+      submittedAt: '2026-07-01T08:00:00Z',
+      decidedBy: IDS.jane,
+      decidedAt: '2026-07-01T09:00:00Z',
+      ...{ retiredBy: null, retiredAt: null, rowVersion: 2, mappings: {} },
+    },
+  ],
+});
+
 const BUILDERS = {
   default: greenfieldTenant,
   'empty-organisations': () => ({ ...greenfieldTenant(), memberships: [] }),
@@ -9607,28 +9662,13 @@ const BUILDERS = {
       ],
     };
   },
-  'settings-fee-mapping': () => ({
-    ...withAdminPermission(membersScenario(), 'account_mapping.view'),
-    mappingSets: [
-      {
-        id: '4b000000-0000-4000-8000-000000000001',
-        code: 'MEMBER-FEES',
-        name: 'Member fees',
-        description: null,
-        status: 'APPROVED',
-        statusReason: null,
-        createdBy: IDS.checker,
-        submittedBy: IDS.checker,
-        submittedAt: '2026-07-01T08:00:00Z',
-        decidedBy: IDS.jane,
-        decidedAt: '2026-07-01T09:00:00Z',
-        retiredBy: null,
-        retiredAt: null,
-        rowVersion: 2,
-        mappings: {},
-      },
-    ],
+  'settings-fee-mapping': () => mappingSettingsScenario('MEMBER-FEES', 'Member fees'),
+  'settings-payments': () => mappingSettingsScenario('PAYMENTS', 'Tills and receipts'),
+  'settings-payments-not-ready': () => ({
+    ...mappingSettingsScenario('PAYMENTS', 'Tills and receipts'),
+    receiptsNotReady: true,
   }),
+  'receipts-only': receiptsOnlyScenario,
   // The regulatory pack and the by-laws don't say what a member needs, as no seeded pack does yet.
   'members-kyc-unset': () => ({ ...membersScenario(), memberKyc: undefined, bylaws: [] }),
   'members-search-limited': () => ({ ...membersScenario(), memberSearchesPerMinute: 0 }),

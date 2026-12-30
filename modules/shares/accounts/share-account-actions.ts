@@ -18,6 +18,10 @@ const RELOAD = 'Reload the page.';
 
 const EXPLAINED: readonly Explained[] = [
   [
+    'shares.pay_through_receipt',
+    'The institution takes payments through receipts only, so nothing was recorded here. Take the cash at a till, or record the money under Payments, Receipts.',
+  ],
+  [
     'shares.member_not_eligible',
     'This member is leaving or has left, so they can no longer pay for shares.',
   ],

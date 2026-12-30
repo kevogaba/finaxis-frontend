@@ -33,6 +33,10 @@ export const receivePath = (accountId: string, amount: string, payer: Payer) =>
     ...(payer.from !== 'unknown' && { id: payer.id }),
   })}`;
 
+/** Starts with the payer known: where the money is and how much are asked next. */
+export const receiveFromPath = (memberId: string) =>
+  `${RECEIVE_PATH}${toQueryString({ from: 'member', id: memberId })}`;
+
 /** The payer an address names, or `null` when it names none. */
 export function payerIn(query: URLSearchParams): Payer | null {
   const from = query.get('from');

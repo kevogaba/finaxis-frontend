@@ -5,6 +5,7 @@ import { load } from '@/lib/api/load';
 import { apiGet } from '@/lib/api/tenant-api';
 import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import { settingSchema, settingsPageSchema, switchStatesSchema } from './settings-contract';
+import { RECEIPTS_ONLY_KEY } from './settings-rules';
 
 /**
  * One page at the backend's maximum size (contract §A).
@@ -77,3 +78,14 @@ export const switchForOwn = async (
   kind: MakerCheckerKind,
   holder: PermissionHolder,
 ): Promise<SwitchState> => (own ? readMakerCheckerSwitch(kind, holder) : 'on');
+
+/**
+ * Whether every payment comes through a receipt (platform #583): payments for shares can then only be
+ * taken there. `unknown` as for a maker-checker switch: the platform's refusal explains itself.
+ */
+export async function readReceiptsOnly(holder: PermissionHolder): Promise<SwitchState> {
+  if (!canTenantWide(holder, 'settings.view')) return 'unknown';
+  const read = await load(apiGet(`/api/v1/tenant/settings/${RECEIPTS_ONLY_KEY}`, settingSchema));
+  if (!read.ok) return 'unknown';
+  return read.value.value === 'true' ? 'on' : 'off';
+}
