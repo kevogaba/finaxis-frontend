@@ -80,6 +80,7 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
     ...(context.state.statusRequests ?? []),
     ...(context.state.memberChanges ?? []),
   ].some(({ memberId, status }) => memberId === exit.memberId && status === 'PENDING');
+  const reasons = open ? (exit.depositReasons ?? []) : [];
   return {
     id: exit.id,
     member_id: exit.memberId,
@@ -88,18 +89,20 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
     notice_given_on: wireOf(exit.noticeGivenOn),
     effective_on: wireOf(exit.effectiveOn),
     days_remaining: open && date !== null ? Math.max(0, daysBetween(date, exit.effectiveOn)) : null,
+    refund_due_on: exit.refundDueOn === undefined ? null : wireOf(exit.refundDueOn),
     previous_status: exit.previousStatus,
     death_record_document_id: exit.deathRecordId ?? null,
     signed_form_document_id: exit.signedFormId ?? null,
     resolution_reference: exit.resolutionReference ?? null,
     missing_evidence: missing,
-    // No product keeps anything for a member yet.
-    clearance: [],
+    // Only what deposits wait for is played: a scenario names the reasons.
+    clearance: reasons.length > 0 ? [{ product: 'deposits', reasons }] : [],
     ready_to_complete:
       open &&
       date !== null &&
       date >= exit.effectiveOn &&
       missing.length === 0 &&
+      reasons.length === 0 &&
       !exit.withdrawal &&
       !waits,
     nominees_to_call: nomineesToCall(context, access, exit),

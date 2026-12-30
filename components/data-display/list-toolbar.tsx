@@ -24,6 +24,9 @@ export type ToolbarField =
       /** The empty option's text (the "all" choice). Omit it when the list has no "all" (a
        * scoped reader's branch filter): the select then offers only its options. */
       allLabel?: string;
+      /** The option in force while the URL names none that is offered, for a list that always reads
+       * one of them. */
+      defaultValue?: string;
       options: readonly { value: string; label: string }[];
       /** Params to delete in the same navigation when this field changes (e.g. a stale
        * dependent filter that would otherwise leave an out-of-range Select value). */
@@ -314,10 +317,9 @@ export function ListToolbar({
           // list (e.g. an action from another entity type) is appended to `options` by the
           // caller, so it never falls into this branch.
           const rawValue = searchParams.get(field.name) ?? ALL;
-          const value =
-            rawValue === ALL || field.options.some((option) => option.value === rawValue)
-              ? rawValue
-              : ALL;
+          const value = field.options.some((option) => option.value === rawValue)
+            ? rawValue
+            : (field.defaultValue ?? ALL);
           return (
             <FormControl key={field.name} sx={{ minWidth: 180 }}>
               <InputLabel id={`${field.name}-label`}>{field.label}</InputLabel>

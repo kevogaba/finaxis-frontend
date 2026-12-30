@@ -11,6 +11,8 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { toQueryString, toSearchParams } from '@/lib/api/query-string';
+import { DEPOSITS_AT_EXIT, settleLinks } from '@/modules/deposits/leaving/leaving-rules';
+import { accountFamilies } from '@/modules/deposits/deposits-permissions';
 import { readPeople } from '@/modules/members/changes/change-people';
 import {
   CompletionCard,
@@ -95,7 +97,11 @@ export default async function MemberExitsTab({
             adds={mayAddEvidence(open, member.value, holder)}
             opens={holdsDocumentView(holder, member.value.homeBranchId)}
           />
-          <CompletionCard exit={open} />
+          <CompletionCard
+            exit={open}
+            links={settleLinks(open, holder)}
+            {...(accountFamilies(holder).length > 0 && { effect: DEPOSITS_AT_EXIT })}
+          />
           <WithdrawalsCard exit={open} {...people} />
         </>
       )}

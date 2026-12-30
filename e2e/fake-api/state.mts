@@ -594,6 +594,9 @@ export interface FakeMemberExit {
   noticeGivenOn: string;
   effectiveOn: string;
   previousStatus: FakeMember['status'];
+  /** Why the deposits module holds it, and the last day to pay the deposits back (#600). */
+  depositReasons?: string[];
+  refundDueOn?: string;
   deathRecordId?: string;
   signedFormId?: string;
   resolutionReference?: string;
@@ -1023,6 +1026,37 @@ export interface FakeDepositMovement {
 }
 
 /** `unclaimed_asset_case` (V135): savings nobody used for as long as the law allows. */
+/** `deposit_refund` (V136): what one person was sent of a leaver's account. */
+export interface FakeDepositRefund {
+  id: string;
+  accountId: string;
+  exitId: string;
+  /** A nominee of the member who died, `null` for the member. */
+  nomineeId: string | null;
+  amount: string;
+  status: 'SENT' | 'OWED';
+  attempt: number;
+  createdAt: string;
+}
+
+/** `deposit_offset` (V136): a loan to be paid from an account. */
+export interface FakeDepositOffset {
+  id: string;
+  accountId: string;
+  loan: string;
+  amount: string;
+  parts: { principal: string; interest: string; fees: string } | null;
+  /** ISO. */
+  noticeGivenOn: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  reason: string;
+  askedBy: string;
+  askedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
 export interface FakeUnclaimedCase {
   id: string;
   accountId: string;
@@ -2254,6 +2288,8 @@ export interface RunState {
   depositMovements?: FakeDepositMovement[];
   savingsWithdrawals?: FakeSavingsWithdrawal[];
   unclaimedCases?: FakeUnclaimedCase[];
+  depositRefunds?: FakeDepositRefund[];
+  depositOffsets?: FakeDepositOffset[];
   depositRequests?: FakeDepositRequest[];
   depositTerms?: FakeDepositTerm[];
   interestDays?: FakeInterestDay[];

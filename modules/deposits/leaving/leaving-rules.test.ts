@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { offsetActs, parseLeavingQuery, payAgain, settleLinks } from './leaving-rules';
+
+const BRANCH = 'b1000000-0000-4000-8000-000000000001';
+const OTHER = 'b1000000-0000-4000-8000-000000000002';
+const JANE = 'a1000000-0000-4000-8000-000000000001';
+const JOHN = 'a1000000-0000-4000-8000-000000000002';
+const MEMBER = '1e000000-0000-4000-8000-000000000001';
+const holder = (...codes: string[]) => ({ permissions: codes, tenantPermissions: codes });
+const BOTH = holder('savings.view', 'bosa_deposit.view', 'member.view');
+
+describe('parseLeavingQuery', () => {
+  const parse = (search: string, who = BOTH) => parseLeavingQuery(new URLSearchParams(search), who);
+  it('always reads one family, one the reader may see', () => {
+    expect(parse('')?.family).toBe('savings');
+    expect(parse('family=member-deposits')?.family).toBe('bosa');
+    expect(parse('family=savings', holder('bosa_deposit.view'))?.family).toBe('bosa');
+    expect(parse('', holder('member.view'))).toBeNull();
+  });
+  it('knows the status of the list it is for', () => {
+    expect(parse('status=OWED')).toMatchObject({ refundStatus: 'OWED', offsetStatus: undefined });
+    expect(parse('status=PENDING')).toMatchObject({ offsetStatus: 'PENDING' });
+  });
+});
+
+describe('payAgain', () => {
+  const owed = { status: 'OWED', branchId: BRANCH } as const;
+  const may = holder('savings.view', 'savings.approve', 'member.view');
+  it('needs the approver of the family, and its branch selected', () => {
+    expect(payAgain('savings', owed, may, BRANCH)).toBe('now');
+    expect(payAgain('savings', owed, may, OTHER)).toBe('other-branch');
+    expect(payAgain('savings', owed, may, null)).toBe('other-branch');
+    expect(payAgain('bosa', owed, may, BRANCH)).toBeNull();
+    expect(payAgain('savings', owed, BOTH, BRANCH)).toBeNull();
+  });
+  it('is only for money that is owed', () => {
+    expect(payAgain('savings', { ...owed, status: 'SENT' }, may, BRANCH)).toBeNull();
+  });
+});
+
+describe('offsetActs', () => {
+  const offset = { status: 'PENDING', askedBy: JOHN, branchId: BRANCH } as const;
+  const may = holder('bosa_deposit.view', 'bosa_deposit.offset', 'member.view');
+  const acts = (over: object = {}, who = may) =>
+    offsetActs('bosa', { ...offset, ...over }, who, JANE).acts;
+  it('never approves, rejects what others asked and takes back one’s own', () => {
+    expect(acts()).toEqual(['reject']);
+    expect(acts({ askedBy: JANE })).toEqual(['withdraw']);
+    expect(acts({}, BOTH)).toEqual([]);
+    expect(acts({ status: 'APPROVED' })).toEqual([]);
+  });
+  it('says where it is approved while it waits', () => {
+    expect(offsetActs('bosa', offset, BOTH, JANE).note).toMatch(/approved where the loan is/);
+    expect(offsetActs('bosa', { ...offset, status: 'REJECTED' }, may, JANE).note).toBeUndefined();
+  });
+});
+
+describe('settleLinks', () => {
+  const exit = (...reasons: string[]) => ({
+    memberId: MEMBER,
+    clearance: [{ product: 'deposits', reasons }],
+  });
+  const labels = (reasons: string[], who = BOTH) =>
+    settleLinks(exit(...reasons), who).map(({ label }) => label);
+  it('leads to where each thing is settled', () => {
+    expect(labels(['deposit_account_frozen'])).toEqual(['Open the member’s deposits']);
+    expect(labels(['deposit_offset_pending', 'deposit_interest_rate_missing'])).toEqual([
+      'Open the member’s deposits',
+      'Open the loan offsets',
+      'Open the rates for people who leave',
+    ]);
+    expect(labels(['deposit_interest_rate_missing'], holder('savings.view'))).toHaveLength(1);
+    const atOneBranch = {
+      ...holder('member.view'),
+      branchPermissions: { 'bosa_deposit.view': [BRANCH] },
+    };
+    expect(labels(['deposit_interest_rate_missing'], atOneBranch)).toEqual([
+      'Open the member’s deposits',
+    ]);
+  });
+  it('has nothing to say for shares alone, or to who can’t open deposits', () => {
+    expect(
+      settleLinks(
+        {
+          memberId: MEMBER,
+          clearance: [{ product: 'shares', reasons: ['shares_not_transferred'] }],
+        },
+        BOTH,
+      ),
+    ).toEqual([]);
+    expect(labels(['deposit_account_frozen'], holder('member.view'))).toEqual([]);
+  });
+});

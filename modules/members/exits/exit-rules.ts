@@ -220,13 +220,40 @@ const EVIDENCE_NAMES: Readonly<Record<string, string>> = {
   RESOLUTION_REFERENCE: 'The reference of the resolution',
 };
 
-/** Why an exit waits for the member's shares (platform #561), a sentence each. */
+/** Why an exit waits for the member's shares (platform #561) or their deposits and savings (#600), a
+ * sentence each. */
 const CLEARANCE: Readonly<Record<string, string>> = {
   shares_not_transferred:
     'The member still holds shares. They are not paid back, so they have to go to another member or pay off a loan.',
   share_request_pending: 'A request about the member’s shares has to be decided.',
   share_opening_pending:
     'The opening balances that name the member’s shares have to be posted, or the member taken out of them.',
+  deposit_request_pending:
+    'A request about one of the member’s deposit or savings accounts has to be decided.',
+  deposit_offset_pending:
+    'A loan is to be paid from the member’s deposits. That has to be decided where the loan is, or taken back.',
+  deposit_opening_pending:
+    'The opening balances that name the member’s accounts have to be posted, or the member taken out of them.',
+  deposit_withdrawal_waiting:
+    'The member gave notice of a withdrawal. It has to be paid or cancelled.',
+  deposit_instruction_active:
+    'A standing instruction still moves the member’s savings. It has to be ended.',
+  deposit_unclaimed_open:
+    'The member’s savings are being handled as unclaimed. The account has to be brought back into use.',
+  deposit_interest_year_pending:
+    'A year’s interest on the member’s deposits is declared and not added yet. It has to be approved, or taken back.',
+  deposit_account_frozen: 'One of the member’s accounts is frozen. It has to be unfrozen first.',
+  deposit_hold_active:
+    'Part of the member’s money is pledged for a loan or held by a court. That has to end.',
+  deposit_term_running:
+    'A fixed or call deposit is still running. It has to end, or be ended early.',
+  deposit_nominees_incomplete:
+    'The member died, and the shares of their nominees don’t add up to 100%.',
+  deposit_interest_not_ready:
+    'Daily interest is not worked out up to yesterday yet. The platform does that when a business day ends.',
+  deposit_interest_rate_missing: 'No interest rate for people who leave this year is approved yet.',
+  deposit_interest_tax_missing:
+    'The regulatory pack doesn’t say what tax is taken from interest. A platform administrator has to publish it.',
 };
 
 /** One sentence for each known reason, and one for the product with the rest. */

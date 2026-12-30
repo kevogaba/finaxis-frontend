@@ -44,12 +44,13 @@ describe('access to Deposits and savings', () => {
       'Accounts',
       'Withdrawals',
       'Unclaimed savings',
+      'Refunds and offsets',
     ]);
     const reader = atOneBranch('bosa_deposit.view');
     expect(holdsDepositsAccess(reader)).toBe(true);
     expect(accountFamilies(reader)).toEqual(['bosa']);
     expect(depositsLanding(reader)).toBe('/deposits/accounts/member-deposits');
-    expect(labels(reader)).toEqual(['Accounts', 'Behind on deposits']);
+    expect(labels(reader)).toEqual(['Accounts', 'Behind on deposits', 'Refunds and offsets']);
   });
 
   it('lists the approvals for whoever may decide any of them', () => {
