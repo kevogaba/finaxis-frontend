@@ -31,7 +31,7 @@ import { cents, forbidden, statementPage, sumOf, wireAmount } from './share-acco
  * read where its own `view` code is held, and neither finds the other's accounts.
  */
 
-interface Family {
+export interface Family {
   slug: 'bosa' | 'savings';
   view: string;
   maintain: string;
@@ -45,7 +45,7 @@ const BOSA: Family = {
   productParam: 'bosa_product_id',
   statuses: ['OPEN', 'FROZEN', 'CLOSED'],
 };
-const SAVINGS: Family = {
+export const SAVINGS: Family = {
   slug: 'savings',
   view: 'savings.view',
   maintain: 'savings.maintain',
@@ -55,7 +55,7 @@ const SAVINGS: Family = {
 
 const notFound = () => problem(404, 'resource_not_found', 'The requested resource was not found.');
 
-const productOf = (state: RunState, account: FakeDepositAccount) => {
+export const productOf = (state: RunState, account: FakeDepositAccount) => {
   const product = state.depositProducts?.find(({ id }) => id === account.productId);
   if (!product) throw new Error(`No product of account ${account.accountNumber}`);
   return product;
@@ -65,7 +65,7 @@ const isOf = (state: RunState, family: Family, account: FakeDepositAccount) =>
   (productOf(state, account).productType === 'MEMBER_DEPOSIT') === (family === BOSA);
 
 /** An account's movements, the oldest first. */
-const movementsOf = (state: RunState, accountId: string) =>
+export const movementsOf = (state: RunState, accountId: string) =>
   (state.depositMovements ?? [])
     .filter((movement) => movement.accountId === accountId)
     .sort((a, b) => a.valueDate.localeCompare(b.valueDate) || a.id.localeCompare(b.id));
@@ -114,7 +114,7 @@ function visibilityOf(context: RouteContext, family: Family) {
 
 const seesNothing = (visibility: BranchVisibility) => visibility !== 'all' && visibility.size === 0;
 
-function reader(context: RouteContext, family: Family) {
+export function reader(context: RouteContext, family: Family) {
   const read = visibilityOf(context, family);
   if (seesNothing(read.visibility)) {
     throw problem(403, 'forbidden', `Missing permission: ${family.view}.`);
@@ -122,7 +122,7 @@ function reader(context: RouteContext, family: Family) {
   return read;
 }
 
-const seen = (
+export const seen = (
   context: RouteContext,
   family: Family,
   organisationId: string,
@@ -175,7 +175,7 @@ const list =
     });
   };
 
-function visibleAccount(context: RouteContext, family: Family) {
+export function visibleAccount(context: RouteContext, family: Family) {
   const { access, visibility } = reader(context, family);
   const id = context.params.account_id ?? '';
   if (!UUID.test(id)) throw invalidParameter('account_id');
@@ -324,7 +324,7 @@ function memberStatement(context: RouteContext): void {
   });
 }
 
-const refuse = (status: number, code: string, detail: string) =>
+export const refuse = (status: number, code: string, detail: string) =>
   problem(status, `deposits.${code}`, detail);
 const invalidBody = () => problem(400, 'validation_failed', 'Validation failed.');
 
@@ -336,14 +336,14 @@ function act(context: RouteContext, family: Family) {
   return { access, visibility, unseen: () => (visibility === 'all' ? notFound() : forbidden()) };
 }
 
-function businessDay(state: RunState, access: AccessContext): string {
+export function businessDay(state: RunState, access: AccessContext): string {
   const date = businessDateOf(state, access.organisation.id);
   if (date === null) throw refuse(409, 'business_date_missing', 'No business date.');
   return date;
 }
 
 /** `DepositAmounts.fits`: whole cents, zero included. */
-function fitting(value: unknown): string {
+export function fitting(value: unknown): string {
   if (typeof value !== 'string' || !/^\d{1,17}(\.\d{1,6})?$/.test(value)) throw invalidBody();
   if (/\.\d\d\d*[1-9]/.test(value)) {
     throw refuse(422, 'amount_invalid', 'The amount has too many decimals.');

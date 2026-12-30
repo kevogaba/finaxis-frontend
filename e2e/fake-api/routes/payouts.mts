@@ -199,7 +199,7 @@ const fail: Change = (access, payout, body) => {
 };
 
 /** The way asked for, else the member's preferred account's, else cash. */
-function channelFor(access: AccessContext, memberId: string, asked: unknown) {
+export function channelFor(access: AccessContext, memberId: string, asked: unknown) {
   const stated = CHANNELS.find((value) => value === asked);
   const preferred = access.state.payoutAccounts?.find(
     (one) => one.memberId === memberId && one.status === 'APPROVED' && one.preferred,

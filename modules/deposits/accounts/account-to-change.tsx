@@ -27,6 +27,11 @@ export async function accountToChange(
   family: DepositFamily,
   accountId: string,
   title: string,
+  /** What lets the reader do it, when that is not keeping accounts. */
+  allows: { at: typeof changesAccount; refusal: string } = {
+    at: changesAccount,
+    refusal: "Your role doesn't let you change accounts of this branch.",
+  },
 ): Promise<AccountToChange> {
   const problem = (page: ReactNode) => ({ ok: false as const, page });
   const selected = await getCurrentContextProfile();
@@ -51,13 +56,13 @@ export async function accountToChange(
       </>,
     );
   }
-  if (!changesAccount(holder, family, account)) {
+  if (!allows.at(holder, family, account)) {
     return problem(
       <DepositProblemPage
         eyebrow={eyebrow}
         title={title}
         problem={null}
-        description="Your role doesn't let you change accounts of this branch."
+        description={allows.refusal}
       />,
     );
   }

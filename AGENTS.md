@@ -443,6 +443,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   so when there are more, and a savings account's edit page finds it on the one page of the list it was opened from (`findSavingsOpening`,
   DG-7): a sixtieth, named exception, lookups and a picker's option set, no licence for an unbounded list. The accounts are paginated (plan
   `docs/superpowers/plans/2026-12-30-deposits-05-openings.md`).
+  Where the money of each withdrawal on a page is (`payoutsOf` in `modules/deposits/withdrawals`: one payout read a row, at most the page's
+  size, because the platform's list has no payout state, DG-8), the newest 5 notices on a savings account's page and the people who may sign
+  for a member (at most 50, which the platform answers whole) are a sixty-first, named exception: lookups, a preview and a form's choices, no
+  licence for an unbounded list. The withdrawals and the notices are paginated (plan
+  `docs/superpowers/plans/2026-12-30-deposits-06-withdrawals.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

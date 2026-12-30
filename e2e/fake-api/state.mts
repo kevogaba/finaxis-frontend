@@ -896,6 +896,23 @@ export interface FakeDepositMovement {
   createdBy: string | null;
 }
 
+/** `savings_withdrawal` (V132), the newest last. */
+export interface FakeSavingsWithdrawal {
+  id: string;
+  accountId: string;
+  amount: string;
+  status: 'NOTICE' | 'POSTED' | 'RETURNED' | 'CANCELLED';
+  /** ISO dates, both or neither. */
+  noticeGivenOn: string | null;
+  availableOn: string | null;
+  signedBy: string[];
+  payoutId: string | null;
+  /** The day it was taken from the account. */
+  postedOn: string | null;
+  requestedBy: string;
+  requestedAt: string;
+}
+
 /** `share_movement` (V102), in the order they were posted. */
 export interface FakeShareMovement {
   id: string;
@@ -2075,6 +2092,7 @@ export interface RunState {
   depositAccounts?: FakeDepositAccount[];
   /** Oldest first. */
   depositMovements?: FakeDepositMovement[];
+  savingsWithdrawals?: FakeSavingsWithdrawal[];
   depositPlans?: FakeDepositPlan[];
   shareAccounts?: FakeShareAccount[];
   /** Oldest first. */

@@ -27,6 +27,7 @@ describe('access to Deposits and savings', () => {
     expect(depositsLanding(wide('savings.view', 'savings_product.view'))).toBe(
       '/deposits/accounts',
     );
+    expect(labels(atOneBranch('savings.view'))).toEqual(['Accounts', 'Withdrawals']);
     const reader = atOneBranch('bosa_deposit.view');
     expect(holdsDepositsAccess(reader)).toBe(true);
     expect(accountFamilies(reader)).toEqual(['bosa']);

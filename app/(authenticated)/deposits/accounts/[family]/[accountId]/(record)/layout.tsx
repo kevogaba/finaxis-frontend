@@ -23,6 +23,7 @@ import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-s
 import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
+import { offersWithdrawal, takeOutPath } from '@/modules/deposits/withdrawals/withdrawal-rules';
 
 /** Never the member's name or number: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Deposit account' };
@@ -61,6 +62,8 @@ export default async function DepositAccountLayout({
   }
   const { account } = read.value;
   const branches = await resolveBranchNames([account.branchId], selected.profile);
+  const changes = changesAccount(holder, family, account);
+  const takesOut = offersWithdrawal(holder, account);
   const { name, accountsPath } = familyInfo(family);
   return (
     <>
@@ -78,10 +81,12 @@ export default async function DepositAccountLayout({
           .join(' · ')}
         status={<StatusChip value={account.status} />}
         actions={
-          changesAccount(holder, family, account) && (
+          (changes || takesOut) && (
             <DepositAccountActions
               account={account}
               savings={account.savings !== null}
+              changes={changes}
+              takeOutHref={takesOut ? takeOutPath(accountId) : null}
               contextOrganisationId={selected.context.organization.id}
             />
           )

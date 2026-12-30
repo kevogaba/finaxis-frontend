@@ -3,4 +3,5 @@ export const DEPOSIT_LISTS = [
   '/deposits/products',
   '/deposits/accounts/member-deposits',
   '/deposits/products/member-deposits',
+  '/deposits/withdrawals/notices',
 ];
