@@ -16,6 +16,8 @@ const askInput = z
     idempotencyKey: z.uuid(),
     sessionId: uuidSchema,
     memberId: uuidSchema,
+    /** Set to pay this payout, whose member and amount the platform knows. */
+    payoutId: uuidSchema.optional(),
     currencyCode: z.string().regex(/^[A-Z]{3}$/),
     amount: z.string(),
   })
@@ -25,9 +27,9 @@ const askInput = z
     }
   });
 
-/** Asks for one member's cash above the caller's own limit, at the till they hold, and opens the
- * request. No money moves. */
-export async function askToTakeCash(
+/** Asks to take one member's cash, or to pay them, above the caller's own limit, at the till they
+ * hold, and opens the request. No money moves. */
+export async function askForApproval(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
@@ -38,7 +40,9 @@ export async function askToTakeCash(
         .parse(
           await apiPost(
             `/api/v1/till-sessions/${input.sessionId}/teller-approvals`,
-            { operation: 'RECEIPT', member_id: input.memberId, amount: input.amount },
+            input.payoutId === undefined
+              ? { operation: 'RECEIPT', member_id: input.memberId, amount: input.amount }
+              : { operation: 'PAYOUT', payout_id: input.payoutId },
             input.idempotencyKey,
           ),
         );
@@ -47,11 +51,15 @@ export async function askToTakeCash(
     [
       [
         'payments.teller_approval_not_needed',
-        'Your limit covers this now, so no approval is needed. Take the cash.',
+        'Your limit covers this now, so no approval is needed. Go on with it.',
       ],
       ['payments.till_session_not_open', 'Your till is no longer open today. Go back to My till.'],
       ['payments.till_session_not_teller', 'Only the person who holds this till asks for it.'],
-      ['payments.business_day_not_open', 'The business day is not open, so no cash is taken.'],
+      ['payments.business_day_not_open', 'The business day is not open, so no cash moves.'],
+      [
+        'payments.payout_wrong_status',
+        'This payout was paid or changed since the page opened. Open the payout to see what happened.',
+      ],
       ...ANY_MONEY,
     ],
   );

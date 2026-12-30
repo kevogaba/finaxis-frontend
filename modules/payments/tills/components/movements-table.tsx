@@ -8,6 +8,7 @@ import TableRow from '@mui/material/TableRow';
 import NextLink from '@/components/navigation/next-link';
 import { absoluteAmount, compareAmounts } from '@/lib/accounting/money';
 import { formatInstant, shortId } from '@/lib/format';
+import { payoutPath } from '../../payouts/payout-rules';
 import { receiptPath } from '../../receipts/receipt-rules';
 import { transferPath } from '../../transfers/transfer-rules';
 import type { MovementType, TillMovement } from '../till-contract';
@@ -28,7 +29,7 @@ const LABELS: Record<MovementType, string> = {
 
 /** Where what a movement was made for has a page. */
 const PAGES: Partial<Record<NonNullable<TillMovement['origin']>['type'], (id: string) => string>> =
-  { CASH_TRANSFER: transferPath, RECEIPT: receiptPath };
+  { CASH_TRANSFER: transferPath, RECEIPT: receiptPath, PAYOUT: payoutPath };
 
 /** One page of the cash in and out of somebody's day, the newest first. */
 export function MovementsTable({

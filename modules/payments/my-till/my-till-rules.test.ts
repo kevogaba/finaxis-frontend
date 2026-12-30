@@ -24,11 +24,12 @@ describe('a role for some branches alone', () => {
 
 describe('the next step at a till', () => {
   it('takes cash, sends it and counts while open', () => {
-    expect(actsOf()).toEqual({ acts: ['take', 'send', 'count'] });
+    expect(actsOf()).toEqual({ acts: ['take', 'pay', 'send', 'count'] });
     expect(actsOf({}, { cashBalance: '0' }).acts).toEqual(['take', 'count']);
     expect(actsOf({}, { kind: 'VAULT' }).acts).toEqual(['send', 'count']);
     const over = actsOf({}, { overLimit: true });
     expect(over.acts).not.toContain('take');
+    expect(over.acts).toContain('pay');
     expect(over.note).toContain('no more cash');
   });
 

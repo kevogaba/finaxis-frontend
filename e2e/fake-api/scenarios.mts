@@ -3668,6 +3668,9 @@ export const PAYOUT_IDS = {
   westlands: '5f000000-0000-4000-8000-000000001105',
   /** Farida has no account of the kind it asks for. */
   noAccount: '5f000000-0000-4000-8000-000000001106',
+  /** Daudi's, approved in cash: one a teller pays alone, and one above their limit. */
+  ready: '5f000000-0000-4000-8000-000000001107',
+  large: '5f000000-0000-4000-8000-000000001108',
 } as const;
 
 function payoutsScenario(releasedBy: string = IDS.checker, secondPerson = true): RunState {
@@ -3730,6 +3733,39 @@ function payoutsScenario(releasedBy: string = IDS.checker, secondPerson = true):
           organisationId: IDS.greenfield,
           ...{ key: 'require_maker_checker_for_payout_batches', value: 'false' },
           ...{ valueType: 'BOOLEAN', sensitive: false },
+        },
+      ],
+    }),
+  };
+}
+
+/** Payouts a teller can pay from the front counter, which Jane holds with `cash` in it. */
+function cashOutScenario(cash = '63250.5', approved = false): RunState {
+  const state = withAdminPermission(payoutsScenario(), 'journal.post_inter_branch');
+  const template = state.payouts?.find(({ id }) => id === PAYOUT_IDS.westlands);
+  const session = state.tillSessions?.find(({ tillId }) => tillId === TILL_IDS.open);
+  if (!template || !session) throw new Error('A payout is approved in cash and a till is open.');
+  const daudi = { ...template, branchId: IDS.headOffice, memberId: MEMBER_IDS.daudi };
+  const large = { ...daudi, id: PAYOUT_IDS.large, number: 'P00000108', amount: '600000.00' };
+  return {
+    ...state,
+    tills: state.tills?.map((till) =>
+      till.id === TILL_IDS.open ? { ...till, cashBalance: cash, cashLimit: null } : till,
+    ),
+    payouts: [
+      ...(state.payouts ?? []),
+      { ...daudi, id: PAYOUT_IDS.ready, number: 'P00000107', amount: '1250.00' },
+      large,
+    ],
+    ...(approved && {
+      tellerApprovals: [
+        {
+          ...{ id: TELLER_APPROVAL_IDS.own, organisationId: IDS.greenfield },
+          ...{ sessionId: session.id, operation: 'PAYOUT' as const, payoutId: large.id },
+          ...{ memberId: large.memberId, amount: large.amount, receiptId: null },
+          ...{ status: 'APPROVED' as const, requestedBy: IDS.jane, selfApproved: false },
+          ...{ requestedAt: '2026-09-07T08:20:00Z', decidedBy: IDS.checker },
+          ...{ decidedAt: '2026-09-07T08:25:00Z', decisionReason: null },
         },
       ],
     }),
@@ -8252,6 +8288,10 @@ const BUILDERS = {
       withoutPermission(payoutAccountsScenario(), 'member_payout_account.approve'),
       'member_payout_account.propose',
     ),
+  'cash-out': () => cashOutScenario(),
+  'cash-out-above-limit': () => cashOutScenario('900000'),
+  'cash-out-approved': () => cashOutScenario('900000', true),
+  'cash-out-one-branch': () => withoutPermission(cashOutScenario(), 'journal.post_inter_branch'),
   payouts: () => payoutsScenario(),
   'payouts-own': () => payoutsScenario(IDS.jane),
   'payouts-self-approval': () => payoutsScenario(IDS.jane, false),

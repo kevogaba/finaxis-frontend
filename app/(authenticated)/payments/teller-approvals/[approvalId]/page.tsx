@@ -18,9 +18,15 @@ import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { readPeople } from '@/modules/members/changes/change-people';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { KeepCurrent } from '@/modules/members/imports/components/keep-current';
+import { payCashPath } from '@/modules/payments/cash-out/cash-out-rules';
 import { getMyTill, getTillSession } from '@/modules/payments/my-till/my-till-service';
-import { operatesTills, viewsReceipts } from '@/modules/payments/payments-permissions';
+import {
+  operatesTills,
+  viewsPayouts,
+  viewsReceipts,
+} from '@/modules/payments/payments-permissions';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
+import { payoutPath } from '@/modules/payments/payouts/payout-rules';
 import { receiptPath, takeCashPath } from '@/modules/payments/receipts/receipt-rules';
 import { TellerApprovalActionsBar } from '@/modules/payments/teller-approvals/components/teller-approval-actions-bar';
 import type { TellerApprovalStatus } from '@/modules/payments/teller-approvals/teller-approval-contract';
@@ -86,10 +92,14 @@ export default async function TellerApprovalPage({
     secondPerson,
   });
   const usable = usableNow(approval, mine?.ok ? mine.value : null);
-  const useHref =
-    usable && approval.operation === 'RECEIPT'
-      ? takeCashPath(approval.memberId, approval.amount, approval.id)
-      : undefined;
+  const use = !usable
+    ? undefined
+    : approval.payoutId === null
+      ? {
+          label: 'Take the cash',
+          href: takeCashPath(approval.memberId, approval.amount, approval.id),
+        }
+      : { label: 'Pay the cash', href: payCashPath(approval.payoutId, approval.id) };
   const member = members.get(approval.memberId);
   const memberName = member?.displayName ?? `Member ${shortId(approval.memberId)}`;
   const amount = formatCash(approval.amount, approval.currencyCode);
@@ -120,19 +130,19 @@ export default async function TellerApprovalPage({
           />
         }
         actions={
-          acts.length > 0 || useHref !== undefined ? (
+          acts.length > 0 || use !== undefined ? (
             <TellerApprovalActionsBar
               approvalId={approval.id}
               subject={`${amount} ${taking ? 'from' : 'to'} ${memberName}`}
               acts={acts}
-              {...(useHref !== undefined && { useHref })}
+              {...(use !== undefined && { use })}
               contextOrganisationId={context.organization.id}
             />
           ) : undefined
         }
         note={
-          useHref !== undefined
-            ? 'You can take this cash once, until your till closes, for exactly this member and amount.'
+          use !== undefined
+            ? 'You can do this once, until your till closes, for exactly this member and amount.'
             : note
         }
       />
@@ -176,6 +186,18 @@ export default async function TellerApprovalPage({
                       value: (
                         <Link component={NextLink} href={receiptPath(approval.receiptId)}>
                           Open the receipt
+                        </Link>
+                      ),
+                    },
+                  ]
+                : []),
+              ...(approval.payoutId !== null && viewsPayouts(holder)
+                ? [
+                    {
+                      label: 'Payout',
+                      value: (
+                        <Link component={NextLink} href={payoutPath(approval.payoutId)}>
+                          Open the payout
                         </Link>
                       ),
                     },

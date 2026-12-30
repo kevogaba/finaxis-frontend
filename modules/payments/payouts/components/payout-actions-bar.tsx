@@ -32,6 +32,7 @@ export function PayoutActions({
   channel,
   subject,
   acts,
+  payHref,
   contextOrganisationId,
 }: {
   payoutId: string;
@@ -41,6 +42,8 @@ export function PayoutActions({
   subject: string;
   /** What is open to the caller now (`payoutActs`). */
   acts: readonly PayoutAct[];
+  /** Where the caller pays it in cash from their own till, when they can now. */
+  payHref?: string;
   contextOrganisationId: string;
 }) {
   const notify = useToast();
@@ -60,7 +63,9 @@ export function PayoutActions({
       setOpen(id);
     },
   }));
-  const primary = items.find(({ id }) => id === 'approve' || id === 'confirm');
+  const primary: HeaderAction | undefined = payHref
+    ? { id: 'pay', label: 'Pay it at my till', href: payHref }
+    : items.find(({ id }) => id === 'approve' || id === 'confirm');
   const [secondary, ...more] = items.filter((item) => item !== primary);
   const dialog = { contextOrganisationId, onClose: close };
   const idField = <input type="hidden" name="payoutId" value={payoutId} />;

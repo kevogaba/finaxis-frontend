@@ -1196,6 +1196,8 @@ export interface FakeTellerApproval {
   sessionId: string;
   operation: 'RECEIPT' | 'PAYOUT';
   memberId: string;
+  /** Set for a `PAYOUT`. */
+  payoutId?: string;
   amount: string;
   receiptId: string | null;
   status: 'PENDING' | 'APPROVED' | 'USED' | 'REJECTED' | 'WITHDRAWN' | 'EXPIRED';
