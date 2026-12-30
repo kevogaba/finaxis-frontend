@@ -32,7 +32,7 @@
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@mui/material-nextjs": "^9.6.0",
-    "better-auth": "1.7.31",
+    "better-auth": "1.7.32",
     "ioredis": "^6.2.0",
     "libphonenumber-js": "^1.13.19",
     "react": "19.3.1",
@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@hookform/resolvers": "^7.0.27",
+    "@hookform/resolvers": "^7.0.29",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^7.0.1",
