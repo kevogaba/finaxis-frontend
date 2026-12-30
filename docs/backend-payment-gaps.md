@@ -87,3 +87,8 @@ the till.
 `GET /receipt-reversals` answers the receipt's id, without its number, amount, branch or member, and there is no read of one request.
 **Workaround:** the list reads each receipt on the page, then its member, and a request is shown and decided on its receipt's page,
 found with `?receipt_id=` (added for this page).
+
+## PG-15 (P3): one payout account can't be read by itself
+
+`GET /members/{id}/payout-accounts` lists a member's accounts and `.../details` opens a waiting one, but nothing answers one account.
+**Workaround:** an account's page finds it among the member's newest 100.

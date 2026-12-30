@@ -1125,6 +1125,27 @@ export interface FakeUndoRequest {
   selfApproved: boolean;
 }
 
+/** Where a member is paid (platform `member_payout_account`, #572, V116). */
+export interface FakePayoutAccount {
+  id: string;
+  organisationId: string;
+  memberId: string;
+  channel: 'BANK' | 'MOBILE_MONEY';
+  holderName: string;
+  account: string;
+  bankCode: string | null;
+  branchCode: string | null;
+  preferred: boolean;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'ENDED';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  selfApproved: boolean;
+  endedAt: string | null;
+}
+
 /** Cash above a teller's own limit (platform #578, V120). */
 export interface FakeTellerApproval {
   id: string;
@@ -1672,6 +1693,7 @@ export interface RunState {
   cashTransfers?: FakeCashTransfer[];
   tellerApprovals?: FakeTellerApproval[];
   undoRequests?: FakeUndoRequest[];
+  payoutAccounts?: FakePayoutAccount[];
   /** The newest last. */
   receipts?: FakeReceipt[];
   /** The newest last. */
