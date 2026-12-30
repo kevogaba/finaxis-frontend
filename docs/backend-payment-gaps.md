@@ -81,3 +81,9 @@ with no link to the cheque.
 `GET /teller-approvals` filters by status only, and a row has the session's id, not the till's name. **Workaround:** My till reads the
 newest 100 approved and the newest 100 waiting, and keeps those of its own session; the list shows who asked, and the record names
 the till.
+
+## PG-14 (P3): a request to undo names only its receipt
+
+`GET /receipt-reversals` answers the receipt's id, without its number, amount, branch or member, and there is no read of one request.
+**Workaround:** the list reads each receipt on the page, then its member, and a request is shown and decided on its receipt's page,
+found with `?receipt_id=` (added for this page).
