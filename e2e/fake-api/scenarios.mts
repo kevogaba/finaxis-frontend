@@ -25,6 +25,7 @@ import type {
   FakeFileLayout,
   FakeFileProfile,
   FakeSettlementAccount,
+  FakeDifference,
   FakeStatement,
   FakeStatementLine,
   FakeCashTransfer,
@@ -4006,6 +4007,125 @@ function paymentFilesScenario(madeBy: string = IDS.checker, secondPerson = true)
         ...{ decidedAt: '2026-09-05T09:00:00Z', decisionReason: 'Daudi asked us to wait a day.' },
       }),
     ],
+  };
+}
+
+// #579: what the statements and the books don't agree on (V121), in the 5f block.
+export const DIFFERENCE_IDS = {
+  /** 3,760.00 the bank took for one payment file, two days late. */
+  file: '5f000000-0000-4000-8000-000000001501',
+  /** 105.00 of interest, which journal 1005 records. */
+  interest: '5f000000-0000-4000-8000-000000001502',
+  /** 7,500.00 of receipt R00000012. */
+  receipt: '5f000000-0000-4000-8000-000000001503',
+  /** Esther's 4,000.00, of which the bank shows 3,900.00. */
+  amount: '5f000000-0000-4000-8000-000000001504',
+  /** Esther's payout, which no statement shows. */
+  notShown: '5f000000-0000-4000-8000-000000001505',
+  transfer: '5f000000-0000-4000-8000-000000001506',
+  balance: '5f000000-0000-4000-8000-000000001507',
+  settled: '5f000000-0000-4000-8000-000000001508',
+  /** What was missing came after all. */
+  settledItself: '5f000000-0000-4000-8000-000000001509',
+} as const;
+
+function differencesScenario(importedBy: string = IDS.checker, independent = true): RunState {
+  const { statements, statementLines, settlementAccounts } = statementsScenario();
+  const files = paymentFilesScenario(IDS.checker);
+  const state = withAdminPermission(
+    files,
+    ...['statement.view', 'statement.import', 'reconciliation_exception.resolve'],
+    ...['receipt.view', 'journal.view'],
+  );
+  const lines: FakeStatementLine[] = [];
+  const line = (
+    direction: FakeStatementLine['direction'],
+    amount: string,
+    details: string,
+    result: FakeStatementLine['result'] = 'UNMATCHED',
+  ): string => {
+    const id = `5f000000-0000-4000-8000-${String(1521 + lines.length).padStart(12, '0')}`;
+    lines.push({
+      ...{ id, statementId: STATEMENT_IDS.waiting, lineNumber: 20 + lines.length },
+      ...{ bookedOn: '2026-09-04', direction, amount, details, result },
+      ...{ reference: `FT26247RC${String(lines.length + 1)}`, counterparty: null },
+      memberNumber: null,
+    });
+    return id;
+  };
+  const difference = (
+    over: Pick<FakeDifference, 'id' | 'problem'> & Partial<FakeDifference>,
+  ): FakeDifference => ({
+    ...{ organisationId: IDS.greenfield, accountId: SETTLEMENT_IDS.bank, lineId: null },
+    ...{ record: null, statementId: null, open: true, foundOn: '2026-09-07' },
+    ...{ settleBy: '2026-09-10', escalatedOn: null, resolution: null, settledBy: null },
+    ...{ settledAt: null, journalId: null, note: null, involved: false },
+    ...over,
+  });
+  const settled = { open: false, foundOn: '2026-09-03', settledAt: '2026-09-04T09:20:00Z' };
+  return {
+    ...state,
+    settlementAccounts,
+    statements: statements?.map((one) => ({ ...one, uploadedBy: importedBy })),
+    paymentFiles: state.paymentFiles?.map((file) => ({
+      ...file,
+      decidedBy: file.decidedBy === null ? null : IDS.checker,
+    })),
+    differences: [
+      difference({
+        ...{ id: DIFFERENCE_IDS.file, problem: 'UNEXPLAINED_OUT', foundOn: '2026-09-04' },
+        ...{ settleBy: '2026-09-05', escalatedOn: '2026-09-06' },
+        lineId: line('OUT', '3760.00', 'BULK PAYMENTS'),
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.interest, problem: 'UNEXPLAINED_IN' },
+        lineId: line('IN', '105.00', 'INTEREST AUG'),
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.receipt, problem: 'UNEXPLAINED_IN' },
+        lineId: line('IN', '7500.00', 'TRANSFER'),
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.amount, problem: 'AMOUNT_DIFFERS' },
+        record: { kind: 'RECEIPT', id: RECEIPT_IDS.bank },
+        lineId: line('IN', '3900.00', 'DEP GF-000005'),
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.notShown, problem: 'NOT_ON_STATEMENT' },
+        record: { kind: 'PAYOUT', id: PAYOUT_IDS.sent },
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.transfer, problem: 'TRANSFER_OVERDUE', settleBy: null },
+        record: { kind: 'TRANSFER', id: '5f000000-0000-4000-8000-000000001590' },
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.balance, problem: 'BALANCE_DIFFERS' },
+        ...{ accountId: SETTLEMENT_IDS.float, statementId: STATEMENT_IDS.settled },
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.settled, problem: 'UNEXPLAINED_OUT', ...settled },
+        ...{ resolution: 'PROVIDER_CORRECTED', settledBy: IDS.jane, involved: true },
+        note: 'The bank took the charge twice and gave one back on 3 September.',
+        lineId: line('OUT', '60.00', 'CHARGES', 'IGNORED'),
+      }),
+      difference({
+        ...{ id: DIFFERENCE_IDS.settledItself, problem: 'NOT_ON_STATEMENT', ...settled },
+        record: { kind: 'RECEIPT', id: RECEIPT_IDS.bank },
+      }),
+    ],
+    statementLines: [...(statementLines ?? []), ...lines],
+    tenantSettings: independent
+      ? state.tenantSettings
+      : [
+          ...state.tenantSettings,
+          {
+            organisationId: IDS.greenfield,
+            key: 'require_maker_checker_for_payment_exceptions',
+            value: 'false',
+            valueType: 'BOOLEAN',
+            sensitive: false,
+          },
+        ],
   };
 }
 
@@ -8362,6 +8482,12 @@ const BUILDERS = {
       ...['settlement_account.view', 'settlement_account.propose', 'settlement_account.approve'],
       'file_profile.manage',
     ),
+  differences: () => differencesScenario(),
+  // Jane imported the statements, so another person settles what they show.
+  'differences-own-part': () => differencesScenario(IDS.jane),
+  'differences-not-independent': () => differencesScenario(IDS.jane, false),
+  'differences-view-only': () =>
+    withoutPermission(differencesScenario(), 'reconciliation_exception.resolve'),
   'payments-empty': () => ({
     ...paymentsScenario(),
     fileProfiles: [],

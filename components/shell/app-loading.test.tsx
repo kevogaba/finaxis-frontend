@@ -39,6 +39,8 @@ describe('AppLoading', () => {
     ['/payments/statements', 'list'],
     ['/payments/statements/1', 'record'],
     ['/payments/statements/new', 'form'],
+    ['/payments/differences', 'list'],
+    ['/payments/differences/1', 'record'],
     ['/payments/accounts', 'list'],
     ['/payments/accounts/1', 'record'],
     ['/payments/accounts/1/edit', 'form'],

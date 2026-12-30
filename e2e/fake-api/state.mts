@@ -1110,8 +1110,43 @@ export interface FakeStatementLine {
   counterparty: string | null;
   memberNumber: string | null;
   result: 'UNMATCHED' | 'MATCHED' | 'CREATED_RECEIPT' | 'EXPLAINED' | 'IGNORED';
+  /** The record it shows, once somebody said so. */
+  shows?: FakeReconciled;
   /** What it was for is recorded by now: matching again finds it. */
   recordedSince?: true;
+}
+
+/** What a statement and the books don't agree on (platform `reconciliation_exception`, V121). */
+export interface FakeDifference {
+  id: string;
+  organisationId: string;
+  problem:
+    | 'UNEXPLAINED_IN'
+    | 'UNEXPLAINED_OUT'
+    | 'AMOUNT_DIFFERS'
+    | 'NOT_ON_STATEMENT'
+    | 'TRANSFER_OVERDUE'
+    | 'BALANCE_DIFFERS';
+  accountId: string;
+  lineId: string | null;
+  record: FakeReconciled | null;
+  /** The statement whose balance differs. */
+  statementId: string | null;
+  open: boolean;
+  /** ISO dates. */
+  foundOn: string;
+  settleBy: string | null;
+  escalatedOn: string | null;
+  resolution: string | null;
+  settledBy: string | null;
+  settledAt: string | null;
+  journalId: string | null;
+  note: string | null;
+  involved: boolean;
+}
+export interface FakeReconciled {
+  kind: 'RECEIPT' | 'PAYOUT' | 'TRANSFER' | 'PAYOUT_BATCH';
+  id: string;
 }
 
 /** A cheque a member paid with, or one of the institution's own (platform `cheque`, #580). */
@@ -1789,6 +1824,7 @@ export interface RunState {
   cheques?: FakeCheque[];
   statements?: FakeStatement[];
   statementLines?: FakeStatementLine[];
+  differences?: FakeDifference[];
   /** What members can pay, in the order the by-laws pay it. */
   obligations?: FakeObligation[];
   /** The tenant's data key cannot be opened: every read of a member's protected values is a 409. */

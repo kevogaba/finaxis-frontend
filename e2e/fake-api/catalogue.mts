@@ -193,6 +193,7 @@ cash_transfer.approve MUTATION TENANT HIGH payments till.view                 Ap
 teller_transaction.approve MUTATION TENANT HIGH payments till.view            Approve cash above a teller's limit
 statement.view VIEW    TENANT   MEDIUM   payments   -                         View statements
 statement.import MUTATION TENANT MEDIUM  payments   statement.view            Import statements
+reconciliation_exception.resolve MUTATION TENANT HIGH payments statement.view Resolve reconciliation exceptions
 payout.view VIEW       TENANT   LOW      payments   -                         View payouts
 payout.prepare MUTATION TENANT  MEDIUM   payments   payout.view               Prepare payouts
 payout.approve MUTATION TENANT  HIGH     payments   payout.view               Approve payouts

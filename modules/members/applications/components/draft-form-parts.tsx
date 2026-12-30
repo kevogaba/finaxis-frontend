@@ -51,8 +51,15 @@ export function DraftTextField<V extends FieldValues>({
   maxLength,
   type = 'text',
   disabled = false,
+  multiline = false,
   ...props
-}: FieldProps<V> & { maxLength?: number; type?: 'text' | 'date'; disabled?: boolean }) {
+}: FieldProps<V> & {
+  maxLength?: number;
+  type?: 'text' | 'date';
+  disabled?: boolean;
+  /** For a sentence or two, such as a note. */
+  multiline?: boolean;
+}) {
   const { field, error, helperText } = useDraftField(props);
   return (
     <TextField
@@ -60,6 +67,8 @@ export function DraftTextField<V extends FieldValues>({
       required={props.required}
       type={type}
       disabled={disabled}
+      multiline={multiline}
+      minRows={multiline ? 3 : undefined}
       name={field.name}
       value={field.value}
       onChange={field.onChange}

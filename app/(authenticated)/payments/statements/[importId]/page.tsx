@@ -33,6 +33,7 @@ import { readPeople } from '@/modules/members/changes/change-people';
 import { KeepCurrent } from '@/modules/members/imports/components/keep-current';
 import { accountPath } from '@/modules/payments/accounts/settlement-account-rules';
 import { getAccount } from '@/modules/payments/accounts/settlement-account-service';
+import { DIFFERENCES_PATH } from '@/modules/payments/differences/difference-rules';
 import { DayFigures } from '@/modules/payments/my-till/components/day-figures';
 import { PaymentsProblem } from '@/modules/payments/payments-problem';
 import { viewsSettlementAccounts, viewsStatements } from '@/modules/payments/payments-permissions';
@@ -185,8 +186,16 @@ export default async function StatementPage({ params, searchParams }: StatementP
         {status === 'PARSED' && (
           <Alert severity="info" role="note">
             The lines are compared with your records in the background, right after the file is read
-            and again every night. A line still to look at may be settled by itself: reload the page
-            in a few minutes.
+            and again every night, so reload the page in a few minutes. What still doesn’t agree
+            then is settled under{' '}
+            <Link
+              component={NextLink}
+              underline="always"
+              href={`${DIFFERENCES_PATH}?settlement_account_id=${statement.accountId}`}
+            >
+              Differences
+            </Link>
+            .
           </Alert>
         )}
         {counts !== null && <DayFigures figures={lineFigures(statement, counts)} />}

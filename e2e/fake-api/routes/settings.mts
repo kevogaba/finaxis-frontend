@@ -362,6 +362,11 @@ const GUARDED_SWITCHES = [
     'When on, the person who prepared a batch of payouts cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
   ],
   [
+    'require_maker_checker_for_payment_exceptions',
+    'Require an independent person to settle payment exceptions',
+    "When on, nobody who had a part in a payment, or posted to the account since it was last reconciled, settles a difference between its statement and the books. When off, they may if they hold the permission, and it is audited as high severity. Turning it off departs from SASRA's rule that whoever reconciles an account is independent of its transactions.",
+  ],
+  [
     'require_maker_checker_for_receipt_reversals',
     'Require a second person to undo a receipt',
     'When on, the person who asked to undo a receipt cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity. Nobody ever undoes a receipt they recorded themselves.',

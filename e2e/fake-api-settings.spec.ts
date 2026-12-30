@@ -69,6 +69,7 @@ test.describe('fake API tenant settings', () => {
       'require_maker_checker_for_member_import_verification',
       'require_maker_checker_for_member_payout_accounts',
       'require_maker_checker_for_member_status',
+      'require_maker_checker_for_payment_exceptions',
       'require_maker_checker_for_payout_batches',
       'require_maker_checker_for_period_close',
       'require_maker_checker_for_receipt_reversals',
@@ -133,7 +134,7 @@ test.describe('fake API tenant settings', () => {
     };
     // Without `settings.view`, and with one of them turned off.
     const alone = await states('employers-alone');
-    expect(alone.size).toBe(27);
+    expect(alone.size).toBe(28);
     expect(alone.get('require_maker_checker_for_employers')).toBe(false);
     expect(alone.get('require_maker_checker_for_bylaws')).toBe(true);
     // Closing a period starts off.
