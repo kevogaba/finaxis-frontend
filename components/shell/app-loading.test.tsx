@@ -37,6 +37,8 @@ describe('AppLoading', () => {
     ['/deposits/withdrawals/notices', 'list'],
     ['/deposits/withdrawals/1', 'record'],
     ['/deposits/approvals', 'list'],
+    ['/deposits/behind', 'list'],
+    ['/deposits/products/savings/1/daily-interest', 'record'],
     ['/deposits/requests/savings/1', 'record'],
     ['/deposits/accounts/savings/1/holds', 'record'],
     ['/deposits/accounts/savings/1/terms', 'record'],

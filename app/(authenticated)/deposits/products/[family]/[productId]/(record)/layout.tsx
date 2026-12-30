@@ -12,6 +12,7 @@ import { DepositProblemPage } from '@/modules/deposits/components/deposit-proble
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
 import { ProductStatus } from '@/modules/deposits/products/components/product-status';
 import {
+  dailyInterestPath,
   newRulesPath,
   productPath,
   proposesProducts,
@@ -86,6 +87,9 @@ export default async function DepositProductLayout({
         tabs={[
           { href: productPath(family, productId), label: 'Rules' },
           { href: versionsPath(family, productId), label: 'Versions' },
+          ...(family === 'savings'
+            ? [{ href: dailyInterestPath(productId), label: 'Daily interest' }]
+            : []),
         ]}
       />
       <TabContent>{children}</TabContent>

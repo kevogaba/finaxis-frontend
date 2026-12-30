@@ -901,6 +901,20 @@ export interface FakeDepositTerm {
   forfeited: string | null;
 }
 
+/** `interest_accrual_run` (V130): one day of one savings product in one branch. */
+export interface FakeInterestDay {
+  id: string;
+  productId: string;
+  branchId: string;
+  /** ISO, as every date here. */
+  accruedOn: string;
+  status: 'RUNNING' | 'POSTED' | 'PAYMENT_DUE' | 'PAID';
+  accounts: number;
+  posted: string;
+  notTakenBack: string;
+  journalEntryId: string | null;
+}
+
 /** `standing_instruction` and what became of its due dates (V134). */
 export interface FakeStandingInstruction {
   id: string;
@@ -2177,6 +2191,9 @@ export interface RunState {
   savingsWithdrawals?: FakeSavingsWithdrawal[];
   depositRequests?: FakeDepositRequest[];
   depositTerms?: FakeDepositTerm[];
+  interestDays?: FakeInterestDay[];
+  /** Who is behind with their monthly deposits, which the platform works out when it is asked. */
+  depositArrears?: { memberId: string; overdue: string; expected: string; since: string }[];
   /** The oldest first. */
   standingInstructions?: FakeStandingInstruction[];
   /** The pack's `interest_withholding_tax_percent`; left out where it doesn't say. */

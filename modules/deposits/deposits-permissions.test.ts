@@ -33,7 +33,7 @@ describe('access to Deposits and savings', () => {
     expect(holdsDepositsAccess(reader)).toBe(true);
     expect(accountFamilies(reader)).toEqual(['bosa']);
     expect(depositsLanding(reader)).toBe('/deposits/accounts/member-deposits');
-    expect(labels(reader)).toEqual(['Accounts']);
+    expect(labels(reader)).toEqual(['Accounts', 'Behind on deposits']);
   });
 
   it('lists the approvals for whoever may decide any of them', () => {

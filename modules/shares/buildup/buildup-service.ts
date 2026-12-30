@@ -1,5 +1,6 @@
 import 'server-only';
 import { canAnywhere, type PermissionHolder } from '@/auth/permissions';
+import { branchCursorPath, type BranchCursorQuery } from '@/lib/api/branch-cursor-query';
 import { load } from '@/lib/api/load';
 import type { ProblemView } from '@/lib/api/problem';
 import { apiGet } from '@/lib/api/tenant-api';
@@ -11,11 +12,10 @@ import {
   shareArrearsPageSchema,
   type NomineeDivision,
 } from './buildup-contract';
-import { shareArrearsApiPath, type ShareArrearsQuery } from './buildup-query';
 
 /** One page of the members behind today, by member id, in the branches the reader may view. */
-export const listShareArrears = (query: ShareArrearsQuery) =>
-  apiGet(shareArrearsApiPath(query), shareArrearsPageSchema);
+export const listShareArrears = (query: BranchCursorQuery) =>
+  apiGet(branchCursorPath('/api/v1/share-buildup-arrears', query), shareArrearsPageSchema);
 
 export type NomineeParts =
   | { kind: 'failed'; problem: ProblemView }
