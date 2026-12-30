@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import type { BackendProfile } from '@/auth/context.types';
+import { permissionHolder, type PermissionHolder } from '@/auth/permissions';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
@@ -29,6 +30,7 @@ export async function MemberFormPage({
   blocked: (member: MemberRecord, profile: BackendProfile) => ReactNode;
   children: (page: {
     member: MemberRecord;
+    holder: PermissionHolder;
     contextOrganisationId: string;
   }) => ReactNode | Promise<ReactNode>;
 }) {
@@ -64,6 +66,7 @@ export async function MemberFormPage({
       <SectionCard title={section}>
         {await children({
           member: member.value,
+          holder: permissionHolder(selected.profile),
           contextOrganisationId: selected.context.organization.id,
         })}
       </SectionCard>

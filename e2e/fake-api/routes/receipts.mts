@@ -22,7 +22,7 @@ import { approvalFor } from './teller-approvals.mts';
 /**
  * Money received and what it paid, its slip, what a payment would pay, recording money that is
  * already in an account, and taking cash at the caller's own till (platform #573 and #578: `ReceiptController`, `MemberObligationController`,
- * `TellerController`). Mirrors the platform's status codes and check order.
+ * `TellerController`, `HeldMoneyController`). Mirrors the platform's status codes and check order.
  *
  * Not modelled: a product that declines its part, and the ledger, whose journals are ids alone.
  */
@@ -305,6 +305,80 @@ export function keepReceipt(
   return receipt;
 }
 
+/** What each branch holds for a member: what was left over, less what was used since. */
+function heldFor(access: AccessContext, memberId: string): Map<string, number> {
+  const held = new Map<string, number>();
+  const add = (branchId: string, amount: number) => {
+    held.set(branchId, (held.get(branchId) ?? 0) + amount);
+  };
+  for (const receipt of receiptsOf(access)) {
+    if (receipt.memberId !== memberId || receipt.status === 'REVERSED') continue;
+    if (receipt.channel === 'INTERNAL') add(receipt.branchId, -Number(receipt.amount));
+    for (const part of receipt.parts) {
+      if (part.type === 'HELD') add(part.branchId, Number(part.amount));
+    }
+  }
+  return new Map([...held].filter(([, amount]) => amount > 0));
+}
+
+function heldMoney(context: RouteContext): void {
+  const id = pathId(context, 'member_id');
+  const { access, visibility } = receiptReader(context);
+  const held = [...heldFor(access, id)].filter(([branchId]) => canSee(visibility, branchId));
+  const member = access.state.members?.find(
+    (one) => one.id === id && one.organisationId === access.organisation.id,
+  );
+  if (!member || (held.length === 0 && !canSee(visibility, member.homeBranchId))) {
+    throw unseen(visibility);
+  }
+  sendJson(context.res, 200, {
+    member_id: id,
+    currency_code: 'KES',
+    branches: held.map(([branchId, amount]) => ({
+      ...{ branch_id: branchId, amount: amount.toFixed(2) },
+    })),
+  });
+}
+
+/** Pays what a member owes with money held for them: all of the amount, or nothing. */
+async function applyHeld(context: RouteContext): Promise<void> {
+  const id = pathId(context, 'member_id');
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['branch_id', 'amount', 'reference', 'split']);
+  const branchId = stringField(body, 'branch_id', { required: true }) ?? '';
+  const given = stringField(body, 'amount', { required: true }) ?? '';
+  const reference = (stringField(body, 'reference', { required: true }) ?? '').trim().toUpperCase();
+  if (!UUID.test(branchId) || !AMOUNT.test(given) || reference === '') throw notValid();
+  const access = writer(context, RECORD);
+  sendIdempotent(
+    context,
+    raw,
+    () => {
+      const visibility = mutationVisibility(access, RECORD);
+      if (!canSee(visibility, branchId)) throw unseen(visibility);
+      const amount = amountOf(given);
+      const member = payingMember(access, id);
+      const today = openDay(access);
+      if ((heldFor(access, id).get(branchId) ?? 0) < amount) {
+        throw refuse(409, 'held_money_insufficient', 'The society holds less than this.');
+      }
+      const usable = planOf(owedBy(access, id), amount).held === 0;
+      if ((body.split === undefined || body.split === null) && !usable) {
+        throw refuse(409, 'held_money_not_applied', 'The member owes less than this.');
+      }
+      const { byPolicy, parts } = paid(access, member, branchId, amount, body.split);
+      const receipt = keepReceipt(access, {
+        ...{ channel: 'INTERNAL', branchId, accountId: null, sessionId: null, memberId: id },
+        ...{ employerId: null, amount: given, status: 'ALLOCATED', byPolicy, parts, reference },
+        ...{ businessDate: today, valueDate: today, payer: null },
+        recordedAt: new Date().toISOString(),
+      });
+      return detailsWire(receipt);
+    },
+    201,
+  );
+}
+
 /** Money already in a bank account or float: a member's, an employer's, or nobody's yet. */
 async function receive(context: RouteContext): Promise<void> {
   const raw = await readBody(context.req);
@@ -434,5 +508,7 @@ export const receiptRoutes: Route[] = [
   }),
   route('GET', '/api/v1/receipts/:receipt_id/slip', slip),
   route('GET', '/api/v1/members/:member_id/obligations', obligations),
+  route('GET', '/api/v1/members/:member_id/held-money', heldMoney),
+  route('POST', '/api/v1/members/:member_id/held-money/applications', applyHeld),
   route('POST', `${SESSIONS}/:till_session_id/receipts`, takeCash),
 ];
