@@ -40,15 +40,21 @@ import {
   MAX_BUILDUP_MONTHS,
   MAX_DORMANCY_MONTHS,
   MAX_NOTICE_DAYS,
+  MAX_WITHDRAWAL_NOTICE_DAYS,
+  NOTICE_FIELDS,
   PRIORITY_FIELDS,
   type BylawFormValues,
 } from '../bylaw-form-rules';
 import {
   BYLAW_LABELS,
   DEFAULT_ORDER,
+  depositItems,
   DIVIDEND_BASIS_LABELS,
   DIVIDEND_ELIGIBILITY_LABELS,
   EXCESS_ROUTE_LABELS,
+  INTEREST_BASIS_LABELS,
+  INTEREST_ROUTE_LABELS,
+  INTEREST_SOURCE_LABELS,
   MEMBER_TYPE_LABELS,
   membershipItems,
   OBLIGATION_LABELS,
@@ -87,12 +93,24 @@ const PAYMENTS = {
   helper: "Optional: how a member's money is used",
   fields: [...PRIORITY_FIELDS, 'excessMoneyRoute', 'chequeBounceFee'],
 } as const;
+const DEPOSITS = {
+  label: 'Deposits and savings',
+  helper: 'Optional: monthly deposits, their interest, and notice',
+  fields: [
+    'minimumMonthlyDeposit',
+    'depositInterestBasis',
+    'depositInterestSource',
+    'depositInterestRoute',
+    ...NOTICE_FIELDS,
+  ],
+} as const;
 const REVIEW = { label: 'Review', helper: 'Check everything before you propose', fields: [] };
 
 const STEPS: readonly (WizardStep & { fields: readonly FieldName[] })[] = [
   MEMBERSHIP,
   SHARES,
   PAYMENTS,
+  DEPOSITS,
   REVIEW,
 ];
 const FIELDS: readonly FieldName[] = STEPS.flatMap((step) => step.fields);
@@ -118,7 +136,7 @@ export interface BylawProposeFormProps {
 
 /**
  * Proposes a whole by-law version, in steps: the membership values, those about shares and
- * dividends, those about payments, and a review. One idempotency key per mount, so a retry after a failure replays. A
+ * dividends, payments, and deposits and savings, and a review. One idempotency key per mount, so a retry after a failure replays. A
  * success opens the new version's record; a refused field reopens its step.
  */
 export function BylawProposeForm({
@@ -217,7 +235,10 @@ export function BylawProposeForm({
     // An error clears as soon as its field is fixed, not on the blur that can be the click on Continue.
     ...register(name, {
       onChange: () => {
-        if (errors[name]) void trigger(name);
+        // Putting one half of the notice right can put the other right too.
+        const notice = NOTICE_FIELDS.some((half) => half === name);
+        if (notice && NOTICE_FIELDS.some((half) => errors[half])) void trigger(NOTICE_FIELDS);
+        else if (errors[name]) void trigger(name);
       },
     }),
     label: unit ? `${BYLAW_LABELS[name]} (${unit})` : BYLAW_LABELS[name],
@@ -231,6 +252,9 @@ export function BylawProposeForm({
       | 'dividendDeductsShareArrears'
       | 'dividendDefaultPayoutRoute'
       | 'excessMoneyRoute'
+      | 'depositInterestBasis'
+      | 'depositInterestSource'
+      | 'depositInterestRoute'
       | (typeof PRIORITY_FIELDS)[number],
     options: Record<string, string>,
     hint: string,
@@ -445,6 +469,48 @@ export function BylawProposeForm({
           />
         </Box>
       )}
+      {step.label === DEPOSITS.label && (
+        <Box sx={FIELD_GROUP}>
+          <TextField
+            {...text(
+              'minimumMonthlyDeposit',
+              'What every member pays into their member deposits each month, at least. A member may agree to more. Leave it empty for none.',
+              currencyCode,
+            )}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+          {choice(
+            'depositInterestBasis',
+            INTEREST_BASIS_LABELS,
+            'Needed before interest on member deposits can be declared.',
+          )}
+          {choice(
+            'depositInterestSource',
+            INTEREST_SOURCE_LABELS,
+            "Not stated means the year's costs.",
+          )}
+          {choice(
+            'depositInterestRoute',
+            INTEREST_ROUTE_LABELS,
+            'Unless the member chose otherwise. Not stated means it is added to their deposits.',
+          )}
+          <TextField
+            {...text(
+              'withdrawalNoticeAbove',
+              'A larger withdrawal of savings needs notice. State this and the days, or neither.',
+              currencyCode,
+            )}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+          <TextField
+            {...text(
+              'withdrawalNoticeDays',
+              `How long before a larger withdrawal the member says so, from 1 to ${MAX_WITHDRAWAL_NOTICE_DAYS} days.`,
+            )}
+            slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
+          />
+        </Box>
+      )}
       {stated && (
         <>
           {[
@@ -460,6 +526,7 @@ export function BylawProposeForm({
             },
             { step: SHARES, items: shareItems(stated) },
             { step: PAYMENTS, items: paymentItems(stated) },
+            { step: DEPOSITS, items: depositItems(stated) },
           ].map(({ step: { label }, items }, index) => (
             <SectionCard
               key={label}

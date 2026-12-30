@@ -9,6 +9,9 @@ import {
   DIVIDEND_BASES,
   DIVIDEND_ELIGIBILITIES,
   EXCESS_ROUTES,
+  INTEREST_BASES,
+  INTEREST_ROUTES,
+  INTEREST_SOURCES,
   MEMBER_TYPES,
   OBLIGATION_TYPES,
   PAYOUT_ROUTES,
@@ -19,12 +22,13 @@ import {
 /**
  * The propose form's rules (`POST /api/v1/tenant/bylaws`, platform `BylawParameterCatalog`). The form
  * and the Server Action read the same bounds. A version is proposed whole: the membership values are
- * required, and a value about shares, dividends or payments left empty is one the version does not state.
+ * required, and a value about shares, dividends, payments or savings left empty is one the version does not state.
  */
 
 export const MAX_NOTICE_DAYS = 365;
 export const MAX_DORMANCY_MONTHS = 120;
 export const MAX_BUILDUP_MONTHS = 120;
+export const MAX_WITHDRAWAL_NOTICE_DAYS = 90;
 
 /** The four places in the order a payment is used, each a field of its own. */
 export const PRIORITY_FIELDS = ['paysFirst', 'paysSecond', 'paysThird', 'paysFourth'] as const;
@@ -76,19 +80,40 @@ const formFields = z.object({
   paysFourth: place,
   excessMoneyRoute: z.enum(['', ...EXCESS_ROUTES]),
   chequeBounceFee: optional((value) => AMOUNT.test(value), AMOUNT_MESSAGE),
+  minimumMonthlyDeposit: optional((value) => AMOUNT.test(value), AMOUNT_MESSAGE),
+  depositInterestBasis: z.enum(['', ...INTEREST_BASES]),
+  depositInterestSource: z.enum(['', ...INTEREST_SOURCES]),
+  depositInterestRoute: z.enum(['', ...INTEREST_ROUTES]),
+  withdrawalNoticeAbove: optional((value) => AMOUNT.test(value), AMOUNT_MESSAGE),
+  withdrawalNoticeDays: optional(
+    (value) =>
+      /^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= MAX_WITHDRAWAL_NOTICE_DAYS,
+    `Enter a whole number from 1 to ${MAX_WITHDRAWAL_NOTICE_DAYS}, or leave both empty.`,
+  ),
 });
 
 export type BylawFormValues = z.infer<typeof formFields>;
 
+const AMOUNT_FIELDS = [
+  'entranceFee',
+  'minimumShareCapital',
+  'chequeBounceFee',
+  'minimumMonthlyDeposit',
+  'withdrawalNoticeAbove',
+] as const;
+
+/** The two halves of the notice rule, which mean nothing without each other. */
+export const NOTICE_FIELDS = ['withdrawalNoticeAbove', 'withdrawalNoticeDays'] as const;
+
 /** An amount takes the decimals its currency has; zeros past them carry no value. */
 function checkAmounts(
-  values: { entranceFee: string; minimumShareCapital: string; chequeBounceFee: string },
+  values: Record<(typeof AMOUNT_FIELDS)[number], string>,
   currencyCode: string,
   ctx: z.RefinementCtx,
 ): void {
   if (!CURRENCY.test(currencyCode)) return;
   const digits = currencyFractionDigits(currencyCode);
-  for (const name of ['entranceFee', 'minimumShareCapital', 'chequeBounceFee'] as const) {
+  for (const name of AMOUNT_FIELDS) {
     // zod runs this after a failed pattern too, and that field has its message already.
     if (!AMOUNT.test(values[name])) continue;
     if (fractionDigitsOf(trimTrailingZeros(values[name])) <= digits) continue;
@@ -123,10 +148,28 @@ function checkPriority(values: Priority, ctx: z.RefinementCtx): void {
   });
 }
 
+function checkNotice(
+  values: Record<(typeof NOTICE_FIELDS)[number], string>,
+  ctx: z.RefinementCtx,
+): void {
+  const missing = NOTICE_FIELDS.filter((name) => values[name].trim() === '');
+  const [name] = missing;
+  if (!name || missing.length === NOTICE_FIELDS.length) return;
+  ctx.addIssue({
+    code: 'custom',
+    path: [name],
+    message:
+      name === 'withdrawalNoticeDays'
+        ? 'Enter how many days of notice, or leave the amount empty too.'
+        : 'Enter the amount above which notice is given, or leave the days empty too.',
+  });
+}
+
 export function bylawFormSchema(currencyCode: string) {
   return formFields.superRefine((values, ctx) => {
     checkAmounts(values, currencyCode, ctx);
     checkPriority(values, ctx);
+    checkNotice(values, ctx);
   });
 }
 
@@ -148,6 +191,7 @@ export const bylawProposalSchema = formFields
   .superRefine((values, ctx) => {
     checkAmounts(values, values.currencyCode, ctx);
     checkPriority(values, ctx);
+    checkNotice(values, ctx);
   });
 
 export type BylawProposal = z.output<typeof bylawProposalSchema>;
@@ -182,6 +226,13 @@ export function bylawParametersOf(
     paymentAllocationPriority: priority.length > 0 ? priority : null,
     excessMoneyRoute: values.excessMoneyRoute || null,
     chequeBounceFee: moneyOf(values.chequeBounceFee, currencyCode),
+    minimumMonthlyDeposit: moneyOf(values.minimumMonthlyDeposit, currencyCode),
+    depositInterestBasis: values.depositInterestBasis || null,
+    depositInterestSource: values.depositInterestSource || null,
+    depositInterestRoute: values.depositInterestRoute || null,
+    withdrawalNoticeAbove: moneyOf(values.withdrawalNoticeAbove, currencyCode),
+    withdrawalNoticeDays:
+      values.withdrawalNoticeDays.trim() === '' ? null : Number(values.withdrawalNoticeDays),
   };
 }
 
@@ -202,6 +253,12 @@ export function proposalBody(values: BylawProposal) {
     payment_allocation_priority: stated.paymentAllocationPriority,
     excess_money_route: stated.excessMoneyRoute,
     cheque_bounce_fee: stated.chequeBounceFee,
+    minimum_monthly_deposit: stated.minimumMonthlyDeposit,
+    deposit_interest_basis: stated.depositInterestBasis,
+    deposit_interest_source: stated.depositInterestSource,
+    deposit_interest_default_route: stated.depositInterestRoute,
+    withdrawal_notice_above: stated.withdrawalNoticeAbove,
+    withdrawal_notice_days: stated.withdrawalNoticeDays,
   };
   return {
     effective_from: toWireDate(values.effectiveFrom),
@@ -241,5 +298,11 @@ export function bylawFormDefaults(current: BylawParameters | null): BylawFormVal
     paysFourth,
     excessMoneyRoute: current?.excessMoneyRoute ?? '',
     chequeBounceFee: current?.chequeBounceFee?.amount ?? '',
+    minimumMonthlyDeposit: current?.minimumMonthlyDeposit?.amount ?? '',
+    depositInterestBasis: current?.depositInterestBasis ?? '',
+    depositInterestSource: current?.depositInterestSource ?? '',
+    depositInterestRoute: current?.depositInterestRoute ?? '',
+    withdrawalNoticeAbove: current?.withdrawalNoticeAbove?.amount ?? '',
+    withdrawalNoticeDays: current?.withdrawalNoticeDays?.toString() ?? '',
   };
 }

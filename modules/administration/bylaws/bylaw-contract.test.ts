@@ -43,6 +43,12 @@ describe('by-law version contract', () => {
         paymentAllocationPriority: null,
         excessMoneyRoute: null,
         chequeBounceFee: null,
+        minimumMonthlyDeposit: null,
+        depositInterestBasis: null,
+        depositInterestSource: null,
+        depositInterestRoute: null,
+        withdrawalNoticeAbove: null,
+        withdrawalNoticeDays: null,
       },
       legalLimitBreaches: [],
       proposedBy: wire.proposed_by,
@@ -51,6 +57,26 @@ describe('by-law version contract', () => {
       decidedAt: wire.decided_at,
       decisionReason: null,
       rowVersion: 1,
+    });
+  });
+
+  it('reads the stated by-laws about deposits and savings', () => {
+    const parameters = {
+      ...wire.parameters,
+      minimum_monthly_deposit: { amount: '2000', currency: 'KES' },
+      deposit_interest_basis: 'YEAR_END_BALANCE',
+      deposit_interest_source: 'EXPENSE',
+      deposit_interest_default_route: 'DEPOSITS',
+      withdrawal_notice_above: { amount: '200000', currency: 'KES' },
+      withdrawal_notice_days: 7,
+    };
+    expect(bylawVersionSchema.parse({ ...wire, parameters }).parameters).toMatchObject({
+      minimumMonthlyDeposit: { amount: '2000', currency: 'KES' },
+      depositInterestBasis: 'YEAR_END_BALANCE',
+      depositInterestSource: 'EXPENSE',
+      depositInterestRoute: 'DEPOSITS',
+      withdrawalNoticeAbove: { amount: '200000', currency: 'KES' },
+      withdrawalNoticeDays: 7,
     });
   });
 

@@ -26,6 +26,12 @@ const valid: BylawFormValues = {
   paysFourth: '',
   excessMoneyRoute: '',
   chequeBounceFee: '',
+  minimumMonthlyDeposit: '',
+  depositInterestBasis: '',
+  depositInterestSource: '',
+  depositInterestRoute: '',
+  withdrawalNoticeAbove: '',
+  withdrawalNoticeDays: '',
 };
 
 function issuesOf(change: Partial<BylawFormValues>, currency = 'KES'): string[] {
@@ -111,6 +117,23 @@ describe('by-law form', () => {
     expect(issuesOf({ chequeBounceFee: '0' })).toEqual([]);
   });
 
+  it.each([
+    ['neither half', '', '', []],
+    ['both halves', '200000', '7', []],
+    ['an amount of zero, which asks for notice of every withdrawal', '0', '1', []],
+    ['the amount alone', '200000', '', ['withdrawalNoticeDays']],
+    ['the days alone', '', '7', ['withdrawalNoticeAbove']],
+    ['no days', '200000', '0', ['withdrawalNoticeDays']],
+    ['too many days', '200000', '91', ['withdrawalNoticeDays']],
+  ])('takes the notice rule whole: %s', (_case, withdrawalNoticeAbove, days, issues) => {
+    expect(issuesOf({ withdrawalNoticeAbove, withdrawalNoticeDays: days })).toEqual(issues);
+  });
+
+  it('holds the monthly deposit to the rules of an amount', () => {
+    expect(issuesOf({ minimumMonthlyDeposit: 'abc' })).toEqual(['minimumMonthlyDeposit']);
+    expect(issuesOf({ minimumMonthlyDeposit: '1.5' }, 'UGX')).toEqual(['minimumMonthlyDeposit']);
+  });
+
   it('needs a start date and at least one member type', () => {
     expect(issuesOf({ effectiveFrom: '' })).toEqual(['effectiveFrom']);
     expect(issuesOf({ allowedMemberTypes: [] })).toEqual(['allowedMemberTypes']);
@@ -172,7 +195,29 @@ describe('by-law proposal', () => {
     ]);
   });
 
+  it('sends each stated by-law about deposits and savings', () => {
+    const parsed = bylawProposalSchema.parse({
+      ...sent,
+      idempotencyKey: KEY,
+      minimumMonthlyDeposit: ' 2000 ',
+      depositInterestBasis: 'WEIGHTED_AVERAGE',
+      depositInterestSource: 'EXPENSE',
+      depositInterestRoute: 'SAVINGS',
+      withdrawalNoticeAbove: '200000',
+      withdrawalNoticeDays: '7',
+    });
+    expect(proposalBody(parsed).parameters.slice(4)).toEqual([
+      { parameter_key: 'minimum_monthly_deposit', value: { amount: '2000', currency: 'KES' } },
+      { parameter_key: 'deposit_interest_basis', value: 'WEIGHTED_AVERAGE' },
+      { parameter_key: 'deposit_interest_source', value: 'EXPENSE' },
+      { parameter_key: 'deposit_interest_default_route', value: 'SAVINGS' },
+      { parameter_key: 'withdrawal_notice_above', value: { amount: '200000', currency: 'KES' } },
+      { parameter_key: 'withdrawal_notice_days', value: 7 },
+    ]);
+  });
+
   it.each([
+    ['half of the notice rule', { withdrawalNoticeDays: '7' }, 'withdrawalNoticeAbove'],
     ['an order with a kind twice', { paysFirst: 'FEE', paysSecond: 'FEE' }, 'paysSecond'],
     ['an unknown dividend basis', { dividendBasis: 'GUESS' }, 'dividendBasis'],
     ['an unknown member type', { allowedMemberTypes: 'INDIVIDUAL,ROBOT' }, 'allowedMemberTypes'],
@@ -204,6 +249,12 @@ describe('by-law form defaults', () => {
         paymentAllocationPriority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
         excessMoneyRoute: 'SAVINGS',
         chequeBounceFee: { amount: '750', currency: 'KES' },
+        minimumMonthlyDeposit: { amount: '2000', currency: 'KES' },
+        depositInterestBasis: 'YEAR_END_BALANCE',
+        depositInterestSource: 'SURPLUS',
+        depositInterestRoute: null,
+        withdrawalNoticeAbove: { amount: '200000', currency: 'KES' },
+        withdrawalNoticeDays: 7,
       }),
     ).toEqual({
       effectiveFrom: '',
@@ -223,6 +274,12 @@ describe('by-law form defaults', () => {
       paysFourth: 'DEPOSIT',
       excessMoneyRoute: 'SAVINGS',
       chequeBounceFee: '750',
+      minimumMonthlyDeposit: '2000',
+      depositInterestBasis: 'YEAR_END_BALANCE',
+      depositInterestSource: 'SURPLUS',
+      depositInterestRoute: '',
+      withdrawalNoticeAbove: '200000',
+      withdrawalNoticeDays: '7',
     });
   });
 
@@ -245,6 +302,12 @@ describe('by-law form defaults', () => {
       paysFourth: '',
       excessMoneyRoute: '',
       chequeBounceFee: '',
+      minimumMonthlyDeposit: '',
+      depositInterestBasis: '',
+      depositInterestSource: '',
+      depositInterestRoute: '',
+      withdrawalNoticeAbove: '',
+      withdrawalNoticeDays: '',
     });
   });
 });

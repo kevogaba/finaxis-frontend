@@ -28,6 +28,12 @@ const APPROVED: BylawParameters = {
   paymentAllocationPriority: ['LOAN', 'FEE', 'SHARES', 'DEPOSIT'],
   excessMoneyRoute: null,
   chequeBounceFee: { amount: '750', currency: 'KES' },
+  minimumMonthlyDeposit: { amount: '2000', currency: 'KES' },
+  depositInterestBasis: null,
+  depositInterestSource: null,
+  depositInterestRoute: null,
+  withdrawalNoticeAbove: null,
+  withdrawalNoticeDays: null,
 };
 
 function renderForm(current: BylawParameters | null, result: ActionResult = REFUSED) {
@@ -57,6 +63,8 @@ async function toReview(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('heading', { name: 'Shares and dividends' });
   await user.click(next());
   await screen.findByRole('heading', { name: 'Payments' });
+  await user.click(next());
+  await screen.findByRole('heading', { name: 'Deposits and savings' });
   await user.click(next());
   await submit();
 }
@@ -100,6 +108,7 @@ describe('BylawProposeForm', () => {
       paysFourth: 'DEPOSIT',
       excessMoneyRoute: '',
       chequeBounceFee: '750',
+      minimumMonthlyDeposit: '2000',
       contextOrganisationId: ORG,
     });
   });
@@ -156,8 +165,29 @@ describe('BylawProposeForm', () => {
       expect(screen.queryByText(/This is chosen already/)).not.toBeInTheDocument();
     });
     await user.click(next());
+    await screen.findByRole('heading', { name: 'Deposits and savings' });
+    await user.click(next());
     await submit();
     expect(screen.getByText('Fees, Loans, Shares, Savings and deposits')).toBeInTheDocument();
+  });
+
+  it('stops at half of the notice rule, and clears it when the other half goes', async () => {
+    renderForm(APPROVED);
+    const user = userEvent.setup();
+    setStart();
+    for (const heading of ['Shares and dividends', 'Payments', 'Deposits and savings']) {
+      await user.click(next());
+      await screen.findByRole('heading', { name: heading });
+    }
+    await user.type(screen.getByLabelText(/Notice of a withdrawal above/), '200000');
+    await user.click(next());
+    expect(await screen.findByText(/Enter how many days of notice/)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/Notice of a withdrawal above/));
+    await waitFor(() => {
+      expect(screen.queryByText(/Enter how many days of notice/)).not.toBeInTheDocument();
+    });
+    await user.click(next());
+    await submit();
   });
 
   it('reopens the step of a field the platform refuses', async () => {

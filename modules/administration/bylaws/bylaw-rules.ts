@@ -10,6 +10,9 @@ import {
   type DIVIDEND_BASES,
   type DIVIDEND_ELIGIBILITIES,
   type EXCESS_ROUTES,
+  type INTEREST_BASES,
+  type INTEREST_ROUTES,
+  type INTEREST_SOURCES,
   type MemberType,
   type ObligationType,
   type PAYOUT_ROUTES,
@@ -52,6 +55,23 @@ export const EXCESS_ROUTE_LABELS: Record<(typeof EXCESS_ROUTES)[number], string>
   SAVINGS: "The member's savings",
 };
 
+export const INTEREST_BASIS_LABELS: Record<(typeof INTEREST_BASES)[number], string> = {
+  YEAR_END_BALANCE: 'The balance at the year end',
+  WEIGHTED_AVERAGE: 'The average balance over the year',
+};
+
+export const INTEREST_SOURCE_LABELS: Record<(typeof INTEREST_SOURCES)[number], string> = {
+  EXPENSE: "The year's costs",
+  SURPLUS: 'The surplus, once members decide how to share it',
+};
+
+export const INTEREST_ROUTE_LABELS: Record<(typeof INTEREST_ROUTES)[number], string> = {
+  DEPOSITS: 'Added to their deposits',
+  SAVINGS: "The member's savings",
+  CASH: 'Cash',
+  PAYABLE: 'Kept until the member asks',
+};
+
 /** The by-laws' names, one wording for the form, its review and a version's record. */
 export const BYLAW_LABELS = {
   effectiveFrom: 'In force from',
@@ -71,6 +91,12 @@ export const BYLAW_LABELS = {
   paysFourth: 'A payment pays fourth',
   excessMoneyRoute: 'Money left over',
   chequeBounceFee: 'Fee for a cheque that bounces',
+  minimumMonthlyDeposit: 'Least monthly deposit',
+  depositInterestBasis: 'Yearly interest worked out on',
+  depositInterestSource: 'Yearly interest paid from',
+  depositInterestRoute: 'Where yearly interest goes',
+  withdrawalNoticeAbove: 'Notice of a withdrawal above',
+  withdrawalNoticeDays: 'Days of notice',
 } as const;
 
 export function memberTypeNames(types: readonly MemberType[]): string {
@@ -159,6 +185,42 @@ export function paymentItems(values: BylawParameters): BylawItem[] {
     {
       label: BYLAW_LABELS.chequeBounceFee,
       value: chequeBounceFee ? formatFee(chequeBounceFee) : `${NOT_STATED} (none)`,
+    },
+  ];
+}
+
+/** The by-laws about deposits and savings. One not stated says what the platform does without it. */
+export function depositItems(values: BylawParameters): BylawItem[] {
+  const { minimumMonthlyDeposit, depositInterestBasis: basis } = values;
+  const { depositInterestSource: source, depositInterestRoute: route } = values;
+  const { withdrawalNoticeAbove: above, withdrawalNoticeDays: days } = values;
+  return [
+    {
+      label: BYLAW_LABELS.minimumMonthlyDeposit,
+      value: minimumMonthlyDeposit ? formatFee(minimumMonthlyDeposit) : `${NOT_STATED} (none)`,
+    },
+    {
+      label: BYLAW_LABELS.depositInterestBasis,
+      value: basis ? INTEREST_BASIS_LABELS[basis] : NOT_STATED,
+    },
+    {
+      label: BYLAW_LABELS.depositInterestSource,
+      value: source
+        ? INTEREST_SOURCE_LABELS[source]
+        : `${NOT_STATED} (${INTEREST_SOURCE_LABELS.EXPENSE.toLowerCase()})`,
+    },
+    {
+      label: BYLAW_LABELS.depositInterestRoute,
+      value: route
+        ? INTEREST_ROUTE_LABELS[route]
+        : `${NOT_STATED} (${INTEREST_ROUTE_LABELS.DEPOSITS.toLowerCase()})`,
+    },
+    {
+      label: 'Notice of a large withdrawal',
+      value:
+        above && days !== null
+          ? `${plural(days, 'day')}, above ${formatFee(above)}`
+          : `${NOT_STATED} (none)`,
     },
   ];
 }
