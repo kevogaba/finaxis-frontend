@@ -15,13 +15,19 @@ import { detailsPath, newMonthlyPath } from '../deposit-account-rules';
 interface DepositAccountActionsProps {
   account: Pick<DepositAccount, 'id' | 'accountNumber' | 'interestRoute'>;
   savings: boolean;
+  /** Keeps accounts at its branch. */
+  changes: boolean;
+  /** The page money is taken out on, where the reader may. */
+  takeOutHref: string | null;
   contextOrganisationId: string;
 }
 
-/** What can be changed on an account by someone who keeps accounts at its branch. */
+/** What can be done on an account by someone who keeps accounts, or takes money out, at its branch. */
 export function DepositAccountActions({
   account,
   savings,
+  changes,
+  takeOutHref,
   contextOrganisationId,
 }: DepositAccountActionsProps) {
   const notify = useToast();
@@ -31,7 +37,14 @@ export function DepositAccountActions({
     return (
       <HeaderActions
         subject={subject}
-        secondary={{ id: 'details', label: 'Change details', href: detailsPath(account.id) }}
+        primary={
+          takeOutHref === null
+            ? null
+            : { id: 'withdraw', label: 'Take money out', href: takeOutHref }
+        }
+        secondary={
+          changes ? { id: 'details', label: 'Change details', href: detailsPath(account.id) } : null
+        }
       />
     );
   }

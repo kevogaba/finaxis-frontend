@@ -13,6 +13,7 @@ import type {
   FakeBylawVersion,
   FakeAppropriation,
   FakeDividend,
+  FakeSavingsWithdrawal,
   FakeShareAccount,
   FakeShareMovement,
   FakeShareTransfer,
@@ -5458,6 +5459,115 @@ function depositAccountsScenario(...codes: string[]): RunState {
   };
 }
 
+/** `deposit-withdrawals`. */
+export const WITHDRAWAL_IDS = {
+  /** The company's everyday savings, for which two people sign. */
+  companyAccount: '60100000-0000-4000-8000-000000000051',
+  /** Announced on the recorded member's everyday savings: its days are over. */
+  ready: '60500000-0000-4000-8000-000000000001',
+  /** Announced later, so it still waits. */
+  waiting: '60500000-0000-4000-8000-000000000002',
+  /** Paid by a file that the bank sent back. */
+  returned: '60500000-0000-4000-8000-000000000003',
+  cancelled: '60500000-0000-4000-8000-000000000004',
+} as const;
+
+/** Someone who takes savings out, under by-laws that ask for a week's notice above 15,000. */
+function depositWithdrawalsScenario(): RunState {
+  const state = depositAccountsScenario(
+    ...[...VIEWS_DEPOSITS, 'savings.withdraw', 'savings.maintain', 'journal.post', 'payout.view'],
+  );
+  const company = state.members?.find(({ memberType }) => memberType === 'CORPORATE');
+  const template = state.depositAccounts?.find(({ id }) => id === DEPOSIT_ACCOUNT_IDS.savings);
+  if (!company || !template) throw new Error('A company is a member and has savings.');
+  const withdrawal = (
+    over: Pick<FakeSavingsWithdrawal, 'id' | 'amount' | 'status'> & Partial<FakeSavingsWithdrawal>,
+  ): FakeSavingsWithdrawal => ({
+    ...{ accountId: template.id, noticeGivenOn: null, availableOn: null, signedBy: [] },
+    ...{ payoutId: null, postedOn: null, requestedBy: IDS.checker },
+    ...{ requestedAt: '2026-08-20T09:00:00Z' },
+    ...over,
+  });
+  const returnedPayout = '60600000-0000-4000-8000-000000000003';
+  return {
+    ...state,
+    members: state.members?.map((each) =>
+      each === company
+        ? {
+            ...each,
+            homeBranchId: IDS.headOffice,
+            signatories: [
+              { memberId: MEMBER_IDS.recorded, role: 'Director' },
+              { memberId: MEMBER_IDS.daudi, role: 'Company secretary' },
+            ],
+          }
+        : each,
+    ),
+    bylaws: state.bylaws?.map((version) => ({
+      ...version,
+      parameters: {
+        ...version.parameters,
+        withdrawal_notice_above: { amount: '15000', currency: 'KES' },
+        withdrawal_notice_days: 7,
+      },
+    })),
+    depositAccounts: [
+      ...(state.depositAccounts ?? []),
+      {
+        ...template,
+        id: WITHDRAWAL_IDS.companyAccount,
+        accountNumber: `S-${company.memberNumber ?? ''}-ORDINARY`,
+        memberId: company.id,
+        accruedInterest: '0.00',
+      },
+    ],
+    depositMovements: [
+      ...(state.depositMovements ?? []),
+      {
+        id: '60200000-0000-4000-8000-000000000901',
+        accountId: WITHDRAWAL_IDS.companyAccount,
+        ...{ type: 'CREDIT', amount: '80000.00', valueDate: '2026-04-01' },
+        sourceReference: 'credit:901',
+        journalEntryId: '60300000-0000-4000-8000-000000000901',
+        ...{ reversesMovementId: null, createdBy: IDS.checker },
+      },
+    ],
+    payouts: [
+      {
+        ...{ id: returnedPayout, organisationId: IDS.greenfield, number: 'P00000090' },
+        ...{ sourceModule: 'deposits', memberId: template.memberId, branchId: template.branchId },
+        ...{ amount: '2500.00', channel: 'BANK', status: 'FAILED', batchId: null },
+        ...{ accountId: null, sessionId: null, externalReference: null },
+        ...{ failureCode: 'ACCOUNT_INVALID', requestedBy: IDS.checker },
+        ...{ requestedAt: '2026-08-11T09:00:00Z', decidedBy: IDS.jane },
+        ...{ decidedAt: '2026-08-12T09:00:00Z', decisionReason: null, rowVersion: 3 },
+      },
+    ],
+    savingsWithdrawals: [
+      withdrawal({
+        ...{ id: WITHDRAWAL_IDS.returned, amount: '2500.00', status: 'RETURNED' },
+        ...{ payoutId: returnedPayout, postedOn: '2026-08-11' },
+        requestedAt: '2026-08-11T09:00:00Z',
+      }),
+      withdrawal({
+        ...{ id: WITHDRAWAL_IDS.cancelled, amount: '18000.00', status: 'CANCELLED' },
+        ...{ noticeGivenOn: '2026-08-14', availableOn: '2026-08-21' },
+        requestedAt: '2026-08-14T09:00:00Z',
+      }),
+      withdrawal({
+        ...{ id: WITHDRAWAL_IDS.ready, amount: '20000.00', status: 'NOTICE' },
+        ...{ noticeGivenOn: '2026-08-28', availableOn: '2026-09-04' },
+        requestedAt: '2026-08-28T09:00:00Z',
+      }),
+      withdrawal({
+        ...{ id: WITHDRAWAL_IDS.waiting, amount: '16000.00', status: 'NOTICE' },
+        ...{ noticeGivenOn: '2026-09-04', availableOn: '2026-09-11' },
+        requestedAt: '2026-09-04T09:00:00Z',
+      }),
+    ],
+  };
+}
+
 const VIEWS_DEPOSITS = ['bosa_deposit.view', 'savings.view'];
 const KEEPS_DEPOSITS = ['bosa_deposit.maintain', 'savings.maintain', 'bylaw.view'];
 
@@ -10047,6 +10157,15 @@ const BUILDERS = {
   }),
   'deposit-accounts-savings-only': () => depositAccountsScenario('savings.view'),
   'deposit-accounts-bosa-only': () => depositAccountsScenario('bosa_deposit.view'),
+  // #595: someone who takes savings out, and a reader of the same withdrawals.
+  'deposit-withdrawals': () => depositWithdrawalsScenario(),
+  /** Takes money out, and may not read the business date. */
+  'deposit-withdrawals-dateless': () =>
+    withoutPermission(depositWithdrawalsScenario(), 'business_date.view'),
+  'deposit-withdrawals-reader': () => ({
+    ...depositWithdrawalsScenario(),
+    roles: depositAccountsScenario('savings.view').roles,
+  }),
   'deposit-accounts-empty': () => ({
     ...depositAccountsScenario(...VIEWS_DEPOSITS),
     depositAccounts: [],

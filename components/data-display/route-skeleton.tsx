@@ -16,6 +16,7 @@ const FORM_SEGMENTS: readonly string[] = [
   'preview',
   'dry-run',
   'find',
+  'withdraw',
   'pay',
   'transfer',
   'count',

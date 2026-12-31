@@ -38,7 +38,12 @@ import { familyOfSlug } from '@/modules/deposits/families';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
 import { depositsToday } from '@/modules/deposits/products/deposit-product-service';
 import { readMembers } from '@/modules/members/data-requests/request-service';
+import { WaitingNotices } from '@/modules/deposits/withdrawals/components/waiting-notices';
+import { listWithdrawals } from '@/modules/deposits/withdrawals/withdrawal-service';
 import { readBylaws } from '@/modules/shares/accounts/share-account-service';
+
+/** The newest announced withdrawals the overview shows; the list has the rest. */
+const NOTICES_SHOWN = 5;
 
 interface DepositAccountPageProps {
   params: Promise<{ family: string; accountId: string }>;
@@ -73,12 +78,15 @@ export default async function DepositAccountPage({
       }),
     );
   }
-  const [members, bylaws, monthly, now] = await Promise.all([
+  const [members, bylaws, monthly, now, notices] = await Promise.all([
     readMembers([account.memberId], holder),
     family === 'bosa' ? readBylaws(holder) : null,
     family === 'bosa' ? load(monthlyAmountNow(accountId, today)) : null,
     // Only a statement says what is held in all and what interest was earned so far.
     load(getDepositStatement(family, accountId, { from: today, to: today, cursor: null, size: 1 })),
+    family === 'savings'
+      ? load(listWithdrawals({ accountId, status: 'NOTICE', page: 0, size: NOTICES_SHOWN }))
+      : null,
   ]);
   const member = members.get(account.memberId);
   const money = (amount: string) => formatMoney(amount, account.currencyCode);
@@ -159,6 +167,18 @@ export default async function DepositAccountPage({
         <DescriptionList items={items} />
         {!now.ok && <ErrorState problem={now.problem} />}
       </SectionCard>
+      {notices?.ok === false && (
+        <SectionCard title="Notice given">
+          <ErrorState problem={notices.problem} />
+        </SectionCard>
+      )}
+      {notices?.ok === true && notices.value.items.length > 0 && (
+        <WaitingNotices
+          notices={notices.value.items}
+          total={notices.value.page.totalItems}
+          today={today}
+        />
+      )}
       <ListNavigationProvider>
         <SectionCard title="Movements" description="Everything that changed it, the newest first.">
           <ListNavigationProgress />

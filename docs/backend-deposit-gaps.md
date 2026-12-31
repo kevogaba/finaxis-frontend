@@ -48,3 +48,8 @@ told from one for all of it. Interest earned and not yet added is on the stateme
 `GET /deposits/savings-openings/{id}/lines` answers pages in the order of member numbers, and nothing narrows it to one account.
 **Workaround:** the edit link carries the page of the list the account is on, with its product and old number, and the edit page reads that one
 page. When the account has moved to another page meanwhile, it says so and links back to the list.
+
+## DG-8 (P3): a withdrawal doesn't say where its money is
+
+`GET /deposits/savings-withdrawals` carries `payout_id` but not the payout's state, and names the member by id only.
+**Workaround:** one payout read for each row, for a reader who can open payouts, and one member read, each at most the page's size.
