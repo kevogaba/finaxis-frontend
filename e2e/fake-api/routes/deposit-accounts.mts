@@ -38,7 +38,7 @@ export interface Family {
   productParam: string;
   statuses: readonly FakeDepositAccount['status'][];
 }
-const BOSA: Family = {
+export const BOSA: Family = {
   slug: 'bosa',
   view: 'bosa_deposit.view',
   maintain: 'bosa_deposit.maintain',

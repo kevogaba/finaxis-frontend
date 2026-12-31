@@ -42,7 +42,7 @@ export async function getSlip(receiptId: string) {
 
 /** What a member can pay and, with an amount, what the by-laws would have it pay. Nothing is
  * recorded, and the receipt decides again. */
-export async function getObligations(memberId: string, amount: string) {
+export async function getObligations(memberId: string, amount?: string) {
   return await apiGet(
     `/api/v1/members/${uuidSchema.parse(memberId)}/obligations${toQueryString({ amount })}`,
     memberObligationsSchema,

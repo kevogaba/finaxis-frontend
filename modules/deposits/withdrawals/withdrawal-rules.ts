@@ -21,6 +21,8 @@ export const takeOutPath = (accountId: string) => `${accountPath('savings', acco
 export const SCOPED_WITHDRAWALS_NOTE = 'Only withdrawals of branches you can view are shown.';
 
 const WITHDRAW = 'savings.withdraw';
+export const TRANSFER = 'savings.transfer';
+export type TakingCode = typeof WITHDRAW | typeof TRANSFER;
 
 export const WITHDRAWAL_LABELS: Record<WithdrawalStatus, string> = {
   POSTED: 'Taken out',
@@ -38,26 +40,38 @@ export const WITHDRAWAL_TONES: Record<WithdrawalStatus, StatusTone> = {
 export const withdrawsSomewhere = (holder: PermissionHolder): boolean =>
   withViews([WITHDRAW]).every((code) => canAnywhere(holder, code));
 
-/** Whether this person takes savings out at `branchId` now. The ledger posts only into the branch the
- * session has selected, so at another branch they select it first. */
-export function withdrawsAt(
+/** Whether this person takes savings from an account of `branchId` now, with the permission `code`. The
+ * ledger posts only into the branch the session has selected, so at another they select it first. */
+export function takesFrom(
   holder: PermissionHolder,
+  code: TakingCode,
   selectedBranchId: string | null,
   branchId: string,
 ): 'ready' | 'select-branch' | 'none' {
-  if (!canActAtBranch(holder, WITHDRAW, branchId)) return 'none';
+  if (!canActAtBranch(holder, code, branchId)) return 'none';
   return branchId === selectedBranchId ? 'ready' : 'select-branch';
 }
-
-/** Whether the account's page offers taking money out: the form says what else is in the way. */
-export const offersWithdrawal = (
+export const withdrawsAt = (
   holder: PermissionHolder,
+  selectedBranchId: string | null,
+  branchId: string,
+) => takesFrom(holder, WITHDRAW, selectedBranchId, branchId);
+
+/** Whether the account's page offers taking money from it with `code`: the form says what else is in the
+ * way. */
+export const offersTaking = (
+  holder: PermissionHolder,
+  code: TakingCode,
   { status, savings, branchId }: Pick<DepositAccount, 'status' | 'savings' | 'branchId'>,
 ): boolean =>
   savings !== null &&
   !savings.termRunning &&
   status === 'OPEN' &&
-  canActAtBranch(holder, WITHDRAW, branchId);
+  canActAtBranch(holder, code, branchId);
+export const offersWithdrawal = (
+  holder: PermissionHolder,
+  account: Pick<DepositAccount, 'status' | 'savings' | 'branchId'>,
+) => offersTaking(holder, WITHDRAW, account);
 
 /** Why nothing can be taken out, by the platform's code. */
 const REFUSALS: Readonly<Record<string, string>> = {
@@ -82,6 +96,9 @@ export const withdrawalRefusals = (codes: readonly string[]): string[] =>
 export const EXPLAINED_REFUSALS = Object.entries(REFUSALS).map(
   ([code, text]) => [code, `Nothing was taken out. ${text}`] as const,
 );
+
+/** Which posting rules decide a refusal by the ledger. */
+export const PRODUCT_RULES = "the savings product's posting rules";
 
 /** Whether the by-laws ask for notice of this amount. */
 export const needsNotice = (

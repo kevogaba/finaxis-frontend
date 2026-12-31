@@ -2093,6 +2093,8 @@ export interface RunState {
   /** Oldest first. */
   depositMovements?: FakeDepositMovement[];
   savingsWithdrawals?: FakeSavingsWithdrawal[];
+  /** The pack's `member_to_member_transfer_allowed`; left out where it doesn't say. */
+  memberTransfersAllowed?: boolean;
   depositPlans?: FakeDepositPlan[];
   shareAccounts?: FakeShareAccount[];
   /** Oldest first. */

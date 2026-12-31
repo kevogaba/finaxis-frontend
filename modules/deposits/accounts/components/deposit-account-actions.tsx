@@ -19,6 +19,8 @@ interface DepositAccountActionsProps {
   changes: boolean;
   /** The page money is taken out on, where the reader may. */
   takeOutHref: string | null;
+  /** Where money is moved, and pays what the member owes, where the reader may. */
+  moving: { move: string; payOwed: string } | null;
   contextOrganisationId: string;
 }
 
@@ -28,6 +30,7 @@ export function DepositAccountActions({
   savings,
   changes,
   takeOutHref,
+  moving,
   contextOrganisationId,
 }: DepositAccountActionsProps) {
   const notify = useToast();
@@ -42,9 +45,15 @@ export function DepositAccountActions({
             ? null
             : { id: 'withdraw', label: 'Take money out', href: takeOutHref }
         }
-        secondary={
-          changes ? { id: 'details', label: 'Change details', href: detailsPath(account.id) } : null
-        }
+        secondary={moving === null ? null : { id: 'move', label: 'Move money', href: moving.move }}
+        more={[
+          ...(moving === null
+            ? []
+            : [{ id: 'owed', label: 'Pay what the member owes', href: moving.payOwed }]),
+          ...(changes
+            ? [{ id: 'details', label: 'Change details', href: detailsPath(account.id) }]
+            : []),
+        ]}
       />
     );
   }

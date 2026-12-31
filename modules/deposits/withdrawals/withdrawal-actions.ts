@@ -10,7 +10,7 @@ import { explainAll, formValues, type Explained } from '@/modules/members/applic
 import { explainPosting } from '@/modules/payments/posting-failures';
 import { familyInfo } from '../families';
 import { WITHDRAWALS_API } from './withdrawal-query';
-import { EXPLAINED_REFUSALS, withdrawalPath } from './withdrawal-rules';
+import { EXPLAINED_REFUSALS, PRODUCT_RULES, withdrawalPath } from './withdrawal-rules';
 import { paymentBody, sentPaymentSchema, sentWithdrawalSchema } from './withdrawal-schemas';
 
 const TOO_MUCH = 'The account no longer holds this much that can be taken out.';
@@ -49,7 +49,7 @@ const EXPLAINED: readonly Explained[] = [
   ],
 ];
 const explain = (result: ActionResult) =>
-  explainPosting(explainAll(result, EXPLAINED), 'this withdrawal');
+  explainPosting(explainAll(result, EXPLAINED), 'this withdrawal', PRODUCT_RULES);
 
 const written = z.object({ id: uuidSchema });
 

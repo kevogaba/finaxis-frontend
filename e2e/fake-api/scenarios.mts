@@ -5473,9 +5473,10 @@ export const WITHDRAWAL_IDS = {
 } as const;
 
 /** Someone who takes savings out, under by-laws that ask for a week's notice above 15,000. */
-function depositWithdrawalsScenario(): RunState {
+function depositWithdrawalsScenario(...codes: string[]): RunState {
   const state = depositAccountsScenario(
     ...[...VIEWS_DEPOSITS, 'savings.withdraw', 'savings.maintain', 'journal.post', 'payout.view'],
+    ...codes,
   );
   const company = state.members?.find(({ memberType }) => memberType === 'CORPORATE');
   const template = state.depositAccounts?.find(({ id }) => id === DEPOSIT_ACCOUNT_IDS.savings);
@@ -5564,6 +5565,28 @@ function depositWithdrawalsScenario(): RunState {
         ...{ noticeGivenOn: '2026-09-04', availableOn: '2026-09-11' },
         requestedAt: '2026-09-04T09:00:00Z',
       }),
+    ],
+  };
+}
+
+/** Savings moved and used to pay: the recorded member owes a fee and is behind on shares, and the law lets
+ * members move money to each other. */
+function depositTransfersScenario(): RunState {
+  const owed = { memberId: MEMBER_IDS.recorded, branchId: IDS.headOffice };
+  return {
+    ...depositWithdrawalsScenario(
+      ...['savings.transfer', 'receipt.view', 'receipt.record', 'regulatory_policy.view'],
+    ),
+    memberTransfersAllowed: true,
+    obligations: [
+      {
+        ...{ ...owed, type: 'FEE', reference: 'cheque:5f000000-0000-4000-8000-000000000603' },
+        ...{ name: null, due: '500', dueSince: '2026-08-31', accepts: '500' },
+      },
+      {
+        ...{ ...owed, type: 'SHARES', reference: SHARE_IDS.ordinary, name: 'Ordinary shares' },
+        ...{ due: '1500', dueSince: '2026-08-01', accepts: '20000' },
+      },
     ],
   };
 }
@@ -10165,6 +10188,12 @@ const BUILDERS = {
   'deposit-withdrawals-reader': () => ({
     ...depositWithdrawalsScenario(),
     roles: depositAccountsScenario('savings.view').roles,
+  }),
+  'deposit-transfers': depositTransfersScenario,
+  // The law says no, and nothing tells what the member owes.
+  'deposit-transfers-limited': () => ({
+    ...withoutPermission(depositTransfersScenario(), 'receipt.record'),
+    memberTransfersAllowed: false,
   }),
   'deposit-accounts-empty': () => ({
     ...depositAccountsScenario(...VIEWS_DEPOSITS),

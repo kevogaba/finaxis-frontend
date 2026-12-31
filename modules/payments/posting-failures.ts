@@ -2,8 +2,12 @@ import type { ActionResult } from '@/lib/api/action-result';
 import { explainAll } from '@/modules/members/applications/draft-input';
 
 /** Why money that payments moves could not be booked, the same wherever it is booked from. `what` is
- * what was not booked, as in "the difference". */
-export function explainPosting(result: ActionResult, what: string): ActionResult {
+ * what was not booked, as in "the difference", and `rules` whose posting rules decide it. */
+export function explainPosting(
+  result: ActionResult,
+  what: string,
+  rules = 'the payments posting rules',
+): ActionResult {
   const known = explainAll(result, [
     [
       'accounting.context_mismatch',
@@ -22,6 +26,6 @@ export function explainPosting(result: ActionResult, what: string): ActionResult
   if (known !== result || known.ok || !known.code?.startsWith('accounting.')) return known;
   return {
     ...known,
-    formError: `The accounts didn't take ${what}, so nothing was booked. Ask whoever keeps the accounts to check the payments posting rules and the open period, then try again.`,
+    formError: `The accounts didn't take ${what}, so nothing was booked. Ask whoever keeps the accounts to check ${rules} and the open period, then try again.`,
   };
 }
