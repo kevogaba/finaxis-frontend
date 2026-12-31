@@ -813,6 +813,58 @@ export interface FakeShareAccount {
   payoutRoute: 'SAVINGS' | 'CASH' | 'REINVEST' | 'PAYABLE' | null;
 }
 
+/** `deposit_account` (V127), of either family by its product. */
+export interface FakeDepositAccount {
+  id: string;
+  organisationId: string;
+  accountNumber: string;
+  memberId: string;
+  productId: string;
+  branchId: string;
+  status: 'OPEN' | 'FROZEN' | 'DORMANT' | 'CLOSED';
+  /** ISO, as every date here. */
+  openedOn: string;
+  closedOn: string | null;
+  /** What pledges and legal orders keep in it, with two decimals. */
+  heldAmount: string;
+  /** Earned and not yet added; always zero for member deposits. */
+  accruedInterest: string;
+  /** Member deposits only. */
+  interestRoute: 'DEPOSITS' | 'SAVINGS' | 'CASH' | 'PAYABLE' | null;
+  /** Savings only, as the rest. */
+  name: string | null;
+  target: { amount: string; on: string } | null;
+  child: { name: string; bornOn: string } | null;
+  lastMemberActivityOn: string | null;
+  dormantSince: string | null;
+  termRunning: boolean;
+}
+
+/** `deposit_movement` (V127), in the order they were posted. */
+export interface FakeDepositMovement {
+  id: string;
+  accountId: string;
+  type:
+    | 'CREDIT'
+    | 'WITHDRAWAL'
+    | 'TRANSFER_IN'
+    | 'TRANSFER_OUT'
+    | 'INTEREST'
+    | 'CHARGE'
+    | 'OFFSET'
+    | 'REFUND'
+    | 'UNCLAIMED'
+    | 'OPENING'
+    | 'REVERSAL';
+  /** Signed, with two decimals: negative when it leaves. */
+  amount: string;
+  valueDate: string;
+  sourceReference: string;
+  journalEntryId: string;
+  reversesMovementId: string | null;
+  createdBy: string | null;
+}
+
 /** `share_movement` (V102), in the order they were posted. */
 export interface FakeShareMovement {
   id: string;
@@ -1988,6 +2040,9 @@ export interface RunState {
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */
   shareOpeningLines?: FakeShareOpeningLine[];
+  depositAccounts?: FakeDepositAccount[];
+  /** Oldest first. */
+  depositMovements?: FakeDepositMovement[];
   shareAccounts?: FakeShareAccount[];
   /** Oldest first. */
   shareMovements?: FakeShareMovement[];

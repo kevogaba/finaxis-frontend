@@ -159,6 +159,9 @@ describe('report service', () => {
     expect(service.ledgerCursorRefusal('report_cursor_invalid')).toBe('invalid');
     expect(service.ledgerCursorRefusal('accounting.report_cursor_stale')).toBe('stale');
     expect(service.ledgerCursorRefusal('report_cursor_stale')).toBe('stale');
+    // An account's own statement has codes of its own.
+    expect(service.ledgerCursorRefusal('accounting.statement_cursor_invalid')).toBe('invalid');
+    expect(service.ledgerCursorRefusal('accounting.statement_cursor_stale')).toBe('stale');
     expect(service.ledgerCursorRefusal('accounting.report_range_invalid')).toBeNull();
     expect(service.ledgerCursorRefusal(null)).toBeNull();
   });

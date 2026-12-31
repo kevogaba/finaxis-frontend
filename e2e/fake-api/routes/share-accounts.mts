@@ -8,13 +8,7 @@ import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeShareAccount, FakeShareMovement, RunState } from '../state.mts';
 import { invalidParameter } from './members.mts';
-import {
-  checkWindow,
-  cursorInvalid,
-  cursorStale,
-  pageSizeOf,
-  requiredWireDate,
-} from './reports.mts';
+import { checkWindow, pageSizeOf, requiredWireDate } from './reports.mts';
 
 /**
  * Members' share accounts, what moved them and their statement (platform #554 and #439,
@@ -52,7 +46,7 @@ export const movementsOf = (state: RunState, accountId: string) =>
 const byPlace = (a: FakeShareMovement, b: FakeShareMovement) =>
   a.valueDate.localeCompare(b.valueDate) || a.id.localeCompare(b.id);
 
-export const sumOf = (movements: readonly FakeShareMovement[]) =>
+export const sumOf = (movements: readonly { amount: string }[]) =>
   movements.reduce((total, { amount }) => total + cents(amount), 0);
 
 export function wireAccount(state: RunState, account: FakeShareAccount) {
@@ -168,74 +162,113 @@ function movements(context: RouteContext): void {
   });
 }
 
-function statement(context: RouteContext): void {
-  const { query, state } = context;
+/** What a statement walks: shares and deposits keep their movements alike. */
+interface StatedMovement {
+  id: string;
+  /** Signed, with two decimals. */
+  amount: string;
+  /** ISO. */
+  valueDate: string;
+}
+
+/**
+ * One page of an account's statement (#439, `SubledgerStatementReader`). `all` are the account's
+ * movements, the oldest first, and `posted` every account's in the order they were recorded.
+ */
+export function statementPage<Movement extends StatedMovement>(
+  { query }: RouteContext,
+  access: AccessContext,
+  accountId: string,
+  all: readonly Movement[],
+  posted: readonly Movement[],
+) {
   const from = requiredWireDate(query, 'from');
   const to = requiredWireDate(query, 'to');
-  const { access, account } = visibleAccount(context);
   checkWindow(from, to);
   const size = pageSizeOf(query.get('size'));
   const cursor = query.get('cursor') ?? '';
   const scope: LedgerCursorScope = {
     organisationId: access.organisation.id,
     actorId: access.claims.userId,
-    accountId: account.id,
+    accountId,
     branchId: null,
     from,
     to,
   };
-  const all = movementsOf(state, account.id);
-  const posted = state.shareMovements ?? [];
   let remaining = all.filter(({ valueDate }) => valueDate >= from && valueDate <= to);
   let running = sumOf(all.filter(({ valueDate }) => valueDate < from));
   if (cursor !== '') {
     const sealed = openLedgerCursor(cursor, scope);
-    if (sealed === null) throw cursorInvalid();
-    const after = ({ valueDate, id }: FakeShareMovement) =>
+    if (sealed === null) {
+      throw problem(422, 'accounting.statement_cursor_invalid', 'The cursor is not valid.');
+    }
+    const after = ({ valueDate, id }: Movement) =>
       valueDate > sealed.afterDate || (valueDate === sealed.afterDate && id > sealed.afterLineId);
     // Something posted since the page was read, at or before where it ended.
     const late = posted.slice(sealed.recordedThrough);
     if (remaining.some((movement) => late.includes(movement) && !after(movement))) {
-      throw cursorStale();
+      throw problem(
+        422,
+        'accounting.statement_cursor_stale',
+        'The account changed since the previous page; restart from the first page.',
+      );
     }
     remaining = remaining.filter(after);
     running = cents(sealed.balance);
   }
   const page = remaining.slice(0, size);
   const opening = running;
-  const items = page.map((movement) => {
+  const lines = page.map((movement) => {
     running += cents(movement.amount);
-    return {
-      share_movement_id: movement.id,
-      movement_type: movement.type,
-      value_date: wireOfIso(movement.valueDate),
-      amount: movement.amount,
-      balance: wireAmount(running),
-      journal_entry_id: movement.journalEntryId,
-    };
+    return { movement, balance: wireAmount(running) };
   });
   const last = page.at(-1);
+  return {
+    lines,
+    window: {
+      from: wireOfIso(from),
+      to: wireOfIso(to),
+      opening_balance: wireAmount(opening),
+      closing_balance: wireAmount(running),
+      next_cursor:
+        remaining.length > size && last
+          ? sealLedgerCursor({
+              ...scope,
+              afterDate: last.valueDate,
+              afterLineId: last.id,
+              balance: wireAmount(running),
+              ownBalance: wireAmount(running),
+              recordedThrough: posted.length,
+            })
+          : null,
+    },
+  };
+}
+
+function statement(context: RouteContext): void {
+  const { state } = context;
+  const { access, account } = visibleAccount(context);
+  const { lines, window } = statementPage(
+    context,
+    access,
+    account.id,
+    movementsOf(state, account.id),
+    state.shareMovements ?? [],
+  );
   sendJson(context.res, 200, {
     share_account_id: account.id,
     account_number: account.accountNumber,
     member_id: account.memberId,
     currency_code: wireAccount(state, account).currency_code,
-    from: wireOfIso(from),
-    to: wireOfIso(to),
-    opening_balance: wireAmount(opening),
-    closing_balance: wireAmount(running),
-    items,
-    next_cursor:
-      remaining.length > size && last
-        ? sealLedgerCursor({
-            ...scope,
-            afterDate: last.valueDate,
-            afterLineId: last.id,
-            balance: wireAmount(running),
-            ownBalance: wireAmount(running),
-            recordedThrough: posted.length,
-          })
-        : null,
+    ...window,
+    items: lines.map(({ movement, balance }) => ({
+      share_movement_id: movement.id,
+      movement_type: movement.type,
+      value_date: wireOfIso(movement.valueDate),
+      amount: movement.amount,
+      balance,
+      journal_entry_id: movement.journalEntryId,
+    })),
   });
 }
 

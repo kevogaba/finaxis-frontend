@@ -13,6 +13,8 @@ import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import { memberDepositsPath } from '@/modules/deposits/accounts/deposit-account-rules';
+import { accountFamilies } from '@/modules/deposits/deposits-permissions';
 import {
   applicationActs,
   branchNote,
@@ -321,6 +323,9 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
           },
           ...(admitted && viewsShareAccounts(holder)
             ? [{ href: memberSharesPath(memberId), label: 'Shares' }]
+            : []),
+          ...(admitted && accountFamilies(holder).length > 0
+            ? [{ href: memberDepositsPath(memberId), label: 'Deposits' }]
             : []),
           // An applicant's too: their entrance fee is held until they are admitted.
           ...(viewsReceipts(holder) || (admitted && viewsPayouts(holder))

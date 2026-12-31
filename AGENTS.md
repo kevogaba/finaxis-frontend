@@ -428,6 +428,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (one page of 100 approved sets, saying so when there are more) are a fifty-seventh, named exception: lookups and a picker's option set, no
   licence for an unbounded list. The products and a product's versions are paginated (plan
   `docs/superpowers/plans/2026-12-30-deposits-02-products.md`).
+  The Product filter of the deposit and savings accounts (`productChoices` in `modules/deposits/accounts`: one page of 100 products, saying
+  so when there are more) and the whole statement a person prints (`readWholeStatement`: at most ten pages of 100 movements, and beyond that
+  it prints nothing and says so) are a fifty-eighth, named exception: a filter's option set and one account's paper, no licence for an unbounded
+  list. The accounts, an account's movements and its statement are paginated, and the member of each row is one read, because the platform
+  names none (DG-5). A member's Deposits tab is paginated too, one page number for both families (plan
+  `docs/superpowers/plans/2026-12-30-deposits-03-accounts.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -562,7 +568,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   **savings** (FOSA) can be taken out, and **member deposits** (BOSA) never can, on any page. Each family has its own tab, routes and
   permissions, all named in one place, `modules/deposits/families.ts`; nothing adds the two together. Products and their rules are checked
   tenant-wide. A product's rules in force are found by date (`currentRules`): once a later version is approved, the one still in force is
-  already superseded. The platform's gaps: `docs/backend-deposit-gaps.md`.
+  already superseded. Accounts are read target-aware (`viewsAccounts`, `canAnywhere`): say when a reader gets their own branches only, and
+  add nothing up for them. What can be used of an account is never its balance, because pledges and legal orders keep a part. A printed
+  statement carries the member's number and never their name, and `readWholeStatement` is a Server Action that only reads, because paper needs
+  every page. The platform's gaps: `docs/backend-deposit-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person
   approved: `dayGate` (`modules/administration/business-date/override-rules.ts`) decides what the page offers. **A new readiness check gets
   its words in `readiness-rules.ts` and the page that settles it in `readiness-links.ts`.** A missing statement, unidentified money or a

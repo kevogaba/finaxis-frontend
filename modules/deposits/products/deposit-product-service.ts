@@ -65,6 +65,9 @@ const readToday = cache(async (readsBusinessDate: boolean): Promise<string> => {
   return read?.ok ? fromWireDate(read.value.date) : isoTodayIn(await getOrganisationTimeZone());
 });
 
+export const depositsToday = (holder: PermissionHolder): Promise<string> =>
+  readToday(canTenantWide(holder, 'business_date.view'));
+
 /** The rules in force, those approved for later and those waiting, from the product's newest 100
  * versions: the list takes no status. Read once per request. */
 const readCurrentRules = cache(

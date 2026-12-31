@@ -8,14 +8,19 @@ export type DepositFamily = (typeof FAMILIES)[number];
 
 interface FamilyInfo {
   family: DepositFamily;
+  /** Its name in a sentence or a list, and `title` where a page tells the two apart. */
   name: string;
+  title: string;
   /** Its segment in our addresses. */
   slug: string;
+  accountsPath: string;
   productsPath: string;
+  accountsApi: string;
   productsApi: string;
   versionsApi: string;
   /** The version's own name for its product on the wire. */
   productIdKey: 'savings_product_id' | 'bosa_product_id';
+  accountView: string;
   productView: string;
   productPropose: string;
   productApprove: string;
@@ -25,11 +30,15 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
   savings: {
     family: 'savings',
     name: 'Savings',
+    title: 'Savings (FOSA)',
     slug: 'savings',
+    accountsPath: '/deposits/accounts',
     productsPath: '/deposits/products',
+    accountsApi: '/api/v1/deposits/savings-accounts',
     productsApi: '/api/v1/tenant/savings-products',
     versionsApi: '/api/v1/tenant/savings-product-versions',
     productIdKey: 'savings_product_id',
+    accountView: 'savings.view',
     productView: 'savings_product.view',
     productPropose: 'savings_product.propose',
     productApprove: 'savings_product.approve',
@@ -37,11 +46,15 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
   bosa: {
     family: 'bosa',
     name: 'Member deposits',
+    title: 'Member deposits (BOSA)',
     slug: 'member-deposits',
+    accountsPath: '/deposits/accounts/member-deposits',
     productsPath: '/deposits/products/member-deposits',
+    accountsApi: '/api/v1/deposits/bosa-accounts',
     productsApi: '/api/v1/tenant/bosa-products',
     versionsApi: '/api/v1/tenant/bosa-product-versions',
     productIdKey: 'bosa_product_id',
+    accountView: 'bosa_deposit.view',
     productView: 'bosa_product.view',
     productPropose: 'bosa_product.propose',
     productApprove: 'bosa_product.approve',

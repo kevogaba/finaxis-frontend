@@ -63,7 +63,7 @@ describe('homeModules', () => {
     expect(homeModules(EVERYTHING).map(({ href }) => href)).toEqual([
       '/members',
       '/shares/accounts',
-      '/deposits/products',
+      '/deposits/accounts',
       // Whoever looks after everybody's tills starts there.
       '/payments/tills',
       '/accounting',
