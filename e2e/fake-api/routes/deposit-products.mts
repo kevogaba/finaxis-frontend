@@ -8,6 +8,7 @@ import {
 import type { AccessContext } from '../access.mts';
 import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '../http.mts';
 import { sendIdempotentWith } from '../idempotency.mts';
+import { wireOfIso } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type {
@@ -590,4 +591,26 @@ const routesOf = (family: Family): Route[] => {
   ];
 };
 
-export const depositProductRoutes: Route[] = [...routesOf(BOSA), ...routesOf(SAVINGS)];
+/** `SavingsInterestController` (platform #592): the days a product's interest was worked out for. */
+const interestDays = (context: RouteContext): void => {
+  const product = findProduct(reader(context, SAVINGS), SAVINGS, context.params.product_id);
+  const rows = (context.state.interestDays ?? [])
+    .filter(({ productId }) => productId === product.id)
+    .sort((a, b) => b.accruedOn.localeCompare(a.accruedOn));
+  const page = pageOf(rows, context.query);
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((day) => ({
+      ...{ id: day.id, branch_id: day.branchId, accrued_on: wireOfIso(day.accruedOn) },
+      ...{ status: day.status, accounts: day.accounts, posted_amount: day.posted },
+      ...{ not_taken_back_amount: day.notTakenBack, currency_code: product.currencyCode },
+      journal_entry_id: day.journalEntryId,
+    })),
+  });
+};
+
+export const depositProductRoutes: Route[] = [
+  ...routesOf(BOSA),
+  ...routesOf(SAVINGS),
+  route('GET', '/api/v1/tenant/savings-products/:product_id/interest-runs', interestDays),
+];

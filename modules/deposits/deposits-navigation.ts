@@ -1,5 +1,6 @@
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
+import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import OutputOutlined from '@mui/icons-material/OutputOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
@@ -21,6 +22,13 @@ export const depositsNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Withdrawals',
     icon: OutputOutlined,
     requiresAny: [familyInfo('savings').accountView],
+    anyBranch: true,
+  },
+  {
+    href: '/deposits/behind',
+    label: 'Behind on deposits',
+    icon: PendingActionsOutlined,
+    requiresAny: [familyInfo('bosa').accountView],
     anyBranch: true,
   },
   {

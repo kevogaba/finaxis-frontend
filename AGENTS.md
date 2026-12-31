@@ -470,6 +470,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   other accounts in the form and as names (`memberAccounts`: one page of 100 of each family, saying so when there are more) are a sixty-sixth,
   named exception: lookups and a picker's option set, no licence for an unbounded list. The instructions and an instruction's days are
   paginated (plan `docs/superpowers/plans/2026-12-30-deposits-11-standing-instructions.md`).
+  Behind on deposits (`/deposits/behind`) is a keyset list like Behind on shares, on the same `BehindList` (`modules/members/behind`): its page
+  may be empty and still have a next one, and its names are one member read a row. **A new list of members behind with something uses it too.**
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

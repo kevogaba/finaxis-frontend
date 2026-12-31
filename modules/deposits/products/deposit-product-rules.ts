@@ -26,6 +26,9 @@ export const productPath = (family: DepositFamily, productId: string) =>
   `${productsBase(family)}/${productId}`;
 export const versionsPath = (family: DepositFamily, productId: string) =>
   `${productPath(family, productId)}/versions`;
+/** Savings earn every day; member deposits have their yearly interest. */
+export const dailyInterestPath = (productId: string) =>
+  `${productPath('savings', productId)}/daily-interest`;
 export const newRulesPath = (family: DepositFamily, productId: string) =>
   `${productPath(family, productId)}/rules/new`;
 export const rulesPath = (family: DepositFamily, productId: string, versionId: string) =>

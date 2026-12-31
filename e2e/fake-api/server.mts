@@ -19,6 +19,7 @@ import { depositAccountRoutes } from './routes/deposit-accounts.mts';
 import { depositProductRoutes } from './routes/deposit-products.mts';
 import { depositRequestRoutes } from './routes/deposit-requests.mts';
 import { depositTermRoutes } from './routes/deposit-terms.mts';
+import { depositBehindRoutes } from './routes/deposit-behind.mts';
 import { standingInstructionRoutes } from './routes/standing-instructions.mts';
 import { shareProductRoutes } from './routes/share-products.mts';
 import { messageTemplateRoutes } from './routes/message-templates.mts';
@@ -91,6 +92,7 @@ const routes: Route[] = [
   ...savingsTransferRoutes,
   ...depositTermRoutes,
   ...standingInstructionRoutes,
+  ...depositBehindRoutes,
   ...savingsWithdrawalRoutes,
   ...shareProductRoutes,
   ...shareOpeningRoutes,

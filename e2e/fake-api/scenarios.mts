@@ -26,6 +26,7 @@ import type {
   FakeDepositProductVersion,
   FakeDepositRequest,
   FakeDepositTerm,
+  FakeInterestDay,
   FakeStandingInstruction,
   FakeShareProductVersion,
   FakeMessageTemplate,
@@ -5807,6 +5808,42 @@ function depositTermsScenario(tax?: string): RunState {
   };
 }
 
+/** `deposits-behind`: three members behind with their monthly deposits, one of them at Westlands, and
+ * the last days of interest of the everyday savings. */
+function depositsBehindScenario(): RunState {
+  const state = depositAccountsScenario(...VIEWS_DEPOSITS, 'journal.view');
+  const day = (index: number, over: Partial<FakeInterestDay> = {}): FakeInterestDay => ({
+    id: `61000000-0000-4000-8000-0000000000${String(10 + index)}`,
+    ...{ productId: DEPOSIT_IDS.ordinary, branchId: IDS.headOffice, accounts: 962 },
+    accruedOn: `2026-09-0${String(3 - index)}`,
+    ...{ status: 'POSTED', posted: '4118.20', notTakenBack: '0.00' },
+    journalEntryId: `60300000-0000-4000-8000-0000000008${String(10 + index)}`,
+    ...over,
+  });
+  return {
+    ...state,
+    depositArrears: [
+      {
+        ...{ memberId: MEMBER_IDS.esther, overdue: '6000.00', expected: '9000.00' },
+        since: '2026-07-01',
+      },
+      {
+        ...{ memberId: MEMBER_IDS.farida, overdue: '2000.00', expected: '4000.00' },
+        since: '2026-08-01',
+      },
+      {
+        ...{ memberId: MEMBER_IDS.westlands, overdue: '1500.00', expected: '3000.00' },
+        since: '2026-08-01',
+      },
+    ],
+    interestDays: [
+      day(0),
+      day(1, { posted: '0.00', journalEntryId: null, accounts: 1 }),
+      day(2, { status: 'PAYMENT_DUE', posted: '4102.65', notTakenBack: '12.40' }),
+    ],
+  };
+}
+
 /** `deposit-instructions`, in the 60 block. */
 export const INSTRUCTION_IDS = {
   /** To the recorded member's deposits, every month. */
@@ -10490,6 +10527,7 @@ const BUILDERS = {
     ],
   }),
   'deposit-instructions': depositInstructionsScenario,
+  'deposits-behind': depositsBehindScenario,
   'deposit-transfers': depositTransfersScenario,
   // The law says no, and nothing tells what the member owes.
   'deposit-transfers-limited': () => ({
