@@ -24,7 +24,9 @@ import {
   visibleAccount,
 } from './deposit-accounts.mts';
 import type { Family } from './deposit-accounts.mts';
+import { endingOf, runningTerm } from './deposit-terms.mts';
 import { countsForMandate, invalidParameter } from './members.mts';
+import { moveSavings } from './savings-transfers.mts';
 import { unseen } from './savings-withdrawals.mts';
 import { makerCheckerRequired } from './settings.mts';
 import { cents, wireAmount } from './share-accounts.mts';
@@ -34,8 +36,7 @@ import { cents, wireAmount } from './share-accounts.mts';
  * #588 and #590, `DepositAccountRequestService`), what is held, and the one list of what waits for a
  * decision in deposits (`DepositApprovalController`).
  *
- * Not modelled: ending a fixed deposit, unclaimed savings and yearly interest, which come with their
- * own screens.
+ * Not modelled: unclaimed savings and yearly interest, which come with their own screens.
  */
 
 const KINDS: readonly FakeDepositRequest['kind'][] = [
@@ -236,6 +237,22 @@ const ask =
     );
   };
 
+/** `TermEndings`: the member keeps the product's part of the interest, less the tax, in the account. */
+function endEarly(state: RunState, access: AccessContext, account: FakeDepositAccount): void {
+  const term = runningTerm(state, account.id);
+  if (!term) throw refuse(409, 'request_not_possible', 'The account does not allow it.');
+  const { interest, kept, tax } = endingOf(state, account, term);
+  if (tax === null) throw refuse(409, 'interest_tax_not_stated', 'The pack states no tax.');
+  if (kept - tax > 0) {
+    moveSavings(access, account, 'INTEREST', kept - tax, term.id);
+  }
+  Object.assign(term, {
+    ...{ status: 'ENDED_EARLY', endedOn: businessDay(state, access) },
+    forfeited: wireAmount(interest - kept),
+  });
+  Object.assign(account, { termRunning: false, accruedInterest: '0.00' });
+}
+
 /** Does what an approved request asks. */
 function perform(state: RunState, access: AccessContext, request: FakeDepositRequest): void {
   const account = accountOf(state, request);
@@ -280,7 +297,8 @@ function perform(state: RunState, access: AccessContext, request: FakeDepositReq
       break;
     }
     case 'END_TERM':
-      throw new Error('Ending a deposit comes with its own screens.');
+      endEarly(state, access, account);
+      break;
   }
 }
 

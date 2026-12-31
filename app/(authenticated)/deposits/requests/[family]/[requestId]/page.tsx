@@ -6,6 +6,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { CopyIdButton } from '@/components/data-display/copy-id-button';
 import { DescriptionList, type DescriptionItem } from '@/components/data-display/description-list';
+import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
@@ -32,6 +33,8 @@ import {
   requestSwitch,
 } from '@/modules/deposits/requests/deposit-request-rules';
 import { getDepositRequest, heldBy } from '@/modules/deposits/requests/deposit-request-service';
+import { EarlyEndingCard } from '@/modules/deposits/terms/components/early-ending-card';
+import { getEarlyEnding } from '@/modules/deposits/terms/term-service';
 import { readPeople } from '@/modules/members/changes/change-people';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 
@@ -69,10 +72,16 @@ export default async function DepositRequestPage({
     load(getDepositAccount(family, accountId)),
     kind === 'RELEASE_HOLD' ? load(heldBy(family, request)) : null,
   ]);
+  const ending =
+    kind === 'END_TERM' && request.status === 'PENDING'
+      ? await load(getEarlyEnding(accountId))
+      : null;
   const branch = branches.get(branchId)?.name ?? `Branch ${shortId(branchId)}`;
   const hold = lifted?.ok ? lifted.value : null;
   // Nobody approves lifting a hold they can't see.
-  const unseen = lifted !== null && hold === null && request.status === 'PENDING';
+  const unseenHold = lifted !== null && hold === null && request.status === 'PENDING';
+  // Nor ends a deposit without seeing what the member loses.
+  const unseen = unseenHold || ending?.ok === false;
   const allowed = requestActs(
     family,
     request,
@@ -82,7 +91,7 @@ export default async function DepositRequestPage({
   );
   const acts = unseen ? allowed.acts.filter((act) => act !== 'approve') : allowed.acts;
   const note = unseen
-    ? 'The legal hold this request would lift could not be read, so it can’t be approved now. Reload the page to try again.'
+    ? `${unseenHold ? 'The legal hold this request would lift' : 'What the member would lose'} could not be read, so it can’t be approved now. Reload the page to try again.`
     : allowed.note;
   const holdAmount = request.holdAmount ?? hold?.amount ?? null;
   const holdReference = request.holdReference ?? hold?.reference ?? null;
@@ -162,9 +171,12 @@ export default async function DepositRequestPage({
         }
         note={note}
       />
-      <SectionCard title="Request" description={REQUEST_WORDS[kind].effect}>
-        <DescriptionList items={details} />
-      </SectionCard>
+      <PageStack>
+        <SectionCard title="Request" description={REQUEST_WORDS[kind].effect}>
+          <DescriptionList items={details} />
+        </SectionCard>
+        {ending && <EarlyEndingCard read={ending} />}
+      </PageStack>
     </>
   );
 }

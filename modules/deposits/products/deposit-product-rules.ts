@@ -75,7 +75,7 @@ export const isTerm = (type: ProductType): boolean => type === 'FIXED' || type =
 
 export const formatMoney = (amount: string, currencyCode: string): string =>
   formatAmount(trimToMinorUnit(amount, currencyCode), currencyCode, 'en-GB', 'code');
-const percent = (rate: string) => `${trimTrailingZeros(rate)}%`;
+export const percent = (rate: string) => `${trimTrailingZeros(rate)}%`;
 const months = (count: number) => (count === 1 ? '1 month' : `${count} months`);
 
 /** The rates in a few words for a list, e.g. `2% to 4%, by balance`. */

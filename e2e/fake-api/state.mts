@@ -878,6 +878,29 @@ export interface FakeDepositRequest {
   decisionReason: string | null;
 }
 
+/** `deposit_term` (V133). */
+export interface FakeDepositTerm {
+  id: string;
+  accountId: string;
+  status: 'RUNNING' | 'MATURED' | 'ROLLED' | 'ENDED' | 'ENDED_EARLY';
+  /** With two decimals, as `forfeited`. */
+  principal: string;
+  ratePercent: string;
+  earlyInterestPercent: string;
+  /** Of a fixed deposit; of a call deposit it is `noticeDays`. */
+  months: number | null;
+  noticeDays: number | null;
+  /** ISO, as every date here. */
+  placedOn: string;
+  maturesOn: string | null;
+  calledOn: string | null;
+  instruction: 'ROLL_PRINCIPAL' | 'ROLL_ALL' | 'TRANSFER' | 'PAY_OUT' | null;
+  transferTo: string | null;
+  signedBy: string[];
+  endedOn: string | null;
+  forfeited: string | null;
+}
+
 /** `deposit_hold` (V128). */
 export interface FakeDepositHold {
   id: string;
@@ -2124,6 +2147,9 @@ export interface RunState {
   depositMovements?: FakeDepositMovement[];
   savingsWithdrawals?: FakeSavingsWithdrawal[];
   depositRequests?: FakeDepositRequest[];
+  depositTerms?: FakeDepositTerm[];
+  /** The pack's `interest_withholding_tax_percent`; left out where it doesn't say. */
+  interestTaxPercent?: string;
   /** What the accounts' `heldAmount` adds up to, where a scenario lists it. */
   depositHolds?: FakeDepositHold[];
   /** The pack's `member_to_member_transfer_allowed`; left out where it doesn't say. */

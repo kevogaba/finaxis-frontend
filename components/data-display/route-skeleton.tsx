@@ -22,6 +22,9 @@ const FORM_SEGMENTS: readonly string[] = [
   'pay-owed',
   'transfer',
   'count',
+  'place',
+  'term-end',
+  'end-early',
 ];
 
 /** The shape of the page at `pathname`, in a section whose own page is `base`. */

@@ -27,6 +27,11 @@ interface DepositAccountActionsProps {
   takeOutHref: string | null;
   /** Where money is moved, and pays what the member owes, where the reader may. */
   moving: { move: string; payOwed: string } | null;
+  /** What a fixed or call deposit's money can do next, and the page it is ended early on. */
+  term?: {
+    next: { label: string; href: string; places: boolean };
+    endEarlyHref: string | null;
+  } | null;
   contextOrganisationId: string;
 }
 
@@ -38,6 +43,7 @@ export function DepositAccountActions({
   asks,
   takeOutHref,
   moving,
+  term = null,
   contextOrganisationId,
 }: DepositAccountActionsProps) {
   const notify = useToast();
@@ -65,19 +71,19 @@ export function DepositAccountActions({
     />
   );
   if (family === 'savings') {
+    const takeOut =
+      takeOutHref === null ? [] : [{ id: 'withdraw', label: 'Take money out', href: takeOutHref }];
+    const move = moving === null ? null : { id: 'move', label: 'Move money', href: moving.move };
+    const next = term && { id: 'term', label: term.next.label, href: term.next.href };
+    const places = term?.next.places === true;
     return (
       <>
         <HeaderActions
           subject={subject}
-          primary={
-            takeOutHref === null
-              ? null
-              : { id: 'withdraw', label: 'Take money out', href: takeOutHref }
-          }
-          secondary={
-            moving === null ? null : { id: 'move', label: 'Move money', href: moving.move }
-          }
+          primary={places ? next : takeOut[0]}
+          secondary={places ? move : (next ?? move)}
           more={[
+            ...(places ? takeOut : []),
             ...(moving === null
               ? []
               : [{ id: 'owed', label: 'Pay what the member owes', href: moving.payOwed }]),
@@ -85,6 +91,9 @@ export function DepositAccountActions({
               ? [{ id: 'details', label: 'Change details', href: detailsPath(account.id) }]
               : []),
             ...askItems,
+            ...(term?.endEarlyHref
+              ? [{ id: 'end-early', label: 'End it early', href: term.endEarlyHref, danger: true }]
+              : []),
           ]}
         />
         {askDialog}

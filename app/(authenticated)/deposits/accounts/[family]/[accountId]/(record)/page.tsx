@@ -42,6 +42,8 @@ import { waitingRequest } from '@/modules/deposits/requests/deposit-request-serv
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { WaitingNotices } from '@/modules/deposits/withdrawals/components/waiting-notices';
 import { listWithdrawals } from '@/modules/deposits/withdrawals/withdrawal-service';
+import { termItems } from '@/modules/deposits/terms/term-rules';
+import { getRunningTerm, targetOf } from '@/modules/deposits/terms/term-service';
 import { readBylaws } from '@/modules/shares/accounts/share-account-service';
 
 /** The newest announced withdrawals the overview shows; the list has the rest. */
@@ -155,6 +157,8 @@ export default async function DepositAccountPage({
     { label: 'Opened', value: day(account.openedOn) },
     ...(account.closedOn === null ? [] : [{ label: 'Closed', value: day(account.closedOn) }]),
   ];
+  const running = savings?.termRunning ? await load(getRunningTerm(accountId)) : null;
+  const target = running?.ok && running.value ? await targetOf(account, running.value) : null;
   const request = waiting.ok ? waiting.value.request : null;
   return (
     <PageStack>
@@ -165,13 +169,23 @@ export default async function DepositAccountPage({
           savings === null
             ? 'This money backs loans. It is paid back only when the member leaves.'
             : savings.termRunning
-              ? 'This money is fixed for a period. Nothing goes in or out until it ends.'
+              ? 'This money is placed. Nothing goes in or out until the deposit ends.'
               : undefined
         }
       >
         <DescriptionList items={items} />
         {!now.ok && <ErrorState problem={now.problem} />}
       </SectionCard>
+      {running?.ok === false && (
+        <SectionCard title="This deposit">
+          <ErrorState problem={running.problem} />
+        </SectionCard>
+      )}
+      {running?.ok && running.value && (
+        <SectionCard title="This deposit">
+          <DescriptionList items={termItems(running.value, target)} />
+        </SectionCard>
+      )}
       {notices?.ok === false && (
         <SectionCard title="Notice given">
           <ErrorState problem={notices.problem} />
