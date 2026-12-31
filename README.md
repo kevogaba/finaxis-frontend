@@ -237,7 +237,8 @@ app/
 │   │                            # date window (journals/), the entry-number jump (journals/find/) and the
 │   │                            # record with its lines, lineage and Reverse ([journalId]/), and opening
 │   │                            # balances (opening-balances/: list, record, and lines/, the table editor
-│   │                            # over the whole set, and import/, the CSV import); each slice
+│   │                            # over the whole set, import/, the CSV import, and the members' shares,
+│   │                            # deposits and savings that make up its lines); each slice
 │   │                            # adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account
@@ -351,8 +352,9 @@ modules/
 │                                # in the browser, Server Actions and the form)
 ├── deposits/                  # Deposits module: access check, navigation, what differs between the two
 │                                # families (families.ts), accounts/ (contract, query, rules, service, the
-│                                # statement on paper, the forms that open and change an account) and products/ (contract, rules in words, form
-│                                # schemas, service, Server Actions and the forms)
+│                                # statement on paper, the forms that open and change an account), openings/ (what members'
+│                                # deposits and savings held when the society moved in) and products/ (contract, rules in
+│                                # words, form schemas, service, Server Actions and the forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
 │                                # table), find/ (the search's criterion, read-only Server Action
@@ -372,7 +374,8 @@ modules/
 │                                # rules, URL helpers and the statement, roll-up, ledger and balance
 │                                # components; slice 6, read side), opening balances
 │                                # (opening-balances/: contract, query, service, rules, actions, the
-│                                # line editor's arithmetic and components), the reference exchange
+│                                # line editor's arithmetic and components, and opening-detail*, what the
+│                                # shares, deposits and savings of members share there), the reference exchange
 │                                # rates and their tolerances (exchange-rates/), the period-end FX
 │                                # revaluation (fx-revaluations/), the balance-watch thresholds
 │                                # (balance-watch/), account classification to reporting lines

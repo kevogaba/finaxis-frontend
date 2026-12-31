@@ -11,24 +11,19 @@ import NextLink from '@/components/navigation/next-link';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import type { OpeningBatch } from '@/modules/accounting/opening-balances/opening-contract';
-import {
-  canPrepareOpeningBalances,
-  NOT_THE_MAKER,
-} from '@/modules/accounting/opening-balances/opening-rules';
-import {
-  isOpeningBatchNotFound,
-  readOpeningBatch,
-} from '@/modules/accounting/opening-balances/opening-service';
-import { openingSharesPath } from '../opening-shares-rules';
+import type { OpeningBatch } from '../opening-contract';
+import { canPrepareOpeningBalances, NOT_THE_MAKER } from '../opening-rules';
+import { isOpeningBatchNotFound, readOpeningBatch } from '../opening-service';
 
 const NOT_A_DRAFT =
   'Only a draft can be changed. One waiting for approval has to be rejected first.';
 
-interface OpeningSharesFormPageProps {
+interface OpeningDetailFormPageProps {
   batchId: string;
   title: string;
   description: string;
+  /** The tab the page belongs to. */
+  back: { href: string; label: string };
   children: (ready: {
     batch: OpeningBatch;
     holder: PermissionHolder;
@@ -37,13 +32,14 @@ interface OpeningSharesFormPageProps {
   }) => ReactNode | Promise<ReactNode>;
 }
 
-/** The frame of the pages that change a batch's members' shares: its maker's, while it is a draft. */
-export async function OpeningSharesFormPage({
+/** The frame of the pages that change what stands behind a batch: its maker's, while it is a draft. */
+export async function OpeningDetailFormPage({
   batchId,
   title,
   description,
+  back,
   children,
-}: OpeningSharesFormPageProps) {
+}: OpeningDetailFormPageProps) {
   if (!UUID_PATTERN.test(batchId)) notFound();
   const framed = (content: ReactNode) => (
     <>
@@ -56,7 +52,7 @@ export async function OpeningSharesFormPage({
       <Paper sx={{ p: 6, display: 'grid', gap: 3 }}>
         {content}
         <Typography>
-          <NextLink href={openingSharesPath(batchId)}>Back to the members&apos; shares</NextLink>
+          <NextLink href={back.href}>{back.label}</NextLink>
         </Typography>
       </Paper>,
     );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareShares } from './opening-shares-rules';
+import { compareDetail } from './opening-detail';
 
 const total = (branchId: string, amount: string, accounts = 1) => ({
   branchId,
@@ -13,9 +13,9 @@ const credit = (branchId: string | null, functionalAmount: string) => ({
   functionalAmount,
 });
 
-describe('compareShares', () => {
+describe('compareDetail', () => {
   it('agrees where the line equals the members, whatever the number of decimals', () => {
-    expect(compareShares([credit('a', '1500.000000')], [total('a', '1500.00', 3)], 'KES')).toEqual([
+    expect(compareDetail([credit('a', '1500.000000')], [total('a', '1500.00', 3)], 'KES')).toEqual([
       {
         branchId: 'a',
         ledger: '1500.00',
@@ -28,7 +28,7 @@ describe('compareShares', () => {
   });
 
   it('says how far apart a branch is, and which side is higher', () => {
-    const [short, over] = compareShares(
+    const [short, over] = compareDetail(
       [credit('a', '30000'), credit('b', '100')],
       [total('a', '25000'), total('b', '100.50')],
       'KES',
@@ -38,7 +38,7 @@ describe('compareShares', () => {
   });
 
   it('shows a branch that only one side has, the head office included', () => {
-    const rows = compareShares([credit(null, '10')], [total('a', '20')], 'KES');
+    const rows = compareDetail([credit(null, '10')], [total('a', '20')], 'KES');
     expect(rows.map((row) => [row.branchId, row.ledger, row.members, row.difference])).toEqual([
       [null, '10', '0', '10'],
       ['a', '0', '20', '20'],
@@ -47,11 +47,11 @@ describe('compareShares', () => {
 
   it('never takes a debit for share capital', () => {
     const line = { branchId: 'a', side: 'DEBIT' as const, functionalAmount: '10' };
-    expect(compareShares([line], [total('a', '10')], 'KES')[0]?.difference).toBe('20');
+    expect(compareDetail([line], [total('a', '10')], 'KES')[0]?.difference).toBe('20');
   });
 
   it('is exact past what a number can hold', () => {
-    const [row] = compareShares(
+    const [row] = compareDetail(
       [credit('a', '99999999999999999.01')],
       [total('a', '99999999999999999.02')],
       'KES',

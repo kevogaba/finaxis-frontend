@@ -8,28 +8,19 @@ import { toWireDate } from '@/lib/accounting/wire-date';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost, apiPut } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import type { DetailImportResult } from '@/modules/accounting/opening-balances/components/detail-import-form';
+import { detailCsvField } from '@/modules/accounting/opening-balances/opening-detail-csv';
+import { detailRefusals } from '@/modules/accounting/opening-balances/opening-detail-failures';
 import { explainAll, formValues, type Explained } from '@/modules/members/applications/draft-input';
 import { openingShareImportSchema, type OpeningShareImport } from './opening-shares-contract';
-import { SHARES_CSV_MAX_LENGTH, sharesProblemMessage } from './opening-shares-csv';
+import { sharesProblemMessage } from './opening-shares-csv';
 import { openingSharesPath } from './opening-shares-rules';
 import { amendSharesFields, memberSharesCsv, memberSharesSchema } from './opening-shares-schemas';
 
 const path = (batchId: string) => `/api/v1/share-openings/${batchId}`;
 
 const EXPLAINED: readonly Explained[] = [
-  [
-    'accounting.opening_batch_not_the_maker',
-    "Only the person who created this draft can change the members' shares.",
-  ],
-  [
-    'accounting.opening_batch_not_editable',
-    "These opening balances are no longer a draft, so they can't be changed. Reload the page.",
-  ],
-  [
-    'accounting.opening_batch_not_found',
-    'These opening balances no longer exist. Go back to the opening balances list.',
-  ],
-  ['accounting.posting_retries_exhausted', "The ledger was busy. Try again; it's safe to retry."],
+  ...detailRefusals("the members' shares"),
   [
     'shares.member_not_eligible',
     'Only an admitted member who is not leaving can have shares here. Reload the page.',
@@ -47,11 +38,6 @@ const EXPLAINED: readonly Explained[] = [
   [
     'shares.account_closed',
     "This member's share account is closed, so nothing can be added to it.",
-  ],
-  ['request_body_too_large', 'This file is too large. Split it into several files.'],
-  [
-    'idempotency_key_reused',
-    'Your first try was saved, without what you changed since. Reload the page to see it.',
   ],
 ];
 
@@ -167,21 +153,10 @@ const importInput = z.object({
   idempotencyKey: z.uuid(),
   batchId: uuidSchema,
   checkOnly: z.enum(['true', 'false']).transform((value) => value === 'true'),
-  // As JSON, because a form field's own line breaks are rewritten on the way.
-  csv: z
-    .string()
-    .transform((text, context): unknown => {
-      try {
-        return JSON.parse(text);
-      } catch {
-        context.addIssue({ code: 'custom', message: 'Choose the file again.' });
-        return z.NEVER;
-      }
-    })
-    .pipe(z.string().min(1).max(SHARES_CSV_MAX_LENGTH)),
+  csv: detailCsvField,
 });
 
-export type SharesImportResult = ActionResult & { report?: OpeningShareImport };
+export type SharesImportResult = DetailImportResult<OpeningShareImport>;
 
 /** Checks the file, or loads it and opens the members' shares. A file at fault is an answer, not a
  * failure: its report lists the rows. */

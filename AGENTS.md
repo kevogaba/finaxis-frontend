@@ -438,6 +438,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   one read of the rules each, less the member deposits already held, saying so when there are more) and the monthly amount that counts now
   (`monthlyAmountNow`: among the newest 100 agreed) are a fifty-ninth, named exception: a picker's option set and a lookup, no licence for an
   unbounded list. The monthly amounts are paginated (plan `docs/superpowers/plans/2026-12-30-deposits-04-open-account.md`).
+  The Member deposits and Savings tabs of an opening balance batch (`/accounting/opening-balances/[batchId]/member-deposits` and `/savings`) read
+  all of the batch's own lines to compare each branch, as Members' shares does, their forms offer one page of 100 products of the family, saying
+  so when there are more, and a savings account's edit page finds it on the one page of the list it was opened from (`findSavingsOpening`,
+  DG-7): a sixtieth, named exception, lookups and a picker's option set, no licence for an unbounded list. The accounts are paginated (plan
+  `docs/superpowers/plans/2026-12-30-deposits-05-openings.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

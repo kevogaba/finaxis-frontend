@@ -224,6 +224,12 @@ export const OPENING_EXTRA_ACCOUNTS = 130;
 export const OPENING_INTER_BRANCH_ID = 'e4000000-0000-4000-8000-000000000999';
 /** The share capital control account, which only an opening-balance run has. */
 export const OPENING_SHARE_CAPITAL_ID = 'e4000000-0000-4000-8000-000000000998';
+/** The control accounts of members' deposits, savings and the interest owed on them; likewise. */
+export const OPENING_DEPOSIT_CONTROLS = {
+  MEMBER_DEPOSITS: 'e4000000-0000-4000-8000-000000000997',
+  SAVINGS_DEPOSITS: 'e4000000-0000-4000-8000-000000000996',
+  ACCRUED_INTEREST_PAYABLE: 'e4000000-0000-4000-8000-000000000995',
+} as const;
 export const openingExtraAccountId = (n: number): string => glAccountSeedId(1000 + n);
 
 /** The reserve accounts only a surplus-appropriation run has. */
@@ -306,6 +312,24 @@ function openingChartAccounts(): FakeGlAccount[] {
       isControlAccount: true,
       controlSubledgerKind: 'SHARE_CAPITAL',
     },
+    ...(
+      [
+        ['MEMBER_DEPOSITS', '2000-9.1', "Members' deposits"],
+        ['SAVINGS_DEPOSITS', '2000-9.2', "Members' savings"],
+        ['ACCRUED_INTEREST_PAYABLE', '2000-9.3', 'Interest owed on savings'],
+      ] as const
+    ).map(([kind, code, name]) => ({
+      ...specialAccount({
+        id: OPENING_DEPOSIT_CONTROLS[kind],
+        code,
+        name,
+        accountClass: 'LIABILITY',
+        designation: null,
+      }),
+      manualPostingAllowed: false,
+      isControlAccount: true,
+      controlSubledgerKind: kind,
+    })),
     ...Array.from({ length: OPENING_EXTRA_ACCOUNTS }, (_, index) => {
       const n = String(index + 1).padStart(3, '0');
       return specialAccount({

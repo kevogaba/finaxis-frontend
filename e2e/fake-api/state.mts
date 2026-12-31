@@ -789,6 +789,26 @@ export interface FakeShareOpeningLine {
   firstPaidOn: string | null;
 }
 
+/** `deposit_opening_line` (V129), of either family: what only the other has is `null`. */
+export interface FakeDepositOpeningLine {
+  batchId: string;
+  memberId: string;
+  productId: string;
+  branchId: string;
+  /** Money is at storage scale, days are ISO. */
+  amount: string;
+  monthlyAmount: string | null;
+  oldAccountNumber: string | null;
+  lastActivityOn: string | null;
+  accruedInterest: string | null;
+  term: {
+    ratePercent: string;
+    placedOn: string;
+    maturesOn: string | null;
+    instruction: string | null;
+  } | null;
+}
+
 /** `share_account` (V102). What was paid is the sum of its movements. */
 /** A row of `GET /share-buildup-arrears`. */
 export interface FakeShareArrears {
@@ -2051,6 +2071,7 @@ export interface RunState {
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */
   shareOpeningLines?: FakeShareOpeningLine[];
+  depositOpeningLines?: FakeDepositOpeningLine[];
   depositAccounts?: FakeDepositAccount[];
   /** Oldest first. */
   depositMovements?: FakeDepositMovement[];
@@ -2199,7 +2220,7 @@ export interface RunState {
   journalEntries?: FakeJournalEntry[];
   /** Which opening-balance batches the run starts with, and that its ledger is empty (opening
    * balances come before any other journal). Absent: no batch, and the ordinary seeded ledger. */
-  openingSeed?: 'empty' | 'draft' | 'pending' | 'posted' | 'shares' | 'sharesPending';
+  openingSeed?: 'empty' | 'draft' | 'pending' | 'posted' | 'shares' | 'sharesPending' | 'deposits';
   /** Someone saves the batch while its lines are first read, so its version moves once, mid-read. */
   openingMovesOnLinesRead?: boolean;
   /** The opening-balance batches (routes/opening-balances.mts), seeded on its first route call. */

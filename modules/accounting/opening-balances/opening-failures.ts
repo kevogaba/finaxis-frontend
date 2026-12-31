@@ -141,12 +141,18 @@ const CONTENT: Readonly<Record<string, string>> = {
   inter_branch_account_missing:
     'The lines cover more than one branch, which needs an active account with the inter-branch designation. Set one up in the chart of accounts first.',
   opening_subledger_detail_unavailable:
-    "A line is on a control account that can't be opened yet, because nothing gives its detail. Share capital is the only one that can. Remove the other lines.",
+    "A line is on a control account that can't be opened yet, because nothing gives its detail. Only share capital, member deposits, savings, interest owed on savings and teller cash can. Remove the other lines.",
   opening_subledger_detail_mismatch:
-    "A branch's share capital doesn't equal its members' shares. Compare them on the Members' shares tab and correct one of them.",
+    "A branch's line on a control account doesn't equal its detail. Compare them on the Members' shares, Member deposits and Savings tabs, and teller cash with the first count of the tills. Then correct one of them.",
   // Codes of another module keep their prefix.
   'shares.opening_first_payment_invalid':
     "A member's first payment is after the opening date. Correct it on the Members' shares tab.",
+  'deposits.opening_last_use_invalid':
+    "An account was last used after the opening date, or its fixed or call period doesn't run on it. Correct it on the Savings tab.",
+  'deposits.member_not_eligible':
+    'A member whose deposits or savings are listed is leaving or has left. Remove their accounts first.',
+  'deposits.opening_line_stale':
+    "A member's account was opened or closed elsewhere after it was listed. Reject the batch, so its maker can list it again.",
   account_not_postable: "A line's account can't take postings any more. Choose another account.",
   organisation_not_postable: "Your organisation can't take postings right now.",
 };
@@ -276,6 +282,9 @@ export const TRANSITION_FAILURES: Readonly<Record<OpeningTransition, Failures>> 
     ),
     'shares.reversal_exceeds_balance': say(
       "A member has fewer shares now than they opened with, so the opening balances can't be reversed any more.",
+    ),
+    'deposits.reversal_exceeds_balance': say(
+      "An account no longer has the money it opened with, or it is pledged, so the opening balances can't be reversed any more.",
     ),
     branch_not_postable: say(
       "One of the branches isn't active, so its journal can't be reversed. Activate the branch first.",

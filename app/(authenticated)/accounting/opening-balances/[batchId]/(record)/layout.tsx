@@ -26,6 +26,10 @@ import {
   getOpeningBatch,
   isOpeningBatchNotFound,
 } from '@/modules/accounting/opening-balances/opening-service';
+import {
+  OPENING_WORDS,
+  openingDepositsPath,
+} from '@/modules/deposits/openings/deposit-opening-rules';
 import { openingSharesPath } from '@/modules/shares/openings/opening-shares-rules';
 
 export const metadata: Metadata = { title: 'Opening balances' };
@@ -37,7 +41,7 @@ interface OpeningBatchLayoutProps {
   params: Promise<{ batchId: string }>;
 }
 
-/** One batch: its status and what the reader may do now, then its lines and the members' shares. */
+/** One batch: its status and what the reader may do now, then its lines and what the members' accounts open with. */
 export default async function OpeningBatchLayout({ children, params }: OpeningBatchLayoutProps) {
   const { batchId } = await params;
   if (!UUID_PATTERN.test(batchId)) notFound();
@@ -93,6 +97,8 @@ export default async function OpeningBatchLayout({ children, params }: OpeningBa
         tabs={[
           { href: `/accounting/opening-balances/${batch.id}`, label: 'Lines' },
           { href: openingSharesPath(batch.id), label: "Members' shares" },
+          { href: openingDepositsPath('bosa', batch.id), label: OPENING_WORDS.bosa.title },
+          { href: openingDepositsPath('savings', batch.id), label: OPENING_WORDS.savings.title },
         ]}
       />
       <TabContent>{children}</TabContent>

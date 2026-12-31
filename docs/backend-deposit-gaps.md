@@ -42,3 +42,9 @@ Account lists, an account and its statement carry `member_id`, not the member's 
 `GET .../{account_id}` answers the balance and what is available, which is never below zero, so a legal order for more than there is can't be
 told from one for all of it. Interest earned and not yet added is on the statement only.
 **Workaround:** the account's page reads one line of today's statement, which carries both.
+
+## DG-7 (P3): one account of an opening batch can't be read by itself
+
+`GET /deposits/savings-openings/{id}/lines` answers pages in the order of member numbers, and nothing narrows it to one account.
+**Workaround:** the edit link carries the page of the list the account is on, with its product and old number, and the edit page reads that one
+page. When the account has moved to another page meanwhile, it says so and links back to the list.

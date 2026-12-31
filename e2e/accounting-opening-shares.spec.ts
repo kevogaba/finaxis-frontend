@@ -43,7 +43,7 @@ test('compares each branch with its members, and adding the missing one lets the
   // Submitted as it is, the batch is refused and says where to look.
   await main(page).getByRole('button', { name: 'Submit for approval' }).click();
   await openDialog(page).getByRole('button', { name: 'Submit for approval' }).click();
-  await expect(openDialog(page)).toContainText("Compare them on the Members' shares tab");
+  await expect(openDialog(page)).toContainText("Compare them on the Members' shares");
   await openDialog(page).getByRole('button', { name: 'Cancel' }).click();
 
   await main(page).getByRole('tab', { name: "Members' shares" }).click();

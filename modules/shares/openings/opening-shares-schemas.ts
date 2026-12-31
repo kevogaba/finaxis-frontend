@@ -1,18 +1,11 @@
 import { z } from 'zod';
 import { toWireDate } from '@/lib/accounting/wire-date';
+import { csvCell } from '@/modules/accounting/opening-balances/opening-detail-csv';
 import { SHARES_CSV_HEADER } from './opening-shares-csv';
 
 /** The forms' rules, read by the form and by its Server Action. */
 
 const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
-/** A cell of the one-row file a member is stated with: a comma or a quote would end it. */
-const cell = (missing: string, max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1, { error: missing, abort: true })
-    .max(max, `Keep this to ${String(max)} characters.`)
-    .regex(/^[^",\r\n]+$/, "This can't contain commas or quotation marks.");
 
 const amount = z
   .string()
@@ -22,8 +15,8 @@ const amount = z
 const firstPaidOn = z.union([z.literal(''), z.iso.date('Choose a valid date.')]);
 
 export const memberSharesSchema = z.object({
-  memberNumber: cell("Enter the member's number.", 40),
-  productCode: cell('Choose the share product.', 20),
+  memberNumber: csvCell("Enter the member's number.", 40),
+  productCode: csvCell('Choose the share product.', 20),
   amount,
   firstPaidOn,
 });

@@ -27,8 +27,18 @@ const filterAccounts = createFilterOptions<OpeningAccountOption>({
 
 const CONTROL_WARNING =
   'Nothing gives the detail of this control account yet, so this line will be refused when you submit.';
-const SHARES_NOTE =
-  "Must equal the branch's members' shares. Add those on the Members' shares tab before you submit.";
+/** The control accounts whose detail is stated elsewhere, and where. */
+const DETAIL_NOTES: Readonly<Record<string, string>> = {
+  SHARE_CAPITAL:
+    "Must equal the branch's members' shares. Add those on the Members' shares tab before you submit.",
+  MEMBER_DEPOSITS:
+    "Must equal the branch's member deposits. Add those on the Member deposits tab before you submit.",
+  SAVINGS_DEPOSITS:
+    "Must equal the branch's savings. Add those on the Savings tab before you submit.",
+  ACCRUED_INTEREST_PAYABLE:
+    "Must equal the interest owed on the branch's savings. Add it on the Savings tab before you submit.",
+  TELLER_CASH: "Must equal the first count of the branch's tills.",
+};
 
 const HEAD_OFFICE = 'head-office';
 
@@ -80,9 +90,7 @@ export const OpeningLineRow = memo(function OpeningLineRow({
     (account?.available === false
       ? "This account can't be used on a new line. Check it, or choose another."
       : account !== null && account.controlKind !== null
-        ? account.controlKind === 'SHARE_CAPITAL'
-          ? SHARES_NOTE
-          : CONTROL_WARNING
+        ? (DETAIL_NOTES[account.controlKind] ?? CONTROL_WARNING)
         : line.accountId !== '' && account === null
           ? "This line's account couldn't be read. It's kept as it is unless you choose another."
           : undefined);

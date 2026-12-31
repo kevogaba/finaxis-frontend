@@ -80,6 +80,7 @@ describe('accounting reference data (contract B.4)', () => {
     ]);
     expect(values(CONTROL_SUBLEDGER_KINDS)).toEqual([
       'SAVINGS_DEPOSITS',
+      'MEMBER_DEPOSITS',
       'SHARE_CAPITAL',
       'LOAN_PRINCIPAL',
       'ACCRUED_INTEREST_RECEIVABLE',
@@ -207,6 +208,7 @@ describe('posted journal reference data (contract E.4)', () => {
       'CLOSING',
       'OPENING',
       'APPROPRIATION',
+      'ACCRUAL',
     ]);
     expect(values(POSTING_REQUEST_STATUSES)).toEqual(['PENDING', 'POSTED']);
   });
@@ -219,6 +221,7 @@ describe('posted journal reference data (contract E.4)', () => {
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'CLOSING')).toBe('Year-end closing');
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'OPENING')).toBe('Opening balances');
     expect(labelFor(JOURNAL_ENTRY_TYPES, 'APPROPRIATION')).toBe('Surplus appropriation');
+    expect(labelFor(JOURNAL_ENTRY_TYPES, 'ACCRUAL')).toBe('Accrued interest');
     expect(labelFor(POSTING_REQUEST_STATUSES, 'PENDING')).toBe('Pending');
     expect(labelFor(POSTING_REQUEST_STATUSES, 'POSTED')).toBe('Posted');
   });
