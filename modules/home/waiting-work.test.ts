@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   listMembers: vi.fn(),
   countAccountingApprovals: vi.fn(),
   countPaymentApprovals: vi.fn(),
+  countDepositApprovals: vi.fn(),
   readPendingCounts: vi.fn(),
   countUserApprovals: vi.fn(),
 }));
@@ -20,6 +21,9 @@ vi.mock('@/modules/accounting/approvals/approvals-service', () => ({
 }));
 vi.mock('@/modules/payments/approvals/approval-service', () => ({
   countPaymentApprovals: mocks.countPaymentApprovals,
+}));
+vi.mock('@/modules/deposits/approvals/deposit-approval-service', () => ({
+  countDepositApprovals: mocks.countDepositApprovals,
 }));
 vi.mock('@/modules/administration/approvals/approval-service', () => ({
   readPendingCounts: mocks.readPendingCounts,
@@ -96,6 +100,19 @@ describe('readWaitingWork', () => {
       text: '2 approvals waiting',
       action: { href: '/admin/approvals' },
     });
+  });
+
+  it('counts the deposits and savings approvals, only for who may decide one', async () => {
+    holding(['savings.view', 'savings.approve']);
+    mocks.countDepositApprovals.mockResolvedValue(3);
+    await expect(readWaitingWork('deposits')).resolves.toEqual({
+      kind: 'waiting',
+      text: '3 approvals waiting',
+      action: { href: '/deposits/approvals', label: 'Review approvals' },
+    });
+    holding(['savings.view']);
+    await expect(readWaitingWork('deposits')).resolves.toEqual({ kind: 'none' });
+    expect(mocks.countDepositApprovals).toHaveBeenCalledTimes(1);
   });
 
   it('says none for none', async () => {

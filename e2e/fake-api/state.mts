@@ -860,6 +860,36 @@ export interface FakeDepositAccount {
   termRunning: boolean;
 }
 
+/** `deposit_account_request` (V127, V128): an act that a second person approves. */
+export interface FakeDepositRequest {
+  id: string;
+  accountId: string;
+  kind: 'FREEZE' | 'UNFREEZE' | 'REACTIVATE' | 'PLACE_HOLD' | 'RELEASE_HOLD' | 'END_TERM';
+  /** Both only on a new legal hold. */
+  holdAmount: string | null;
+  holdReference: string | null;
+  holdId: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
+/** `deposit_hold` (V128). */
+export interface FakeDepositHold {
+  id: string;
+  accountId: string;
+  kind: 'LOAN_COLLATERAL' | 'GUARANTEE_LIEN' | 'UNCLEARED' | 'LEGAL';
+  amount: string;
+  reference: string;
+  status: 'ACTIVE' | 'RELEASED' | 'OFFSET';
+  createdAt: string;
+  endedAt: string | null;
+}
+
 /** `deposit_contribution_plan` (V127), in the order they were stated. */
 export interface FakeDepositPlan {
   id: string;
@@ -2093,6 +2123,9 @@ export interface RunState {
   /** Oldest first. */
   depositMovements?: FakeDepositMovement[];
   savingsWithdrawals?: FakeSavingsWithdrawal[];
+  depositRequests?: FakeDepositRequest[];
+  /** What the accounts' `heldAmount` adds up to, where a scenario lists it. */
+  depositHolds?: FakeDepositHold[];
   /** The pack's `member_to_member_transfer_allowed`; left out where it doesn't say. */
   memberTransfersAllowed?: boolean;
   depositPlans?: FakeDepositPlan[];

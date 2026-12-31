@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { visibleNavigationItems } from '@/components/shell/navigation-items';
+import { DEPOSIT_APPROVAL_KINDS } from './approvals/deposit-approval-rules';
 import { depositsNavigationItems } from './deposits-navigation';
 import { accountFamilies, depositsLanding, holdsDepositsAccess } from './deposits-permissions';
 
@@ -33,5 +34,12 @@ describe('access to Deposits and savings', () => {
     expect(accountFamilies(reader)).toEqual(['bosa']);
     expect(depositsLanding(reader)).toBe('/deposits/accounts/member-deposits');
     expect(labels(reader)).toEqual(['Accounts']);
+  });
+
+  it('lists the approvals for whoever may decide any of them', () => {
+    for (const { code } of Object.values(DEPOSIT_APPROVAL_KINDS)) {
+      expect(labels(wide(code))).toContain('Approvals');
+    }
+    expect(labels(wide('savings.view'))).not.toContain('Approvals');
   });
 });

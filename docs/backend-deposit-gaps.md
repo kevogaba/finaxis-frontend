@@ -9,11 +9,10 @@ backend: each gap is handled in the UI and listed here so that it can be raised 
 - Each pull request of the module adds the gaps its own pages meet.
 - Companion: [`superpowers/specs/2026-12-30-deposits-module-design.md`](superpowers/specs/2026-12-30-deposits-module-design.md).
 
-## DG-1 (P2): no list of the rules that wait for approval
+## DG-1 (P2): no list of the rules that wait for approval (closed by the approvals list)
 
-`GET /tenant/savings-products/{id}/versions` and its `bosa` twin list one product's versions and take no status, so an approver can't be
-told how many wait across products. The one approvals list planned for every kind of deposit request closes this.
-**Workaround:** the products list says "New rules waiting" beside each product that has some.
+**Closed** by `GET /deposits/approvals` and its `/pending-count`, one list of every kind of deposit request that waits, with new rules among
+them. Deploy the platform release that has it before the Approvals page: without it that page shows an error, and Home says it couldn't count.
 
 ## DG-2 (P2): the product lists carry no rules
 
@@ -53,3 +52,9 @@ page. When the account has moved to another page meanwhile, it says so and links
 
 `GET /deposits/savings-withdrawals` carries `payout_id` but not the payout's state, and names the member by id only.
 **Workaround:** one payout read for each row, for a reader who can open payouts, and one member read, each at most the page's size.
+
+## DG-9 (P2): an account doesn't say that a request about it waits
+
+Neither the account nor its list says so, and `GET /deposits/savings-account-requests` and its `bosa` twin filter by status only.
+**Workaround:** the record looks for its own among the newest 100 that wait in the family. Past those it can't be sure, offers the acts, and
+the platform refuses a second request, which the page explains.

@@ -373,6 +373,16 @@ const GUARDED_SWITCHES = [
     'When on, the person who proposed a settlement account cannot approve it. When off, they may if they hold the approval permission, and the approval is audited as high severity.',
   ],
   [
+    'require_maker_checker_for_deposit_accounts',
+    'Require maker-checker for freezing and releasing deposit accounts',
+    'When on, the person who asked to freeze or release a deposit or savings account cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.',
+  ],
+  [
+    'require_maker_checker_for_deposit_holds',
+    'Require maker-checker for legal holds on deposits',
+    "When on, the person who asked to hold a member's deposits under a legal order, or to end such a hold, cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.",
+  ],
+  [
     'require_maker_checker_for_deposit_products',
     'Require maker-checker for deposit and savings products',
     "When on, the person who proposed a deposit or savings product's terms cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.",

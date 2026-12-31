@@ -18,11 +18,13 @@ import type {
   FakeShareMovement,
   FakeShareTransfer,
   FakeDepositAccount,
+  FakeDepositHold,
   FakeDepositMovement,
   FakeDepositOpeningLine,
   FakeDepositProduct,
   FakeDepositProductType,
   FakeDepositProductVersion,
+  FakeDepositRequest,
   FakeShareProductVersion,
   FakeMessageTemplate,
   FakeBalanceWatchThreshold,
@@ -5633,6 +5635,78 @@ function depositTransfersScenario(): RunState {
   };
 }
 
+/** `deposit-requests`. */
+export const DEPOSIT_REQUEST_IDS = {
+  /** Asked by the checker: to freeze the recorded member's everyday savings. */
+  freeze: '60600000-0000-4000-8000-000000000001',
+  /** Asked by the checker: a legal hold on the member deposits of Westlands. */
+  legalHold: '60600000-0000-4000-8000-000000000002',
+  /** Asked by the reader. */
+  own: '60600000-0000-4000-8000-000000000003',
+  rejected: '60600000-0000-4000-8000-000000000004',
+} as const;
+
+/** Someone who asks and approves, with requests of theirs and of the checker, new savings rules that
+ * wait, and a pledge, a legal hold and a pledge given back on the recorded member's deposits. */
+function depositRequestsScenario(): RunState {
+  const state = depositAccountsScenario(
+    ...[...VIEWS_DEPOSITS, ...KEEPS_DEPOSITS, 'savings_product.approve', 'journal.post'],
+    ...['bosa_deposit.approve', 'savings.approve'],
+  );
+  const { deposits, savings, westlands, frozen, schoolFees } = DEPOSIT_ACCOUNT_IDS;
+  const request = (
+    id: string,
+    accountId: string,
+    kind: FakeDepositRequest['kind'],
+    more: Partial<FakeDepositRequest> = {},
+  ): FakeDepositRequest => ({
+    ...{ id, accountId, kind, status: 'PENDING', reason: 'The member reported a stolen phone' },
+    ...{ holdAmount: null, holdReference: null, holdId: null },
+    ...{ requestedBy: IDS.checker, requestedAt: '2026-08-28T07:15:00Z' },
+    ...{ decidedBy: null, decidedAt: null, decisionReason: null },
+    ...more,
+  });
+  const hold = (
+    serial: number,
+    kind: FakeDepositHold['kind'],
+    amount: string,
+    reference: string,
+    endedAt: string | null = null,
+  ): FakeDepositHold => ({
+    ...{ id: `60700000-0000-4000-8000-00000000000${String(serial)}`, accountId: deposits },
+    ...{ kind, amount, reference, endedAt, status: endedAt === null ? 'ACTIVE' : 'RELEASED' },
+    createdAt: `2026-0${String(serial + 2)}-10T08:00:00Z`,
+  });
+  return {
+    ...state,
+    depositProductVersions: [
+      ...(state.depositProductVersions ?? []),
+      ...(depositsScenario(IDS.checker).depositProductVersions ?? []).filter(
+        ({ id }) => id === DEPOSIT_IDS.ordinaryPending,
+      ),
+    ],
+    depositRequests: [
+      request(DEPOSIT_REQUEST_IDS.freeze, savings, 'FREEZE'),
+      request(DEPOSIT_REQUEST_IDS.legalHold, westlands, 'PLACE_HOLD', {
+        ...{ holdAmount: '8000.00', holdReference: 'HCCC E214 of 2026' },
+        ...{ reason: 'Order received from the court', requestedAt: '2026-08-27T11:40:00Z' },
+      }),
+      request(DEPOSIT_REQUEST_IDS.own, frozen, 'UNFREEZE', {
+        ...{ requestedBy: IDS.jane, reason: 'The member came in with their ID' },
+      }),
+      request(DEPOSIT_REQUEST_IDS.rejected, schoolFees, 'FREEZE', {
+        ...{ status: 'REJECTED', decidedBy: IDS.jane, decidedAt: '2026-08-20T09:30:00Z' },
+        ...{ decisionReason: 'The phone was found', requestedAt: '2026-08-20T08:00:00Z' },
+      }),
+    ],
+    depositHolds: [
+      hold(1, 'LOAN_COLLATERAL', '20000.00', 'LN-000214'),
+      hold(2, 'LEGAL', '10000.00', 'MCCC E77 of 2026'),
+      hold(3, 'GUARANTEE_LIEN', '5000.00', 'LN-000198', '2026-07-31T09:00:00Z'),
+    ],
+  };
+}
+
 const VIEWS_DEPOSITS = ['bosa_deposit.view', 'savings.view'];
 const KEEPS_DEPOSITS = ['bosa_deposit.maintain', 'savings.maintain', 'bylaw.view'];
 
@@ -10220,6 +10294,18 @@ const BUILDERS = {
     ...depositAccountsScenario(...VIEWS_DEPOSITS, ...KEEPS_DEPOSITS),
     bylaws: bylawsScenario().bylaws,
   }),
+  // #588 and #590: requests about accounts, what is held, and the approvals.
+  'deposit-requests': depositRequestsScenario,
+  'deposit-requests-self-approval': () => {
+    const state = depositRequestsScenario();
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        storedSetting('require_maker_checker_for_deposit_accounts', 'false'),
+      ],
+    };
+  },
   'deposit-accounts-savings-only': () => depositAccountsScenario('savings.view'),
   'deposit-accounts-bosa-only': () => depositAccountsScenario('bosa_deposit.view'),
   // #595: someone who takes savings out, and a reader of the same withdrawals.

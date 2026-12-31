@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
-import { parsePaymentApprovalQuery, paymentApprovalsApiPath } from './approval-query';
+import { parseApprovalQuery } from '@/lib/approval-kinds';
+import { paymentApprovalsApiPath } from './approval-query';
 import {
   approvalAmount,
   decidableBranches,
   decidableKinds,
   describePaymentApproval,
-  waitedFor,
 } from './approval-rules';
 
 const RECORD = '5f000000-0000-4000-8000-000000000001';
@@ -95,23 +95,11 @@ describe('a request that waits', () => {
     expect(amount('PAYOUT', '1500.00')).toBe('KES\u00a01,500.00');
     expect(amount('SETTLEMENT_ACCOUNT', null)).toBe('');
   });
-
-  it.each([
-    ['2026-09-07T09:59:40Z', 'Just now'],
-    ['2026-09-07T10:05:00Z', 'Just now'],
-    ['2026-09-07T09:59:00Z', '1 minute'],
-    ['2026-09-07T09:01:00Z', '59 minutes'],
-    ['2026-09-07T08:30:00Z', '1 hour'],
-    ['2026-09-06T10:00:00Z', '1 day'],
-    ['2026-09-04T09:00:00Z', '3 days'],
-  ])('since %s has waited %s', (since, text) => {
-    expect(waitedFor(since, new Date('2026-09-07T10:00:00Z'))).toBe(text);
-  });
 });
 
 describe('the list’s address', () => {
   const query = (search: string) =>
-    paymentApprovalsApiPath(parsePaymentApprovalQuery(new URLSearchParams(search), ['PAYOUT']));
+    paymentApprovalsApiPath(parseApprovalQuery(new URLSearchParams(search), ['PAYOUT']));
 
   it('asks for what the filters say', () => {
     expect(query(`type=PAYOUT&branch_id=${NAKURU}&own=true&page=2`)).toBe(
