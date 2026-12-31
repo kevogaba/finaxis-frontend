@@ -7,7 +7,8 @@ vi.mock('./deposit-account-service', () => ({
 }));
 
 const { readWholeStatement } = await import('./statement-actions');
-const read = () => readWholeStatement('savings', 'account', '2026-02-01', '2026-02-28');
+const ACCOUNT = '61200000-0000-4000-8000-000000000001';
+const read = () => readWholeStatement('savings', ACCOUNT, '2026-02-01', '2026-02-28');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -26,7 +27,7 @@ describe('readWholeStatement', () => {
       statement: { openingBalance: '10000.00', closingBalance: '11000.00', nextCursor: null },
     });
     expect(whole.kind === 'ready' && whole.statement.lines).toHaveLength(2);
-    expect(getDepositStatement).toHaveBeenLastCalledWith('savings', 'account', {
+    expect(getDepositStatement).toHaveBeenLastCalledWith('savings', ACCOUNT, {
       from: '2026-02-01',
       to: '2026-02-28',
       cursor: 'next',
@@ -47,5 +48,17 @@ describe('readWholeStatement', () => {
       .mockResolvedValueOnce(statementFixture({ nextCursor: 'next' }))
       .mockRejectedValueOnce(new Error('stale'));
     expect(await read()).toEqual({ kind: 'unavailable' });
+  });
+  it('reads nothing for what is no family, account or date', async () => {
+    const [from, to] = ['2026-02-01', '2026-02-28'];
+    const refused = [
+      readWholeStatement('constructor' as 'savings', ACCOUNT, from, to),
+      readWholeStatement('savings', `${ACCOUNT}/../other`, from, to),
+      readWholeStatement('savings', ACCOUNT, '../01', to),
+      readWholeStatement('savings', ACCOUNT, from, `${to}&size=1`),
+    ];
+    for (const answer of await Promise.all(refused))
+      expect(answer).toEqual({ kind: 'unavailable' });
+    expect(getDepositStatement).not.toHaveBeenCalled();
   });
 });
