@@ -423,6 +423,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   The savings a teller can pay (`savingsToPay` in `modules/payments/payouts`: those among the newest 100 cash payouts that wait, saying so
   when there are more, PG-22) are a fifty-sixth, named exception: a bounded lookup, no licence for an unbounded list. The other cash
   payouts are paginated (platform #595).
+  Which rules apply to each product on a page of deposit or savings products (`rulesOf` in `modules/deposits/products`: the newest 100
+  versions of each, at most the page's size, because the platform's list names no rules, DG-2, DG-3) and the rules form's mapping set picker
+  (one page of 100 approved sets, saying so when there are more) are a fifty-seventh, named exception: lookups and a picker's option set, no
+  licence for an unbounded list. The products and a product's versions are paginated (plan
+  `docs/superpowers/plans/2026-12-30-deposits-02-products.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -553,6 +558,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   page always says what the till should hold. Everything that waits for a decision is one list, `/payments/approvals`, which leaves out
   what the reader asked for: **a new kind of payments approval joins `PAYMENT_APPROVAL_KINDS`** in `approval-rules.ts`, with the page it
   is decided on. The platform's gaps: `docs/backend-payment-gaps.md`.
+- Deposits and savings (`/deposits`) is a route-level workspace too, wired as Payments is. Its two families never mix (platform ADR 0068):
+  **savings** (FOSA) can be taken out, and **member deposits** (BOSA) never can, on any page. Each family has its own tab, routes and
+  permissions, all named in one place, `modules/deposits/families.ts`; nothing adds the two together. Products and their rules are checked
+  tenant-wide. A product's rules in force are found by date (`currentRules`): once a later version is approved, the one still in force is
+  already superseded. The platform's gaps: `docs/backend-deposit-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person
   approved: `dayGate` (`modules/administration/business-date/override-rules.ts`) decides what the page offers. **A new readiness check gets
   its words in `readiness-rules.ts` and the page that settles it in `readiness-links.ts`.** A missing statement, unidentified money or a

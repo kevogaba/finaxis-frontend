@@ -39,6 +39,7 @@ export type MakerCheckerKind =
   | 'share_transfers'
   | 'share_reversals'
   | 'dividends'
+  | 'deposit_products'
   | 'settlement_accounts'
   | 'till_variances'
   | 'cash_transfers'

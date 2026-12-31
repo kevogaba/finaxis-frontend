@@ -210,6 +210,26 @@ receipt.view VIEW      TENANT   LOW      payments   -                         Vi
 receipt.record MUTATION TENANT  MEDIUM   payments   receipt.view              Record receipts
 receipt.request_reversal MUTATION TENANT MEDIUM payments receipt.view          Request receipt reversals
 receipt.approve_reversal MUTATION TENANT HIGH payments receipt.view            Approve receipt reversals
+bosa_product.view VIEW TENANT LOW deposits - View BOSA deposit products
+bosa_product.propose MUTATION TENANT MEDIUM deposits bosa_product.view Propose BOSA deposit products
+bosa_product.approve MUTATION TENANT HIGH deposits bosa_product.view Approve BOSA deposit products
+savings_product.view VIEW TENANT LOW deposits - View savings products
+savings_product.propose MUTATION TENANT MEDIUM deposits savings_product.view Propose savings products
+savings_product.approve MUTATION TENANT HIGH deposits savings_product.view Approve savings products
+bosa_deposit.view VIEW TENANT LOW deposits - View BOSA deposit accounts
+bosa_deposit.maintain MUTATION TENANT MEDIUM deposits bosa_deposit.view,member.view Maintain BOSA deposit accounts
+bosa_deposit.approve MUTATION TENANT HIGH deposits bosa_deposit.view Approve BOSA account requests
+savings.view VIEW TENANT LOW deposits - View savings accounts
+savings.maintain MUTATION TENANT MEDIUM deposits member.view,savings.view Maintain savings accounts
+savings.approve MUTATION TENANT HIGH deposits savings.view Approve savings account requests
+savings.transfer MUTATION TENANT HIGH deposits savings.view Transfer savings
+bosa_interest.prepare MUTATION TENANT MEDIUM deposits bosa_deposit.view Declare BOSA interest
+bosa_interest.approve MUTATION TENANT HIGH deposits bosa_deposit.view Approve BOSA interest
+savings.withdraw MUTATION TENANT HIGH deposits savings.view Withdraw savings
+unclaimed_asset.manage MUTATION TENANT MEDIUM deposits savings.view Manage unclaimed savings
+unclaimed_asset.approve MUTATION TENANT HIGH deposits savings.view Approve the end of unclaimed savings
+bosa_deposit.offset MUTATION TENANT HIGH deposits bosa_deposit.view Set member deposits off against a loan
+savings.offset MUTATION TENANT HIGH deposits savings.view Set savings off against a loan
 `;
 
 export interface CatalogueEntry {

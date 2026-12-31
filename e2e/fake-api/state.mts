@@ -717,6 +717,53 @@ export interface FakeMessageTemplate {
 }
 
 /** A by-law version (platform V77, #534). Dates are ISO here and `dd-MM-yyyy` on the wire. */
+/** `deposit_product` (V126), of either family: only member deposits (BOSA) have the first type. */
+export type FakeDepositProductType =
+  'MEMBER_DEPOSIT' | 'ORDINARY' | 'TARGET' | 'CHILDREN' | 'HOLIDAY' | 'FIXED' | 'CALL';
+export interface FakeDepositProduct {
+  id: string;
+  organisationId: string;
+  code: string;
+  name: string;
+  productType: FakeDepositProductType;
+  currencyCode: string;
+  createdAt: string;
+}
+
+/** `deposit_product_version` (V126). Dates are ISO here and `dd-MM-yyyy` on the wire. */
+export interface FakeDepositProductVersion {
+  id: string;
+  productId: string;
+  versionNumber: number;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  effectiveTo: string | null;
+  terms: {
+    effectiveFrom: string;
+    dayCount: 'ACTUAL_365' | 'ACTUAL_360' | 'ACTUAL_ACTUAL';
+    mappingSetId: string;
+    minimumInterestBalance: string;
+    interestPayment: 'NONE' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY' | 'AT_MATURITY';
+    rateTiers: { from: string; rate: string }[];
+    tierMethod: 'WHOLE' | 'SLICE' | null;
+    minimumBalance: string;
+    withdrawalLimitCount: number | null;
+    withdrawalsFrom: number | null;
+    withdrawalsTo: number | null;
+    charges: Record<'withdrawal' | 'monthly' | 'belowMinimum', string | null> | null;
+    dormancyMonths: number | null;
+    termMonthsMin: number | null;
+    termMonthsMax: number | null;
+    callNoticeDays: number | null;
+    earlyInterestPercent: string | null;
+  };
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  rowVersion: number;
+}
+
 /** `share_product` (V101). */
 export interface FakeShareProduct {
   id: string;
@@ -1933,6 +1980,10 @@ export interface RunState {
   authorityLimits?: FakeAuthorityLimit[];
   /** The tenant's by-law versions (#534, V77). */
   bylaws?: FakeBylawVersion[];
+  depositProducts?: FakeDepositProduct[];
+  depositProductVersions?: FakeDepositProductVersion[];
+  /** The bound pack's `deposit_product_types_allowed`, which no pack version states yet. */
+  depositPack?: { productTypesAllowed: readonly FakeDepositProductType[] };
   shareProducts?: FakeShareProduct[];
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */
