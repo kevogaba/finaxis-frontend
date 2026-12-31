@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@hookform/resolvers": "^7.0.29",
+    "@hookform/resolvers": "^7.0.36",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^7.0.1",
