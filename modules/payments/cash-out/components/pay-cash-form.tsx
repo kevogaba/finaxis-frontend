@@ -18,6 +18,7 @@ export function PayCashForm({
   amount,
   currencyCode,
   approvalId,
+  aboveLimit = false,
   who,
   contextOrganisationId,
 }: {
@@ -28,6 +29,8 @@ export function PayCashForm({
   currencyCode: string;
   /** What lets the teller pay more than their own limit. */
   approvalId?: string;
+  /** Whether the platform just said that this is above the teller's limit. */
+  aboveLimit?: boolean;
   /** The member, as a request for approval names them. */
   who: string;
   contextOrganisationId: string;
@@ -46,7 +49,7 @@ export function PayCashForm({
   return (
     <>
       {/* Beside the form, not in it: a dialog's submit would send the form too. */}
-      {state.failure?.code === 'payments.authority_limit_exceeded' && (
+      {(aboveLimit || state.failure?.code === 'payments.authority_limit_exceeded') && (
         <AskApproval
           sessionId={sessionId}
           payoutId={payoutId}

@@ -18,7 +18,7 @@ export function branchRefusal(
     : `Select ${branchName} at the top of the page to work on this till.`;
 }
 
-export type DayAct = 'take' | 'pay' | 'send' | 'count' | 'resume' | 'close';
+export type DayAct = 'take' | 'pay' | 'savings' | 'send' | 'count' | 'resume' | 'close';
 
 const holdsCash = ({ till }: HeldTill) => compareAmounts(till.cashBalance, '0') > 0;
 
@@ -44,7 +44,7 @@ export function dayActs(
         note: 'This day is over. Count the till and close it before you open another.',
       };
     }
-    const pays: DayAct[] = till.kind === 'TILL' && holdsCash(held) ? ['pay'] : [];
+    const pays: DayAct[] = till.kind === 'TILL' && holdsCash(held) ? ['pay', 'savings'] : [];
     if (till.overLimit) {
       return {
         acts: ['send', ...pays, 'count'],

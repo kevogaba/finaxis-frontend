@@ -6,13 +6,15 @@ import type { WithdrawalOutlook } from './withdrawal-contract';
 
 /** The forms that take savings out, read by the forms and by their Server Actions. */
 
+/** Who signed for a member that isn't one person. */
+export const signedByField = z.array(z.uuid()).max(50);
+
 const paymentShape = {
   channel: z.enum([PREFERRED, ...PAYOUT_CHANNELS], 'Choose how the member is paid.'),
-  /** Who signed for a member that isn't one person. */
-  signedBy: z.array(z.uuid()).max(50),
+  signedBy: signedByField,
 };
 
-const requireSigners = (
+export const requireSigners = (
   { signedBy }: { signedBy: readonly string[] },
   required: number | null,
   context: z.RefinementCtx,
@@ -55,11 +57,12 @@ export const payNoticeSchema = (required: number | null) =>
 export type PayNoticeValues = z.output<ReturnType<typeof payNoticeSchema>>;
 
 /** What the Server Action checks again: the platform knows the limits. */
+export const amountField = z
+  .string()
+  .trim()
+  .regex(/^\d{1,17}(\.\d{1,6})?$/, 'Enter an amount, such as 1500.');
 export const sentWithdrawalSchema = z.object({
-  amount: z
-    .string()
-    .trim()
-    .regex(/^\d{1,17}(\.\d{1,6})?$/, 'Enter an amount, such as 1500.'),
+  amount: amountField,
   ...paymentShape,
 });
 export const sentPaymentSchema = z.object(paymentShape);

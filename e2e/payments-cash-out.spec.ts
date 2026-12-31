@@ -70,6 +70,13 @@ test.describe('cash paid out at a till', () => {
     await enterAdmin(page, '/payments/till', { heading: 'Front counter' });
     await page.goto(`${PATH}/${PAYOUT_IDS.large}`);
     await expect(mainText(page, /^Your till holds less than this/)).toBeVisible();
+    // Savings that left the account just before still say so, and where the payout waits.
+    await page.goto(`${PATH}/${PAYOUT_IDS.large}?taken=1`);
+    await expect(mainText(page, /^The money left the savings account/)).toBeVisible();
+    await expect(link(page, /^See payout/)).toHaveAttribute(
+      'href',
+      `/payments/payouts/${PAYOUT_IDS.large}`,
+    );
     await page.goto(`${PATH}/${PAYOUT_IDS.cash}`);
     await expect(mainText(page, /^It waits for a second person/)).toBeVisible();
     // The payout’s own page offers it only when this till can pay it.

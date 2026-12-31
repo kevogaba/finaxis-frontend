@@ -452,6 +452,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   there are more) and what they owe, which the platform answers whole, are a sixty-second, named exception: a picker's option set and one
   member's own bounded set, no licence for an unbounded list. What moves money for good asks once more with `LastQuestion`, and the form
   behind it sends with its one idempotency key (plan `docs/superpowers/plans/2026-12-30-deposits-07-moving.md`).
+  The savings a member can take out at the till (`savingsAtTill`: their first 10 open accounts at the till's branch, saying so when there are
+  more, each with what may leave it) are a sixty-third, named exception: a picker's option set, no licence for an unbounded list. Taking
+  savings out in cash is two writes, the withdrawal under the form's key and the payment under one derived from it, so a second try finishes
+  the first and never takes the money twice (plan `docs/superpowers/plans/2026-12-30-deposits-08-till.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

@@ -20,7 +20,7 @@ export const takeOutPath = (accountId: string) => `${accountPath('savings', acco
 
 export const SCOPED_WITHDRAWALS_NOTE = 'Only withdrawals of branches you can view are shown.';
 
-const WITHDRAW = 'savings.withdraw';
+export const WITHDRAW = 'savings.withdraw';
 export const TRANSFER = 'savings.transfer';
 export type TakingCode = typeof WITHDRAW | typeof TRANSFER;
 
@@ -131,6 +131,15 @@ export function leftAfter(amount: string, limits: Limits): string | null {
   if (limits.charge === null) return left;
   const free = subtractAmounts(limits.available, amount);
   return subtractAmounts(left, compareAmounts(limits.charge, free) > 0 ? free : limits.charge);
+}
+
+/** The same in words, for whoever takes it out. */
+export function whatStays(amount: string, limits: Limits): string | null {
+  const left = leftAfter(amount, limits);
+  if (left === null) return null;
+  const { charge, currencyCode } = limits;
+  const after = charge === null ? '' : ` after a charge of ${formatMoney(charge, currencyCode)}`;
+  return `${formatMoney(left, currencyCode)} stays in the account${after}.`;
 }
 
 /** The day `days` after an ISO date. */

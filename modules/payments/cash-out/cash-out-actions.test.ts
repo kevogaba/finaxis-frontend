@@ -60,14 +60,19 @@ beforeEach(() => {
 describe('finding who is paid', () => {
   it('searches in the body and puts only the id in the address', async () => {
     apiSearch.mockResolvedValue({ items: [{ id: MEMBER }] });
-    await expect(findPayee(null, form({ memberNumber: 'GF-000001' }))).rejects.toThrow(
-      `REDIRECT:/payments/till/pay?member=${MEMBER}`,
-    );
+    await expect(
+      findPayee(null, form({ memberNumber: 'GF-000001' }, { to: 'cash' })),
+    ).rejects.toThrow(`REDIRECT:/payments/till/pay?member=${MEMBER}`);
+    await expect(
+      findPayee(null, form({ memberNumber: 'GF-000001' }, { to: 'savings' })),
+    ).rejects.toThrow(`REDIRECT:/payments/till/savings?member=${MEMBER}`);
   });
 
   it('says when nobody has the number', async () => {
     apiSearch.mockResolvedValue({ items: [] });
-    await expect(findPayee(null, form({ memberNumber: 'X' }))).resolves.toMatchObject({
+    await expect(
+      findPayee(null, form({ memberNumber: 'X' }, { to: 'cash' })),
+    ).resolves.toMatchObject({
       fieldErrors: { memberNumber: expect.any(String) as string },
     });
   });
