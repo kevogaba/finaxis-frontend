@@ -40,6 +40,8 @@ describe('AppLoading', () => {
     ['/deposits/requests/savings/1', 'record'],
     ['/deposits/accounts/savings/1/holds', 'record'],
     ['/deposits/accounts/savings/1/terms', 'record'],
+    ['/deposits/accounts/savings/1/instructions', 'record'],
+    ['/deposits/accounts/savings/1/instructions/new', 'form'],
     ['/deposits/accounts/savings/1/place', 'form'],
     ['/deposits/accounts/savings/1/term-end', 'form'],
     ['/deposits/accounts/savings/1/end-early', 'form'],

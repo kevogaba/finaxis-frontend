@@ -58,3 +58,10 @@ page. When the account has moved to another page meanwhile, it says so and links
 Neither the account nor its list says so, and `GET /deposits/savings-account-requests` and its `bosa` twin filter by status only.
 **Workaround:** the record looks for its own among the newest 100 that wait in the family. Past those it can't be sure, offers the acts, and
 the platform refuses a second request, which the page explains.
+
+## DG-10 (P3): one standing instruction can't be read by itself, and the list doesn't say how the last time went
+
+`GET .../savings-accounts/{account_id}/standing-instructions` is the only read of an instruction, and it carries neither its last due date's
+result nor anything to filter by.
+**Workaround:** an instruction's page looks for it among the account's newest 100 and says so when it isn't there; the list reads the newest
+day of each row, at most the page's size.

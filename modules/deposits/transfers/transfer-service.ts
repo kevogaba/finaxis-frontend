@@ -13,24 +13,33 @@ import { accountLabel, destinationsOf, type Destination } from './transfer-rules
 /** The most accounts of one family the form offers. */
 const MOST_ACCOUNTS = 100;
 
-/** The member's other accounts that money can go into, of the branches the reader may view. A read that
- * fails rejects: having no other account is something else. */
-export async function memberDestinations(
-  from: DepositAccount,
+/** The member's accounts of each family, of the branches the reader may view, and whether some are left
+ * out because there are too many. A read that fails rejects: having no other account is something else. */
+export async function memberAccounts(
+  memberId: string,
   holder: PermissionHolder,
-): Promise<{ destinations: Destination[]; outOfReach: number; more: boolean }> {
+): Promise<Record<DepositFamily, DepositAccount[]> & { more: boolean }> {
   const read = async (family: DepositFamily) => {
     if (!viewsAccounts(holder, family)) return { items: [], more: false };
-    const query = { memberId: from.memberId, page: 0, size: MOST_ACCOUNTS };
+    const query = { memberId, page: 0, size: MOST_ACCOUNTS };
     const { items, page } = await listDepositAccounts(family, query);
     return { items, more: page.totalItems > items.length };
   };
   const [savings, bosa] = await Promise.all([read('savings'), read('bosa')]);
+  return { savings: savings.items, bosa: bosa.items, more: savings.more || bosa.more };
+}
+
+/** The member's other accounts that money can go into, of the branches the reader may view. */
+export async function memberDestinations(
+  from: DepositAccount,
+  holder: PermissionHolder,
+): Promise<{ destinations: Destination[]; outOfReach: number; more: boolean }> {
+  const { more, ...accounts } = await memberAccounts(from.memberId, holder);
   return {
-    ...destinationsOf(from, { savings: savings.items, bosa: bosa.items }, (branchId) =>
+    ...destinationsOf(from, accounts, (branchId) =>
       reachesBranches(holder, from.branchId, [branchId]),
     ),
-    more: savings.more || bosa.more,
+    more,
   };
 }
 

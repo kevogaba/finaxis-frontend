@@ -9,7 +9,7 @@ import { uuidSchema } from '@/lib/api/wire';
 import { DepositProblemPage } from '../components/deposit-problem';
 import type { DepositFamily } from '../families';
 import { viewsAccounts } from '../deposits-permissions';
-import type { DepositAccountRecord } from './deposit-account-contract';
+import type { DepositAccount, DepositAccountRecord } from './deposit-account-contract';
 import { changesAccount } from './deposit-account-rules';
 import { getDepositAccount } from './deposit-account-service';
 
@@ -28,7 +28,10 @@ export async function accountToChange(
   accountId: string,
   title: string,
   /** What lets the reader do it, when that is not keeping accounts. */
-  allows: { at: typeof changesAccount; refusal: string } = {
+  allows: {
+    at: (holder: PermissionHolder, family: DepositFamily, account: DepositAccount) => boolean;
+    refusal: string;
+  } = {
     at: changesAccount,
     refusal: "Your role doesn't let you change accounts of this branch.",
   },
