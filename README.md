@@ -214,7 +214,8 @@ app/
 │   │                            # bank accounts and mobile money floats (accounts/) and how each bank and employer lays out its files
 │   │                            # (file-layouts/), two tabs under one header ((set-up)/)
 │   ├── deposits/              # Deposits and savings workspace (tenant contexts): the members' accounts
-│   │                            # (accounts/, with an account's Overview and Statement) and the products
+│   │                            # (accounts/, with an account's Overview, Statement and Monthly amount,
+│   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
@@ -350,7 +351,7 @@ modules/
 │                                # in the browser, Server Actions and the form)
 ├── deposits/                  # Deposits module: access check, navigation, what differs between the two
 │                                # families (families.ts), accounts/ (contract, query, rules, service, the
-│                                # statement on paper) and products/ (contract, rules in words, form
+│                                # statement on paper, the forms that open and change an account) and products/ (contract, rules in words, form
 │                                # schemas, service, Server Actions and the forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,

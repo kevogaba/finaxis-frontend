@@ -434,6 +434,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   list. The accounts, an account's movements and its statement are paginated, and the member of each row is one read, because the platform
   names none (DG-5). A member's Deposits tab is paginated too, one page number for both families (plan
   `docs/superpowers/plans/2026-12-30-deposits-03-accounts.md`).
+  What can be opened for a member (`openingOptions` in `modules/deposits/accounts/opening-service.ts`: the first 20 products of each family,
+  one read of the rules each, less the member deposits already held, saying so when there are more) and the monthly amount that counts now
+  (`monthlyAmountNow`: among the newest 100 agreed) are a fifty-ninth, named exception: a picker's option set and a lookup, no licence for an
+  unbounded list. The monthly amounts are paginated (plan `docs/superpowers/plans/2026-12-30-deposits-04-open-account.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -571,7 +575,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   already superseded. Accounts are read target-aware (`viewsAccounts`, `canAnywhere`): say when a reader gets their own branches only, and
   add nothing up for them. What can be used of an account is never its balance, because pledges and legal orders keep a part. A printed
   statement carries the member's number and never their name, and `readWholeStatement` is a Server Action that only reads, because paper needs
-  every page. The platform's gaps: `docs/backend-deposit-gaps.md`.
+  every page. An account opens in the member's home branch and is changed at its own (`opensFor`, `changesAccount`), with no second person
+  and nothing posted, so the selected branch doesn't matter beyond giving the permission. The platform's gaps:
+  `docs/backend-deposit-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person
   approved: `dayGate` (`modules/administration/business-date/override-rules.ts`) decides what the page offers. **A new readiness check gets
   its words in `readiness-rules.ts` and the page that settles it in `readiness-links.ts`.** A missing statement, unidentified money or a

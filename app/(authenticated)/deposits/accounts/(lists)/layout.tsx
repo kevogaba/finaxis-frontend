@@ -4,6 +4,8 @@ import { permissionHolder } from '@/auth/permissions';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { TabContent } from '@/components/data-display/tab-content';
 import { PageHeader } from '@/components/shell/page-header';
+import { OpenAccountAction } from '@/modules/deposits/accounts/components/open-account-action';
+import { opensAccounts } from '@/modules/deposits/accounts/deposit-account-rules';
 import { accountFamilies } from '@/modules/deposits/deposits-permissions';
 import { familyInfo } from '@/modules/deposits/families';
 
@@ -17,6 +19,7 @@ export default async function DepositAccountsLayout({ children }: { children: Re
         eyebrow="Deposits and savings"
         title="Accounts"
         description="What each member saves. Savings can be taken out. Member deposits are paid back only when the member leaves."
+        actions={opensAccounts(holder) && <OpenAccountAction />}
       />
       <RecordTabs
         label="Families of accounts"

@@ -21,6 +21,7 @@ interface FamilyInfo {
   /** The version's own name for its product on the wire. */
   productIdKey: 'savings_product_id' | 'bosa_product_id';
   accountView: string;
+  accountMaintain: string;
   productView: string;
   productPropose: string;
   productApprove: string;
@@ -39,6 +40,7 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
     versionsApi: '/api/v1/tenant/savings-product-versions',
     productIdKey: 'savings_product_id',
     accountView: 'savings.view',
+    accountMaintain: 'savings.maintain',
     productView: 'savings_product.view',
     productPropose: 'savings_product.propose',
     productApprove: 'savings_product.approve',
@@ -55,6 +57,7 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
     versionsApi: '/api/v1/tenant/bosa-product-versions',
     productIdKey: 'bosa_product_id',
     accountView: 'bosa_deposit.view',
+    accountMaintain: 'bosa_deposit.maintain',
     productView: 'bosa_product.view',
     productPropose: 'bosa_product.propose',
     productApprove: 'bosa_product.approve',

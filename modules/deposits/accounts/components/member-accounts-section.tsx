@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -26,6 +27,7 @@ interface MemberAccountsSectionProps {
   /** Whether the reader sees some branches only. */
   scoped: boolean;
   branchLabel: (branchId: string) => string;
+  actions?: ReactNode;
 }
 
 /** What one member holds in one family. Server Component. */
@@ -35,6 +37,7 @@ export function MemberAccountsSection({
   totalItems,
   scoped,
   branchLabel,
+  actions,
 }: MemberAccountsSectionProps) {
   const total = totalHeld(accounts, !scoped && accounts.length === totalItems);
   const earns = family === 'savings';
@@ -42,6 +45,7 @@ export function MemberAccountsSection({
   return (
     <SectionCard
       title={title}
+      actions={actions}
       description={
         scoped ? `${DESCRIPTIONS[family]} ${SCOPED_ACCOUNTS_NOTE}` : DESCRIPTIONS[family]
       }

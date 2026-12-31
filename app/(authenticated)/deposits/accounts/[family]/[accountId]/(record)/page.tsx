@@ -25,11 +25,13 @@ import {
   holdOf,
   interestRouteText,
   memberDepositsPath,
+  monthlyText,
 } from '@/modules/deposits/accounts/deposit-account-rules';
 import {
   getDepositAccount,
   getDepositStatement,
   listDepositMovements,
+  monthlyAmountNow,
 } from '@/modules/deposits/accounts/deposit-account-service';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyOfSlug } from '@/modules/deposits/families';
@@ -71,9 +73,10 @@ export default async function DepositAccountPage({
       }),
     );
   }
-  const [members, bylaws, now] = await Promise.all([
+  const [members, bylaws, monthly, now] = await Promise.all([
     readMembers([account.memberId], holder),
-    family === 'bosa' && account.interestRoute === null ? readBylaws(holder) : null,
+    family === 'bosa' ? readBylaws(holder) : null,
+    family === 'bosa' ? load(monthlyAmountNow(accountId, today)) : null,
     // Only a statement says what is held in all and what interest was earned so far.
     load(getDepositStatement(family, accountId, { from: today, to: today, cursor: null, size: 1 })),
   ]);
@@ -100,6 +103,17 @@ export default async function DepositAccountPage({
     ...(hold.free === null ? [] : [{ label: 'Not on hold', value: money(hold.free) }]),
     ...(savings === null
       ? [
+          ...(account.status === 'CLOSED'
+            ? []
+            : [
+                {
+                  label: 'To pay each month',
+                  value:
+                    monthly?.ok === false
+                      ? 'Couldn’t be read. Refresh the page to try again.'
+                      : monthlyText(monthly?.value ?? null, bylaws),
+                },
+              ]),
           {
             label: 'Yearly interest goes to',
             value: interestRouteText(account.interestRoute, bylaws),

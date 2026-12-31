@@ -1,10 +1,26 @@
-import { branchVisibility, canSee, requireContext, requireTenantContext } from '../access.mts';
-import type { BranchVisibility } from '../access.mts';
-import { pageOf, problem, sendJson, UUID } from '../http.mts';
-import { wireOfIso } from '../ledger.mts';
+import { randomUUID } from 'node:crypto';
+import {
+  branchVisibility,
+  canSee,
+  mutationVisibility,
+  requireAuthority,
+  requireContext,
+  requireTenantContext,
+} from '../access.mts';
+import type { AccessContext, BranchVisibility } from '../access.mts';
+import { objectBody, pageOf, problem, readBody, sendJson, UUID } from '../http.mts';
+import { sendIdempotent } from '../idempotency.mts';
+import { isoOfWire, wireOfIso } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeDepositAccount, FakeDepositMovement, RunState } from '../state.mts';
+import type {
+  FakeDepositAccount,
+  FakeDepositMovement,
+  FakeDepositPlan,
+  FakeDepositProductType,
+  RunState,
+} from '../state.mts';
+import { businessDateOf } from './fiscal-calendar.mts';
 import { invalidParameter } from './members.mts';
 import { requiredWireDate } from './reports.mts';
 import { cents, forbidden, statementPage, sumOf, wireAmount } from './share-accounts.mts';
@@ -18,18 +34,21 @@ import { cents, forbidden, statementPage, sumOf, wireAmount } from './share-acco
 interface Family {
   slug: 'bosa' | 'savings';
   view: string;
+  maintain: string;
   productParam: string;
   statuses: readonly FakeDepositAccount['status'][];
 }
 const BOSA: Family = {
   slug: 'bosa',
   view: 'bosa_deposit.view',
+  maintain: 'bosa_deposit.maintain',
   productParam: 'bosa_product_id',
   statuses: ['OPEN', 'FROZEN', 'CLOSED'],
 };
 const SAVINGS: Family = {
   slug: 'savings',
   view: 'savings.view',
+  maintain: 'savings.maintain',
   productParam: 'savings_product_id',
   statuses: ['OPEN', 'FROZEN', 'DORMANT', 'CLOSED'],
 };
@@ -305,10 +324,279 @@ function memberStatement(context: RouteContext): void {
   });
 }
 
+const refuse = (status: number, code: string, detail: string) =>
+  problem(status, `deposits.${code}`, detail);
+const invalidBody = () => problem(400, 'validation_failed', 'Validation failed.');
+
+function act(context: RouteContext, family: Family) {
+  const access = requireContext(context);
+  requireAuthority(access, [family.maintain]);
+  requireTenantContext(access);
+  const visibility = mutationVisibility(access, family.maintain);
+  return { access, visibility, unseen: () => (visibility === 'all' ? notFound() : forbidden()) };
+}
+
+function businessDay(state: RunState, access: AccessContext): string {
+  const date = businessDateOf(state, access.organisation.id);
+  if (date === null) throw refuse(409, 'business_date_missing', 'No business date.');
+  return date;
+}
+
+/** `DepositAmounts.fits`: whole cents, zero included. */
+function fitting(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{1,17}(\.\d{1,6})?$/.test(value)) throw invalidBody();
+  if (/\.\d\d\d*[1-9]/.test(value)) {
+    throw refuse(422, 'amount_invalid', 'The amount has too many decimals.');
+  }
+  return value;
+}
+
+const INTEREST_ROUTES = ['DEPOSITS', 'SAVINGS', 'CASH', 'PAYABLE'] as const;
+function interestRoute(value: unknown): FakeDepositAccount['interestRoute'] {
+  if (value === null || value === undefined) return null;
+  const route = INTEREST_ROUTES.find((each) => each === value);
+  if (!route) throw invalidBody();
+  return route;
+}
+
+/** `FamilyPolicy.problemWithDetails`: a child only for a child's savings, a goal only for those saving
+ * towards one. */
+function detailsOf(
+  raw: unknown,
+  type: FakeDepositProductType,
+  today: string,
+): Pick<FakeDepositAccount, 'name' | 'child' | 'target'> {
+  const invalid = () => refuse(422, 'account_details_invalid', 'The details do not suit the type.');
+  const day = (value: unknown) => {
+    const iso = typeof value === 'string' ? isoOfWire(value) : null;
+    if (iso === null) throw invalidBody();
+    return iso;
+  };
+  const body = objectBody(raw ?? {}, ['name', 'child', 'target']);
+  const child = body.child ? objectBody(body.child, ['name', 'born_on']) : null;
+  const target = body.target ? objectBody(body.target, ['amount', 'target_on']) : null;
+  if ((child !== null) !== (type === 'CHILDREN') || (target !== null && type !== 'TARGET')) {
+    throw invalid();
+  }
+  const details = {
+    name: typeof body.name === 'string' && body.name.trim() !== '' ? body.name.trim() : null,
+    child: child && { name: String(child.name), bornOn: day(child.born_on) },
+    target: target && { amount: fitting(target.amount), on: day(target.target_on) },
+  };
+  if ((details.child?.bornOn ?? '') > today) throw invalid();
+  if (details.target && details.target.on <= today) throw invalid();
+  return details;
+}
+
+/** The last one stated for a month counts, and is listed first. */
+const plansOf = (state: RunState, accountId: string) =>
+  (state.depositPlans ?? [])
+    .filter((plan) => plan.accountId === accountId)
+    .reverse()
+    .sort((a, b) => b.from.localeCompare(a.from));
+
+function agree(
+  state: RunState,
+  access: AccessContext,
+  account: Pick<FakeDepositAccount, 'id'>,
+  amount: string,
+  from: string,
+): FakeDepositPlan {
+  const least = state.bylaws?.find(
+    ({ status, effectiveFrom }) =>
+      status === 'APPROVED' && effectiveFrom <= businessDay(state, access),
+  )?.parameters.minimum_monthly_deposit;
+  if (least && cents(amount) < cents(least.amount)) {
+    throw refuse(422, 'plan_below_minimum', 'The monthly amount is below the by-laws.');
+  }
+  const plan: FakeDepositPlan = {
+    id: randomUUID(),
+    accountId: account.id,
+    amount,
+    from,
+    createdAt: `${businessDay(state, access)}T09:00:00Z`,
+    createdBy: access.claims.userId,
+  };
+  (state.depositPlans ??= []).push(plan);
+  return plan;
+}
+
+const open =
+  (family: Family) =>
+  async (context: RouteContext): Promise<void> => {
+    const { access, visibility, unseen } = act(context, family);
+    const { state } = context;
+    const raw = await readBody(context.req);
+    const own = family === BOSA ? ['monthly_amount', 'interest_route'] : ['details'];
+    const body = objectBody(raw, ['member_id', family.productParam, ...own]);
+    sendIdempotent(
+      context,
+      raw,
+      () => {
+        const member = state.members?.find(
+          ({ id, organisationId }) =>
+            id === body.member_id && organisationId === access.organisation.id,
+        );
+        if (!member || !canSee(visibility, member.homeBranchId)) throw unseen();
+        if (member.status !== 'ACTIVE') {
+          throw refuse(409, 'member_not_eligible', 'The member is not active.');
+        }
+        const product = state.depositProducts?.find(
+          ({ id, productType }) =>
+            id === body[family.productParam] &&
+            (productType === 'MEMBER_DEPOSIT') === (family === BOSA),
+        );
+        if (!product) throw refuse(422, 'product_unknown', 'No such product.');
+        const today = businessDay(state, access);
+        const details =
+          family === BOSA
+            ? { name: null, child: null, target: null }
+            : detailsOf(body.details, product.productType, today);
+        const monthly = body.monthly_amount ? fitting(body.monthly_amount) : null;
+        const inForce = state.depositProductVersions?.some(
+          ({ productId, status, terms, effectiveTo }) =>
+            productId === product.id &&
+            (status === 'APPROVED' || status === 'SUPERSEDED') &&
+            terms.effectiveFrom <= today &&
+            (effectiveTo === null || effectiveTo >= today),
+        );
+        if (!inForce) throw refuse(409, 'product_not_in_force', 'No terms are in force.');
+        const accounts = (state.depositAccounts ??= []);
+        const same = accounts.filter(
+          ({ memberId, productId }) => memberId === member.id && productId === product.id,
+        );
+        if (family === BOSA && same.length > 0) {
+          throw refuse(409, 'account_exists', 'The member has this account.');
+        }
+        const number = `${family === BOSA ? 'D' : 'S'}-${member.memberNumber ?? ''}-${product.code}`;
+        const account: FakeDepositAccount = {
+          id: randomUUID(),
+          organisationId: access.organisation.id,
+          accountNumber: same.length === 0 ? number : `${number}-${String(same.length + 1)}`,
+          memberId: member.id,
+          productId: product.id,
+          branchId: member.homeBranchId,
+          status: 'OPEN',
+          openedOn: today,
+          closedOn: null,
+          heldAmount: '0.00',
+          accruedInterest: '0.00',
+          interestRoute: interestRoute(body.interest_route),
+          ...details,
+          lastMemberActivityOn: family === BOSA ? null : today,
+          dormantSince: null,
+          termRunning: false,
+        };
+        if (monthly !== null) agree(state, access, account, monthly, `${today.slice(0, 7)}-01`);
+        accounts.push(account);
+        return {
+          id: account.id,
+          account_number: account.accountNumber,
+          member_id: account.memberId,
+          status: account.status,
+          row_version: 0,
+        };
+      },
+      201,
+    );
+  };
+
+/** Changes one account that is not closed, and answers it as the lists do. */
+const change =
+  (
+    family: Family,
+    fields: readonly string[],
+    produce: (
+      context: RouteContext,
+      access: AccessContext,
+      account: FakeDepositAccount,
+      body: Record<string, unknown>,
+    ) => unknown,
+    status = 200,
+  ) =>
+  async (context: RouteContext): Promise<void> => {
+    const { access, visibility, unseen } = act(context, family);
+    const id = context.params.account_id ?? '';
+    if (!UUID.test(id)) throw invalidParameter('account_id');
+    const raw = await readBody(context.req);
+    const body = objectBody(raw, fields);
+    sendIdempotent(
+      context,
+      raw,
+      () => {
+        const account = seen(context, family, access.organisation.id, visibility).find(
+          (candidate) => candidate.id === id,
+        );
+        if (!account) throw unseen();
+        if (account.status === 'CLOSED') throw refuse(409, 'account_closed', 'It is closed.');
+        return produce(context, access, account, body);
+      },
+      status,
+    );
+  };
+
+const changed = (account: FakeDepositAccount) => ({
+  id: account.id,
+  account_number: account.accountNumber,
+  member_id: account.memberId,
+  status: account.status,
+  row_version: 1,
+});
+
+const changeDetails = change(
+  SAVINGS,
+  ['name', 'child', 'target'],
+  ({ state }, access, account, body) => {
+    const { productType } = productOf(state, account);
+    Object.assign(account, detailsOf(body, productType, businessDay(state, access)));
+    return changed(account);
+  },
+);
+
+const chooseRoute = change(BOSA, ['interest_route'], (_context, _access, account, body) => {
+  account.interestRoute = interestRoute(body.interest_route);
+  return changed(account);
+});
+
+const agreePlan = change(
+  BOSA,
+  ['monthly_amount', 'effective_from'],
+  ({ state }, access, account, body) => {
+    const amount = fitting(body.monthly_amount);
+    const from = typeof body.effective_from === 'string' ? isoOfWire(body.effective_from) : null;
+    if (from === null) throw invalidBody();
+    const first = `${businessDay(state, access).slice(0, 7)}-01`;
+    const last = `${String(Number(first.slice(0, 4)) + 1)}${first.slice(4)}`;
+    if (!from.endsWith('-01') || from < first || from > last) {
+      throw refuse(422, 'plan_start_invalid', 'It starts on the first of a month within a year.');
+    }
+    const plan = agree(state, access, account, amount, from);
+    return { id: plan.id, bosa_account_id: account.id, effective_from: wireOfIso(plan.from) };
+  },
+  201,
+);
+
+function plans(context: RouteContext): void {
+  const { account } = visibleAccount(context, BOSA);
+  const page = pageOf(plansOf(context.state, account.id), context.query);
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((plan) => ({
+      id: plan.id,
+      monthly_amount: plan.amount,
+      currency_code: productOf(context.state, account).currencyCode,
+      effective_from: wireOfIso(plan.from),
+      created_at: plan.createdAt,
+      created_by: plan.createdBy,
+    })),
+  });
+}
+
 const routesOf = (family: Family): Route[] => {
   const base = `/api/v1/deposits/${family.slug}-accounts`;
   return [
     route('GET', base, list(family)),
+    route('POST', base, open(family)),
     route('GET', `${base}/:account_id`, detail(family)),
     route('GET', `${base}/:account_id/movements`, movements(family)),
     route('GET', `${base}/:account_id/statement`, statement(family)),
@@ -318,5 +606,9 @@ const routesOf = (family: Family): Route[] => {
 export const depositAccountRoutes: Route[] = [
   ...routesOf(BOSA),
   ...routesOf(SAVINGS),
+  route('PUT', '/api/v1/deposits/savings-accounts/:account_id/details', changeDetails),
+  route('PUT', '/api/v1/deposits/bosa-accounts/:account_id/interest-route', chooseRoute),
+  route('GET', '/api/v1/deposits/bosa-accounts/:account_id/contribution-plans', plans),
+  route('POST', '/api/v1/deposits/bosa-accounts/:account_id/contribution-plans', agreePlan),
   route('GET', '/api/v1/deposits/member-statements/:member_id', memberStatement),
 ];

@@ -12,8 +12,9 @@ import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
 import { MemberAccountsSection } from '@/modules/deposits/accounts/components/member-accounts-section';
+import { OpenAccountAction } from '@/modules/deposits/accounts/components/open-account-action';
 import { ACCOUNT_PAGE_SIZE } from '@/modules/deposits/accounts/deposit-account-query';
-import { memberDepositsPath } from '@/modules/deposits/accounts/deposit-account-rules';
+import { memberDepositsPath, opensFor } from '@/modules/deposits/accounts/deposit-account-rules';
 import { getMemberStatement } from '@/modules/deposits/accounts/deposit-account-service';
 import { accountFamilies } from '@/modules/deposits/deposits-permissions';
 import { FAMILIES, familyInfo } from '@/modules/deposits/families';
@@ -78,11 +79,15 @@ export default async function MemberDepositsPage({
   );
   return (
     <PageStack>
-      {sections.map(({ family, items, page }) => (
+      {sections.map(({ family, items, page }, index) => (
         <MemberAccountsSection
           key={family}
           family={family}
           accounts={items}
+          actions={
+            index === 0 &&
+            opensFor(holder, member.value).length > 0 && <OpenAccountAction memberId={memberId} />
+          }
           totalItems={page.totalItems}
           scoped={!canTenantWide(holder, familyInfo(family).accountView)}
           branchLabel={(id) => branches.get(id) ?? `Branch ${shortId(id)}`}

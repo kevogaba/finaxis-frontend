@@ -156,6 +156,7 @@ describe('UnsavedChangesProvider', () => {
 const NOTHING_TO_SAVE = [
   'modules/accounting/posting-rules/components/dry-run-form.tsx',
   'modules/accounting/posting-rules/components/preview-version-form.tsx',
+  'modules/deposits/accounts/components/find-saver-form.tsx',
   'modules/members/find/components/find-member.tsx',
   'modules/payments/cash-out/components/find-payee-form.tsx',
   'modules/payments/cash-out/components/pay-cash-form.tsx',
