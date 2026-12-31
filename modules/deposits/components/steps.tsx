@@ -3,16 +3,22 @@ import RadioButtonUncheckedOutlined from '@mui/icons-material/RadioButtonUncheck
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import type { ReactNode } from 'react';
-import type { PaymentStep } from '../interest-rules';
 
-/** What stands before the members' money, each step with its state in words. Server Component. */
-export function PaymentSteps({
+interface Step {
+  id: string;
+  label: string;
+  done: boolean;
+  detail: string;
+}
+
+/** What is done and what is left, each step with its state in words. Server Component. */
+export function Steps({
   label,
   steps,
   minuteAction,
 }: {
   label: string;
-  steps: readonly PaymentStep[];
+  steps: readonly Step[];
   /** Beside the minute: download it, attach it. */
   minuteAction?: ReactNode;
 }) {

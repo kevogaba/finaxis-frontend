@@ -24,6 +24,12 @@ describe('access to Deposits and savings', () => {
     expect(labels(atOneBranch('savings_product.view'))).toEqual([]);
   });
 
+  it('shows the unclaimed savings of one branch, and what waits for their approver', () => {
+    expect(labels(atOneBranch('savings.view'))).toContain('Unclaimed savings');
+    expect(labels(wide('bosa_deposit.view'))).not.toContain('Unclaimed savings');
+    expect(labels(wide('savings.view', 'unclaimed_asset.approve'))).toContain('Approvals');
+  });
+
   it('shows the yearly interest and what waits for its approver', () => {
     expect(labels(wide('bosa_deposit.view'))).toContain('Yearly interest');
     expect(labels(atOneBranch('bosa_deposit.view'))).not.toContain('Yearly interest');
@@ -34,7 +40,11 @@ describe('access to Deposits and savings', () => {
     expect(depositsLanding(wide('savings.view', 'savings_product.view'))).toBe(
       '/deposits/accounts',
     );
-    expect(labels(atOneBranch('savings.view'))).toEqual(['Accounts', 'Withdrawals']);
+    expect(labels(atOneBranch('savings.view'))).toEqual([
+      'Accounts',
+      'Withdrawals',
+      'Unclaimed savings',
+    ]);
     const reader = atOneBranch('bosa_deposit.view');
     expect(holdsDepositsAccess(reader)).toBe(true);
     expect(accountFamilies(reader)).toEqual(['bosa']);

@@ -452,6 +452,11 @@ const GUARDED_SWITCHES = [
     "Require a second person for a till's excess or shortage",
     'When on, a person cannot approve the excess or shortage of the till they hold. When off, they may if they supervise tills, and the approval is audited as high severity.',
   ],
+  [
+    'require_maker_checker_for_unclaimed_assets',
+    'Require maker-checker for unclaimed savings',
+    'When on, the person who proposed that unclaimed savings go to the authority or to the reserve cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.',
+  ],
 ] as const;
 for (const [key, label, description] of GUARDED_SWITCHES) {
   CATALOGUE.set(key, {

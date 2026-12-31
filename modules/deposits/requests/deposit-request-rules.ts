@@ -122,6 +122,8 @@ export function requestActs(
   { holder, userId, selectedBranchId }: Caller,
   secondPerson: SwitchState,
   branchName: string,
+  /** The account closed as unclaimed: bringing it back pays the money back into it. */
+  accountClosed = false,
 ): ProposalActs {
   if (request.status !== 'PENDING') return { acts: [] };
   const { accountApprove, accountMaintain } = familyInfo(family);
@@ -136,7 +138,7 @@ export function requestActs(
     subject: 'this',
   });
   if (
-    !posts(request.kind) ||
+    !(posts(request.kind) || (request.kind === 'REACTIVATE' && accountClosed)) ||
     request.branchId === selectedBranchId ||
     !found.acts.includes('approve')
   ) {
@@ -144,6 +146,6 @@ export function requestActs(
   }
   return {
     acts: found.acts.filter((act) => act !== 'approve'),
-    note: `Select ${branchName} to approve this: the interest is paid from that branch's books.`,
+    note: `Select ${branchName} to approve this: the ${accountClosed ? 'money' : 'interest'} is paid from that branch's books.`,
   };
 }

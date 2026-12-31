@@ -1022,6 +1022,36 @@ export interface FakeDepositMovement {
   createdBy: string | null;
 }
 
+/** `unclaimed_asset_case` (V135): savings nobody used for as long as the law allows. */
+export interface FakeUnclaimedCase {
+  id: string;
+  accountId: string;
+  /** ISO dates. */
+  presumedOn: string;
+  memberToldOn: string | null;
+  kinToldOn: string | null;
+  destination: 'AUTHORITY' | 'SOCIETY_RESERVE';
+  noticeDays: number;
+  needsMeeting: boolean;
+  status:
+    | 'OPEN'
+    | 'NOTIFIED'
+    | 'PENDING'
+    | 'REMITTED'
+    | 'RESERVED'
+    | 'RETURNED'
+    | 'RESTORED'
+    | 'RECLAIMED';
+  minute: { contentType: string; content: string } | null;
+  proposedBy: string | null;
+  proposedAt: string | null;
+  returnReason: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  amount: string | null;
+  externalReference: string | null;
+}
+
 /** `savings_withdrawal` (V132), the newest last. */
 export interface FakeSavingsWithdrawal {
   id: string;
@@ -2223,6 +2253,7 @@ export interface RunState {
   /** Oldest first. */
   depositMovements?: FakeDepositMovement[];
   savingsWithdrawals?: FakeSavingsWithdrawal[];
+  unclaimedCases?: FakeUnclaimedCase[];
   depositRequests?: FakeDepositRequest[];
   depositTerms?: FakeDepositTerm[];
   interestDays?: FakeInterestDay[];

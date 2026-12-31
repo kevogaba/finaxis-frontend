@@ -9,8 +9,13 @@ import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
-import { MinuteForm } from '@/modules/deposits/interest/components/interest-forms';
-import { preparesInterest, takesMinute } from '@/modules/deposits/interest/interest-rules';
+import { MinuteForm } from '@/modules/deposits/components/minute-form';
+import { attachMinute } from '@/modules/deposits/interest/interest-actions';
+import {
+  declarationPath,
+  preparesInterest,
+  takesMinute,
+} from '@/modules/deposits/interest/interest-rules';
 import { getDeclaration } from '@/modules/deposits/interest/interest-service';
 
 const TITLE = 'Minute of the general meeting';
@@ -61,7 +66,9 @@ export default async function MinutePage({
         )}
         <SectionCard title="File">
           <MinuteForm
-            declarationId={declarationId}
+            attach={attachMinute}
+            sent={{ declarationId }}
+            cancelHref={declarationPath(declarationId)}
             contextOrganisationId={selected.context.organization.id}
           />
         </SectionCard>

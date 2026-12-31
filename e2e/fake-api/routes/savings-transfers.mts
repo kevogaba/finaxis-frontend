@@ -57,7 +57,7 @@ export function requireLeaves(
 export function moveSavings(
   access: AccessContext,
   account: FakeDepositAccount,
-  type: 'TRANSFER_IN' | 'TRANSFER_OUT' | 'INTEREST',
+  type: 'TRANSFER_IN' | 'TRANSFER_OUT' | 'INTEREST' | 'UNCLAIMED',
   amount: number,
   transferId: string,
 ): FakeDepositMovement {

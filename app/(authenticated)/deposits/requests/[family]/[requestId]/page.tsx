@@ -88,6 +88,7 @@ export default async function DepositRequestPage({
     { holder, userId: profile.user_id, selectedBranchId: context.branch?.id ?? null },
     secondPerson,
     branch,
+    account.ok && account.value.account.status === 'CLOSED',
   );
   const acts = unseen ? allowed.acts.filter((act) => act !== 'approve') : allowed.acts;
   const note = unseen

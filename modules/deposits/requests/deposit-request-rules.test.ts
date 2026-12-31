@@ -25,6 +25,7 @@ const acts = (
   holder: PermissionHolder,
   asked: Partial<Parameters<typeof requestActs>[1]> = {},
   secondPerson: Parameters<typeof requestActs>[3] = 'on',
+  accountClosed = false,
 ) =>
   requestActs(
     'savings',
@@ -32,6 +33,7 @@ const acts = (
     { holder, userId, selectedBranchId: OTHER },
     secondPerson,
     'Head Office',
+    accountClosed,
   );
 
 describe('askableKinds', () => {
@@ -67,6 +69,13 @@ describe('requestActs', () => {
     const { acts: offered, note } = acts(CHECKER, at(SAVINGS), { kind: 'END_TERM' });
     expect(offered).toEqual(['reject']);
     expect(note).toContain('Select Head Office');
+    const back = { kind: 'REACTIVATE' } as const;
+    expect(acts(CHECKER, at(SAVINGS), back).acts).toContain('approve');
+    // Closed as unclaimed: the money comes back out of the reserve.
+    expect(acts(CHECKER, at(SAVINGS), back, 'on', true)).toEqual({
+      acts: ['reject'],
+      note: expect.stringMatching(/^Select Head Office .* the money is paid/) as string,
+    });
   });
 });
 

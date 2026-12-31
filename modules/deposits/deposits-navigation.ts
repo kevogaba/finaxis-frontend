@@ -1,6 +1,7 @@
 import AccountBalanceWalletOutlined from '@mui/icons-material/AccountBalanceWalletOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
 import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined';
+import HourglassEmptyOutlined from '@mui/icons-material/HourglassEmptyOutlined';
 import FactCheckOutlined from '@mui/icons-material/FactCheckOutlined';
 import PercentOutlined from '@mui/icons-material/PercentOutlined';
 import OutputOutlined from '@mui/icons-material/OutputOutlined';
@@ -9,6 +10,7 @@ import { DEPOSIT_APPROVAL_KINDS, DEPOSIT_APPROVALS_PATH } from './approvals/depo
 import { DEPOSITS_ANY_BRANCH_CODES } from './deposits-permissions';
 import { familyInfo } from './families';
 import { INTEREST_PATH } from './interest/interest-rules';
+import { UNCLAIMED_PATH } from './unclaimed/unclaimed-rules';
 
 /** Deposits and savings navigation. */
 export const depositsNavigationItems: readonly WorkspaceNavigationItem[] = [
@@ -39,6 +41,13 @@ export const depositsNavigationItems: readonly WorkspaceNavigationItem[] = [
     icon: PercentOutlined,
     requiresAny: [familyInfo('bosa').accountView],
     tenantWide: true,
+  },
+  {
+    href: UNCLAIMED_PATH,
+    label: 'Unclaimed savings',
+    icon: HourglassEmptyOutlined,
+    requiresAny: [familyInfo('savings').accountView],
+    anyBranch: true,
   },
   {
     href: DEPOSIT_APPROVALS_PATH,

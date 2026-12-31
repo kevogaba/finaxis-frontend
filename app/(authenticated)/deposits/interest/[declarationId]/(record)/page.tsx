@@ -17,7 +17,7 @@ import {
   INTEREST_BASIS_LABELS,
   INTEREST_SOURCE_LABELS,
 } from '@/modules/administration/bylaws/bylaw-rules';
-import { PaymentSteps } from '@/modules/deposits/interest/components/payment-steps';
+import { Steps } from '@/modules/deposits/components/steps';
 import type { Declaration, DeclarationTotals } from '@/modules/deposits/interest/interest-contract';
 import {
   paymentSteps,
@@ -138,7 +138,7 @@ export default async function DeclarationPage({
     <PageStack>
       {approved && (
         <SectionCard title={status === 'PAID' ? 'Payment' : 'Before members are paid'}>
-          <PaymentSteps
+          <Steps
             label="What is left before members are paid"
             steps={paymentSteps(declaration, totals?.ok ? totals.value : null)}
             minuteAction={
