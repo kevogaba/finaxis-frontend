@@ -20,6 +20,8 @@ async function toReview(page: Page) {
   await main(page).getByRole('button', { name: 'Continue' }).click();
   await expect(main(page).getByRole('heading', { name: 'Payments' })).toBeVisible();
   await main(page).getByRole('button', { name: 'Continue' }).click();
+  await expect(main(page).getByRole('heading', { name: 'Deposits and savings' })).toBeVisible();
+  await main(page).getByRole('button', { name: 'Continue' }).click();
   await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toBeVisible();
 }
 const openDialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
@@ -105,6 +107,18 @@ test.describe('by-laws', () => {
       .getByLabel(/Fee for a cheque that bounces/)
       .fill('750');
     await main(page).getByRole('button', { name: 'Continue' }).click();
+
+    // And what it states about deposits and savings.
+    await expect(main(page).getByLabel(/Least monthly deposit/)).toHaveValue('2000');
+    await main(page)
+      .getByLabel(/Notice of a withdrawal above/)
+      .fill('200000');
+    await main(page).getByRole('button', { name: 'Continue' }).click();
+    await expect(mainText(page, /Enter how many days of notice/)).toBeVisible();
+    await main(page)
+      .getByLabel(/Days of notice/)
+      .fill('7');
+    await main(page).getByRole('button', { name: 'Continue' }).click();
     await expect(mainText(page, '1 Jan 2027')).toBeVisible();
     await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
 
@@ -120,6 +134,8 @@ test.describe('by-laws', () => {
     await expect(mainText(page, 'Fees, Shares, Loans, Savings and deposits')).toBeVisible();
     await expect(mainText(page, "The member's savings")).toBeVisible();
     await expect(mainText(page, /^KES\s750\.00$/)).toBeVisible();
+    await expect(mainText(page, /^KES\s2,000\.00$/)).toBeVisible();
+    await expect(mainText(page, /^7 days, above KES\s200,000\.00$/)).toBeVisible();
     await expect(
       mainText(page, 'You proposed these by-laws, so someone else must decide them.'),
     ).toBeVisible();
@@ -266,6 +282,11 @@ test.describe('by-laws', () => {
         await main(page).getByRole('button', { name: 'Continue' }).click();
         await expect(
           main(page).getByRole('combobox', { name: 'A payment pays second' }),
+        ).toBeVisible();
+        await expectNoSeriousOrCriticalViolations(page);
+        await main(page).getByRole('button', { name: 'Continue' }).click();
+        await expect(
+          main(page).getByRole('heading', { name: 'Deposits and savings' }),
         ).toBeVisible();
         await expectNoSeriousOrCriticalViolations(page);
         await main(page).getByRole('button', { name: 'Continue' }).click();

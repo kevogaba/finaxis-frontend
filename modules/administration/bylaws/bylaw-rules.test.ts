@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PermissionHolder } from '@/auth/permissions';
 import {
+  depositItems,
   describeBreach,
   formatFee,
   memberTypeNames,
@@ -118,7 +119,39 @@ describe('by-law values', () => {
     paymentAllocationPriority: null,
     excessMoneyRoute: null,
     chequeBounceFee: null,
+    minimumMonthlyDeposit: null,
+    depositInterestBasis: null,
+    depositInterestSource: null,
+    depositInterestRoute: null,
+    withdrawalNoticeAbove: null,
+    withdrawalNoticeDays: null,
   };
+
+  it('says what holds for deposits and savings, stated or not', () => {
+    expect(depositItems(none).map((item) => item.value)).toEqual([
+      'Not stated (none)',
+      'Not stated',
+      "Not stated (the year's costs)",
+      'Not stated (added to their deposits)',
+      'Not stated (none)',
+    ]);
+    const stated = depositItems({
+      ...none,
+      minimumMonthlyDeposit: { amount: '2000', currency: 'KES' },
+      depositInterestBasis: 'WEIGHTED_AVERAGE',
+      depositInterestSource: 'SURPLUS',
+      depositInterestRoute: 'CASH',
+      withdrawalNoticeAbove: { amount: '200000', currency: 'KES' },
+      withdrawalNoticeDays: 7,
+    }).map((item) => item.value.replace(/\s/g, ' '));
+    expect(stated).toEqual([
+      'KES 2,000.00',
+      'The average balance over the year',
+      'The surplus, once members decide how to share it',
+      'Cash',
+      '7 days, above KES 200,000.00',
+    ]);
+  });
 
   it('says how payments are used, and what the platform does when nobody stated it', () => {
     expect(paymentItems(none).map((item) => item.value)).toEqual([

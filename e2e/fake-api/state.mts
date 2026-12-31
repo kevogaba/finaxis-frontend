@@ -916,6 +916,12 @@ export interface FakeBylawVersion {
     payment_allocation_priority?: string[];
     excess_money_route?: string;
     cheque_bounce_fee?: { amount: string; currency: string };
+    minimum_monthly_deposit?: { amount: string; currency: string };
+    deposit_interest_basis?: string;
+    deposit_interest_source?: string;
+    deposit_interest_default_route?: string;
+    withdrawal_notice_above?: { amount: string; currency: string };
+    withdrawal_notice_days?: number;
   };
   proposedBy: string;
   proposedAt: string;

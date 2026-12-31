@@ -874,6 +874,8 @@ function bylawsScenario(pendingProposer?: string): RunState {
         dividend_basis: 'WEIGHTED_AVERAGE',
         payment_allocation_priority: ['FEE', 'SHARES', 'LOAN', 'DEPOSIT'],
         cheque_bounce_fee: { amount: '500', currency: 'KES' },
+        minimum_monthly_deposit: { amount: '2000', currency: 'KES' },
+        deposit_interest_basis: 'WEIGHTED_AVERAGE',
       },
     }),
     bylaw({

@@ -51,6 +51,8 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
         dividend_basis: 'WEIGHTED_AVERAGE',
         payment_allocation_priority: ['FEE', 'SHARES', 'LOAN', 'DEPOSIT'],
         cheque_bounce_fee: { amount: '500', currency: 'KES' },
+        minimum_monthly_deposit: { amount: '2000', currency: 'KES' },
+        deposit_interest_basis: 'WEIGHTED_AVERAGE',
       },
       legal_limit_breaches: [],
       proposed_by: IDS.checker,
@@ -138,6 +140,33 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
     }
     const created = await propose('01-10-2026', { ...VALUES, ...payments });
     expect(await created.json()).toMatchObject({ parameters: payments });
+  });
+
+  test('takes the optional by-laws about deposits and savings, the notice whole or not at all', async ({
+    request,
+  }) => {
+    const { propose } = await client(request, 'bylaws');
+    const { withdrawal_notice_days: days, ...rest } = {
+      minimum_monthly_deposit: { amount: '2000', currency: 'KES' },
+      deposit_interest_basis: 'YEAR_END_BALANCE',
+      deposit_interest_source: 'SURPLUS',
+      deposit_interest_default_route: 'CASH',
+      withdrawal_notice_above: { amount: '200000', currency: 'KES' },
+      withdrawal_notice_days: 7,
+    };
+    const deposits = { ...rest, withdrawal_notice_days: days };
+    for (const wrong of [
+      { deposit_interest_source: 'GUESS' },
+      { deposit_interest_default_route: 'REINVEST' },
+      { withdrawal_notice_days: 91 },
+    ]) {
+      const refused = await propose('01-10-2026', { ...VALUES, ...deposits, ...wrong });
+      expect(await codeOf(refused), JSON.stringify(wrong)).toBe('member.bylaw_value_invalid');
+    }
+    const half = await propose('01-10-2026', { ...VALUES, ...rest });
+    expect(await codeOf(half)).toBe('member.bylaw_parameter_required');
+    const created = await propose('01-10-2026', { ...VALUES, ...deposits });
+    expect(await created.json()).toMatchObject({ parameters: deposits });
   });
 
   test('refuses each inadmissible proposal by its code', async ({ request }) => {

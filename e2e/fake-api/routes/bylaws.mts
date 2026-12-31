@@ -29,6 +29,9 @@ const CHOICES = {
   dividend_eligibility: ['HOLDER_AT_YEAR_END', 'HELD_DURING_YEAR'],
   dividend_default_payout_route: ['SAVINGS', 'CASH', 'REINVEST', 'PAYABLE'],
   excess_money_route: ['SAVINGS', 'PAYABLE'],
+  deposit_interest_source: ['EXPENSE', 'SURPLUS'],
+  deposit_interest_basis: ['YEAR_END_BALANCE', 'WEIGHTED_AVERAGE'],
+  deposit_interest_default_route: ['DEPOSITS', 'SAVINGS', 'CASH', 'PAYABLE'],
 } as const;
 const OBLIGATION_TYPES = ['FEE', 'LOAN', 'SHARES', 'DEPOSIT'];
 const KEYS = [
@@ -41,6 +44,9 @@ const KEYS = [
   'dividend_deducts_share_arrears',
   'payment_allocation_priority',
   'cheque_bounce_fee',
+  'minimum_monthly_deposit',
+  'withdrawal_notice_above',
+  'withdrawal_notice_days',
   ...Object.keys(CHOICES),
 ];
 
@@ -216,19 +222,29 @@ function memberTypes(value: unknown): string[] {
   return known;
 }
 
-/** The optional keys about shares, dividends (#551) and payments (#566): only those stated are answered. */
+/** The optional keys about shares, dividends (#551), payments (#566) and deposits (#585): only those stated are answered. */
 function optionalValues(stated: Map<string, unknown>, currencyCode: string): Partial<Parameters> {
   const values: Partial<Parameters> = {};
-  for (const key of ['minimum_share_capital', 'cheque_bounce_fee'] as const) {
+  for (const key of [
+    'minimum_share_capital',
+    'cheque_bounce_fee',
+    'minimum_monthly_deposit',
+    'withdrawal_notice_above',
+  ] as const) {
     if (stated.has(key)) values[key] = money(key, stated.get(key), currencyCode);
   }
   const months = 'share_buildup_months';
   if (stated.has(months)) values[months] = whole(months, stated.get(months), 0, 120);
+  const days = 'withdrawal_notice_days';
+  if (stated.has(days)) values[days] = whole(days, stated.get(days), 1, 90);
   for (const key of [
     'dividend_basis',
     'dividend_eligibility',
     'dividend_default_payout_route',
     'excess_money_route',
+    'deposit_interest_source',
+    'deposit_interest_basis',
+    'deposit_interest_default_route',
   ] as const) {
     if (!stated.has(key)) continue;
     const choice = (CHOICES[key] as readonly unknown[]).includes(stated.get(key));
@@ -265,6 +281,12 @@ function canonical(inputs: readonly Input[], currencyCode: string): Parameters {
     if (!stated.has(key)) throw refuse('parameter_required', `${key} is required.`);
     return stated.get(key);
   };
+  if (stated.has('withdrawal_notice_above') !== stated.has('withdrawal_notice_days')) {
+    throw refuse(
+      'parameter_required',
+      'withdrawal_notice_above and withdrawal_notice_days are stated together.',
+    );
+  }
   return {
     entrance_fee: money('entrance_fee', valueOf('entrance_fee'), currencyCode),
     exit_notice_days: whole('exit_notice_days', valueOf('exit_notice_days'), 0, 365),

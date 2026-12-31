@@ -4,7 +4,7 @@ import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib
 /**
  * The institution's by-laws (`GET /api/v1/tenant/bylaws`, platform #534, ADR 0062 D6). Each version
  * states the four membership values, and any of the six about shares and dividends (ADR 0064) and the
- * three about payments (ADR 0067): one not stated is `null` here. Money is a decimal string in the
+ * three about payments (ADR 0067) and the six about deposits and savings (ADR 0068): one not stated is `null` here. Money is a decimal string in the
  * functional currency, never a number; dates are `dd-MM-yyyy`; instants are ISO-8601 with their offset.
  */
 
@@ -24,6 +24,10 @@ export const PAYOUT_ROUTES = ['SAVINGS', 'CASH', 'REINVEST', 'PAYABLE'] as const
 /** What a member's money can pay (platform `ObligationType`), in the order used when none is stated. */
 export const OBLIGATION_TYPES = ['FEE', 'LOAN', 'SHARES', 'DEPOSIT'] as const;
 export const EXCESS_ROUTES = ['PAYABLE', 'SAVINGS'] as const;
+
+export const INTEREST_BASES = DIVIDEND_BASES;
+export const INTEREST_SOURCES = ['EXPENSE', 'SURPLUS'] as const;
+export const INTEREST_ROUTES = ['DEPOSITS', 'SAVINGS', 'CASH', 'PAYABLE'] as const;
 
 export type ObligationType = (typeof OBLIGATION_TYPES)[number];
 export type BylawStatus = (typeof BYLAW_STATUSES)[number];
@@ -49,6 +53,12 @@ const parametersSchema = z
     payment_allocation_priority: z.array(z.enum(OBLIGATION_TYPES)).optional(),
     excess_money_route: z.enum(EXCESS_ROUTES).optional(),
     cheque_bounce_fee: moneySchema.optional(),
+    minimum_monthly_deposit: moneySchema.optional(),
+    deposit_interest_basis: z.enum(INTEREST_BASES).optional(),
+    deposit_interest_source: z.enum(INTEREST_SOURCES).optional(),
+    deposit_interest_default_route: z.enum(INTEREST_ROUTES).optional(),
+    withdrawal_notice_above: moneySchema.optional(),
+    withdrawal_notice_days: z.number().int().optional(),
   })
   .transform((values) => ({
     entranceFee: values.entrance_fee,
@@ -64,6 +74,12 @@ const parametersSchema = z
     paymentAllocationPriority: values.payment_allocation_priority ?? null,
     excessMoneyRoute: values.excess_money_route ?? null,
     chequeBounceFee: values.cheque_bounce_fee ?? null,
+    minimumMonthlyDeposit: values.minimum_monthly_deposit ?? null,
+    depositInterestBasis: values.deposit_interest_basis ?? null,
+    depositInterestSource: values.deposit_interest_source ?? null,
+    depositInterestRoute: values.deposit_interest_default_route ?? null,
+    withdrawalNoticeAbove: values.withdrawal_notice_above ?? null,
+    withdrawalNoticeDays: values.withdrawal_notice_days ?? null,
   }));
 
 /** A value looser than the law, and the limit the platform applies in its place (ADR 0062 P13). */

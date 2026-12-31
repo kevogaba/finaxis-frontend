@@ -757,7 +757,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   blocked.
 - By-laws (`/admin/bylaws`, `modules/administration/bylaws/`) lists the versions of the institution's
   by-laws (`GET /api/v1/tenant/bylaws`, platform #534, ADR 0062 D6): the entrance fee, the exit
-  notice, the dormancy period and who may join. A holder of `bylaw.propose` proposes a whole version,
+  notice, the dormancy period, who may join, and what applies to shares, payments, deposits and
+  savings. A holder of `bylaw.propose` proposes a whole version,
   starting from the approved one's values; a second person with `bylaw.approve` approves or rejects
   it, and only the proposer withdraws it. The platform keeps one pending version, so the form gives
   way to a link to it. An approval ends the version before it the day before the new one starts.

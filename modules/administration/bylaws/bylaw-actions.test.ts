@@ -63,6 +63,12 @@ const PROPOSAL = {
   paysFourth: '',
   excessMoneyRoute: '',
   chequeBounceFee: '',
+  minimumMonthlyDeposit: '',
+  depositInterestBasis: '',
+  depositInterestSource: '',
+  depositInterestRoute: '',
+  withdrawalNoticeAbove: '',
+  withdrawalNoticeDays: '',
 };
 
 describe('by-law actions', () => {
