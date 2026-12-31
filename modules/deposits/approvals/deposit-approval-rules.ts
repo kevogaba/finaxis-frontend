@@ -1,5 +1,6 @@
 import { approvalKinds, type ApprovalKind } from '@/lib/approval-kinds';
 import { familyInfo, type DepositFamily } from '../families';
+import { declarationPath, INTEREST_APPROVE } from '../interest/interest-rules';
 import { rulesPath } from '../products/deposit-product-rules';
 import { REQUEST_KINDS } from '../requests/deposit-request-contract';
 import { REQUEST_WORDS, requestPath } from '../requests/deposit-request-rules';
@@ -37,6 +38,12 @@ export const DEPOSIT_APPROVAL_KINDS = {
     code: familyInfo('bosa').productApprove,
     tenantWide: true,
     href: rulesHref('bosa'),
+  },
+  BOSA_INTEREST: {
+    label: 'Yearly interest',
+    code: INTEREST_APPROVE,
+    tenantWide: true,
+    href: ({ recordId }) => declarationPath(recordId),
   },
 } as const satisfies Record<string, ApprovalKind<Waiting>>;
 

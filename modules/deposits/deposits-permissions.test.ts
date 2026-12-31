@@ -24,6 +24,12 @@ describe('access to Deposits and savings', () => {
     expect(labels(atOneBranch('savings_product.view'))).toEqual([]);
   });
 
+  it('shows the yearly interest and what waits for its approver', () => {
+    expect(labels(wide('bosa_deposit.view'))).toContain('Yearly interest');
+    expect(labels(atOneBranch('bosa_deposit.view'))).not.toContain('Yearly interest');
+    expect(labels(wide('bosa_deposit.view', 'bosa_interest.approve'))).toContain('Approvals');
+  });
+
   it('opens on the accounts first, for a grant at any branch', () => {
     expect(depositsLanding(wide('savings.view', 'savings_product.view'))).toBe(
       '/deposits/accounts',

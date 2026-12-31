@@ -915,6 +915,36 @@ export interface FakeInterestDay {
   journalEntryId: string | null;
 }
 
+/** `rebate_declaration` (V131): the interest of a year, or the rate for members who leave. */
+export interface FakeInterestDeclaration {
+  id: string;
+  productId: string;
+  kind: 'YEAR' | 'INTERIM';
+  status:
+    | ('DRAFT' | 'PENDING' | 'APPROVED' | 'POSTED' | 'PAYING' | 'PAID')
+    | ('REJECTED' | 'WITHDRAWN' | 'REVERSED');
+  ratePercent: string;
+  /** `null` for a rate for members who leave. */
+  year: { id: string; startDate: string; endDate: string } | null;
+  /** Set where the surplus pays for it. */
+  appropriationId: string | null;
+  effectiveFrom: string | null;
+  /** The minute, as base64. */
+  minute: { contentType: string; content: string } | null;
+  /** Fixed by the first payment. */
+  taxPercent: string | null;
+  declaredBy: string;
+  declaredAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  reversedBy: string | null;
+  reversedOn: string | null;
+  reversalReason: string | null;
+  /** How and when each account was paid, by its id. */
+  paid: Record<string, { route: string; on: string }>;
+}
+
 /** `standing_instruction` and what became of its due dates (V134). */
 export interface FakeStandingInstruction {
   id: string;
@@ -2179,7 +2209,11 @@ export interface RunState {
   depositProducts?: FakeDepositProduct[];
   depositProductVersions?: FakeDepositProductVersion[];
   /** The bound pack's `deposit_product_types_allowed`, which no pack version states yet. */
-  depositPack?: { productTypesAllowed: readonly FakeDepositProductType[] };
+  depositPack?: {
+    productTypesAllowed: readonly FakeDepositProductType[];
+    /** Absent where the pack states no tax on interest. */
+    interestTaxPercent?: string;
+  };
   shareProducts?: FakeShareProduct[];
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */
@@ -2192,6 +2226,7 @@ export interface RunState {
   depositRequests?: FakeDepositRequest[];
   depositTerms?: FakeDepositTerm[];
   interestDays?: FakeInterestDay[];
+  interestDeclarations?: FakeInterestDeclaration[];
   /** Who is behind with their monthly deposits, which the platform works out when it is asked. */
   depositArrears?: { memberId: string; overdue: string; expected: string; since: string }[];
   /** The oldest first. */

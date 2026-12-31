@@ -206,6 +206,27 @@ describe('AppropriationForm', () => {
     );
   });
 
+  it('sets the interest on member deposits aside, and takes it out again', async () => {
+    editing('lines');
+    await choose('Interest account', dividends.label);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Most the interest may pay' }), '900');
+    await save('Save changes');
+    await waitFor(() => {
+      expect(amend).toHaveBeenCalled();
+    });
+    expect(sentValues(amend.mock.calls[0]?.[2])).toMatchObject({
+      depositInterestAccountId: DIVIDENDS,
+      depositInterestAmount: '900',
+    });
+    // It is off while the save runs, and the action was called before the save ended.
+    const remove = screen.getByRole('button', { name: 'Remove the interest' });
+    await waitFor(() => {
+      expect(remove).toBeEnabled();
+    });
+    await userEvent.click(remove);
+    expect(screen.getByRole('combobox', { name: 'Interest account' })).toHaveValue('');
+  });
+
   it('takes the dividend out again', async () => {
     editing('lines', {
       initial: {

@@ -21,6 +21,8 @@ const good: AppropriationFormValues = {
   transfers: [{ accountId: WELFARE, amount: '500.50' }],
   dividendAccountId: '',
   dividendAmount: '',
+  depositInterestAccountId: '',
+  depositInterestAmount: '',
   narrative: '',
 };
 /** The first message on each field path. */
@@ -44,6 +46,15 @@ describe('appropriation form schema', () => {
     expect(problems({ ...dividend, dividendAmount: '7.505' })).toEqual({
       dividendAmount: 'KES amounts have at most 2 decimal places.',
     });
+  });
+
+  it('takes the interest on member deposits the same way', () => {
+    const interest = { depositInterestAccountId: DIVIDENDS, depositInterestAmount: '900' };
+    expect(problems({ ...interest, statutoryReserveAmount: '', transfers: [] })).toEqual({});
+    expect(problems({ depositInterestAmount: '900' })).toEqual({
+      depositInterestAccountId: 'Choose an account.',
+    });
+    expect(formTotal({ ...good, ...interest })).toBe('2400.50');
   });
 
   it('takes a complete form, and either kind of transfer alone', () => {
@@ -76,7 +87,7 @@ describe('appropriation form schema', () => {
   it('needs at least one amount, each above zero and within the minor unit', () => {
     expect(problems({ statutoryReserveAmount: '', transfers: [] })).toHaveProperty(
       'statutoryReserveAmount',
-      'Give at least one amount: to the statutory reserve, to another reserve, or to the dividend.',
+      'Give at least one amount: to the statutory reserve, another reserve, the dividend or the interest.',
     );
     expect(problems({ statutoryReserveAmount: '0' })).toHaveProperty('statutoryReserveAmount');
     expect(problems({ statutoryReserveAmount: '10.005' })).toEqual({
@@ -116,6 +127,7 @@ describe('appropriation form schema', () => {
       statutory_reserve_amount: '1000',
       transfers: [{ gl_account_id: WELFARE, amount: '500.50' }],
       dividend: null,
+      deposit_interest: null,
       narrative: null,
     });
     expect(
@@ -142,6 +154,8 @@ describe('appropriation form schema', () => {
       transfers: [{ accountId: WELFARE, amount: '500.00' }],
       dividendAccountId: '',
       dividendAmount: '',
+      depositInterestAccountId: '',
+      depositInterestAmount: '',
       narrative: 'As resolved at the AGM',
     });
     const declared = appropriation({
@@ -166,7 +180,7 @@ describe('appropriation form schema', () => {
   });
 
   // A save replaces the whole draft, so a dividend read as a transfer would become one.
-  it('keeps a dividend a dividend, through a read and a save', () => {
+  it('keeps a dividend and the interest what they are, through a read and a save', () => {
     const base = appropriation();
     const values = formValuesOf({
       ...base,
@@ -180,12 +194,21 @@ describe('appropriation form schema', () => {
           accountName: null,
           amount: '750.00',
         },
+        {
+          lineNumber: 4,
+          kind: 'DEPOSIT_INTEREST',
+          accountId: STATUTORY,
+          accountCode: null,
+          accountName: null,
+          amount: '900.00',
+        },
       ],
     });
     expect(values.transfers).toEqual([{ accountId: WELFARE, amount: '500.00' }]);
     expect(appropriationBody(values)).toMatchObject({
       transfers: [{ gl_account_id: WELFARE, amount: '500.00' }],
       dividend: { gl_account_id: DIVIDENDS, amount: '750.00' },
+      deposit_interest: { gl_account_id: STATUTORY, amount: '900.00' },
     });
   });
 

@@ -41,6 +41,12 @@ const shape = z.object({
   /** The most the members' dividend may take, and the reserve it is set aside in: both or neither. */
   dividendAccountId: z.union([z.literal(''), z.string().regex(UUID_PATTERN, CHOOSE_ACCOUNT)]),
   dividendAmount: z.string().trim(),
+  /** The same for the yearly interest on member deposits. */
+  depositInterestAccountId: z.union([
+    z.literal(''),
+    z.string().regex(UUID_PATTERN, CHOOSE_ACCOUNT),
+  ]),
+  depositInterestAmount: z.string().trim(),
   narrative: z
     .string()
     .trim()
@@ -88,17 +94,23 @@ export function appropriationFormSchemaFor(currency: string | null) {
     values.transfers.forEach((transfer, index) => {
       checkPlaces(['transfers', index, 'amount'], transfer.amount);
     });
-    const { dividendAccountId, dividendAmount } = values;
-    const dividend = dividendAccountId !== '' || dividendAmount !== '';
-    if (dividend) {
-      if (dividendAccountId === '') flag(['dividendAccountId'], CHOOSE_ACCOUNT);
-      if (!isAmount(dividendAmount)) flag(['dividendAmount'], AMOUNT_MESSAGE);
-      else checkPlaces(['dividendAmount'], dividendAmount);
+    const purposes = (['dividend', 'depositInterest'] as const).filter(
+      (purpose) => values[`${purpose}AccountId`] !== '' || values[`${purpose}Amount`] !== '',
+    );
+    for (const purpose of purposes) {
+      const amount = values[`${purpose}Amount`];
+      if (values[`${purpose}AccountId`] === '') flag([`${purpose}AccountId`], CHOOSE_ACCOUNT);
+      if (!isAmount(amount)) flag([`${purpose}Amount`], AMOUNT_MESSAGE);
+      else checkPlaces([`${purpose}Amount`], amount);
     }
-    if (values.statutoryReserveAmount === '' && values.transfers.length === 0 && !dividend) {
+    if (
+      values.statutoryReserveAmount === '' &&
+      values.transfers.length === 0 &&
+      purposes.length === 0
+    ) {
       flag(
         ['statutoryReserveAmount'],
-        'Give at least one amount: to the statutory reserve, to another reserve, or to the dividend.',
+        'Give at least one amount: to the statutory reserve, another reserve, the dividend or the interest.',
       );
     }
   });
@@ -114,6 +126,8 @@ export const blankAppropriation = (): AppropriationFormValues => ({
   transfers: [],
   dividendAccountId: '',
   dividendAmount: '',
+  depositInterestAccountId: '',
+  depositInterestAmount: '',
   narrative: '',
 });
 
@@ -122,6 +136,7 @@ export function formValuesOf(appropriation: Appropriation): AppropriationFormVal
   const lines = appropriation.lines ?? [];
   const declared = appropriation.surplusSource === 'DECLARED';
   const dividend = lines.find((line) => line.kind === 'DIVIDEND');
+  const interest = lines.find((line) => line.kind === 'DEPOSIT_INTEREST');
   return {
     yearEndDate: fromWireDate(appropriation.yearEndDate),
     agmDate: fromWireDate(appropriation.agmDate),
@@ -134,6 +149,8 @@ export function formValuesOf(appropriation: Appropriation): AppropriationFormVal
       .map(({ accountId, amount }) => ({ accountId, amount })),
     dividendAccountId: dividend?.accountId ?? '',
     dividendAmount: dividend?.amount ?? '',
+    depositInterestAccountId: interest?.accountId ?? '',
+    depositInterestAmount: interest?.amount ?? '',
     narrative: appropriation.narrative ?? '',
   };
 }
@@ -154,19 +171,26 @@ export function appropriationBody(values: AppropriationFormValues) {
     dividend: values.dividendAccountId
       ? { gl_account_id: values.dividendAccountId, amount: values.dividendAmount }
       : null,
+    deposit_interest: values.depositInterestAccountId
+      ? { gl_account_id: values.depositInterestAccountId, amount: values.depositInterestAmount }
+      : null,
     narrative: values.narrative.trim() || null,
   };
 }
 
 /** What the form takes out of retained earnings so far; anything half-typed is left out. */
 export function formTotal(
-  values: Pick<AppropriationFormValues, 'statutoryReserveAmount' | 'transfers' | 'dividendAmount'>,
+  values: Pick<
+    AppropriationFormValues,
+    'statutoryReserveAmount' | 'transfers' | 'dividendAmount' | 'depositInterestAmount'
+  >,
 ): string {
   return sumAmounts(
     [
       values.statutoryReserveAmount,
       ...values.transfers.map((transfer) => transfer.amount),
       values.dividendAmount,
+      values.depositInterestAmount,
     ]
       .map((amount) => amount.trim())
       .filter((amount) => AMOUNT.test(amount)),

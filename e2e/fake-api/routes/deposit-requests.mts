@@ -36,7 +36,7 @@ import { cents, wireAmount } from './share-accounts.mts';
  * #588 and #590, `DepositAccountRequestService`), what is held, and the one list of what waits for a
  * decision in deposits (`DepositApprovalController`).
  *
- * Not modelled: unclaimed savings and yearly interest, which come with their own screens.
+ * Not modelled: unclaimed savings, which come with their own screens.
  */
 
 const KINDS: readonly FakeDepositRequest['kind'][] = [
@@ -399,12 +399,25 @@ const termsKind = (type: string, family: Family): ApprovalKind => ({
       };
     }),
 });
-/** Unclaimed savings and yearly interest are of these too: they come with their screens. */
+const interestKind: ApprovalKind = {
+  type: 'BOSA_INTEREST',
+  code: 'bosa_interest.approve',
+  tenantWide: true,
+  waiting: ({ state }) =>
+    (state.interestDeclarations ?? [])
+      .filter(({ status }) => status === 'PENDING')
+      .map((declaration) => ({
+        ...{ id: declaration.id, by: declaration.declaredBy, at: declaration.declaredAt },
+        ...{ label: 'Monthly deposits', parent: declaration.productId, kind: declaration.kind },
+      })),
+};
+/** Unclaimed savings are of these too: they come with their screens. */
 const APPROVAL_KINDS: readonly ApprovalKind[] = [
   requestsKind('BOSA_ACCOUNT_REQUEST', BOSA),
   requestsKind('SAVINGS_ACCOUNT_REQUEST', SAVINGS),
   termsKind('BOSA_PRODUCT_TERMS', BOSA),
   termsKind('SAVINGS_PRODUCT_TERMS', SAVINGS),
+  interestKind,
 ];
 
 /** Where the caller may decide it, or null when nowhere. */
