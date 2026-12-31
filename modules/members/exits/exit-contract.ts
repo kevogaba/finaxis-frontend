@@ -20,6 +20,8 @@ const exitSchema = z
     notice_given_on: businessDateSchema,
     effective_on: businessDateSchema,
     days_remaining: z.number().int().nullable(),
+    /** Not on a platform from before deposits (#600). */
+    refund_due_on: businessDateSchema.nullable().default(null),
     previous_status: z.string(),
     death_record_document_id: uuidSchema.nullable(),
     signed_form_document_id: uuidSchema.nullable(),
@@ -62,6 +64,8 @@ const exitSchema = z
     effectiveOn: exit.effective_on,
     /** `null` once closed, or where the society has no business date. */
     daysRemaining: exit.days_remaining,
+    /** The last day the law gives the society to pay the member's deposits back. */
+    refundDueOn: exit.refund_due_on,
     previousStatus: exit.previous_status,
     deathRecordDocumentId: exit.death_record_document_id,
     signedFormDocumentId: exit.signed_form_document_id,

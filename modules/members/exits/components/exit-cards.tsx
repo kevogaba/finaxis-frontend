@@ -56,6 +56,14 @@ export function ExitCard({ exit, person, timeZone }: People & { exit: MemberExit
           ...(exit.kind === 'VOLUNTARY'
             ? [{ label: 'Notice given on', value: formatBusinessDate(exit.noticeGivenOn, 'short') }]
             : []),
+          ...(exit.refundDueOn === null
+            ? []
+            : [
+                {
+                  label: 'Deposits to be paid back by',
+                  value: `${formatBusinessDate(exit.refundDueOn, 'short')}, as the law says`,
+                },
+              ]),
           { label: 'Status before', value: <StatusChip value={exit.previousStatus} /> },
           {
             label: 'Recorded by',
@@ -131,10 +139,20 @@ export function EvidenceCard({
 }
 
 /** What still has to happen before somebody can complete the exit. */
-export function CompletionCard({ exit }: { exit: MemberExit }) {
+export function CompletionCard({
+  exit,
+  effect,
+  links = [],
+}: {
+  exit: MemberExit;
+  /** What completing it does with the money the member has here. */
+  effect?: string;
+  /** Where what is left can be settled. */
+  links?: readonly { href: string; label: string }[];
+}) {
   const blockers = exitBlockers(exit);
   return (
-    <SectionCard title="Before it can be completed">
+    <SectionCard title="Before it can be completed" description={effect}>
       {blockers.length === 0 ? (
         <Typography variant="body2" sx={{ px: 4, py: 3 }}>
           Nothing is left to do. This exit can be completed.
@@ -143,6 +161,16 @@ export function CompletionCard({ exit }: { exit: MemberExit }) {
         <Box component="ul" sx={{ m: 0, pl: 9, pr: 4, py: 3, typography: 'body2' }}>
           {blockers.map((blocker) => (
             <li key={blocker}>{blocker}</li>
+          ))}
+        </Box>
+      )}
+      {links.length > 0 && (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 4, px: 4, pb: 3 }}>
+          {links.map(({ href, label }) => (
+            <Link key={href} component={NextLink} href={href} variant="body2">
+              {label}
+              <LinkPendingIndicator />
+            </Link>
           ))}
         </Box>
       )}

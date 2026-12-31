@@ -179,6 +179,24 @@ describe('completing an exit', () => {
 describe('what an exit still needs', () => {
   const open = { ...exit, clearance: [] };
 
+  it('names what deposits and savings wait for', () => {
+    expect(
+      exitBlockers({
+        ...open,
+        daysRemaining: 0,
+        clearance: [
+          {
+            product: 'deposits',
+            reasons: ['deposit_term_running', 'deposit_interest_rate_missing'],
+          },
+        ],
+      }),
+    ).toEqual([
+      'A fixed or call deposit is still running. It has to end, or be ended early.',
+      'No interest rate for people who leave this year is approved yet.',
+    ]);
+  });
+
   it('is said one by one', () => {
     expect(exitBlockers({ ...open, missingEvidence: ['SIGNED_FORM'] })).toEqual([
       'The notice has to end. It runs until 12 Jan 2027.',

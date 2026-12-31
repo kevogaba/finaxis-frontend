@@ -480,6 +480,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   The balances on a page of unclaimed savings (`/deposits/unclaimed`, `accountsOf` in `modules/deposits/unclaimed`) are one account read a row,
   at most the page's size, because the platform's list names none (DG-12): a sixty-eighth, named exception, a lookup, no licence for an
   unbounded list. The list is paginated (plan `docs/superpowers/plans/2026-12-30-deposits-14-unclaimed-savings.md`).
+  The nominees' names on a page of refunds (`/deposits/refunds`, `nomineeNames` in `modules/deposits/leaving`) are one read a member who
+  died, at most the page's size, because a refund carries only the nominee's id (DG-13): a sixty-ninth, named exception, a lookup, no licence
+  for an unbounded list. The refunds and the loan offsets are paginated (plan
+  `docs/superpowers/plans/2026-12-30-deposits-15-leaving.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

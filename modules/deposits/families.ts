@@ -20,11 +20,15 @@ interface FamilyInfo {
   versionsApi: string;
   openingsApi: string;
   requestsApi: string;
+  refundsApi: string;
+  offsetsApi: string;
   /** The version's own name for its product on the wire. */
   productIdKey: 'savings_product_id' | 'bosa_product_id';
   accountView: string;
   accountMaintain: string;
   accountApprove: string;
+  /** Asks for and decides a loan paid from this money. */
+  offsetManage: string;
   productView: string;
   productPropose: string;
   productApprove: string;
@@ -43,10 +47,13 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
     versionsApi: '/api/v1/tenant/savings-product-versions',
     openingsApi: '/api/v1/deposits/savings-openings',
     requestsApi: '/api/v1/deposits/savings-account-requests',
+    refundsApi: '/api/v1/deposits/savings-refunds',
+    offsetsApi: '/api/v1/deposits/savings-offsets',
     productIdKey: 'savings_product_id',
     accountView: 'savings.view',
     accountMaintain: 'savings.maintain',
     accountApprove: 'savings.approve',
+    offsetManage: 'savings.offset',
     productView: 'savings_product.view',
     productPropose: 'savings_product.propose',
     productApprove: 'savings_product.approve',
@@ -63,10 +70,13 @@ const INFO: Record<DepositFamily, FamilyInfo> = {
     versionsApi: '/api/v1/tenant/bosa-product-versions',
     openingsApi: '/api/v1/deposits/bosa-openings',
     requestsApi: '/api/v1/deposits/bosa-account-requests',
+    refundsApi: '/api/v1/deposits/bosa-refunds',
+    offsetsApi: '/api/v1/deposits/bosa-offsets',
     productIdKey: 'bosa_product_id',
     accountView: 'bosa_deposit.view',
     accountMaintain: 'bosa_deposit.maintain',
     accountApprove: 'bosa_deposit.approve',
+    offsetManage: 'bosa_deposit.offset',
     productView: 'bosa_product.view',
     productPropose: 'bosa_product.propose',
     productApprove: 'bosa_product.approve',

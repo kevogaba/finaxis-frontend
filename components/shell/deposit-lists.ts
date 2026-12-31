@@ -9,4 +9,6 @@ export const DEPOSIT_LISTS = [
   '/deposits/interest',
   '/deposits/interest/leaving-rates',
   '/deposits/unclaimed',
+  '/deposits/refunds',
+  '/deposits/refunds/offsets',
 ];

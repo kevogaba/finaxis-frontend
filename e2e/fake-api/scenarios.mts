@@ -14,6 +14,8 @@ import type {
   FakeAppropriation,
   FakeDividend,
   FakeSavingsWithdrawal,
+  FakeDepositOffset,
+  FakeDepositRefund,
   FakeUnclaimedCase,
   FakeShareAccount,
   FakeShareMovement,
@@ -5993,6 +5995,101 @@ function unclaimedScenario(current: Partial<FakeUnclaimedCase>, ...codes: string
   };
 }
 
+/** `deposit-leaving` (V136), in the 63 block. */
+export const LEAVING_IDS = {
+  /** 14,400.00 a nominee was sent and never got, at Head Office. */
+  owed: '63100000-0000-4000-8000-000000000002',
+  /** 3,200.00 of savings kept at Westlands, still owed too. */
+  owedWestlands: '63100000-0000-4000-8000-000000000003',
+  savingsAccount: '63200000-0000-4000-8000-000000000001',
+  /** The checker's request, on the recorded member's deposits. */
+  toDecide: '63300000-0000-4000-8000-000000000002',
+  /** Jane's own, on their savings. */
+  own: '63300000-0000-4000-8000-000000000003',
+  approved: '63300000-0000-4000-8000-000000000001',
+  exit: '1eb00000-0000-4000-8000-000000000063',
+} as const;
+
+/** The member who left has died: two nominees share their deposits. Daudi is leaving, and what they save
+ * here holds the exit. */
+function depositLeavingScenario(...codes: string[]): RunState {
+  const state = depositAccountsScenario('bosa_deposit.view', 'savings.view', ...codes);
+  const { exited, everyday, deposits, savings } = {
+    ...DEPOSIT_ACCOUNT_IDS,
+    everyday: DEPOSIT_ACCOUNT_IDS.dormant,
+  };
+  const template = state.depositAccounts?.find(({ id }) => id === everyday);
+  if (!template) throw new Error('The dormant member has savings.');
+  const nominee = (serial: number, fullName: string, allocationPercent: string) => ({
+    id: `63400000-0000-4000-8000-00000000000${String(serial)}`,
+    ...{ kind: 'NOMINEE' as const, fullName, relationship: 'Child', allocationPercent },
+  });
+  const nominees = [nominee(1, 'Neema Sample', '60.00'), nominee(2, 'Tumaini Sample', '40.00')];
+  const refund = (
+    id: string,
+    accountId: string,
+    to: 0 | 1,
+    amount: string,
+    status: 'SENT' | 'OWED',
+  ): FakeDepositRefund => ({
+    ...{ id, accountId, amount, status, attempt: 1, createdAt: '2026-05-28T09:00:00Z' },
+    ...{ exitId: '1eb00000-0000-4000-8000-000000000062', nomineeId: nominees[to]?.id ?? null },
+  });
+  const offset = (id: string, over: Partial<FakeDepositOffset>): FakeDepositOffset => ({
+    ...{ id, accountId: deposits, loan: 'LN-000214', amount: '12000.00', parts: null },
+    ...{ noticeGivenOn: '2026-08-03', status: 'PENDING' },
+    reason: 'The member has not paid for four months',
+    ...{ askedBy: IDS.checker, askedAt: '2026-08-31T08:15:00Z' },
+    ...{ decidedBy: null, decidedAt: null, decisionReason: null },
+    ...over,
+  });
+  return {
+    ...state,
+    members: state.members?.map((member) =>
+      member.id === MEMBER_IDS.exited
+        ? { ...member, relatedParties: nominees }
+        : member.id === MEMBER_IDS.daudi
+          ? { ...member, status: 'EXITING' }
+          : member,
+    ),
+    memberExits: [
+      {
+        ...{ id: LEAVING_IDS.exit, memberId: MEMBER_IDS.daudi, kind: 'VOLUNTARY' },
+        ...{ status: 'REQUESTED', previousStatus: 'ACTIVE', rowVersion: 0 },
+        ...{ noticeGivenOn: '2026-07-01', effectiveOn: '2026-08-30', refundDueOn: '2026-10-29' },
+        depositReasons: ['deposit_offset_pending', 'deposit_interest_rate_missing'],
+        ...{ requestedBy: IDS.checker, requestedAt: '2026-07-01T08:00:00Z' },
+      },
+    ],
+    depositAccounts: [
+      ...(state.depositAccounts ?? []),
+      {
+        ...{ ...template, id: LEAVING_IDS.savingsAccount, memberId: MEMBER_IDS.exited },
+        ...{ accountNumber: 'S-GF-000029-ORDINARY', branchId: IDS.westlands, status: 'CLOSED' },
+        ...{ closedOn: '2026-05-28', dormantSince: null },
+      },
+    ],
+    depositRefunds: [
+      refund('63100000-0000-4000-8000-000000000001', exited, 0, '21600.00', 'SENT'),
+      refund(LEAVING_IDS.owed, exited, 1, '14400.00', 'OWED'),
+      refund(LEAVING_IDS.owedWestlands, LEAVING_IDS.savingsAccount, 0, '3200.00', 'OWED'),
+    ],
+    depositOffsets: [
+      offset(LEAVING_IDS.approved, {
+        ...{ status: 'APPROVED', loan: 'LN-000088', amount: '6500.00' },
+        parts: { principal: '6000.00', interest: '420.00', fees: '80.00' },
+        ...{ askedAt: '2026-03-02T08:15:00Z', noticeGivenOn: '2026-02-02' },
+        ...{ decidedBy: IDS.jane, decidedAt: '2026-03-04T09:00:00Z' },
+      }),
+      offset(LEAVING_IDS.toDecide, {}),
+      offset(LEAVING_IDS.own, {
+        ...{ accountId: savings, amount: '4000.00', askedBy: IDS.jane },
+        askedAt: '2026-09-01T10:30:00Z',
+      }),
+    ],
+  };
+}
+
 const MANAGES_UNCLAIMED = 'unclaimed_asset.manage';
 const DECIDES_UNCLAIMED = 'unclaimed_asset.approve';
 /** Everything the law asks for is there, and somebody proposed it. */
@@ -10748,6 +10845,12 @@ const BUILDERS = {
       ),
     };
   },
+  'deposit-leaving': () =>
+    depositLeavingScenario(
+      ...['bosa_deposit.approve', 'savings.approve', 'bosa_deposit.offset', 'savings.offset'],
+      ...['journal.post', 'journal.view', 'payout.view'],
+    ),
+  'deposit-leaving-reader': () => depositLeavingScenario(),
   'deposit-interest-to-declare': () => depositInterestScenario(null, PREPARES_INTEREST),
   'deposit-interest-surplus': depositInterestSurplusScenario,
   'deposit-interest-pending': () => depositInterestScenario({}, ...DECIDES_INTEREST),

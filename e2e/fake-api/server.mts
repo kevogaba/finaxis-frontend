@@ -20,6 +20,7 @@ import { depositProductRoutes } from './routes/deposit-products.mts';
 import { depositRequestRoutes } from './routes/deposit-requests.mts';
 import { depositTermRoutes } from './routes/deposit-terms.mts';
 import { depositBehindRoutes } from './routes/deposit-behind.mts';
+import { depositLeavingRoutes } from './routes/deposit-leaving.mts';
 import { unclaimedSavingsRoutes } from './routes/unclaimed-savings.mts';
 import { depositInterestRoutes } from './routes/deposit-interest.mts';
 import { standingInstructionRoutes } from './routes/standing-instructions.mts';
@@ -97,6 +98,7 @@ const routes: Route[] = [
   ...depositBehindRoutes,
   ...depositInterestRoutes,
   ...unclaimedSavingsRoutes,
+  ...depositLeavingRoutes,
   ...savingsWithdrawalRoutes,
   ...shareProductRoutes,
   ...shareOpeningRoutes,

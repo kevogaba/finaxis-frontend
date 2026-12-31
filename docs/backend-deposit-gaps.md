@@ -78,3 +78,10 @@ anybody twice.
 `GET /deposits/unclaimed-savings` and a case itself carry `amount` only once the money left the account, no currency, and don't say when the
 member used the account since. An account doesn't name its case either.
 **Workaround:** one account read for each row, at most the page's size, and for a case. An account's page doesn't mention its case.
+
+## DG-13 (P3): a refund doesn't say whom it went to, or where the money is
+
+`GET /deposits/bosa-refunds` and its `savings` twin carry `nominee_id` without the name, and neither the payout nor its state. `SENT` stays
+until a payout fails, so it doesn't say that the money arrived.
+**Workaround:** one read of the related parties for each member with a nominee on the page, and a link to the member's payouts for who may
+open them.

@@ -453,6 +453,11 @@ const GUARDED_SWITCHES = [
     'When on, a person cannot approve the excess or shortage of the till they hold. When off, they may if they supervise tills, and the approval is audited as high severity.',
   ],
   [
+    'require_maker_checker_for_deposit_offsets',
+    'Require maker-checker for paying loans from deposits',
+    "When on, the person who asked for a loan to be paid from a member's deposits or savings cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and departs from SASRA circular 2.d, which asks for the officers who approved each offset.",
+  ],
+  [
     'require_maker_checker_for_unclaimed_assets',
     'Require maker-checker for unclaimed savings',
     'When on, the person who proposed that unclaimed savings go to the authority or to the reserve cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.',

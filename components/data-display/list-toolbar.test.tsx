@@ -160,6 +160,30 @@ describe('ListToolbar', () => {
     ]);
   });
 
+  it('a select shows the option in force while the URL names none', () => {
+    search = 'kind=UNKNOWN';
+    renderWithProviders(
+      <ListToolbar
+        fields={[
+          {
+            kind: 'select' as const,
+            name: 'kind',
+            label: 'Kind',
+            defaultValue: 'A',
+            options: [
+              { value: 'A', label: 'First' },
+              { value: 'B', label: 'Second' },
+            ],
+          },
+        ]}
+        resultLabel="2 events"
+        timeZone={NAIROBI}
+      />,
+    );
+
+    expect(screen.getByRole('combobox', { name: 'Kind' })).toHaveTextContent('First');
+  });
+
   it('removes a filter when "all" is chosen and clears everything', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ListToolbar fields={FIELDS} resultLabel="41 events" timeZone={NAIROBI} />);
