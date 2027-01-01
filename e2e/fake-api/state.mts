@@ -973,6 +973,9 @@ export interface FakeLoanApplication {
   refusalCode: string | null;
   offerExpiresOn: string | null;
   acceptedAt: string | null;
+  acceptedBy?: string;
+  /** The members who signed for it, when it isn't an individual. */
+  signedBy?: string[];
   stages: FakeLoanStage[];
   documents: {
     id: string;
@@ -2007,7 +2010,7 @@ export interface FakePayout {
   id: string;
   organisationId: string;
   number: string;
-  sourceModule: 'payments' | 'shares' | 'deposits';
+  sourceModule: 'payments' | 'shares' | 'deposits' | 'lending';
   memberId: string;
   branchId: string;
   amount: string;

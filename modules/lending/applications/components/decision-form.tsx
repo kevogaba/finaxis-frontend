@@ -9,9 +9,6 @@ import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
 import FormLabel from '@mui/material/FormLabel';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
-import Typography from '@mui/material/Typography';
 import { useController, useForm, useWatch, type Control } from 'react-hook-form';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import {
@@ -20,6 +17,7 @@ import {
   DraftTextField,
 } from '@/modules/members/applications/components/draft-form-parts';
 import { useDraftForm } from '@/modules/members/applications/components/use-draft-form';
+import { ChoiceField, DeclaredField, type Choice } from '../../components/form-fields';
 import { decideOnApplication } from '../application-actions';
 import { REFUSAL_CODES, type Check, type ReviewStage } from '../application-contract';
 import { applicationPath, CHECK_NAMES, decidePath, REFUSAL_LABELS } from '../application-rules';
@@ -40,69 +38,6 @@ const LABELS = {
   note: 'Note for the staff',
   noInterest: 'No interest in this loan',
 } as const;
-
-interface Choice {
-  value: DecisionFormValues['outcome'];
-  label: string;
-  help: string;
-}
-
-function OutcomeField({
-  control,
-  choices,
-}: {
-  control: FormControlOf;
-  choices: readonly Choice[];
-}) {
-  const { field, fieldState } = useController({ control, name: 'outcome' });
-  const error = fieldState.error?.message;
-  return (
-    <FormControl error={Boolean(error)} required>
-      <FormLabel id="decision-outcome">{LABELS.outcome}</FormLabel>
-      <RadioGroup
-        aria-labelledby="decision-outcome"
-        aria-describedby={error ? 'decision-outcome-error' : undefined}
-        name={field.name}
-        value={field.value}
-        onChange={field.onChange}
-        onBlur={field.onBlur}
-        sx={{ gap: 2, mt: 2 }}
-      >
-        {choices.map(({ value, label, help }, index) => (
-          <FormControlLabel
-            key={value}
-            value={value}
-            control={
-              <Radio
-                slotProps={{
-                  input: {
-                    ref: index === 0 ? field.ref : undefined,
-                    'aria-describedby': `decision-${value}`,
-                  },
-                }}
-              />
-            }
-            label={
-              <>
-                {label}
-                <Typography
-                  id={`decision-${value}`}
-                  component="span"
-                  variant="body2"
-                  aria-hidden
-                  sx={{ display: 'block', color: 'text.secondary' }}
-                >
-                  {help}
-                </Typography>
-              </>
-            }
-          />
-        ))}
-      </RadioGroup>
-      {error && <FormHelperText id="decision-outcome-error">{error}</FormHelperText>}
-    </FormControl>
-  );
-}
 
 /** Each check that isn't passed, to approve the loan in spite of. */
 function SetAsideField({ control, checks }: { control: FormControlOf; checks: readonly Check[] }) {
@@ -132,34 +67,6 @@ function SetAsideField({ control, checks }: { control: FormControlOf; checks: re
         Leave these unticked where a later step decides about them. Your name and your note are kept
         with each.
       </FormHelperText>
-    </FormControl>
-  );
-}
-
-function NoInterestField({ control }: { control: FormControlOf }) {
-  const { field, fieldState } = useController({ control, name: 'noInterest' });
-  const error = fieldState.error?.message;
-  return (
-    <FormControl error={Boolean(error)}>
-      <FormControlLabel
-        label="I have no interest in this loan. I am not the applicant, a relative of theirs, or somebody who signs for them."
-        control={
-          <Checkbox
-            name={field.name}
-            checked={field.value}
-            onChange={field.onChange}
-            onBlur={field.onBlur}
-            slotProps={{
-              input: {
-                ref: field.ref,
-                'aria-invalid': Boolean(error),
-                'aria-describedby': error ? 'decision-interest-error' : undefined,
-              },
-            }}
-          />
-        }
-      />
-      {error && <FormHelperText id="decision-interest-error">{error}</FormHelperText>}
     </FormControl>
   );
 }
@@ -240,7 +147,7 @@ export function DecisionForm({
       cancelHref={applicationPath(applicationId)}
       reloadHref={decidePath(applicationId)}
     >
-      <OutcomeField control={control} choices={choices} />
+      <ChoiceField control={control} name="outcome" label={LABELS.outcome} choices={choices} />
       {refuses && (
         <Box sx={{ display: 'grid', gap: 3 }}>
           <DraftSelect
@@ -273,7 +180,11 @@ export function DecisionForm({
             : 'The staff who open this application see it. The member never does.'
         }
       />
-      <NoInterestField control={control} />
+      <DeclaredField
+        control={control}
+        name="noInterest"
+        label="I have no interest in this loan. I am not the applicant, a relative of theirs, or somebody who signs for them."
+      />
     </DraftForm>
   );
 }

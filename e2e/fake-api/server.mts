@@ -23,6 +23,7 @@ import { depositRequestRoutes } from './routes/deposit-requests.mts';
 import { depositTermRoutes } from './routes/deposit-terms.mts';
 import { depositBehindRoutes } from './routes/deposit-behind.mts';
 import { coreCapitalRoutes } from './routes/core-capital.mts';
+import { loanPayoutRoutes } from './routes/loan-payouts.mts';
 import { loanInsiderRoutes } from './routes/loan-insiders.mts';
 import { loanPolicyRoutes } from './routes/loan-policies.mts';
 import { loanProductRoutes } from './routes/loan-products.mts';
@@ -112,6 +113,7 @@ const routes: Route[] = [
   ...loanProductRoutes,
   ...loanRoutes,
   ...loanApplicationRoutes,
+  ...loanPayoutRoutes,
   ...savingsWithdrawalRoutes,
   ...shareProductRoutes,
   ...shareOpeningRoutes,

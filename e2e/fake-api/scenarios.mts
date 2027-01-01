@@ -5299,6 +5299,8 @@ export const LOAN_IDS = {
   normalFirst: '64000000-0000-4000-8000-000000000011',
   normalApproved: '64000000-0000-4000-8000-000000000012',
   emergencyApproved: '64000000-0000-4000-8000-000000000013',
+  /** In `loan-payouts` alone. */
+  schoolApproved: '64000000-0000-4000-8000-000000000015',
   /** The pending version of `loans-pending` and its like. */
   normalPending: '64000000-0000-4000-8000-000000000014',
   mappingSet: '64000000-0000-4000-8000-000000000021',
@@ -5900,6 +5902,12 @@ export const APPLICATION_IDS = {
   /** In `loan-decisions` alone: at the approval, with every check passed, and at the security step. */
   toApprove: applicationIdOf(109),
   unsecured: applicationIdOf(110),
+  /** In `loan-payouts` alone: a group's offer, a loan in parts of which one is paid, one that Jane
+   * approved and one whose money came back. */
+  group: applicationIdOf(111),
+  inParts: applicationIdOf(112),
+  approvedByJane: applicationIdOf(113),
+  cameBack: applicationIdOf(114),
 } as const;
 export const APPLICATION_PAPER_ID = '64600000-0000-4000-8000-000000000001';
 
@@ -6046,6 +6054,113 @@ const DECIDES_LOANS = [
 function loanApplicationsScenario(...codes: string[]): RunState {
   return { ...loanAccountsScenario(...codes), loanApplications: loanApplicationsSeed() };
 }
+
+/** Offers to sign and agreed loans to pay out, at Head Office. School fees loans are paid in parts. */
+function loanPayoutsScenario(...codes: string[]): RunState {
+  const state = loanApplicationsScenario(...codes);
+  const savings = depositAccountsScenario();
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const school = { productId: LOAN_IDS.school, versionId: LOAN_IDS.schoolApproved };
+  const terms: FakeLoanTerms = { ...LOAN_TERMS, tranches_allowed: true };
+  const agreed = (by: string) => [
+    {
+      type: 'APPROVAL' as const,
+      status: 'PASSED' as const,
+      decided: { decided_by: by, outcome: 'APPROVE' as const },
+    },
+  ];
+  const at = { branchId: IDS.headOffice, capturedBy: IDS.jane, decidedOn: '2026-08-12' };
+  const accepted = {
+    ...{ offerExpiresOn: '2026-08-26', acceptedAt: '2026-08-14T09:15:00Z' },
+    status: 'ACCEPTED' as const,
+  };
+  const more = [
+    {
+      ...{ number: 111, ...normal, ...at, memberId: GROUP_MEMBER_ID, amount: '90000.00' },
+      ...{ status: 'OFFERED' as const, approvedAmount: '90000.00', decidedOn: '2026-09-04' },
+      ...{ offerExpiresOn: '2026-09-18', purpose: 'A grain store', route: agreed(IDS.checker) },
+    },
+    {
+      ...{ number: 112, ...school, ...at, memberId: MEMBER_IDS.recorded, amount: '60000.00' },
+      ...{ ...accepted, status: 'DISBURSED' as const, approvedAmount: '60000.00' },
+      ...{ purpose: 'School fees by term', route: agreed(IDS.checker) },
+    },
+    {
+      ...{ number: 113, ...normal, ...at, memberId: MEMBER_IDS.esther, amount: '35000.00' },
+      ...{ ...accepted, approvedAmount: '35000.00', route: agreed(IDS.jane) },
+      ...{ capturedBy: IDS.checker, purpose: 'A roof' },
+    },
+    {
+      ...{ number: 114, ...normal, ...at, memberId: MEMBER_IDS.recorded, amount: '20000.00' },
+      ...{ ...accepted, approvedAmount: '20000.00', route: agreed(IDS.checker) },
+      purpose: 'A sewing machine',
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+  const payout = { cleared: '0.00', payoutId: null, paidBy: IDS.checker, returnedOn: null };
+  const base = {
+    ...{ organisationId: IDS.greenfield, branchId: IDS.headOffice, replacesLoanId: null },
+    memberId: MEMBER_IDS.recorded,
+  };
+  const inParts = seededLoan({
+    ...{ n: 112, terms, instalments: 12, paid: 0 },
+    loan: {
+      ...{ ...base, ...school, loanNumber: 'L-000112', applicationId: applicationIdOf(112) },
+      ...{ lent: '20000.00', paidOutOn: '2026-08-24' },
+      payouts: [
+        {
+          ...{ ...payout, id: loanPayoutId(112), amount: '20000.00', keptBack: '900.00' },
+          ...{ channel: 'SAVINGS', depositAccountId: DEPOSIT_ACCOUNT_IDS.savings },
+          createdAt: '2026-08-24T09:30:00Z',
+        },
+      ],
+    },
+  });
+  const cameBack = seededLoan({
+    ...{ n: 114, terms: LOAN_TERMS, instalments: 12, paid: 0 },
+    loan: {
+      ...{ ...base, ...normal, loanNumber: 'L-000114', applicationId: applicationIdOf(114) },
+      ...{ lent: '20000.00', paidOutOn: '2026-08-18', status: 'CANCELLED', closedOn: '2026-08-25' },
+      payouts: [
+        {
+          ...{ ...payout, id: loanPayoutId(114), amount: '20000.00', keptBack: '300.00' },
+          ...{ channel: 'BANK', depositAccountId: null, returnedOn: '2026-08-25' },
+          createdAt: '2026-08-18T10:00:00Z',
+        },
+      ],
+    },
+  });
+  return {
+    ...state,
+    members: [
+      ...(state.members ?? []),
+      member({
+        ...{ id: GROUP_MEMBER_ID, displayName: 'Tujenge Example Group', memberNumber: 'GF-000060' },
+        ...{ memberType: 'GROUP', mandateRule: 'ANY_TWO' },
+        signatories: [
+          { memberId: MEMBER_IDS.recorded, role: 'Chair' },
+          { memberId: MEMBER_IDS.esther, role: 'Treasurer' },
+          { memberId: MEMBER_IDS.farida, role: 'Secretary' },
+          { memberId: MEMBER_IDS.suspended, role: 'Patron' },
+        ],
+      }),
+    ],
+    depositProducts: savings.depositProducts,
+    depositProductVersions: savings.depositProductVersions,
+    depositAccounts: savings.depositAccounts,
+    loanProductVersions: [
+      ...(state.loanProductVersions ?? []),
+      loanRules({
+        ...{ id: LOAN_IDS.schoolApproved, productId: LOAN_IDS.school, versionNumber: 1 },
+        ...{ effectiveFrom: '2026-01-01', terms, decision: lendingDecision('APPROVED') },
+      }),
+    ],
+    // What was paid is a part of the approved amount.
+    loans: [...(state.loans ?? []), { ...inParts.loan, lent: '60000.00' }, cameBack.loan],
+    loanMovements: [...(state.loanMovements ?? []), ...inParts.movements],
+    loanApplications: [...(state.loanApplications ?? []), ...more],
+  };
+}
+const GROUP_MEMBER_ID = '1e000000-0000-4000-8000-000000000060';
 
 /** What Jane may decide on: a loan within her limit, one without security, and one that the committee
  * votes on, where somebody voted already. Her own limit is `limit`; `null` sets none. */
@@ -11749,6 +11864,11 @@ const BUILDERS = {
   'loan-decisions-no-limit': () => loanDecisionsScenario(null, 'loan_finances.view'),
   // Who decides without seeing what people earn.
   'loan-decisions-blind': () => loanDecisionsScenario('100000.00'),
+  // #610: for somebody who records the signing and pays loans out.
+  'loan-payouts': () =>
+    loanPayoutsScenario(
+      ...['loan_application.capture', 'loan.disburse', 'payout.view', 'savings.view'],
+    ),
   // A teller whose till is open takes the members' loans too; the second may not view them.
   'loan-till': () => loanTillScenario('loan.view'),
   'loan-till-blind': () => loanTillScenario(),

@@ -13,6 +13,16 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
 import {
+  hasOffer,
+  offerPath,
+  payLabel,
+  payOutPath,
+  paysAt,
+  recordsSigning,
+  signPath,
+} from '@/modules/lending/agreements/agreement-rules';
+import { payoutsOfApplication } from '@/modules/lending/agreements/agreement-service';
+import {
   applicationActs,
   applicationNote,
   applicationPath,
@@ -68,6 +78,19 @@ export default async function ApplicationLayout({ children, params }: Applicatio
   ]);
   const acts = applicationActs(application, userId, holder);
   const stage = stageToDecide(read.value, userId, holder);
+  const pay = paysAt(application, holder)
+    ? payLabel(
+        application,
+        application.status === 'DISBURSED' ? await payoutsOfApplication(application.id) : [],
+      )
+    : null;
+  const next = stage
+    ? { label: STAGE_WORDS[stage.type].open, href: decidePath(application.id) }
+    : recordsSigning(application, holder)
+      ? { label: 'Record the signing', href: signPath(application.id) }
+      : pay === null
+        ? null
+        : { label: pay, href: payOutPath(application.id) };
   return (
     <>
       <RecordHero
@@ -83,15 +106,11 @@ export default async function ApplicationLayout({ children, params }: Applicatio
         ].join(' · ')}
         status={<ApplicationChip application={application} />}
         actions={
-          stage || acts.submit || acts.withdraw ? (
+          next || acts.submit || acts.withdraw ? (
             <ApplicationActsBar
               applicationId={application.id}
               rowVersion={application.rowVersion}
-              decide={
-                stage
-                  ? { label: STAGE_WORDS[stage.type].open, href: decidePath(application.id) }
-                  : null
-              }
+              next={next}
               submit={acts.submit}
               withdraw={acts.withdraw}
               contextOrganisationId={selected.context.organization.id}
@@ -109,6 +128,7 @@ export default async function ApplicationLayout({ children, params }: Applicatio
           ...(seesFinances(application, userId, holder)
             ? [{ href: checksPath(application.id), label: 'Checks' }]
             : []),
+          ...(hasOffer(application) ? [{ href: offerPath(application.id), label: 'Offer' }] : []),
           { href: papersPath(application.id), label: 'Papers' },
         ]}
       />
