@@ -47,6 +47,8 @@ export type MakerCheckerKind =
   | 'unclaimed_assets'
   | 'loan_policies'
   | 'loan_products'
+  | 'loan_insiders'
+  | 'core_capital'
   | 'settlement_accounts'
   | 'till_variances'
   | 'cash_transfers'

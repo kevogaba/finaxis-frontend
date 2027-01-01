@@ -1,4 +1,6 @@
 import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
+import { CAPITAL_PATH, viewsCapital } from './capital/capital-rules';
+import { INSIDERS_PATH, viewsInsiders } from './insiders/insider-rules';
 import { POLICIES_PATH, viewsPolicies } from './policies/policy-rules';
 import { PRODUCTS_PATH } from './products/loan-product-rules';
 
@@ -7,6 +9,8 @@ const PAGES: readonly { path: string; views: (holder: PermissionHolder) => boole
   // A loan product has no branch, so its codes are checked tenant-wide.
   { path: PRODUCTS_PATH, views: (holder) => canTenantWide(holder, 'loan_product.view') },
   { path: POLICIES_PATH, views: viewsPolicies },
+  { path: INSIDERS_PATH, views: viewsInsiders },
+  { path: CAPITAL_PATH, views: viewsCapital },
 ];
 
 /** Whether the holder sees the workspace: a read of one of its pages. */

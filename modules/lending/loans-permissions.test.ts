@@ -29,4 +29,16 @@ describe('access to Loans', () => {
       'Approval rules',
     ]);
   });
+
+  it.each([
+    ['loan_insider.view', '/loans/insiders'],
+    ['core_capital.view', '/loans/core-capital'],
+  ])('opens on the page that %s reads', (code, path) => {
+    const reader = { permissions: [code], tenantPermissions: [code] };
+    expect(holdsLoansAccess(reader)).toBe(true);
+    expect(loansLanding(reader)).toBe(path);
+    expect(visibleNavigationItems(loansNavigationItems, reader).map(({ label }) => label)).toEqual([
+      'Insiders and capital',
+    ]);
+  });
 });

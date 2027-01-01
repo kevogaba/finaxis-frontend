@@ -496,6 +496,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   and those a tried loan goes through are a seventy-second, named exception: one record's own set, no licence for an unbounded list. The
   versions are paginated (plan `docs/superpowers/plans/2027-01-01-lending-04-approval-rules.md`). Every record of lending's set-up that two
   people agree on shares `modules/lending/lending-decision.ts`, `lending-acts.ts`, `ProposalDecision` and `DecisionDetails`.
+  The members on a page of the register of insiders (`/loans/insiders`) are one read a row and one more for whom a relative belongs to, at
+  most twice the page's size, because the platform names none, and the figure in use and the one that waits on the Core capital tab
+  (`getCurrentCapital`, one row each) are a seventy-third, named exception: lookups, no licence for an unbounded list. The entries and the
+  figures are paginated (plan `docs/superpowers/plans/2027-01-01-lending-05-insiders-and-capital.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -641,7 +645,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `docs/backend-deposit-gaps.md`.
 - Loans (`/loans`, code in `modules/lending`) is a route-level workspace too, wired as Deposits is. Products and their rules are checked
   tenant-wide. Nobody decides on a loan they captured, or pays out one they decided, and no setting changes that: never read a switch for
-  those acts; the switches govern the set-up, waivers and the like only. No page pays a loan in cash. Guarantors and property can't be
+  those acts; the switches govern the set-up, waivers and the like only. An insider is known by the staff login on their entry
+  (`/loans/insiders`), and the most one member may owe is the pack's share of the approved core capital (`legalSharesOf`), never a number in
+  the code. No page pays a loan in cash. Guarantors and property can't be
   confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
   `lending` module; its gaps: `docs/backend-lending-gaps.md`.
