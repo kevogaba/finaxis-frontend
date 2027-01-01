@@ -511,6 +511,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   page finds it on the one page of the list it was opened from (`findLoanOpening`, LG-6): a seventy-fifth, named exception, lookups and a
   picker's option set, no licence for an unbounded list. The loans are paginated (plan
   `docs/superpowers/plans/2027-01-01-lending-09-openings.md`).
+  The step each loan application on a page waits at (`modules/lending/applications/application-service.ts`: one read a row, at most the
+  page's size, because the platform's list names none, LG-7), the first 20 loan products of the application form with the rules of each, and
+  the newest 20 applications on a member's Loans tab are a seventy-sixth, named exception: lookups, a picker's option set and a preview,
+  each saying so when there are more; no licence for an unbounded list. The applications are paginated (plan
+  `docs/superpowers/plans/2027-01-01-lending-10-applications.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -663,7 +668,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   paper that shows one says so and lists them. Money for a loan is taken on Payments' pages and never here: a member who pays more than is due
   repays early only when the person taking the money says they asked for it, and what that changes is the platform's own answer
   (`readRepaymentOutlook`). Interest has up to six decimals: show it with `roundedMoney`. Guarantors and property can't be
-  confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. What two kinds of product share is in
+  confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. An application
+  (`/loans/applications`) is changed by whoever wrote it down and nobody else, and sent or withdrawn by anybody who may write one at that
+  branch (`applicationActs`). The member's income is read apart (`/finances`), each reading is recorded, and it never joins another read. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
   `lending` module; its gaps: `docs/backend-lending-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person

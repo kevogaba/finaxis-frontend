@@ -39,3 +39,13 @@ that step, so the latest ones are one press away.
 
 `/loan-openings/{batch}/lines` has a list and no read of one line, and it can't be searched. **Workaround:** the edit page looks for the loan
 on the page of the list it was opened from, and says so when it has moved.
+
+## LG-7 (P2): the list of applications doesn't say where each one waits
+
+`GET /loan-applications` filters by the open stage and answers none. **Workaround:** one read of each application under review on the page,
+at most the page's size.
+
+## LG-8 (P3): nothing lists what a loan may be used for
+
+A pack can require the economic activity a loan is for, as free text of a closed code, and no route tells which codes the regulator uses.
+**Workaround:** the form offers ten common activities of its own, and shows any other code in words.

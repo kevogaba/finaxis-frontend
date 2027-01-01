@@ -13,7 +13,6 @@ import { ListToolbar, type ToolbarField } from '@/components/data-display/list-t
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
 import type { Loaded } from '@/lib/api/load';
 import type { PageMetadata } from '@/lib/api/wire';
-import type { Loan } from '../loan-contract';
 
 /** A filter to choose from; none where there is nothing to choose. */
 export const selectField = (
@@ -25,7 +24,7 @@ export const selectField = (
   options.length === 0 ? [] : [{ kind: 'select', name, label, allLabel, options }];
 
 interface LoanListProps {
-  loans: Loaded<{ items: readonly Loan[]; page: PageMetadata }>;
+  loans: Loaded<{ items: readonly unknown[]; page: PageMetadata }>;
   /** What the count is of, such as `loan`. */
   noun: string;
   fields: ToolbarField[];
@@ -37,7 +36,7 @@ interface LoanListProps {
   children: ReactNode;
 }
 
-/** A paginated list of loans with its filters and every state it can be in. */
+/** A paginated list of loans, or of applications for one, with its filters and every state it can be in. */
 export function LoanList({ loans, noun, fields, notes, ofBranch, empty, children }: LoanListProps) {
   const shown = notes.filter((note): note is string => typeof note === 'string');
   const total = loans.ok ? loans.value.page.totalItems : 0;
@@ -63,7 +62,7 @@ export function LoanList({ loans, noun, fields, notes, ofBranch, empty, children
           {!loans.ok ? (
             loans.problem.code === 'forbidden' && ofBranch ? (
               <EmptyState
-                title="You don't have access to this branch's loans."
+                title={`You don't have access to this branch's ${noun}s.`}
                 description="Choose one of your branches in the Branch filter, or clear it."
               />
             ) : (

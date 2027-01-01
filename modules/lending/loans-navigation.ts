@@ -1,3 +1,4 @@
+import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import CalculateOutlined from '@mui/icons-material/CalculateOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
@@ -9,6 +10,12 @@ import { LOANS_ANY_BRANCH_CODES } from './loans-permissions';
 
 /** Loans navigation. */
 export const loansNavigationItems: readonly WorkspaceNavigationItem[] = [
+  {
+    href: '/loans/applications',
+    label: 'Applications',
+    icon: AssignmentOutlined,
+    requiresAny: LOANS_ANY_BRANCH_CODES,
+  },
   {
     href: '/loans/accounts',
     label: 'Loans',
