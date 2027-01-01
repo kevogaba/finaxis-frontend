@@ -30,6 +30,7 @@ import {
   viewsLoans,
 } from '@/modules/lending/loans/loan-rules';
 import { getLoan } from '@/modules/lending/loans/loan-service';
+import { asksWaiversAt, askWaiverPath, waiversPath } from '@/modules/lending/waivers/waiver-rules';
 
 /** Never the loan's number or the member: a title is kept in the browser's history. */
 export const metadata: Metadata = { title: 'Loan' };
@@ -62,6 +63,14 @@ export default async function LoanLayout({ children, params }: LoanLayoutProps) 
   }
   const loan = read.value;
   const branches = await resolveBranchNames([loan.branchId], selected.profile);
+  const more = [
+    ...(capturesAt(holder, loan.branchId)
+      ? [{ id: 'change', label: 'Change this loan', href: changeLoanPath(loanId) }]
+      : []),
+    ...(asksWaiversAt(holder, loan.branchId)
+      ? [{ id: 'waive', label: 'Ask for a waiver', href: askWaiverPath(loanId) }]
+      : []),
+  ];
   return (
     <>
       <RecordHero
@@ -82,11 +91,7 @@ export default async function LoanLayout({ children, params }: LoanLayoutProps) 
                 ? { id: 'clear', label: 'What would clear it', href: clearancePath(loanId) }
                 : null
             }
-            more={
-              isRunning(loan) && capturesAt(holder, loan.branchId)
-                ? [{ id: 'change', label: 'Change this loan', href: changeLoanPath(loanId) }]
-                : []
-            }
+            more={isRunning(loan) ? more : []}
             secondary={{ id: 'statement', label: 'Statement', href: loanStatementPath(loanId) }}
           />
         }
@@ -100,6 +105,7 @@ export default async function LoanLayout({ children, params }: LoanLayoutProps) 
           { href: historyPath(loanId), label: 'History' },
           { href: loanPayoutsPath(loanId), label: 'Payouts' },
           { href: changesPath(loanId), label: 'Changes' },
+          { href: waiversPath(loanId), label: 'Waivers' },
         ]}
       />
       <TabContent>{children}</TabContent>

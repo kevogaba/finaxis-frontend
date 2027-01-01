@@ -48,6 +48,7 @@ export type MakerCheckerKind =
   | 'loan_policies'
   | 'loan_products'
   | 'loan_insiders'
+  | 'loan_waivers'
   | 'core_capital'
   | 'settlement_accounts'
   | 'till_variances'

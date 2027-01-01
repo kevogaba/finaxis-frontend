@@ -35,7 +35,7 @@ import { NUMERIC, Under } from './loan-table';
 const day = (date: string) => formatBusinessDate(date, 'short');
 
 /** The frame of a loan's small tables: a header row, the first cell of each row its name. */
-function Rows({
+export function Rows({
   label,
   minWidth,
   head,

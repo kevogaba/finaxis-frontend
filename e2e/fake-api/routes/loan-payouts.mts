@@ -294,7 +294,7 @@ function clear(state: RunState, loan: FakeLoan, on: string): void {
   Object.assign(loan, { status: 'CLOSED', closedOn: on });
 }
 
-function book(
+export function book(
   state: RunState,
   loan: FakeLoan,
   type: FakeLoanMovement['type'],

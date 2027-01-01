@@ -1009,6 +1009,18 @@ export interface FakeLoanMovement {
   reversesMovementId: string | null;
 }
 
+/** `loan_adjustment` (V145): what somebody asks not to collect of a loan, and its decision. */
+export interface FakeLoanWaiver {
+  id: string;
+  loanId: string;
+  kind: 'PENALTY_WAIVER' | 'INTEREST_WAIVER' | 'FEE_WAIVER';
+  amount: string;
+  reason: string;
+  decision: FakeLendingDecision;
+  movementId: string | null;
+  rowVersion: number;
+}
+
 /** `loan_insider` (V138). An end is asked by one person and agreed to by another. */
 export interface FakeLoanInsider {
   id: string;
@@ -2590,6 +2602,7 @@ export interface RunState {
   /** Oldest first for each loan. */
   loanMovements?: FakeLoanMovement[];
   /** Oldest first. */
+  loanWaivers?: FakeLoanWaiver[];
   loanInsiders?: FakeLoanInsider[];
   coreCapital?: FakeCoreCapital[];
   /** The pack's limits for one borrower, in percent of core capital; left out where it has none. */

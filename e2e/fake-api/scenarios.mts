@@ -7,6 +7,7 @@ import type {
   FakeLoan,
   FakeLoanApplication,
   FakeLoanInsider,
+  FakeLoanWaiver,
   FakeLoanPolicy,
   FakeCoreCapital,
   FakeLoanProductVersion,
@@ -6234,6 +6235,76 @@ const GROUP_MEMBER_ID = '1e000000-0000-4000-8000-000000000060';
 
 /** What Jane may decide on: a loan within her limit, one without security, and one that the committee
  * votes on, where somebody voted already. Her own limit is `limit`; `null` sets none. */
+export const WAIVER_IDS = {
+  /** The checker's, of the penalties of Daudi's late loan. */
+  penalties: '64900000-0000-4000-8000-000000000001',
+  /** Jane's own, of interest on the recorded member's loan. */
+  own: '64900000-0000-4000-8000-000000000002',
+  /** The checker's, of a loan of another branch. */
+  westlands: '64900000-0000-4000-8000-000000000003',
+  rejected: '64900000-0000-4000-8000-000000000004',
+};
+
+/** Parts of loans that somebody asked not to collect, and set-up that waits for a decision. With no
+ * limit of her own, Jane can't approve a waiver. */
+function loanWaiversScenario(limit: string | null, ...codes: string[]): RunState {
+  const state = loanAccountsScenario(
+    ...['loan_waiver.request', 'loan_waiver.approve', 'loan_product.approve'],
+    ...['loan_policy.view', 'loan_policy.approve', 'loan_insider.view', 'loan_insider.approve'],
+    ...['core_capital.view', 'core_capital.approve', ...codes],
+  );
+  const setUp = loansScenario(IDS.checker);
+  const waiver = (
+    id: string,
+    loanId: string,
+    kind: FakeLoanWaiver['kind'],
+    amount: string,
+    reason: string,
+    decision = lendingDecision('PENDING'),
+  ): FakeLoanWaiver => ({
+    ...{ id, loanId, kind, amount, reason, decision, movementId: null },
+    rowVersion: decision.status === 'PENDING' ? 0 : 1,
+  });
+  return {
+    ...state,
+    loanProductVersions: setUp.loanProductVersions,
+    loanPolicies: setUp.loanPolicies,
+    loanInsiders: setUp.loanInsiders,
+    coreCapital: setUp.coreCapital,
+    authorityLimits: limit
+      ? [approvedUserLimit('18500000-0000-4000-8000-000000000041', IDS.jane, 'LOAN_WAIVE', limit)]
+      : [],
+    loanWaivers: [
+      waiver(
+        ...([WAIVER_IDS.penalties, LOAN_ACCOUNT_IDS.late, 'PENALTY_WAIVER', '400.00'] as const),
+        'In hospital for the whole of July. The letter is in their file.',
+      ),
+      waiver(
+        ...([WAIVER_IDS.own, LOAN_ACCOUNT_IDS.running, 'INTEREST_WAIVER', '50.00'] as const),
+        'We booked their payment two days late.',
+        lendingDecision('PENDING', IDS.jane),
+      ),
+      waiver(
+        ...([
+          WAIVER_IDS.westlands,
+          LOAN_ACCOUNT_IDS.westlands,
+          'INTEREST_WAIVER',
+          '20.00',
+        ] as const),
+        'The branch was closed on the day they came to pay.',
+      ),
+      waiver(
+        ...([WAIVER_IDS.rejected, LOAN_ACCOUNT_IDS.late, 'INTEREST_WAIVER', '900.00'] as const),
+        'Sales fell after the drought.',
+        {
+          ...lendingDecision('REJECTED'),
+          decisionReason: 'Ask for new payments instead: the interest is still earned.',
+        },
+      ),
+    ],
+  };
+}
+
 function loanDecisionsScenario(limit: string | null, ...codes: string[]): RunState {
   const state = loanApplicationsScenario(...codes, ...DECIDES_LOANS);
   const chair: FakeUser = {
@@ -11945,6 +12016,20 @@ const BUILDERS = {
       ...['loan_application.capture', 'loan_finances.view', 'loan.disburse', 'loan.approve'],
       ...['payout.view', 'savings.view'],
     ),
+  // #614: for somebody who asks for waivers, and decides on those and on the set-up of others.
+  'loan-waivers': () => loanWaiversScenario('1000.00'),
+  'loan-waivers-no-limit': () => loanWaiversScenario(null),
+  'loan-waivers-low-limit': () => loanWaiversScenario('100.00'),
+  'loan-waivers-self-approval': () => {
+    const state = loanWaiversScenario('1000.00', 'settings.view');
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        storedSetting('require_maker_checker_for_loan_waivers', 'false'),
+      ],
+    };
+  },
   // A teller whose till is open takes the members' loans too; the second may not view them.
   'loan-till': () => loanTillScenario('loan.view'),
   'loan-till-blind': () => loanTillScenario(),
