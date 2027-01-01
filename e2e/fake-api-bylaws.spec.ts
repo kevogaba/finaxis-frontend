@@ -53,6 +53,7 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
         cheque_bounce_fee: { amount: '500', currency: 'KES' },
         minimum_monthly_deposit: { amount: '2000', currency: 'KES' },
         deposit_interest_basis: 'WEIGHTED_AVERAGE',
+        loan_deposit_multiple: '3',
       },
       legal_limit_breaches: [],
       proposed_by: IDS.checker,
@@ -167,6 +168,27 @@ test.describe('fake API by-laws (platform #534, V77)', () => {
     expect(await codeOf(half)).toBe('member.bylaw_parameter_required');
     const created = await propose('01-10-2026', { ...VALUES, ...deposits });
     expect(await created.json()).toMatchObject({ parameters: deposits });
+  });
+
+  test('takes the optional by-laws about loans within their bounds', async ({ request }) => {
+    const { propose } = await client(request, 'bylaws');
+    const loans = {
+      loan_deposit_multiple: '3',
+      loan_minimum_net_pay_percent: '33.33',
+      loan_minimum_membership_months: 6,
+      loan_minimum_share_capital: { amount: '20000', currency: 'KES' },
+    };
+    for (const wrong of [
+      { loan_deposit_multiple: 3 },
+      { loan_deposit_multiple: '0' },
+      { loan_minimum_net_pay_percent: '100.01' },
+      { loan_minimum_membership_months: 0 },
+    ]) {
+      const refused = await propose('01-10-2026', { ...VALUES, ...loans, ...wrong });
+      expect(await codeOf(refused), JSON.stringify(wrong)).toBe('member.bylaw_value_invalid');
+    }
+    const created = await propose('01-10-2026', { ...VALUES, ...loans });
+    expect(await created.json()).toMatchObject({ parameters: loans });
   });
 
   test('refuses each inadmissible proposal by its code', async ({ request }) => {

@@ -18,6 +18,7 @@ import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { formatBusinessDate, formatInstant } from '@/lib/format';
 import {
   depositItems,
+  loanItems,
   membershipItems,
   openBylawDecisions,
   paymentItems,
@@ -160,6 +161,9 @@ export default async function BylawVersionPage({ params }: BylawVersionPageProps
           description="What members pay in each month, the interest on it, and notice."
         >
           <DescriptionList items={depositItems(version.parameters)} />
+        </SectionCard>
+        <SectionCard title="Loans" description="Rules for every loan, whatever the product.">
+          <DescriptionList items={loanItems(version.parameters)} />
         </SectionCard>
         <SectionCard
           title="Details"

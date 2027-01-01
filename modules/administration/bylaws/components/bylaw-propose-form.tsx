@@ -39,6 +39,7 @@ import {
   bylawParametersOf,
   MAX_BUILDUP_MONTHS,
   MAX_DORMANCY_MONTHS,
+  MAX_LOAN_MEMBERSHIP_MONTHS,
   MAX_NOTICE_DAYS,
   MAX_WITHDRAWAL_NOTICE_DAYS,
   NOTICE_FIELDS,
@@ -55,6 +56,7 @@ import {
   INTEREST_BASIS_LABELS,
   INTEREST_ROUTE_LABELS,
   INTEREST_SOURCE_LABELS,
+  loanItems,
   MEMBER_TYPE_LABELS,
   membershipItems,
   OBLIGATION_LABELS,
@@ -104,6 +106,16 @@ const DEPOSITS = {
     ...NOTICE_FIELDS,
   ],
 } as const;
+const LOANS = {
+  label: 'Loans',
+  helper: 'Optional: rules for every loan, whatever the product',
+  fields: [
+    'loanDepositMultiple',
+    'loanMinimumNetPayPercent',
+    'loanMinimumMembershipMonths',
+    'loanMinimumShareCapital',
+  ],
+} as const;
 const REVIEW = { label: 'Review', helper: 'Check everything before you propose', fields: [] };
 
 const STEPS: readonly (WizardStep & { fields: readonly FieldName[] })[] = [
@@ -111,6 +123,7 @@ const STEPS: readonly (WizardStep & { fields: readonly FieldName[] })[] = [
   SHARES,
   PAYMENTS,
   DEPOSITS,
+  LOANS,
   REVIEW,
 ];
 const FIELDS: readonly FieldName[] = STEPS.flatMap((step) => step.fields);
@@ -136,7 +149,7 @@ export interface BylawProposeFormProps {
 
 /**
  * Proposes a whole by-law version, in steps: the membership values, those about shares and
- * dividends, payments, and deposits and savings, and a review. One idempotency key per mount, so a retry after a failure replays. A
+ * dividends, payments, deposits and savings, and loans, and a review. One idempotency key per mount, so a retry after a failure replays. A
  * success opens the new version's record; a refused field reopens its step.
  */
 export function BylawProposeForm({
@@ -511,6 +524,45 @@ export function BylawProposeForm({
           />
         </Box>
       )}
+      {step.label === LOANS.label && (
+        <Box sx={FIELD_GROUP}>
+          <TextField
+            {...text(
+              'loanDepositMultiple',
+              'All that a member owes, against their member deposits. With 3, a member who has 100,000 in deposits may owe up to 300,000. Savings never count.',
+            )}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+          <TextField
+            {...text(
+              'loanMinimumNetPayPercent',
+              "The part of a member's pay that must be left after every deduction and instalment, this loan included.",
+              '%',
+            )}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+          <TextField
+            {...text(
+              'loanMinimumMembershipMonths',
+              `How long someone has been a member before they can borrow, from 1 to ${MAX_LOAN_MEMBERSHIP_MONTHS} months.`,
+              'months',
+            )}
+            slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'off' } }}
+          />
+          <TextField
+            {...text(
+              'loanMinimumShareCapital',
+              'What a member holds in shares before they can borrow.',
+              currencyCode,
+            )}
+            slotProps={{ htmlInput: { inputMode: 'decimal', autoComplete: 'off' } }}
+          />
+          <Alert severity="info">
+            A loan product may be stricter than these, never looser. A field left empty sets no rule
+            for the whole institution.
+          </Alert>
+        </Box>
+      )}
       {stated && (
         <>
           {[
@@ -527,6 +579,7 @@ export function BylawProposeForm({
             { step: SHARES, items: shareItems(stated) },
             { step: PAYMENTS, items: paymentItems(stated) },
             { step: DEPOSITS, items: depositItems(stated) },
+            { step: LOANS, items: loanItems(stated) },
           ].map(({ step: { label }, items }, index) => (
             <SectionCard
               key={label}

@@ -69,6 +69,10 @@ const PROPOSAL = {
   depositInterestRoute: '',
   withdrawalNoticeAbove: '',
   withdrawalNoticeDays: '',
+  loanDepositMultiple: '',
+  loanMinimumNetPayPercent: '',
+  loanMinimumMembershipMonths: '',
+  loanMinimumShareCapital: '',
 };
 
 describe('by-law actions', () => {

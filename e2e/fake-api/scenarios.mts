@@ -892,6 +892,7 @@ function bylawsScenario(pendingProposer?: string): RunState {
         cheque_bounce_fee: { amount: '500', currency: 'KES' },
         minimum_monthly_deposit: { amount: '2000', currency: 'KES' },
         deposit_interest_basis: 'WEIGHTED_AVERAGE',
+        loan_deposit_multiple: '3',
       },
     }),
     bylaw({

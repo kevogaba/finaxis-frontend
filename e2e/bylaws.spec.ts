@@ -22,6 +22,8 @@ async function toReview(page: Page) {
   await main(page).getByRole('button', { name: 'Continue' }).click();
   await expect(main(page).getByRole('heading', { name: 'Deposits and savings' })).toBeVisible();
   await main(page).getByRole('button', { name: 'Continue' }).click();
+  await expect(main(page).getByRole('heading', { name: 'Loans' })).toBeVisible();
+  await main(page).getByRole('button', { name: 'Continue' }).click();
   await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toBeVisible();
 }
 const openDialog = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
@@ -119,6 +121,13 @@ test.describe('by-laws', () => {
       .getByLabel(/Days of notice/)
       .fill('7');
     await main(page).getByRole('button', { name: 'Continue' }).click();
+
+    // And about loans.
+    await expect(main(page).getByLabel(/Loans up to how many times the deposits/)).toHaveValue('3');
+    await main(page)
+      .getByLabel(/Take-home pay that must be left/)
+      .fill('33.33');
+    await main(page).getByRole('button', { name: 'Continue' }).click();
     await expect(mainText(page, '1 Jan 2027')).toBeVisible();
     await main(page).getByRole('button', { name: 'Propose by-laws' }).click();
 
@@ -136,6 +145,8 @@ test.describe('by-laws', () => {
     await expect(mainText(page, /^KES\s750\.00$/)).toBeVisible();
     await expect(mainText(page, /^KES\s2,000\.00$/)).toBeVisible();
     await expect(mainText(page, /^7 days, above KES\s200,000\.00$/)).toBeVisible();
+    await expect(mainText(page, '3 times')).toBeVisible();
+    await expect(mainText(page, '33.33%')).toBeVisible();
     await expect(
       mainText(page, 'You proposed these by-laws, so someone else must decide them.'),
     ).toBeVisible();
@@ -288,6 +299,9 @@ test.describe('by-laws', () => {
         await expect(
           main(page).getByRole('heading', { name: 'Deposits and savings' }),
         ).toBeVisible();
+        await expectNoSeriousOrCriticalViolations(page);
+        await main(page).getByRole('button', { name: 'Continue' }).click();
+        await expect(main(page).getByRole('heading', { name: 'Loans' })).toBeVisible();
         await expectNoSeriousOrCriticalViolations(page);
         await main(page).getByRole('button', { name: 'Continue' }).click();
         await expect(main(page).getByRole('button', { name: 'Propose by-laws' })).toBeVisible();
