@@ -31,6 +31,8 @@ interface ShareRequestRecordProps {
   decision: RequestActs;
   /** What approving does, in the dialog. */
   effect: string;
+  /** The loan an offset pays. */
+  loanId?: string;
   /** What is asked, before why and by whom. */
   items: DescriptionItem[];
   /** Under what is asked. */
@@ -49,6 +51,7 @@ export function ShareRequestRecord({
   back,
   decision,
   effect,
+  loanId,
   items,
   children,
   person,
@@ -76,6 +79,7 @@ export function ShareRequestRecord({
               requestId={request.id}
               acts={decision.acts}
               effect={effect}
+              loanId={loanId}
               contextOrganisationId={contextOrganisationId}
             />
           )

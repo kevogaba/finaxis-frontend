@@ -7138,7 +7138,7 @@ function depositLeavingScenario(...codes: string[]): RunState {
     ...{ exitId: '1eb00000-0000-4000-8000-000000000062', nomineeId: nominees[to]?.id ?? null },
   });
   const offset = (id: string, over: Partial<FakeDepositOffset>): FakeDepositOffset => ({
-    ...{ id, accountId: deposits, loan: 'LN-000214', amount: '12000.00', parts: null },
+    ...{ id, accountId: deposits, loan: LOAN_ACCOUNT_IDS.running, amount: '12000.00', parts: null },
     ...{ noticeGivenOn: '2026-08-03', status: 'PENDING' },
     reason: 'The member has not paid for four months',
     ...{ askedBy: IDS.checker, askedAt: '2026-08-31T08:15:00Z' },
@@ -7178,7 +7178,7 @@ function depositLeavingScenario(...codes: string[]): RunState {
     ],
     depositOffsets: [
       offset(LEAVING_IDS.approved, {
-        ...{ status: 'APPROVED', loan: 'LN-000088', amount: '6500.00' },
+        ...{ status: 'APPROVED', loan: LOAN_ACCOUNT_IDS.repaid, amount: '6500.00' },
         parts: { principal: '6000.00', interest: '420.00', fees: '80.00' },
         ...{ askedAt: '2026-03-02T08:15:00Z', noticeGivenOn: '2026-02-02' },
         ...{ decidedBy: IDS.jane, decidedAt: '2026-03-04T09:00:00Z' },
@@ -7189,6 +7189,48 @@ function depositLeavingScenario(...codes: string[]): RunState {
         askedAt: '2026-09-01T10:30:00Z',
       }),
     ],
+  };
+}
+
+const OFFSETS_LOANS = [
+  ...['loan.offset', 'bosa_deposit.view', 'bosa_deposit.offset', 'savings.view', 'savings.offset'],
+  ...['share_account.view', 'share_offset.request', 'share_offset.approve', 'user.view'],
+];
+
+/** The members' loans beside their deposits, savings and shares, and the requests to pay one from
+ * another. Daudi is leaving, and his loan is late; part of the recorded member's deposits is kept for
+ * theirs. */
+function loanOffsetsScenario(...codes: string[]): RunState {
+  const loans = loanAccountsScenario(...codes);
+  const deposits = depositLeavingScenario();
+  const shares = shareRequestsScenario();
+  const running = loans.loans?.find(({ id }) => id === LOAN_ACCOUNT_IDS.running);
+  return {
+    ...loans,
+    members: deposits.members,
+    memberExits: deposits.memberExits?.map((exit) => ({
+      ...exit,
+      depositReasons: ['deposit_offset_pending'],
+      loanReasons: ['loan_running', 'loan_application_open'],
+    })),
+    depositProducts: deposits.depositProducts,
+    depositProductVersions: deposits.depositProductVersions,
+    depositAccounts: deposits.depositAccounts,
+    depositMovements: deposits.depositMovements,
+    depositOffsets: deposits.depositOffsets,
+    depositHolds: [
+      {
+        ...{ id: '60700000-0000-4000-8000-000000000011', kind: 'LOAN_COLLATERAL' as const },
+        ...{ accountId: DEPOSIT_ACCOUNT_IDS.deposits, amount: '20000.00', status: 'ACTIVE' },
+        reference: `${running?.applicationId ?? ''}:${DEPOSIT_ACCOUNT_IDS.deposits}`,
+        ...{ createdAt: '2026-03-10T08:00:00Z', endedAt: null },
+      },
+    ],
+    shareProducts: shares.shareProducts,
+    shareProductVersions: shares.shareProductVersions,
+    shareAccounts: shares.shareAccounts,
+    shareMovements: shares.shareMovements,
+    shareOffsets: shares.shareOffsets,
   };
 }
 
@@ -7499,7 +7541,7 @@ function shareRequestsScenario(...codes: string[]): RunState {
         id: SHARE_REQUEST_IDS.offset,
         accountId: daudi,
         kind: 'DEFAULT_SEIZURE',
-        loanReference: 'LN-000045',
+        loanReference: LOAN_ACCOUNT_IDS.late,
         amount: '20000.00',
         noticeGivenOn: '2026-07-01',
         approvingOfficers: [IDS.checker],
@@ -12030,6 +12072,20 @@ const BUILDERS = {
       ],
     };
   },
+  'loan-offsets': () => loanOffsetsScenario(...OFFSETS_LOANS),
+  'loan-offsets-self-approval': () => {
+    const state = loanOffsetsScenario(...OFFSETS_LOANS, 'settings.view');
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        storedSetting('require_maker_checker_for_deposit_offsets', 'false'),
+      ],
+    };
+  },
+  // They see the loans and the requests, and may pay no loan this way.
+  'loan-offsets-reader': () =>
+    loanOffsetsScenario('bosa_deposit.view', 'bosa_deposit.offset', 'savings.view'),
   // A teller whose till is open takes the members' loans too; the second may not view them.
   'loan-till': () => loanTillScenario('loan.view'),
   'loan-till-blind': () => loanTillScenario(),

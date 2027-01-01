@@ -36,7 +36,7 @@ test.describe('requests about shares', () => {
     await main(page).getByRole('tab', { name: 'Reversals' }).click();
     await expect(table(page, 'Reversals')).toContainText('Posted to the wrong member');
     await main(page).getByRole('tab', { name: 'Loan offsets' }).click();
-    await expect(table(page, 'Loan offsets')).toContainText('LN-000045');
+    await expect(table(page, 'Loan offsets')).toContainText(/Loan 64/);
   });
 
   test('approves a transfer with the committee’s minute', async ({ context, page }, testInfo) => {
@@ -113,7 +113,7 @@ test.describe('requests about shares', () => {
     await expect(page.getByText('Payment reversed')).toBeVisible();
 
     await page.goto(OFFSET);
-    await expect(mainText(page, /approved where the loan is/)).toBeVisible();
+    await expect(mainText(page, /It pays a loan that you can’t open/)).toBeVisible();
     await expect(button(page, 'Approve')).toHaveCount(0);
     await button(page, 'Reject').click();
     const dialog = page.getByRole('alertdialog');

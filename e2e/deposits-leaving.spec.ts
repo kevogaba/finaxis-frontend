@@ -59,7 +59,7 @@ test.describe('refunds and loan offsets', () => {
     await expect(rows(page, 'Refunds').nth(1)).toContainText('Sent');
   });
 
-  test('rejects a loan to be paid from deposits, which nobody approves here', async ({
+  test('rejects a loan to be paid from deposits, whose loan the reader can’t open', async ({
     context,
     page,
   }, testInfo) => {
@@ -67,9 +67,9 @@ test.describe('refunds and loan offsets', () => {
     await enterAdmin(page, OFFSETS, HEADING);
     await choose(page, /^Kind of account/, 'Member deposits (BOSA)');
     await expect(rows(page, 'Loan offsets')).toHaveCount(3);
-    await rows(page, 'Loan offsets').filter({ hasText: 'LN-000214' }).getByRole('link').click();
+    await rows(page, 'Loan offsets').filter({ hasText: '12,000.00' }).getByRole('link').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/12,000\.00/);
-    await expect(mainText(page, /This is approved where the loan is/)).toBeVisible();
+    await expect(mainText(page, /It pays a loan that you can’t open/)).toBeVisible();
     await expect(main(page).getByRole('button', { name: 'Approve' })).toHaveCount(0);
     await main(page).getByRole('button', { name: 'Reject' }).click();
     await dialog(page)
@@ -79,7 +79,7 @@ test.describe('refunds and loan offsets', () => {
     await expect(mainText(page, 'The member paid in August')).toBeVisible();
     await expect(main(page).getByRole('button', { name: 'Reject' })).toHaveCount(0);
     await main(page).getByRole('link', { name: 'Back to loan offsets' }).click();
-    await expect(rows(page, 'Loan offsets').filter({ hasText: 'LN-000088' })).toContainText(
+    await expect(rows(page, 'Loan offsets').filter({ hasText: '6,500.00' })).toContainText(
       'Paid from deposits',
     );
   });

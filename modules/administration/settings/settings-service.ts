@@ -38,6 +38,7 @@ export type MakerCheckerKind =
   | 'share_products'
   | 'share_transfers'
   | 'share_reversals'
+  | 'share_offsets'
   | 'dividends'
   | 'deposit_products'
   | 'deposit_accounts'

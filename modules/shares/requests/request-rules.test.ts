@@ -107,13 +107,20 @@ describe('reversalActs', () => {
 });
 
 describe('offsetActs', () => {
-  it('is never approved here', () => {
-    expect(offsetActs(request(), caller())).toMatchObject({
-      acts: ['reject'],
-      note: expect.stringMatching(/approved where the loan is/) as string,
+  const ON = { allowed: true, secondPerson: 'on' } as const;
+
+  it('is approved by somebody else, whichever branch the shares are in', () => {
+    const elsewhere = { ...request(), branchId: OTHER };
+    expect(offsetActs(elsewhere, caller(), ON).acts).toEqual(['approve', 'reject']);
+    expect(offsetActs(request('me'), caller(), ON).acts).toEqual(['withdraw']);
+    expect(offsetActs(request('me', 'APPROVED'), caller(), ON)).toEqual({ acts: [] });
+  });
+
+  it('says why the loan refuses it', () => {
+    const refused = { allowed: false, refused: 'Select Westlands.', secondPerson: 'on' } as const;
+    expect(offsetActs(request(), caller(), refused)).toEqual({
+      ...{ acts: ['reject'], note: 'Select Westlands.' },
     });
-    expect(offsetActs(request('me'), caller()).acts).toEqual(['withdraw']);
-    expect(offsetActs(request('me', 'APPROVED'), caller())).toEqual({ acts: [] });
   });
 });
 

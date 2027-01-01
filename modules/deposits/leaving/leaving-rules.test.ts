@@ -41,17 +41,26 @@ describe('payAgain', () => {
 describe('offsetActs', () => {
   const offset = { status: 'PENDING', askedBy: JOHN, branchId: BRANCH } as const;
   const may = holder('bosa_deposit.view', 'bosa_deposit.offset', 'member.view');
+  const ON = { allowed: true, secondPerson: 'on' } as const;
   const acts = (over: object = {}, who = may) =>
-    offsetActs('bosa', { ...offset, ...over }, who, JANE).acts;
-  it('never approves, rejects what others asked and takes back one’s own', () => {
-    expect(acts()).toEqual(['reject']);
+    offsetActs('bosa', { ...offset, ...over }, who, JANE, ON).acts;
+  it('decides what others asked and takes back one’s own', () => {
+    expect(acts()).toEqual(['approve', 'reject']);
     expect(acts({ askedBy: JANE })).toEqual(['withdraw']);
     expect(acts({}, BOTH)).toEqual([]);
     expect(acts({ status: 'APPROVED' })).toEqual([]);
   });
-  it('says where it is approved while it waits', () => {
-    expect(offsetActs('bosa', offset, BOTH, JANE).note).toMatch(/approved where the loan is/);
-    expect(offsetActs('bosa', { ...offset, status: 'REJECTED' }, may, JANE).note).toBeUndefined();
+  it('leaves Approve out, with the reason, where the loan refuses it', () => {
+    const refused = { allowed: false, refused: 'Select Westlands.', secondPerson: 'on' } as const;
+    expect(offsetActs('bosa', offset, may, JANE, refused)).toMatchObject({
+      ...{ acts: ['reject'], note: 'Select Westlands.' },
+    });
+    expect(offsetActs('bosa', offset, BOTH, JANE, refused).note).not.toBe('Select Westlands.');
+  });
+  it('lets who asked approve once the switch is off', () => {
+    const off = { allowed: true, secondPerson: 'off' } as const;
+    const own = offsetActs('bosa', { ...offset, askedBy: JANE }, may, JANE, off);
+    expect(own.acts).toContain('approve');
   });
 });
 

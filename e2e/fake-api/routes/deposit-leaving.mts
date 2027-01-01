@@ -13,7 +13,7 @@ import { unseen } from './savings-withdrawals.mts';
 
 /**
  * What leavers were paid back and the loans to be paid from deposits (platform #600,
- * `LeavingControllers`). An offset is approved where the loan is, so no route here approves one.
+ * `LeavingControllers`). An offset is approved on its loan (loan-offsets.mts), so no route here approves one.
  */
 
 type Family = typeof BOSA;

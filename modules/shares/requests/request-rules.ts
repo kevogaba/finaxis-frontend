@@ -75,8 +75,7 @@ const SELF_APPROVAL =
 function decide(
   request: Pick<ShareRequest, 'status' | 'askedBy' | 'branchId'>,
   { userId, holder, selectedBranchId, branchName }: Caller,
-  /** `null` where it can't be approved here, with what to say then. */
-  approval: { code: string; allowed: boolean; refused?: string; secondPerson: SwitchState } | null,
+  approval: { code: string; allowed: boolean; refused?: string; secondPerson: SwitchState },
   codes: { reject: string; withdraw: string },
 ): RequestActs {
   if (request.status !== 'PENDING') return { acts: [] };
@@ -89,7 +88,6 @@ function decide(
     : holds(codes.reject)
       ? ['reject']
       : [];
-  if (approval === null) return { acts: others };
   const holdsApproval = canAllAtBranch(holder, withViews([approval.code]), request.branchId);
   const gate = makerGate({
     makerIds: [request.askedBy],
@@ -170,21 +168,20 @@ export const reversalActs = (
     { reject: SHARE_MOVEMENT_REVERSE, withdraw: SHARE_MOVEMENT_REVERSE },
   );
 
-/** Shares pay a loan together with the loan, so the module that lends approves it, never this page. */
+/** `approval` is what the loan says of it: approving pays the loan too, so it takes the loan's
+ * permission and its branch, which need not be the branch of the shares. */
 export const offsetActs = (
   offset: Pick<ShareRequest, 'status' | 'askedBy' | 'branchId'>,
   caller: Caller,
-): RequestActs => ({
-  ...decide(offset, caller, null, {
-    reject: SHARE_OFFSET_APPROVE,
-    withdraw: SHARE_OFFSET_REQUEST,
-  }),
-  ...(offset.status === 'PENDING'
-    ? {
-        note: 'This is approved where the loan is, together with the loan. Here it can only be read, rejected or withdrawn.',
-      }
-    : {}),
-});
+  approval: { allowed: boolean; refused?: string; secondPerson: SwitchState },
+): RequestActs =>
+  decide(
+    offset,
+    // The loan's branch has to be selected, which `approval` has checked.
+    { ...caller, selectedBranchId: offset.branchId },
+    { code: SHARE_OFFSET_APPROVE, ...approval },
+    { reject: SHARE_OFFSET_APPROVE, withdraw: SHARE_OFFSET_REQUEST },
+  );
 
 /** Whether this person can ask to transfer shares out of the account: nothing is posted yet. */
 export const asksTransfers = (

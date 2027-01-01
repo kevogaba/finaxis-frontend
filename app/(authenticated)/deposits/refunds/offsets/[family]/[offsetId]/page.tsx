@@ -18,11 +18,14 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { accountPath, memberDepositsPath } from '@/modules/deposits/accounts/deposit-account-rules';
 import { RecordProblemPage } from '@/components/data-display/record-problem';
-import { familyOfSlug } from '@/modules/deposits/families';
+import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
 import { OffsetActions } from '@/modules/deposits/leaving/components/offset-actions';
 import { offsetActs, OFFSET_LABELS, OFFSETS_PATH } from '@/modules/deposits/leaving/leaving-rules';
 import { getOffset } from '@/modules/deposits/leaving/leaving-service';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
+import { OffsetLoan } from '@/modules/lending/offsets/components/offset-loan';
+import { offsetEffect } from '@/modules/lending/offsets/offset-rules';
+import { readOffsetApproval } from '@/modules/lending/offsets/offset-service';
 import { readPeople } from '@/modules/members/changes/change-people';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 
@@ -50,14 +53,25 @@ export default async function DepositOffsetPage({
   }
   const offset = read.value;
   const { memberId, branchId, accountId, accountNumber, decidedAt, decidedBy, askedBy } = offset;
-  const [timeZone, branches, members, person] = await Promise.all([
+  const nameOf = (id: string, branches: Awaited<ReturnType<typeof getBranchIndex>>) =>
+    branches.get(id)?.name ?? `Branch ${shortId(id)}`;
+  const [timeZone, branches, members, person, { loan, approval }] = await Promise.all([
     getOrganisationTimeZone(),
     getBranchIndex(),
     readMembers([memberId], holder),
     readPeople([askedBy, decidedBy], profile),
+    readOffsetApproval(
+      { reference: offset.loan, own: askedBy === profile.user_id },
+      'deposit_offsets',
+      {
+        ...{ holder, accountBranchId: branchId, code: familyInfo(family).offsetManage },
+        selectedBranchId: context.branch?.id ?? null,
+        nameBranch: async (id) => nameOf(id, await getBranchIndex()),
+      },
+    ),
   ]);
   const member = members.get(memberId)?.displayName ?? `Member ${shortId(memberId)}`;
-  const { acts, note } = offsetActs(family, offset, holder, profile.user_id);
+  const { acts, note } = offsetActs(family, offset, holder, profile.user_id, approval);
   const money = (amount: string) => formatMoney(amount, offset.currencyCode);
   const at = (instant: string) => {
     const { date, time } = formatInstant(instant, timeZone);
@@ -86,6 +100,8 @@ export default async function DepositOffsetPage({
               family={family}
               offsetId={offsetId}
               accountNumber={accountNumber}
+              loanId={offset.loan}
+              effect={offsetEffect(money(offset.amount), accountNumber, loan)}
               acts={acts}
               contextOrganisationId={context.organization.id}
             />
@@ -113,10 +129,10 @@ export default async function DepositOffsetPage({
                   </Link>
                 ),
               },
-              { label: 'Loan', value: offset.loan },
+              { label: 'Loan', value: <OffsetLoan reference={offset.loan} loan={loan} /> },
               {
                 label: 'Branch',
-                value: branches.get(branchId)?.name ?? `Branch ${shortId(branchId)}`,
+                value: nameOf(branchId, branches),
               },
               ...parts,
               {
