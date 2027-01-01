@@ -19,6 +19,7 @@ import { compareItems } from '@/lib/rule-changes';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import { RecordProblemPage } from '@/components/data-display/record-problem';
+import { LoanExample } from '@/modules/lending/products/components/loan-example';
 import { LoanRulesActions } from '@/modules/lending/products/components/loan-rules-actions';
 import { LoanRulesCards } from '@/modules/lending/products/components/loan-rules-cards';
 import {
@@ -121,6 +122,8 @@ export default async function LoanRulesPage({ params }: LoanRulesPageProps) {
         ]),
     { label: 'Version ID', value: <CopyIdButton value={version.id} label="Version ID" /> },
   ];
+  const example =
+    isPending && unread === null ? <LoanExample version={version} approved={approved} /> : null;
   return (
     <>
       <RecordHero
@@ -166,6 +169,7 @@ export default async function LoanRulesPage({ params }: LoanRulesPageProps) {
                 />
               )}
             </SectionCard>
+            {example}
             {comparison.same.length > 0 && (
               <SectionCard title="What stays the same">
                 <DescriptionList items={comparison.same} />
@@ -173,11 +177,14 @@ export default async function LoanRulesPage({ params }: LoanRulesPageProps) {
             )}
           </>
         ) : (
-          <LoanRulesCards
-            rules={version.rules}
-            currencyCode={version.currencyCode}
-            names={namesOf(version)}
-          />
+          <>
+            {example}
+            <LoanRulesCards
+              rules={version.rules}
+              currencyCode={version.currencyCode}
+              names={namesOf(version)}
+            />
+          </>
         )}
         <SectionCard
           title="Details"

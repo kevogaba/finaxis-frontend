@@ -218,7 +218,7 @@ app/
 │   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
 │   ├── loans/                 # Loans workspace (tenant contexts): the loan products (products/), a
-│   │                            # product's rules and its versions
+│   │                            # product's rules and its versions, and the calculator (calculator/)
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,

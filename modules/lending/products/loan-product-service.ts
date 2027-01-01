@@ -4,6 +4,7 @@ import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
 import { load } from '@/lib/api/load';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
+import { toWireDate } from '@/lib/accounting/wire-date';
 import { uuidSchema } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import {
@@ -11,11 +12,13 @@ import {
   loanProductSchema,
   loanVersionPageSchema,
   loanVersionSchema,
+  loanQuoteSchema,
   policyOptionPageSchema,
   policyOptionSchema,
   type LoanProduct,
 } from './loan-product-contract';
 import { currentRules, type CurrentRules } from './loan-product-rules';
+import type { QuoteQuestion } from './loan-quote-rules';
 
 export const PRODUCTS_API = '/api/v1/tenant/loan-products';
 export const VERSIONS_API = '/api/v1/tenant/loan-product-versions';
@@ -74,6 +77,22 @@ export async function rulesOf(
     }),
   );
   return new Map(reads.filter((read) => read !== null));
+}
+
+/** What a loan would cost under a version of any status. The platform stores nothing. */
+export async function getLoanQuote(
+  versionId: string,
+  { amount, instalments, startsOn }: QuoteQuestion,
+) {
+  const query = toQueryString({
+    amount,
+    instalments,
+    starts_on: startsOn === null ? undefined : toWireDate(startsOn),
+  });
+  return await apiGet(
+    `${VERSIONS_API}/${uuidSchema.parse(versionId)}/quote${query}`,
+    loanQuoteSchema,
+  );
 }
 
 /** The approval rules' names, for a holder who may read them; a short id for the rest. */
