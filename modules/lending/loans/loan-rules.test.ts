@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { RepaymentOutlook } from './loan-contract';
 import { lateLoanFixture, loanFixture } from './loan-fixtures';
 import {
   aboutItems,
@@ -13,6 +14,7 @@ import {
   overdueOf,
   owedRows,
   viewsLoans,
+  outlookText,
 } from './loan-rules';
 
 const plain = (text: string | undefined) => text?.replace(/\u00a0/g, ' ');
@@ -128,5 +130,44 @@ describe('the rows of a loan', () => {
     });
     expect(rows.at(-1)).toEqual({ label: 'Early repayment', amount: '500.00' });
     expect(rows).toHaveLength(5);
+  });
+});
+
+describe('outlookText', () => {
+  const outlook = (change: Partial<RepaymentOutlook> = {}): RepaymentOutlook => ({
+    currencyCode: 'KES',
+    charges: [],
+    clears: false,
+    changesPlan: true,
+    before: { payments: 18, nextAmount: '5642.00', endsOn: '05-04-2028' },
+    after: { payments: 17, nextAmount: '5642.00', endsOn: '05-03-2028' },
+    ...change,
+  });
+  const text = (change?: Partial<RepaymentOutlook>) =>
+    outlookText(outlook(change)).replaceAll('\u00a0', ' ');
+
+  it('says how much sooner the loan ends', () => {
+    expect(text()).toBe(
+      'The loan ends on 5 Mar 2028, 1 payment sooner. Each payment stays KES 5,642.00.',
+    );
+  });
+
+  it('says how much smaller the payments get', () => {
+    const after = { payments: 18, nextAmount: '4800.00', endsOn: '05-04-2028' };
+    expect(text({ after })).toBe(
+      'The loan ends as planned. The next payment becomes KES 4,800.00 instead of KES 5,642.00.',
+    );
+  });
+
+  it('says when it clears the loan, and what that costs', () => {
+    const fee = { code: 'EARLY', name: 'Early fee', amount: '900.00' };
+    const charges = [fee] as unknown as RepaymentOutlook['charges'];
+    expect(text({ clears: true, charges })).toBe(
+      'This clears the loan. It includes Early fee, KES 900.00.',
+    );
+  });
+
+  it('says when nothing changes', () => {
+    expect(text({ changesPlan: false })).toMatch(/the rest stays as planned/);
   });
 });

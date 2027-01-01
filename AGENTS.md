@@ -655,7 +655,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   (`/loans/insiders`), and the most one member may owe is the pack's share of the approved core capital (`legalSharesOf`), never a number in
   the code. No page pays a loan in cash. Loans are read target-aware (`viewsLoans`, `canAnywhere`): say when a reader gets their own branches
   only, and add nothing up for them but the late loans' totals, which are of the same branches. What is owed beside the loan itself (interest, fees, penalties) is not in its statement, so a page or a
-  paper that shows one says so and lists them. Interest has up to six decimals: show it with `roundedMoney`. Guarantors and property can't be
+  paper that shows one says so and lists them. Money for a loan is taken on Payments' pages and never here: a member who pays more than is due
+  repays early only when the person taking the money says they asked for it, and what that changes is the platform's own answer
+  (`readRepaymentOutlook`). Interest has up to six decimals: show it with `roundedMoney`. Guarantors and property can't be
   confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
   `lending` module; its gaps: `docs/backend-lending-gaps.md`.

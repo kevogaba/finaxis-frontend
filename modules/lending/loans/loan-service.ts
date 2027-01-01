@@ -17,6 +17,7 @@ import {
   loanPayoutPageSchema,
   loanSchema,
   loanStatementSchema,
+  repaymentOutlookSchema,
 } from './loan-contract';
 import { arrearsSummarySchema } from './late-loans';
 import { loansApiPath, type LoanQuery } from './loan-query';
@@ -76,6 +77,14 @@ export async function listDeductions(loanId: string, query: Paging) {
 /** What closes a running loan today. */
 export async function getClearance(loanId: string) {
   return await apiGet(`${path(loanId)}/clearance`, clearanceSchema);
+}
+
+/** What paying this much would do to a running loan today. */
+export async function getRepaymentOutlook(loanId: string, amount: string) {
+  return await apiGet(
+    `${path(loanId)}/repayment-outlook${toQueryString({ amount })}`,
+    repaymentOutlookSchema,
+  );
 }
 
 export interface StatementQuery {

@@ -293,3 +293,37 @@ export const loanStatementSchema = z
     nextCursor: statement.next_cursor,
   }));
 export type LoanStatement = z.output<typeof loanStatementSchema>;
+
+const comingSchema = z
+  .object({
+    instalments: z.number().int(),
+    next_due_on: businessDateSchema.nullable(),
+    next_instalment: z.string().nullable(),
+    ends_on: businessDateSchema.nullable(),
+  })
+  .transform((coming) => ({
+    payments: coming.instalments,
+    nextAmount: coming.next_instalment,
+    endsOn: coming.ends_on,
+  }));
+
+/** What a repayment would do to a loan today. Nothing is stored. */
+export const repaymentOutlookSchema = z
+  .object({
+    currency_code: z.string(),
+    charges: z.array(quotedChargeSchema),
+    clears: z.boolean(),
+    changes_schedule: z.boolean(),
+    before: comingSchema,
+    after: comingSchema,
+  })
+  .transform((outlook) => ({
+    currencyCode: outlook.currency_code,
+    charges: outlook.charges,
+    clears: outlook.clears,
+    /** Whether the payments still to come get another plan. */
+    changesPlan: outlook.changes_schedule,
+    before: outlook.before,
+    after: outlook.after,
+  }));
+export type RepaymentOutlook = z.output<typeof repaymentOutlookSchema>;

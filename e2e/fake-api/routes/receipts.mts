@@ -13,6 +13,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeMember, FakeObligation, FakeReceipt, FakeReceiptPart } from '../state.mts';
+import { loanObligations } from './loans.mts';
 import { businessDateOf, wireOf } from './fiscal-calendar.mts';
 import { isoOfWire } from './members.mts';
 import { AMOUNT, audit, findTill, money, notValid, openDay, pathId, refuse } from './tills.mts';
@@ -158,8 +159,14 @@ function slip(context: RouteContext): void {
   });
 }
 
-const owedBy = (access: AccessContext, memberId: string): FakeObligation[] =>
-  (access.state.obligations ?? []).filter((obligation) => obligation.memberId === memberId);
+const owedBy = (access: AccessContext, memberId: string): FakeObligation[] => [
+  ...(access.state.obligations ?? []).filter((obligation) => obligation.memberId === memberId),
+  ...loanObligations(
+    access.state,
+    memberId,
+    businessDateOf(access.state, access.organisation.id) ?? '',
+  ),
+];
 
 interface Plan {
   parts: { obligation: FakeObligation; amount: number }[];

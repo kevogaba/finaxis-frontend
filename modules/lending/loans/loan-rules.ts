@@ -19,6 +19,7 @@ import type {
   LoanMovementType,
   LoanPayoutChannel,
   LoanStatus,
+  RepaymentOutlook,
   RepaymentSource,
 } from './loan-contract';
 
@@ -209,3 +210,28 @@ export const clearanceRows = ({ owed, charges }: LoanClearance) => [
   { label: 'Penalties', amount: owed.penalty },
   ...charges.map(({ name, amount }) => ({ label: name, amount })),
 ];
+
+/** What a repayment changes, in the words a teller reads out. */
+export function outlookText(outlook: RepaymentOutlook): string {
+  const { before, after, currencyCode } = outlook;
+  const charges = outlook.charges.map(
+    ({ name, amount }) => `${name}, ${formatMoney(amount, currencyCode)}`,
+  );
+  const included = charges.length > 0 ? ` It includes ${charges.join(' and ')}.` : '';
+  if (outlook.clears) return `This clears the loan.${included}`;
+  if (!outlook.changesPlan) {
+    return 'This counts towards the payments that are due, and the rest stays as planned.';
+  }
+  const fewer = before.payments - after.payments;
+  const end =
+    after.endsOn === null || fewer <= 0
+      ? 'The loan ends as planned.'
+      : `The loan ends on ${formatBusinessDate(after.endsOn, 'short')}, ${String(fewer)} ${fewer === 1 ? 'payment' : 'payments'} sooner.`;
+  if (before.nextAmount === null || after.nextAmount === null) return end;
+  const now = formatMoney(after.nextAmount, currencyCode);
+  const next =
+    compareAmounts(before.nextAmount, after.nextAmount) === 0
+      ? `Each payment stays ${now}.`
+      : `The next payment becomes ${now} instead of ${formatMoney(before.nextAmount, currencyCode)}.`;
+  return `${end} ${next}`;
+}

@@ -18,8 +18,19 @@ export const RECEIPTS_PATH = '/payments/receipts';
 export const receiptPath = (receiptId: string) => `${RECEIPTS_PATH}/${receiptId}`;
 export const TAKE_CASH_PATH = '/payments/till/take';
 /** The address holds ids and an amount, never the member's name or number. */
-export const takeCashPath = (memberId: string, amount?: string, approvalId?: string) =>
-  `${TAKE_CASH_PATH}${toQueryString({ member: memberId, amount, approval: approvalId })}`;
+export const takeCashPath = (
+  memberId: string,
+  amount?: string,
+  approvalId?: string,
+  /** The loan that all of it is for, whatever the by-laws would pay first. */
+  loanId?: string,
+) =>
+  `${TAKE_CASH_PATH}${toQueryString({
+    member: memberId,
+    amount,
+    approval: approvalId,
+    loan: loanId,
+  })}`;
 
 export const RECEIVE_PATH = `${RECEIPTS_PATH}/new`;
 /** Whose money arrived in an account: a member's, an employer's for its staff, or nobody knows. */
@@ -88,7 +99,8 @@ const PART_LABELS: Record<PartType, string> = {
 
 /** What a part of a receipt pays, by the name the institution gives it where that is known. */
 export function partName(type: PartType, reference: string, name?: string | null): string {
-  if (name) return name;
+  // A loan's name is its number alone.
+  if (name) return type === 'LOAN' ? `Loan ${name}` : name;
   if (type !== 'FEE') return PART_LABELS[type];
   if (reference.startsWith('cheque:')) return 'Bounced cheque fee';
   return reference.startsWith('entrance-fee:') ? 'Entrance fee' : PART_LABELS.FEE;

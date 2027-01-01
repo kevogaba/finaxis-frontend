@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
@@ -28,6 +29,8 @@ import {
   viewsLoans,
 } from '@/modules/lending/loans/loan-rules';
 import { getClearance, getLoan } from '@/modules/lending/loans/loan-service';
+import { operatesTills } from '@/modules/payments/payments-permissions';
+import { takeCashPath } from '@/modules/payments/receipts/receipt-rules';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 
 const TITLE = 'What would clear it';
@@ -96,7 +99,21 @@ export default async function ClearancePage({ params }: { params: Promise<{ loan
           This is good for a payment taken on {formatBusinessDate(value.on, 'short')}. Interest is
           added every day, so look again on the day the member pays.
         </Alert>
-        <SectionCard title={`${money(value.total)} clears this loan`}>
+        <SectionCard
+          title={`${money(value.total)} clears this loan`}
+          actions={
+            operatesTills(holder) && (
+              <Button
+                component={NextLink}
+                href={takeCashPath(loan.memberId, value.total, undefined, loanId)}
+                variant="outlined"
+                size="small"
+              >
+                Take cash for it
+              </Button>
+            )
+          }
+        >
           <DescriptionList
             columns={1}
             items={clearanceRows(value).map(({ label, amount }) => ({

@@ -5879,6 +5879,18 @@ function loanAccountsScenario(...codes: string[]): RunState {
   };
 }
 
+/** A teller's till beside the loans. */
+function loanTillScenario(...codes: string[]): RunState {
+  const loans = loanAccountsScenario();
+  return {
+    ...withAdminPermission(receiptsScenario(), ...codes),
+    loanProducts: loans.loanProducts,
+    loanProductVersions: loans.loanProductVersions,
+    loans: loans.loans,
+    loanMovements: loans.loanMovements,
+  };
+}
+
 /** Six members' accounts. The recorded member's everyday savings have 31 movements: an opening
  * balance, 28 payments and a mistaken one that was undone. */
 function depositAccountsSeed(): Pick<
@@ -11398,6 +11410,9 @@ const BUILDERS = {
     const { roles, roleAssignments } = membersBranchScopedScenario('loan.view');
     return { ...loanAccountsScenario(), roles, roleAssignments };
   },
+  // A teller whose till is open takes the members' loans too; the second may not view them.
+  'loan-till': () => loanTillScenario('loan.view'),
+  'loan-till-blind': () => loanTillScenario(),
   'loan-accounts-empty': () => ({ ...loanAccountsScenario(), loans: [], loanMovements: [] }),
   // #588 and #594: the members' accounts, read tenant-wide, at Head Office only, savings alone, and
   // with none yet.

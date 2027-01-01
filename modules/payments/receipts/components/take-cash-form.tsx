@@ -20,6 +20,7 @@ import {
   REFERENCE_MAX,
   splitRows,
   paymentSchema,
+  wholeToLoan,
   type PaymentValues,
 } from '../take-cash-form';
 import { SplitSection, splitLabels } from './split-section';
@@ -34,6 +35,7 @@ export function TakeCashForm({
   read,
   rows,
   approvalId,
+  loanId,
   who,
   contextOrganisationId,
 }: {
@@ -46,6 +48,8 @@ export function TakeCashForm({
   rows: readonly ObligationRow[];
   /** What lets the teller take more than their own limit. */
   approvalId?: string;
+  /** The loan that all of it is for, when it was opened from one. */
+  loanId?: string;
   /** The member, as a request for approval names them. */
   who: string;
   contextOrganisationId: string;
@@ -60,11 +64,12 @@ export function TakeCashForm({
       ),
     [currencyCode, amount, rows],
   );
+  const whole = loanId === undefined ? null : wholeToLoan(read, loanId, amount);
   const form = useForm<PaymentValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      ...{ reference: '', arrivedOn: '', payer: '', changed: false },
-      parts: splitRows(read),
+      ...{ reference: '', arrivedOn: '', payer: '', changed: whole !== null },
+      parts: whole ?? splitRows(read),
     },
   });
   const { control } = form;
@@ -97,7 +102,7 @@ export function TakeCashForm({
         state={state}
         submitLabel={`Take ${total}`}
         cancelHref={MY_TILL_PATH}
-        reloadHref={takeCashPath(memberId, amount, approvalId)}
+        reloadHref={takeCashPath(memberId, amount, approvalId, loanId)}
       >
         <SplitSection form={form} amount={amount} read={read} rows={rows} />
         <DraftTextField
