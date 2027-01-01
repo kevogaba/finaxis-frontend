@@ -60,3 +60,13 @@ whether one no ends it, or which branch decides. The rules are the approval poli
 
 `GET /api/v1/loan-applications/{id}` names neither the loan it became nor how much of the approved amount is paid, and a payout that came back
 is only on a loan that was called off. **Workaround:** the application's pages read its loans and the payouts of each.
+
+## LG-11 (P3): nothing says beforehand who may not start new payments
+
+`GET .../payout-outlook` names why a person may not pay a loan out (`payer_bar`), and there is no such read for `POST .../new-schedule`, which
+has the same rule. **Workaround:** the page offers the button, and its question says why when the platform refuses.
+
+## LG-12 (P2): a late loan can't be paid off with another loan
+
+`POST /loan-applications` takes a top-up or a refinance of a late loan, and its checks then refuse the member as in default because of that very
+loan. **Workaround:** both are left out for a late loan, and the page says why.

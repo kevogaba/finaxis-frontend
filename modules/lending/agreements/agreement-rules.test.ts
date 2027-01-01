@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { LoanKind } from '../loans/loan-contract';
 import type { LoanOffer } from '../products/loan-product-contract';
 import type { PayoutOutlook } from './agreement-contract';
 import { payoutRefusal } from './agreement-explained';
@@ -9,7 +10,9 @@ import {
   partProblem,
   payLabel,
   payoutItems,
+  paysAt,
   returnedNote,
+  startsAt,
 } from './agreement-rules';
 import { signingFormSchema } from './agreement-schemas';
 
@@ -44,6 +47,31 @@ describe('the agreement', () => {
     );
     expect(items.find(({ label }) => label === 'Processing fee')?.value).toMatch(
       /Kept back from what you receive\.$/,
+    );
+  });
+
+  it('pays nothing out where only the payments of a running loan change', () => {
+    const items = agreementItems(offer, 'Normal loan', 'RESTRUCTURE');
+    expect(items.find(({ label }) => label === 'You receive')?.value).toMatch(/^Nothing\./);
+    expect(items.find(({ label }) => label === 'You repay, of the loan')?.value).toMatch(/at most/);
+    expect(agreementItems(offer, 'Normal loan', 'TOP_UP')).toContainEqual({
+      label: 'You receive',
+      value: expect.stringMatching(/less what clears your earlier loan/) as string,
+    });
+  });
+
+  it('is paid out or started, never both', () => {
+    const codes = ['loan.disburse', 'loan.view'];
+    const holder = { permissions: codes, tenantPermissions: codes };
+    const at = (kind: LoanKind) => {
+      const agreed = { status: 'ACCEPTED', branchId: 'b', kind } as const;
+      return [paysAt(agreed, holder), startsAt(agreed, holder)];
+    };
+    expect(at('NEW')).toEqual([true, false]);
+    expect(at('TOP_UP')).toEqual([true, false]);
+    expect(at('RESCHEDULE')).toEqual([false, true]);
+    expect(startsAt({ status: 'DISBURSED', branchId: 'b', kind: 'RESCHEDULE' }, holder)).toBe(
+      false,
     );
   });
 

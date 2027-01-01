@@ -12,6 +12,7 @@ import {
 import {
   activityLabel,
   applicationActs,
+  applicationChip,
   applicationNote,
   capturesSomewhere,
   checklist,
@@ -23,6 +24,7 @@ import {
   loanLimits,
   paperSummary,
   readyToSend,
+  requestItems,
   securityText,
   seesFinances,
   takingPart,
@@ -115,6 +117,17 @@ describe('where an application is', () => {
       applicationNote(detailFixture({ status: 'REJECTED', refusalCode: 'TOO_MUCH_DEBT' })),
     ).toBe('Too many other debts.');
     expect(applicationNote(detailFixture({}))).toBeUndefined();
+  });
+
+  it('speaks of starting, not of paying out, where only the payments change', () => {
+    const agreed = { status: 'ACCEPTED', kind: 'RESCHEDULE' } as const;
+    expect(applicationChip(agreed).label).toBe('Agreed, to start');
+    expect(applicationChip({ ...agreed, kind: 'TOP_UP' }).label).toBe('Agreed, to pay out');
+    expect(applicationNote(detailFixture(agreed))).toMatch(/new payments haven’t started yet/);
+    const labels = requestItems(applicationFixture(agreed)).map(({ label }) => label);
+    expect(labels).toContain('What changes');
+    expect(labels).toContain('Repaid, at most');
+    expect(labels).not.toContain('Amount');
   });
 
   it('tells who took part, the latest first, with a lower amount only where there is one', () => {

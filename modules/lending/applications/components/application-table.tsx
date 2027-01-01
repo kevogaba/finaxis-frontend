@@ -21,7 +21,11 @@ import {
   REVIEW_STAGE_LABELS,
 } from '../application-rules';
 
-export function ApplicationChip({ application }: { application: Pick<Application, 'status'> }) {
+export function ApplicationChip({
+  application,
+}: {
+  application: Pick<Application, 'status' | 'kind'>;
+}) {
   return <StatusChip value={application.status} {...applicationChip(application)} />;
 }
 

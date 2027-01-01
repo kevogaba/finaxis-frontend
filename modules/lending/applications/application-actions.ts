@@ -11,6 +11,7 @@ import { documentFile } from '@/modules/members/applications/documents-schema';
 import { explainAll, formValues, startInput } from '@/modules/members/applications/draft-input';
 import { findMember, NO_SUCH_MEMBER } from '@/modules/payments/receipts/receipt-payer';
 import { payerSchema } from '@/modules/shares/accounts/payment-schemas';
+import { LOAN_KINDS } from '../loans/loan-contract';
 import { applicationChangedSchema } from './application-contract';
 import { explainApplication, explainDecision } from './application-explained';
 import {
@@ -47,7 +48,14 @@ export async function findBorrower(
 
 const schema = applicationFormSchema();
 const newInput = z
-  .object({ idempotencyKey: z.uuid(), memberId: uuidSchema, values: z.string() })
+  .object({
+    idempotencyKey: z.uuid(),
+    memberId: uuidSchema,
+    kind: z.enum(LOAN_KINDS).default('NEW'),
+    /** The running loan to change: for every kind but a new loan. */
+    loanId: uuidSchema.optional(),
+    values: z.string(),
+  })
   .transform((input, context) => ({ ...input, values: formValues(schema)(input, context) }));
 
 /** Writes the application down as a draft of the officer's own, and shows it. */
@@ -56,21 +64,26 @@ export async function startApplication(
   formData: FormData,
 ): Promise<ActionResult> {
   return explainApplication(
-    await runServerAction(newInput, formData, async ({ memberId, values, idempotencyKey }) => {
-      const { id } = applicationChangedSchema.parse(
-        await apiPost(
-          APPLICATIONS_API,
-          {
-            member_id: memberId,
-            loan_product_id: values.productId,
-            kind: 'NEW',
-            answers: applicationAnswers(values, true),
-          },
-          idempotencyKey,
-        ),
-      );
-      redirect(applicationPath(id));
-    }),
+    await runServerAction(
+      newInput,
+      formData,
+      async ({ memberId, kind, loanId, values, idempotencyKey }) => {
+        const { id } = applicationChangedSchema.parse(
+          await apiPost(
+            APPLICATIONS_API,
+            {
+              member_id: memberId,
+              loan_product_id: values.productId,
+              kind,
+              ...(kind !== 'NEW' && { changes_loan_id: loanId }),
+              answers: applicationAnswers(values, true),
+            },
+            idempotencyKey,
+          ),
+        );
+        redirect(applicationPath(id));
+      },
+    ),
   );
 }
 

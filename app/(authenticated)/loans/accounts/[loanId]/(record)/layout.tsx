@@ -13,6 +13,8 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { resolveBranchNames } from '@/modules/accounting/journals/journal-service';
+import { capturesAt } from '@/modules/lending/applications/application-rules';
+import { changeLoanPath } from '@/modules/lending/changes/change-rules';
 import { LoanChip } from '@/modules/lending/loans/components/loan-table';
 import {
   changesPath,
@@ -43,7 +45,8 @@ export default async function LoanLayout({ children, params }: LoanLayoutProps) 
   if (!UUID_PATTERN.test(loanId)) notFound();
   const selected = await getCurrentContextProfile();
   if (selected.kind !== 'resolved') return null;
-  if (!viewsLoans(permissionHolder(selected.profile))) {
+  const holder = permissionHolder(selected.profile);
+  if (!viewsLoans(holder)) {
     return <RecordProblemPage eyebrow="Loans" title="Loan" problem={null} />;
   }
   const read = await load(getLoan(loanId));
@@ -78,6 +81,11 @@ export default async function LoanLayout({ children, params }: LoanLayoutProps) 
               isRunning(loan)
                 ? { id: 'clear', label: 'What would clear it', href: clearancePath(loanId) }
                 : null
+            }
+            more={
+              isRunning(loan) && capturesAt(holder, loan.branchId)
+                ? [{ id: 'change', label: 'Change this loan', href: changeLoanPath(loanId) }]
+                : []
             }
             secondary={{ id: 'statement', label: 'Statement', href: loanStatementPath(loanId) }}
           />

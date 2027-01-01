@@ -24,7 +24,11 @@ const DEPENDANTS_MAX = 99;
 export interface LoanBounds {
   currencyCode: string;
   rules: Pick<LoanRules, 'amountMin' | 'amountMax' | 'instalmentsMin' | 'instalmentsMax'>;
+  /** Said of the amount where the product's own bounds don't hold: it has to cover a running loan. */
+  amountHelp?: string;
 }
+export const amountHelp = ({ rules, currencyCode, amountHelp: own }: LoanBounds): string =>
+  own ?? amountBounds(rules, currencyCode);
 export type BoundsOf = (productId: string) => LoanBounds | undefined;
 
 const text = z.string().trim();
@@ -86,7 +90,7 @@ export function applicationFormSchema(boundsOf: BoundsOf = () => undefined) {
       (compareAmounts(values.amount, bounds.rules.amountMin) < 0 ||
         compareAmounts(values.amount, bounds.rules.amountMax) > 0)
     ) {
-      say('amount', amountBounds(bounds.rules, bounds.currencyCode));
+      say('amount', amountHelp(bounds));
     }
     const count = /^\d{1,4}$/.test(values.instalments) ? Number(values.instalments) : 0;
     if (count < 1 || count > INSTALMENTS_MAX)
@@ -116,9 +120,9 @@ const NO_FINANCES = {
   otherLoans: [],
 } as const;
 
-export const newApplication = (productId: string): ApplicationFormValues => ({
+export const newApplication = (productId: string, amount = ''): ApplicationFormValues => ({
   productId,
-  amount: '',
+  amount,
   instalments: '',
   purpose: '',
   activity: '',

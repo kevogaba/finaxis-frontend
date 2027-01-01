@@ -365,7 +365,8 @@ modules/
 │                                # words, form schemas, service, Server Actions and the forms)
 ├── lending/                   # Loans module: access check, navigation, applications/ (what a member asks for,
 │                                # its route, checks and papers), agreements/ (the offer, its paper,
-│                                # the signing and the payout), loans/ (contract, query, rules in
+│                                # the signing and the payout), changes/ (what a running loan can
+│                                # be changed to, and starting new payments), loans/ (contract, query, rules in
 │                                # words, service, tables and papers), openings/ (the loans that ran when the
 │                                # society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)

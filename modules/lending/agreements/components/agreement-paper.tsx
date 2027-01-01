@@ -2,6 +2,8 @@ import Box from '@mui/material/Box';
 import type { LoanOffer } from '../../products/loan-product-contract';
 import { PaperFacts, PaperPayments } from '../../products/components/loan-cost';
 import { formatBusinessDate } from '@/lib/format';
+import type { LoanKind } from '../../loans/loan-contract';
+import { reschedules } from '../../loans/loan-rules';
 import { agreementItems, offerCode } from '../agreement-rules';
 
 export interface AgreementPaperProps {
@@ -13,6 +15,7 @@ export interface AgreementPaperProps {
   memberNumber: string | null;
   /** How many have to sign for the member. */
   signatures: number;
+  kind: LoanKind;
 }
 
 const SIGNATURE = {
@@ -43,7 +46,9 @@ export function AgreementPaper({
   productName,
   memberNumber,
   signatures,
+  kind,
 }: AgreementPaperProps) {
+  const sameLoan = reschedules(kind);
   return (
     <>
       <Box sx={{ fontWeight: 700, fontSize: '1.4em' }}>{organisationName}</Box>
@@ -52,18 +57,19 @@ export function AgreementPaper({
         Offer code {offerCode(offer)}.
       </Box>
       <Box component="h1" sx={{ fontSize: '1.3em', mt: '6mm', mb: 0 }}>
-        Loan agreement
+        {sameLoan ? 'Agreement on new payments' : 'Loan agreement'}
       </Box>
       <Box>
         Borrower:{' '}
         {memberNumber === null ? 'the member of this application' : `member ${memberNumber}`}. Names
         are written by hand below.
       </Box>
-      <PaperFacts items={agreementItems(offer, productName)} />
+      <PaperFacts items={agreementItems(offer, productName, kind)} />
       <Box sx={{ fontWeight: 700 }}>Payments</Box>
       <Box>
-        As if the money were paid out on {formatBusinessDate(offer.offeredOn, 'long')}. The dates
-        move when it is paid out later.
+        {sameLoan
+          ? `As if they started on ${formatBusinessDate(offer.offeredOn, 'long')}. They are worked out again on the day they start, on what is owed then.`
+          : `As if the money were paid out on ${formatBusinessDate(offer.offeredOn, 'long')}. The dates move when it is paid out later.`}
       </Box>
       <PaperPayments quote={offer.quote} />
       <Box sx={{ breakInside: 'avoid' }}>
@@ -74,7 +80,8 @@ export function AgreementPaper({
       </Box>
       <Box>
         The offer stands until {formatBusinessDate(offer.expiresOn, 'long')}. By signing, the
-        borrower agrees to this loan and to the conditions attached.
+        borrower agrees to {sameLoan ? 'these payments' : 'this loan'} and to the conditions
+        attached.
       </Box>
       {Array.from({ length: signatures }, (_each, index) => (
         <Signature key={index} who={signatures === 1 ? 'Borrower' : `Borrower ${index + 1}`} />

@@ -12,6 +12,8 @@ interface RuleChangesTableProps {
   label?: string;
   /** What its rows are. */
   subject?: string;
+  /** What the last column holds. */
+  afterLabel?: string;
 }
 
 /** What approving a version changes, beside the approved rules. */
@@ -19,6 +21,7 @@ export function RuleChangesTable({
   changes,
   label = 'What changes',
   subject = 'Rule',
+  afterLabel = 'After approval',
 }: RuleChangesTableProps) {
   return (
     <TableContainer tabIndex={0} role="region" aria-label={`${label} table`}>
@@ -27,7 +30,7 @@ export function RuleChangesTable({
           <TableRow>
             <TableCell>{subject}</TableCell>
             <TableCell>Now</TableCell>
-            <TableCell>After approval</TableCell>
+            <TableCell>{afterLabel}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>

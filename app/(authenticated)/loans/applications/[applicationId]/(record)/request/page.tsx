@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button';
+import Link from '@mui/material/Link';
 import { DescriptionList } from '@/components/data-display/description-list';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
@@ -15,6 +16,7 @@ import {
   requestItems,
 } from '@/modules/lending/applications/application-rules';
 import { getFinances } from '@/modules/lending/applications/application-service';
+import { loanPath } from '@/modules/lending/loans/loan-rules';
 import { OtherLoanTable } from '@/modules/lending/applications/components/review-tables';
 
 const change = (href: string, what: string) => (
@@ -40,7 +42,23 @@ export default async function ApplicationRequestPage({
         title="The loan"
         actions={acts.edit ? change(editLoanPath(applicationId), 'the loan') : undefined}
       >
-        <DescriptionList items={requestItems(application)} />
+        <DescriptionList
+          items={[
+            ...requestItems(application),
+            ...(application.changesLoanId === null
+              ? []
+              : [
+                  {
+                    label: 'The loan it changes',
+                    value: (
+                      <Link component={NextLink} href={loanPath(application.changesLoanId)}>
+                        Open the loan
+                      </Link>
+                    ),
+                  },
+                ]),
+          ]}
+        />
       </SectionCard>
       {finances === null ? (
         <SectionCard title="Income and other loans">

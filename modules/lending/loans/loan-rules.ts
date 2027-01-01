@@ -76,6 +76,10 @@ export const KIND_LABELS: Record<LoanKind, string> = {
   RESCHEDULE: 'New payment dates',
   RESTRUCTURE: 'Smaller payments',
 };
+/** Whether an application of this kind gives the same loan other payments. The other changes are new
+ * loans, which pay the earlier one off. */
+export const reschedules = (kind: LoanKind): boolean =>
+  kind === 'RESCHEDULE' || kind === 'RESTRUCTURE';
 export const DEDUCTION_LABELS: Record<DeductionKind, string> = {
   SHORT: 'Less than asked',
   EXCESS: 'More than asked',

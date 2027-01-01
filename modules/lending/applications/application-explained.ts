@@ -78,6 +78,28 @@ const EXPLAINED: readonly Explained[] = [
     { productId: 'Choose another loan.' },
   ],
   [
+    'lending.changed_loan_invalid',
+    'This loan can’t be changed this way. Open the loan and choose again.',
+  ],
+  [
+    'lending.changed_loan_not_running',
+    'The loan to change no longer runs. It was repaid or undone since.',
+  ],
+  [
+    'lending.loan_change_pending',
+    'Another application to change this loan is still open. Finish or withdraw it first.',
+  ],
+  [
+    'lending.top_up_not_allowed',
+    'The rules of this loan don’t let it pay an earlier loan off.',
+    { productId: 'Choose another loan.' },
+  ],
+  [
+    'lending.amount_below_what_is_owed',
+    'More is owed on the loan now than this application covers. Ask for a little more, or write a new application.',
+    { amount: 'Not enough to cover what is owed now.' },
+  ],
+  [
     'lending.policy_not_in_force',
     "The product's approval rules are not in force, so there is nobody to send this to. Ask your administrator to check Approval rules.",
   ],
