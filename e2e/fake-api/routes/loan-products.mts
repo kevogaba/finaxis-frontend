@@ -6,12 +6,13 @@ import {
   requireTenantContext,
 } from '../access.mts';
 import type { AccessContext } from '../access.mts';
-import { compareDecimals } from '../decimals.mts';
+import { compareDecimals, decimalsOf } from '../decimals.mts';
 import { objectBody, pageOf, problem, readBody, sendJson, stringField } from '../http.mts';
 import { sendIdempotentWith } from '../idempotency.mts';
 import { wireOfIso } from '../ledger.mts';
 import { loanTermsOf, loanTermsProblem, loanTermsWire } from '../loan-terms.mts';
 import type { FakeLoanTerms } from '../loan-terms.mts';
+import { fakeQuote } from '../loan-quote.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type {
@@ -397,6 +398,74 @@ export const policyWire = (policy: FakeLoanPolicy) => ({
   row_version: policy.rowVersion,
 });
 
+/** `LoanQuoteService`: what a loan would be under a version of any status. It stores nothing. */
+function quote(context: RouteContext) {
+  const access = lendingReader(context, 'loan_product.view');
+  const { version, product } = findVersion(access, context.params.version_id);
+  const { query } = context;
+  const [asked, count] = [query.get('amount') ?? '', query.get('instalments') ?? ''];
+  if (!/^\d{1,17}(\.\d{1,6})?$/.test(asked) || !/^\d{1,9}$/.test(count)) {
+    throw problem(400, 'invalid_parameter', 'A request parameter is invalid.');
+  }
+  const refused = (field: string, detail: string) => refuse('quote_invalid', detail, 422, field);
+  const start = today(access);
+  const given = query.get('starts_on');
+  const startsOn = given === null ? start : given.split('-').reverse().join('-');
+  if (startsOn < start || startsOn > `${Number(start.slice(0, 4)) + 1}${start.slice(4)}`) {
+    throw refused('starts_on', 'The loan starts within a year of the business date.');
+  }
+  const { terms } = version;
+  const [amount, instalments] = [Number(asked), Number(count)];
+  const digits =
+    new Intl.NumberFormat('en', {
+      style: 'currency',
+      currency: product.currencyCode,
+    }).resolvedOptions().maximumFractionDigits ?? 2;
+  if (
+    decimalsOf(asked) > digits ||
+    compareDecimals(asked, terms.amount_min) < 0 ||
+    compareDecimals(asked, terms.amount_max) > 0
+  ) {
+    throw refused('amount', 'The amount is not one that the product lends.');
+  }
+  const { instalments_min: fewest, instalments_max: most } = terms.repayment;
+  if (instalments < fewest || instalments > most) {
+    throw refused('instalments', 'The product has no loan of so many instalments.');
+  }
+  const answer = fakeQuote(terms, amount, instalments, startsOn, digits);
+  if (answer === null) {
+    throw refused('amount', 'The amount is too small for its charges or for so many instalments.');
+  }
+  const money = (value: number) => value.toFixed(digits);
+  const all = (part: 'interest' | 'charges' | 'principal') =>
+    answer.lines.reduce((sum, line) => sum + line[part], 0);
+  sendJson(context.res, 200, {
+    currency_code: product.currencyCode,
+    amount: money(amount),
+    deducted_charges: money(answer.deducted),
+    capitalised_charges: money(answer.capitalised),
+    net_payout: money(amount - answer.deducted),
+    principal: money(answer.principal),
+    total_interest: money(all('interest')),
+    total_instalment_charges: money(all('charges')),
+    total_payable: money(all('principal') + all('interest') + all('charges')),
+    effective_annual_rate: answer.yearlyCost.toFixed(2),
+    charges: answer.charges.map(({ charge, amount: charged }) => ({
+      ...{ code: charge.code, name: charge.name, timing: charge.timing, role: charge.role },
+      amount: money(charged),
+    })),
+    schedule: answer.lines.map((line) => ({
+      instalment_number: line.number,
+      due_on: wireOfIso(line.dueOn),
+      principal_due: money(line.principal),
+      interest_due: money(line.interest),
+      charges_due: money(line.charges),
+      total_due: money(line.principal + line.interest + line.charges),
+      principal_after: money(line.left),
+    })),
+  });
+}
+
 export const loanProductRoutes: Route[] = [
   route('GET', PRODUCTS, (context) => {
     const access = lendingReader(context, 'loan_product.view');
@@ -425,6 +494,7 @@ export const loanProductRoutes: Route[] = [
     const { version, product } = findVersion(access, context.params.version_id);
     sendJson(context.res, 200, versionWire(version, product));
   }),
+  route('GET', `${VERSION}/quote`, quote),
   route('POST', `${VERSION}/approve`, decision('approve')),
   route('POST', `${VERSION}/reject`, decision('reject')),
   route('POST', `${VERSION}/withdraw`, decision('withdraw')),
