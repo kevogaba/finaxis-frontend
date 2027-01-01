@@ -824,6 +824,39 @@ export interface FakeLoanPolicy {
   rowVersion: number;
 }
 
+/** `loan_insider` (V138). An end is asked by one person and agreed to by another. */
+export interface FakeLoanInsider {
+  id: string;
+  organisationId: string;
+  memberId: string;
+  capacity: 'BOARD' | 'COMMITTEE' | 'MANAGER' | 'EMPLOYEE' | 'RELATED';
+  relatedToMemberId: string | null;
+  relationship: string | null;
+  userId: string | null;
+  effectiveFrom: string;
+  end: {
+    endsOn: string;
+    proposedBy: string;
+    proposedAt: string;
+    agreedBy: string | null;
+    agreedAt: string | null;
+  } | null;
+  decision: FakeLendingDecision;
+  rowVersion: number;
+}
+
+/** `core_capital_figure` (V138). */
+export interface FakeCoreCapital {
+  id: string;
+  organisationId: string;
+  asOf: string;
+  amount: string;
+  currencyCode: string;
+  sourceNote: string;
+  decision: FakeLendingDecision;
+  rowVersion: number;
+}
+
 /** `share_product` (V101). */
 export interface FakeShareProduct {
   id: string;
@@ -2344,6 +2377,11 @@ export interface RunState {
   loanPolicies?: FakeLoanPolicy[];
   /** The pack's `loan_committee_required`; absent, the pack doesn't state it. */
   loanCommitteeRequired?: boolean;
+  /** Oldest first. */
+  loanInsiders?: FakeLoanInsider[];
+  coreCapital?: FakeCoreCapital[];
+  /** The pack's limits for one borrower, in percent of core capital; left out where it has none. */
+  borrowerLimits?: { secured: string; other: string };
   shareProducts?: FakeShareProduct[];
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */

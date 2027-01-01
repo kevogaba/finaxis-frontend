@@ -1,7 +1,9 @@
 import { numberSeededStaff } from './staff-number.mts';
 import type {
   FakeLendingDecision,
+  FakeLoanInsider,
   FakeLoanPolicy,
+  FakeCoreCapital,
   FakeLoanProductVersion,
   FakeDataKey,
   FakeBusinessCalendarClosure,
@@ -5299,6 +5301,15 @@ export const LOAN_IDS = {
   policy: '64000000-0000-4000-8000-000000000031',
   /** A policy of its own code that waits for a second person. */
   pendingPolicy: '64000000-0000-4000-8000-000000000032',
+  /** On the board, with the checker's login. */
+  boardMember: '64000000-0000-4000-8000-000000000041',
+  /** The wife of the board member, whose end waits for approval. */
+  relative: '64000000-0000-4000-8000-000000000042',
+  pendingInsider: '64000000-0000-4000-8000-000000000043',
+  formerManager: '64000000-0000-4000-8000-000000000044',
+  capitalBefore: '64000000-0000-4000-8000-000000000051',
+  capital: '64000000-0000-4000-8000-000000000052',
+  pendingCapital: '64000000-0000-4000-8000-000000000053',
 } as const;
 
 const LOAN_TERMS: FakeLoanTerms = {
@@ -5390,6 +5401,92 @@ const loanRules = (
   rowVersion: version.decision.status === 'PENDING' ? 0 : 1,
 });
 
+/** Four entries of the register, the newest last. */
+function loanInsidersSeed(pendingProposer?: string): FakeLoanInsider[] {
+  const entry = (
+    id: string,
+    memberId: string,
+    capacity: FakeLoanInsider['capacity'],
+    effectiveFrom: string,
+    more: Partial<FakeLoanInsider> = {},
+  ): FakeLoanInsider => ({
+    id,
+    organisationId: IDS.greenfield,
+    memberId,
+    capacity,
+    relatedToMemberId: null,
+    relationship: null,
+    userId: null,
+    effectiveFrom,
+    end: null,
+    decision: lendingDecision('APPROVED'),
+    rowVersion: 1,
+    ...more,
+  });
+  return [
+    entry(LOAN_IDS.formerManager, MEMBER_IDS.dormant, 'MANAGER', '2022-01-01', {
+      end: {
+        endsOn: '2026-05-31',
+        proposedBy: IDS.jane,
+        proposedAt: '2026-05-20T09:00:00Z',
+        agreedBy: IDS.checker,
+        agreedAt: '2026-05-21T09:00:00Z',
+      },
+    }),
+    entry(LOAN_IDS.boardMember, MEMBER_IDS.daudi, 'BOARD', '2024-03-01', { userId: IDS.checker }),
+    entry(LOAN_IDS.relative, MEMBER_IDS.esther, 'RELATED', '2024-03-01', {
+      relatedToMemberId: MEMBER_IDS.daudi,
+      relationship: 'SPOUSE',
+      end: {
+        endsOn: '2026-09-30',
+        proposedBy: pendingProposer ?? IDS.checker,
+        proposedAt: '2026-07-02T09:00:00Z',
+        agreedBy: null,
+        agreedAt: null,
+      },
+    }),
+    entry(LOAN_IDS.pendingInsider, MEMBER_IDS.farida, 'COMMITTEE', '2026-07-01', {
+      decision: lendingDecision('PENDING', pendingProposer),
+      rowVersion: 0,
+    }),
+  ];
+}
+
+/** The figure of last year, this year's, and, where somebody proposes, one that waits. */
+function coreCapitalSeed(pendingProposer?: string): FakeCoreCapital[] {
+  const figure = (
+    id: string,
+    asOf: string,
+    amount: string,
+    sourceNote: string,
+    decision = lendingDecision('APPROVED'),
+  ): FakeCoreCapital => ({
+    id,
+    organisationId: IDS.greenfield,
+    asOf,
+    amount,
+    currencyCode: 'KES',
+    sourceNote,
+    decision,
+    rowVersion: decision.status === 'PENDING' ? 0 : 1,
+  });
+  return [
+    figure(LOAN_IDS.capitalBefore, '2024-12-31', '71500000.00', 'Audited accounts 2024'),
+    figure(LOAN_IDS.capital, '2025-12-31', '84000000.00', 'Audited accounts 2025'),
+    ...(pendingProposer === undefined
+      ? []
+      : [
+          figure(
+            LOAN_IDS.pendingCapital,
+            '2026-06-30',
+            '88250000.00',
+            'Half-year return to the regulator',
+            lendingDecision('PENDING', pendingProposer),
+          ),
+        ]),
+  ];
+}
+
 /** Normal loans with two versions, emergency loans with one, and school fees loans without rules.
  * Payments go through receipts, which loans need, and the by-laws allow three times the deposits. */
 function loansScenario(pendingProposer?: string): RunState {
@@ -5402,6 +5499,12 @@ function loansScenario(pendingProposer?: string): RunState {
     'loan_product.view',
     'loan_product.propose',
     'loan_product.approve',
+    'loan_insider.view',
+    'loan_insider.propose',
+    'loan_insider.approve',
+    'core_capital.view',
+    'core_capital.propose',
+    'core_capital.approve',
   );
   const product = (id: string, code: string, name: string) => ({
     id,
@@ -5559,6 +5662,10 @@ function loansScenario(pendingProposer?: string): RunState {
       policy(LOAN_IDS.policy, 'STANDARD', 'Standard loans', 'APPROVED'),
       policy(LOAN_IDS.pendingPolicy, 'LARGE', 'Large loans', 'PENDING', pendingProposer),
     ],
+    members: membersSeed(),
+    loanInsiders: loanInsidersSeed(pendingProposer),
+    coreCapital: coreCapitalSeed(pendingProposer),
+    borrowerLimits: { secured: '25', other: '10' },
     loanProducts: [
       product(LOAN_IDS.normal, 'NORMAL', 'Normal loan'),
       product(LOAN_IDS.emergency, 'EMERGENCY', 'Emergency loan'),
@@ -11069,6 +11176,8 @@ const BUILDERS = {
         ...state.tenantSettings,
         storedSetting('require_maker_checker_for_loan_products', 'false'),
         storedSetting('require_maker_checker_for_loan_policies', 'false'),
+        storedSetting('require_maker_checker_for_loan_insiders', 'false'),
+        storedSetting('require_maker_checker_for_core_capital', 'false'),
       ],
     };
   },
@@ -11077,8 +11186,17 @@ const BUILDERS = {
       loansScenario(IDS.checker),
       ...['loan_product.propose', 'loan_product.approve'],
       ...['loan_policy.propose', 'loan_policy.approve'],
+      ...['loan_insider.propose', 'loan_insider.approve'],
+      ...['core_capital.propose', 'core_capital.approve'],
     ),
-  'loans-empty': () => ({ ...loansScenario(), loanProducts: [], loanProductVersions: [] }),
+  'loans-empty': () => ({
+    ...loansScenario(),
+    loanProducts: [],
+    loanProductVersions: [],
+    loanInsiders: [],
+    coreCapital: [],
+  }),
+  'loans-no-borrower-limits': () => ({ ...loansScenario(), borrowerLimits: undefined }),
   'loans-no-mapping-sets': () => ({ ...loansScenario(), mappingSets: [] }),
   'loans-no-policies': () => ({ ...loansScenario(), loanPolicies: [] }),
   'loans-committee-required': () => ({ ...loansScenario(), loanCommitteeRequired: true }),

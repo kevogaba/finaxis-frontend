@@ -219,7 +219,8 @@ app/
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
 │   ├── loans/                 # Loans workspace (tenant contexts): the loan products (products/), a
 │   │                            # product's rules and its versions, the calculator (calculator/), and
-│   │                            # who decides on which loans (approval-rules/)
+│   │                            # who decides on which loans (approval-rules/),
+│   │                            # insiders and core capital ((insiders-and-capital)/)
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,

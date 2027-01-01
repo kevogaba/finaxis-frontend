@@ -166,9 +166,15 @@ function divideHalfEven(numerator: bigint, divisor: bigint): bigint {
 
 /**
  * Converts an amount at a rate: the exact product, rounded half to even to the functional
- * currency's minor unit (the platform's `MoneyPolicy.roundToMinorUnit`, Assumption 5).
+ * currency's minor unit (the platform's `MoneyPolicy.roundToMinorUnit`, Assumption 5), or `down` for a
+ * limit, which a rounded figure must never pass. Neither may be negative then.
  */
-export function convertAmount(amount: string, rate: string, functionalCurrency: string): string {
+export function convertAmount(
+  amount: string,
+  rate: string,
+  functionalCurrency: string,
+  rounding: 'half-even' | 'down' = 'half-even',
+): string {
   const left = parseAmount(amount);
   const right = parseAmount(rate);
   const product = left.units * right.units;
@@ -177,7 +183,11 @@ export function convertAmount(amount: string, rate: string, functionalCurrency: 
   if (productScale <= target) {
     return renderUnits(product * TEN ** BigInt(target - productScale), target);
   }
-  return renderUnits(divideHalfEven(product, TEN ** BigInt(productScale - target)), target);
+  const divisor = TEN ** BigInt(productScale - target);
+  return renderUnits(
+    rounding === 'down' ? product / divisor : divideHalfEven(product, divisor),
+    target,
+  );
 }
 
 /**

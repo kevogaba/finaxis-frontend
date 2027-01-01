@@ -50,7 +50,7 @@ export const decisionWire = (decision: FakeLendingDecision) => ({
   self_approved: decision.status !== 'WITHDRAWN' && decision.decidedBy === decision.proposedBy,
 });
 
-const today = (access: AccessContext): string => {
+export const today = (access: AccessContext): string => {
   const date = businessDateOf(access.state, access.organisation.id);
   if (date === null) {
     throw refuse('business_date_missing', 'The organisation has no business date.', 409);
