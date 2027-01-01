@@ -6,6 +6,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeReceipt, FakeUndoRequest } from '../state.mts';
+import { undoRepayment } from './loan-offsets.mts';
 import { receiptReader, receiptsOf } from './receipts.mts';
 import { makerCheckerRequired } from './settings.mts';
 import { audit, openDay, pathId, refuse, tillsOf, unseen, writer } from './tills.mts';
@@ -103,12 +104,15 @@ async function ask(context: RouteContext): Promise<void> {
 }
 
 function undo(access: AccessContext, receipt: FakeReceipt): void {
-  openDay(access);
+  const on = openDay(access);
   requirePermission(access, 'journal.reverse');
   if (receipt.recordedBy === access.claims.userId) {
     throw problem(403, 'accounting.journal_self_reversal', 'Whoever posted it never reverses it.');
   }
   Object.assign(receipt, { status: 'REVERSED', reversedAt: now() });
+  for (const { reference, repaid } of receipt.parts) {
+    if (repaid) undoRepayment(access.state, reference, on, repaid);
+  }
   const session = access.state.tillSessions?.find(({ id }) => id === receipt.sessionId);
   const till = tillsOf(access).find(({ id }) => id === session?.tillId);
   if (till) till.cashBalance = String(Number(till.cashBalance) - Number(receipt.amount));

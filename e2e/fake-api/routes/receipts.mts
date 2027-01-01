@@ -13,6 +13,7 @@ import { sendIdempotent } from '../idempotency.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeMember, FakeObligation, FakeReceipt, FakeReceiptPart } from '../state.mts';
+import { repay } from './loan-offsets.mts';
 import { loanObligations } from './loans.mts';
 import { businessDateOf, wireOf } from './fiscal-calendar.mts';
 import { isoOfWire } from './members.mts';
@@ -282,10 +283,18 @@ export function paid(
   }
   const parts: FakeReceiptPart[] = plan.parts.map((part) => {
     const { obligation } = part;
-    obligation.due = String(Math.max(0, Number(obligation.due) - part.amount));
+    // A loan is worked out from what happened to it, so the payment is booked on the loan itself.
+    const loan =
+      obligation.type === 'LOAN' &&
+      access.state.loans?.find(({ id }) => id === obligation.reference);
+    const on = businessDateOf(access.state, access.organisation.id);
+    const repaid =
+      loan && on ? repay(access.state, loan, on, part.amount, 'RECEIPT').done : undefined;
+    if (!repaid) obligation.due = String(Math.max(0, Number(obligation.due) - part.amount));
     return {
       ...{ id: randomUUID(), type: obligation.type, reference: obligation.reference },
       ...{ branchId: obligation.branchId, amount: String(part.amount) },
+      ...(repaid && { repaid }),
     };
   });
   if (plan.held > 0) {

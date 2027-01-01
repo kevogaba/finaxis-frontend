@@ -360,6 +360,7 @@ const newSchedule = async (context: RouteContext): Promise<void> => {
     };
     (loan.changes ??= []).push(change);
     loan.plan = change.toPlan;
+    loan.interestWaived = 0;
     application.status = 'DISBURSED';
     application.rowVersion += 1;
     return {

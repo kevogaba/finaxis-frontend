@@ -516,7 +516,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   the newest 20 applications on a member's Loans tab are a seventy-sixth, named exception: lookups, a picker's option set and a preview,
   each saying so when there are more; no licence for an unbounded list. The applications are paginated (plan
   `docs/superpowers/plans/2027-01-01-lending-10-applications.md`).
-  The payouts of one application (`payoutsOfApplication` in `modules/lending/agreements`: its first 10 loans and the newest 20 payouts of
+  The payouts of one application (`payoutsOfApplication` in `modules/lending/agreements`: its first 10 loans and the newest 100 payouts of
   each, LG-10) are a seventy-seventh, named exception: a lookup, no licence for an unbounded list. A loan's own payouts are paginated (plan
   `docs/superpowers/plans/2027-01-01-lending-12-agreement-payout.md`).
   What can pay a loan (`payingAccounts` in `modules/lending/offsets`: the member's first 100 accounts of each family and of shares, saying so

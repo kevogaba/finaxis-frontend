@@ -749,12 +749,10 @@ export function appraise(access: AccessContext, application: FakeLoanApplication
   const now = today(access);
   const quote = fakeQuote(terms, amount, application.instalments, now, 2);
   if (quote === null) throw refuse('application_invalid', 'No such loan.', 422, 'amount');
-  const loans = (state.loans ?? []).filter(
-    (loan) =>
-      loan.memberId === application.memberId &&
-      loan.status === 'ACTIVE' &&
-      loan.id !== application.changesLoanId,
+  const running = (state.loans ?? []).filter(
+    (loan) => loan.memberId === application.memberId && loan.status === 'ACTIVE',
   );
+  const loans = running.filter(({ id }) => id !== application.changesLoanId);
   const owed = loans.reduce((sum, loan) => sum + positionOf(state, loan, now).owed.principal, 0);
   const each = (loan: (typeof loans)[number]) => loan.plans[loan.plan - 1]?.[loan.paid];
   const paying = loans.reduce((sum, loan) => {
@@ -772,7 +770,11 @@ export function appraise(access: AccessContext, application: FakeLoanApplication
   );
   const admitted = memberOf(access, application).admittedOn ?? '2021-03-01';
   const months = Math.floor((Date.parse(now) - Date.parse(admitted)) / (30.44 * 86_400_000));
-  const inDefault = loans.some((loan) => positionOf(state, loan, now).daysLate > 90);
+  // A loan that another one clears still counts here; one that only gets new payments doesn't.
+  const sameLoan = application.kind === 'RESCHEDULE' || application.kind === 'RESTRUCTURE';
+  const inDefault = (sameLoan ? loans : running).some(
+    (loan) => positionOf(state, loan, now).daysLate > 0,
+  );
   const ofProduct = loans.filter(({ productId }) => productId === application.productId).length;
   const passes: Record<string, (limit: number) => boolean> = {
     DEPOSIT_MULTIPLE: (limit) => owed + amount <= limit * DEPOSITS,
@@ -832,11 +834,13 @@ function appraisal(context: RouteContext): void {
   const asked = context.query.get('amount');
   if (asked !== null && !AMOUNT.test(asked)) throw invalidParameter('amount');
   if (!['DRAFT', 'IN_REVIEW'].includes(application.status)) throw wrongState();
-  const found = appraise(access, application, Number(asked ?? application.amount));
   const checked = application.stages.find(
     ({ round, type, status }) =>
       round === application.round && type === 'APPRAISAL' && status === 'PASSED',
   );
+  // Once checked, what was stored is for the amount agreed to then.
+  const stored = checked === undefined ? null : application.approvedAmount;
+  const found = appraise(access, application, Number(asked ?? stored ?? application.amount));
   sendJson(context.res, 200, {
     ...found,
     provisional: checked === undefined,

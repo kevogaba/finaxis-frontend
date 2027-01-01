@@ -188,6 +188,10 @@ const decision = (verb: LendingVerb) => async (context: RouteContext) => {
           ...{ principal: 0, interest: 0, fees: 0, penalty: 0 },
           [PARTS[waiver.kind]]: -Number(waiver.amount),
         });
+        // Interest is worked out from the plan, so what is waived of it is kept beside the plan.
+        if (waiver.kind === 'INTEREST_WAIVER') {
+          loan.interestWaived = (loan.interestWaived ?? 0) + Number(waiver.amount);
+        }
       },
     });
     waiver.rowVersion += 1;

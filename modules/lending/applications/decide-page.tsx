@@ -67,7 +67,16 @@ export async function DecidePage({
   );
   const [members, appraisal, security, people, timeZone] = await Promise.all([
     readMembers([application.memberId], holder),
-    onChecks && finances ? load(getAppraisal(applicationId, less ?? undefined)) : null,
+    onChecks && finances
+      ? load(
+          getAppraisal(
+            applicationId,
+            // Without an amount the platform may check the one first asked for, not a lower one
+            // that an earlier step agreed to.
+            compareAmounts(amount, application.amount) === 0 ? undefined : amount,
+          ),
+        )
+      : null,
     onSecurity ? load(getSecurity(applicationId)) : null,
     readPeople(
       earlier.map(({ by }) => by),

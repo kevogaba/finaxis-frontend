@@ -135,6 +135,7 @@ describe('the payout', () => {
 
   it('explains a refusal it knows, and leaves the rest', () => {
     expect(payoutRefusal('lending.loan_instalment_overdue')).toMatch(/overdue/);
+    expect(payoutRefusal('lending.loan_not_active')).toMatch(/no longer runs/);
     expect(payoutRefusal('lending.member_not_eligible')).toMatch(/Open the member/);
     expect(payoutRefusal('internal_error')).toBeNull();
   });

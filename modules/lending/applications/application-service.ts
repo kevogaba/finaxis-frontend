@@ -5,7 +5,8 @@ import { load } from '@/lib/api/load';
 import { toQueryString } from '@/lib/api/query-string';
 import { apiGet } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
-import type { LoanRules } from '../products/loan-product-contract';
+import type { LoanRules, LoanVersion } from '../products/loan-product-contract';
+import { waitsForSecurity } from '../products/loan-product-rules';
 import { listLoanProducts, rulesOf } from '../products/loan-product-service';
 import {
   applicationDetailSchema,
@@ -19,6 +20,7 @@ import {
 } from './application-contract';
 import { applicationsApiPath, type ApplicationQuery } from './application-query';
 import { APPLICATIONS_API, openStage } from './application-rules';
+import type { LoanOnForm } from './components/application-fields';
 
 const path = (id: string) => `${APPLICATIONS_API}/${uuidSchema.parse(id)}`;
 
@@ -69,13 +71,17 @@ export async function openStages(
 }
 
 /** A product somebody can apply for now, with the rules in force. */
-export interface ApplyOption {
+export interface ApplyOption extends LoanOnForm {
   productId: string;
   name: string;
-  currencyCode: string;
-  versionId: string;
   rules: LoanRules;
 }
+
+/** What the form takes from a product's rules in force, which sending an application is judged by. */
+export const termsOnForm = (version: LoanVersion, currencyCode: string): LoanOnForm => ({
+  ...{ versionId: version.id, currencyCode, rules: version.rules },
+  cannotBeSecured: waitsForSecurity(version.rules),
+});
 
 /** An institution has a few products: more than these can't be chosen here, and the form says so. */
 const PRODUCTS = 20;
@@ -99,7 +105,7 @@ export async function applyOptions(
     options: items.flatMap(({ id, name, currencyCode }) => {
       const current = rules.get(id)?.inForce;
       return current
-        ? [{ productId: id, name, currencyCode, versionId: current.id, rules: current.rules }]
+        ? [{ productId: id, name, ...termsOnForm(current, currencyCode), rules: current.rules }]
         : [];
     }),
     note:

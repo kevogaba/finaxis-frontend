@@ -5,6 +5,7 @@ import { authenticate } from './support/auth';
 
 const take = (memberId: string, amount: string) =>
   `/payments/till/take?member=${memberId}&amount=${amount}`;
+const RUNNING = `/loans/accounts/${LOAN_ACCOUNT_IDS.running}`;
 const main = (page: Page) => page.getByRole('main');
 const button = (page: Page, name: string | RegExp) => main(page).getByRole('button', { name });
 const field = (page: Page, name: string | RegExp) => main(page).getByRole('textbox', { name });
@@ -32,16 +33,27 @@ test.describe('taking cash for a loan', () => {
     await button(page, /^Take KES/).click();
     await expect(page.getByRole('heading', { level: 1, name: /30,000\.00/ })).toBeVisible();
     await expect(main(page).getByRole('row', { name: /^Loan .*KES\s30,000\.00/ })).toBeVisible();
+
+    await page.goto(`${RUNNING}/history`);
+    await expect(
+      main(page).getByRole('row', { name: /7 Sep 2026 Repayment.*30,000\.00 A receipt/ }),
+    ).toBeVisible();
   });
 
   test('clears it from the page that says what would', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'loan-till');
-    await enterAdmin(page, `/loans/accounts/${LOAN_ACCOUNT_IDS.running}/clearance`, {
+    await enterAdmin(page, `${RUNNING}/clearance`, {
       heading: 'What would clear it',
     });
     await main(page).getByRole('link', { name: 'Take cash for it' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Take cash' })).toBeVisible();
     await expect(mainText(page, /^Loan L-000001: This clears the loan\./)).toBeVisible();
+    await button(page, /^Take KES/).click();
+    await expect(main(page).getByRole('row', { name: /^Loan / })).toBeVisible();
+
+    await page.goto(RUNNING);
+    await expect(page.getByRole('heading', { level: 1, name: 'L-000001' })).toBeVisible();
+    await expect(mainText(page, /^Repaid/).first()).toBeVisible();
   });
 
   test('pays what is late first, and asks nothing of a teller who may not view loans', async ({

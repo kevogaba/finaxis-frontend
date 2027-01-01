@@ -7,11 +7,18 @@ import { sendIdempotentWith } from '../idempotency.mts';
 import { isoOfWire } from '../ledger.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeDepositOffset, FakeLoan, FakeShareOffset, RunState } from '../state.mts';
+import type {
+  FakeDepositOffset,
+  FakeLoan,
+  FakeLoanMovement,
+  FakeRepayment,
+  FakeShareOffset,
+  RunState,
+} from '../state.mts';
 import { movementsOf as depositMovementsOf, productOf, refuse } from './deposit-accounts.mts';
 import { book } from './loan-payouts.mts';
 import { refuse as refuseLoan, today } from './loan-products.mts';
-import { positionOf, visibleLoan } from './loans.mts';
+import { clearanceOf, divideRepayment, positionOf, visibleLoan } from './loans.mts';
 import { makerCheckerRequired } from './settings.mts';
 import { cents, movementsOf as shareMovementsOf, sumOf, wireAmount } from './share-accounts.mts';
 
@@ -152,21 +159,74 @@ const ask = async (context: RouteContext): Promise<void> => {
   });
 };
 
-/** Penalties, then fees, interest and what was borrowed, in cents. */
-function divide(
+/**
+ * A payment of a member settles their loan (`LoanRepaymentRules`): what is due first, then principal.
+ * One for all that is owed also brings the charges for clearing early. Not modelled: an instalment
+ * paid in part, and the new plan that an early repayment makes.
+ */
+export function repay(
+  state: RunState,
+  loan: FakeLoan,
+  on: string,
   amount: number,
-  owed: Record<'penalty' | 'fees' | 'interest' | 'principal', number>,
-) {
-  let left = amount;
-  const take = (part: keyof typeof owed) => {
-    const taken = Math.min(left, Math.round(owed[part] * 100));
-    left -= taken;
-    return taken / 100;
-  };
-  return {
-    ...{ penalty: take('penalty'), fees: take('fees'), interest: take('interest') },
-    principal: left / 100,
-  };
+  paidFrom: FakeLoanMovement['paidFrom'],
+): { done: FakeRepayment; parts: ReturnType<typeof divideRepayment> } {
+  const position = positionOf(state, loan, on);
+  const clearance = clearanceOf(state, loan, on);
+  const clears = amount >= Number(clearance.total);
+  const charged = clearance.charges.reduce((sum, charge) => sum + Number(charge.amount), 0);
+  const none = { principal: 0, interest: 0, fees: 0, penalty: 0 };
+  const movementIds: string[] = [];
+  if (charged > 0 && amount >= Number(clearance.total) - charged) {
+    movementIds.push(book(state, loan, 'FEE', on, { ...none, fees: charged }));
+  }
+  const parts = clears
+    ? { ...position.owed, fees: position.owed.fees + charged }
+    : divideRepayment(amount, position);
+  const booked = book(state, loan, 'REPAYMENT', on, {
+    ...{ principal: -parts.principal, interest: -parts.interest },
+    ...{ fees: -parts.fees, penalty: -parts.penalty },
+  });
+  movementIds.push(booked);
+  const movement = state.loanMovements?.find(({ id }) => id === booked);
+  if (movement) movement.paidFrom = paidFrom;
+  const done: FakeRepayment = { movementIds, instalments: 0, interestWaived: 0 };
+  if (clears) {
+    Object.assign(loan, { status: 'CLOSED', closedOn: on });
+    return { done, parts };
+  }
+  let left = cents(String(parts.interest + parts.principal));
+  for (const line of (loan.plans[loan.plan - 1] ?? []).slice(loan.paid)) {
+    const waived = Math.min(loan.interestWaived ?? 0, Number(line.interest));
+    left -= cents(line.principal) + cents(line.interest) - Math.round(waived * 100);
+    if (line.dueOn > on || left < 0) break;
+    loan.paid += 1;
+    loan.interestWaived = (loan.interestWaived ?? 0) - waived;
+    done.instalments += 1;
+    done.interestWaived += waived;
+  }
+  return { done, parts };
+}
+
+/** Undoes one repayment: what it booked is booked back, and a loan that it cleared runs again. */
+export function undoRepayment(state: RunState, loanId: string, on: string, done: FakeRepayment) {
+  const loan = state.loans?.find(({ id }) => id === loanId);
+  if (!loan) return;
+  for (const id of done.movementIds) {
+    const undone = state.loanMovements?.find((movement) => movement.id === id);
+    if (!undone) continue;
+    const back = book(state, loan, 'REVERSAL', on, {
+      principal: -Number(undone.parts.principal),
+      interest: -Number(undone.parts.interest),
+      fees: -Number(undone.parts.fees),
+      penalty: -Number(undone.parts.penalty),
+    });
+    const movement = state.loanMovements?.find(({ id: made }) => made === back);
+    if (movement) movement.reversesMovementId = id;
+  }
+  Object.assign(loan, { status: 'ACTIVE', closedOn: null });
+  loan.paid -= done.instalments;
+  loan.interestWaived = (loan.interestWaived ?? 0) + done.interestWaived;
 }
 
 /** Takes the money out of the account that pays, and lets go of what was kept of it for the loan. */
@@ -238,13 +298,8 @@ const approve = async (context: RouteContext): Promise<void> => {
     if (access.claims.branchId !== loan.branchId) {
       throw problem(403, 'accounting.context_mismatch', 'The branch is not the active one.');
     }
-    const parts = divide(cents(offset.amount), positionOf(state, loan, on).owed);
-    const booked = book(state, loan, 'REPAYMENT', on, {
-      ...{ principal: -parts.principal, interest: -parts.interest },
-      ...{ fees: -parts.fees, penalty: -parts.penalty },
-    });
-    const movement = state.loanMovements?.find(({ id }) => id === booked);
-    if (movement) movement.paidFrom = ofShares ? 'SHARES' : 'DEPOSITS';
+    const source = ofShares ? 'SHARES' : 'DEPOSITS';
+    const { parts } = repay(state, loan, on, Number(offset.amount), source);
     takeFrom(access, loan, from, offset);
     Object.assign(offset, {
       ...{ status: 'APPROVED', decidedBy: access.claims.userId },

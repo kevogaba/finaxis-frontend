@@ -62,6 +62,7 @@ export function positionOf(state: RunState, loan: FakeLoan, on: string) {
     due.reduce((all, line) => all + Number(line[part]), 0);
   const since = unpaid.find(({ dueOn }) => dueOn > on)?.periodFrom ?? lines.at(-1)?.dueOn ?? on;
   const principal = sum('principal');
+  const waived = loan.interestWaived ?? 0;
   const sinceThen =
     loan.status === 'ACTIVE'
       ? (principal * Number(loan.annualRate) * Math.max(daysBetween(since, on), 0)) / 36_500
@@ -69,12 +70,12 @@ export function positionOf(state: RunState, loan: FakeLoan, on: string) {
   return {
     owed: {
       principal,
-      interest: total('interest') + sinceThen,
+      interest: Math.max(0, total('interest') + sinceThen - waived),
       fees: sum('fees'),
       penalty: sum('penalty'),
     },
     principalDue: total('principal'),
-    interestDue: total('interest'),
+    interestDue: Math.max(0, total('interest') - waived),
     lateSince: late?.dueOn ?? null,
     daysLate: late === undefined ? 0 : daysBetween(late.dueOn, on),
     next: unpaid.find(({ dueOn }) => dueOn >= on),
@@ -337,7 +338,7 @@ const deductions = paged(
 );
 
 /** What clears a loan on a day: all that is owed, the interest in whole cents, and its charges. */
-function clearanceOf(state: RunState, loan: FakeLoan, on: string) {
+export function clearanceOf(state: RunState, loan: FakeLoan, on: string) {
   const { owed } = positionOf(state, loan, on);
   const terms = state.loanProductVersions?.find(({ id }) => id === loan.versionId)?.terms;
   const charges = (terms?.charges ?? [])
@@ -380,6 +381,30 @@ function clearance(context: RouteContext): void {
   });
 }
 
+/** What a payment that doesn't clear the loan pays of each part: penalties, fees and the interest due,
+ * then what was borrowed, and no more of it than is owed. The rest is interest that isn't due yet, and
+ * then the charge for clearing early, which such a payment already brings. */
+export function divideRepayment(
+  amount: number,
+  { owed, interestDue }: ReturnType<typeof positionOf>,
+) {
+  let left = Math.round(amount * 100);
+  const take = (most: number) => {
+    const taken = Math.min(left, Math.round(most * 100));
+    left -= taken;
+    return taken;
+  };
+  const [penalty, fees, interest] = [take(owed.penalty), take(owed.fees), take(interestDue)];
+  const principal = take(owed.principal);
+  const early = take(owed.interest - interestDue);
+  return {
+    principal: principal / 100,
+    interest: (interest + early) / 100,
+    fees: (fees + left) / 100,
+    penalty: penalty / 100,
+  };
+}
+
 /** What a repayment would do. One above the next payment too ends the loan sooner, each payment kept
  * as it is: the seeded products' own choice. */
 function repaymentOutlook(context: RouteContext): void {
@@ -406,8 +431,7 @@ function repaymentOutlook(context: RouteContext): void {
     next_instalment: lines.length === 0 ? null : payment.toFixed(2),
     ends_on: dayOrNull(lines.at(-1)?.dueOn ?? null),
   });
-  const due = { fees: owed.fees, penalty: owed.penalty, interest: position.interestDue };
-  const parts = { ...due, principal: amount - due.fees - due.penalty - due.interest };
+  const parts = divideRepayment(amount, position);
   sendJson(context.res, 200, {
     ...{ loan_id: loan.id, on: wireOfIso(on), currency_code: currency, amount: amount.toFixed(2) },
     parts: partsWire(clears ? owed : parts),

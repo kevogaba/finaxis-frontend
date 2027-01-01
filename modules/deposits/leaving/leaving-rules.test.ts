@@ -47,7 +47,6 @@ describe('offsetActs', () => {
   it('decides what others asked and takes back one’s own', () => {
     expect(acts()).toEqual(['approve', 'reject']);
     expect(acts({ askedBy: JANE })).toEqual(['withdraw']);
-    expect(acts({}, BOTH)).toEqual([]);
     expect(acts({ status: 'APPROVED' })).toEqual([]);
   });
   it('leaves Approve out, with the reason, where the loan refuses it', () => {
@@ -55,7 +54,14 @@ describe('offsetActs', () => {
     expect(offsetActs('bosa', offset, may, JANE, refused)).toMatchObject({
       ...{ acts: ['reject'], note: 'Select Westlands.' },
     });
-    expect(offsetActs('bosa', offset, BOTH, JANE, refused).note).not.toBe('Select Westlands.');
+    // Somebody who may decide nothing is told nothing.
+    expect(offsetActs('bosa', offset, BOTH, JANE, refused)).toEqual({ acts: [] });
+  });
+  it('lets somebody at the branch of the loan approve, when the account is in another', () => {
+    // Head Office is selected, where the session holds nothing for deposits.
+    const elsewhere = { permissions: ['loan.view', 'loan.offset'], tenantPermissions: [] };
+    expect(acts({}, elsewhere)).toEqual(['approve']);
+    expect(acts({ askedBy: JANE }, elsewhere)).toEqual([]);
   });
   it('lets who asked approve once the switch is off', () => {
     const off = { allowed: true, secondPerson: 'off' } as const;

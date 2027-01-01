@@ -5966,7 +5966,7 @@ function loanApplicationsSeed(): FakeLoanApplication[] {
       ],
     },
     {
-      ...{ number: 103, ...normal, ...byChecker, memberId: MEMBER_IDS.daudi, amount: '60000.00' },
+      ...{ number: 103, ...normal, ...byChecker, memberId: MEMBER_IDS.esther, amount: '60000.00' },
       ...{ purpose: 'Dairy cows', sector: 'AGRICULTURE', insider: true, flags: ['INSIDER'] },
       ...{ status: 'IN_REVIEW' as const, submittedOn: '2026-08-22', decideBy: '2026-09-05' },
       finances: {
@@ -6021,7 +6021,7 @@ function loanApplicationsSeed(): FakeLoanApplication[] {
       ],
     },
     {
-      ...{ number: 107, ...normal, ...byJane, memberId: MEMBER_IDS.farida, amount: '25000.00' },
+      ...{ number: 107, ...normal, ...byJane, memberId: MEMBER_IDS.esther, amount: '25000.00' },
       ...{ status: 'ACCEPTED' as const, approvedAmount: '20000.00', decidedOn: '2026-09-02' },
       ...{ offerExpiresOn: '2026-09-16', acceptedAt: '2026-09-04T09:15:00Z' },
       route: [

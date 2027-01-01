@@ -55,7 +55,10 @@ test.describe('loan applications', () => {
     await link(page, 'New application').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('New application');
 
+    await choose(page, 'Loan', 'Emergency loan');
+    await expect(mainText(page, /^Guarantors and property can't be confirmed/)).toBeVisible();
     await choose(page, 'Loan', 'Normal loan');
+    await expect(page.getByText(/^Guarantors and property can't be confirmed/)).toHaveCount(0);
     await field(page, /^Amount/).fill('9000000');
     await field(page, 'Number of payments').fill('12');
     await button(page, 'Continue').click();

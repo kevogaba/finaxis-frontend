@@ -35,7 +35,7 @@ async function client(request: APIRequestContext, branchId: string | null = IDS.
     await post(`/loan-applications/${id}/new-schedule`, {
       row_version: (await get(`/loan-applications/${id}`)).application.row_version,
     });
-  return { get, ask, start };
+  return { get, post, ask, start };
 }
 
 test.describe('changing running loans on the fake API', () => {
@@ -48,6 +48,22 @@ test.describe('changing running loans on the fake API', () => {
     ).toBe('lending.changed_loan_invalid');
     expect((await ask(running, 'TOP_UP')).status).toBe(201);
     expect((await ask(running, 'RESCHEDULE')).body.code).toBe('lending.loan_change_pending');
+  });
+
+  test('a late loan fails the check of the loan that would clear it', async ({ request }) => {
+    const { get, post, ask } = await client(request);
+    const waits = `/loan-applications/${APPLICATION_IDS.toStart}`;
+    await post(`${waits}/withdraw`, {
+      row_version: (await get(waits)).application.row_version,
+      reason: 'They want more money instead.',
+    });
+    const inDefault = async (kind: string) => {
+      const { status, body } = await ask(LOAN_ACCOUNT_IDS.late, kind);
+      expect(status).toBe(201);
+      const found = await get(`/loan-applications/${body.id as string}/appraisal`);
+      return (found.figures as { in_default: boolean }).in_default;
+    };
+    expect(await inDefault('TOP_UP')).toBe(true);
   });
 
   test('new payments start once, and keep the earlier ones', async ({ request }) => {

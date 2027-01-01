@@ -17,18 +17,21 @@ export const loansNavigationItems: readonly WorkspaceNavigationItem[] = [
     label: 'Applications',
     icon: AssignmentOutlined,
     requiresAny: LOANS_ANY_BRANCH_CODES,
+    anyBranch: true,
   },
   {
     href: '/loans/accounts',
     label: 'Loans',
     icon: RequestQuoteOutlined,
     requiresAny: LOANS_ANY_BRANCH_CODES,
+    anyBranch: true,
   },
   {
     href: '/loans/late',
     label: 'Late loans',
     icon: EventBusyOutlined,
     requiresAny: LOANS_ANY_BRANCH_CODES,
+    anyBranch: true,
   },
   {
     href: LOAN_APPROVALS_PATH,

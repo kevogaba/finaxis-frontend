@@ -43,7 +43,7 @@ export default async function OfferPage({
   const [read, payouts, signers, members] = await Promise.all([
     load(getOffer(applicationId)),
     agreed && !sameLoan ? payoutsOfApplication(applicationId) : [],
-    load(agreementSigners(application.memberId)),
+    application.status === 'OFFERED' ? load(agreementSigners(application.memberId)) : null,
     readMembers([application.memberId], holder),
   ]);
   if (!read.ok) return <RecordProblem subject="The offer" problem={read.problem} />;
@@ -51,6 +51,12 @@ export default async function OfferPage({
   const cameBack = returnedNote(application, payouts ?? []);
   return (
     <PageStack>
+      {signers?.ok === false && (
+        <Alert severity="warning">
+          Who has to sign for this member couldn’t be read, so the agreement can’t be printed yet.
+          Reload the page.
+        </Alert>
+      )}
       {cameBack && <Alert severity="warning">{cameBack}</Alert>}
       {payouts === null && (
         <Alert severity="warning">
@@ -70,7 +76,7 @@ export default async function OfferPage({
         title="The offer"
         description={`Made on ${formatBusinessDate(offer.offeredOn, 'short')}. Offer code ${offerCode(offer)}, which the printed agreement carries too.`}
         actions={
-          application.status === 'OFFERED' ? (
+          signers?.ok ? (
             <PrintSheet label="Print the agreement">
               <AgreementPaper
                 offer={offer}
@@ -79,7 +85,7 @@ export default async function OfferPage({
                 productName={application.productName}
                 memberNumber={members.get(application.memberId)?.memberNumber ?? null}
                 kind={application.kind}
-                signatures={(signers.ok ? signers.value.required : null) ?? 1}
+                signatures={signers.value.required ?? 1}
               />
             </PrintSheet>
           ) : undefined
