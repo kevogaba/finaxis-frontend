@@ -42,6 +42,7 @@ import type {
   RunState,
 } from '../state.mts';
 import { openingDepositTotals } from '../deposit-openings.mts';
+import { openingLoanTotals } from '../loan-openings.mts';
 import { openingShareTotals } from '../share-openings.mts';
 import { fiscalPeriodCovering } from './fiscal-calendar.mts';
 import {
@@ -49,6 +50,7 @@ import {
   chartOf,
   glAccountIdForCode,
   OPENING_DEPOSIT_CONTROLS,
+  OPENING_LOAN_CONTROLS,
   OPENING_EXTRA_ACCOUNTS,
   OPENING_INTER_BRANCH_ID,
   OPENING_SHARE_CAPITAL_ID,
@@ -189,6 +191,19 @@ const depositLines = (): FakeOpeningLine[] => {
     );
 };
 
+/** What members owe on their loans by branch, the interest on them, and the equity behind them. */
+const loanLines = (): FakeOpeningLine[] => {
+  const { LOAN_PRINCIPAL, ACCRUED_INTEREST_RECEIVABLE } = OPENING_LOAN_CONTROLS;
+  const equity = glAccountIdForCode('3000-1.1');
+  return [
+    seedLine(LOAN_PRINCIPAL, 'DEBIT', '180000.00', IDS.headOffice),
+    seedLine(LOAN_PRINCIPAL, 'DEBIT', '40000.00', IDS.westlands),
+    seedLine(ACCRUED_INTEREST_RECEIVABLE, 'DEBIT', '3600.00', IDS.headOffice),
+    seedLine(equity, 'CREDIT', '183600.00', IDS.headOffice),
+    seedLine(equity, 'CREDIT', '40000.00', IDS.westlands),
+  ];
+};
+
 function seedBatches(state: RunState): FakeOpeningBatch[] {
   const submitted = { submittedBy: MAKER, submittedAt: '2026-09-07T07:00:00Z' };
   const decided = { decidedBy: CHECKER, decidedAt: '2026-09-07T07:30:00Z' };
@@ -241,6 +256,8 @@ function seedBatches(state: RunState): FakeOpeningBatch[] {
       return [seedBatch(1, { description: 'Balances from the old system', lines: shareLines() })];
     case 'deposits':
       return [seedBatch(1, { description: 'Balances from the old system', lines: depositLines() })];
+    case 'loans':
+      return [seedBatch(1, { description: 'Balances from the old system', lines: loanLines() })];
     case 'sharesPending':
       return [
         seedBatch(1, {
@@ -747,6 +764,7 @@ function detailOf(
 ): { branch_id: string; amount: string }[] | null {
   const deposits = (family: 'bosa' | 'savings') =>
     openingDepositTotals(state, state.depositOpeningLines ?? [], batchId, family);
+  const loans = () => openingLoanTotals(state.loanOpeningLines ?? [], batchId);
   switch (kind) {
     case 'SHARE_CAPITAL':
       return openingShareTotals(state.shareOpeningLines ?? [], batchId);
@@ -756,6 +774,12 @@ function detailOf(
       return deposits('savings');
     case 'ACCRUED_INTEREST_PAYABLE':
       return deposits('savings')
+        .filter((total) => Number(total.accrued_interest) > 0)
+        .map((total) => ({ ...total, amount: total.accrued_interest }));
+    case 'LOAN_PRINCIPAL':
+      return loans().map((total) => ({ ...total, amount: total.principal }));
+    case 'ACCRUED_INTEREST_RECEIVABLE':
+      return loans()
         .filter((total) => Number(total.accrued_interest) > 0)
         .map((total) => ({ ...total, amount: total.accrued_interest }));
     default:
@@ -769,6 +793,8 @@ const DETAILED = [
   'MEMBER_DEPOSITS',
   'SAVINGS_DEPOSITS',
   'ACCRUED_INTEREST_PAYABLE',
+  'LOAN_PRINCIPAL',
+  'ACCRUED_INTEREST_RECEIVABLE',
 ];
 
 /** A control account needs a module that answers for its detail. */
@@ -794,7 +820,11 @@ function requireSubledgerDetail(
   for (const kind of DETAILED) requireDetailAgrees(state, batch, chart, kind);
 }
 
-/** Every branch's line on the control account, a credit, equals its members' accounts. */
+/** What members owe is a debit; what they have with the society is a credit. */
+const detailSide = (kind: string) =>
+  kind === 'LOAN_PRINCIPAL' || kind === 'ACCRUED_INTEREST_RECEIVABLE' ? 'DEBIT' : 'CREDIT';
+
+/** Every branch's line on the control account, on its own side, equals its members' accounts. */
 function requireDetailAgrees(
   state: RunState,
   batch: FakeOpeningBatch,
@@ -811,7 +841,7 @@ function requireDetailAgrees(
     members.size === lines.length &&
     lines.every(
       (line) =>
-        line.side === 'CREDIT' &&
+        line.side === detailSide(kind) &&
         atStorageScale(members.get(line.branchId) ?? '0') === atStorageScale(line.functionalAmount),
     );
   if (!agrees) {

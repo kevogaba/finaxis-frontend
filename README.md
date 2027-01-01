@@ -244,8 +244,8 @@ app/
 │   │                            # record with its lines, lineage and Reverse ([journalId]/), and opening
 │   │                            # balances (opening-balances/: list, record, and lines/, the table editor
 │   │                            # over the whole set, import/, the CSV import, and the members' shares,
-│   │                            # deposits and savings that make up its lines); each slice
-│   │                            # adds its pages. layout.tsx redirects a platform context
+│   │                            # deposits, savings and loans that make up its lines); each
+│   │                            # slice adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account
 │   │                            # roll-up, the balance sheet, the income statement, the cash flow statement,
@@ -362,7 +362,8 @@ modules/
 │                                # deposits and savings held when the society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
 ├── lending/                   # Loans module: access check, navigation, loans/ (contract, query, rules in
-│                                # words, service, tables and papers) and products/ (contract, rules in
+│                                # words, service, tables and papers), openings/ (the loans that ran when the
+│                                # society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
@@ -384,7 +385,7 @@ modules/
 │                                # components; slice 6, read side), opening balances
 │                                # (opening-balances/: contract, query, service, rules, actions, the
 │                                # line editor's arithmetic and components, and opening-detail*, what the
-│                                # shares, deposits and savings of members share there), the reference exchange
+│                                # shares, deposits, savings and loans of members share there), the reference exchange
 │                                # rates and their tolerances (exchange-rates/), the period-end FX
 │                                # revaluation (fx-revaluations/), the balance-watch thresholds
 │                                # (balance-watch/), account classification to reporting lines

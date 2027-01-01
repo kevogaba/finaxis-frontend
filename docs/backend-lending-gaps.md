@@ -34,3 +34,8 @@ a reader who can't view members sees a short id.
 
 `GET /loans?late=true` answers the newest loan first, and takes no order. **Workaround:** the totals of each step open the list narrowed to
 that step, so the latest ones are one press away.
+
+## LG-6 (P3): one loan of an opening batch can't be read
+
+`/loan-openings/{batch}/lines` has a list and no read of one line, and it can't be searched. **Workaround:** the edit page looks for the loan
+on the page of the list it was opened from, and says so when it has moved.

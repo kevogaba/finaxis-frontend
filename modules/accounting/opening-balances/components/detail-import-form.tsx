@@ -73,11 +73,14 @@ export function BranchTotals({
   heading,
   totals,
   branchNames,
+  unit = ['account', 'accounts'],
   extra,
 }: {
   heading: string;
   totals: readonly DetailTotal[];
   branchNames: Readonly<Record<string, string>>;
+  /** What is counted, as one and as several. */
+  unit?: readonly [one: string, several: string];
   /** Said after a branch's total. */
   extra?: (branchId: string) => string;
 }) {
@@ -92,7 +95,7 @@ export function BranchTotals({
             {`${branchNames[total.branchId] ?? 'Another branch'}: ${formatAmount(
               total.amount,
               total.currencyCode,
-            )} for ${String(total.accounts)} ${total.accounts === 1 ? 'account' : 'accounts'}${
+            )} for ${String(total.accounts)} ${total.accounts === 1 ? unit[0] : unit[1]}${
               extra?.(total.branchId) ?? ''
             }`}
           </Typography>
