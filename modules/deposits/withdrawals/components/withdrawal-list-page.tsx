@@ -18,7 +18,7 @@ import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { readMembers } from '@/modules/members/data-requests/request-service';
-import { DepositProblem } from '../../components/deposit-problem';
+import { RecordProblem } from '@/components/data-display/record-problem';
 import { viewsAccounts } from '../../deposits-permissions';
 import { familyInfo } from '../../families';
 import { depositsToday } from '../../products/deposit-product-service';
@@ -47,7 +47,7 @@ export async function WithdrawalListPage({
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
   if (!viewsAccounts(holder, 'savings')) {
-    return <DepositProblem subject="Withdrawals" problem={null} />;
+    return <RecordProblem subject="Withdrawals" problem={null} />;
   }
   const [read, timeZone, today] = await Promise.all([
     load(listWithdrawals(notices ? { ...query, status: 'NOTICE' } : query)),

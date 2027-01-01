@@ -175,8 +175,8 @@ app/
 ├── (public)/login/page.tsx  # Split-screen login page (Better Auth Keycloak sign-in)
 ├── (authenticated)/          # Server-guarded routes: layout.tsx validates session + context
 │   ├── layout.tsx             # Authoritative auth guard for /home, /start, /admin, /accounting,
-│   │                            # /members, /shares, /payments, /deposits, /profile,
-│   │                            # /platform-admin
+│   │                            # /members, /shares, /payments, /deposits, /loans,
+│   │                            # /profile, /platform-admin
 │   ├── home/page.tsx          # Home: the greeting and the modules the person can open
 │   ├── start/page.tsx         # Where sign-in and an organisation switch land: it only redirects
 │   ├── admin/                 # Overview, Approval queue, Users & access, Branches, Roles &
@@ -217,6 +217,8 @@ app/
 │   │                            # (accounts/, with an account's Overview, Statement and Monthly amount,
 │   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
+│   ├── loans/                 # Loans workspace (tenant contexts): the loan products (products/), a
+│   │                            # product's rules and its versions
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
@@ -354,6 +356,8 @@ modules/
 │                                # families (families.ts), accounts/ (contract, query, rules, service, the
 │                                # statement on paper, the forms that open and change an account), openings/ (what members'
 │                                # deposits and savings held when the society moved in) and products/ (contract, rules in
+│                                # words, form schemas, service, Server Actions and the forms)
+├── lending/                   # Loans module: access check, navigation and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
@@ -510,9 +514,10 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   (`/members`, shown with `member.view` or `employer.view` held anywhere, or `data_subject_request.view`
   held tenant-wide), Shares (`/shares`, shown with `share_account.view` held at any branch, or
   `dividend.view` or `share_product.view` held tenant-wide), Payments (`/payments`, shown with
-  `till.view` held at any branch, or `settlement_account.view` held tenant-wide) and Deposits and savings
+  `till.view` held at any branch, or `settlement_account.view` held tenant-wide), Deposits and savings
   (`/deposits`, shown with `savings.view` or `bosa_deposit.view` held at any branch, or
-  `savings_product.view` or `bosa_product.view` held tenant-wide) work the same way.
+  `savings_product.view` or `bosa_product.view` held tenant-wide) and Loans (`/loans`, shown with
+  `loan_product.view` held tenant-wide) work the same way.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
   (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
   `TablePagination` (`docs/ui-patterns.md`, Pagination).

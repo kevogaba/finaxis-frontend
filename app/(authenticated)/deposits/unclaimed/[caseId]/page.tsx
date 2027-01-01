@@ -22,7 +22,7 @@ import { isSameUser } from '@/modules/administration/approvals/maker-checker';
 import { switchForOwn } from '@/modules/administration/settings/settings-service';
 import { accountPath, memberDepositsPath } from '@/modules/deposits/accounts/deposit-account-rules';
 import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-service';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { Steps } from '@/modules/deposits/components/steps';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
 import { depositsToday } from '@/modules/deposits/products/deposit-product-service';
@@ -66,9 +66,7 @@ export default async function UnclaimedCasePage({
   const holder = permissionHolder(profile);
   const read = await load(getUnclaimedCase(caseId));
   if (!read.ok) {
-    return (
-      <DepositProblemPage eyebrow={EYEBROW} title="Unclaimed savings" problem={read.problem} />
-    );
+    return <RecordProblemPage eyebrow={EYEBROW} title="Unclaimed savings" problem={read.problem} />;
   }
   const one = read.value;
   const { accountId, memberId, branchId, status } = one;

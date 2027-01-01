@@ -19,7 +19,7 @@ import {
   TYPE_LABELS,
   type CurrentRules,
 } from '../deposit-product-rules';
-import { ProductStatus } from './product-status';
+import { ProductStatus } from '@/components/data-display/product-status';
 
 interface DepositProductTableProps {
   family: DepositFamily;

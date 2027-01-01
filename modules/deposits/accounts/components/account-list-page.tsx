@@ -20,7 +20,7 @@ import { getBranchIndexResult } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { readMembers } from '@/modules/members/data-requests/request-service';
-import { DepositProblem } from '../../components/deposit-problem';
+import { RecordProblem } from '@/components/data-display/record-problem';
 import { viewsAccounts } from '../../deposits-permissions';
 import { familyInfo, type DepositFamily } from '../../families';
 import { ACCOUNT_NUMBER_MAX, parseAccountQuery } from '../deposit-account-query';
@@ -51,7 +51,7 @@ export async function AccountListPage({
     if (family === 'savings' && viewsAccounts(holder, 'bosa')) {
       redirect(familyInfo('bosa').accountsPath);
     }
-    return <DepositProblem subject="Accounts" problem={null} />;
+    return <RecordProblem subject="Accounts" problem={null} />;
   }
   const { accountsPath, accountView } = familyInfo(family);
   const [accounts, branches, products] = await Promise.all([

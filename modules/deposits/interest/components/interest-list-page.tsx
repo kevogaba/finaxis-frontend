@@ -18,7 +18,7 @@ import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import { readPeople } from '@/modules/members/changes/change-people';
-import { DepositProblem } from '../../components/deposit-problem';
+import { RecordProblem } from '@/components/data-display/record-problem';
 import type { DeclarationKind } from '../interest-contract';
 import { parseDeclarationQuery } from '../interest-query';
 import { INTEREST_PATH, LEAVING_RATES_PATH, statusOptions, viewsInterest } from '../interest-rules';
@@ -40,7 +40,7 @@ export async function InterestListPage({
   const selected = await getCurrentContextProfile();
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
-  if (!viewsInterest(holder)) return <DepositProblem subject="Interest" problem={null} />;
+  if (!viewsInterest(holder)) return <RecordProblem subject="Interest" problem={null} />;
   const [read, products, timeZone] = await Promise.all([
     load(listDeclarations(kind, query)),
     interestProducts(holder),

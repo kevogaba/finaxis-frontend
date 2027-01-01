@@ -54,3 +54,13 @@ export function proposalActs({
   }
   return { acts };
 }
+
+/** What is left to do while the approved rules can't be read: nobody approves a change they can't
+ * see. */
+export const withoutComparison = ({ acts, note }: ProposalActs): ProposalActs =>
+  acts.includes('approve')
+    ? {
+        acts: acts.filter((act) => act !== 'approve'),
+        note: "We couldn't read the rules approved now, so what changes can't be shown and this can't be approved yet. Reload the page to try again.",
+      }
+    : { acts, note };

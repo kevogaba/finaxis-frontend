@@ -230,6 +230,30 @@ unclaimed_asset.manage MUTATION TENANT MEDIUM deposits savings.view Manage uncla
 unclaimed_asset.approve MUTATION TENANT HIGH deposits savings.view Approve the end of unclaimed savings
 bosa_deposit.offset MUTATION TENANT HIGH deposits bosa_deposit.view Set member deposits off against a loan
 savings.offset MUTATION TENANT HIGH deposits savings.view Set savings off against a loan
+loan_policy.view VIEW TENANT LOW lending - View loan approval policies
+loan_policy.propose MUTATION TENANT MEDIUM lending loan_policy.view Propose loan approval policies
+loan_policy.approve MUTATION TENANT HIGH lending loan_policy.view Approve loan approval policies
+loan_insider.view VIEW TENANT MEDIUM lending - View the insider register
+loan_insider.propose MUTATION TENANT MEDIUM lending loan_insider.view,member.view Propose insiders
+loan_insider.approve MUTATION TENANT HIGH lending loan_insider.view Approve insiders
+core_capital.view VIEW TENANT LOW lending - View core capital
+core_capital.propose MUTATION TENANT MEDIUM lending core_capital.view Propose core capital
+core_capital.approve MUTATION TENANT HIGH lending core_capital.view Approve core capital
+loan.view VIEW TENANT LOW lending - View loans
+loan_finances.view VIEW TENANT MEDIUM lending - View the finances of loan applicants
+loan.appraise MUTATION TENANT MEDIUM lending loan.view,loan_finances.view Appraise loan applications
+loan.recommend MUTATION TENANT MEDIUM lending loan.view Recommend loan applications
+loan.approve MUTATION TENANT HIGH lending loan.view Approve loan applications
+loan.committee_approve MUTATION TENANT HIGH lending loan.view Decide loans as a committee member
+loan.board_approve MUTATION TENANT HIGH lending loan.view Decide loans as a board member
+loan.disburse MUTATION TENANT HIGH lending loan.view Pay loans out
+loan_product.view VIEW TENANT LOW lending - View loan products
+loan_product.propose MUTATION TENANT MEDIUM lending loan_product.view Propose loan products
+loan_product.approve MUTATION TENANT HIGH lending loan_product.view Approve loan products
+loan_application.capture MUTATION TENANT MEDIUM lending loan.view,member.view Capture loan applications
+loan.offset MUTATION TENANT HIGH lending loan.view Pay a loan from the member's deposits or shares
+loan_waiver.request MUTATION TENANT MEDIUM lending loan.view Ask to waive part of a loan
+loan_waiver.approve MUTATION TENANT HIGH lending loan.view Decide on a waiver of part of a loan
 `;
 
 export interface CatalogueEntry {

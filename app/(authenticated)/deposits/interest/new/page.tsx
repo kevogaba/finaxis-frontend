@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/data-display/empty-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { DeclareInterestForm } from '@/modules/deposits/interest/components/interest-forms';
 import { bylawsNote, preparesInterest } from '@/modules/deposits/interest/interest-rules';
 import {
@@ -28,7 +28,7 @@ export default async function DeclareInterestPage() {
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
   const refused = (description: string) => (
-    <DepositProblemPage eyebrow={EYEBROW} title={TITLE} problem={null} description={description} />
+    <RecordProblemPage eyebrow={EYEBROW} title={TITLE} problem={null} description={description} />
   );
   if (!preparesInterest(holder)) return refused("Your role doesn't let you declare interest.");
   const [products, years, bylaws, surpluses] = await Promise.all([

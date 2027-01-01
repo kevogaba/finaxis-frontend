@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import { PageSkeleton } from '@/components/data-display/page-skeletons';
 import { shapeFor } from '@/components/data-display/route-skeleton';
 import { DEPOSIT_LISTS } from './deposit-lists';
+import { LOAN_LISTS } from './loan-lists';
 import { MEMBER_LISTS } from './member-lists';
 import { PAYMENT_LISTS } from './payment-lists';
 import { SHARE_LISTS } from './share-lists';
@@ -22,6 +23,7 @@ const WORKSPACES: readonly (string | undefined)[] = [
   'members',
   'shares',
   'deposits',
+  'loans',
   'payments',
   'platform-admin',
   'profile',
@@ -70,7 +72,9 @@ export function AppLoading() {
                   ? SHARE_LISTS
                   : workspace === 'deposits'
                     ? DEPOSIT_LISTS
-                    : [],
+                    : workspace === 'loans'
+                      ? LOAN_LISTS
+                      : [],
               );
   return (
     <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>

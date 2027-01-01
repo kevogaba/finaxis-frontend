@@ -8,6 +8,7 @@ import {
   trimTrailingZeros,
 } from '@/lib/accounting/money';
 import { fromWireDate } from '@/lib/accounting/wire-date';
+import { compareItems, type RuleItem } from '@/lib/rule-changes';
 import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import { proposalActs, type ProposalActs } from '@/modules/payments/proposal-acts';
 import { familyInfo, type DepositFamily } from '../families';
@@ -111,10 +112,6 @@ export function rateRows(
   });
 }
 
-export interface RuleItem {
-  label: string;
-  value: string;
-}
 /** What the wording below needs, which a proposal not sent yet has too. */
 export type RulesView = Pick<
   ProductRules,
@@ -229,36 +226,17 @@ export function ruleItems(rules: RulesView, type: ProductType, mappingSetName: s
   ];
 }
 
-export interface RuleChange {
-  label: string;
-  before: string;
-  after: string;
-}
-
-/** What approving `proposed` changes in `current`, and what it leaves as it is. A rule that only one
- * of them has shows a dash on the other side. */
-export function compareRules(
+/** What approving `proposed` changes in `current`, and what it leaves as it is. */
+export const compareRules = (
   current: RulesView,
   proposed: RulesView,
   type: ProductType,
   mappingSetName: (id: string) => string,
-): { changes: RuleChange[]; same: RuleItem[] } {
-  const before = ruleItems(current, type, mappingSetName(current.mappingSetId));
-  const after = ruleItems(proposed, type, mappingSetName(proposed.mappingSetId));
-  const old = new Map(before.map(({ label, value }) => [label, value]));
-  const now = new Set(after.map(({ label }) => label));
-  return {
-    changes: [
-      ...after
-        .filter(({ label, value }) => old.get(label) !== value)
-        .map(({ label, value }) => ({ label, before: old.get(label) ?? '—', after: value })),
-      ...before
-        .filter(({ label }) => !now.has(label))
-        .map(({ label, value }) => ({ label, before: value, after: '—' })),
-    ],
-    same: after.filter(({ label, value }) => old.get(label) === value),
-  };
-}
+) =>
+  compareItems(
+    ruleItems(current, type, mappingSetName(current.mappingSetId)),
+    ruleItems(proposed, type, mappingSetName(proposed.mappingSetId)),
+  );
 
 export interface CurrentRules {
   /** What applies on the day. */
@@ -314,13 +292,3 @@ export const rulesActs = (
         subject: 'this version',
       })
     : { acts: [] };
-
-/** What is left to do while the approved rules can't be read: nobody approves a change they can't
- * see. */
-export const withoutComparison = ({ acts, note }: ProposalActs): ProposalActs =>
-  acts.includes('approve')
-    ? {
-        acts: acts.filter((act) => act !== 'approve'),
-        note: "We couldn't read the rules approved now, so what changes can't be shown and this can't be approved yet. Reload the page to try again.",
-      }
-    : { acts, note };

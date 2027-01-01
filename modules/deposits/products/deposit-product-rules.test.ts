@@ -11,8 +11,8 @@ import {
   rulesPath,
   ruleItems,
   viewsProducts,
-  withoutComparison,
 } from './deposit-product-rules';
+import { withoutComparison } from '@/modules/payments/proposal-acts';
 import { rulesFixture, SAVINGS } from './deposit-product-fixtures';
 
 const holder = (...codes: string[]) => ({ permissions: codes, tenantPermissions: codes });
