@@ -90,7 +90,7 @@ function partOfYear(from: string, until: string, count: FakeLoanTerms['interest'
   return part;
 }
 
-function chargeOn(amount: number, charge: FakeLoanCharge, cent: number): number {
+export function chargeOn(amount: number, charge: FakeLoanCharge, cent: number): number {
   const stated =
     charge.basis === 'FLAT'
       ? Number(charge.value)

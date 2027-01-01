@@ -10,6 +10,18 @@ const atOneBranch = {
 };
 
 describe('access to Loans', () => {
+  it('opens on the loans, also for somebody who reads those of one branch', () => {
+    const reader = { permissions: [], branchPermissions: { 'loan.view': ['branch-1'] } };
+    expect(holdsLoansAccess(reader)).toBe(true);
+    expect(loansLanding(reader)).toBe('/loans/accounts');
+    expect(loansLanding({ ...wide, ...reader })).toBe('/loans/accounts');
+    expect(
+      visibleNavigationItems(loansNavigationItems, { permissions: ['loan.view'] }).map(
+        ({ label }) => label,
+      ),
+    ).toEqual(['Loans']);
+  });
+
   it('opens on the products for a tenant-wide reader, and not for one branch', () => {
     expect(holdsLoansAccess(wide)).toBe(true);
     expect(loansLanding(wide)).toBe('/loans/products');

@@ -217,7 +217,8 @@ app/
 │   │                            # (accounts/, with an account's Overview, Statement and Monthly amount,
 │   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
-│   ├── loans/                 # Loans workspace (tenant contexts): the loan products (products/), a
+│   ├── loans/                 # Loans workspace (tenant contexts): the members' loans (accounts/, with a
+│   │                            # loan's tabs, its statement and what would clear it), the loan products (products/), a
 │   │                            # product's rules and its versions, the calculator (calculator/), and
 │   │                            # who decides on which loans (approval-rules/),
 │   │                            # insiders and core capital ((insiders-and-capital)/)
@@ -359,7 +360,8 @@ modules/
 │                                # statement on paper, the forms that open and change an account), openings/ (what members'
 │                                # deposits and savings held when the society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
-├── lending/                   # Loans module: access check, navigation and products/ (contract, rules in
+├── lending/                   # Loans module: access check, navigation, loans/ (contract, query, rules in
+│                                # words, service, tables and papers) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
@@ -519,7 +521,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   `till.view` held at any branch, or `settlement_account.view` held tenant-wide), Deposits and savings
   (`/deposits`, shown with `savings.view` or `bosa_deposit.view` held at any branch, or
   `savings_product.view` or `bosa_product.view` held tenant-wide) and Loans (`/loans`, shown with
-  `loan_product.view` held tenant-wide) work the same way.
+  `loan.view` held at any branch, or `loan_product.view`, `loan_policy.view`, `loan_insider.view` or
+  `core_capital.view` held tenant-wide) work the same way.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
   (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
   `TablePagination` (`docs/ui-patterns.md`, Pagination).

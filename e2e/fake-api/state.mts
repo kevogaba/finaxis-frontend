@@ -824,6 +824,92 @@ export interface FakeLoanPolicy {
   rowVersion: number;
 }
 
+export interface FakeLoanPlanLine {
+  number: number;
+  /** ISO, as every date here. */
+  periodFrom: string;
+  dueOn: string;
+  principal: string;
+  interest: string;
+  fees: string;
+}
+
+/** `loan_account` with its schedules, payouts and changes (V141, V142, V146). What is owed of the loan,
+ * fees and penalties is the sum of its movements; interest is earned by the day, so it is worked out. */
+export interface FakeLoan {
+  id: string;
+  organisationId: string;
+  loanNumber: string;
+  memberId: string;
+  branchId: string;
+  /** `null` for one the opening balances brought in. */
+  applicationId: string | null;
+  productId: string;
+  versionId: string;
+  annualRate: string;
+  lent: string;
+  replacesLoanId: string | null;
+  status: 'ACTIVE' | 'CLOSED' | 'CANCELLED';
+  paidOutOn: string;
+  closedOn: string | null;
+  /** The number of the plan in use; `plans[plan - 1]` are its lines. */
+  plan: number;
+  plans: FakeLoanPlanLine[][];
+  /** How many instalments of the plan in use are paid. */
+  paid: number;
+  payouts: {
+    id: string;
+    amount: string;
+    keptBack: string;
+    cleared: string;
+    channel: 'SAVINGS' | 'BANK' | 'MOBILE_MONEY' | 'CHEQUE' | null;
+    depositAccountId: string | null;
+    payoutId: string | null;
+    paidBy: string;
+    returnedOn: string | null;
+    createdAt: string;
+  }[];
+  changes?: {
+    id: string;
+    kind: 'RESCHEDULE' | 'RESTRUCTURE';
+    applicationId: string;
+    fromPlan: number;
+    toPlan: number;
+    daysLateBefore: number;
+    capitalisedMovementId: string | null;
+    appliedOn: string;
+    appliedBy: string;
+  }[];
+  /** What an employer paid instead of what it was asked for, by month. */
+  deductions?: {
+    period: string;
+    employerId: string;
+    kind: 'SHORT' | 'EXCESS' | 'STOPPED' | 'LEFT_EMPLOYMENT';
+    expected: string;
+    credited: string;
+  }[];
+}
+
+/** `loan_movement` (V141), signed: what it did to each part of the debt. */
+export interface FakeLoanMovement {
+  id: string;
+  loanId: string;
+  type:
+    | 'DISBURSEMENT'
+    | 'CHARGE'
+    | 'REPAYMENT'
+    | 'FEE'
+    | 'PENALTY'
+    | 'WAIVER'
+    | 'ARREARS_CAPITALISED'
+    | 'OPENING'
+    | 'REVERSAL';
+  valueDate: string;
+  parts: { principal: string; interest: string; fees: string; penalty: string };
+  paidFrom: 'RECEIPT' | 'DEPOSITS' | 'SHARES' | 'NEW_LOAN' | null;
+  reversesMovementId: string | null;
+}
+
 /** `loan_insider` (V138). An end is asked by one person and agreed to by another. */
 export interface FakeLoanInsider {
   id: string;
@@ -2377,6 +2463,9 @@ export interface RunState {
   loanPolicies?: FakeLoanPolicy[];
   /** The pack's `loan_committee_required`; absent, the pack doesn't state it. */
   loanCommitteeRequired?: boolean;
+  loans?: FakeLoan[];
+  /** Oldest first for each loan. */
+  loanMovements?: FakeLoanMovement[];
   /** Oldest first. */
   loanInsiders?: FakeLoanInsider[];
   coreCapital?: FakeCoreCapital[];

@@ -1,11 +1,19 @@
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import CalculateOutlined from '@mui/icons-material/CalculateOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
+import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
+import { LOANS_ANY_BRANCH_CODES } from './loans-permissions';
 
 /** Loans navigation. */
 export const loansNavigationItems: readonly WorkspaceNavigationItem[] = [
+  {
+    href: '/loans/accounts',
+    label: 'Loans',
+    icon: RequestQuoteOutlined,
+    requiresAny: LOANS_ANY_BRANCH_CODES,
+  },
   {
     href: '/loans/products',
     label: 'Products',

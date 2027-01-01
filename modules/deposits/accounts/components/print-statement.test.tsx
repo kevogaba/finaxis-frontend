@@ -39,7 +39,7 @@ describe('PrintStatement', () => {
     readWholeStatement.mockResolvedValue({ kind: 'ready', statement: statementFixture() });
     let paper = '';
     print.mockImplementation(() => {
-      paper = document.querySelector('[data-print-statement]')?.textContent ?? '';
+      paper = document.querySelector('[data-print-sheet]')?.textContent ?? '';
     });
     show();
     await userEvent.click(screen.getByRole('button', { name: 'Print' }));
