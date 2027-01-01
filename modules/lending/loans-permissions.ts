@@ -1,12 +1,18 @@
 import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
+import { POLICIES_PATH, viewsPolicies } from './policies/policy-rules';
 import { PRODUCTS_PATH } from './products/loan-product-rules';
 
-/** A loan product has no branch, so its codes are checked tenant-wide. */
-const viewsProducts = (holder: PermissionHolder): boolean =>
-  canTenantWide(holder, 'loan_product.view');
+/** The pages the workspace can open on, in order of preference, each with who may read it. */
+const PAGES: readonly { path: string; views: (holder: PermissionHolder) => boolean }[] = [
+  // A loan product has no branch, so its codes are checked tenant-wide.
+  { path: PRODUCTS_PATH, views: (holder) => canTenantWide(holder, 'loan_product.view') },
+  { path: POLICIES_PATH, views: viewsPolicies },
+];
 
 /** Whether the holder sees the workspace: a read of one of its pages. */
-export const holdsLoansAccess = (holder: PermissionHolder): boolean => viewsProducts(holder);
+export const holdsLoansAccess = (holder: PermissionHolder): boolean =>
+  PAGES.some((page) => page.views(holder));
 
 /** Where the workspace opens, for a holder `holdsLoansAccess` admits. */
-export const loansLanding = (): string => PRODUCTS_PATH;
+export const loansLanding = (holder: PermissionHolder): string =>
+  PAGES.find((page) => page.views(holder))?.path ?? PRODUCTS_PATH;

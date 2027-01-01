@@ -12,12 +12,21 @@ const atOneBranch = {
 describe('access to Loans', () => {
   it('opens on the products for a tenant-wide reader, and not for one branch', () => {
     expect(holdsLoansAccess(wide)).toBe(true);
-    expect(loansLanding()).toBe('/loans/products');
+    expect(loansLanding(wide)).toBe('/loans/products');
     expect(visibleNavigationItems(loansNavigationItems, wide).map(({ label }) => label)).toEqual([
       'Products',
       'Calculator',
     ]);
     expect(holdsLoansAccess(atOneBranch)).toBe(false);
     expect(visibleNavigationItems(loansNavigationItems, atOneBranch)).toEqual([]);
+  });
+
+  it('opens on the approval rules for somebody who reads only those', () => {
+    const rules = { permissions: ['loan_policy.view'], tenantPermissions: ['loan_policy.view'] };
+    expect(holdsLoansAccess(rules)).toBe(true);
+    expect(loansLanding(rules)).toBe('/loans/approval-rules');
+    expect(visibleNavigationItems(loansNavigationItems, rules).map(({ label }) => label)).toEqual([
+      'Approval rules',
+    ]);
   });
 });

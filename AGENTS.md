@@ -492,6 +492,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   are more) and the payments of one worked-out loan, which the platform answers whole, are a seventy-first, named exception: a picker's
   option set and one answer's own lines, no licence for an unbounded list (plan
   `docs/superpowers/plans/2027-01-01-lending-03-calculator.md`).
+  The stages of one version of the loan approval rules (`/loans/approval-rules/[policyId]`, at most 40, which the platform answers whole)
+  and those a tried loan goes through are a seventy-second, named exception: one record's own set, no licence for an unbounded list. The
+  versions are paginated (plan `docs/superpowers/plans/2027-01-01-lending-04-approval-rules.md`). Every record of lending's set-up that two
+  people agree on shares `modules/lending/lending-decision.ts`, `lending-acts.ts`, `ProposalDecision` and `DecisionDetails`.
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
