@@ -12,7 +12,7 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { isSameUser } from '@/modules/administration/approvals/maker-checker';
 import { switchForOwn } from '@/modules/administration/settings/settings-service';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { InterestActionsMenu } from '@/modules/deposits/interest/components/interest-actions-menu';
 import {
   approvalEffect,
@@ -55,11 +55,11 @@ export default async function DeclarationLayout({
   const { profile, context } = selected;
   const holder = permissionHolder(profile);
   if (!viewsInterest(holder)) {
-    return <DepositProblemPage eyebrow={EYEBROW} title="Interest" problem={null} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title="Interest" problem={null} />;
   }
   const read = await load(getDeclaration(declarationId));
   if (!read.ok) {
-    return <DepositProblemPage eyebrow={EYEBROW} title="Interest" problem={read.problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title="Interest" problem={read.problem} />;
   }
   const declaration = read.value;
   const { kind, status, declaredBy, minuteAttached } = declaration;

@@ -8,7 +8,7 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { MinuteForm } from '@/modules/deposits/components/minute-form';
 import { attachMinute } from '@/modules/deposits/interest/interest-actions';
 import {
@@ -34,12 +34,12 @@ export default async function MinutePage({
   if (selected.kind !== 'resolved') return null;
   const read = await load(getDeclaration(declarationId));
   if (!read.ok) {
-    return <DepositProblemPage eyebrow={EYEBROW} title={TITLE} problem={read.problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title={TITLE} problem={read.problem} />;
   }
   const prepares = preparesInterest(permissionHolder(selected.profile));
   if (!prepares || !takesMinute(read.value)) {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={EYEBROW}
         title={TITLE}
         problem={null}

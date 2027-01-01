@@ -9,32 +9,30 @@ import { EmptyState } from '@/components/data-display/empty-state';
 import { ErrorState } from '@/components/data-display/error-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { RecordHero } from '@/components/data-display/record-hero';
+import { RuleChangesTable } from '@/components/data-display/rule-changes-table';
 import { SectionCard } from '@/components/data-display/section-card';
 import { StatusChip } from '@/components/data-display/status-chip';
 import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone, resolveUserNames } from '@/lib/api/lookups';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { switchForOwn } from '@/modules/administration/settings/settings-service';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
 import { ProductRulesActions } from '@/modules/deposits/products/components/product-rules-actions';
-import {
-  ProductRulesCards,
-  RuleChangesTable,
-} from '@/modules/deposits/products/components/product-rules-cards';
+import { ProductRulesCards } from '@/modules/deposits/products/components/product-rules-cards';
 import {
   compareRules,
   isTerm,
   productPath,
   rulesActs,
   viewsProducts,
-  withoutComparison,
 } from '@/modules/deposits/products/deposit-product-rules';
 import {
   getCurrentRules,
   getDepositProduct,
   getProductRules,
 } from '@/modules/deposits/products/deposit-product-service';
+import { withoutComparison } from '@/modules/payments/proposal-acts';
 import { mappingSetNames } from '@/modules/shares/products/share-product-service';
 
 export const metadata: Metadata = { title: 'Product rules' };
@@ -54,8 +52,8 @@ export default async function ProductRulesPage({ params }: ProductRulesPageProps
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
   const { name: familyName } = familyInfo(family);
-  const refused = (problem: Parameters<typeof DepositProblemPage>[0]['problem']) => (
-    <DepositProblemPage eyebrow={familyName} title={TITLE} problem={problem} />
+  const refused = (problem: Parameters<typeof RecordProblemPage>[0]['problem']) => (
+    <RecordProblemPage eyebrow={familyName} title={TITLE} problem={problem} />
   );
   if (!viewsProducts(holder, family)) return refused(null);
   const [product, read, timeZone] = await Promise.all([

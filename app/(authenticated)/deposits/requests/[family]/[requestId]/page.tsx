@@ -23,7 +23,7 @@ import {
   decidableDepositKinds,
   DEPOSIT_APPROVALS_PATH,
 } from '@/modules/deposits/approvals/deposit-approval-rules';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { familyOfSlug } from '@/modules/deposits/families';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
 import { DepositRequestActions } from '@/modules/deposits/requests/components/deposit-request-actions';
@@ -58,7 +58,7 @@ export default async function DepositRequestPage({
   const holder = permissionHolder(profile);
   const read = await load(getDepositRequest(family, requestId));
   if (!read.ok) {
-    return <DepositProblemPage eyebrow={EYEBROW} title="Request" problem={read.problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title="Request" problem={read.problem} />;
   }
   const request = read.value;
   const { kind, memberId, branchId, accountId, askedBy, decidedBy, decidedAt } = request;

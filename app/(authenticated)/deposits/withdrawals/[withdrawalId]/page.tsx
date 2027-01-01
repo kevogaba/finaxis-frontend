@@ -16,7 +16,7 @@ import { getBranchIndex, getOrganisationTimeZone } from '@/lib/api/lookups';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { accountPath, memberDepositsPath } from '@/modules/deposits/accounts/deposit-account-rules';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
 import { depositsToday } from '@/modules/deposits/products/deposit-product-service';
 import { NoticeActions } from '@/modules/deposits/withdrawals/components/notice-actions';
@@ -57,7 +57,7 @@ export default async function WithdrawalPage({
   const holder = permissionHolder(profile);
   const read = await load(getWithdrawal(withdrawalId));
   if (!read.ok) {
-    return <DepositProblemPage eyebrow={EYEBROW} title="Withdrawal" problem={read.problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title="Withdrawal" problem={read.problem} />;
   }
   const withdrawal = read.value;
   const { memberId, branchId, status, payoutId } = withdrawal;

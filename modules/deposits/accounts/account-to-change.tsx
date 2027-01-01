@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/data-display/empty-state';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { uuidSchema } from '@/lib/api/wire';
-import { DepositProblemPage } from '../components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import type { DepositFamily } from '../families';
 import { viewsAccounts } from '../deposits-permissions';
 import type { DepositAccount, DepositAccountRecord } from './deposit-account-contract';
@@ -42,11 +42,11 @@ export async function accountToChange(
   const holder = permissionHolder(selected.profile);
   const eyebrow = 'Deposits and savings · Account';
   if (!uuidSchema.safeParse(accountId).success || !viewsAccounts(holder, family)) {
-    return problem(<DepositProblemPage eyebrow={eyebrow} title={title} problem={null} />);
+    return problem(<RecordProblemPage eyebrow={eyebrow} title={title} problem={null} />);
   }
   const read = await load(getDepositAccount(family, accountId));
   if (!read.ok) {
-    return problem(<DepositProblemPage eyebrow={eyebrow} title={title} problem={read.problem} />);
+    return problem(<RecordProblemPage eyebrow={eyebrow} title={title} problem={read.problem} />);
   }
   const { account } = read.value;
   if (account.status === 'CLOSED') {
@@ -61,7 +61,7 @@ export async function accountToChange(
   }
   if (!allows.at(holder, family, account)) {
     return problem(
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={eyebrow}
         title={title}
         problem={null}

@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/data-display/empty-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { LeavingRateForm } from '@/modules/deposits/interest/components/interest-forms';
 import { preparesInterest } from '@/modules/deposits/interest/interest-rules';
 import { interestProducts } from '@/modules/deposits/interest/interest-service';
@@ -24,7 +24,7 @@ export default async function ProposeRatePage() {
   const products = preparesInterest(holder) ? await interestProducts(holder) : null;
   if (products === null) {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={EYEBROW}
         title={TITLE}
         problem={null}

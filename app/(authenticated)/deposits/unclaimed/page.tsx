@@ -19,7 +19,7 @@ import { load } from '@/lib/api/load';
 import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyInfo } from '@/modules/deposits/families';
 import { depositsToday } from '@/modules/deposits/products/deposit-product-service';
@@ -49,7 +49,7 @@ export default async function UnclaimedSavingsPage({
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
   if (!viewsAccounts(holder, 'savings')) {
-    return <DepositProblemPage eyebrow={EYEBROW} title={TITLE} problem={null} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title={TITLE} problem={null} />;
   }
   const [read, timeZone, today] = await Promise.all([
     load(listUnclaimedCases(query)),

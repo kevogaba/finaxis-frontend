@@ -14,6 +14,7 @@ describe('safeContextDestination', () => {
     '/members/find',
     '/shares/products',
     '/deposits/products/member-deposits',
+    '/loans/products',
     '/payments/file-layouts',
     '/profile',
     '/profile/contexts',

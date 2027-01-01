@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/shell/page-header';
 import type { ProblemView } from '@/lib/api/problem';
 
 /** What a read that failed shows in a card: `null` without the permission. */
-export function DepositProblem({
+export function RecordProblem({
   subject,
   problem,
   description,
@@ -33,7 +33,7 @@ export function DepositProblem({
 }
 
 /** A whole page whose record can't be read. */
-export function DepositProblemPage({
+export function RecordProblemPage({
   eyebrow,
   title,
   ...problem
@@ -46,7 +46,7 @@ export function DepositProblemPage({
   return (
     <>
       <PageHeader eyebrow={eyebrow} title={title} />
-      <DepositProblem subject={title} {...problem} />
+      <RecordProblem subject={title} {...problem} />
     </>
   );
 }

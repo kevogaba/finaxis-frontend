@@ -484,6 +484,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   died, at most the page's size, because a refund carries only the nominee's id (DG-13): a sixty-ninth, named exception, a lookup, no licence
   for an unbounded list. The refunds and the loan offsets are paginated (plan
   `docs/superpowers/plans/2026-12-30-deposits-15-leaving.md`).
+  The rules in force of each product on a page of loan products (`rulesOf` in `modules/lending/products`, one read a row, at most the page's
+  size, because the platform's list names none, LG-1) and the rules form's mapping set and approval rule pickers (one page of 100 approved
+  ones each, saying so when there are more) are a seventieth, named exception: lookups and pickers' option sets, no licence for an unbounded
+  list. The products and a product's versions are paginated (plan `docs/superpowers/plans/2027-01-01-lending-02-products.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -627,6 +631,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   What waits for a decision is one list, `/deposits/approvals`, built on `lib/approval-kinds.ts` and `ApprovalList` as Payments' is: **a new
   kind of deposits approval joins `DEPOSIT_APPROVAL_KINDS`** in `deposit-approval-rules.ts`, with the page it is decided on. The platform's gaps:
   `docs/backend-deposit-gaps.md`.
+- Loans (`/loans`, code in `modules/lending`) is a route-level workspace too, wired as Deposits is. Products and their rules are checked
+  tenant-wide. Nobody decides on a loan they captured, or pays out one they decided, and no setting changes that: never read a switch for
+  those acts; the switches govern the set-up, waivers and the like only. No page pays a loan in cash. Guarantors and property can't be
+  confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. What two kinds of product share is in
+  `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
+  `lending` module; its gaps: `docs/backend-lending-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person
   approved: `dayGate` (`modules/administration/business-date/override-rules.ts`) decides what the page offers. **A new readiness check gets
   its words in `readiness-rules.ts` and the page that settles it in `readiness-links.ts`.** A missing statement, unidentified money or a

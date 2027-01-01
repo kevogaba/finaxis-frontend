@@ -1,0 +1,26 @@
+# Backend lending gaps
+
+What the Loans workspace needs and the platform's lending API does not give. The frontend does **not** change the backend: each gap is
+handled in the UI and listed here so that it can be raised in the platform repository.
+
+- **Evidence:** `kevogaba/finaxis-platform` `main` at `55ceec2`, by reading the routes. No live probes.
+- Entries are `LG-n`, **Open** until the platform closes them. Priorities: P1 blocks an honest screen, P2 has a
+  workaround, P3 is a convenience.
+- Each pull request of the module adds the gaps its own pages meet.
+- Companion: [`superpowers/specs/2026-12-31-lending-module-design.md`](superpowers/specs/2026-12-31-lending-module-design.md).
+
+## LG-1 (P2): the product list carries no rules
+
+It answers the code, name and currency, and the ids of the version in force and of the one that waits, not the amounts or the rate.
+**Workaround:** for each row, one read of its newest 100 versions, which also tells what starts next and what waits, and one of the
+version in force when it is older than those.
+
+## LG-2 (P1): guarantors and property can't be confirmed
+
+A product may ask for them, and an application then waits at the security stage (`lending.security_provider_missing`) until the platform
+has a provider for each. **Workaround:** the form, the list and the product say so before anybody relies on it.
+
+## LG-3 (P2): the regulatory packs state no value for loans yet
+
+The longest term, the single borrower limit and the rest of the loan keys are in no pack version, so a product can be approved that the
+law would not allow once they are published. **Workaround:** the form says that the law may allow less.

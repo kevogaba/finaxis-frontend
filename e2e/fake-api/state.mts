@@ -1,4 +1,5 @@
 import { ProblemError } from './http.mts';
+import type { FakeLoanTerms } from './loan-terms.mts';
 import type { FakeRegulatoryBinding } from './routes/regulatory-bindings.mts';
 import type { FakePackVersion } from './routes/regulatory-packs.mts';
 import { seedScenario, SCENARIOS } from './scenarios.mts';
@@ -764,6 +765,62 @@ export interface FakeDepositProductVersion {
   decidedBy: string | null;
   decidedAt: string | null;
   decisionReason: string | null;
+  rowVersion: number;
+}
+
+/** `loan_product` (V139). */
+export interface FakeLoanProduct {
+  id: string;
+  organisationId: string;
+  code: string;
+  name: string;
+  currencyCode: string;
+}
+
+/** The proposal and decision of a lending set-up act (V138, V139). */
+export interface FakeLendingDecision {
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN' | 'SUPERSEDED';
+  proposedBy: string;
+  proposedAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionReason: string | null;
+}
+
+/** `loan_product_version` and its `loan_charge` rows (V139). Its own dates are ISO. */
+export interface FakeLoanProductVersion {
+  id: string;
+  productId: string;
+  versionNumber: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  terms: FakeLoanTerms;
+  decision: FakeLendingDecision;
+  rowVersion: number;
+}
+
+/** `approval_policy` and its `approval_policy_stage` rows (V138), the stages as the wire holds them. */
+export interface FakeLoanPolicy {
+  id: string;
+  organisationId: string;
+  code: string;
+  name: string;
+  versionNumber: number;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  currencyCode: string;
+  stages: {
+    sequence: number;
+    stage_type: 'RECOMMENDATION' | 'APPROVAL' | 'COMMITTEE' | 'BOARD';
+    band_from: string;
+    band_to: string | null;
+    flags: string[];
+    scope: 'BRANCH' | 'TENANT';
+    quorum: number;
+    rejection_rule: string;
+    may_override_appraisal: boolean;
+  }[];
+  decision: FakeLendingDecision;
   rowVersion: number;
 }
 
@@ -2282,6 +2339,9 @@ export interface RunState {
     /** Absent where the pack states no tax on interest. */
     interestTaxPercent?: string;
   };
+  loanProducts?: FakeLoanProduct[];
+  loanProductVersions?: FakeLoanProductVersion[];
+  loanPolicies?: FakeLoanPolicy[];
   shareProducts?: FakeShareProduct[];
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */

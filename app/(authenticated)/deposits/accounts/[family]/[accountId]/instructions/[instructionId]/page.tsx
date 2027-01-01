@@ -24,7 +24,7 @@ import { UUID_PATTERN } from '@/lib/api/wire';
 import { ACCOUNT_PAGE_SIZE } from '@/modules/deposits/accounts/deposit-account-query';
 import { changesAccount } from '@/modules/deposits/accounts/deposit-account-rules';
 import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-service';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyOfSlug } from '@/modules/deposits/families';
 import { InstructionActionsBar } from '@/modules/deposits/instructions/components/instruction-actions-bar';
@@ -66,7 +66,7 @@ export default async function InstructionPage({ params, searchParams }: Instruct
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
   if (!viewsAccounts(holder, 'savings')) {
-    return <DepositProblemPage eyebrow={EYEBROW} title={TITLE} problem={null} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title={TITLE} problem={null} />;
   }
   const [read, found] = await Promise.all([
     load(getDepositAccount('savings', accountId)),
@@ -74,7 +74,7 @@ export default async function InstructionPage({ params, searchParams }: Instruct
   ]);
   if (!read.ok || !found.ok) {
     const problem = read.ok ? (found.ok ? null : found.problem) : read.problem;
-    return <DepositProblemPage eyebrow={EYEBROW} title={TITLE} problem={problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title={TITLE} problem={problem} />;
   }
   const { account } = read.value;
   const instruction = found.value;

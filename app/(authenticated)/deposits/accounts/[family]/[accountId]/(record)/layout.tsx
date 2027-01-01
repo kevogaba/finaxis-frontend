@@ -20,7 +20,7 @@ import {
   statementPath,
 } from '@/modules/deposits/accounts/deposit-account-rules';
 import { getDepositAccount } from '@/modules/deposits/accounts/deposit-account-service';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { viewsAccounts } from '@/modules/deposits/deposits-permissions';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
 import {
@@ -71,12 +71,12 @@ export default async function DepositAccountLayout({
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
   if (!viewsAccounts(holder, family)) {
-    return <DepositProblemPage eyebrow={EYEBROW} title="Account" problem={null} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title="Account" problem={null} />;
   }
   const read = await load(getDepositAccount(family, accountId));
   if (!read.ok) {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={EYEBROW}
         title="Account"
         problem={read.problem}

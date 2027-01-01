@@ -15,7 +15,7 @@ import { load } from '@/lib/api/load';
 import { getBranchIndex } from '@/lib/api/lookups';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, shortId } from '@/lib/format';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
 import { PayNoticeForm } from '@/modules/deposits/withdrawals/components/pay-notice-form';
 import { WithdrawalFacts } from '@/modules/deposits/withdrawals/components/withdrawal-facts';
@@ -47,7 +47,7 @@ export default async function PayNoticePage({
   const holder = permissionHolder(selected.profile);
   const read = await load(getWithdrawal(withdrawalId));
   if (!read.ok) {
-    return <DepositProblemPage eyebrow={EYEBROW} title={TITLE} problem={read.problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title={TITLE} problem={read.problem} />;
   }
   const notice = read.value;
   const amount = formatMoney(notice.amount, notice.currencyCode);
@@ -70,7 +70,7 @@ export default async function PayNoticePage({
   const place = withdrawsAt(holder, selected.context.branch?.id ?? null, notice.branchId);
   if (place === 'none') {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={EYEBROW}
         title={TITLE}
         problem={null}

@@ -17,7 +17,7 @@ import { toQueryString } from '@/lib/api/query-string';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { formatBusinessDate, formatInstant, shortId } from '@/lib/format';
 import { accountPath, memberDepositsPath } from '@/modules/deposits/accounts/deposit-account-rules';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { familyOfSlug } from '@/modules/deposits/families';
 import { OffsetActions } from '@/modules/deposits/leaving/components/offset-actions';
 import { offsetActs, OFFSET_LABELS, OFFSETS_PATH } from '@/modules/deposits/leaving/leaving-rules';
@@ -46,7 +46,7 @@ export default async function DepositOffsetPage({
   const holder = permissionHolder(profile);
   const read = await load(getOffset(family, offsetId));
   if (!read.ok) {
-    return <DepositProblemPage eyebrow={EYEBROW} title="Loan offset" problem={read.problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title="Loan offset" problem={read.problem} />;
   }
   const offset = read.value;
   const { memberId, branchId, accountId, accountNumber, decidedAt, decidedBy, askedBy } = offset;

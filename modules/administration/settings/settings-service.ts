@@ -45,6 +45,7 @@ export type MakerCheckerKind =
   | 'deposit_interest'
   | 'deposit_offsets'
   | 'unclaimed_assets'
+  | 'loan_products'
   | 'settlement_accounts'
   | 'till_variances'
   | 'cash_transfers'
