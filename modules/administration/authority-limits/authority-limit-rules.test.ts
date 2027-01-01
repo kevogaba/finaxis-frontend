@@ -21,6 +21,11 @@ describe('authority limit rules', () => {
     expect(ACT_LABELS).toEqual({
       JOURNAL_APPROVE: 'Approve journals',
       JOURNAL_REVERSE: 'Reverse journals',
+      CASH_TRANSFER: 'Approve cash between tills, vaults and banks',
+      TELLER_RECEIPT: 'Take cash at a till',
+      TELLER_PAYOUT: 'Pay cash at a till',
+      LOAN_APPROVE: 'Approve loans',
+      LOAN_WAIVE: 'Waive part of a loan',
     });
     expect(SUBJECT_TYPE_LABELS).toEqual({ ROLE: 'Role', USER: 'User' });
   });

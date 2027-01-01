@@ -18,11 +18,13 @@ import {
   applicationPath,
   APPLICATIONS_PATH,
   checksPath,
+  decidePath,
   papersPath,
   requestPath,
   seesFinances,
 } from '@/modules/lending/applications/application-rules';
 import { getApplication } from '@/modules/lending/applications/application-service';
+import { STAGE_WORDS, stageToDecide } from '@/modules/lending/applications/decision-rules';
 import { ApplicationActsBar } from '@/modules/lending/applications/components/application-acts-bar';
 import { ApplicationChip } from '@/modules/lending/applications/components/application-table';
 import { viewsLoans } from '@/modules/lending/loans/loan-rules';
@@ -65,6 +67,7 @@ export default async function ApplicationLayout({ children, params }: Applicatio
     resolveBranchNames([application.branchId], selected.profile),
   ]);
   const acts = applicationActs(application, userId, holder);
+  const stage = stageToDecide(read.value, userId, holder);
   return (
     <>
       <RecordHero
@@ -80,10 +83,15 @@ export default async function ApplicationLayout({ children, params }: Applicatio
         ].join(' · ')}
         status={<ApplicationChip application={application} />}
         actions={
-          acts.submit || acts.withdraw ? (
+          stage || acts.submit || acts.withdraw ? (
             <ApplicationActsBar
               applicationId={application.id}
               rowVersion={application.rowVersion}
+              decide={
+                stage
+                  ? { label: STAGE_WORDS[stage.type].open, href: decidePath(application.id) }
+                  : null
+              }
               submit={acts.submit}
               withdraw={acts.withdraw}
               contextOrganisationId={selected.context.organization.id}

@@ -9,7 +9,17 @@ import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib
  */
 
 export const AUTHORITY_SUBJECT_TYPES = ['ROLE', 'USER'] as const;
-export const AUTHORITY_OPERATION_CLASSES = ['JOURNAL_APPROVE', 'JOURNAL_REVERSE'] as const;
+/** Every class the platform judges an amount for (`AuthorityOperationClass`): a class that is missing
+ * here makes the whole list of limits unreadable once somebody sets one. */
+export const AUTHORITY_OPERATION_CLASSES = [
+  'JOURNAL_APPROVE',
+  'JOURNAL_REVERSE',
+  'CASH_TRANSFER',
+  'TELLER_RECEIPT',
+  'TELLER_PAYOUT',
+  'LOAN_APPROVE',
+  'LOAN_WAIVE',
+] as const;
 export const AUTHORITY_LIMIT_STATUSES = [
   'PENDING',
   'APPROVED',

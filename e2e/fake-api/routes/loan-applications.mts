@@ -29,6 +29,7 @@ import type { FakeLoanTerms } from '../loan-terms.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
 import type { FakeLoanApplication, FakeLoanStage, FakeMember } from '../state.mts';
+import { limitFor } from './authority-limits.mts';
 import { notFound, refuse, today } from './loan-products.mts';
 import { positionOf } from './loans.mts';
 import { standingOf } from './member-kyc.mts';
@@ -625,15 +626,10 @@ const CORE_CAPITAL = 84_000_000;
 const SINGLE_BORROWER_PERCENT = 10;
 
 /** `LoanAppraiser`, with the figures above and the loans the member really has. */
-function appraisal(context: RouteContext): void {
-  const { access, application } = sighted(context);
+function appraise(access: AccessContext, application: FakeLoanApplication, amount: number) {
   const { state } = access;
-  const asked = context.query.get('amount');
-  if (asked !== null && !AMOUNT.test(asked)) throw invalidParameter('amount');
-  if (!['DRAFT', 'IN_REVIEW'].includes(application.status)) throw wrongState();
   const { product, terms } = productOf(access, application);
   const now = today(access);
-  const amount = Number(asked ?? application.amount);
   const quote = fakeQuote(terms, amount, application.instalments, now, 2);
   if (quote === null) throw refuse('application_invalid', 'No such loan.', 422, 'amount');
   const loans = (state.loans ?? []).filter(
@@ -684,10 +680,10 @@ function appraisal(context: RouteContext): void {
     },
     { rule: 'IN_DEFAULT', limit: null, source: 'LAW', passed: !inDefault, overridable: false },
   ];
-  sendJson(context.res, 200, {
+  return {
     provisional: true,
     appraised_on: wireOfIso(now),
-    appraised_by: null,
+    appraised_by: null as string | null,
     bylaw_version_id: randomUUID(),
     regulatory_pack_version_id: randomUUID(),
     currency_code: product.currencyCode,
@@ -708,22 +704,262 @@ function appraisal(context: RouteContext): void {
     },
     principal: amount.toFixed(2),
     monthly_instalment: instalment.toFixed(2),
+  };
+}
+
+function appraisal(context: RouteContext): void {
+  const { access, application } = sighted(context);
+  const asked = context.query.get('amount');
+  if (asked !== null && !AMOUNT.test(asked)) throw invalidParameter('amount');
+  if (!['DRAFT', 'IN_REVIEW'].includes(application.status)) throw wrongState();
+  const found = appraise(access, application, Number(asked ?? application.amount));
+  const checked = application.stages.find(
+    ({ round, type, status }) =>
+      round === application.round && type === 'APPRAISAL' && status === 'PASSED',
+  );
+  sendJson(context.res, 200, {
+    ...found,
+    provisional: checked === undefined,
+    appraised_by: checked?.decisions[0]?.decided_by ?? null,
   });
 }
 
 /** `LoanSecurityChecks`: only deposits have a provider so far. */
-function security(context: RouteContext): void {
-  const { access, application } = visibleApplication(context);
-  const kinds = productOf(access, application).terms.security.map(({ kind, cover_percent }) => {
-    const enough = (Number(application.amount) * Number(cover_percent)) / 100 <= DEPOSITS;
+function secure(access: AccessContext, application: FakeLoanApplication, amount: number) {
+  return productOf(access, application).terms.security.map(({ kind, cover_percent }) => {
+    const enough = (amount * Number(cover_percent)) / 100 <= DEPOSITS;
     const state = kind !== 'DEPOSITS' ? 'NOT_AVAILABLE' : enough ? 'MET' : 'NOT_MET';
     return { kind, cover_percent, state, reasons: state === 'NOT_MET' ? ['DEPOSITS_TOO_LOW'] : [] };
   });
+}
+
+function security(context: RouteContext): void {
+  const { access, application } = visibleApplication(context);
+  const kinds = secure(access, application, Number(application.amount));
   sendJson(context.res, 200, {
     met: kinds.every(({ state }) => state === 'MET'),
     security: kinds,
   });
 }
+
+/** What a yes is called at each step; the others are `APPROVE`. */
+const YES: Partial<Record<FakeLoanStage['type'], string>> = {
+  EMPLOYER_CONFIRMATION: 'CONFIRM',
+  APPRAISAL: 'CONFIRM',
+  SECURITY_CONFIRMATION: 'CONFIRM',
+  RECOMMENDATION: 'RECOMMEND',
+};
+const REFUSALS: readonly string[] = [
+  ...['INCOME_TOO_LOW', 'DEPOSITS_TOO_LOW', 'SHARES_TOO_LOW', 'MEMBERSHIP_TOO_SHORT'],
+  ...['TOO_MUCH_DEBT', 'REPAYMENT_HISTORY', 'SECURITY_INSUFFICIENT', 'INFORMATION_NOT_PROVEN'],
+  ...['PURPOSE_NOT_FINANCED', 'FUNDS_NOT_AVAILABLE', 'OTHER'],
+];
+const DECISION = [
+  ...['row_version', 'outcome', 'amount', 'no_interest_declared'],
+  ...['overridden_rules', 'reason', 'refusal_code'],
+];
+
+/** `LoanDecisionAuthority`: who never decides, whatever they may do. */
+function requireMayDecide(access: AccessContext, application: FakeLoanApplication): void {
+  const me = userOf(access);
+  const tookPart =
+    application.capturedBy === me ||
+    application.submittedBy === me ||
+    application.stages.some(
+      ({ round, decisions }) =>
+        round === application.round && decisions.some(({ decided_by }) => decided_by === me),
+    );
+  if (tookPart) throw refuse('decider_took_part', 'You took part already.', 403);
+  const related = access.state.loanInsiders?.some(
+    ({ userId, memberId, relatedToMemberId, decision }) =>
+      userId === me &&
+      decision.status === 'APPROVED' &&
+      [memberId, relatedToMemberId].includes(application.memberId),
+  );
+  if (related) throw refuse('decider_is_interested', 'You are related to the applicant.', 403);
+}
+
+/** The step of the approval rule that `stage` came from; the product's own steps have none. */
+function ruleOf(access: AccessContext, application: FakeLoanApplication, stage: FakeLoanStage) {
+  const { terms } = productOf(access, application);
+  return access.state.loanPolicies
+    ?.find(({ id }) => id === terms.approval_policy_id)
+    ?.stages.find(({ stage_type: type }) => type === stage.type);
+}
+
+/** `LoanDecisionChecks.requireOverrides`: a step that may set checks aside names every one. */
+function requireOverrides(
+  access: AccessContext,
+  application: FakeLoanApplication,
+  stage: FakeLoanStage,
+  given: { amount: number; overridden: readonly string[] },
+): void {
+  const invalid = (detail: string) => refuse('decision_invalid', detail, 422, 'overridden_rules');
+  const done = application.stages
+    .filter(({ round }) => round === application.round)
+    .flatMap(({ decisions }) => decisions.flatMap(({ overridden_rules: rules }) => rules));
+  const pending = appraise(access, application, given.amount)
+    .findings.filter(({ passed, rule }) => !passed && !done.includes(rule))
+    .map(({ rule }) => rule);
+  if (ruleOf(access, application, stage)?.may_override_appraisal) {
+    const same =
+      pending.length === given.overridden.length &&
+      pending.every((rule) => given.overridden.includes(rule));
+    if (!same) throw invalid('Name exactly the rules that the appraisal fails.');
+    return;
+  }
+  if (given.overridden.length > 0) throw invalid('This stage may not approve against it.');
+  const later = application.stages.some(
+    (each) =>
+      each.round === application.round &&
+      each.sequence > stage.sequence &&
+      ruleOf(access, application, each)?.may_override_appraisal,
+  );
+  if (pending.length > 0 && stage.type !== 'RECOMMENDATION' && !later) {
+    throw refuse('appraisal_failed', 'The appraisal fails a rule.', 409);
+  }
+}
+
+/** What the answers so far make of a step: `null` while it waits for more (`StageVerdict`). */
+function verdictOf(stage: FakeLoanStage, rejectsByMajority: boolean) {
+  const said = stage.decisions.map(({ outcome }) => outcome);
+  if (said.includes('RETURN')) return 'RETURNED' as const;
+  const rejections = said.filter((outcome) => outcome === 'REJECT').length;
+  if (rejectsByMajority ? rejections * 2 > stage.quorum : rejections > 0) {
+    return 'REJECTED' as const;
+  }
+  return said.length - rejections >= stage.quorum ? ('PASSED' as const) : null;
+}
+
+/** `LoanReviewSteps`: where the application goes once a step is over. */
+function takeOn(access: AccessContext, application: FakeLoanApplication, stage: FakeLoanStage) {
+  const now = new Date().toISOString();
+  const verdict = verdictOf(
+    stage,
+    ruleOf(access, application, stage)?.rejection_rule === 'MAJORITY',
+  );
+  if (verdict === null) return;
+  const last = stage.decisions.at(-1);
+  stage.status = verdict;
+  stage.closedAt = now;
+  const ahead = application.stages.filter(
+    ({ round, status }) => round === application.round && status === 'WAITING',
+  );
+  if (verdict !== 'PASSED') {
+    for (const each of ahead) each.status = 'SKIPPED';
+    application.statusReason = last?.reason ?? null;
+    application.status = verdict === 'RETURNED' ? 'DRAFT' : 'REJECTED';
+    if (verdict === 'REJECTED') application.decidedOn = today(access);
+    else {
+      Object.assign(application, { submittedBy: null, submittedOn: null, decideBy: null });
+      Object.assign(application, { approvedAmount: null, flags: [] });
+    }
+    return;
+  }
+  const least = Math.min(
+    ...stage.decisions
+      .filter(({ outcome }) => outcome !== 'REJECT')
+      .map(({ amount }) => Number(amount)),
+  );
+  if (least < Number(application.approvedAmount ?? application.amount)) {
+    application.approvedAmount = least.toFixed(2);
+  }
+  const [next] = ahead;
+  if (next) {
+    next.status = 'OPEN';
+    next.openedAt = now;
+    return;
+  }
+  application.status = 'OFFERED';
+  application.approvedAmount ??= application.amount;
+  application.decidedOn = today(access);
+  const { terms } = productOf(access, application);
+  application.offerExpiresOn = addDays(today(access), terms.offer.days);
+}
+
+/** What one person says at the open step (`LoanDecisionJudge`), in the platform's order of checks. */
+const decide = async (context: RouteContext): Promise<void> => {
+  const access = requireContext(context);
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, DECISION);
+  requireTenantContext(access);
+  const outcome = stringField(body, 'outcome', { required: true }) ?? '';
+  const refusalCode = stringField(body, 'refusal_code', { required: false }) ?? null;
+  const asked = money(body.amount);
+  const rules = body.overridden_rules ?? [];
+  if (!Array.isArray(rules)) throw invalidBody();
+  const overridden = rules.map(String);
+  if (!['CONFIRM', 'RECOMMEND', 'APPROVE', 'REJECT', 'RETURN'].includes(outcome)) {
+    throw invalidBody();
+  }
+  if (refusalCode !== null && !REFUSALS.includes(refusalCode)) throw invalidBody();
+  const invalid = (field: string) =>
+    refuse('decision_invalid', 'The decision does not fit the stage.', 422, field);
+  sendIdempotentWith(context, raw, () => {
+    const application = (access.state.loanApplications ?? []).find(
+      (row) =>
+        row.id === context.params.application_id && row.organisationId === access.organisation.id,
+    );
+    if (!application) throw forbidden();
+    const stage = openStageOf(application);
+    if (!canSee(branchVisibility(access, 'loan.view'), application.branchId)) throw forbidden();
+    if (!stage) throw wrongState();
+    requireBranchPermission(access, STAGE_CODES[stage.type], application.branchId);
+    if (application.rowVersion !== readVersionField(body)) {
+      throw refuse('application_stale', 'The application changed.', 409);
+    }
+    requireMayDecide(access, application);
+    if (body.no_interest_declared !== true) {
+      throw refuse('interest_not_declared', 'State it.', 422, 'no_interest_declared');
+    }
+    const agrees = outcome !== 'REJECT' && outcome !== 'RETURN';
+    if (agrees && outcome !== (YES[stage.type] ?? 'APPROVE')) throw invalid('outcome');
+    if ((outcome === 'REJECT') !== (refusalCode !== null)) throw invalid('refusal_code');
+    const now = Number(application.approvedAmount ?? application.amount);
+    const amount = asked === null ? now : Number(asked);
+    if (asked !== null && (!agrees || amount > now || amount <= 0)) throw invalid('amount');
+    if (overridden.length > 0 && outcome !== 'APPROVE') throw invalid('overridden_rules');
+    const reason = reasonField(body, !agrees || amount < now || overridden.length > 0);
+    if (agrees) {
+      if (stage.type === 'SECURITY_CONFIRMATION') {
+        const states = secure(access, application, amount).map(({ state }) => state);
+        if (states.includes('NOT_AVAILABLE')) {
+          throw refuse('security_provider_missing', 'Nobody confirms it yet.', 409);
+        }
+        if (states.includes('NOT_MET')) throw refuse('security_not_met', 'Not enough.', 409);
+      }
+      if (stage.type === 'APPRAISAL') {
+        const { findings } = appraise(access, application, amount);
+        if (findings.some(({ passed, overridable }) => !passed && !overridable)) {
+          throw refuse('appraisal_failed', 'The law is against it.', 409);
+        }
+      }
+      if (stage.type === 'APPROVAL') {
+        const { product } = productOf(access, application);
+        const limit = limitFor(access, 'LOAN_APPROVE', product.currencyCode, today(access));
+        if (!limit || amount > Number(limit.maxAmount)) {
+          throw refuse('authority_limit_exceeded', 'Above your limit.', 403);
+        }
+      }
+      if (outcome !== 'CONFIRM') {
+        requireOverrides(access, application, stage, { amount, overridden });
+      }
+    }
+    stage.decisions.push({
+      decided_by: userOf(access),
+      decided_at: new Date().toISOString(),
+      outcome: outcome as FakeLoanStage['decisions'][number]['outcome'],
+      amount: amount.toFixed(2),
+      overridden_rules: overridden,
+      reason,
+    });
+    application.refusalCode = null;
+    takeOn(access, application, stage);
+    if (application.status === 'REJECTED') application.refusalCode = refusalCode;
+    application.rowVersion += 1;
+    return { status: 200, body: changed(application) };
+  });
+};
 
 export const loanApplicationRoutes: Route[] = [
   route('GET', APPLICATIONS, list),
@@ -734,6 +970,7 @@ export const loanApplicationRoutes: Route[] = [
   route('GET', `${APPLICATION}/appraisal`, appraisal),
   route('GET', `${APPLICATION}/security`, security),
   route('POST', `${APPLICATION}/submit`, submit),
+  route('POST', `${APPLICATION}/decisions`, decide),
   route('POST', `${APPLICATION}/withdraw`, withdraw),
   route('GET', `${APPLICATION}/documents`, documents),
   route('POST', `${APPLICATION}/documents/:document_type`, upload),

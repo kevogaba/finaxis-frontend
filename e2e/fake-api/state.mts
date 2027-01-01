@@ -690,7 +690,14 @@ export interface FakeAuthorityLimit {
   subjectType: 'ROLE' | 'USER';
   roleId: string | null;
   userId: string | null;
-  operationClass: 'JOURNAL_APPROVE' | 'JOURNAL_REVERSE';
+  operationClass:
+    | 'JOURNAL_APPROVE'
+    | 'JOURNAL_REVERSE'
+    | 'CASH_TRANSFER'
+    | 'TELLER_RECEIPT'
+    | 'TELLER_PAYOUT'
+    | 'LOAN_APPROVE'
+    | 'LOAN_WAIVE';
   currencyCode: string;
   /** The stored amount at the platform's scale of six decimals. */
   maxAmount: string;

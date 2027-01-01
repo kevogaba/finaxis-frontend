@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActionResult } from '@/lib/api/action-result';
-import { explainApplication } from './application-explained';
+import { explainApplication, explainDecision } from './application-explained';
 
 const refused = (code: string, field?: string): ActionResult => ({
   ok: false,
@@ -34,5 +34,30 @@ describe('explainApplication', () => {
       expect(said(explainApplication(refused(code)))).not.toContain('own text');
     }
     expect(explainApplication({ ok: true })).toEqual({ ok: true });
+  });
+});
+
+describe('explainDecision', () => {
+  it('says who never decides', () => {
+    expect(said(explainDecision(refused('lending.decider_took_part'), false))).toMatch(
+      /Somebody else has to decide/,
+    );
+    expect(said(explainDecision(refused('lending.authority_limit_exceeded'), false))).toMatch(
+      /above what you may approve/,
+    );
+  });
+
+  it('tells whether ticks are missing or too many', () => {
+    const invalid = refused('lending.decision_invalid', 'overridden_rules');
+    expect(said(explainDecision(invalid, false))).toMatch(/Tick every check/);
+    expect(said(explainDecision(invalid, true))).toMatch(/can’t set these checks aside/);
+    expect(said(explainDecision(refused('lending.decision_invalid', 'outcome'), false))).toMatch(
+      /Reload the page/,
+    );
+  });
+
+  it('keeps what an application is refused for', () => {
+    const stale = refused('lending.application_stale');
+    expect(said(explainDecision(stale, false))).toBe(said(explainApplication(stale)));
   });
 });

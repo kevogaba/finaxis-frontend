@@ -7,6 +7,11 @@ import type { AuthorityOperationClass, AuthoritySubjectType } from './authority-
 export const ACT_LABELS: Record<AuthorityOperationClass, string> = {
   JOURNAL_APPROVE: 'Approve journals',
   JOURNAL_REVERSE: 'Reverse journals',
+  CASH_TRANSFER: 'Approve cash between tills, vaults and banks',
+  TELLER_RECEIPT: 'Take cash at a till',
+  TELLER_PAYOUT: 'Pay cash at a till',
+  LOAN_APPROVE: 'Approve loans',
+  LOAN_WAIVE: 'Waive part of a loan',
 };
 
 export const SUBJECT_TYPE_LABELS: Record<AuthoritySubjectType, string> = {

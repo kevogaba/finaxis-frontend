@@ -45,6 +45,7 @@ export const requestPath = (id: string) => `${applicationPath(id)}/request`;
 export const checksPath = (id: string) => `${applicationPath(id)}/checks`;
 export const papersPath = (id: string) => `${applicationPath(id)}/papers`;
 export const addPaperPath = (id: string) => `${papersPath(id)}/new`;
+export const decidePath = (id: string) => `${applicationPath(id)}/decide`;
 export const editLoanPath = (id: string) => `${applicationPath(id)}/edit/loan`;
 export const editIncomePath = (id: string) => `${applicationPath(id)}/edit/income`;
 export const editOtherLoansPath = (id: string) => `${applicationPath(id)}/edit/other-loans`;
@@ -178,16 +179,18 @@ export function paperSummary({ contentType, sizeBytes }: LoanDocument): string {
 /** Whether the holder writes applications down somewhere. */
 export const capturesSomewhere = (holder: PermissionHolder): boolean =>
   withViews([CAPTURE]).every((code) => canAnywhere(holder, code));
-/** The codes of the people who look at an application, one for each kind of stage. */
-const DECIDING = [
-  'loan.appraise',
-  'loan.recommend',
-  'loan.approve',
-  'loan.committee_approve',
-  'loan.board_approve',
-];
+/** What a person needs to decide at each step. */
+export const STAGE_CODES: Record<ReviewStage, string> = {
+  EMPLOYER_CONFIRMATION: 'loan.appraise',
+  APPRAISAL: 'loan.appraise',
+  SECURITY_CONFIRMATION: 'loan.appraise',
+  RECOMMENDATION: 'loan.recommend',
+  APPROVAL: 'loan.approve',
+  COMMITTEE: 'loan.committee_approve',
+  BOARD: 'loan.board_approve',
+};
 export const decidesSomewhere = (holder: PermissionHolder): boolean =>
-  DECIDING.some((code) => canAnywhere(holder, code));
+  Object.values(STAGE_CODES).some((code) => canAnywhere(holder, code));
 /** An application belongs to the member's home branch. Nothing is posted, so the selected branch only
  * has to give the permission. */
 export const capturesAt = (holder: PermissionHolder, branchId: string): boolean =>
