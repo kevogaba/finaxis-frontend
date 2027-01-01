@@ -29,3 +29,8 @@ law would not allow once they are published. **Workaround:** the form says that 
 
 The list and the record name neither the member nor their number. **Workaround:** one member read for each row, at most the page's size;
 a reader who can't view members sees a short id.
+
+## LG-5 (P3): late loans can't be listed by how late they are
+
+`GET /loans?late=true` answers the newest loan first, and takes no order. **Workaround:** the totals of each step open the list narrowed to
+that step, so the latest ones are one press away.

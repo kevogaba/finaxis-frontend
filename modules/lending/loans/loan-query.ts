@@ -14,6 +14,9 @@ export interface LoanQuery {
   productId?: string;
   branchId?: string;
   status?: LoanStatus;
+  late?: boolean;
+  daysLateFrom?: number;
+  daysLateTo?: number;
   page: number;
   size: number;
 }
@@ -41,6 +44,9 @@ export const loansApiPath = (query: LoanQuery): string =>
     loan_product_id: query.productId,
     branch_id: query.branchId,
     status: query.status,
+    late: query.late ? 'true' : undefined,
+    days_late_from: query.daysLateFrom,
+    days_late_to: query.daysLateTo,
     page: query.page,
     size: query.size,
   })}`;

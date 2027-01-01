@@ -500,7 +500,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   most twice the page's size, because the platform names none, and the figure in use and the one that waits on the Core capital tab
   (`getCurrentCapital`, one row each) are a seventy-third, named exception: lookups, no licence for an unbounded list. The entries and the
   figures are paginated (plan `docs/superpowers/plans/2027-01-01-lending-05-insiders-and-capital.md`).
-  The members on a page of loans (`/loans/accounts`) are one read a row, at most the page's size, because the platform names none (LG-4),
+  The members on a page of loans (`/loans/accounts`, `/loans/late`) are one read a row, at most the page's size, because the platform names none (LG-4),
   that list's Product filter (`loanProductChoices`: one page of 100 products, saying so when there are more), the newest 5 months an
   employer paid something else, on a loan's record, and the whole statement a person prints (`readWholeLoanStatement`: at most ten pages of
   100 entries, and beyond that it prints nothing and says so) are a seventy-fourth, named exception: lookups, a filter's option set, a
@@ -654,7 +654,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   those acts; the switches govern the set-up, waivers and the like only. An insider is known by the staff login on their entry
   (`/loans/insiders`), and the most one member may owe is the pack's share of the approved core capital (`legalSharesOf`), never a number in
   the code. No page pays a loan in cash. Loans are read target-aware (`viewsLoans`, `canAnywhere`): say when a reader gets their own branches
-  only, and add nothing up for them. What is owed beside the loan itself (interest, fees, penalties) is not in its statement, so a page or a
+  only, and add nothing up for them but the late loans' totals, which are of the same branches. What is owed beside the loan itself (interest, fees, penalties) is not in its statement, so a page or a
   paper that shows one says so and lists them. Interest has up to six decimals: show it with `roundedMoney`. Guarantors and property can't be
   confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's

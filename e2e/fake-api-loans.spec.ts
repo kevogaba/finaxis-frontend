@@ -102,12 +102,28 @@ test.describe('fake API loans (platform #609 to #618)', () => {
     });
   });
 
+  test('finds the late loans and adds them up by how late they are', async ({ request }) => {
+    const get = await reader(request);
+    expect(numbers(await get('?late=true'))).toEqual(['L-000003', 'L-000002']);
+    expect(numbers(await get('?late=true&days_late_from=31&days_late_to=90'))).toEqual([
+      'L-000002',
+    ]);
+    const { body } = await get('/arrears-summary');
+    expect(body.bands).toMatchObject([
+      { band: 'DAYS_1_TO_30', from_days: 1, to_days: 30, loans: 1 },
+      { band: 'DAYS_31_TO_90', currency_code: 'KES', loans: 1, overdue: '15124.00' },
+    ]);
+    expect((await get(`/arrears-summary?branch_id=${IDS.westlands}`)).body).toEqual({ bands: [] });
+    expect((await get('?days_late_from=many')).status).toBe(400);
+  });
+
   test("keeps another branch's loans from a branch reader", async ({ request }) => {
     const get = await reader(request, 'loan-accounts-branch-scoped');
     expect(numbers(await get(''))).not.toContain('L-000005');
     expect((await get(`/${LOAN_ACCOUNT_IDS.westlands}`)).status).toBe(403);
     expect((await get(`/${randomUUID()}`)).status).toBe(403);
     expect((await get(`?branch_id=${IDS.westlands}`)).status).toBe(403);
+    expect((await get(`/arrears-summary?branch_id=${IDS.westlands}`)).status).toBe(403);
     expect((await (await reader(request, 'loans'))('')).status).toBe(403);
   });
 });

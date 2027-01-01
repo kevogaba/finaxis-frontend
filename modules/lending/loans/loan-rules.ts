@@ -30,6 +30,7 @@ export const historyPath = (loanId: string) => `${loanPath(loanId)}/history`;
 export const loanPayoutsPath = (loanId: string) => `${loanPath(loanId)}/payouts`;
 export const changesPath = (loanId: string) => `${loanPath(loanId)}/changes`;
 export const loanStatementPath = (loanId: string) => `${loanPath(loanId)}/statement`;
+export const memberLoansPath = (memberId: string) => `/members/${memberId}/loans`;
 export const clearancePath = (loanId: string) => `${loanPath(loanId)}/clearance`;
 
 export const LOAN_VIEW = 'loan.view';
@@ -37,6 +38,7 @@ export const LOAN_VIEW = 'loan.view';
 export const viewsLoans = (holder: PermissionHolder): boolean => canAnywhere(holder, LOAN_VIEW);
 export const SCOPED_LOANS_NOTE =
   'You see the loans of your own branches only. Other branches may have more.';
+export const BRANCHES_CAPPED_NOTE = 'Only the first 500 branches are listed in the Branch filter.';
 
 export const STATUS_LABELS: Record<LoanStatus, string> = {
   ACTIVE: 'Running',
