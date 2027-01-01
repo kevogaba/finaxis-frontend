@@ -37,7 +37,7 @@ async function choose(page: Page, role: string, option: RegExp) {
 
 /** Continue to the named step of the form. */
 async function goTo(page: Page, label: string) {
-  const steps = ['The set', 'Cash', 'Loans', 'Fees', "Members' money"];
+  const steps = ['The set', 'Cash', 'Loans', 'Fees', "Members' money", 'Reserves'];
   const at = (name: string) => main(page).getByRole('heading', { level: 2, name, exact: true });
   for (const [index, step] of steps.entries()) {
     if (step === label) break;
@@ -78,15 +78,15 @@ test('a preparer creates a draft, submits it, and cannot approve it', async ({
 
   await main(page).getByRole('textbox', { name: 'Code', exact: true }).fill('KE-LOANS-1');
   await main(page).getByRole('textbox', { name: 'Name', exact: true }).fill('Kenya deposits');
-  await goTo(page, "Members' money");
+  await goTo(page, 'Reserves');
   await button(page, 'Create draft').click();
   await expect(mainText(page, 'Choose an account for at least one role.')).toBeVisible();
-  for (const label of ['Fees', 'Loans', 'Cash']) {
+  for (const label of ["Members' money", 'Fees', 'Loans', 'Cash']) {
     await button(page, 'Back').click();
     await expect(main(page).getByRole('heading', { level: 2, name: label })).toBeVisible();
   }
   await choose(page, 'Cash', /^1000-2\.2/);
-  await goTo(page, "Members' money");
+  await goTo(page, 'Reserves');
   await button(page, 'Create draft').click();
   await expect(mainText(page, /Another set has this code/)).toBeVisible();
   await main(page).getByRole('textbox', { name: 'Code', exact: true }).fill('KE-DEPOSITS-1');
@@ -94,7 +94,7 @@ test('a preparer creates a draft, submits it, and cannot approve it', async ({
   await expect(main(page).getByRole('combobox', { name: 'Cash', exact: true })).toHaveValue(
     /1000-2\.2/,
   );
-  await goTo(page, "Members' money");
+  await goTo(page, 'Reserves');
   await button(page, 'Create draft').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Kenya deposits' })).toBeVisible();
   await expect(statusChip(page, 'Draft').first()).toBeVisible();
@@ -113,7 +113,7 @@ test('an approver is warned about roles with no account, then approves', async (
   await authenticate(context, testInfo, 'accounting-mapping-as-approver');
   await enter(page, PENDING, 'Kenya loans with penalties');
   await button(page, 'Approve').click();
-  await expect(dialog(page)).toContainText('19 roles have no account');
+  await expect(dialog(page)).toContainText('23 roles have no account');
   await expect(dialog(page)).toContainText('Penalty income');
   await dialog(page).getByRole('button', { name: 'Approve' }).click();
   await expect(statusChip(page, 'Approved').first()).toBeVisible();
@@ -172,7 +172,7 @@ test('the author edits a returned draft with the keyboard alone', async ({
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(clearing).toHaveValue(/1000-2\.2/);
-  for (const label of ['Loans', 'Fees', "Members' money"]) {
+  for (const label of ['Loans', 'Fees', "Members' money", 'Reserves']) {
     await button(page, 'Continue').focus();
     await page.keyboard.press('Enter');
     await expect(main(page).getByRole('heading', { level: 2, name: label })).toBeVisible();

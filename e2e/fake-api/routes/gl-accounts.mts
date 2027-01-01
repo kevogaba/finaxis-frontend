@@ -50,6 +50,7 @@ const DESIGNATIONS: readonly string[] = [
 ];
 const SUBLEDGER_KINDS: readonly string[] = [
   'SAVINGS_DEPOSITS',
+  'MEMBER_DEPOSITS',
   'SHARE_CAPITAL',
   'LOAN_PRINCIPAL',
   'ACCRUED_INTEREST_RECEIVABLE',

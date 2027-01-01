@@ -83,7 +83,14 @@ export const ACCOUNT_ROLES = [
   {
     value: 'MEMBER_DEPOSITS',
     label: 'Member deposits',
-    help: 'Deposits owed to members, whether withdrawable or fixed-term.',
+    help: 'Member deposits (BOSA), which are never taken out while the member stays.',
+    classes: ['LIABILITY'],
+    control: true,
+  },
+  {
+    value: 'SAVINGS_DEPOSITS',
+    label: 'Savings',
+    help: 'Savings (FOSA) that members can take out, fixed and call deposits too.',
     classes: ['LIABILITY'],
     control: true,
   },
@@ -152,6 +159,20 @@ export const ACCOUNT_ROLES = [
     control: false,
   },
   {
+    value: 'DEPOSIT_INTEREST_RESERVE',
+    label: 'Deposit interest reserve',
+    help: 'Surplus set aside for the yearly interest on member deposits.',
+    classes: ['EQUITY'],
+    control: false,
+  },
+  {
+    value: 'UNCLAIMED_RESERVE',
+    label: 'Unclaimed savings reserve',
+    help: 'Savings nobody claimed, which the law lets the institution keep.',
+    classes: ['EQUITY'],
+    control: false,
+  },
+  {
     value: 'MEMBER_PAYABLE',
     label: 'Member payable',
     help: 'What you owe a member until it is paid out, such as a refund or a dividend after tax.',
@@ -187,6 +208,13 @@ export const ACCOUNT_ROLES = [
     help: 'Money received whose owner is not known yet.',
     classes: ['LIABILITY'],
     control: true,
+  },
+  {
+    value: 'INSURANCE_PAYABLE',
+    label: 'Insurance premiums payable',
+    help: 'Premiums taken from members for an insurer, until they are paid over.',
+    classes: ['LIABILITY'],
+    control: false,
   },
 ] as const satisfies readonly AccountRole[];
 
