@@ -59,6 +59,11 @@ const parametersSchema = z
     deposit_interest_default_route: z.enum(INTEREST_ROUTES).optional(),
     withdrawal_notice_above: moneySchema.optional(),
     withdrawal_notice_days: z.number().int().optional(),
+    // Decimal strings, as amounts are, so that no reader rounds them.
+    loan_deposit_multiple: z.string().optional(),
+    loan_minimum_net_pay_percent: z.string().optional(),
+    loan_minimum_membership_months: z.number().int().optional(),
+    loan_minimum_share_capital: moneySchema.optional(),
   })
   .transform((values) => ({
     entranceFee: values.entrance_fee,
@@ -80,6 +85,10 @@ const parametersSchema = z
     depositInterestRoute: values.deposit_interest_default_route ?? null,
     withdrawalNoticeAbove: values.withdrawal_notice_above ?? null,
     withdrawalNoticeDays: values.withdrawal_notice_days ?? null,
+    loanDepositMultiple: values.loan_deposit_multiple ?? null,
+    loanMinimumNetPayPercent: values.loan_minimum_net_pay_percent ?? null,
+    loanMinimumMembershipMonths: values.loan_minimum_membership_months ?? null,
+    loanMinimumShareCapital: values.loan_minimum_share_capital ?? null,
   }));
 
 /** A value looser than the law, and the limit the platform applies in its place (ADR 0062 P13). */

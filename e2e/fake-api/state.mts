@@ -1259,6 +1259,10 @@ export interface FakeBylawVersion {
     deposit_interest_default_route?: string;
     withdrawal_notice_above?: { amount: string; currency: string };
     withdrawal_notice_days?: number;
+    loan_deposit_multiple?: string;
+    loan_minimum_net_pay_percent?: string;
+    loan_minimum_membership_months?: number;
+    loan_minimum_share_capital?: { amount: string; currency: string };
   };
   proposedBy: string;
   proposedAt: string;

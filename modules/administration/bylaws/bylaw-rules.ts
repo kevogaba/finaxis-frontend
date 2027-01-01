@@ -97,6 +97,10 @@ export const BYLAW_LABELS = {
   depositInterestRoute: 'Where yearly interest goes',
   withdrawalNoticeAbove: 'Notice of a withdrawal above',
   withdrawalNoticeDays: 'Days of notice',
+  loanDepositMultiple: 'Loans up to how many times the deposits',
+  loanMinimumNetPayPercent: 'Take-home pay that must be left',
+  loanMinimumMembershipMonths: 'Membership before a loan',
+  loanMinimumShareCapital: 'Shares held before a loan',
 } as const;
 
 export function memberTypeNames(types: readonly MemberType[]): string {
@@ -221,6 +225,31 @@ export function depositItems(values: BylawParameters): BylawItem[] {
         above && days !== null
           ? `${plural(days, 'day')}, above ${formatFee(above)}`
           : `${NOT_STATED} (none)`,
+    },
+  ];
+}
+
+/** The by-laws about loans. One not stated sets no rule for the whole society; a product may set its own. */
+export function loanItems(values: BylawParameters): BylawItem[] {
+  const { loanDepositMultiple: multiple, loanMinimumNetPayPercent: percent } = values;
+  const { loanMinimumMembershipMonths: months, loanMinimumShareCapital: shares } = values;
+  const noRule = `${NOT_STATED} (each product decides)`;
+  return [
+    {
+      label: BYLAW_LABELS.loanDepositMultiple,
+      value: multiple === null ? noRule : `${multiple} times`,
+    },
+    {
+      label: BYLAW_LABELS.loanMinimumNetPayPercent,
+      value: percent === null ? noRule : `${percent}%`,
+    },
+    {
+      label: BYLAW_LABELS.loanMinimumMembershipMonths,
+      value: months === null ? noRule : plural(months, 'month'),
+    },
+    {
+      label: BYLAW_LABELS.loanMinimumShareCapital,
+      value: shares ? formatFee(shares) : noRule,
     },
   ];
 }

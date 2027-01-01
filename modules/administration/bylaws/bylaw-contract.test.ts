@@ -49,6 +49,10 @@ describe('by-law version contract', () => {
         depositInterestRoute: null,
         withdrawalNoticeAbove: null,
         withdrawalNoticeDays: null,
+        loanDepositMultiple: null,
+        loanMinimumNetPayPercent: null,
+        loanMinimumMembershipMonths: null,
+        loanMinimumShareCapital: null,
       },
       legalLimitBreaches: [],
       proposedBy: wire.proposed_by,
@@ -77,6 +81,22 @@ describe('by-law version contract', () => {
       depositInterestRoute: 'DEPOSITS',
       withdrawalNoticeAbove: { amount: '200000', currency: 'KES' },
       withdrawalNoticeDays: 7,
+    });
+  });
+
+  it('reads the stated by-laws about loans', () => {
+    const parameters = {
+      ...wire.parameters,
+      loan_deposit_multiple: '3',
+      loan_minimum_net_pay_percent: '33.33',
+      loan_minimum_membership_months: 6,
+      loan_minimum_share_capital: { amount: '20000', currency: 'KES' },
+    };
+    expect(bylawVersionSchema.parse({ ...wire, parameters }).parameters).toMatchObject({
+      loanDepositMultiple: '3',
+      loanMinimumNetPayPercent: '33.33',
+      loanMinimumMembershipMonths: 6,
+      loanMinimumShareCapital: { amount: '20000', currency: 'KES' },
     });
   });
 
