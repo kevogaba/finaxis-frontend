@@ -35,9 +35,9 @@ export const NAME_MAX = 200;
 export const CHARGES_MAX = 20;
 const INSTALMENTS_MAX = 520;
 
-const nameField = (empty: string) =>
+export const nameField = (empty: string) =>
   z.string().trim().min(1, empty).max(NAME_MAX, `Keep the name to ${NAME_MAX} characters.`);
-const codeField = (empty: string) =>
+export const codeField = (empty: string) =>
   z
     .string()
     .transform((value) => value.trim().toUpperCase())

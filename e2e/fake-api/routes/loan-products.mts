@@ -15,27 +15,20 @@ import type { FakeLoanTerms } from '../loan-terms.mts';
 import { fakeQuote } from '../loan-quote.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type {
-  FakeLendingDecision,
-  FakeLoanPolicy,
-  FakeLoanProduct,
-  FakeLoanProductVersion,
-} from '../state.mts';
+import type { FakeLendingDecision, FakeLoanProduct, FakeLoanProductVersion } from '../state.mts';
 import { businessDateOf } from './fiscal-calendar.mts';
 import { makerCheckerRequired, receiptsOnly } from './settings.mts';
 import type { GuardedSwitch } from './settings.mts';
 
 /**
  * The loan products and their versioned rules (platform #605, V139, `LoanProductController` and
- * `LoanProductVersionController`), and the reads of the approval policies they name (#606, V138). Check
- * order: the permission, the product, the start, the terms alone, the by-laws, the policy, receipts,
+ * `LoanProductVersionController`). Check order: the permission, the product, the start, the terms alone, the by-laws, the policy, receipts,
  * the mapping set, and last the one-pending rule, which a unique index answers at the insert. The
  * bound pack states none of the loan keys yet, so the fake has no legal check.
  */
 
 const PRODUCTS = '/api/v1/tenant/loan-products';
 const VERSION = '/api/v1/tenant/loan-product-versions/:version_id';
-const POLICIES = '/api/v1/tenant/loan-approval-policies';
 
 export const refuse = (code: string, detail: string, status = 422, field?: string) =>
   problem(
@@ -44,7 +37,8 @@ export const refuse = (code: string, detail: string, status = 422, field?: strin
     detail,
     field === undefined ? null : [{ field, code: `lending.${code}`, message: detail }],
   );
-const notFound = () => problem(404, 'resource_not_found', 'The requested resource was not found.');
+export const notFound = () =>
+  problem(404, 'resource_not_found', 'The requested resource was not found.');
 
 export const decisionWire = (decision: FakeLendingDecision) => ({
   status: decision.status,
@@ -378,26 +372,6 @@ const decision = (verb: LendingVerb) => async (context: RouteContext) => {
   });
 };
 
-const policiesOf = ({ state, organisation }: AccessContext) =>
-  (state.loanPolicies ?? []).filter((policy) => policy.organisationId === organisation.id);
-
-const LIMITED_STAGES: readonly string[] = ['APPROVAL'];
-export const policyWire = (policy: FakeLoanPolicy) => ({
-  id: policy.id,
-  code: policy.code,
-  name: policy.name,
-  version_number: policy.versionNumber,
-  effective_from: wireOfIso(policy.effectiveFrom),
-  effective_to: policy.effectiveTo === null ? null : wireOfIso(policy.effectiveTo),
-  currency_code: policy.currencyCode,
-  stages: policy.stages.map((stage) => ({
-    ...stage,
-    uses_authority_limit: LIMITED_STAGES.includes(stage.stage_type),
-  })),
-  decision: decisionWire(policy.decision),
-  row_version: policy.rowVersion,
-});
-
 /** `LoanQuoteService`: what a loan would be under a version of any status. It stores nothing. */
 function quote(context: RouteContext) {
   const access = lendingReader(context, 'loan_product.view');
@@ -498,21 +472,4 @@ export const loanProductRoutes: Route[] = [
   route('POST', `${VERSION}/approve`, decision('approve')),
   route('POST', `${VERSION}/reject`, decision('reject')),
   route('POST', `${VERSION}/withdraw`, decision('withdraw')),
-  route('GET', POLICIES, (context) => {
-    const access = lendingReader(context, 'loan_policy.view');
-    const code = context.query.get('code');
-    const status = context.query.get('status');
-    const rows = policiesOf(access)
-      .filter((policy) => code === null || policy.code === code)
-      .filter((policy) => status === null || policy.decision.status === status)
-      .sort((a, b) => a.code.localeCompare(b.code) || b.versionNumber - a.versionNumber)
-      .map(policyWire);
-    sendJson(context.res, 200, pageOf(rows, context.query));
-  }),
-  route('GET', `${POLICIES}/:policy_id`, (context) => {
-    const access = lendingReader(context, 'loan_policy.view');
-    const policy = policiesOf(access).find(({ id }) => id === context.params.policy_id);
-    if (!policy) throw notFound();
-    sendJson(context.res, 200, policyWire(policy));
-  }),
 ];
