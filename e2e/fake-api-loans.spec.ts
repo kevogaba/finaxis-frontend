@@ -117,6 +117,22 @@ test.describe('fake API loans (platform #609 to #618)', () => {
     expect((await get('?days_late_from=many')).status).toBe(400);
   });
 
+  test('tells what a repayment would do to the payments to come', async ({ request }) => {
+    const get = await reader(request);
+    const ask = (amount: string) =>
+      get(`/${LOAN_ACCOUNT_IDS.running}/repayment-outlook?amount=${amount}`);
+    expect((await ask('5000')).body).toMatchObject({ clears: false, changes_schedule: false });
+    const { body } = await ask('30000');
+    expect(body).toMatchObject({
+      changes_schedule: true,
+      before: { instalments: 18, next_instalment: '5642.00' },
+    });
+    expect(body.after).toMatchObject({ next_instalment: '5642.00' });
+    expect((body.after as { instalments: number }).instalments).toBeLessThan(18);
+    expect((await ask('900000')).status).toBe(409);
+    expect((await ask('0')).status).toBe(422);
+  });
+
   test("keeps another branch's loans from a branch reader", async ({ request }) => {
     const get = await reader(request, 'loan-accounts-branch-scoped');
     expect(numbers(await get(''))).not.toContain('L-000005');

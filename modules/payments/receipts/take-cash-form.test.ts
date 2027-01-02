@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { MemberObligations } from './receipt-contract';
 import {
+  earlyRepayments,
   leftOver,
+  loansPaidEarly,
   splitRows,
   startCashSchema,
   takeCashBody,
   paymentSchema,
+  wholeToLoan,
 } from './take-cash-form';
 
 const KEY = '0b6f2f3a-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
@@ -78,5 +81,60 @@ describe('taking cash', () => {
     expect(body).toMatchObject({ reference: 'SLIP-1', payer_reference: 'A neighbour' });
     expect(body.split?.parts).toEqual([part('300')]);
     expect(Number(body.split?.held)).toBe(700);
+  });
+});
+
+describe('repaying a loan early', () => {
+  const loan = (reference: string, due: string, accepts: string) => ({
+    ...{ type: 'LOAN' as const, reference, name: reference, branchId: 'b' },
+    ...{ due, dueSince: null, accepts },
+  });
+  const read: MemberObligations = {
+    currencyCode: 'KES',
+    obligations: [
+      { ...loan('s', '100', '900'), type: 'SHARES' },
+      loan('first', '500', '5000'),
+      loan('second', '200', '200'),
+    ],
+    plan: {
+      parts: [part('100', 's'), { ...part('500', 'first'), type: 'LOAN' }].concat({
+        ...part('200', 'second'),
+        type: 'LOAN',
+      } as never),
+      held: '1200',
+    },
+  } as unknown as MemberObligations;
+
+  it('offers what is left over to a loan that still takes it', () => {
+    expect(earlyRepayments(read).map(({ index, amount }) => [index, Number(amount)])).toEqual([
+      [1, 1700],
+    ]);
+    const plan = { parts: [], held: '90000' };
+    // Never more than clears it.
+    expect(earlyRepayments({ ...read, plan }).map(({ amount }) => Number(amount))).toEqual([
+      5000, 200,
+    ]);
+    expect(earlyRepayments({ ...read, plan: { parts: [], held: '0' } })).toEqual([]);
+    expect(earlyRepayments({ ...read, plan: null })).toEqual([]);
+  });
+
+  it('gives a payment to the loan it was opened from, and to nothing else', () => {
+    const amounts = (total: string) =>
+      wholeToLoan(read, 'first', total)?.map(({ amount }) => amount);
+    expect(amounts('4000')).toEqual(['', '4000', '']);
+    expect(amounts('6000')).toEqual(['', '5000', '']);
+    // Shares and somebody else's loan are no loan of theirs.
+    expect(wholeToLoan(read, 's', '10')).toBeNull();
+    expect(wholeToLoan(read, 'other', '10')).toBeNull();
+  });
+
+  it('tells which loans get more than is due', () => {
+    const given = (...amounts: string[]) =>
+      loansPaidEarly(
+        read,
+        amounts.map((amount) => ({ amount })),
+      ).map(({ loanId }) => loanId);
+    expect(given('900', '500.01', '200')).toEqual(['first']);
+    expect(given('', '', '2x')).toEqual([]);
   });
 });

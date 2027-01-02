@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { compareAmounts, subtractAmounts, sumAmounts } from '@/lib/accounting/money';
+import {
+  compareAmounts,
+  isPositiveAmount,
+  subtractAmounts,
+  sumAmounts,
+} from '@/lib/accounting/money';
 import { toWireDate } from '@/lib/accounting/wire-date';
 import { cashLimitProblem } from '../cash-limit';
 import { cashAmount } from '../transfers/transfer-form';
@@ -10,6 +15,7 @@ import { counterReference, type Payer } from './receipt-rules';
 
 export const REFERENCE_MAX = 100;
 export const PAYER_MAX = 200;
+const AMOUNT = /^\d+(\.\d+)?$/;
 
 /** Who pays and how much. `asksMember` is off once the member is known. */
 export const startCashSchema = (currencyCode: string, asksMember: boolean) =>
@@ -34,8 +40,49 @@ export const splitRows = ({ obligations, plan }: MemberObligations) =>
       plan?.parts.find((part) => part.type === type && part.reference === reference)?.amount ?? '',
   }));
 
+const isLoan = ({ type }: { type: string }) => type === 'LOAN';
+
+/** The loans that take more than a payment gives them, where some of it is left over, each with all it
+ * would then get. */
+export function earlyRepayments(read: MemberObligations) {
+  const held = read.plan?.held ?? '0';
+  if (!isPositiveAmount(held)) return [];
+  const rows = splitRows(read);
+  return read.obligations.flatMap((one, index) => {
+    const split = rows[index]?.amount ?? '';
+    const now = split === '' ? '0' : split;
+    if (!isLoan(one) || (one.accepts !== null && compareAmounts(one.accepts, now) <= 0)) return [];
+    const all = sumAmounts([now, held]);
+    const amount = one.accepts !== null && compareAmounts(all, one.accepts) > 0 ? one.accepts : all;
+    return [{ index, amount }];
+  });
+}
+
+/** The split that gives one loan all it takes of a payment, and the rest to nothing. `null` where the
+ * member doesn't owe that loan. */
+export function wholeToLoan(read: MemberObligations, loanId: string, total: string) {
+  const own = (one: { type: string; reference: string }) => isLoan(one) && one.reference === loanId;
+  const loan = read.obligations.find(own);
+  if (!loan) return null;
+  const amount =
+    loan.accepts !== null && compareAmounts(total, loan.accepts) > 0 ? loan.accepts : total;
+  return splitRows(read).map((row) => ({ ...row, amount: own(row) ? amount : '' }));
+}
+
+/** The loans a split gives more than is due, whose payments to come it may change. */
+export const loansPaidEarly = (
+  { obligations }: MemberObligations,
+  parts: readonly { amount: string }[],
+) =>
+  obligations.flatMap((one, index) => {
+    const amount = parts[index]?.amount.trim() ?? '';
+    return isLoan(one) && AMOUNT.test(amount) && compareAmounts(amount, one.due) > 0
+      ? [{ index, loanId: one.reference, amount }]
+      : [];
+  });
+
 const given = (parts: readonly { amount: string }[]): string[] =>
-  parts.map(({ amount }) => amount).filter((amount) => /^\d+(\.\d+)?$/.test(amount));
+  parts.map(({ amount }) => amount).filter((amount) => AMOUNT.test(amount));
 
 /** What a stated split leaves over; `null` while it gives away more than was paid. */
 export function leftOver(total: string, parts: readonly { amount: string }[]): string | null {

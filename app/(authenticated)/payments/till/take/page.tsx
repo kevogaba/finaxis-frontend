@@ -50,6 +50,7 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
   const memberId = query.get('member') ?? '';
   const amount = query.get('amount') ?? '';
   const approvalId = query.get('approval') ?? '';
+  const loanId = query.get('loan') ?? '';
   const selected = await getCurrentContextProfile();
   // The authenticated layout has already sent an unresolved context to selection.
   if (selected.kind !== 'resolved') return null;
@@ -151,13 +152,14 @@ export default async function TakeCashPage({ searchParams }: TakeCashPageProps) 
         }
       >
         <TakeCashForm
-          key={`${memberId}:${amount}`}
+          key={`${memberId}:${amount}:${loanId}`}
           sessionId={session.id}
           memberId={memberId}
           amount={amount}
           read={read.value}
           rows={obligationRows(read.value, till.branchId, branchLabel)}
           {...(approved && { approvalId })}
+          {...(UUID_PATTERN.test(loanId) && { loanId })}
           who={who}
           contextOrganisationId={contextOrganisationId}
         />

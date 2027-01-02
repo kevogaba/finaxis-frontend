@@ -5,7 +5,7 @@ import { wireOfIso } from '../ledger.mts';
 import { chargeOn } from '../loan-quote.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeLoan, RunState } from '../state.mts';
+import type { FakeLoan, FakeObligation, RunState } from '../state.mts';
 import { notFound, refuse, today } from './loan-products.mts';
 import { invalidParameter } from './members.mts';
 import { cents, forbidden, statementPage, wireAmount } from './share-accounts.mts';
@@ -336,14 +336,10 @@ const deductions = paged(
   }),
 );
 
-function clearance(context: RouteContext): void {
-  const { access, loan } = visibleLoan(context);
-  if (loan.status !== 'ACTIVE') {
-    throw refuse('loan_not_active', 'The loan is not running.', 409);
-  }
-  const on = today(access);
-  const { owed } = positionOf(context.state, loan, on);
-  const terms = context.state.loanProductVersions?.find(({ id }) => id === loan.versionId)?.terms;
+/** What clears a loan on a day: all that is owed, the interest in whole cents, and its charges. */
+function clearanceOf(state: RunState, loan: FakeLoan, on: string) {
+  const { owed } = positionOf(state, loan, on);
+  const terms = state.loanProductVersions?.find(({ id }) => id === loan.versionId)?.terms;
   const charges = (terms?.charges ?? [])
     .filter(({ timing }) => timing === 'AT_PAYOFF')
     .map((charge) => ({ charge, amount: chargeOn(owed.principal, charge, 0.01) }));
@@ -354,11 +350,9 @@ function clearance(context: RouteContext): void {
     owed.fees +
     owed.penalty +
     charges.reduce((sum, { amount }) => sum + amount, 0);
-  sendJson(context.res, 200, {
-    loan_id: loan.id,
-    on: wireOfIso(on),
-    currency_code: productOf(context.state, loan).currencyCode,
-    owed: partsWire(owed),
+  return {
+    owed,
+    total: total.toFixed(2),
     charges: charges.map(({ charge, amount }) => ({
       code: charge.code,
       name: charge.name,
@@ -366,9 +360,75 @@ function clearance(context: RouteContext): void {
       role: charge.role,
       amount: amount.toFixed(2),
     })),
-    total: total.toFixed(2),
+  };
+}
+
+function running(context: RouteContext) {
+  const { access, loan } = visibleLoan(context);
+  if (loan.status !== 'ACTIVE') {
+    throw refuse('loan_not_active', 'The loan is not running.', 409);
+  }
+  return { loan, on: today(access), currency: productOf(context.state, loan).currencyCode };
+}
+
+function clearance(context: RouteContext): void {
+  const { loan, on, currency } = running(context);
+  const { owed, charges, total } = clearanceOf(context.state, loan, on);
+  sendJson(context.res, 200, {
+    ...{ loan_id: loan.id, on: wireOfIso(on), currency_code: currency },
+    ...{ owed: partsWire(owed), charges, total },
   });
 }
+
+/** What a repayment would do. One above the next payment too ends the loan sooner, each payment kept
+ * as it is: the seeded products' own choice. */
+function repaymentOutlook(context: RouteContext): void {
+  const { loan, on, currency } = running(context);
+  const amount = Number(context.query.get('amount') ?? '');
+  if (!(amount > 0)) throw refuse('repayment_amount_invalid', 'The amount is positive.', 422);
+  const { owed, charges, total } = clearanceOf(context.state, loan, on);
+  if (amount > Number(total)) {
+    throw refuse('repayment_above_clearance', 'It is more than clears the loan.', 409);
+  }
+  const clears = amount === Number(total);
+  const position = positionOf(context.state, loan, on);
+  const coming = (loan.plans[loan.plan - 1] ?? []).slice(loan.paid).filter((l) => l.dueOn >= on);
+  const payment = Number(coming[0]?.principal ?? 0) + Number(coming[0]?.interest ?? 0);
+  const early = amount - position.principalDue - position.interestDue - owed.fees - owed.penalty;
+  const changes = !clears && early > payment;
+  const rate = Number(loan.annualRate) / 1200;
+  const left = owed.principal - position.principalDue - early;
+  const needed = Math.ceil(-Math.log(1 - (left * rate) / payment) / Math.log(1 + rate));
+  const now = clears ? [] : changes ? coming.slice(0, needed) : coming;
+  const wire = (lines: typeof coming) => ({
+    instalments: lines.length,
+    next_due_on: dayOrNull(lines[0]?.dueOn ?? null),
+    next_instalment: lines.length === 0 ? null : payment.toFixed(2),
+    ends_on: dayOrNull(lines.at(-1)?.dueOn ?? null),
+  });
+  const due = { fees: owed.fees, penalty: owed.penalty, interest: position.interestDue };
+  const parts = { ...due, principal: amount - due.fees - due.penalty - due.interest };
+  sendJson(context.res, 200, {
+    ...{ loan_id: loan.id, on: wireOfIso(on), currency_code: currency, amount: amount.toFixed(2) },
+    parts: partsWire(clears ? owed : parts),
+    charges: clears ? charges : [],
+    ...{ clears, changes_schedule: changes, before: wire(coming), after: wire(now) },
+  });
+}
+
+/** A member's running loans as something a payment can go to (platform #611, `LoanObligations`). */
+export const loanObligations = (state: RunState, memberId: string, on: string): FakeObligation[] =>
+  (state.loans ?? [])
+    .filter((loan) => loan.memberId === memberId && loan.status === 'ACTIVE')
+    .map((loan) => {
+      const { principalDue, interestDue, owed, lateSince } = positionOf(state, loan, on);
+      return {
+        ...{ memberId, type: 'LOAN', reference: loan.id, name: loan.loanNumber },
+        ...{ branchId: loan.branchId, dueSince: lateSince },
+        due: (principalDue + interestDue + owed.fees + owed.penalty).toFixed(2),
+        accepts: clearanceOf(state, loan, on).total,
+      };
+    });
 
 /** The loan itself: what a movement did to the interest or the fees is not in it. */
 function statement(context: RouteContext): void {
@@ -408,5 +468,6 @@ export const loanRoutes: Route[] = [
   route('GET', `${LOAN}/changes`, changes),
   route('GET', `${LOAN}/deductions`, deductions),
   route('GET', `${LOAN}/clearance`, clearance),
+  route('GET', `${LOAN}/repayment-outlook`, repaymentOutlook),
   route('GET', `${LOAN}/statement`, statement),
 ];
