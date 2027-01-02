@@ -231,6 +231,11 @@ export const OPENING_DEPOSIT_CONTROLS = {
   SAVINGS_DEPOSITS: 'e4000000-0000-4000-8000-000000000996',
   ACCRUED_INTEREST_PAYABLE: 'e4000000-0000-4000-8000-000000000995',
 } as const;
+/** What members owe on their loans, and the interest on them; likewise. */
+export const OPENING_LOAN_CONTROLS = {
+  LOAN_PRINCIPAL: 'e4000000-0000-4000-8000-000000000994',
+  ACCRUED_INTEREST_RECEIVABLE: 'e4000000-0000-4000-8000-000000000993',
+} as const;
 export const openingExtraAccountId = (n: number): string => glAccountSeedId(1000 + n);
 
 /** The reserve accounts only a surplus-appropriation run has. */
@@ -315,16 +320,18 @@ function openingChartAccounts(): FakeGlAccount[] {
     },
     ...(
       [
-        ['MEMBER_DEPOSITS', '2000-9.1', "Members' deposits"],
-        ['SAVINGS_DEPOSITS', '2000-9.2', "Members' savings"],
-        ['ACCRUED_INTEREST_PAYABLE', '2000-9.3', 'Interest owed on savings'],
+        ['MEMBER_DEPOSITS', '2000-9.1', "Members' deposits", 'LIABILITY'],
+        ['SAVINGS_DEPOSITS', '2000-9.2', "Members' savings", 'LIABILITY'],
+        ['ACCRUED_INTEREST_PAYABLE', '2000-9.3', 'Interest owed on savings', 'LIABILITY'],
+        ['LOAN_PRINCIPAL', '1000-9.1', 'Loans to members', 'ASSET'],
+        ['ACCRUED_INTEREST_RECEIVABLE', '1000-9.2', 'Interest owed on loans', 'ASSET'],
       ] as const
-    ).map(([kind, code, name]) => ({
+    ).map(([kind, code, name, accountClass]) => ({
       ...specialAccount({
-        id: OPENING_DEPOSIT_CONTROLS[kind],
+        id: { ...OPENING_DEPOSIT_CONTROLS, ...OPENING_LOAN_CONTROLS }[kind],
         code,
         name,
-        accountClass: 'LIABILITY',
+        accountClass,
         designation: null,
       }),
       manualPostingAllowed: false,

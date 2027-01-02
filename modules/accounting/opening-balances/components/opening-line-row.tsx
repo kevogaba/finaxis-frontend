@@ -37,6 +37,10 @@ const DETAIL_NOTES: Readonly<Record<string, string>> = {
     "Must equal the branch's savings. Add those on the Savings tab before you submit.",
   ACCRUED_INTEREST_PAYABLE:
     "Must equal the interest owed on the branch's savings. Add it on the Savings tab before you submit.",
+  LOAN_PRINCIPAL:
+    "Must equal what is still owed of the branch's loans. Add those on the Loans tab before you submit.",
+  ACCRUED_INTEREST_RECEIVABLE:
+    "Must equal the interest owed on the branch's loans. Add it on the Loans tab before you submit.",
   TELLER_CASH: "Must equal the first count of the branch's tills.",
 };
 

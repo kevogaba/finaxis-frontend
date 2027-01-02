@@ -32,6 +32,7 @@ import type {
   FakeDepositHold,
   FakeDepositMovement,
   FakeDepositOpeningLine,
+  FakeLoanOpeningLine,
   FakeDepositProduct,
   FakeDepositProductType,
   FakeDepositProductVersion,
@@ -9666,6 +9667,74 @@ function openingDepositsActingAs(codes: readonly string[]): () => RunState {
   };
 }
 
+/**
+ * An opening batch with loans at two branches. The Head Office loans are 25,000.00 short of their
+ * line; the interest owed on them agrees.
+ */
+function openingLoansActingAs(codes: readonly string[]): () => RunState {
+  return () => {
+    const { loanProducts, loanProductVersions, loanPolicies, mappingSets } = loansScenario();
+    const line = (
+      memberId: string,
+      productId: string,
+      branchId: string,
+      oldLoanNumber: string,
+      more: Partial<FakeLoanOpeningLine>,
+    ): FakeLoanOpeningLine => ({
+      batchId: OPENING_SHARES_BATCH,
+      memberId,
+      productId,
+      branchId,
+      oldLoanNumber,
+      paidOutOn: '2026-02-05',
+      originalPrincipal: '120000.000000',
+      principal: '80000.000000',
+      accruedInterest: '0.000000',
+      fees: '0.000000',
+      penalties: '0.000000',
+      principalOverdue: '0.000000',
+      interestOverdue: '0.000000',
+      overdueSince: null,
+      annualRate: '12',
+      instalmentsLeft: 8,
+      nextDueOn: '2026-09-05',
+      timesRestructured: 0,
+      pledgedAmount: '0.000000',
+      ...more,
+    });
+    return {
+      ...openingActingAs('accountant', 'loans', ['opening_balance.prepare', ...codes])(),
+      members: membersSeed(),
+      loanProducts,
+      loanProductVersions,
+      loanPolicies,
+      mappingSets,
+      loanOpeningLines: [
+        line(MEMBER_IDS.recorded, LOAN_IDS.normal, IDS.headOffice, 'LN/0042', {
+          accruedInterest: '800.000000',
+          pledgedAmount: '20000.000000',
+        }),
+        line(MEMBER_IDS.daudi, LOAN_IDS.normal, IDS.headOffice, 'LN/0051', {
+          originalPrincipal: '100000.000000',
+          principal: '75000.000000',
+          accruedInterest: '2800.000000',
+          fees: '300.000000',
+          penalties: '200.000000',
+          principalOverdue: '10000.000000',
+          interestOverdue: '1800.000000',
+          overdueSince: '2026-07-05',
+          timesRestructured: 1,
+        }),
+        line(MEMBER_IDS.westlands, LOAN_IDS.emergency, IDS.westlands, 'EM 7', {
+          originalPrincipal: '60000.000000',
+          principal: '40000.000000',
+          annualRate: '10.5',
+        }),
+      ],
+    };
+  };
+}
+
 /** A member of the tenant with one surplus appropriation, its journals left as they are. */
 function appropriationActingAs(
   member: AccountingMemberKey,
@@ -11916,6 +11985,9 @@ const BUILDERS = {
     'savings_product.view',
   ]),
   'opening-deposits-as-plain-preparer': openingDepositsActingAs([]),
+  // The loans that ran before (#618): their preparer, and one who reads neither members nor products.
+  'opening-loans-as-preparer': openingLoansActingAs(['member.view', 'loan_product.view']),
+  'opening-loans-as-plain-preparer': openingLoansActingAs([]),
   // Surplus appropriation, by who acts and where the one appropriation stands.
   'appropriation-draft-as-preparer': appropriationActingAs('accountant', 'draft', [
     'appropriation.prepare',

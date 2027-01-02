@@ -506,6 +506,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   100 entries, and beyond that it prints nothing and says so) are a seventy-fourth, named exception: lookups, a filter's option set, a
   preview and one loan's paper, no licence for an unbounded list. The loans and everything in a loan's tabs are paginated (plan
   `docs/superpowers/plans/2027-01-01-lending-06-loans.md`).
+  The Loans tab of an opening balance batch (`/accounting/opening-balances/[batchId]/loans`, `modules/lending/openings`) reads all of the
+  batch's own lines to compare each branch, its form offers one page of 100 loan products, saying so when there are more, and a loan's edit
+  page finds it on the one page of the list it was opened from (`findLoanOpening`, LG-6): a seventy-fifth, named exception, lookups and a
+  picker's option set, no licence for an unbounded list. The loans are paginated (plan
+  `docs/superpowers/plans/2027-01-01-lending-09-openings.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

@@ -30,6 +30,7 @@ import {
   OPENING_WORDS,
   openingDepositsPath,
 } from '@/modules/deposits/openings/deposit-opening-rules';
+import { openingLoansPath } from '@/modules/lending/openings/loan-opening-rules';
 import { openingSharesPath } from '@/modules/shares/openings/opening-shares-rules';
 
 export const metadata: Metadata = { title: 'Opening balances' };
@@ -99,6 +100,7 @@ export default async function OpeningBatchLayout({ children, params }: OpeningBa
           { href: openingSharesPath(batch.id), label: "Members' shares" },
           { href: openingDepositsPath('bosa', batch.id), label: OPENING_WORDS.bosa.title },
           { href: openingDepositsPath('savings', batch.id), label: OPENING_WORDS.savings.title },
+          { href: openingLoansPath(batch.id), label: 'Loans' },
         ]}
       />
       <TabContent>{children}</TabContent>
