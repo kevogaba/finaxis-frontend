@@ -60,7 +60,9 @@ describe('SharesImportForm', () => {
     show();
     choose('a,b\n1,2');
     const alert = (await screen.findByText(/expected header/)).closest('[role="alert"]');
-    await waitFor(() => expect(alert).toHaveFocus());
+    await waitFor(() => {
+      expect(alert).toHaveFocus();
+    });
     expect(screen.queryByRole('button', { name: 'Check file' })).toBeNull();
   });
 

@@ -34,7 +34,9 @@ describe('MarketHolidayForm', () => {
     await fillAndSubmit(action);
 
     const date = screen.getByLabelText(/Holiday date/);
-    await waitFor(() => expect(date).toHaveAttribute('aria-invalid', 'true'));
+    await waitFor(() => {
+      expect(date).toHaveAttribute('aria-invalid', 'true');
+    });
     expect(screen.getByText(TOO_SOON)).toBeInTheDocument();
     expect(screen.getByText(/Reference: req-7f3/)).toBeInTheDocument();
   });
