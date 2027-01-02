@@ -12,7 +12,7 @@ import { explainAll, formValues, startInput } from '@/modules/members/applicatio
 import { findMember, NO_SUCH_MEMBER } from '@/modules/payments/receipts/receipt-payer';
 import { payerSchema } from '@/modules/shares/accounts/payment-schemas';
 import { applicationChangedSchema } from './application-contract';
-import { explainApplication } from './application-explained';
+import { explainApplication, explainDecision } from './application-explained';
 import {
   applicationPath,
   APPLICATIONS_API,
@@ -25,6 +25,8 @@ import {
   applicationFormSchema,
   paperUploadSchema,
 } from './application-schemas';
+import { STAGE_WORDS } from './decision-rules';
+import { decidedOn, decisionFormSchema } from './decision-schemas';
 
 const borrowerInput = startInput(payerSchema);
 
@@ -201,4 +203,47 @@ export async function removePaper(
         ),
     ),
   );
+}
+
+const decisionInput = z
+  .object({ ...draft, ...decidedOn, values: z.string() })
+  .transform((input, context) => ({
+    ...input,
+    values: formValues(decisionFormSchema(input.lessThanAsked !== null))(input, context),
+  }));
+
+/** Records what a person says at the open step, for good. */
+export async function decideOnApplication(
+  _previous: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const said = { setAside: false };
+  const result = await runServerAction(
+    decisionInput,
+    formData,
+    async ({ applicationId, rowVersion, stage, lessThanAsked, values, idempotencyKey }) => {
+      const agrees = values.outcome === 'yes';
+      said.setAside = agrees && values.setAside.length > 0;
+      await apiPost(
+        `${APPLICATIONS_API}/${applicationId}/decisions`,
+        {
+          row_version: rowVersion,
+          outcome: agrees
+            ? STAGE_WORDS[stage].outcome
+            : values.outcome === 'refuse'
+              ? 'REJECT'
+              : 'RETURN',
+          no_interest_declared: values.noInterest,
+          ...(agrees && lessThanAsked !== null && { amount: lessThanAsked }),
+          ...(said.setAside && { overridden_rules: values.setAside }),
+          ...(values.note !== '' && { reason: values.note }),
+          ...(values.outcome === 'refuse' && { refusal_code: values.refusalCode }),
+        },
+        idempotencyKey,
+      );
+      refresh();
+      redirect(applicationPath(applicationId));
+    },
+  );
+  return explainDecision(result, said.setAside);
 }

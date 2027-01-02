@@ -217,7 +217,8 @@ app/
 │   │                            # (accounts/, with an account's Overview, Statement and Monthly amount,
 │   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
-│   ├── loans/                 # Loans workspace (tenant contexts): applications for a loan (applications/),
+│   ├── loans/                 # Loans workspace (tenant contexts): applications for a loan (applications/,
+│   │                            # and what is decided on one, decide/),
 │   │                            # the members' loans (accounts/, with a
 │   │                            # loan's tabs, its statement and what would clear it), the late ones
 │   │                            # (late/), the loan products (products/), a

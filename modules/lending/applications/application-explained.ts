@@ -23,6 +23,38 @@ const FORM_FIELDS: Readonly<Record<string, string>> = {
   economic_sector: 'activity',
 };
 
+/** Why somebody's decision isn't taken. The first three hold whatever the institution's settings are. */
+const DECISIONS: readonly Explained[] = [
+  [
+    'lending.decider_took_part',
+    'You wrote this application down, sent it or decided on it already. Somebody else has to decide here.',
+  ],
+  [
+    'lending.decider_is_interested',
+    'You are the applicant, somebody who signs for them, or related to them, so you can’t decide on this loan.',
+  ],
+  [
+    'lending.authority_limit_exceeded',
+    'This loan is above what you may approve, or no limit is set for you. Somebody with a higher limit has to decide, or an administrator can set yours under Authority limits.',
+  ],
+  [
+    'lending.appraisal_failed',
+    'A check isn’t passed that can’t be set aside here. Check a lower amount, send the application back or refuse it.',
+  ],
+  [
+    'lending.core_capital_missing',
+    'The institution’s core capital has to be stated and approved first, under Insiders and capital.',
+  ],
+  [
+    'lending.security_provider_missing',
+    'This product asks for guarantors or property, which can’t be confirmed in the system yet. Leave the application waiting, or send it back so the member can apply for another loan.',
+  ],
+  [
+    'lending.security_not_met',
+    'There isn’t enough security for this amount. Check a lower amount, or send the application back.',
+  ],
+];
+
 const EXPLAINED: readonly Explained[] = [
   [
     'lending.application_stale',
@@ -97,4 +129,22 @@ export function explainApplication(result: ActionResult): ActionResult {
     };
   }
   return explainAll(result, EXPLAINED);
+}
+
+/** A refusal of a decision in plain words. Only the platform knows whether a step may set a check aside
+ * (LG-9), so what it says depends on whether the person tried to. */
+export function explainDecision(result: ActionResult, setAside: boolean): ActionResult {
+  if (!result.ok && result.code === 'lending.decision_invalid') {
+    return {
+      ...result,
+      formError:
+        result.field !== 'overridden_rules'
+          ? 'This can’t be decided here. Reload the page to see where the application is now.'
+          : setAside
+            ? 'This step can’t set these checks aside. Take the ticks away to pass it on to a later step that can, or send it back or refuse it. If other checks fail now, reload the page.'
+            : 'Tick every check that isn’t passed to approve this loan all the same, or send it back or refuse it.',
+      fieldErrors: {},
+    };
+  }
+  return explainAll(explainApplication(result), DECISIONS);
 }

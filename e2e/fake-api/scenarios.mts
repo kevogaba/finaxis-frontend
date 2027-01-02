@@ -5897,6 +5897,9 @@ export const APPLICATION_IDS = {
   offered: applicationIdOf(106),
   accepted: applicationIdOf(107),
   refused: applicationIdOf(108),
+  /** In `loan-decisions` alone: at the approval, with every check passed, and at the security step. */
+  toApprove: applicationIdOf(109),
+  unsecured: applicationIdOf(110),
 } as const;
 export const APPLICATION_PAPER_ID = '64600000-0000-4000-8000-000000000001';
 
@@ -6042,6 +6045,88 @@ const DECIDES_LOANS = [
 ];
 function loanApplicationsScenario(...codes: string[]): RunState {
   return { ...loanAccountsScenario(...codes), loanApplications: loanApplicationsSeed() };
+}
+
+/** What Jane may decide on: a loan within her limit, one without security, and one that the committee
+ * votes on, where somebody voted already. Her own limit is `limit`; `null` sets none. */
+function loanDecisionsScenario(limit: string | null, ...codes: string[]): RunState {
+  const state = loanApplicationsScenario(...codes, ...DECIDES_LOANS);
+  const chair: FakeUser = {
+    ...checker,
+    id: '5d5d5d5d-5d5d-4d5d-8d5d-5d5d5d5d5d5d',
+    username: 'committee.chair',
+    email: 'committee.chair@greenfield.example',
+    displayName: 'Committee Chair',
+    keycloakSubject: 'e2e-keycloak-subject-chair',
+  };
+  const byChecker = { branchId: IDS.headOffice, capturedBy: IDS.checker, sector: null };
+  const appraised = {
+    type: 'APPRAISAL' as const,
+    status: 'PASSED' as const,
+    decided: { decided_by: chair.id, outcome: 'CONFIRM' as const },
+  };
+  const more = [
+    {
+      ...{ number: 109, productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved },
+      ...{ ...byChecker, memberId: MEMBER_IDS.recorded, amount: '48000.00', round: 1 },
+      ...{ purpose: 'A water tank', status: 'IN_REVIEW' as const, decideBy: '2026-09-11' },
+      finances: {
+        ...{ marital_status: 'MARRIED', dependants: 2, monthly_income: '95000.00' },
+        ...{ monthly_deductions: '12000.00', monthly_expenses: '30000.00', assets_value: null },
+        other_loans: [],
+      },
+      route: [appraised, { type: 'APPROVAL' as const, status: 'OPEN' as const }],
+    },
+    {
+      ...{ number: 110, productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved },
+      ...{ ...byChecker, memberId: MEMBER_IDS.farida, amount: '12000.00', instalments: 6 },
+      ...{ purpose: 'Medicine', status: 'IN_REVIEW' as const, decideBy: '2026-09-12', round: 1 },
+      route: [
+        appraised,
+        { type: 'SECURITY_CONFIRMATION' as const, status: 'OPEN' as const },
+        { type: 'APPROVAL' as const },
+      ],
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+  const voted = (state.loanApplications ?? []).map((application) => ({
+    ...application,
+    stages: application.stages.map((stage) => ({
+      ...stage,
+      decisions:
+        stage.type === 'COMMITTEE'
+          ? [
+              {
+                ...{ decided_by: chair.id, decided_at: '2026-09-04T10:00:00Z' },
+                ...{ outcome: 'APPROVE' as const, amount: application.amount },
+                ...{
+                  overridden_rules: ['DEPOSIT_MULTIPLE', 'NET_PAY'],
+                  reason: 'The van earns from the first day.',
+                },
+              },
+            ]
+          : stage.decisions,
+    })),
+  }));
+  return {
+    ...state,
+    users: [...state.users, chair],
+    memberships: [
+      ...state.memberships,
+      membership('33333333-3333-4333-8333-333333333335', IDS.greenfield, chair.id),
+    ],
+    loanApplications: [...voted, ...more],
+    authorityLimits:
+      limit === null
+        ? []
+        : [
+            approvedUserLimit(
+              '18500000-0000-4000-8000-000000000021',
+              IDS.jane,
+              'LOAN_APPROVE',
+              limit,
+            ),
+          ],
+  };
 }
 
 /** A teller's till beside the loans. */
@@ -11658,6 +11743,12 @@ const BUILDERS = {
     ...loanApplicationsScenario('loan_application.capture'),
     loanApplications: [],
   }),
+  // #608b: for somebody who decides on loans, up to KES 100,000 and with no limit at all.
+  'loan-decisions': () =>
+    loanDecisionsScenario('100000.00', 'loan_application.capture', 'loan_finances.view'),
+  'loan-decisions-no-limit': () => loanDecisionsScenario(null, 'loan_finances.view'),
+  // Who decides without seeing what people earn.
+  'loan-decisions-blind': () => loanDecisionsScenario('100000.00'),
   // A teller whose till is open takes the members' loans too; the second may not view them.
   'loan-till': () => loanTillScenario('loan.view'),
   'loan-till-blind': () => loanTillScenario(),

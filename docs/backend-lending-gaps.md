@@ -49,3 +49,9 @@ at most the page's size.
 
 A pack can require the economic activity a loan is for, as free text of a closed code, and no route tells which codes the regulator uses.
 **Workaround:** the form offers ten common activities of its own, and shows any other code in words.
+
+## LG-9 (P3): a step doesn't say what its people may do there
+
+`GET /api/v1/loan-applications/{id}` names each step's kind, its votes and its decisions, but not whether a failed check may be set aside at it,
+whether one no ends it, or which branch decides. The rules are the approval policy's, which a person who decides may not be able to read.
+**Workaround:** the page offers to set checks aside at the three steps that approve a loan, as the platform does today, and explains a refusal.
