@@ -25,15 +25,13 @@ export async function readWholeLoanStatement(
   if (!UUID_PATTERN.test(loanId) || !ISO_DATE.test(from) || !ISO_DATE.test(to)) {
     return { kind: 'unavailable' };
   }
-  const read = (cursor: string | null) =>
-    getLoanStatement(loanId, { from, to, cursor, size: PAGE });
   try {
-    const first = await read(null);
+    const first = await getLoanStatement(loanId, { from, to, cursor: null, size: PAGE });
     const lines = [...first.lines];
     let last = first;
     for (let page = 1; last.nextCursor !== null; page += 1) {
       if (page === MAX_PAGES) return { kind: 'too-long' };
-      last = await read(last.nextCursor);
+      last = await getLoanStatement(loanId, { from, to, cursor: last.nextCursor, size: PAGE });
       lines.push(...last.lines);
     }
     return { kind: 'ready', statement: { ...last, openingBalance: first.openingBalance, lines } };
