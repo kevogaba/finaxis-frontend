@@ -8,7 +8,7 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { MinuteForm } from '@/modules/deposits/components/minute-form';
 import { attachCaseMinute } from '@/modules/deposits/unclaimed/unclaimed-actions';
 import { casePath, takesCaseMinute } from '@/modules/deposits/unclaimed/unclaimed-rules';
@@ -26,11 +26,11 @@ export default async function CaseMinutePage({ params }: { params: Promise<{ cas
   if (selected.kind !== 'resolved') return null;
   const read = await load(getUnclaimedCase(caseId));
   if (!read.ok) {
-    return <DepositProblemPage eyebrow={EYEBROW} title={TITLE} problem={read.problem} />;
+    return <RecordProblemPage eyebrow={EYEBROW} title={TITLE} problem={read.problem} />;
   }
   if (!takesCaseMinute(permissionHolder(selected.profile), read.value)) {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={EYEBROW}
         title={TITLE}
         problem={null}

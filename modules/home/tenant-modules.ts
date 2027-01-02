@@ -1,5 +1,6 @@
 import type { ElementType } from 'react';
 import AccountBalanceOutlined from '@mui/icons-material/AccountBalanceOutlined';
+import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import SavingsOutlined from '@mui/icons-material/SavingsOutlined';
 import DonutLargeOutlined from '@mui/icons-material/DonutLargeOutlined';
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
@@ -19,6 +20,9 @@ import { depositsWorkspace } from '@/modules/deposits/deposits-module';
 import { depositsNavigationItems } from '@/modules/deposits/deposits-navigation';
 import { depositsLanding, holdsDepositsAccess } from '@/modules/deposits/deposits-permissions';
 import { membersLanding } from '@/modules/members/members-landing';
+import { loansWorkspace } from '@/modules/lending/loans-module';
+import { loansNavigationItems } from '@/modules/lending/loans-navigation';
+import { holdsLoansAccess, loansLanding } from '@/modules/lending/loans-permissions';
 import { membersWorkspace } from '@/modules/members/members-module';
 import { membersNavigationItems } from '@/modules/members/members-navigation';
 import { holdsMembersAccess } from '@/modules/members/members-permissions';
@@ -30,7 +34,7 @@ import { sharesNavigationItems } from '@/modules/shares/shares-navigation';
 import { holdsSharesAccess, sharesLanding } from '@/modules/shares/shares-permissions';
 
 export type TenantModuleId =
-  'members' | 'shares' | 'deposits' | 'payments' | 'accounting' | 'administration';
+  'members' | 'shares' | 'deposits' | 'loans' | 'payments' | 'accounting' | 'administration';
 
 interface TenantModule {
   id: TenantModuleId;
@@ -97,6 +101,16 @@ export const TENANT_MODULES: readonly TenantModule[] = [
     preferred: ['/deposits/accounts', '/deposits/products'],
     opens: holdsDepositsAccess,
     landing: depositsLanding,
+  },
+  {
+    ...loansWorkspace,
+    description: 'Loan products and their rules',
+    icon: RequestQuoteOutlined,
+    root: '/loans',
+    navigation: loansNavigationItems,
+    preferred: ['/loans/products'],
+    opens: holdsLoansAccess,
+    landing: loansLanding,
   },
   {
     ...paymentsWorkspace,

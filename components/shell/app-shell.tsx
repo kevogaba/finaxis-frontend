@@ -14,6 +14,7 @@ import { administrationNavigationItems } from '@/modules/administration/administ
 import { HOME_PATH } from '@/modules/home/landing';
 import type { TenantModuleId } from '@/modules/home/tenant-modules';
 import { depositsNavigationItems } from '@/modules/deposits/deposits-navigation';
+import { loansNavigationItems } from '@/modules/lending/loans-navigation';
 import { membersNavigationItems } from '@/modules/members/members-navigation';
 import { paymentsNavigationItems } from '@/modules/payments/payments-navigation';
 import { sharesNavigationItems } from '@/modules/shares/shares-navigation';
@@ -35,6 +36,7 @@ const NAVIGATION: Record<WorkspaceId, readonly WorkspaceNavigationItem[]> = {
   members: membersNavigationItems,
   shares: sharesNavigationItems,
   deposits: depositsNavigationItems,
+  loans: loansNavigationItems,
   payments: paymentsNavigationItems,
   home: [],
 };

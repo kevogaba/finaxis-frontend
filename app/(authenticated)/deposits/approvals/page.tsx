@@ -20,7 +20,7 @@ import {
   describeDepositApproval,
 } from '@/modules/deposits/approvals/deposit-approval-rules';
 import { listDepositApprovals } from '@/modules/deposits/approvals/deposit-approval-service';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { depositsWorkspace } from '@/modules/deposits/deposits-module';
 import { formatMoney } from '@/modules/deposits/products/deposit-product-rules';
 import { readPeople } from '@/modules/members/changes/change-people';
@@ -41,7 +41,7 @@ export default async function DepositApprovalsPage({ searchParams }: DepositAppr
   const kinds = decidableDepositKinds(holder);
   if (kinds.length === 0) {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={`${depositsWorkspace.name} · Approvals`}
         title="Approvals"
         problem={null}

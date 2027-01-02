@@ -8,9 +8,9 @@ import { RecordHero } from '@/components/data-display/record-hero';
 import { RecordTabs } from '@/components/data-display/record-tabs';
 import { TabContent } from '@/components/data-display/tab-content';
 import { load } from '@/lib/api/load';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
-import { ProductStatus } from '@/modules/deposits/products/components/product-status';
+import { ProductStatus } from '@/components/data-display/product-status';
 import {
   dailyInterestPath,
   newRulesPath,
@@ -42,14 +42,14 @@ export default async function DepositProductLayout({
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
   const eyebrow = 'Deposits and savings · Products';
   if (!viewsProducts(holder, family)) {
-    return <DepositProblemPage eyebrow={eyebrow} title="Product" problem={null} />;
+    return <RecordProblemPage eyebrow={eyebrow} title="Product" problem={null} />;
   }
   const [product, current] = await Promise.all([
     load(getDepositProduct(family, productId)),
     load(getCurrentRules(family, productId, holder)),
   ]);
   if (!product.ok) {
-    return <DepositProblemPage eyebrow={eyebrow} title="Product" problem={product.problem} />;
+    return <RecordProblemPage eyebrow={eyebrow} title="Product" problem={product.problem} />;
   }
   const { name, code, type } = product.value;
   const { name: familyName, productsPath } = familyInfo(family);

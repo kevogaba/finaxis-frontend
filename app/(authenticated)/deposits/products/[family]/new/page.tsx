@@ -4,7 +4,7 @@ import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { familyOfSlug } from '@/modules/deposits/families';
 import { DepositProductForm } from '@/modules/deposits/products/components/deposit-product-form';
 import { proposesProducts } from '@/modules/deposits/products/deposit-product-rules';
@@ -26,7 +26,7 @@ export default async function NewDepositProductPage({
   const title = family === 'savings' ? 'New savings product' : 'New member deposit product';
   if (!proposesProducts(permissionHolder(selected.profile), family)) {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={EYEBROW}
         title={title}
         problem={null}

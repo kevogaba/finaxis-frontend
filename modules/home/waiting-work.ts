@@ -101,6 +101,8 @@ const READERS: Record<TenantModuleId, (holder: PermissionHolder) => Promise<Wait
   // No read counts the terms that wait across products (docs/backend-share-gaps.md, SG-1).
   shares: () => Promise.resolve({ kind: 'none' }),
   deposits: depositApprovals,
+  // No read counts the rules that wait across products (docs/backend-lending-gaps.md, LG-1).
+  loans: () => Promise.resolve({ kind: 'none' }),
   payments: paymentApprovals,
   accounting: accountingApprovals,
   administration: administrationApprovals,

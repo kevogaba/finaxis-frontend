@@ -1,9 +1,17 @@
-import { StatusChip } from '@/components/data-display/status-chip';
+import { StatusChip } from './status-chip';
 import { formatBusinessDate } from '@/lib/format';
-import type { CurrentRules } from '../deposit-product-rules';
 
-/** Whether members can save in a product now, and whether a change to it waits. */
-export function ProductStatus({ current }: { current: CurrentRules }) {
+interface ProductStatusProps {
+  /** The versions of a product's rules that matter now. */
+  current: {
+    inForce: object | null;
+    next: { effectiveFrom: string } | null;
+    pending: object | null;
+  };
+}
+
+/** Whether a product is on offer now, and whether a change to it waits. */
+export function ProductStatus({ current }: ProductStatusProps) {
   const { inForce, next, pending } = current;
   return (
     <>

@@ -44,6 +44,12 @@ describe('resolveWorkspace', () => {
     expect(resolveWorkspace('/deposits/products', administrationModule)).toEqual(deposits);
   });
 
+  it('resolves /loans and its pages to the Loans workspace', () => {
+    const loans = { id: 'loans', name: 'Loans' };
+    expect(resolveWorkspace('/loans', administrationModule)).toEqual(loans);
+    expect(resolveWorkspace('/loans/products', administrationModule)).toEqual(loans);
+  });
+
   it('resolves /shares and its pages to the Shares workspace', () => {
     const shares = { id: 'shares', name: 'Shares' };
     expect(resolveWorkspace('/shares', administrationModule)).toEqual(shares);

@@ -462,6 +462,31 @@ const GUARDED_SWITCHES = [
     'Require maker-checker for unclaimed savings',
     'When on, the person who proposed that unclaimed savings go to the authority or to the reserve cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.',
   ],
+  [
+    'require_maker_checker_for_loan_policies',
+    'Require maker-checker for loan approval policies',
+    'When on, the person who proposed who approves which loans cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.',
+  ],
+  [
+    'require_maker_checker_for_loan_products',
+    'Require maker-checker for loan products',
+    'When on, the person who proposed the terms of a loan product cannot approve them. Turning it off lets them, if they may approve; each such approval is audited as high severity, and SASRA expects a second person.',
+  ],
+  [
+    'require_maker_checker_for_loan_insiders',
+    'Require maker-checker for the insider register',
+    'When on, the person who proposed an entry of the insider register, or its end, cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity. The register decides which loans need the board, so SASRA expects a second person.',
+  ],
+  [
+    'require_maker_checker_for_core_capital',
+    'Require maker-checker for core capital figures',
+    'When on, the person who stated the core capital cannot approve it. Turning it off lets them, if they may approve; each such approval is audited as high severity. The figure limits what one member may borrow, so SASRA expects a second person.',
+  ],
+  [
+    'require_maker_checker_for_loan_waivers',
+    'Require maker-checker for loan waivers',
+    'When on, the person who asked to waive a penalty, a charge or interest of a loan cannot approve it. Turning it off lets them, if they may approve and have a limit for it; each such approval is audited as high severity. A waiver is income the society gives up, so SASRA expects a second person.',
+  ],
 ] as const;
 for (const [key, label, description] of GUARDED_SWITCHES) {
   CATALOGUE.set(key, {

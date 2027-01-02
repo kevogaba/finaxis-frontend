@@ -12,6 +12,7 @@ const ALLOWED_PREFIXES = [
   '/members',
   '/shares',
   '/deposits',
+  '/loans',
   '/payments',
   '/platform-admin',
   '/profile',

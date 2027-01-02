@@ -1,5 +1,8 @@
 import { numberSeededStaff } from './staff-number.mts';
 import type {
+  FakeLendingDecision,
+  FakeLoanPolicy,
+  FakeLoanProductVersion,
   FakeDataKey,
   FakeBusinessCalendarClosure,
   FakeConfigurationChange,
@@ -79,6 +82,7 @@ import type {
   FakeUser,
   RunState,
 } from './state.mts';
+import type { FakeLoanTerms } from './loan-terms.mts';
 import { sideOf } from './member-change-side.mts';
 
 export const IDS = {
@@ -5274,6 +5278,278 @@ function depositsScenario(pendingProposer?: string): RunState {
         ...(['CHILDREN', 'HOLIDAY', 'FIXED', 'CALL'] as const),
       ],
     },
+    tenantSettings: [...state.tenantSettings, storedSetting('payments_through_receipts', 'true')],
+  };
+}
+
+/** `loan_product`, `loan_product_version` (V139) and `approval_policy` (V138), in the 64 block. */
+export const LOAN_IDS = {
+  normal: '64000000-0000-4000-8000-000000000001',
+  emergency: '64000000-0000-4000-8000-000000000002',
+  /** Created, with no rules yet. */
+  school: '64000000-0000-4000-8000-000000000003',
+  normalFirst: '64000000-0000-4000-8000-000000000011',
+  normalApproved: '64000000-0000-4000-8000-000000000012',
+  emergencyApproved: '64000000-0000-4000-8000-000000000013',
+  /** The pending version of `loans-pending` and its like. */
+  normalPending: '64000000-0000-4000-8000-000000000014',
+  mappingSet: '64000000-0000-4000-8000-000000000021',
+  /** Approved, and mapping no account for loans. */
+  otherMappingSet: '64000000-0000-4000-8000-000000000022',
+  policy: '64000000-0000-4000-8000-000000000031',
+  /** A policy of its own code that waits for a second person. */
+  pendingPolicy: '64000000-0000-4000-8000-000000000032',
+} as const;
+
+const LOAN_TERMS: FakeLoanTerms = {
+  amount_min: '5000',
+  amount_max: '500000',
+  interest: {
+    method: 'REDUCING_ANNUITY',
+    annual_rate: '12',
+    late_interest: 'ACTUAL_BALANCE',
+    day_count: 'ACTUAL_365',
+  },
+  repayment: {
+    frequency: 'MONTHLY',
+    instalments_min: 3,
+    instalments_max: 36,
+    principal_grace: 0,
+    interest_grace: 0,
+    due_day: 5,
+    first_instalment_days: 15,
+    rounding_step: '1',
+    allocation_order: ['PENALTY', 'FEE', 'INTEREST', 'PRINCIPAL'],
+    prepayment_mode: 'REDUCE_TERM',
+  },
+  appraisal: {
+    rules: [
+      { type: 'DEPOSIT_MULTIPLE', limit: '3' },
+      { type: 'NET_PAY', limit: '33' },
+      { type: 'TENURE', limit: '6' },
+    ],
+    route: ['APPRAISAL', 'EMPLOYER_CONFIRMATION'],
+    new_member_months: 12,
+  },
+  security: [{ kind: 'DEPOSITS', cover_percent: '30' }],
+  charges: [
+    {
+      code: 'PROCESSING',
+      name: 'Processing fee',
+      basis: 'PERCENT',
+      value: '1',
+      minimum: '200',
+      maximum: '5000',
+      timing: 'DEDUCTED',
+      role: 'FEES',
+    },
+    {
+      code: 'INSURANCE',
+      name: 'Loan insurance',
+      basis: 'PERCENT',
+      value: '0.5',
+      minimum: null,
+      maximum: null,
+      timing: 'DEDUCTED',
+      role: 'INSURANCE_PAYABLE',
+    },
+  ],
+  penalty: {
+    basis: 'PERCENT',
+    value: '5',
+    base: 'INSTALMENT',
+    grace_days: 7,
+    monthly: true,
+    maximum: '2000',
+  },
+  offer: { acceptance_methods: ['SIGNED_AGREEMENT'], days: 14 },
+  top_up_allowed: true,
+  tranches_allowed: false,
+  authority_approval_reference: null,
+  mapping_set_id: LOAN_IDS.mappingSet,
+  approval_policy_id: LOAN_IDS.policy,
+};
+
+const lendingDecision = (
+  status: FakeLendingDecision['status'],
+  proposedBy: string = IDS.checker,
+): FakeLendingDecision => ({
+  status,
+  proposedBy,
+  proposedAt: '2026-07-02T09:00:00Z',
+  decidedBy: status === 'PENDING' ? null : IDS.jane,
+  decidedAt: status === 'PENDING' ? null : '2026-07-03T09:00:00Z',
+  decisionReason: null,
+});
+
+const loanRules = (
+  version: Omit<FakeLoanProductVersion, 'effectiveTo' | 'rowVersion'> & { effectiveTo?: string },
+): FakeLoanProductVersion => ({
+  ...version,
+  effectiveTo: version.effectiveTo ?? null,
+  rowVersion: version.decision.status === 'PENDING' ? 0 : 1,
+});
+
+/** Normal loans with two versions, emergency loans with one, and school fees loans without rules.
+ * Payments go through receipts, which loans need, and the by-laws allow three times the deposits. */
+function loansScenario(pendingProposer?: string): RunState {
+  const state = withAdminPermission(
+    bylawsScenario(),
+    'account_mapping.view',
+    'loan_policy.view',
+    'loan_product.view',
+    'loan_product.propose',
+    'loan_product.approve',
+  );
+  const product = (id: string, code: string, name: string) => ({
+    id,
+    organisationId: IDS.greenfield,
+    code,
+    name,
+    currencyCode: 'KES',
+  });
+  const mappingSet = (id: string, code: string, name: string, roles: readonly string[]) => ({
+    id,
+    code,
+    name,
+    description: null,
+    status: 'APPROVED',
+    statusReason: null,
+    createdBy: IDS.checker,
+    submittedBy: IDS.checker,
+    submittedAt: '2026-06-01T08:00:00Z',
+    decidedBy: IDS.jane,
+    decidedAt: '2026-06-01T09:00:00Z',
+    retiredBy: null,
+    retiredAt: null,
+    rowVersion: 2,
+    mappings: Object.fromEntries(roles.map((role) => [role, `account of ${role}`])),
+  });
+  const policy = (
+    id: string,
+    code: string,
+    name: string,
+    status: FakeLendingDecision['status'],
+  ): FakeLoanPolicy => ({
+    id,
+    organisationId: IDS.greenfield,
+    code,
+    name,
+    versionNumber: 1,
+    effectiveFrom: '2025-01-01',
+    effectiveTo: null,
+    currencyCode: 'KES',
+    stages: [
+      {
+        sequence: 1,
+        stage_type: 'APPROVAL',
+        band_from: '0.00',
+        band_to: '100000.00',
+        flags: [],
+        scope: 'BRANCH',
+        quorum: 1,
+        rejection_rule: 'ANY_REJECTS',
+        may_override_appraisal: false,
+      },
+      {
+        sequence: 2,
+        stage_type: 'COMMITTEE',
+        band_from: '100000.00',
+        band_to: null,
+        flags: [],
+        scope: 'TENANT',
+        quorum: 3,
+        rejection_rule: 'MAJORITY',
+        may_override_appraisal: true,
+      },
+    ],
+    decision: lendingDecision(status),
+    rowVersion: status === 'PENDING' ? 0 : 1,
+  });
+  const versions = [
+    loanRules({
+      id: LOAN_IDS.normalFirst,
+      productId: LOAN_IDS.normal,
+      versionNumber: 1,
+      effectiveFrom: '2025-01-01',
+      effectiveTo: '2025-12-31',
+      terms: { ...LOAN_TERMS, interest: { ...LOAN_TERMS.interest, annual_rate: '14' } },
+      decision: lendingDecision('SUPERSEDED'),
+    }),
+    loanRules({
+      id: LOAN_IDS.normalApproved,
+      productId: LOAN_IDS.normal,
+      versionNumber: 2,
+      effectiveFrom: '2026-01-01',
+      terms: LOAN_TERMS,
+      decision: lendingDecision('APPROVED'),
+    }),
+    loanRules({
+      id: LOAN_IDS.emergencyApproved,
+      productId: LOAN_IDS.emergency,
+      versionNumber: 1,
+      effectiveFrom: '2026-01-01',
+      terms: {
+        ...LOAN_TERMS,
+        amount_min: '1000',
+        amount_max: '50000',
+        interest: {
+          ...LOAN_TERMS.interest,
+          method: 'FLAT',
+          annual_rate: '10',
+          late_interest: 'AS_SCHEDULED',
+        },
+        repayment: { ...LOAN_TERMS.repayment, instalments_min: 1, instalments_max: 12 },
+        appraisal: {
+          rules: [{ type: 'DEPOSIT_MULTIPLE', limit: '2' }],
+          route: ['APPRAISAL', 'SECURITY_CONFIRMATION'],
+          new_member_months: null,
+        },
+        security: [{ kind: 'GUARANTORS', cover_percent: '100' }],
+        charges: [],
+        penalty: null,
+        top_up_allowed: false,
+      },
+      decision: lendingDecision('APPROVED'),
+    }),
+  ];
+  if (pendingProposer !== undefined) {
+    versions.push(
+      loanRules({
+        id: LOAN_IDS.normalPending,
+        productId: LOAN_IDS.normal,
+        versionNumber: 3,
+        effectiveFrom: '2026-10-01',
+        terms: {
+          ...LOAN_TERMS,
+          amount_max: '750000',
+          interest: { ...LOAN_TERMS.interest, annual_rate: '13' },
+          repayment: { ...LOAN_TERMS.repayment, instalments_max: 48 },
+          tranches_allowed: true,
+        },
+        decision: lendingDecision('PENDING', pendingProposer),
+      }),
+    );
+  }
+  return {
+    ...state,
+    mappingSets: [
+      mappingSet(LOAN_IDS.mappingSet, 'LOANS', 'Member loans', [
+        ...['PRINCIPAL', 'INTEREST_RECEIVABLE', 'INTEREST_INCOME', 'FEE_RECEIVABLE'],
+        ...['FEE_INCOME', 'PENALTY_INCOME', 'INSURANCE_PAYABLE'],
+      ]),
+      mappingSet(LOAN_IDS.otherMappingSet, 'SHARES', 'Member shares', ['SHARE_CAPITAL']),
+    ],
+    loanPolicies: [
+      policy(LOAN_IDS.policy, 'STANDARD', 'Standard loans', 'APPROVED'),
+      policy(LOAN_IDS.pendingPolicy, 'LARGE', 'Large loans', 'PENDING'),
+    ],
+    loanProducts: [
+      product(LOAN_IDS.normal, 'NORMAL', 'Normal loan'),
+      product(LOAN_IDS.emergency, 'EMERGENCY', 'Emergency loan'),
+      product(LOAN_IDS.school, 'SCHOOL', 'School fees loan'),
+    ],
+    loanProductVersions: versions,
     tenantSettings: [...state.tenantSettings, storedSetting('payments_through_receipts', 'true')],
   };
 }
@@ -10764,6 +11040,29 @@ const BUILDERS = {
   'deposits-no-mapping-sets': () => ({ ...depositsScenario(), mappingSets: [] }),
   'deposits-no-receipts': () => ({
     ...depositsScenario(),
+    tenantSettings: greenfieldTenant().tenantSettings,
+  }),
+  // #605 and #606: loan products, their rules, and the approval rules they name.
+  loans: () => loansScenario(),
+  'loans-pending': () => loansScenario(IDS.checker),
+  'loans-own-pending': () => loansScenario(IDS.jane),
+  'loans-self-approval': () => {
+    const state = loansScenario(IDS.jane);
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        storedSetting('require_maker_checker_for_loan_products', 'false'),
+      ],
+    };
+  },
+  'loans-reader': () =>
+    withoutPermission(loansScenario(IDS.checker), 'loan_product.propose', 'loan_product.approve'),
+  'loans-empty': () => ({ ...loansScenario(), loanProducts: [], loanProductVersions: [] }),
+  'loans-no-mapping-sets': () => ({ ...loansScenario(), mappingSets: [] }),
+  'loans-no-policies': () => ({ ...loansScenario(), loanPolicies: [] }),
+  'loans-no-receipts': () => ({
+    ...loansScenario(),
     tenantSettings: greenfieldTenant().tenantSettings,
   }),
   // #588 and #594: the members' accounts, read tenant-wide, at Head Office only, savings alone, and

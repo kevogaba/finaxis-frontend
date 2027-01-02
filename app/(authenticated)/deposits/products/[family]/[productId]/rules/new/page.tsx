@@ -10,7 +10,7 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { readReceiptsOnly } from '@/modules/administration/settings/settings-service';
-import { DepositProblemPage } from '@/modules/deposits/components/deposit-problem';
+import { RecordProblemPage } from '@/components/data-display/record-problem';
 import { familyInfo, familyOfSlug } from '@/modules/deposits/families';
 import { ProductRulesForm } from '@/modules/deposits/products/components/product-rules-form';
 import { ReceiptsNeeded } from '@/modules/deposits/products/components/receipts-needed';
@@ -42,7 +42,7 @@ export default async function NewRulesPage({ params }: NewRulesPageProps) {
   const { name: familyName } = familyInfo(family);
   if (!proposesProducts(holder, family)) {
     return (
-      <DepositProblemPage
+      <RecordProblemPage
         eyebrow={familyName}
         title="Set rules"
         problem={null}
@@ -57,7 +57,7 @@ export default async function NewRulesPage({ params }: NewRulesPageProps) {
     readReceiptsOnly(holder),
   ]);
   if (!product.ok) {
-    return <DepositProblemPage eyebrow={familyName} title="Product" problem={product.problem} />;
+    return <RecordProblemPage eyebrow={familyName} title="Product" problem={product.problem} />;
   }
   const approved = current.ok ? current.value.approved : null;
   const page = (content: ReactNode) => (

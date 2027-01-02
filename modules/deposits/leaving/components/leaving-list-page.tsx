@@ -22,7 +22,7 @@ import type { Page } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { viewsPayouts } from '@/modules/payments/payments-permissions';
-import { DepositProblem } from '../../components/deposit-problem';
+import { RecordProblem } from '@/components/data-display/record-problem';
 import { familyInfo, type DepositFamily } from '../../families';
 import { OFFSET_STATUSES, REFUND_STATUSES } from '../leaving-contract';
 import {
@@ -134,7 +134,7 @@ export async function RefundListPage({ searchParams }: LeavingListPageProps) {
   if (selected.kind !== 'resolved') return null;
   const holder = permissionHolder(selected.profile);
   const query = parseLeavingQuery(params, holder);
-  if (query === null) return <DepositProblem subject="Refunds" problem={null} />;
+  if (query === null) return <RecordProblem subject="Refunds" problem={null} />;
   const { family, refundStatus: status } = query;
   const [read, timeZone, branches] = await Promise.all([
     load(listRefunds(family, { ...query, status })),
@@ -184,7 +184,7 @@ export async function OffsetListPage({ searchParams }: LeavingListPageProps) {
   const selected = await getCurrentContextProfile();
   const holder = permissionHolder(selected.kind === 'resolved' ? selected.profile : undefined);
   const query = parseLeavingQuery(params, holder);
-  if (query === null) return <DepositProblem subject="Loan offsets" problem={null} />;
+  if (query === null) return <RecordProblem subject="Loan offsets" problem={null} />;
   const { family, offsetStatus: status } = query;
   const [read, timeZone] = await Promise.all([
     load(listOffsets(family, { ...query, status })),
