@@ -64,21 +64,26 @@ export const ROLE_STEPS = [
   },
   {
     label: 'Fees',
-    helper: 'Charges and penalties',
-    roles: ['FEES', 'FEES_RECEIVABLE', 'PENALTY_INCOME'],
+    helper: 'Charges, penalties and premiums',
+    roles: ['FEES', 'FEES_RECEIVABLE', 'PENALTY_INCOME', 'INSURANCE_PAYABLE'],
   },
   {
     label: "Members' money",
     helper: 'Savings, shares and what is owed to members',
     roles: [
       'MEMBER_DEPOSITS',
+      'SAVINGS_DEPOSITS',
       'SHARE_CAPITAL',
       'INTEREST_EXPENSE',
       'INTEREST_PAYABLE',
-      'DIVIDEND_RESERVE',
       'MEMBER_PAYABLE',
       'TAX_PAYABLE',
     ],
+  },
+  {
+    label: 'Reserves',
+    helper: 'Surplus and savings set aside',
+    roles: ['DIVIDEND_RESERVE', 'DEPOSIT_INTEREST_RESERVE', 'UNCLAIMED_RESERVE'],
   },
 ] as const satisfies readonly (WizardStep & { roles: readonly AccountRoleCode[] })[];
 
@@ -102,7 +107,7 @@ interface MappingSetFormProps {
 }
 
 /**
- * Create or edit a mapping set: the text fields, then one optional account for each of the 24
+ * Create or edit a mapping set: the text fields, then one optional account for each of the 28
  * roles, a few on each step. One idempotency key per mount, so a retry replays. A save replaces every account.
  */
 export function MappingSetForm({

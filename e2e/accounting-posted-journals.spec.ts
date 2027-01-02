@@ -586,6 +586,8 @@ test.describe('posted journals: access', () => {
     await expect(page.getByRole('option', { name: 'All branches', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
+    // This reader can't see the business date, so the list opens on the real year: name the seed's.
+    await visit(page, `${LIST}?${WINDOW}`, LIST_HEADING);
     await expect(mainText(page, '16 journals on this page')).toBeVisible();
     await expectEntries(page, HEAD_OFFICE);
   });

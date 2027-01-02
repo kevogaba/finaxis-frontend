@@ -78,7 +78,7 @@ describe('MappingSetForm', () => {
       '1002 · Loans (KES)',
     ]);
     await user.keyboard('{Escape}');
-    await goTo(user, "Members' money");
+    await goTo(user, 'Reserves');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     await waitFor(() => {
       expect(createMappingSetAction).toHaveBeenCalledOnce();
@@ -93,7 +93,7 @@ describe('MappingSetForm', () => {
     show();
     await user.type(screen.getByRole('textbox', { name: 'Code' }), 'KE-1');
     await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Kenya');
-    await goTo(user, "Members' money");
+    await goTo(user, 'Reserves');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     expect(await screen.findByText('Choose an account for at least one role.')).toBeInTheDocument();
     expect(createMappingSetAction).not.toHaveBeenCalled();
@@ -111,11 +111,11 @@ describe('MappingSetForm', () => {
     expect(screen.getByText(/can't be used for this role any more/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText(/One role has an account it can't use/)).toBeInTheDocument();
-    expect(screen.getByText('Step 2 of 5')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 6')).toBeInTheDocument();
 
     await user.click(screen.getByRole('combobox', { name: 'Cash' }));
     await user.click(screen.getByRole('option', { name: /1001/ }));
-    await goTo(user, "Members' money");
+    await goTo(user, 'Reserves');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(amendMappingSetAction).toHaveBeenCalledOnce();
@@ -137,7 +137,7 @@ describe('MappingSetForm', () => {
       JSON.parse(
         (amendMappingSetAction.mock.calls[call]?.[2] as FormData).get('accounts') as string,
       ) as unknown;
-    await goTo(user, "Members' money");
+    await goTo(user, 'Reserves');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(amendMappingSetAction).toHaveBeenCalledTimes(1);
@@ -148,12 +148,12 @@ describe('MappingSetForm', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
     });
-    for (const label of ['Fees', 'Loans', 'Cash']) {
+    for (const label of ["Members' money", 'Fees', 'Loans', 'Cash']) {
       await user.click(screen.getByRole('button', { name: 'Back' }));
       expect(await screen.findByRole('heading', { level: 2, name: label })).toBeInTheDocument();
     }
     await user.clear(screen.getByRole('combobox', { name: 'Cash' }));
-    await goTo(user, "Members' money");
+    await goTo(user, 'Reserves');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(amendMappingSetAction).toHaveBeenCalledTimes(2);
@@ -172,10 +172,10 @@ describe('MappingSetForm', () => {
     const user = userEvent.setup();
     show({ initial: { name: 'Kenya', description: '', accounts: { CASH: uuid(1) } } });
     await user.type(screen.getByRole('textbox', { name: 'Code' }), 'KE-1');
-    await goTo(user, "Members' money");
+    await goTo(user, 'Reserves');
     await user.click(screen.getByRole('button', { name: 'Create draft' }));
     expect(await screen.findByText('Another set has this code.')).toBeInTheDocument();
-    expect(screen.getByText('Step 1 of 5')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument();
   });
 
   it('says when the chart has more accounts than the lists offer', async () => {

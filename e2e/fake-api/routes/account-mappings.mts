@@ -52,6 +52,7 @@ const ROLES: Readonly<Record<string, RoleRule>> = {
   FEES_RECEIVABLE: rule('ASSET', true),
   PENALTY_INCOME: rule('INCOME'),
   MEMBER_DEPOSITS: rule('LIABILITY', true),
+  SAVINGS_DEPOSITS: rule('LIABILITY', true),
   SHARE_CAPITAL: rule('EQUITY LIABILITY', true),
   INTEREST_EXPENSE: rule('EXPENSE'),
   INTEREST_PAYABLE: rule('LIABILITY', true),
@@ -61,11 +62,14 @@ const ROLES: Readonly<Record<string, RoleRule>> = {
   RECOVERY_INCOME: rule('INCOME'),
   CLEARING: { ...rule('ASSET LIABILITY'), alsoDesignated: 'RECEIPTS_CLEARING' },
   DIVIDEND_RESERVE: rule('EQUITY'),
+  DEPOSIT_INTEREST_RESERVE: rule('EQUITY'),
+  UNCLAIMED_RESERVE: rule('EQUITY'),
   MEMBER_PAYABLE: rule('LIABILITY', true),
   PAYOUTS_CLEARING: { ...rule('ASSET LIABILITY'), designation: 'PAYOUTS_CLEARING' },
   CASH_OVER_SHORT: { ...rule('INCOME EXPENSE'), designation: 'CASH_OVER_SHORT' },
   TRANSIT: rule('ASSET'),
   SUSPENSE: rule('LIABILITY', true),
+  INSURANCE_PAYABLE: rule('LIABILITY'),
 };
 export const ACCOUNT_ROLE_NAMES: readonly string[] = Object.keys(ROLES);
 

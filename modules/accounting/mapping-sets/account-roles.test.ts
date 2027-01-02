@@ -29,7 +29,7 @@ const account = (overrides: Partial<MappableAccount> = {}): MappableAccount => (
 });
 
 describe('account roles', () => {
-  it("pins the platform's 24 roles, their classes and the control rule, in its order", () => {
+  it("pins the platform's 28 roles, their classes and the control rule, in its order", () => {
     expect(
       ACCOUNT_ROLES.map(
         (role) => `${role.value} ${role.classes.join('/')}${role.control ? ' control' : ''}`,
@@ -45,6 +45,7 @@ describe('account roles', () => {
       'FEES_RECEIVABLE ASSET control',
       'PENALTY_INCOME INCOME',
       'MEMBER_DEPOSITS LIABILITY control',
+      'SAVINGS_DEPOSITS LIABILITY control',
       'SHARE_CAPITAL EQUITY/LIABILITY control',
       'INTEREST_EXPENSE EXPENSE',
       'INTEREST_PAYABLE LIABILITY control',
@@ -54,11 +55,14 @@ describe('account roles', () => {
       'RECOVERY_INCOME INCOME',
       'CLEARING ASSET/LIABILITY',
       'DIVIDEND_RESERVE EQUITY',
+      'DEPOSIT_INTEREST_RESERVE EQUITY',
+      'UNCLAIMED_RESERVE EQUITY',
       'MEMBER_PAYABLE LIABILITY control',
       'PAYOUTS_CLEARING ASSET/LIABILITY',
       'CASH_OVER_SHORT INCOME/EXPENSE',
       'TRANSIT ASSET',
       'SUSPENSE LIABILITY control',
+      'INSURANCE_PAYABLE LIABILITY',
     ]);
   });
 
