@@ -68,7 +68,7 @@ describe('MemberApproveButton', () => {
     // The row's label is short; its name says whom it approves (WCAG 2.4.6).
     await user.click(screen.getByRole('button', { name: 'Approve Otieno Ouma' }));
     const dialog = screen.getByRole('dialog', { name: 'Approve Otieno Ouma?' });
-    expect(dialog).toHaveAccessibleDescription(expect.stringContaining(CHECKER_AUDIT_NOTE));
+    expect(dialog).toHaveAccessibleDescription(new RegExp(RegExp.escape(CHECKER_AUDIT_NOTE)));
     const remark = within(dialog).getByRole('textbox', { name: 'Remark (optional)' });
     expect(remark).not.toBeRequired();
     await user.type(remark, 'First teller');
@@ -147,7 +147,7 @@ describe('BranchCheckerActions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Activate Nakuru Branch' }));
     const dialog = screen.getByRole('dialog', { name: 'Activate Nakuru Branch?' });
-    expect(dialog).toHaveAccessibleDescription(expect.stringContaining(CHECKER_AUDIT_NOTE));
+    expect(dialog).toHaveAccessibleDescription(new RegExp(RegExp.escape(CHECKER_AUDIT_NOTE)));
     expect(within(dialog).getByRole('textbox', { name: 'Reason (optional)' })).not.toBeRequired();
     await user.click(within(dialog).getByRole('button', { name: 'Activate' }));
 

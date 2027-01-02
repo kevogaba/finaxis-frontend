@@ -66,7 +66,9 @@ describe('OpeningImportForm', () => {
     show();
     choose('code,amount\n1,2');
     const alert = (await screen.findByText(/expected header/)).closest('[role="alert"]');
-    await waitFor(() => expect(alert).toHaveFocus());
+    await waitFor(() => {
+      expect(alert).toHaveFocus();
+    });
     expect(importButton()).toBeNull();
   });
 

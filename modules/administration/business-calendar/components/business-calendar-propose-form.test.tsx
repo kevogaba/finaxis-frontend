@@ -50,9 +50,9 @@ describe('BusinessCalendarProposeForm', () => {
     await user.type(screen.getByLabelText(/^Closure date/), '2026-12-01');
     await user.type(screen.getByLabelText(/^Reason/), 'Year-end freeze');
     await user.click(screen.getByRole('button', { name: 'Propose closure' }));
-    await waitFor(() =>
-      expect(screen.getByLabelText(/^Closure date/)).toHaveAttribute('aria-invalid', 'true'),
-    );
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Closure date/)).toHaveAttribute('aria-invalid', 'true');
+    });
   });
 
   it('says the branch list is capped when the index held more than it can read', () => {
@@ -113,9 +113,9 @@ describe('BusinessCalendarProposeForm', () => {
     await user.type(screen.getByLabelText(/^Closure date/), '2026-12-01');
     await user.click(screen.getByRole('button', { name: 'Propose closure' }));
 
-    await waitFor(() =>
-      expect(screen.getByLabelText(/^Reason/)).toHaveAttribute('aria-invalid', 'true'),
-    );
+    await waitFor(() => {
+      expect(screen.getByLabelText(/^Reason/)).toHaveAttribute('aria-invalid', 'true');
+    });
     expect(action).not.toHaveBeenCalled();
   });
 
