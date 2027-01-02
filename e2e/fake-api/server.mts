@@ -14,6 +14,7 @@ import { shareBuildupRoutes } from './routes/share-buildup.mts';
 import { shareRequestRoutes } from './routes/share-requests.mts';
 import { shareAccountRoutes } from './routes/share-accounts.mts';
 import { depositOpeningRoutes } from './routes/deposit-openings.mts';
+import { loanApplicationRoutes } from './routes/loan-applications.mts';
 import { loanOpeningRoutes } from './routes/loan-openings.mts';
 import { shareOpeningRoutes } from './routes/share-openings.mts';
 import { depositAccountRoutes } from './routes/deposit-accounts.mts';
@@ -110,6 +111,7 @@ const routes: Route[] = [
   ...coreCapitalRoutes,
   ...loanProductRoutes,
   ...loanRoutes,
+  ...loanApplicationRoutes,
   ...savingsWithdrawalRoutes,
   ...shareProductRoutes,
   ...shareOpeningRoutes,

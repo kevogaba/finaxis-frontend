@@ -1,9 +1,11 @@
+import { applicationIdOf, seededApplication } from './loan-application-seed.mts';
 import { loanIdOf, loanMovement, loanPayoutId, planLines, seededLoan } from './loan-seed.mts';
 import type { SeededLoan } from './loan-seed.mts';
 import { numberSeededStaff } from './staff-number.mts';
 import type {
   FakeLendingDecision,
   FakeLoan,
+  FakeLoanApplication,
   FakeLoanInsider,
   FakeLoanPolicy,
   FakeCoreCapital,
@@ -5880,6 +5882,168 @@ function loanAccountsScenario(...codes: string[]): RunState {
   };
 }
 
+/** Applications at every point of their way, by number. */
+export const APPLICATION_IDS = {
+  /** Jane's own, for the recorded member, with a question left open. */
+  draft: applicationIdOf(101),
+  /** The checker's, sent back to them. */
+  sentBack: applicationIdOf(102),
+  /** Daudi's, who is on the board: at the appraisal, and past its last day. */
+  overdue: applicationIdOf(103),
+  /** Esther's, written down by Jane: at the approval, to be decided tomorrow. */
+  own: applicationIdOf(104),
+  /** Of another branch, at the committee. */
+  westlands: applicationIdOf(105),
+  offered: applicationIdOf(106),
+  accepted: applicationIdOf(107),
+  refused: applicationIdOf(108),
+} as const;
+export const APPLICATION_PAPER_ID = '64600000-0000-4000-8000-000000000001';
+
+function loanApplicationsSeed(): FakeLoanApplication[] {
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const emergency = { productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved };
+  const here = { branchId: IDS.headOffice };
+  const byChecker = { ...here, capturedBy: IDS.checker };
+  const byJane = { ...here, capturedBy: IDS.jane };
+  const passed = (type: 'APPRAISAL' | 'EMPLOYER_CONFIRMATION', by: string = IDS.checker) => ({
+    type,
+    status: 'PASSED' as const,
+    decided: { decided_by: by, outcome: 'CONFIRM' as const },
+  });
+  const form = {
+    id: APPLICATION_PAPER_ID,
+    type: 'APPLICATION_FORM',
+    contentType: 'application/pdf',
+    content: Buffer.from('%PDF-1.4 signed form').toString('base64'),
+    addedBy: IDS.jane,
+    addedAt: '2026-08-31T07:40:00Z',
+  };
+  return [
+    {
+      ...{ number: 101, ...normal, ...byJane, memberId: MEMBER_IDS.recorded, amount: '50000.00' },
+      ...{ purpose: 'School fees for two children', sector: 'EDUCATION', insider: null },
+      documents: [form],
+      finances: {
+        ...{ marital_status: 'MARRIED', dependants: 3, monthly_income: '78000.00' },
+        ...{ monthly_deductions: '14500.00', monthly_expenses: '28000.00', assets_value: null },
+        other_loans: [{ lender: 'A bank', outstanding: '40000.00', monthly_instalment: '4200.00' }],
+      },
+    },
+    {
+      ...{ number: 102, ...emergency, ...byChecker, memberId: MEMBER_IDS.farida },
+      ...{ amount: '15000.00', instalments: 6, purpose: 'Hospital bill', round: 1 },
+      statusReason: 'The payslip is of last year. Attach the latest one.',
+      route: [
+        {
+          type: 'APPRAISAL' as const,
+          status: 'RETURNED' as const,
+          decided: {
+            ...{ decided_by: IDS.jane, outcome: 'RETURN' as const },
+            reason: 'The payslip is of last year. Attach the latest one.',
+          },
+        },
+        { type: 'SECURITY_CONFIRMATION' as const, status: 'SKIPPED' as const },
+        { type: 'APPROVAL' as const, status: 'SKIPPED' as const },
+      ],
+    },
+    {
+      ...{ number: 103, ...normal, ...byChecker, memberId: MEMBER_IDS.daudi, amount: '60000.00' },
+      ...{ purpose: 'Dairy cows', sector: 'AGRICULTURE', insider: true, flags: ['INSIDER'] },
+      ...{ status: 'IN_REVIEW' as const, submittedOn: '2026-08-22', decideBy: '2026-09-05' },
+      finances: {
+        ...{ marital_status: 'SINGLE', dependants: 0, monthly_income: '90000.00' },
+        ...{ monthly_deductions: '18000.00', monthly_expenses: null, assets_value: '650000.00' },
+        other_loans: [],
+      },
+      route: [
+        { type: 'APPRAISAL' as const, status: 'OPEN' as const },
+        { type: 'EMPLOYER_CONFIRMATION' as const },
+        { type: 'APPROVAL' as const },
+        { type: 'BOARD' as const, quorum: 2 },
+      ],
+    },
+    {
+      ...{ number: 104, ...normal, ...byJane, memberId: MEMBER_IDS.esther, amount: '40000.00' },
+      ...{ purpose: 'Stock for a shop', sector: 'TRADE', decideBy: '2026-09-08' },
+      status: 'IN_REVIEW' as const,
+      route: [
+        passed('APPRAISAL'),
+        passed('EMPLOYER_CONFIRMATION'),
+        { type: 'APPROVAL' as const, status: 'OPEN' as const },
+      ],
+    },
+    {
+      ...{ number: 105, ...normal, memberId: MEMBER_IDS.westlands, amount: '150000.00' },
+      ...{ branchId: IDS.westlands, capturedBy: IDS.checker, instalments: 24 },
+      ...{ status: 'IN_REVIEW' as const, decideBy: '2026-09-15', purpose: 'A second-hand van' },
+      route: [
+        passed('APPRAISAL'),
+        passed('EMPLOYER_CONFIRMATION'),
+        { type: 'COMMITTEE' as const, quorum: 3, status: 'OPEN' as const },
+      ],
+    },
+    {
+      ...{
+        number: 106,
+        ...normal,
+        ...byChecker,
+        memberId: MEMBER_IDS.recorded,
+        amount: '30000.00',
+      },
+      ...{ status: 'OFFERED' as const, approvedAmount: '30000.00', decidedOn: '2026-09-03' },
+      offerExpiresOn: '2026-09-17',
+      route: [
+        passed('APPRAISAL'),
+        {
+          type: 'APPROVAL' as const,
+          status: 'PASSED' as const,
+          decided: { decided_by: IDS.jane, outcome: 'APPROVE' as const },
+        },
+      ],
+    },
+    {
+      ...{ number: 107, ...normal, ...byJane, memberId: MEMBER_IDS.farida, amount: '25000.00' },
+      ...{ status: 'ACCEPTED' as const, approvedAmount: '20000.00', decidedOn: '2026-09-02' },
+      ...{ offerExpiresOn: '2026-09-16', acceptedAt: '2026-09-04T09:15:00Z' },
+      route: [
+        passed('APPRAISAL'),
+        {
+          type: 'APPROVAL' as const,
+          status: 'PASSED' as const,
+          decided: {
+            ...{ decided_by: IDS.checker, outcome: 'APPROVE' as const, amount: '20000.00' },
+            ...{ overridden_rules: ['TENURE'], reason: 'Long known to the branch.' },
+          },
+        },
+      ],
+    },
+    {
+      ...{ number: 108, ...normal, ...byChecker, memberId: MEMBER_IDS.dormant, amount: '90000.00' },
+      ...{ status: 'REJECTED' as const, refusalCode: 'INCOME_TOO_LOW', decidedOn: '2026-09-02' },
+      route: [
+        {
+          type: 'APPRAISAL' as const,
+          status: 'REJECTED' as const,
+          decided: {
+            ...{ decided_by: IDS.jane, outcome: 'REJECT' as const },
+            reason: 'The payments would take most of the pay.',
+          },
+        },
+        { type: 'APPROVAL' as const, status: 'SKIPPED' as const },
+      ],
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+}
+
+const DECIDES_LOANS = [
+  ...['loan.appraise', 'loan.recommend', 'loan.approve'],
+  ...['loan.committee_approve', 'loan.board_approve'],
+];
+function loanApplicationsScenario(...codes: string[]): RunState {
+  return { ...loanAccountsScenario(...codes), loanApplications: loanApplicationsSeed() };
+}
+
 /** A teller's till beside the loans. */
 function loanTillScenario(...codes: string[]): RunState {
   const loans = loanAccountsScenario();
@@ -11479,6 +11643,21 @@ const BUILDERS = {
     const { roles, roleAssignments } = membersBranchScopedScenario('loan.view');
     return { ...loanAccountsScenario(), roles, roleAssignments };
   },
+  // #608: applications, for somebody who writes them down, decides on them and sees what people earn;
+  // for a reader alone; and for one who writes them down at Head Office only.
+  'loan-applications': () =>
+    loanApplicationsScenario('loan_application.capture', 'loan_finances.view', ...DECIDES_LOANS),
+  'loan-applications-reader': () => loanApplicationsScenario(),
+  'loan-applications-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario(
+      ...['loan.view', 'loan_application.capture', 'loan_product.view'],
+    );
+    return { ...loanApplicationsScenario(), roles, roleAssignments };
+  },
+  'loan-applications-empty': () => ({
+    ...loanApplicationsScenario('loan_application.capture'),
+    loanApplications: [],
+  }),
   // A teller whose till is open takes the members' loans too; the second may not view them.
   'loan-till': () => loanTillScenario('loan.view'),
   'loan-till-blind': () => loanTillScenario(),

@@ -20,13 +20,9 @@ const rowsOf = (page: Page, name: string) =>
   main(page).getByRole('table', { name, exact: true }).getByRole('row');
 
 test.describe('running loans', () => {
-  test('is where the module opens, with what is owed and due of each loan', async ({
-    context,
-    page,
-  }, testInfo) => {
+  test('lists them with what is owed and due of each', async ({ context, page }, testInfo) => {
     await authenticate(context, testInfo, 'loan-accounts');
-    await enterAdmin(page, '/loans', { heading: 'Loans' });
-    await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+    await enterAdmin(page, PATH, { heading: 'Loans' });
     const rows = rowsOf(page, 'Loans');
     await expect(rows).toHaveCount(9);
     await expect(rows.filter({ hasText: 'L-000001' })).toContainText(

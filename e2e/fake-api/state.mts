@@ -890,6 +890,95 @@ export interface FakeLoan {
   }[];
 }
 
+/** One step of an application's route and what was decided at it (`loan_application_stage`, `loan_decision`). */
+export interface FakeLoanStage {
+  id: string;
+  round: number;
+  sequence: number;
+  type:
+    | 'EMPLOYER_CONFIRMATION'
+    | 'APPRAISAL'
+    | 'SECURITY_CONFIRMATION'
+    | 'RECOMMENDATION'
+    | 'APPROVAL'
+    | 'COMMITTEE'
+    | 'BOARD';
+  quorum: number;
+  status: 'WAITING' | 'OPEN' | 'PASSED' | 'REJECTED' | 'RETURNED' | 'SKIPPED';
+  openedAt: string | null;
+  closedAt: string | null;
+  decisions: {
+    decided_by: string;
+    decided_at: string;
+    outcome: 'CONFIRM' | 'RECOMMEND' | 'APPROVE' | 'REJECT' | 'RETURN';
+    amount: string;
+    overridden_rules: string[];
+    reason: string | null;
+  }[];
+}
+
+/** `loan_application` with its stages and files (V140). Its dates are ISO. */
+export interface FakeLoanApplication {
+  id: string;
+  organisationId: string;
+  number: number;
+  kind: 'NEW' | 'TOP_UP' | 'REFINANCE' | 'RESCHEDULE' | 'RESTRUCTURE';
+  changesLoanId: string | null;
+  memberId: string;
+  branchId: string;
+  productId: string;
+  versionId: string;
+  amount: string;
+  instalments: number;
+  purpose: string | null;
+  sector: string | null;
+  insider: boolean | null;
+  consent: boolean | null;
+  /** As the wire holds them; `null` while nothing was stated. */
+  finances: {
+    marital_status: string | null;
+    dependants: number | null;
+    monthly_income: string | null;
+    monthly_deductions: string | null;
+    monthly_expenses: string | null;
+    assets_value: string | null;
+    other_loans: { lender: string; outstanding: string; monthly_instalment: string }[] | null;
+  } | null;
+  status:
+    | 'DRAFT'
+    | 'IN_REVIEW'
+    | 'OFFERED'
+    | 'ACCEPTED'
+    | 'DISBURSED'
+    | 'REJECTED'
+    | 'WITHDRAWN'
+    | 'EXPIRED';
+  statusReason: string | null;
+  round: number;
+  flags: string[];
+  capturedBy: string;
+  capturedAt: string;
+  submittedBy: string | null;
+  submittedOn: string | null;
+  decideBy: string | null;
+  approvedAmount: string | null;
+  decidedOn: string | null;
+  refusalCode: string | null;
+  offerExpiresOn: string | null;
+  acceptedAt: string | null;
+  stages: FakeLoanStage[];
+  documents: {
+    id: string;
+    type: string;
+    contentType: string;
+    /** Base 64. */
+    content: string;
+    addedBy: string;
+    addedAt: string;
+  }[];
+  rowVersion: number;
+}
+
 /** `loan_movement` (V141), signed: what it did to each part of the debt. */
 export interface FakeLoanMovement {
   id: string;
@@ -2487,6 +2576,7 @@ export interface RunState {
   /** The pack's `loan_committee_required`; absent, the pack doesn't state it. */
   loanCommitteeRequired?: boolean;
   loans?: FakeLoan[];
+  loanApplications?: FakeLoanApplication[];
   /** Oldest first for each loan. */
   loanMovements?: FakeLoanMovement[];
   /** Oldest first. */

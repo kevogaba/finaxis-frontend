@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { canTenantWide, permissionHolder } from '@/auth/permissions';
@@ -7,9 +8,11 @@ import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { SectionCard } from '@/components/data-display/section-card';
 import { TablePaginationBar } from '@/components/data-display/table-pagination-bar';
+import NextLink from '@/components/navigation/next-link';
 import { load } from '@/lib/api/load';
 import { lastPageIfPastEnd, parsePaging } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
+import { applyPath, capturesAt } from '@/modules/lending/applications/application-rules';
 import { LoanTable } from '@/modules/lending/loans/components/loan-table';
 import { LOAN_PAGE_SIZE } from '@/modules/lending/loans/loan-query';
 import {
@@ -65,6 +68,13 @@ export default async function MemberLoansPage({
     <SectionCard
       title="Loans"
       description={canTenantWide(holder, LOAN_VIEW) ? undefined : SCOPED_LOANS_NOTE}
+      actions={
+        capturesAt(holder, member.value.homeBranchId) ? (
+          <Button component={NextLink} href={applyPath(memberId)} variant="outlined">
+            New application
+          </Button>
+        ) : undefined
+      }
     >
       {items.length === 0 ? (
         <EmptyState title="No loans" description="This member has had no loan yet." />
