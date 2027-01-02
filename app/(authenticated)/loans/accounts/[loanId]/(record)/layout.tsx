@@ -30,6 +30,7 @@ import {
   viewsLoans,
 } from '@/modules/lending/loans/loan-rules';
 import { getLoan } from '@/modules/lending/loans/loan-service';
+import { asksOffsetsAt, askOffsetPath } from '@/modules/lending/offsets/offset-rules';
 import { asksWaiversAt, askWaiverPath, waiversPath } from '@/modules/lending/waivers/waiver-rules';
 
 /** Never the loan's number or the member: a title is kept in the browser's history. */
@@ -69,6 +70,9 @@ export default async function LoanLayout({ children, params }: LoanLayoutProps) 
       : []),
     ...(asksWaiversAt(holder, loan.branchId)
       ? [{ id: 'waive', label: 'Ask for a waiver', href: askWaiverPath(loanId) }]
+      : []),
+    ...(asksOffsetsAt(holder, loan.branchId)
+      ? [{ id: 'offset', label: 'Pay from deposits or shares', href: askOffsetPath(loanId) }]
       : []),
   ];
   return (

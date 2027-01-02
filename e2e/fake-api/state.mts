@@ -597,6 +597,8 @@ export interface FakeMemberExit {
   previousStatus: FakeMember['status'];
   /** Why the deposits module holds it, and the last day to pay the deposits back (#600). */
   depositReasons?: string[];
+  /** Why the lending module holds it (#616). */
+  loanReasons?: string[];
   refundDueOn?: string;
   deathRecordId?: string;
   signedFormId?: string;

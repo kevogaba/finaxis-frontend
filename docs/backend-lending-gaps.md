@@ -76,3 +76,9 @@ loan. **Workaround:** both are left out for a late loan, and the page says why.
 A loan says what is owed of its fees as one amount, and insurance, which can't be waived, is part of it. Nothing tells a person their own
 `LOAN_WAIVE` limit either. **Workaround:** the form says that insurance can't be waived, the approval says that it goes up to one's own limit, and
 both explain the platform's refusal (`lending.waiver_exceeds_waivable`, `lending.waiver_authority_limit`).
+
+## LG-14 (P3): a loan offset is known by the loan's id alone
+
+The requests to pay a loan from deposits or shares (`/deposits/{family}-offsets`, `/share-offsets`) name the loan by its id, not its number, can't
+be filtered by loan, and a loan doesn't say that one waits. **Workaround:** the lists read each loan, one a row; a reader who can't open the loan
+sees the start of its id; and a second request for the same account is explained when the platform refuses it.

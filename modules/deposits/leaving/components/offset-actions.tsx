@@ -5,33 +5,46 @@ import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
 import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
+import { approveOffset } from '@/modules/lending/offsets/offset-actions';
 import type { ProposalAct } from '@/modules/payments/proposal-acts';
 import type { DepositFamily } from '../../families';
 import { rejectOffset, withdrawOffset } from '../leaving-actions';
 
-/** Rejects a request to pay a loan, or takes it back. It is approved where the loan is. */
+const LABELS: Record<ProposalAct, string> = {
+  approve: 'Approve',
+  reject: 'Reject',
+  withdraw: 'Take back',
+};
+
+/** The decisions on a request to pay a loan. Approving pays the loan in the same step. */
 export function OffsetActions({
   family,
   offsetId,
   accountNumber,
+  loanId,
+  effect,
   acts,
   contextOrganisationId,
 }: {
   family: DepositFamily;
   offsetId: string;
   accountNumber: string;
+  loanId: string;
+  /** What approving does, with the amount in it. */
+  effect: string;
   acts: readonly ProposalAct[];
   contextOrganisationId: string;
 }) {
   const notify = useToast();
   const [open, setOpen] = useState<ProposalAct | null>(null);
-  const [item] = acts.map((id) => ({
+  const items = acts.map((id) => ({
     id,
-    label: id === 'reject' ? 'Reject' : 'Take back',
+    label: LABELS[id],
     onSelect: () => {
       setOpen(id);
     },
   }));
+  const approve = items.find(({ id }) => id === 'approve');
   const shared = (message: string) => ({
     contextOrganisationId,
     onClose: () => {
@@ -50,7 +63,22 @@ export function OffsetActions({
   );
   return (
     <>
-      <HeaderActions subject={`the request about ${accountNumber}`} secondary={item} />
+      <HeaderActions
+        subject={`the request about ${accountNumber}`}
+        primary={approve}
+        secondary={items.find((item) => item !== approve)}
+      />
+      <ConfirmDialog
+        {...shared('Loan paid from the account')}
+        open={open === 'approve'}
+        title="Pay the loan from this account?"
+        description={effect}
+        confirmLabel="Approve and pay"
+        action={approveOffset}
+      >
+        <input type="hidden" name="loanId" value={loanId} />
+        <input type="hidden" name="offsetId" value={offsetId} />
+      </ConfirmDialog>
       <ReasonDialog
         {...shared('Request rejected')}
         open={open === 'reject'}

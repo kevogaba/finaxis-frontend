@@ -20,6 +20,7 @@ import { lastPageIfPastEnd } from '@/lib/api/paging';
 import { hrefWith, toSearchParams } from '@/lib/api/query-string';
 import type { Page } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
+import { offsetLoans } from '@/modules/lending/offsets/offset-service';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { viewsPayouts } from '@/modules/payments/payments-permissions';
 import { RecordProblem } from '@/components/data-display/record-problem';
@@ -192,17 +193,23 @@ export async function OffsetListPage({ searchParams }: LeavingListPageProps) {
   ]);
   keepInside(OFFSETS_PATH, params, read);
   const items = read.ok ? read.value.items : [];
-  const members = await readMembers(
-    items.map(({ memberId }) => memberId),
-    holder,
-  );
+  const [members, loans] = await Promise.all([
+    readMembers(
+      items.map(({ memberId }) => memberId),
+      holder,
+    ),
+    offsetLoans(
+      items.map(({ loan }) => loan),
+      holder,
+    ),
+  ]);
   return (
     <Frame
       {...query}
       {...{ read, holder, timeZone }}
       things={['request', 'requests']}
       statuses={optionsOf(OFFSET_STATUSES, OFFSET_LABELS)}
-      note="A loan is paid from deposits where the loan is. Here a request can be read, rejected or taken back."
+      note="Paying a loan from this money is asked on the loan. Open a request to approve it, reject it or take it back."
       empty={{
         title: 'No loan offsets',
         description:
@@ -211,7 +218,7 @@ export async function OffsetListPage({ searchParams }: LeavingListPageProps) {
             : 'No requests match this status.',
       }}
     >
-      <OffsetTable {...{ family, members, timeZone }} offsets={items} />
+      <OffsetTable {...{ family, members, loans, timeZone }} offsets={items} />
     </Frame>
   );
 }

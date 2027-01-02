@@ -519,6 +519,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   The payouts of one application (`payoutsOfApplication` in `modules/lending/agreements`: its first 10 loans and the newest 20 payouts of
   each, LG-10) are a seventy-seventh, named exception: a lookup, no licence for an unbounded list. A loan's own payouts are paginated (plan
   `docs/superpowers/plans/2027-01-01-lending-12-agreement-payout.md`).
+  What can pay a loan (`payingAccounts` in `modules/lending/offsets`: the member's first 100 accounts of each family and of shares, saying so
+  when there are more, each with what is kept of it for that loan, one read of its newest 100 pledges) and the loans on a page of loan offsets
+  (`offsetLoans`, one read a row, at most the page's size, LG-14) are a seventy-eighth, named exception: a picker's option set and lookups, no
+  licence for an unbounded list. The offsets are paginated (plan `docs/superpowers/plans/2027-01-01-lending-15-offsets.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -631,7 +635,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `reversesPaymentsOf` (`modules/shares/accounts/payment-rules.ts`), and say which branch to select otherwise. The payer is
   found by number through the member search, and only their id goes in the address. Asking for a transfer posts nothing;
   approving one posts, so it needs the account's branch selected (`modules/shares/requests/request-rules.ts`). A loan offset
-  is never approved here: the module that lends approves it with the loan. Dividends (`/shares/dividends`) are checked
+  is asked on the loan (`modules/lending/offsets`) and approved on its own request page, by the loan's rules (`readOffsetApproval`). Dividends (`/shares/dividends`) are checked
   tenant-wide on every route. Work the platform does in a job (the figures, the posting) is followed with `KeepCurrent`, and an
   approver always sees the tax and what members get first (`getDividendTotals`): never offer Approve without them. The
   platform's gaps: `docs/backend-share-gaps.md`.
@@ -683,7 +687,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   outlook (`payer_bar`), never from a rule here. Part of what is owed beside the loan itself can be waived (`modules/lending/waivers`,
   `/loans/waivers/[waiverId]`): asked at the loan's branch, and approved with that branch selected, because it posts. What waits for a
   decision other than on a loan is one list, `/loans/approvals`, built as Deposits' is: **a new kind of loans approval joins
-  `LOAN_APPROVAL_KINDS`** in `loan-approval-rules.ts`, with the page it is decided on. What two kinds of product share is in
+  `LOAN_APPROVAL_KINDS`** in `loan-approval-rules.ts`, with the page it is decided on. A loan paid from the member's own deposits, savings or
+  shares (`modules/lending/offsets`) is asked on the loan and decided on the request's page in Deposits or Shares. Approving moves the loan, so
+  it takes `loan.offset` and the loan's branch selected, whatever the branch of the account. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
   `lending` module; its gaps: `docs/backend-lending-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person

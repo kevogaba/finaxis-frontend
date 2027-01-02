@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/data-display/confirm-dialog';
 import { HeaderActions } from '@/components/data-display/header-actions';
 import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
+import { approveOffset } from '@/modules/lending/offsets/offset-actions';
 import {
   approveShareReversal,
   approveShareTransfer,
@@ -28,6 +29,8 @@ interface ShareRequestActionsProps {
   acts: readonly RequestAct[];
   /** What approving does, with the amount in it. */
   effect: string;
+  /** The loan an offset pays. */
+  loanId?: string;
   contextOrganisationId: string;
 }
 
@@ -37,6 +40,7 @@ export function ShareRequestActions({
   requestId,
   acts,
   effect,
+  loanId,
   contextOrganisationId,
 }: ShareRequestActionsProps) {
   const notify = useToast();
@@ -117,6 +121,20 @@ export function ShareRequestActions({
           onSuccess={done('Payment reversed')}
         >
           {target}
+        </ConfirmDialog>
+      )}
+      {kind === 'offset' && (
+        <ConfirmDialog
+          {...shared}
+          open={open === 'approve'}
+          title="Pay the loan with these shares?"
+          description={effect}
+          confirmLabel="Approve and pay"
+          action={approveOffset}
+          onSuccess={done('Loan paid with shares')}
+        >
+          <input type="hidden" name="loanId" value={loanId} />
+          <input type="hidden" name="offsetId" value={requestId} />
         </ConfirmDialog>
       )}
       <ReasonDialog

@@ -10,6 +10,8 @@ import { StatusChip } from '@/components/data-display/status-chip';
 import { LinkPendingIndicator } from '@/components/navigation/link-pending-indicator';
 import NextLink from '@/components/navigation/next-link';
 import { formatInstant, shortId } from '@/lib/format';
+import type { Loan } from '@/modules/lending/loans/loan-contract';
+import { offsetLoanText } from '@/modules/lending/offsets/offset-rules';
 import { memberPayoutsPath } from '@/modules/payments/payouts/payout-rules';
 import { NUMERIC } from '../../accounts/components/deposit-account-table';
 import { accountPath } from '../../accounts/deposit-account-rules';
@@ -138,7 +140,12 @@ export function OffsetTable({
   members,
   timeZone,
   offsets,
-}: TableProps & { offsets: readonly DepositOffset[] }) {
+  loans,
+}: TableProps & {
+  offsets: readonly DepositOffset[];
+  /** The loans by id, of those the reader can open. */
+  loans: ReadonlyMap<string, Loan>;
+}) {
   return (
     <TableContainer tabIndex={0} role="region" aria-label="Loan offsets table">
       <Table aria-label="Loan offsets" sx={{ minWidth: 820 }}>
@@ -170,7 +177,9 @@ export function OffsetTable({
                 </TableCell>
                 <TableCell>{nameOf(members, offset.memberId)}</TableCell>
                 <TableCell>{offset.accountNumber}</TableCell>
-                <TableCell sx={{ overflowWrap: 'anywhere' }}>{offset.loan}</TableCell>
+                <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                  {offsetLoanText(offset.loan, loans.get(offset.loan))}
+                </TableCell>
                 <TableCell sx={NUMERIC}>
                   {formatMoney(offset.amount, offset.currencyCode)}
                 </TableCell>
