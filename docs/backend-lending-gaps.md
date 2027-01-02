@@ -70,3 +70,9 @@ has the same rule. **Workaround:** the page offers the button, and its question 
 
 `POST /loan-applications` takes a top-up or a refinance of a late loan, and its checks then refuse the member as in default because of that very
 loan. **Workaround:** both are left out for a late loan, and the page says why.
+
+## LG-13 (P3): how much can be waived, and by whom, is known only from a refusal
+
+A loan says what is owed of its fees as one amount, and insurance, which can't be waived, is part of it. Nothing tells a person their own
+`LOAN_WAIVE` limit either. **Workaround:** the form says that insurance can't be waived, the approval says that it goes up to one's own limit, and
+both explain the platform's refusal (`lending.waiver_exceeds_waivable`, `lending.waiver_authority_limit`).

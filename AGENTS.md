@@ -680,7 +680,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   a refusal is final, and a check is set aside by name, never the law's. The income shown there needs its own permission, and a person without it
   may still decide. The agreement is printed from the offer with the member's number and never their name, and recorded as signed with the paper
   itself (`/sign`). A payout (`/pay-out`) posts, so it needs the application's branch selected, and who can't make it comes from the platform's
-  outlook (`payer_bar`), never from a rule here. What two kinds of product share is in
+  outlook (`payer_bar`), never from a rule here. Part of what is owed beside the loan itself can be waived (`modules/lending/waivers`,
+  `/loans/waivers/[waiverId]`): asked at the loan's branch, and approved with that branch selected, because it posts. What waits for a
+  decision other than on a loan is one list, `/loans/approvals`, built as Deposits' is: **a new kind of loans approval joins
+  `LOAN_APPROVAL_KINDS`** in `loan-approval-rules.ts`, with the page it is decided on. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
   `lending` module; its gaps: `docs/backend-lending-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person
