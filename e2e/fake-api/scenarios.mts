@@ -1,7 +1,15 @@
+import { applicationIdOf, seededApplication } from './loan-application-seed.mts';
+import { loanIdOf, loanMovement, loanPayoutId, planLines, seededLoan } from './loan-seed.mts';
+import type { SeededLoan } from './loan-seed.mts';
 import { numberSeededStaff } from './staff-number.mts';
 import type {
   FakeLendingDecision,
+  FakeLoan,
+  FakeLoanApplication,
+  FakeLoanInsider,
+  FakeLoanWaiver,
   FakeLoanPolicy,
+  FakeCoreCapital,
   FakeLoanProductVersion,
   FakeDataKey,
   FakeBusinessCalendarClosure,
@@ -27,6 +35,7 @@ import type {
   FakeDepositHold,
   FakeDepositMovement,
   FakeDepositOpeningLine,
+  FakeLoanOpeningLine,
   FakeDepositProduct,
   FakeDepositProductType,
   FakeDepositProductVersion,
@@ -5291,6 +5300,8 @@ export const LOAN_IDS = {
   normalFirst: '64000000-0000-4000-8000-000000000011',
   normalApproved: '64000000-0000-4000-8000-000000000012',
   emergencyApproved: '64000000-0000-4000-8000-000000000013',
+  /** In `loan-payouts` alone. */
+  schoolApproved: '64000000-0000-4000-8000-000000000015',
   /** The pending version of `loans-pending` and its like. */
   normalPending: '64000000-0000-4000-8000-000000000014',
   mappingSet: '64000000-0000-4000-8000-000000000021',
@@ -5299,6 +5310,15 @@ export const LOAN_IDS = {
   policy: '64000000-0000-4000-8000-000000000031',
   /** A policy of its own code that waits for a second person. */
   pendingPolicy: '64000000-0000-4000-8000-000000000032',
+  /** On the board, with the checker's login. */
+  boardMember: '64000000-0000-4000-8000-000000000041',
+  /** The wife of the board member, whose end waits for approval. */
+  relative: '64000000-0000-4000-8000-000000000042',
+  pendingInsider: '64000000-0000-4000-8000-000000000043',
+  formerManager: '64000000-0000-4000-8000-000000000044',
+  capitalBefore: '64000000-0000-4000-8000-000000000051',
+  capital: '64000000-0000-4000-8000-000000000052',
+  pendingCapital: '64000000-0000-4000-8000-000000000053',
 } as const;
 
 const LOAN_TERMS: FakeLoanTerms = {
@@ -5390,6 +5410,92 @@ const loanRules = (
   rowVersion: version.decision.status === 'PENDING' ? 0 : 1,
 });
 
+/** Four entries of the register, the newest last. */
+function loanInsidersSeed(pendingProposer?: string): FakeLoanInsider[] {
+  const entry = (
+    id: string,
+    memberId: string,
+    capacity: FakeLoanInsider['capacity'],
+    effectiveFrom: string,
+    more: Partial<FakeLoanInsider> = {},
+  ): FakeLoanInsider => ({
+    id,
+    organisationId: IDS.greenfield,
+    memberId,
+    capacity,
+    relatedToMemberId: null,
+    relationship: null,
+    userId: null,
+    effectiveFrom,
+    end: null,
+    decision: lendingDecision('APPROVED'),
+    rowVersion: 1,
+    ...more,
+  });
+  return [
+    entry(LOAN_IDS.formerManager, MEMBER_IDS.dormant, 'MANAGER', '2022-01-01', {
+      end: {
+        endsOn: '2026-05-31',
+        proposedBy: IDS.jane,
+        proposedAt: '2026-05-20T09:00:00Z',
+        agreedBy: IDS.checker,
+        agreedAt: '2026-05-21T09:00:00Z',
+      },
+    }),
+    entry(LOAN_IDS.boardMember, MEMBER_IDS.daudi, 'BOARD', '2024-03-01', { userId: IDS.checker }),
+    entry(LOAN_IDS.relative, MEMBER_IDS.esther, 'RELATED', '2024-03-01', {
+      relatedToMemberId: MEMBER_IDS.daudi,
+      relationship: 'SPOUSE',
+      end: {
+        endsOn: '2026-09-30',
+        proposedBy: pendingProposer ?? IDS.checker,
+        proposedAt: '2026-07-02T09:00:00Z',
+        agreedBy: null,
+        agreedAt: null,
+      },
+    }),
+    entry(LOAN_IDS.pendingInsider, MEMBER_IDS.farida, 'COMMITTEE', '2026-07-01', {
+      decision: lendingDecision('PENDING', pendingProposer),
+      rowVersion: 0,
+    }),
+  ];
+}
+
+/** The figure of last year, this year's, and, where somebody proposes, one that waits. */
+function coreCapitalSeed(pendingProposer?: string): FakeCoreCapital[] {
+  const figure = (
+    id: string,
+    asOf: string,
+    amount: string,
+    sourceNote: string,
+    decision = lendingDecision('APPROVED'),
+  ): FakeCoreCapital => ({
+    id,
+    organisationId: IDS.greenfield,
+    asOf,
+    amount,
+    currencyCode: 'KES',
+    sourceNote,
+    decision,
+    rowVersion: decision.status === 'PENDING' ? 0 : 1,
+  });
+  return [
+    figure(LOAN_IDS.capitalBefore, '2024-12-31', '71500000.00', 'Audited accounts 2024'),
+    figure(LOAN_IDS.capital, '2025-12-31', '84000000.00', 'Audited accounts 2025'),
+    ...(pendingProposer === undefined
+      ? []
+      : [
+          figure(
+            LOAN_IDS.pendingCapital,
+            '2026-06-30',
+            '88250000.00',
+            'Half-year return to the regulator',
+            lendingDecision('PENDING', pendingProposer),
+          ),
+        ]),
+  ];
+}
+
 /** Normal loans with two versions, emergency loans with one, and school fees loans without rules.
  * Payments go through receipts, which loans need, and the by-laws allow three times the deposits. */
 function loansScenario(pendingProposer?: string): RunState {
@@ -5402,6 +5508,12 @@ function loansScenario(pendingProposer?: string): RunState {
     'loan_product.view',
     'loan_product.propose',
     'loan_product.approve',
+    'loan_insider.view',
+    'loan_insider.propose',
+    'loan_insider.approve',
+    'core_capital.view',
+    'core_capital.propose',
+    'core_capital.approve',
   );
   const product = (id: string, code: string, name: string) => ({
     id,
@@ -5559,6 +5671,10 @@ function loansScenario(pendingProposer?: string): RunState {
       policy(LOAN_IDS.policy, 'STANDARD', 'Standard loans', 'APPROVED'),
       policy(LOAN_IDS.pendingPolicy, 'LARGE', 'Large loans', 'PENDING', pendingProposer),
     ],
+    members: membersSeed(),
+    loanInsiders: loanInsidersSeed(pendingProposer),
+    coreCapital: coreCapitalSeed(pendingProposer),
+    borrowerLimits: { secured: '25', other: '10' },
     loanProducts: [
       product(LOAN_IDS.normal, 'NORMAL', 'Normal loan'),
       product(LOAN_IDS.emergency, 'EMERGENCY', 'Emergency loan'),
@@ -5586,6 +5702,700 @@ export const DEPOSIT_ACCOUNT_IDS = {
   childProduct: '60000000-0000-4000-8000-000000000005',
   targetProduct: '60000000-0000-4000-8000-000000000006',
 } as const;
+
+/** The loans of `loan-accounts`, whose ids follow their last digits (`loanIdOf`). */
+export const LOAN_ACCOUNT_IDS = {
+  /** The recorded member's, paid on time. */
+  running: loanIdOf(1),
+  /** Daudi's, late since 5 July with a penalty. */
+  late: loanIdOf(2),
+  /** Farida's, two days late. */
+  justLate: loanIdOf(3),
+  /** The recorded member's first loan, cleared early. */
+  repaid: loanIdOf(4),
+  /** Of another branch. */
+  westlands: loanIdOf(5),
+  /** Esther's, given another plan of payments, its overdue amount added to it. */
+  changed: loanIdOf(6),
+  /** The dormant member's, brought in with the opening balances. */
+  broughtIn: loanIdOf(7),
+  /** Paid out by a file the bank sent back, and so undone. */
+  undone: loanIdOf(8),
+} as const;
+
+/** Members' loans at each stage of their life, on 7 September 2026. */
+function loanAccountsSeed(products: RunState): Pick<RunState, 'loans' | 'loanMovements'> {
+  const termsOf = (versionId: string) => {
+    const version = products.loanProductVersions?.find(({ id }) => id === versionId);
+    if (!version) throw new Error(`No loan rules ${versionId}`);
+    return version.terms;
+  };
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const emergency = { productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved };
+  type Given = Omit<SeededLoan, 'terms' | 'loan'> & {
+    of: typeof normal | typeof emergency;
+    member: string;
+    lent: string;
+    on: string;
+    branchId?: string;
+    loan?: Partial<FakeLoan>;
+  };
+  const make = ({ of, member, lent, on, branchId, loan, ...given }: Given) =>
+    seededLoan({
+      ...given,
+      terms: termsOf(of.versionId),
+      loan: {
+        organisationId: IDS.greenfield,
+        loanNumber: `L-${String(given.n).padStart(6, '0')}`,
+        memberId: member,
+        branchId: branchId ?? IDS.headOffice,
+        applicationId: `64400000-0000-4000-8000-${String(given.n).padStart(12, '0')}`,
+        ...of,
+        lent,
+        replacesLoanId: null,
+        paidOutOn: on,
+        payouts: [
+          {
+            id: loanPayoutId(given.n),
+            amount: lent,
+            keptBack: of === normal ? (Number(lent) * 0.015).toFixed(2) : '0.00',
+            cleared: '0.00',
+            channel: 'SAVINGS',
+            depositAccountId: DEPOSIT_ACCOUNT_IDS.savings,
+            payoutId: null,
+            paidBy: IDS.checker,
+            returnedOn: null,
+            createdAt: `${on}T09:30:00Z`,
+          },
+        ],
+        ...loan,
+      },
+    });
+  const made = [
+    make({
+      ...{ n: 1, of: normal, member: MEMBER_IDS.recorded, lent: '120000.00', on: '2026-03-10' },
+      ...{ instalments: 24, paid: 6 },
+      loan: {
+        replacesLoanId: LOAN_ACCOUNT_IDS.repaid,
+        deductions: [
+          {
+            ...{ period: '2026-08-01', employerId: EMPLOYER_IDS.tea, kind: 'SHORT' },
+            ...{ expected: '5642.00', credited: '4000.00' },
+          },
+        ],
+      },
+    }),
+    make({
+      ...{ n: 2, of: normal, member: MEMBER_IDS.daudi, lent: '80000.00', on: '2026-02-10' },
+      ...{ instalments: 18, paid: 4 },
+    }),
+    make({
+      ...{ n: 3, of: emergency, member: MEMBER_IDS.farida, lent: '30000.00', on: '2026-06-12' },
+      ...{ instalments: 6, paid: 2 },
+    }),
+    make({
+      ...{ n: 4, of: emergency, member: MEMBER_IDS.recorded, lent: '24000.00', on: '2025-11-03' },
+      ...{ instalments: 12, paid: 3, clearedOn: '2026-03-10' },
+    }),
+    make({
+      ...{ n: 5, of: normal, member: MEMBER_IDS.westlands, lent: '200000.00', on: '2026-05-04' },
+      ...{ instalments: 36, paid: 4, branchId: IDS.westlands },
+    }),
+    make({
+      ...{ n: 6, of: normal, member: MEMBER_IDS.esther, lent: '60000.00', on: '2026-01-12' },
+      ...{ instalments: 12, paid: 3 },
+    }),
+    make({
+      ...{ n: 7, of: normal, member: MEMBER_IDS.dormant, lent: '45000.00', on: '2026-07-01' },
+      ...{ instalments: 10, paid: 2 },
+      loan: { applicationId: null, loanNumber: 'OLD/2024/0117', payouts: [] },
+    }),
+    make({
+      ...{ n: 8, of: emergency, member: MEMBER_IDS.esther, lent: '10000.00', on: '2026-08-20' },
+      ...{ instalments: 4, paid: 0 },
+    }),
+  ];
+  const at = (n: number) => {
+    const found = made[n - 1];
+    if (!found) throw new Error(`No seeded loan ${n}`);
+    return found;
+  };
+  at(2).movements.push(
+    loanMovement(2, 50, 'PENALTY', '2026-07-13', { penalty: '260.00' }),
+    loanMovement(2, 51, 'PENALTY', '2026-08-13', { penalty: '260.00' }),
+  );
+  // Three instalments were missed; what was overdue joined the loan, which got twelve more months.
+  const overdue = loanMovement(6, 50, 'ARREARS_CAPITALISED', '2026-07-20', {
+    ...{ principal: '1284.00', interest: '-1284.00' },
+  });
+  const changed = at(6);
+  changed.movements.push(overdue);
+  const left = changed.movements.reduce((sum, { parts }) => sum + Number(parts.principal), 0);
+  changed.loan.plans.push(planLines(termsOf(LOAN_IDS.normalApproved), left, 12, '2026-07-20'));
+  changed.loan.changes = [
+    {
+      ...{
+        id: '64500000-0000-4000-8000-000000000006',
+        kind: 'RESTRUCTURE',
+        fromPlan: 1,
+        toPlan: 2,
+      },
+      applicationId: '64400000-0000-4000-8000-000000000106',
+      ...{ daysLateBefore: 76, capitalisedMovementId: overdue.id },
+      ...{ appliedOn: '2026-07-20', appliedBy: IDS.checker },
+    },
+  ];
+  Object.assign(changed.loan, { plan: 2, paid: 2 });
+  changed.movements.push(
+    ...(changed.loan.plans[1] ?? []).slice(0, 2).map((line) =>
+      loanMovement(6, 60 + line.number, 'REPAYMENT', line.dueOn, {
+        ...{ principal: `-${line.principal}`, interest: `-${line.interest}` },
+      }),
+    ),
+  );
+  const undone = at(8);
+  undone.loan.status = 'CANCELLED';
+  undone.loan.closedOn = '2026-08-24';
+  undone.loan.payouts = undone.loan.payouts.map((payout) => ({
+    ...payout,
+    ...{ channel: 'BANK', depositAccountId: null, returnedOn: '2026-08-24' },
+  }));
+  undone.movements.push(
+    loanMovement(...([8, 2, 'REVERSAL', '2026-08-24', { principal: '-10000.00' }] as const), {
+      reversesMovementId: undone.movements[0]?.id ?? null,
+    }),
+  );
+  return {
+    loans: made.map(({ loan }) => loan),
+    loanMovements: made.flatMap(({ movements }) => movements),
+  };
+}
+
+/** Someone who looks after the members' loans. */
+function loanAccountsScenario(...codes: string[]): RunState {
+  const products = loansScenario();
+  return {
+    ...withAdminPermission(membersScenario(), 'loan.view', 'loan_product.view', ...codes),
+    loanProducts: products.loanProducts,
+    loanProductVersions: products.loanProductVersions,
+    loanPolicies: products.loanPolicies,
+    mappingSets: products.mappingSets,
+    tenantSettings: products.tenantSettings,
+    ...loanAccountsSeed(products),
+  };
+}
+
+/** Applications at every point of their way, by number. */
+export const APPLICATION_IDS = {
+  /** Jane's own, for the recorded member, with a question left open. */
+  draft: applicationIdOf(101),
+  /** The checker's, sent back to them. */
+  sentBack: applicationIdOf(102),
+  /** Daudi's, who is on the board: at the appraisal, and past its last day. */
+  overdue: applicationIdOf(103),
+  /** Esther's, written down by Jane: at the approval, to be decided tomorrow. */
+  own: applicationIdOf(104),
+  /** Of another branch, at the committee. */
+  westlands: applicationIdOf(105),
+  offered: applicationIdOf(106),
+  accepted: applicationIdOf(107),
+  refused: applicationIdOf(108),
+  /** In `loan-decisions` alone: at the approval, with every check passed, and at the security step. */
+  toApprove: applicationIdOf(109),
+  unsecured: applicationIdOf(110),
+  /** In `loan-payouts` alone: a group's offer, a loan in parts of which one is paid, one that Jane
+   * approved and one whose money came back. */
+  group: applicationIdOf(111),
+  inParts: applicationIdOf(112),
+  approvedByJane: applicationIdOf(113),
+  cameBack: applicationIdOf(114),
+  /** In `loan-changes` alone: Daudi's smaller payments and the dormant member's new dates, both agreed
+   * (Jane approved the second), Farida's to decide on and Esther's top-up to pay out. */
+  toStart: applicationIdOf(121),
+  startByOther: applicationIdOf(122),
+  changeToDecide: applicationIdOf(123),
+  topUp: applicationIdOf(124),
+} as const;
+export const APPLICATION_PAPER_ID = '64600000-0000-4000-8000-000000000001';
+
+function loanApplicationsSeed(): FakeLoanApplication[] {
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const emergency = { productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved };
+  const here = { branchId: IDS.headOffice };
+  const byChecker = { ...here, capturedBy: IDS.checker };
+  const byJane = { ...here, capturedBy: IDS.jane };
+  const passed = (type: 'APPRAISAL' | 'EMPLOYER_CONFIRMATION', by: string = IDS.checker) => ({
+    type,
+    status: 'PASSED' as const,
+    decided: { decided_by: by, outcome: 'CONFIRM' as const },
+  });
+  const form = {
+    id: APPLICATION_PAPER_ID,
+    type: 'APPLICATION_FORM',
+    contentType: 'application/pdf',
+    content: Buffer.from('%PDF-1.4 signed form').toString('base64'),
+    addedBy: IDS.jane,
+    addedAt: '2026-08-31T07:40:00Z',
+  };
+  return [
+    {
+      ...{ number: 101, ...normal, ...byJane, memberId: MEMBER_IDS.recorded, amount: '50000.00' },
+      ...{ purpose: 'School fees for two children', sector: 'EDUCATION', insider: null },
+      documents: [form],
+      finances: {
+        ...{ marital_status: 'MARRIED', dependants: 3, monthly_income: '78000.00' },
+        ...{ monthly_deductions: '14500.00', monthly_expenses: '28000.00', assets_value: null },
+        other_loans: [{ lender: 'A bank', outstanding: '40000.00', monthly_instalment: '4200.00' }],
+      },
+    },
+    {
+      ...{ number: 102, ...emergency, ...byChecker, memberId: MEMBER_IDS.farida },
+      ...{ amount: '15000.00', instalments: 6, purpose: 'Hospital bill', round: 1 },
+      statusReason: 'The payslip is of last year. Attach the latest one.',
+      route: [
+        {
+          type: 'APPRAISAL' as const,
+          status: 'RETURNED' as const,
+          decided: {
+            ...{ decided_by: IDS.jane, outcome: 'RETURN' as const },
+            reason: 'The payslip is of last year. Attach the latest one.',
+          },
+        },
+        { type: 'SECURITY_CONFIRMATION' as const, status: 'SKIPPED' as const },
+        { type: 'APPROVAL' as const, status: 'SKIPPED' as const },
+      ],
+    },
+    {
+      ...{ number: 103, ...normal, ...byChecker, memberId: MEMBER_IDS.esther, amount: '60000.00' },
+      ...{ purpose: 'Dairy cows', sector: 'AGRICULTURE', insider: true, flags: ['INSIDER'] },
+      ...{ status: 'IN_REVIEW' as const, submittedOn: '2026-08-22', decideBy: '2026-09-05' },
+      finances: {
+        ...{ marital_status: 'SINGLE', dependants: 0, monthly_income: '90000.00' },
+        ...{ monthly_deductions: '18000.00', monthly_expenses: null, assets_value: '650000.00' },
+        other_loans: [],
+      },
+      route: [
+        { type: 'APPRAISAL' as const, status: 'OPEN' as const },
+        { type: 'EMPLOYER_CONFIRMATION' as const },
+        { type: 'APPROVAL' as const },
+        { type: 'BOARD' as const, quorum: 2 },
+      ],
+    },
+    {
+      ...{ number: 104, ...normal, ...byJane, memberId: MEMBER_IDS.esther, amount: '40000.00' },
+      ...{ purpose: 'Stock for a shop', sector: 'TRADE', decideBy: '2026-09-08' },
+      status: 'IN_REVIEW' as const,
+      route: [
+        passed('APPRAISAL'),
+        passed('EMPLOYER_CONFIRMATION'),
+        { type: 'APPROVAL' as const, status: 'OPEN' as const },
+      ],
+    },
+    {
+      ...{ number: 105, ...normal, memberId: MEMBER_IDS.westlands, amount: '150000.00' },
+      ...{ branchId: IDS.westlands, capturedBy: IDS.checker, instalments: 24 },
+      ...{ status: 'IN_REVIEW' as const, decideBy: '2026-09-15', purpose: 'A second-hand van' },
+      route: [
+        passed('APPRAISAL'),
+        passed('EMPLOYER_CONFIRMATION'),
+        { type: 'COMMITTEE' as const, quorum: 3, status: 'OPEN' as const },
+      ],
+    },
+    {
+      ...{
+        number: 106,
+        ...normal,
+        ...byChecker,
+        memberId: MEMBER_IDS.recorded,
+        amount: '30000.00',
+      },
+      ...{ status: 'OFFERED' as const, approvedAmount: '30000.00', decidedOn: '2026-09-03' },
+      offerExpiresOn: '2026-09-17',
+      route: [
+        passed('APPRAISAL'),
+        {
+          type: 'APPROVAL' as const,
+          status: 'PASSED' as const,
+          decided: { decided_by: IDS.jane, outcome: 'APPROVE' as const },
+        },
+      ],
+    },
+    {
+      ...{ number: 107, ...normal, ...byJane, memberId: MEMBER_IDS.esther, amount: '25000.00' },
+      ...{ status: 'ACCEPTED' as const, approvedAmount: '20000.00', decidedOn: '2026-09-02' },
+      ...{ offerExpiresOn: '2026-09-16', acceptedAt: '2026-09-04T09:15:00Z' },
+      route: [
+        passed('APPRAISAL'),
+        {
+          type: 'APPROVAL' as const,
+          status: 'PASSED' as const,
+          decided: {
+            ...{ decided_by: IDS.checker, outcome: 'APPROVE' as const, amount: '20000.00' },
+            ...{ overridden_rules: ['TENURE'], reason: 'Long known to the branch.' },
+          },
+        },
+      ],
+    },
+    {
+      ...{ number: 108, ...normal, ...byChecker, memberId: MEMBER_IDS.dormant, amount: '90000.00' },
+      ...{ status: 'REJECTED' as const, refusalCode: 'INCOME_TOO_LOW', decidedOn: '2026-09-02' },
+      route: [
+        {
+          type: 'APPRAISAL' as const,
+          status: 'REJECTED' as const,
+          decided: {
+            ...{ decided_by: IDS.jane, outcome: 'REJECT' as const },
+            reason: 'The payments would take most of the pay.',
+          },
+        },
+        { type: 'APPROVAL' as const, status: 'SKIPPED' as const },
+      ],
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+}
+
+const DECIDES_LOANS = [
+  ...['loan.appraise', 'loan.recommend', 'loan.approve'],
+  ...['loan.committee_approve', 'loan.board_approve'],
+];
+function loanApplicationsScenario(...codes: string[]): RunState {
+  return { ...loanAccountsScenario(...codes), loanApplications: loanApplicationsSeed() };
+}
+
+/** Offers to sign and agreed loans to pay out, at Head Office. School fees loans are paid in parts. */
+function loanPayoutsScenario(...codes: string[]): RunState {
+  const state = loanApplicationsScenario(...codes);
+  const savings = depositAccountsScenario();
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const school = { productId: LOAN_IDS.school, versionId: LOAN_IDS.schoolApproved };
+  const terms: FakeLoanTerms = { ...LOAN_TERMS, tranches_allowed: true };
+  const agreed = (by: string) => [
+    {
+      type: 'APPROVAL' as const,
+      status: 'PASSED' as const,
+      decided: { decided_by: by, outcome: 'APPROVE' as const },
+    },
+  ];
+  const at = { branchId: IDS.headOffice, capturedBy: IDS.jane, decidedOn: '2026-08-12' };
+  const accepted = {
+    ...{ offerExpiresOn: '2026-08-26', acceptedAt: '2026-08-14T09:15:00Z' },
+    status: 'ACCEPTED' as const,
+  };
+  const more = [
+    {
+      ...{ number: 111, ...normal, ...at, memberId: GROUP_MEMBER_ID, amount: '90000.00' },
+      ...{ status: 'OFFERED' as const, approvedAmount: '90000.00', decidedOn: '2026-09-04' },
+      ...{ offerExpiresOn: '2026-09-18', purpose: 'A grain store', route: agreed(IDS.checker) },
+    },
+    {
+      ...{ number: 112, ...school, ...at, memberId: MEMBER_IDS.recorded, amount: '60000.00' },
+      ...{ ...accepted, status: 'DISBURSED' as const, approvedAmount: '60000.00' },
+      ...{ purpose: 'School fees by term', route: agreed(IDS.checker) },
+    },
+    {
+      ...{ number: 113, ...normal, ...at, memberId: MEMBER_IDS.esther, amount: '35000.00' },
+      ...{ ...accepted, approvedAmount: '35000.00', route: agreed(IDS.jane) },
+      ...{ capturedBy: IDS.checker, purpose: 'A roof' },
+    },
+    {
+      ...{ number: 114, ...normal, ...at, memberId: MEMBER_IDS.recorded, amount: '20000.00' },
+      ...{ ...accepted, approvedAmount: '20000.00', route: agreed(IDS.checker) },
+      purpose: 'A sewing machine',
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+  const payout = { cleared: '0.00', payoutId: null, paidBy: IDS.checker, returnedOn: null };
+  const base = {
+    ...{ organisationId: IDS.greenfield, branchId: IDS.headOffice, replacesLoanId: null },
+    memberId: MEMBER_IDS.recorded,
+  };
+  const inParts = seededLoan({
+    ...{ n: 112, terms, instalments: 12, paid: 0 },
+    loan: {
+      ...{ ...base, ...school, loanNumber: 'L-000112', applicationId: applicationIdOf(112) },
+      ...{ lent: '20000.00', paidOutOn: '2026-08-24' },
+      payouts: [
+        {
+          ...{ ...payout, id: loanPayoutId(112), amount: '20000.00', keptBack: '900.00' },
+          ...{ channel: 'SAVINGS', depositAccountId: DEPOSIT_ACCOUNT_IDS.savings },
+          createdAt: '2026-08-24T09:30:00Z',
+        },
+      ],
+    },
+  });
+  const cameBack = seededLoan({
+    ...{ n: 114, terms: LOAN_TERMS, instalments: 12, paid: 0 },
+    loan: {
+      ...{ ...base, ...normal, loanNumber: 'L-000114', applicationId: applicationIdOf(114) },
+      ...{ lent: '20000.00', paidOutOn: '2026-08-18', status: 'CANCELLED', closedOn: '2026-08-25' },
+      payouts: [
+        {
+          ...{ ...payout, id: loanPayoutId(114), amount: '20000.00', keptBack: '300.00' },
+          ...{ channel: 'BANK', depositAccountId: null, returnedOn: '2026-08-25' },
+          createdAt: '2026-08-18T10:00:00Z',
+        },
+      ],
+    },
+  });
+  return {
+    ...state,
+    members: [
+      ...(state.members ?? []),
+      member({
+        ...{ id: GROUP_MEMBER_ID, displayName: 'Tujenge Example Group', memberNumber: 'GF-000060' },
+        ...{ memberType: 'GROUP', mandateRule: 'ANY_TWO' },
+        signatories: [
+          { memberId: MEMBER_IDS.recorded, role: 'Chair' },
+          { memberId: MEMBER_IDS.esther, role: 'Treasurer' },
+          { memberId: MEMBER_IDS.farida, role: 'Secretary' },
+          { memberId: MEMBER_IDS.suspended, role: 'Patron' },
+        ],
+      }),
+    ],
+    depositProducts: savings.depositProducts,
+    depositProductVersions: savings.depositProductVersions,
+    depositAccounts: savings.depositAccounts,
+    loanProductVersions: [
+      ...(state.loanProductVersions ?? []),
+      loanRules({
+        ...{ id: LOAN_IDS.schoolApproved, productId: LOAN_IDS.school, versionNumber: 1 },
+        ...{ effectiveFrom: '2026-01-01', terms, decision: lendingDecision('APPROVED') },
+      }),
+    ],
+    // What was paid is a part of the approved amount.
+    loans: [...(state.loans ?? []), { ...inParts.loan, lent: '60000.00' }, cameBack.loan],
+    loanMovements: [...(state.loanMovements ?? []), ...inParts.movements],
+    loanApplications: [...(state.loanApplications ?? []), ...more],
+  };
+}
+
+/** Changes to the loans that run: two agreed ones to start, a top-up to pay out and one to decide on. */
+function loanChangesScenario(...codes: string[]): RunState {
+  const state = loanPayoutsScenario(...codes);
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const emergency = { productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved };
+  const approvedBy = (by: string) => ({
+    type: 'APPROVAL' as const,
+    status: 'PASSED' as const,
+    decided: { decided_by: by, outcome: 'APPROVE' as const },
+  });
+  const byChecker = { branchId: IDS.headOffice, capturedBy: IDS.checker };
+  const agreed = {
+    ...{ status: 'ACCEPTED' as const, decidedOn: '2026-09-03', offerExpiresOn: '2026-09-17' },
+    acceptedAt: '2026-09-04T09:15:00Z',
+  };
+  const more = [
+    {
+      ...{ number: 121, ...normal, ...byChecker, ...agreed, memberId: MEMBER_IDS.daudi },
+      ...{ kind: 'RESTRUCTURE' as const, changesLoanId: LOAN_ACCOUNT_IDS.late },
+      ...{ amount: '70000.00', approvedAmount: '70000.00', instalments: 24 },
+      ...{ flags: ['RESTRUCTURE'], purpose: 'Sales fell after the drought' },
+      route: [approvedBy(IDS.checker)],
+    },
+    {
+      ...{ number: 122, ...normal, ...byChecker, ...agreed, memberId: MEMBER_IDS.dormant },
+      ...{ kind: 'RESCHEDULE' as const, changesLoanId: LOAN_ACCOUNT_IDS.broughtIn },
+      ...{ amount: '45000.00', approvedAmount: '45000.00', flags: ['RESTRUCTURE'] },
+      route: [approvedBy(IDS.jane)],
+    },
+    {
+      ...{ number: 123, ...emergency, ...byChecker, memberId: MEMBER_IDS.farida },
+      ...{ kind: 'RESTRUCTURE' as const, changesLoanId: LOAN_ACCOUNT_IDS.justLate },
+      ...{ amount: '25000.00', flags: ['RESTRUCTURE'], status: 'IN_REVIEW' as const },
+      ...{ decideBy: '2026-09-12', purpose: 'Hours were cut at work' },
+      finances: {
+        ...{ marital_status: 'SINGLE', dependants: 1, monthly_income: '52000.00' },
+        ...{ monthly_deductions: '6000.00', monthly_expenses: null, assets_value: null },
+        other_loans: [],
+      },
+      route: [{ type: 'APPROVAL' as const, status: 'OPEN' as const }],
+    },
+    {
+      ...{ number: 124, ...normal, ...byChecker, ...agreed, memberId: MEMBER_IDS.esther },
+      ...{ kind: 'TOP_UP' as const, changesLoanId: LOAN_ACCOUNT_IDS.changed },
+      ...{ amount: '90000.00', approvedAmount: '90000.00', flags: ['TOP_UP'] },
+      ...{ purpose: 'A second shop', route: [approvedBy(IDS.checker)] },
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+  return {
+    ...state,
+    loanApplications: [...(state.loanApplications ?? []), ...more],
+    authorityLimits: [
+      approvedUserLimit(
+        ...([
+          '18500000-0000-4000-8000-000000000022',
+          IDS.jane,
+          'LOAN_APPROVE',
+          '100000.00',
+        ] as const),
+      ),
+    ],
+  };
+}
+const GROUP_MEMBER_ID = '1e000000-0000-4000-8000-000000000060';
+
+/** What Jane may decide on: a loan within her limit, one without security, and one that the committee
+ * votes on, where somebody voted already. Her own limit is `limit`; `null` sets none. */
+export const WAIVER_IDS = {
+  /** The checker's, of the penalties of Daudi's late loan. */
+  penalties: '64900000-0000-4000-8000-000000000001',
+  /** Jane's own, of interest on the recorded member's loan. */
+  own: '64900000-0000-4000-8000-000000000002',
+  /** The checker's, of a loan of another branch. */
+  westlands: '64900000-0000-4000-8000-000000000003',
+  rejected: '64900000-0000-4000-8000-000000000004',
+};
+
+/** Parts of loans that somebody asked not to collect, and set-up that waits for a decision. With no
+ * limit of her own, Jane can't approve a waiver. */
+function loanWaiversScenario(limit: string | null, ...codes: string[]): RunState {
+  const state = loanAccountsScenario(
+    ...['loan_waiver.request', 'loan_waiver.approve', 'loan_product.approve'],
+    ...['loan_policy.view', 'loan_policy.approve', 'loan_insider.view', 'loan_insider.approve'],
+    ...['core_capital.view', 'core_capital.approve', ...codes],
+  );
+  const setUp = loansScenario(IDS.checker);
+  const waiver = (
+    id: string,
+    loanId: string,
+    kind: FakeLoanWaiver['kind'],
+    amount: string,
+    reason: string,
+    decision = lendingDecision('PENDING'),
+  ): FakeLoanWaiver => ({
+    ...{ id, loanId, kind, amount, reason, decision, movementId: null },
+    rowVersion: decision.status === 'PENDING' ? 0 : 1,
+  });
+  return {
+    ...state,
+    loanProductVersions: setUp.loanProductVersions,
+    loanPolicies: setUp.loanPolicies,
+    loanInsiders: setUp.loanInsiders,
+    coreCapital: setUp.coreCapital,
+    authorityLimits: limit
+      ? [approvedUserLimit('18500000-0000-4000-8000-000000000041', IDS.jane, 'LOAN_WAIVE', limit)]
+      : [],
+    loanWaivers: [
+      waiver(
+        ...([WAIVER_IDS.penalties, LOAN_ACCOUNT_IDS.late, 'PENALTY_WAIVER', '400.00'] as const),
+        'In hospital for the whole of July. The letter is in their file.',
+      ),
+      waiver(
+        ...([WAIVER_IDS.own, LOAN_ACCOUNT_IDS.running, 'INTEREST_WAIVER', '50.00'] as const),
+        'We booked their payment two days late.',
+        lendingDecision('PENDING', IDS.jane),
+      ),
+      waiver(
+        ...([
+          WAIVER_IDS.westlands,
+          LOAN_ACCOUNT_IDS.westlands,
+          'INTEREST_WAIVER',
+          '20.00',
+        ] as const),
+        'The branch was closed on the day they came to pay.',
+      ),
+      waiver(
+        ...([WAIVER_IDS.rejected, LOAN_ACCOUNT_IDS.late, 'INTEREST_WAIVER', '900.00'] as const),
+        'Sales fell after the drought.',
+        {
+          ...lendingDecision('REJECTED'),
+          decisionReason: 'Ask for new payments instead: the interest is still earned.',
+        },
+      ),
+    ],
+  };
+}
+
+function loanDecisionsScenario(limit: string | null, ...codes: string[]): RunState {
+  const state = loanApplicationsScenario(...codes, ...DECIDES_LOANS);
+  const chair: FakeUser = {
+    ...checker,
+    id: '5d5d5d5d-5d5d-4d5d-8d5d-5d5d5d5d5d5d',
+    username: 'committee.chair',
+    email: 'committee.chair@greenfield.example',
+    displayName: 'Committee Chair',
+    keycloakSubject: 'e2e-keycloak-subject-chair',
+  };
+  const byChecker = { branchId: IDS.headOffice, capturedBy: IDS.checker, sector: null };
+  const appraised = {
+    type: 'APPRAISAL' as const,
+    status: 'PASSED' as const,
+    decided: { decided_by: chair.id, outcome: 'CONFIRM' as const },
+  };
+  const more = [
+    {
+      ...{ number: 109, productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved },
+      ...{ ...byChecker, memberId: MEMBER_IDS.recorded, amount: '48000.00', round: 1 },
+      ...{ purpose: 'A water tank', status: 'IN_REVIEW' as const, decideBy: '2026-09-11' },
+      finances: {
+        ...{ marital_status: 'MARRIED', dependants: 2, monthly_income: '95000.00' },
+        ...{ monthly_deductions: '12000.00', monthly_expenses: '30000.00', assets_value: null },
+        other_loans: [],
+      },
+      route: [appraised, { type: 'APPROVAL' as const, status: 'OPEN' as const }],
+    },
+    {
+      ...{ number: 110, productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved },
+      ...{ ...byChecker, memberId: MEMBER_IDS.farida, amount: '12000.00', instalments: 6 },
+      ...{ purpose: 'Medicine', status: 'IN_REVIEW' as const, decideBy: '2026-09-12', round: 1 },
+      route: [
+        appraised,
+        { type: 'SECURITY_CONFIRMATION' as const, status: 'OPEN' as const },
+        { type: 'APPROVAL' as const },
+      ],
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+  const voted = (state.loanApplications ?? []).map((application) => ({
+    ...application,
+    stages: application.stages.map((stage) => ({
+      ...stage,
+      decisions:
+        stage.type === 'COMMITTEE'
+          ? [
+              {
+                ...{ decided_by: chair.id, decided_at: '2026-09-04T10:00:00Z' },
+                ...{ outcome: 'APPROVE' as const, amount: application.amount },
+                ...{
+                  overridden_rules: ['DEPOSIT_MULTIPLE', 'NET_PAY'],
+                  reason: 'The van earns from the first day.',
+                },
+              },
+            ]
+          : stage.decisions,
+    })),
+  }));
+  return {
+    ...state,
+    users: [...state.users, chair],
+    memberships: [
+      ...state.memberships,
+      membership('33333333-3333-4333-8333-333333333335', IDS.greenfield, chair.id),
+    ],
+    loanApplications: [...voted, ...more],
+    authorityLimits:
+      limit === null
+        ? []
+        : [
+            approvedUserLimit(
+              '18500000-0000-4000-8000-000000000021',
+              IDS.jane,
+              'LOAN_APPROVE',
+              limit,
+            ),
+          ],
+  };
+}
+
+/** A teller's till beside the loans. */
+function loanTillScenario(...codes: string[]): RunState {
+  const loans = loanAccountsScenario();
+  return {
+    ...withAdminPermission(receiptsScenario(), ...codes),
+    loanProducts: loans.loanProducts,
+    loanProductVersions: loans.loanProductVersions,
+    loans: loans.loans,
+    loanMovements: loans.loanMovements,
+  };
+}
 
 /** Six members' accounts. The recorded member's everyday savings have 31 movements: an opening
  * balance, 28 payments and a mistaken one that was undone. */
@@ -6328,7 +7138,7 @@ function depositLeavingScenario(...codes: string[]): RunState {
     ...{ exitId: '1eb00000-0000-4000-8000-000000000062', nomineeId: nominees[to]?.id ?? null },
   });
   const offset = (id: string, over: Partial<FakeDepositOffset>): FakeDepositOffset => ({
-    ...{ id, accountId: deposits, loan: 'LN-000214', amount: '12000.00', parts: null },
+    ...{ id, accountId: deposits, loan: LOAN_ACCOUNT_IDS.running, amount: '12000.00', parts: null },
     ...{ noticeGivenOn: '2026-08-03', status: 'PENDING' },
     reason: 'The member has not paid for four months',
     ...{ askedBy: IDS.checker, askedAt: '2026-08-31T08:15:00Z' },
@@ -6368,7 +7178,7 @@ function depositLeavingScenario(...codes: string[]): RunState {
     ],
     depositOffsets: [
       offset(LEAVING_IDS.approved, {
-        ...{ status: 'APPROVED', loan: 'LN-000088', amount: '6500.00' },
+        ...{ status: 'APPROVED', loan: LOAN_ACCOUNT_IDS.repaid, amount: '6500.00' },
         parts: { principal: '6000.00', interest: '420.00', fees: '80.00' },
         ...{ askedAt: '2026-03-02T08:15:00Z', noticeGivenOn: '2026-02-02' },
         ...{ decidedBy: IDS.jane, decidedAt: '2026-03-04T09:00:00Z' },
@@ -6379,6 +7189,48 @@ function depositLeavingScenario(...codes: string[]): RunState {
         askedAt: '2026-09-01T10:30:00Z',
       }),
     ],
+  };
+}
+
+const OFFSETS_LOANS = [
+  ...['loan.offset', 'bosa_deposit.view', 'bosa_deposit.offset', 'savings.view', 'savings.offset'],
+  ...['share_account.view', 'share_offset.request', 'share_offset.approve', 'user.view'],
+];
+
+/** The members' loans beside their deposits, savings and shares, and the requests to pay one from
+ * another. Daudi is leaving, and his loan is late; part of the recorded member's deposits is kept for
+ * theirs. */
+function loanOffsetsScenario(...codes: string[]): RunState {
+  const loans = loanAccountsScenario(...codes);
+  const deposits = depositLeavingScenario();
+  const shares = shareRequestsScenario();
+  const running = loans.loans?.find(({ id }) => id === LOAN_ACCOUNT_IDS.running);
+  return {
+    ...loans,
+    members: deposits.members,
+    memberExits: deposits.memberExits?.map((exit) => ({
+      ...exit,
+      depositReasons: ['deposit_offset_pending'],
+      loanReasons: ['loan_running', 'loan_application_open'],
+    })),
+    depositProducts: deposits.depositProducts,
+    depositProductVersions: deposits.depositProductVersions,
+    depositAccounts: deposits.depositAccounts,
+    depositMovements: deposits.depositMovements,
+    depositOffsets: deposits.depositOffsets,
+    depositHolds: [
+      {
+        ...{ id: '60700000-0000-4000-8000-000000000011', kind: 'LOAN_COLLATERAL' as const },
+        ...{ accountId: DEPOSIT_ACCOUNT_IDS.deposits, amount: '20000.00', status: 'ACTIVE' },
+        reference: `${running?.applicationId ?? ''}:${DEPOSIT_ACCOUNT_IDS.deposits}`,
+        ...{ createdAt: '2026-03-10T08:00:00Z', endedAt: null },
+      },
+    ],
+    shareProducts: shares.shareProducts,
+    shareProductVersions: shares.shareProductVersions,
+    shareAccounts: shares.shareAccounts,
+    shareMovements: shares.shareMovements,
+    shareOffsets: shares.shareOffsets,
   };
 }
 
@@ -6689,7 +7541,7 @@ function shareRequestsScenario(...codes: string[]): RunState {
         id: SHARE_REQUEST_IDS.offset,
         accountId: daudi,
         kind: 'DEFAULT_SEIZURE',
-        loanReference: 'LN-000045',
+        loanReference: LOAN_ACCOUNT_IDS.late,
         amount: '20000.00',
         noticeGivenOn: '2026-07-01',
         approvingOfficers: [IDS.checker],
@@ -9362,6 +10214,74 @@ function openingDepositsActingAs(codes: readonly string[]): () => RunState {
   };
 }
 
+/**
+ * An opening batch with loans at two branches. The Head Office loans are 25,000.00 short of their
+ * line; the interest owed on them agrees.
+ */
+function openingLoansActingAs(codes: readonly string[]): () => RunState {
+  return () => {
+    const { loanProducts, loanProductVersions, loanPolicies, mappingSets } = loansScenario();
+    const line = (
+      memberId: string,
+      productId: string,
+      branchId: string,
+      oldLoanNumber: string,
+      more: Partial<FakeLoanOpeningLine>,
+    ): FakeLoanOpeningLine => ({
+      batchId: OPENING_SHARES_BATCH,
+      memberId,
+      productId,
+      branchId,
+      oldLoanNumber,
+      paidOutOn: '2026-02-05',
+      originalPrincipal: '120000.000000',
+      principal: '80000.000000',
+      accruedInterest: '0.000000',
+      fees: '0.000000',
+      penalties: '0.000000',
+      principalOverdue: '0.000000',
+      interestOverdue: '0.000000',
+      overdueSince: null,
+      annualRate: '12',
+      instalmentsLeft: 8,
+      nextDueOn: '2026-09-05',
+      timesRestructured: 0,
+      pledgedAmount: '0.000000',
+      ...more,
+    });
+    return {
+      ...openingActingAs('accountant', 'loans', ['opening_balance.prepare', ...codes])(),
+      members: membersSeed(),
+      loanProducts,
+      loanProductVersions,
+      loanPolicies,
+      mappingSets,
+      loanOpeningLines: [
+        line(MEMBER_IDS.recorded, LOAN_IDS.normal, IDS.headOffice, 'LN/0042', {
+          accruedInterest: '800.000000',
+          pledgedAmount: '20000.000000',
+        }),
+        line(MEMBER_IDS.daudi, LOAN_IDS.normal, IDS.headOffice, 'LN/0051', {
+          originalPrincipal: '100000.000000',
+          principal: '75000.000000',
+          accruedInterest: '2800.000000',
+          fees: '300.000000',
+          penalties: '200.000000',
+          principalOverdue: '10000.000000',
+          interestOverdue: '1800.000000',
+          overdueSince: '2026-07-05',
+          timesRestructured: 1,
+        }),
+        line(MEMBER_IDS.westlands, LOAN_IDS.emergency, IDS.westlands, 'EM 7', {
+          originalPrincipal: '60000.000000',
+          principal: '40000.000000',
+          annualRate: '10.5',
+        }),
+      ],
+    };
+  };
+}
+
 /** A member of the tenant with one surplus appropriation, its journals left as they are. */
 function appropriationActingAs(
   member: AccountingMemberKey,
@@ -11069,6 +11989,8 @@ const BUILDERS = {
         ...state.tenantSettings,
         storedSetting('require_maker_checker_for_loan_products', 'false'),
         storedSetting('require_maker_checker_for_loan_policies', 'false'),
+        storedSetting('require_maker_checker_for_loan_insiders', 'false'),
+        storedSetting('require_maker_checker_for_core_capital', 'false'),
       ],
     };
   },
@@ -11077,8 +11999,17 @@ const BUILDERS = {
       loansScenario(IDS.checker),
       ...['loan_product.propose', 'loan_product.approve'],
       ...['loan_policy.propose', 'loan_policy.approve'],
+      ...['loan_insider.propose', 'loan_insider.approve'],
+      ...['core_capital.propose', 'core_capital.approve'],
     ),
-  'loans-empty': () => ({ ...loansScenario(), loanProducts: [], loanProductVersions: [] }),
+  'loans-empty': () => ({
+    ...loansScenario(),
+    loanProducts: [],
+    loanProductVersions: [],
+    loanInsiders: [],
+    coreCapital: [],
+  }),
+  'loans-no-borrower-limits': () => ({ ...loansScenario(), borrowerLimits: undefined }),
   'loans-no-mapping-sets': () => ({ ...loansScenario(), mappingSets: [] }),
   'loans-no-policies': () => ({ ...loansScenario(), loanPolicies: [] }),
   'loans-committee-required': () => ({ ...loansScenario(), loanCommitteeRequired: true }),
@@ -11087,6 +12018,78 @@ const BUILDERS = {
     ...loansScenario(),
     tenantSettings: greenfieldTenant().tenantSettings,
   }),
+  // #609 to #616: the members' loans, read tenant-wide, without the products, at Head Office only,
+  // and with none yet.
+  'loan-accounts': () => loanAccountsScenario(),
+  'loan-accounts-loans-only': () => withoutPermission(loanAccountsScenario(), 'loan_product.view'),
+  'loan-accounts-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario('loan.view');
+    return { ...loanAccountsScenario(), roles, roleAssignments };
+  },
+  // #608: applications, for somebody who writes them down, decides on them and sees what people earn;
+  // for a reader alone; and for one who writes them down at Head Office only.
+  'loan-applications': () =>
+    loanApplicationsScenario('loan_application.capture', 'loan_finances.view', ...DECIDES_LOANS),
+  'loan-applications-reader': () => loanApplicationsScenario(),
+  'loan-applications-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario(
+      ...['loan.view', 'loan_application.capture', 'loan_product.view'],
+    );
+    return { ...loanApplicationsScenario(), roles, roleAssignments };
+  },
+  'loan-applications-empty': () => ({
+    ...loanApplicationsScenario('loan_application.capture'),
+    loanApplications: [],
+  }),
+  // #608b: for somebody who decides on loans, up to KES 100,000 and with no limit at all.
+  'loan-decisions': () =>
+    loanDecisionsScenario('100000.00', 'loan_application.capture', 'loan_finances.view'),
+  'loan-decisions-no-limit': () => loanDecisionsScenario(null, 'loan_finances.view'),
+  // Who decides without seeing what people earn.
+  'loan-decisions-blind': () => loanDecisionsScenario('100000.00'),
+  // #610: for somebody who records the signing and pays loans out.
+  'loan-payouts': () =>
+    loanPayoutsScenario(
+      ...['loan_application.capture', 'loan.disburse', 'payout.view', 'savings.view'],
+    ),
+  // #615: for somebody who writes down, decides on and starts changes to running loans.
+  'loan-changes': () =>
+    loanChangesScenario(
+      ...['loan_application.capture', 'loan_finances.view', 'loan.disburse', 'loan.approve'],
+      ...['payout.view', 'savings.view'],
+    ),
+  // #614: for somebody who asks for waivers, and decides on those and on the set-up of others.
+  'loan-waivers': () => loanWaiversScenario('1000.00'),
+  'loan-waivers-no-limit': () => loanWaiversScenario(null),
+  'loan-waivers-low-limit': () => loanWaiversScenario('100.00'),
+  'loan-waivers-self-approval': () => {
+    const state = loanWaiversScenario('1000.00', 'settings.view');
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        storedSetting('require_maker_checker_for_loan_waivers', 'false'),
+      ],
+    };
+  },
+  'loan-offsets': () => loanOffsetsScenario(...OFFSETS_LOANS),
+  'loan-offsets-self-approval': () => {
+    const state = loanOffsetsScenario(...OFFSETS_LOANS, 'settings.view');
+    return {
+      ...state,
+      tenantSettings: [
+        ...state.tenantSettings,
+        storedSetting('require_maker_checker_for_deposit_offsets', 'false'),
+      ],
+    };
+  },
+  // They see the loans and the requests, and may pay no loan this way.
+  'loan-offsets-reader': () =>
+    loanOffsetsScenario('bosa_deposit.view', 'bosa_deposit.offset', 'savings.view'),
+  // A teller whose till is open takes the members' loans too; the second may not view them.
+  'loan-till': () => loanTillScenario('loan.view'),
+  'loan-till-blind': () => loanTillScenario(),
+  'loan-accounts-empty': () => ({ ...loanAccountsScenario(), loans: [], loanMovements: [] }),
   // #588 and #594: the members' accounts, read tenant-wide, at Head Office only, savings alone, and
   // with none yet.
   'deposit-accounts': () => depositAccountsScenario(...VIEWS_DEPOSITS),
@@ -11589,6 +12592,9 @@ const BUILDERS = {
     'savings_product.view',
   ]),
   'opening-deposits-as-plain-preparer': openingDepositsActingAs([]),
+  // The loans that ran before (#618): their preparer, and one who reads neither members nor products.
+  'opening-loans-as-preparer': openingLoansActingAs(['member.view', 'loan_product.view']),
+  'opening-loans-as-plain-preparer': openingLoansActingAs([]),
   // Surplus appropriation, by who acts and where the one appropriation stands.
   'appropriation-draft-as-preparer': appropriationActingAs('accountant', 'draft', [
     'appropriation.prepare',

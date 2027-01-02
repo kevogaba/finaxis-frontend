@@ -80,7 +80,7 @@ describe('OpeningLinesEditor', () => {
   });
 
   it('keeps the totals up to date, and warns about a control account', () => {
-    show(TWO, 'LOAN_PRINCIPAL');
+    show(TWO, 'SUSPENSE');
     const totals = screen.getByRole('status', { name: 'Totals' });
     expect(totals).toHaveTextContent('Debits and credits are equal.');
     fireEvent.change(amount(2), { target: { value: '90.50' } });

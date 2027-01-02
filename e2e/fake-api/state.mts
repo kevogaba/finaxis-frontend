@@ -597,6 +597,8 @@ export interface FakeMemberExit {
   previousStatus: FakeMember['status'];
   /** Why the deposits module holds it, and the last day to pay the deposits back (#600). */
   depositReasons?: string[];
+  /** Why the lending module holds it (#616). */
+  loanReasons?: string[];
   refundDueOn?: string;
   deathRecordId?: string;
   signedFormId?: string;
@@ -690,7 +692,14 @@ export interface FakeAuthorityLimit {
   subjectType: 'ROLE' | 'USER';
   roleId: string | null;
   userId: string | null;
-  operationClass: 'JOURNAL_APPROVE' | 'JOURNAL_REVERSE';
+  operationClass:
+    | 'JOURNAL_APPROVE'
+    | 'JOURNAL_REVERSE'
+    | 'CASH_TRANSFER'
+    | 'TELLER_RECEIPT'
+    | 'TELLER_PAYOUT'
+    | 'LOAN_APPROVE'
+    | 'LOAN_WAIVE';
   currencyCode: string;
   /** The stored amount at the platform's scale of six decimals. */
   maxAmount: string;
@@ -824,6 +833,231 @@ export interface FakeLoanPolicy {
   rowVersion: number;
 }
 
+export interface FakeLoanPlanLine {
+  number: number;
+  /** ISO, as every date here. */
+  periodFrom: string;
+  dueOn: string;
+  principal: string;
+  interest: string;
+  fees: string;
+}
+
+/** `loan_account` with its schedules, payouts and changes (V141, V142, V146). What is owed of the loan,
+ * fees and penalties is the sum of its movements; interest is earned by the day, so it is worked out. */
+export interface FakeLoan {
+  id: string;
+  organisationId: string;
+  loanNumber: string;
+  memberId: string;
+  branchId: string;
+  /** `null` for one the opening balances brought in. */
+  applicationId: string | null;
+  productId: string;
+  versionId: string;
+  annualRate: string;
+  lent: string;
+  replacesLoanId: string | null;
+  status: 'ACTIVE' | 'CLOSED' | 'CANCELLED';
+  paidOutOn: string;
+  closedOn: string | null;
+  /** The number of the plan in use; `plans[plan - 1]` are its lines. */
+  plan: number;
+  plans: FakeLoanPlanLine[][];
+  /** How many instalments of the plan in use are paid. */
+  paid: number;
+  /** Interest of the unpaid instalments of that plan that was waived. */
+  interestWaived?: number;
+  payouts: {
+    id: string;
+    amount: string;
+    keptBack: string;
+    cleared: string;
+    channel: 'SAVINGS' | 'BANK' | 'MOBILE_MONEY' | 'CHEQUE' | null;
+    depositAccountId: string | null;
+    payoutId: string | null;
+    paidBy: string;
+    returnedOn: string | null;
+    createdAt: string;
+  }[];
+  changes?: {
+    id: string;
+    kind: 'RESCHEDULE' | 'RESTRUCTURE';
+    applicationId: string;
+    fromPlan: number;
+    toPlan: number;
+    daysLateBefore: number;
+    capitalisedMovementId: string | null;
+    appliedOn: string;
+    appliedBy: string;
+  }[];
+  /** What an employer paid instead of what it was asked for, by month. */
+  deductions?: {
+    period: string;
+    employerId: string;
+    kind: 'SHORT' | 'EXCESS' | 'STOPPED' | 'LEFT_EMPLOYMENT';
+    expected: string;
+    credited: string;
+  }[];
+}
+
+/** One step of an application's route and what was decided at it (`loan_application_stage`, `loan_decision`). */
+export interface FakeLoanStage {
+  id: string;
+  round: number;
+  sequence: number;
+  type:
+    | 'EMPLOYER_CONFIRMATION'
+    | 'APPRAISAL'
+    | 'SECURITY_CONFIRMATION'
+    | 'RECOMMENDATION'
+    | 'APPROVAL'
+    | 'COMMITTEE'
+    | 'BOARD';
+  quorum: number;
+  status: 'WAITING' | 'OPEN' | 'PASSED' | 'REJECTED' | 'RETURNED' | 'SKIPPED';
+  openedAt: string | null;
+  closedAt: string | null;
+  decisions: {
+    decided_by: string;
+    decided_at: string;
+    outcome: 'CONFIRM' | 'RECOMMEND' | 'APPROVE' | 'REJECT' | 'RETURN';
+    amount: string;
+    overridden_rules: string[];
+    reason: string | null;
+  }[];
+}
+
+/** `loan_application` with its stages and files (V140). Its dates are ISO. */
+export interface FakeLoanApplication {
+  id: string;
+  organisationId: string;
+  number: number;
+  kind: 'NEW' | 'TOP_UP' | 'REFINANCE' | 'RESCHEDULE' | 'RESTRUCTURE';
+  changesLoanId: string | null;
+  memberId: string;
+  branchId: string;
+  productId: string;
+  versionId: string;
+  amount: string;
+  instalments: number;
+  purpose: string | null;
+  sector: string | null;
+  insider: boolean | null;
+  consent: boolean | null;
+  /** As the wire holds them; `null` while nothing was stated. */
+  finances: {
+    marital_status: string | null;
+    dependants: number | null;
+    monthly_income: string | null;
+    monthly_deductions: string | null;
+    monthly_expenses: string | null;
+    assets_value: string | null;
+    other_loans: { lender: string; outstanding: string; monthly_instalment: string }[] | null;
+  } | null;
+  status:
+    | 'DRAFT'
+    | 'IN_REVIEW'
+    | 'OFFERED'
+    | 'ACCEPTED'
+    | 'DISBURSED'
+    | 'REJECTED'
+    | 'WITHDRAWN'
+    | 'EXPIRED';
+  statusReason: string | null;
+  round: number;
+  flags: string[];
+  capturedBy: string;
+  capturedAt: string;
+  submittedBy: string | null;
+  submittedOn: string | null;
+  decideBy: string | null;
+  approvedAmount: string | null;
+  decidedOn: string | null;
+  refusalCode: string | null;
+  offerExpiresOn: string | null;
+  acceptedAt: string | null;
+  acceptedBy?: string;
+  /** The members who signed for it, when it isn't an individual. */
+  signedBy?: string[];
+  stages: FakeLoanStage[];
+  documents: {
+    id: string;
+    type: string;
+    contentType: string;
+    /** Base 64. */
+    content: string;
+    addedBy: string;
+    addedAt: string;
+  }[];
+  rowVersion: number;
+}
+
+/** `loan_movement` (V141), signed: what it did to each part of the debt. */
+export interface FakeLoanMovement {
+  id: string;
+  loanId: string;
+  type:
+    | 'DISBURSEMENT'
+    | 'CHARGE'
+    | 'REPAYMENT'
+    | 'FEE'
+    | 'PENALTY'
+    | 'WAIVER'
+    | 'ARREARS_CAPITALISED'
+    | 'OPENING'
+    | 'REVERSAL';
+  valueDate: string;
+  parts: { principal: string; interest: string; fees: string; penalty: string };
+  paidFrom: 'RECEIPT' | 'DEPOSITS' | 'SHARES' | 'NEW_LOAN' | null;
+  reversesMovementId: string | null;
+}
+
+/** `loan_adjustment` (V145): what somebody asks not to collect of a loan, and its decision. */
+export interface FakeLoanWaiver {
+  id: string;
+  loanId: string;
+  kind: 'PENALTY_WAIVER' | 'INTEREST_WAIVER' | 'FEE_WAIVER';
+  amount: string;
+  reason: string;
+  decision: FakeLendingDecision;
+  movementId: string | null;
+  rowVersion: number;
+}
+
+/** `loan_insider` (V138). An end is asked by one person and agreed to by another. */
+export interface FakeLoanInsider {
+  id: string;
+  organisationId: string;
+  memberId: string;
+  capacity: 'BOARD' | 'COMMITTEE' | 'MANAGER' | 'EMPLOYEE' | 'RELATED';
+  relatedToMemberId: string | null;
+  relationship: string | null;
+  userId: string | null;
+  effectiveFrom: string;
+  end: {
+    endsOn: string;
+    proposedBy: string;
+    proposedAt: string;
+    agreedBy: string | null;
+    agreedAt: string | null;
+  } | null;
+  decision: FakeLendingDecision;
+  rowVersion: number;
+}
+
+/** `core_capital_figure` (V138). */
+export interface FakeCoreCapital {
+  id: string;
+  organisationId: string;
+  asOf: string;
+  amount: string;
+  currencyCode: string;
+  sourceNote: string;
+  decision: FakeLendingDecision;
+  rowVersion: number;
+}
+
 /** `share_product` (V101). */
 export interface FakeShareProduct {
   id: string;
@@ -867,6 +1101,29 @@ export interface FakeDepositOpeningLine {
     maturesOn: string | null;
     instruction: string | null;
   } | null;
+}
+
+/** `loan_opening_line` (V148). Money is at storage scale, days are ISO. */
+export interface FakeLoanOpeningLine {
+  batchId: string;
+  memberId: string;
+  productId: string;
+  branchId: string;
+  oldLoanNumber: string;
+  paidOutOn: string;
+  originalPrincipal: string;
+  principal: string;
+  accruedInterest: string;
+  fees: string;
+  penalties: string;
+  principalOverdue: string;
+  interestOverdue: string;
+  overdueSince: string | null;
+  annualRate: string;
+  instalmentsLeft: number;
+  nextDueOn: string | null;
+  timesRestructured: number;
+  pledgedAmount: string;
 }
 
 /** `share_account` (V102). What was paid is the sum of its movements. */
@@ -1512,6 +1769,14 @@ export interface FakeReceiptPart {
   reference: string;
   branchId: string;
   amount: string;
+  /** What it did to a loan, for undoing it. */
+  repaid?: FakeRepayment;
+}
+/** One repayment of a loan: what it booked, and what of the plan it settled. */
+export interface FakeRepayment {
+  movementIds: string[];
+  instalments: number;
+  interestWaived: number;
 }
 
 /** An employer's month (platform `checkoff_cycle`, V118). Dates `yyyy-mm-dd`. */
@@ -1769,7 +2034,7 @@ export interface FakePayout {
   id: string;
   organisationId: string;
   number: string;
-  sourceModule: 'payments' | 'shares' | 'deposits';
+  sourceModule: 'payments' | 'shares' | 'deposits' | 'lending';
   memberId: string;
   branchId: string;
   amount: string;
@@ -2344,11 +2609,22 @@ export interface RunState {
   loanPolicies?: FakeLoanPolicy[];
   /** The pack's `loan_committee_required`; absent, the pack doesn't state it. */
   loanCommitteeRequired?: boolean;
+  loans?: FakeLoan[];
+  loanApplications?: FakeLoanApplication[];
+  /** Oldest first for each loan. */
+  loanMovements?: FakeLoanMovement[];
+  /** Oldest first. */
+  loanWaivers?: FakeLoanWaiver[];
+  loanInsiders?: FakeLoanInsider[];
+  coreCapital?: FakeCoreCapital[];
+  /** The pack's limits for one borrower, in percent of core capital; left out where it has none. */
+  borrowerLimits?: { secured: string; other: string };
   shareProducts?: FakeShareProduct[];
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */
   shareOpeningLines?: FakeShareOpeningLine[];
   depositOpeningLines?: FakeDepositOpeningLine[];
+  loanOpeningLines?: FakeLoanOpeningLine[];
   depositAccounts?: FakeDepositAccount[];
   /** Oldest first. */
   depositMovements?: FakeDepositMovement[];
@@ -2515,7 +2791,8 @@ export interface RunState {
   journalEntries?: FakeJournalEntry[];
   /** Which opening-balance batches the run starts with, and that its ledger is empty (opening
    * balances come before any other journal). Absent: no batch, and the ordinary seeded ledger. */
-  openingSeed?: 'empty' | 'draft' | 'pending' | 'posted' | 'shares' | 'sharesPending' | 'deposits';
+  openingSeed?:
+    'empty' | 'draft' | 'pending' | 'posted' | 'shares' | 'sharesPending' | 'deposits' | 'loans';
   /** Someone saves the batch while its lines are first read, so its version moves once, mid-read. */
   openingMovesOnLinesRead?: boolean;
   /** The opening-balance batches (routes/opening-balances.mts), seeded on its first route call. */

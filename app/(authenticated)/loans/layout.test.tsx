@@ -41,6 +41,12 @@ describe('LoansLayout', () => {
     expect(screen.getByText('Loans page')).toBeInTheDocument();
   });
 
+  it('opens for a loan.view held at one branch: a loan is read where it is', async () => {
+    getCurrentContextProfile.mockResolvedValueOnce(profile([], ['loan.view'], ['loan.view']));
+    await show();
+    expect(screen.getByText('Loans page')).toBeInTheDocument();
+  });
+
   it('has nothing for a loan_product.view held at one branch: products are tenant-wide', async () => {
     getCurrentContextProfile.mockResolvedValueOnce(
       profile([], ['loan_product.view'], ['loan_product.view']),

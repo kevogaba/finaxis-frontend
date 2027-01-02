@@ -304,7 +304,10 @@ const approve = (context: RouteContext) =>
   );
 
 /** `MemberStandingReader`: what a product would be told of the member today. */
-function standingOf(context: RouteContext, { access, member }: ReturnType<typeof visibleMember>) {
+export function standingOf(
+  context: RouteContext,
+  { access, member }: ReturnType<typeof visibleMember>,
+) {
   const { state } = context;
   const today = businessDateOf(state, access.organisation.id);
   const admitted = ['ACTIVE', 'DORMANT', 'SUSPENDED', 'EXITING', 'EXITED'];

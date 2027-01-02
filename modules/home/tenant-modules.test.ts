@@ -65,7 +65,7 @@ describe('homeModules', () => {
       '/members',
       '/shares/accounts',
       '/deposits/accounts',
-      '/loans/products',
+      '/loans/applications',
       // Whoever looks after everybody's tills starts there.
       '/payments/tills',
       '/accounting',

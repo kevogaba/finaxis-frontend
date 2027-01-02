@@ -213,6 +213,14 @@ function profileFor(state: RunState, access: AccessContext) {
               source_citation: 'Sample law, section 1',
             },
           ]),
+      ...(state.borrowerLimits === undefined
+        ? []
+        : Object.entries(state.borrowerLimits).map(([kind, value]) => ({
+            parameter_key: `single_borrower_${kind}_percent`,
+            value_type: 'PERCENT',
+            value,
+            source_citation: 'Sample law, section 2',
+          }))),
     ],
   };
 }

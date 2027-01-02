@@ -14,14 +14,22 @@ import { shareBuildupRoutes } from './routes/share-buildup.mts';
 import { shareRequestRoutes } from './routes/share-requests.mts';
 import { shareAccountRoutes } from './routes/share-accounts.mts';
 import { depositOpeningRoutes } from './routes/deposit-openings.mts';
+import { loanApplicationRoutes } from './routes/loan-applications.mts';
+import { loanOpeningRoutes } from './routes/loan-openings.mts';
 import { shareOpeningRoutes } from './routes/share-openings.mts';
 import { depositAccountRoutes } from './routes/deposit-accounts.mts';
 import { depositProductRoutes } from './routes/deposit-products.mts';
 import { depositRequestRoutes } from './routes/deposit-requests.mts';
 import { depositTermRoutes } from './routes/deposit-terms.mts';
 import { depositBehindRoutes } from './routes/deposit-behind.mts';
+import { coreCapitalRoutes } from './routes/core-capital.mts';
+import { loanPayoutRoutes } from './routes/loan-payouts.mts';
+import { loanInsiderRoutes } from './routes/loan-insiders.mts';
 import { loanPolicyRoutes } from './routes/loan-policies.mts';
 import { loanProductRoutes } from './routes/loan-products.mts';
+import { loanOffsetRoutes } from './routes/loan-offsets.mts';
+import { loanWaiverRoutes } from './routes/loan-waivers.mts';
+import { loanRoutes } from './routes/loans.mts';
 import { depositLeavingRoutes } from './routes/deposit-leaving.mts';
 import { unclaimedSavingsRoutes } from './routes/unclaimed-savings.mts';
 import { depositInterestRoutes } from './routes/deposit-interest.mts';
@@ -102,11 +110,19 @@ const routes: Route[] = [
   ...unclaimedSavingsRoutes,
   ...depositLeavingRoutes,
   ...loanPolicyRoutes,
+  ...loanInsiderRoutes,
+  ...coreCapitalRoutes,
   ...loanProductRoutes,
+  ...loanRoutes,
+  ...loanApplicationRoutes,
+  ...loanPayoutRoutes,
+  ...loanOffsetRoutes,
+  ...loanWaiverRoutes,
   ...savingsWithdrawalRoutes,
   ...shareProductRoutes,
   ...shareOpeningRoutes,
   ...depositOpeningRoutes,
+  ...loanOpeningRoutes,
   ...shareAccountRoutes,
   ...sharePaymentRoutes,
   ...shareRequestRoutes,

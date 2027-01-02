@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { offsetLoanText } from '@/modules/lending/offsets/offset-rules';
+import { offsetLoans } from '@/modules/lending/offsets/offset-service';
 import { formatShareAmount } from '@/modules/shares/products/share-product-rules';
 import { ShareRequestList } from '@/modules/shares/requests/components/share-request-list';
 import { readRequestList, type RequestListProps } from '@/modules/shares/requests/request-page';
@@ -17,6 +19,10 @@ export default async function ShareOffsetsPage(props: RequestListProps) {
     memberId,
   ]);
   if (list === null) return null;
+  const loans = await offsetLoans(
+    list.items.map(({ loanReference }) => loanReference),
+    list.holder,
+  );
   return (
     <ShareRequestList
       {...list.shared}
@@ -30,7 +36,7 @@ export default async function ShareOffsetsPage(props: RequestListProps) {
         accountNumber: offset.accountNumber,
         member: list.member(offset.memberId),
         cells: [
-          offset.loanReference,
+          offsetLoanText(offset.loanReference, loans.get(offset.loanReference)),
           OFFSET_KIND_LABELS[offset.kind],
           formatShareAmount(offset.amount, offset.currencyCode),
         ],

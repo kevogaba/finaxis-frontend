@@ -141,9 +141,9 @@ const CONTENT: Readonly<Record<string, string>> = {
   inter_branch_account_missing:
     'The lines cover more than one branch, which needs an active account with the inter-branch designation. Set one up in the chart of accounts first.',
   opening_subledger_detail_unavailable:
-    "A line is on a control account that can't be opened yet, because nothing gives its detail. Only share capital, member deposits, savings, interest owed on savings and teller cash can. Remove the other lines.",
+    "A line is on a control account that can't be opened yet, because nothing gives its detail. Only share capital, member deposits, savings, interest owed on savings, loans, interest owed on loans and teller cash can. Remove the other lines.",
   opening_subledger_detail_mismatch:
-    "A branch's line on a control account doesn't equal its detail. Compare them on the Members' shares, Member deposits and Savings tabs, and teller cash with the first count of the tills. Then correct one of them.",
+    "A branch's line on a control account doesn't equal its detail. Compare them on the Members' shares, Member deposits, Savings and Loans tabs, and teller cash with the first count of the tills. Then correct one of them.",
   // Codes of another module keep their prefix.
   'shares.opening_first_payment_invalid':
     "A member's first payment is after the opening date. Correct it on the Members' shares tab.",
@@ -153,6 +153,14 @@ const CONTENT: Readonly<Record<string, string>> = {
     'A member whose deposits or savings are listed is leaving or has left. Remove their accounts first.',
   'deposits.opening_line_stale':
     "A member's account was opened or closed elsewhere after it was listed. Reject the batch, so its maker can list it again.",
+  'lending.opening_line_stale':
+    "A loan no longer fits: its product's rules changed, or its number was given to another loan. Reject the batch, so its maker can list it again.",
+  'lending.opening_member_not_eligible':
+    'A member whose loan is listed is leaving or has left. Remove the loan first.',
+  'lending.opening_fees_differ':
+    "The charges and penalties on the Loans tab don't equal the batch's lines on the accounts for them, in each branch. Correct one of them.",
+  'lending.opening_pledge_too_high':
+    "More is kept back for a loan than the member's own deposits hold. Correct it on the Loans tab, or the deposits on theirs.",
   account_not_postable: "A line's account can't take postings any more. Choose another account.",
   organisation_not_postable: "Your organisation can't take postings right now.",
 };
@@ -285,6 +293,9 @@ export const TRANSITION_FAILURES: Readonly<Record<OpeningTransition, Failures>> 
     ),
     'deposits.reversal_exceeds_balance': say(
       "An account no longer has the money it opened with, or it is pledged, so the opening balances can't be reversed any more.",
+    ),
+    'lending.opening_loan_moved': say(
+      "A loan has been paid, charged or changed since it was opened, so the opening balances can't be reversed any more.",
     ),
     branch_not_postable: say(
       "One of the branches isn't active, so its journal can't be reversed. Activate the branch first.",

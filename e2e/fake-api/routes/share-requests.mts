@@ -29,7 +29,7 @@ import { act, post, postReversal, refuse, text, today, wireReversal } from './sh
 /**
  * What waits for a second person about shares (platform #554, #556 and #558:
  * `ShareTransferController`, `ShareReversalController` and `ShareOffsetController`). An offset is
- * approved by the module that lends, so it has no route for it.
+ * approved on its loan (loan-offsets.mts), so it has no route for it here.
  */
 
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'];

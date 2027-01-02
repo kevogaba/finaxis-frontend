@@ -54,7 +54,7 @@ export function OpeningCsvGuide() {
           'Separate the columns with commas and keep the first row as it is in the template.',
           "Don't use quotation marks, or commas inside a value.",
           'Use one line for each account and branch, up to 2,000 lines.',
-          "Use a control account only for share capital, member deposits, savings, interest owed on savings and teller cash, one line for each branch. The Members' shares, Member deposits and Savings tabs hold what each member has, and the first count of the tills is the detail of teller cash.",
+          "Use a control account only for share capital, member deposits, savings, interest owed on savings, loans, interest owed on loans and teller cash, one line for each branch. The Members' shares, Member deposits, Savings and Loans tabs hold what each member has or owes, and the first count of the tills is the detail of teller cash.",
         ].map((note) => (
           <Typography key={note} component="li" variant="body2">
             {note}

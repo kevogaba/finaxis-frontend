@@ -80,7 +80,10 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
     ...(context.state.statusRequests ?? []),
     ...(context.state.memberChanges ?? []),
   ].some(({ memberId, status }) => memberId === exit.memberId && status === 'PENDING');
-  const reasons = open ? (exit.depositReasons ?? []) : [];
+  const held = [
+    { product: 'deposits', reasons: exit.depositReasons ?? [] },
+    { product: 'lending', reasons: exit.loanReasons ?? [] },
+  ].filter(({ reasons }) => open && reasons.length > 0);
   return {
     id: exit.id,
     member_id: exit.memberId,
@@ -95,14 +98,14 @@ function wireExit(context: RouteContext, access: AccessContext, exit: FakeMember
     signed_form_document_id: exit.signedFormId ?? null,
     resolution_reference: exit.resolutionReference ?? null,
     missing_evidence: missing,
-    // Only what deposits wait for is played: a scenario names the reasons.
-    clearance: reasons.length > 0 ? [{ product: 'deposits', reasons }] : [],
+    // Only what deposits and loans wait for is played: a scenario names the reasons.
+    clearance: held,
     ready_to_complete:
       open &&
       date !== null &&
       date >= exit.effectiveOn &&
       missing.length === 0 &&
-      reasons.length === 0 &&
+      held.length === 0 &&
       !exit.withdrawal &&
       !waits,
     nominees_to_call: nomineesToCall(context, access, exit),

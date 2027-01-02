@@ -37,6 +37,16 @@ describe('compareDetail', () => {
     expect(over).toMatchObject({ difference: '0.50', membersHigher: true });
   });
 
+  it('reads what members owe as a debit', () => {
+    const owed = [{ ...credit('a', '180000'), side: 'DEBIT' as const }];
+    expect(compareDetail(owed, [total('a', '180000.00')], 'KES', 'DEBIT')).toMatchObject([
+      { ledger: '180000', difference: null },
+    ]);
+    expect(compareDetail(owed, [total('a', '180000.00')], 'KES')).toMatchObject([
+      { ledger: '-180000', membersHigher: true },
+    ]);
+  });
+
   it('shows a branch that only one side has, the head office included', () => {
     const rows = compareDetail([credit(null, '10')], [total('a', '20')], 'KES');
     expect(rows.map((row) => [row.branchId, row.ledger, row.members, row.difference])).toEqual([

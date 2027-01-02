@@ -220,18 +220,22 @@ const EVIDENCE_NAMES: Readonly<Record<string, string>> = {
   RESOLUTION_REFERENCE: 'The reference of the resolution',
 };
 
-/** Why an exit waits for the member's shares (platform #561) or their deposits and savings (#600), a
- * sentence each. */
+/** Why an exit waits for the member's shares (platform #561), their deposits and savings (#600)
+ * or their loans (#616), a sentence each. */
 const CLEARANCE: Readonly<Record<string, string>> = {
   shares_not_transferred:
     'The member still holds shares. They are not paid back, so they have to go to another member or pay off a loan.',
   share_request_pending: 'A request about the member’s shares has to be decided.',
   share_opening_pending:
     'The opening balances that name the member’s shares have to be posted, or the member taken out of them.',
+  loan_running:
+    'The member still owes on a loan. It has to be paid, or cleared from their deposits, savings or shares.',
+  loan_application_open:
+    'An application for a loan is still open. It has to be decided, paid out or withdrawn.',
   deposit_request_pending:
     'A request about one of the member’s deposit or savings accounts has to be decided.',
   deposit_offset_pending:
-    'A loan is to be paid from the member’s deposits. That has to be decided where the loan is, or taken back.',
+    'A loan is to be paid from the member’s deposits. That has to be approved, rejected or taken back.',
   deposit_opening_pending:
     'The opening balances that name the member’s accounts have to be posted, or the member taken out of them.',
   deposit_withdrawal_waiting:

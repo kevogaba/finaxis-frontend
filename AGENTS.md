@@ -496,6 +496,33 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   and those a tried loan goes through are a seventy-second, named exception: one record's own set, no licence for an unbounded list. The
   versions are paginated (plan `docs/superpowers/plans/2027-01-01-lending-04-approval-rules.md`). Every record of lending's set-up that two
   people agree on shares `modules/lending/lending-decision.ts`, `lending-acts.ts`, `ProposalDecision` and `DecisionDetails`.
+  The members on a page of the register of insiders (`/loans/insiders`) are one read a row and one more for whom a relative belongs to, at
+  most twice the page's size, because the platform names none, and the figure in use and the one that waits on the Core capital tab
+  (`getCurrentCapital`, one row each) are a seventy-third, named exception: lookups, no licence for an unbounded list. The entries and the
+  figures are paginated (plan `docs/superpowers/plans/2027-01-01-lending-05-insiders-and-capital.md`).
+  The members on a page of loans (`/loans/accounts`, `/loans/late`) are one read a row, at most the page's size, because the platform names none (LG-4),
+  that list's Product filter (`loanProductChoices`: one page of 100 products, saying so when there are more), the newest 5 months an
+  employer paid something else, on a loan's record, and the whole statement a person prints (`readWholeLoanStatement`: at most ten pages of
+  100 entries, and beyond that it prints nothing and says so) are a seventy-fourth, named exception: lookups, a filter's option set, a
+  preview and one loan's paper, no licence for an unbounded list. The loans and everything in a loan's tabs are paginated (plan
+  `docs/superpowers/plans/2027-01-01-lending-06-loans.md`).
+  The Loans tab of an opening balance batch (`/accounting/opening-balances/[batchId]/loans`, `modules/lending/openings`) reads all of the
+  batch's own lines to compare each branch, its form offers one page of 100 loan products, saying so when there are more, and a loan's edit
+  page finds it on the one page of the list it was opened from (`findLoanOpening`, LG-6): a seventy-fifth, named exception, lookups and a
+  picker's option set, no licence for an unbounded list. The loans are paginated (plan
+  `docs/superpowers/plans/2027-01-01-lending-09-openings.md`).
+  The step each loan application on a page waits at (`modules/lending/applications/application-service.ts`: one read a row, at most the
+  page's size, because the platform's list names none, LG-7), the first 20 loan products of the application form with the rules of each, and
+  the newest 20 applications on a member's Loans tab are a seventy-sixth, named exception: lookups, a picker's option set and a preview,
+  each saying so when there are more; no licence for an unbounded list. The applications are paginated (plan
+  `docs/superpowers/plans/2027-01-01-lending-10-applications.md`).
+  The payouts of one application (`payoutsOfApplication` in `modules/lending/agreements`: its first 10 loans and the newest 100 payouts of
+  each, LG-10) are a seventy-seventh, named exception: a lookup, no licence for an unbounded list. A loan's own payouts are paginated (plan
+  `docs/superpowers/plans/2027-01-01-lending-12-agreement-payout.md`).
+  What can pay a loan (`payingAccounts` in `modules/lending/offsets`: the member's first 100 accounts of each family and of shares, saying so
+  when there are more, each with what is kept of it for that loan, one read of its newest 100 pledges) and the loans on a page of loan offsets
+  (`offsetLoans`, one read a row, at most the page's size, LG-14) are a seventy-eighth, named exception: a picker's option set and lookups, no
+  licence for an unbounded list. The offsets are paginated (plan `docs/superpowers/plans/2027-01-01-lending-15-offsets.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -608,7 +635,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `reversesPaymentsOf` (`modules/shares/accounts/payment-rules.ts`), and say which branch to select otherwise. The payer is
   found by number through the member search, and only their id goes in the address. Asking for a transfer posts nothing;
   approving one posts, so it needs the account's branch selected (`modules/shares/requests/request-rules.ts`). A loan offset
-  is never approved here: the module that lends approves it with the loan. Dividends (`/shares/dividends`) are checked
+  is asked on the loan (`modules/lending/offsets`) and approved on its own request page, by the loan's rules (`readOffsetApproval`). Dividends (`/shares/dividends`) are checked
   tenant-wide on every route. Work the platform does in a job (the figures, the posting) is followed with `KeepCurrent`, and an
   approver always sees the tax and what members get first (`getDividendTotals`): never offer Approve without them. The
   platform's gaps: `docs/backend-share-gaps.md`.
@@ -641,8 +668,28 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `docs/backend-deposit-gaps.md`.
 - Loans (`/loans`, code in `modules/lending`) is a route-level workspace too, wired as Deposits is. Products and their rules are checked
   tenant-wide. Nobody decides on a loan they captured, or pays out one they decided, and no setting changes that: never read a switch for
-  those acts; the switches govern the set-up, waivers and the like only. No page pays a loan in cash. Guarantors and property can't be
-  confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. What two kinds of product share is in
+  those acts; the switches govern the set-up, waivers and the like only. An insider is known by the staff login on their entry
+  (`/loans/insiders`), and the most one member may owe is the pack's share of the approved core capital (`legalSharesOf`), never a number in
+  the code. No page pays a loan in cash. Loans are read target-aware (`viewsLoans`, `canAnywhere`): say when a reader gets their own branches
+  only, and add nothing up for them but the late loans' totals, which are of the same branches. What is owed beside the loan itself (interest, fees, penalties) is not in its statement, so a page or a
+  paper that shows one says so and lists them. Money for a loan is taken on Payments' pages and never here: a member who pays more than is due
+  repays early only when the person taking the money says they asked for it, and what that changes is the platform's own answer
+  (`readRepaymentOutlook`). Interest has up to six decimals: show it with `roundedMoney`. Guarantors and property can't be
+  confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. A change to a running loan is an
+  application of another kind (`modules/lending/changes`): a top-up or a refinance is paid out like any loan, and other dates or smaller
+  payments (`reschedules(kind)`) start with no money, so a page or a paper of an application asks which it is before it speaks of paying out. An application
+  (`/loans/applications`) is changed by whoever wrote it down and nobody else, and sent or withdrawn by anybody who may write one at that
+  branch (`applicationActs`). The member's income is read apart (`/finances`), each reading is recorded, and it never joins another read. What a person decides
+  at the open step is one page (`/loans/applications/[applicationId]/decide`, `stageToDecide`): the amount is checked first, a yes, a return or
+  a refusal is final, and a check is set aside by name, never the law's. The income shown there needs its own permission, and a person without it
+  may still decide. The agreement is printed from the offer with the member's number and never their name, and recorded as signed with the paper
+  itself (`/sign`). A payout (`/pay-out`) posts, so it needs the application's branch selected, and who can't make it comes from the platform's
+  outlook (`payer_bar`), never from a rule here. Part of what is owed beside the loan itself can be waived (`modules/lending/waivers`,
+  `/loans/waivers/[waiverId]`): asked at the loan's branch, and approved with that branch selected, because it posts. What waits for a
+  decision other than on a loan is one list, `/loans/approvals`, built as Deposits' is: **a new kind of loans approval joins
+  `LOAN_APPROVAL_KINDS`** in `loan-approval-rules.ts`, with the page it is decided on. A loan paid from the member's own deposits, savings or
+  shares (`modules/lending/offsets`) is asked on the loan and decided on the request's page in Deposits or Shares. Approving moves the loan, so
+  it takes `loan.offset` and the loan's branch selected, whatever the branch of the account. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
   `lending` module; its gaps: `docs/backend-lending-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person

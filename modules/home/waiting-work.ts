@@ -20,6 +20,11 @@ import {
   DEPOSIT_APPROVALS_PATH,
 } from '@/modules/deposits/approvals/deposit-approval-rules';
 import { countDepositApprovals } from '@/modules/deposits/approvals/deposit-approval-service';
+import {
+  decidableLoanKinds,
+  LOAN_APPROVALS_PATH,
+} from '@/modules/lending/approvals/loan-approval-rules';
+import { countLoanApprovals } from '@/modules/lending/approvals/loan-approval-service';
 import { APPLICATIONS_PATH, captureAccess } from '@/modules/members/applications/application-rules';
 import { listMembers } from '@/modules/members/register/member-service';
 import {
@@ -83,6 +88,15 @@ async function depositApprovals(holder: PermissionHolder): Promise<WaitingWork> 
   });
 }
 
+async function loanApprovals(holder: PermissionHolder): Promise<WaitingWork> {
+  if (decidableLoanKinds(holder).length === 0) return { kind: 'none' };
+  const count = await load(countLoanApprovals());
+  return waiting(count.ok ? count.value : null, approvals, {
+    href: LOAN_APPROVALS_PATH,
+    label: 'Review approvals',
+  });
+}
+
 /** The bell's own count (`PendingApprovalNotifications`), from the same request-cached reads. */
 async function administrationApprovals(holder: PermissionHolder): Promise<WaitingWork> {
   if (!canCountPendingApprovals(holder)) return { kind: 'none' };
@@ -101,8 +115,7 @@ const READERS: Record<TenantModuleId, (holder: PermissionHolder) => Promise<Wait
   // No read counts the terms that wait across products (docs/backend-share-gaps.md, SG-1).
   shares: () => Promise.resolve({ kind: 'none' }),
   deposits: depositApprovals,
-  // No read counts the rules that wait across products (docs/backend-lending-gaps.md, LG-1).
-  loans: () => Promise.resolve({ kind: 'none' }),
+  loans: loanApprovals,
   payments: paymentApprovals,
   accounting: accountingApprovals,
   administration: administrationApprovals,

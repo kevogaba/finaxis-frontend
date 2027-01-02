@@ -217,9 +217,14 @@ app/
 │   │                            # (accounts/, with an account's Overview, Statement and Monthly amount,
 │   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
-│   ├── loans/                 # Loans workspace (tenant contexts): the loan products (products/), a
+│   ├── loans/                 # Loans workspace (tenant contexts): applications for a loan (applications/,
+│   │                            # what is decided on one, decide/, its offer, signing and payout),
+│   │                            # the members' loans (accounts/, with a
+│   │                            # loan's tabs, its statement and what would clear it), the late ones
+│   │                            # (late/), the loan products (products/), a
 │   │                            # product's rules and its versions, the calculator (calculator/), and
-│   │                            # who decides on which loans (approval-rules/)
+│   │                            # who decides on which loans (approval-rules/),
+│   │                            # insiders and core capital ((insiders-and-capital)/)
 │   ├── members/               # Members workspace (tenant contexts): the Register of admitted members
 │   │                            # (page.tsx), the search (find/, whose criterion is never in the URL) and a
 │   │                            # member's record, read only ([memberId]/(record)/: Overview,
@@ -241,8 +246,8 @@ app/
 │   │                            # record with its lines, lineage and Reverse ([journalId]/), and opening
 │   │                            # balances (opening-balances/: list, record, and lines/, the table editor
 │   │                            # over the whole set, import/, the CSV import, and the members' shares,
-│   │                            # deposits and savings that make up its lines); each slice
-│   │                            # adds its pages. layout.tsx redirects a platform context
+│   │                            # deposits, savings and loans that make up its lines); each
+│   │                            # slice adds its pages. layout.tsx redirects a platform context
 │   │                            # and shows a forbidden state without an accounting view permission
 │   │                            # reports/ (slice 6, read side): the hub, the trial balance, the account
 │   │                            # roll-up, the balance sheet, the income statement, the cash flow statement,
@@ -358,7 +363,12 @@ modules/
 │                                # statement on paper, the forms that open and change an account), openings/ (what members'
 │                                # deposits and savings held when the society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
-├── lending/                   # Loans module: access check, navigation and products/ (contract, rules in
+├── lending/                   # Loans module: access check, navigation, applications/ (what a member asks for,
+│                                # its route, checks and papers), agreements/ (the offer, its paper,
+│                                # the signing and the payout), changes/ (what a running loan can
+│                                # be changed to, and starting new payments), loans/ (contract, query, rules in
+│                                # words, service, tables and papers), openings/ (the loans that ran when the
+│                                # society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
 ├── members/                   # Members module (the society's members, not staff memberships): access
 │                                # check, navigation, register/ (contract, query, rules, service,
@@ -380,7 +390,7 @@ modules/
 │                                # components; slice 6, read side), opening balances
 │                                # (opening-balances/: contract, query, service, rules, actions, the
 │                                # line editor's arithmetic and components, and opening-detail*, what the
-│                                # shares, deposits and savings of members share there), the reference exchange
+│                                # shares, deposits, savings and loans of members share there), the reference exchange
 │                                # rates and their tolerances (exchange-rates/), the period-end FX
 │                                # revaluation (fx-revaluations/), the balance-watch thresholds
 │                                # (balance-watch/), account classification to reporting lines
@@ -518,7 +528,8 @@ variables, and the Redis-backed rate limiter needed once more than one instance 
   `till.view` held at any branch, or `settlement_account.view` held tenant-wide), Deposits and savings
   (`/deposits`, shown with `savings.view` or `bosa_deposit.view` held at any branch, or
   `savings_product.view` or `bosa_product.view` held tenant-wide) and Loans (`/loans`, shown with
-  `loan_product.view` held tenant-wide) work the same way.
+  `loan.view` held at any branch, or `loan_product.view`, `loan_policy.view`, `loan_insider.view` or
+  `core_capital.view` held tenant-wide) work the same way.
   Keyset (cursor) lists use `CursorPaginationBar` and `useCursorNavigation`
   (`components/data-display/`), with a bounded `trail` in the URL for Previous. Both bars are MUI's
   `TablePagination` (`docs/ui-patterns.md`, Pagination).

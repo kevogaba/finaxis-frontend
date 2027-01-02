@@ -2,6 +2,7 @@ import { withViews } from '@/auth/permission-views';
 import { canActAtBranch, type PermissionHolder } from '@/auth/permissions';
 import type { StatusTone } from '@/components/data-display/status-chip';
 import { parsePaging } from '@/lib/api/paging';
+import type { SwitchState } from '@/modules/administration/approvals/maker-checker';
 import type { MemberExit } from '@/modules/members/exits/exit-contract';
 import { proposalActs, type ProposalActs } from '@/modules/payments/proposal-acts';
 import { memberDepositsPath } from '../accounts/deposit-account-rules';
@@ -67,27 +68,35 @@ export function payAgain(
   return branchId === selectedBranchId ? 'now' : 'other-branch';
 }
 
-/** A loan is paid together with the loan's own books, so the module that lends approves it, never this
- * page. */
+/** What this person can do to a request that waits. `approval` is what the loan says of it: approving
+ * pays the loan too, so it takes the loan's permission and its branch, which need not be the branch of
+ * the account. Rejecting and taking back ask only for the account's. */
 export function offsetActs(
   family: DepositFamily,
   offset: Pick<DepositOffset, 'status' | 'askedBy' | 'branchId'>,
   holder: PermissionHolder,
   userId: string,
+  approval: { allowed: boolean; refused?: string; secondPerson: SwitchState },
 ): ProposalActs {
   if (offset.status !== 'PENDING') return { acts: [] };
   const may = withViews([familyInfo(family).offsetManage]).every((code) =>
     canActAtBranch(holder, code, offset.branchId),
   );
-  const { acts } = proposalActs({
+  const found = proposalActs({
     proposedBy: offset.askedBy,
     callerId: userId,
-    ...{ decides: may, proposes: may, secondPerson: 'on' as const, subject: 'this' },
+    ...{
+      decides: may || approval.allowed,
+      proposes: may,
+      secondPerson: approval.secondPerson,
+      subject: 'this',
+    },
   });
-  return {
-    acts: acts.filter((act) => act !== 'approve'),
-    note: 'This is approved where the loan is, together with the loan. Here it can only be read, rejected or taken back.',
-  };
+  if (!found.acts.includes('approve')) return found;
+  if (!approval.allowed) {
+    return { acts: found.acts.filter((act) => act !== 'approve'), note: approval.refused };
+  }
+  return may ? found : { ...found, acts: found.acts.filter((act) => act !== 'reject') };
 }
 
 /** What completing a member's exit does with their deposits and savings. */

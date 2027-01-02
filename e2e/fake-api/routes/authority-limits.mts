@@ -36,7 +36,15 @@ import type { FakeAuthorityLimit, RunState } from '../state.mts';
  */
 
 const SUBJECT_TYPES = ['ROLE', 'USER'] as const;
-const OPERATION_CLASSES = ['JOURNAL_APPROVE', 'JOURNAL_REVERSE'] as const;
+const OPERATION_CLASSES = [
+  'JOURNAL_APPROVE',
+  'JOURNAL_REVERSE',
+  'CASH_TRANSFER',
+  'TELLER_RECEIPT',
+  'TELLER_PAYOUT',
+  'LOAN_APPROVE',
+  'LOAN_WAIVE',
+] as const;
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'SUPERSEDED'] as const;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -244,7 +252,7 @@ function latestApproved(state: RunState, organisation: string, subject: Subject)
  */
 export function limitFor(
   access: AccessContext,
-  operationClass: 'JOURNAL_APPROVE' | 'JOURNAL_REVERSE',
+  operationClass: FakeAuthorityLimit['operationClass'],
   currencyCode: string,
   today: string,
 ): FakeAuthorityLimit | undefined {

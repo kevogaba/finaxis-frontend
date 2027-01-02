@@ -48,7 +48,7 @@ test('compares the deposits of each branch, and adding the missing ones lets the
   await enter(page, RECORD);
   await press(page, 'Submit for approval');
   await openDialog(page).getByRole('button', { name: 'Submit for approval' }).click();
-  await expect(openDialog(page)).toContainText('Member deposits and Savings tabs');
+  await expect(openDialog(page)).toContainText('Member deposits, Savings and Loans tabs');
   await openDialog(page).getByRole('button', { name: 'Cancel' }).click();
 
   await main(page).getByRole('tab', { name: 'Member deposits' }).click();

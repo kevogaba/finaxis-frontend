@@ -229,7 +229,10 @@ export function chargeValue(charge: Omit<Charge, 'code' | 'name'>, currencyCode:
     .concat(role === 'INSURANCE_PAYABLE' ? '. Paid to an insurer' : '');
 }
 
-function penaltyValue({ penalty }: LoanRules, currencyCode: string): string {
+export function penaltyValue(
+  { penalty }: Pick<LoanRules, 'penalty'>,
+  currencyCode: string,
+): string {
   if (penalty === null) return 'None';
   const size =
     penalty.basis === 'FLAT'

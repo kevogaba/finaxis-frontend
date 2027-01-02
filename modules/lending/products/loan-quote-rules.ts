@@ -29,9 +29,14 @@ export function questionOf(params: URLSearchParams): QuoteQuestion | null {
 }
 
 /** What the product lends, beside the field. */
-export const amountBounds = ({ amountMin, amountMax }: LoanRules, currencyCode: string) =>
-  `From ${formatMoney(amountMin, currencyCode)} to ${formatMoney(amountMax, currencyCode)}.`;
-export const instalmentBounds = ({ instalmentsMin, instalmentsMax }: LoanRules) =>
+export const amountBounds = (
+  { amountMin, amountMax }: Pick<LoanRules, 'amountMin' | 'amountMax'>,
+  currencyCode: string,
+) => `From ${formatMoney(amountMin, currencyCode)} to ${formatMoney(amountMax, currencyCode)}.`;
+export const instalmentBounds = ({
+  instalmentsMin,
+  instalmentsMax,
+}: Pick<LoanRules, 'instalmentsMin' | 'instalmentsMax'>) =>
   instalmentsMin === instalmentsMax
     ? `Always ${instalmentsMin}.`
     : `From ${instalmentsMin} to ${instalmentsMax}.`;

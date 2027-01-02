@@ -5,7 +5,14 @@ import Button from '@mui/material/Button';
 import { useWatch, type UseFormReturn } from 'react-hook-form';
 import type { MemberObligations } from '../receipt-contract';
 import type { ObligationRow } from '../receipt-rules';
-import { leftOver, splitRows, type PaymentValues } from '../take-cash-form';
+import {
+  earlyRepayments,
+  leftOver,
+  loansPaidEarly,
+  splitRows,
+  type PaymentValues,
+} from '../take-cash-form';
+import { LoanEffect } from './loan-effect';
 import { SplitTable } from './split-table';
 
 /** The labels of the split's fields, while they are shown. */
@@ -43,6 +50,20 @@ export function SplitSection({
         held={changed ? leftOver(amount, parts) : (read.plan?.held ?? '0')}
         currencyCode={read.currencyCode}
       />
+      {!changed &&
+        earlyRepayments(read).map(({ index, amount: early }) => (
+          <Button
+            key={index}
+            variant="text"
+            sx={{ justifySelf: 'start' }}
+            onClick={() => {
+              setValue('changed', true, { shouldDirty: true });
+              setValue(`parts.${index}.amount`, early, { shouldDirty: true });
+            }}
+          >
+            {`Repay ${rows[index]?.name ?? 'the loan'} early with what is left over`}
+          </Button>
+        ))}
       {rows.length > 0 && !changed && (
         <Button
           variant="text"
@@ -54,6 +75,14 @@ export function SplitSection({
           Change the split
         </Button>
       )}
+      {loansPaidEarly(read, parts).map(({ index, loanId, amount: paid }) => (
+        <LoanEffect
+          key={loanId}
+          loanId={loanId}
+          name={rows[index]?.name ?? 'The loan'}
+          amount={paid}
+        />
+      ))}
       {changed && (
         <>
           <Alert severity="info" role="note">

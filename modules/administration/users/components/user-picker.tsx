@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Ref } from 'react';
 import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
@@ -22,6 +22,8 @@ interface UserPickerProps {
   excludeUserId?: string;
   /** The same-origin search route; the platform workspace reads the account directory. */
   searchPath?: string;
+  /** The text field, which a form focuses when the choice is refused. */
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 class SearchFailed extends Error {
@@ -56,6 +58,7 @@ export function UserPicker({
   defaultValue,
   excludeUserId,
   searchPath = '/api/tenant/users',
+  inputRef,
 }: UserPickerProps) {
   const [open, setOpen] = useState(false);
   // Autocomplete itself seeds its displayed input text from this same `value` prop at mount
@@ -147,6 +150,7 @@ export function UserPicker({
         renderInput={(params) => (
           <TextField
             {...params}
+            inputRef={inputRef}
             label={label}
             required={required}
             error={Boolean(error)}

@@ -49,6 +49,7 @@ export async function readRequestList<Request extends ShareRequest>(
   ]);
   return {
     items,
+    holder,
     member: (id: string) => members.get(id)?.displayName ?? `Member ${shortId(id)}`,
     shared: {
       page: read.ok

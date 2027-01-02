@@ -103,6 +103,7 @@ export const shareReversalSchema = z
 export type ShareReversal = z.output<typeof shareReversalSchema>;
 
 export const OFFSET_KINDS = ['DEFAULT_SEIZURE', 'EXIT_NETTING'] as const;
+export type OffsetKind = (typeof OFFSET_KINDS)[number];
 
 export const shareOffsetSchema = z
   .object({

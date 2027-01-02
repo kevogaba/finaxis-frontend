@@ -6,7 +6,12 @@ import { readAllOpeningLines } from './opening-service';
 
 /** The control accounts whose detail is stated on a tab of the batch. */
 export type DetailKind =
-  'SHARE_CAPITAL' | 'MEMBER_DEPOSITS' | 'SAVINGS_DEPOSITS' | 'ACCRUED_INTEREST_PAYABLE';
+  | 'SHARE_CAPITAL'
+  | 'MEMBER_DEPOSITS'
+  | 'SAVINGS_DEPOSITS'
+  | 'ACCRUED_INTEREST_PAYABLE'
+  | 'LOAN_PRINCIPAL'
+  | 'ACCRUED_INTEREST_RECEIVABLE';
 
 /**
  * The batch's own lines on some control accounts, to compare with their detail; a kind the chart has
