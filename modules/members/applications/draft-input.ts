@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ActionResult } from '@/lib/api/action-result';
 import { explain } from '@/lib/api/explain-action-result';
 import { uuidSchema } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 
 const RELOAD = 'Reload the page and try again.';
 
@@ -13,15 +14,11 @@ export function formValues<S extends z.ZodType>(schema: S) {
     try {
       sent = JSON.parse(input.values);
     } catch {
-      context.addIssue({ code: 'custom', path: ['values'], message: RELOAD });
-      return z.NEVER;
+      return refuse(context, { path: ['values'], message: RELOAD });
     }
     const parsed = schema.safeParse(sent);
     if (parsed.success) return parsed.data;
-    for (const issue of parsed.error.issues) {
-      context.addIssue({ code: 'custom', path: issue.path, message: issue.message });
-    }
-    return z.NEVER;
+    return refuse(context, ...parsed.error.issues.map(({ path, message }) => ({ path, message })));
   };
 }
 

@@ -7,6 +7,7 @@ import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
 import { isoToBusinessDate } from '@/lib/business-date';
+import { refuse } from '@/lib/refuse';
 import { explainAll, formValues, type Explained } from '@/modules/members/applications/draft-input';
 import { transferPath } from './request-rules';
 import { askTransferSchema } from './request-schemas';
@@ -178,9 +179,7 @@ const minuteInput = z.object({
     .max(200, 'Keep this to 200 characters.'),
   committeeMetOn: z.string().transform((iso, context) => {
     const date = isoToBusinessDate(iso);
-    if (date !== null) return date;
-    context.addIssue({ code: 'custom', message: 'Enter the day the committee met.' });
-    return z.NEVER;
+    return date ?? refuse(context, { message: 'Enter the day the committee met.' });
   }),
 });
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 import { decimalSchema } from '@/modules/accounting/reports/report-contract';
 
 /** Money between a vault, a bank account and a float (`/api/v1/treasury-transfers`, platform #576, ADR
@@ -53,8 +54,7 @@ export const movementSchema = z
     const from = endOf(movement.from_till_id, movement.from_settlement_account_id);
     const to = endOf(movement.to_till_id, movement.to_settlement_account_id);
     if (from === null || to === null) {
-      context.addIssue({ code: 'custom', message: 'A movement has two ends.' });
-      return z.NEVER;
+      return refuse(context, { message: 'A movement has two ends.' });
     }
     return {
       id: movement.id,

@@ -163,7 +163,7 @@ function apiWithE2eSession(api: unknown): unknown {
 
   return new Proxy(api, {
     get(target, prop, receiver): unknown {
-      const value: unknown = Reflect.get(target, prop, receiver) as unknown;
+      const value = Reflect.get(target, prop, receiver) as unknown;
       if (prop !== 'getSession' || typeof value !== 'function') {
         return value;
       }

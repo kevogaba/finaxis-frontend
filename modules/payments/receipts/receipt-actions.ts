@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 import { explainAll, formValues, type Explained } from '@/modules/members/applications/draft-input';
 import { explainPosting } from '../posting-failures';
 import { cashAmount } from '../transfers/transfer-form';
@@ -113,8 +114,7 @@ function withPayment<I extends { currencyCode: string; amount: string; values: s
 ) {
   const amount = cashAmount(input.currencyCode).safeParse(input.amount);
   if (!amount.success) {
-    context.addIssue({ code: 'custom', path: ['amount'], message: 'Enter the amount again.' });
-    return z.NEVER;
+    return refuse(context, { path: ['amount'], message: 'Enter the amount again.' });
   }
   const schema = paymentSchema(input.currencyCode, amount.data, [], today);
   return { ...input, amount: amount.data, values: formValues(schema)(input, context) };

@@ -22,8 +22,8 @@ const holding = (...codes: string[]): PermissionHolder => ({
 const CHANGES = holding('member_status.change');
 const DECIDES = holding('member_exit.approve');
 const NOBODY = holding();
-const member = { status: 'ACTIVE', homeBranchId: HOME, erasedAt: null } as never;
-const leaving = { status: 'EXITING', homeBranchId: HOME, erasedAt: null } as never;
+const member = { status: 'ACTIVE', homeBranchId: HOME };
+const leaving = { status: 'EXITING', homeBranchId: HOME };
 const exit = {
   kind: 'VOLUNTARY',
   status: 'REQUESTED',
@@ -45,7 +45,7 @@ const asked = (by: string) => ({
 
 describe('recording an exit', () => {
   it.each(['ACTIVE', 'DORMANT', 'SUSPENDED'])('is for a member who is %s', (status) => {
-    expect(recordsExits({ ...(member as object), status } as never, false, CHANGES)).toBe(true);
+    expect(recordsExits({ ...member, status }, false, CHANGES)).toBe(true);
   });
   it('is not for one who is leaving, waits for another decision, or to who may not', () => {
     expect(recordsExits(leaving, false, CHANGES)).toBe(false);

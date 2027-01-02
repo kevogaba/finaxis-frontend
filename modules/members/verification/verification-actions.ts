@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 import { explainAll, type Explained } from '../applications/draft-input';
 import { proofOf } from './verification-rules';
 
@@ -14,9 +15,7 @@ const input = z
     identifierId: uuidSchema,
     identifierType: z.string().transform((type, context) => {
       const proof = proofOf(type);
-      if (proof !== null) return proof;
-      context.addIssue({ code: 'custom', message: 'No document proves this.' });
-      return z.NEVER;
+      return proof ?? refuse(context, { message: 'No document proves this.' });
     }),
     rowVersion: z.coerce.number().int().min(0),
     outcome: z.enum(['VERIFIED', 'NOT_VERIFIED']),

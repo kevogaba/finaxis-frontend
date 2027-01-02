@@ -3,7 +3,6 @@ import { pageOf, parseInstantParam, problem, sendJson } from '../http.mts';
 import type { Violation } from '../http.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeConfigurationChange } from '../state.mts';
 
 const IDENTIFIER = /^[A-Za-z][A-Za-z0-9_.]{0,127}$/;
 const MAXIMUM_SIZE = 100;
@@ -58,7 +57,7 @@ function listConfigurationChanges(context: RouteContext) {
   const actorId = query.get('actor_id');
   const matches = (context.state.configurationChanges ?? [])
     .filter(
-      (change: FakeConfigurationChange) =>
+      (change) =>
         change.organisationId === access.organisation.id &&
         (!entityType || change.entityType === entityType) &&
         (!entityId || change.entityId === entityId) &&

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { daysInclusive } from '@/lib/accounting/wire-date';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 
 /** What the platform takes (its PR 884), and next.config.ts leaves room for on its way there. */
 export const MAX_STATEMENT_BYTES = 10 * 1024 * 1024;
@@ -23,7 +24,7 @@ export const dataFile = (missing: string, tooLarge: string) =>
       if (problem) context.addIssue({ code: 'custom', message: problem });
     })
     // Neither is let through above.
-    .transform((file) => file ?? z.NEVER);
+    .transform((file, context) => file ?? refuse(context, { message: missing }));
 
 const day = (missing: string) => z.iso.date({ error: missing, abort: true });
 
