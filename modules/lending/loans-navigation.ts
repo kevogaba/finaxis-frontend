@@ -1,6 +1,7 @@
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import CalculateOutlined from '@mui/icons-material/CalculateOutlined';
 import CategoryOutlined from '@mui/icons-material/CategoryOutlined';
+import EventBusyOutlined from '@mui/icons-material/EventBusyOutlined';
 import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined';
 import RuleOutlined from '@mui/icons-material/RuleOutlined';
 import type { WorkspaceNavigationItem } from '@/components/shell/navigation-items';
@@ -12,6 +13,12 @@ export const loansNavigationItems: readonly WorkspaceNavigationItem[] = [
     href: '/loans/accounts',
     label: 'Loans',
     icon: RequestQuoteOutlined,
+    requiresAny: LOANS_ANY_BRANCH_CODES,
+  },
+  {
+    href: '/loans/late',
+    label: 'Late loans',
+    icon: EventBusyOutlined,
     requiresAny: LOANS_ANY_BRANCH_CODES,
   },
   {

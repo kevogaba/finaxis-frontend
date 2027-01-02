@@ -11,6 +11,7 @@ import { LinkPendingIndicator } from '@/components/navigation/link-pending-indic
 import NextLink from '@/components/navigation/next-link';
 import { shortId } from '@/lib/format';
 import type { Loan } from '../loan-contract';
+import { formatMoney } from '../../products/loan-product-rules';
 import { loanChip, loanPath, nextPayment, roundedMoney } from '../loan-rules';
 
 export const NUMERIC = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const;
@@ -29,8 +30,9 @@ export function LoanChip({ loan }: { loan: Loan }) {
 
 interface LoanTableProps {
   loans: readonly Loan[];
-  /** Names by member id; one the reader can't open shows a short id. */
-  members: ReadonlyMap<string, { displayName: string }>;
+  /** Names by member id; one the reader can't open shows a short id. Left out among one member's own
+   * loans, which show what was lent instead. */
+  members?: ReadonlyMap<string, { displayName: string }>;
 }
 
 /** One page of loans. Server Component. */
@@ -41,7 +43,7 @@ export function LoanTable({ loans, members }: LoanTableProps) {
         <TableHead>
           <TableRow>
             <TableCell>Loan</TableCell>
-            <TableCell>Member</TableCell>
+            {members ? <TableCell>Member</TableCell> : <TableCell sx={NUMERIC}>Lent</TableCell>}
             <TableCell sx={NUMERIC}>Still owed</TableCell>
             <TableCell sx={NUMERIC}>Next payment</TableCell>
             <TableCell>Status</TableCell>
@@ -64,9 +66,13 @@ export function LoanTable({ loans, members }: LoanTableProps) {
                   </Link>
                   <Under>{loan.productName}</Under>
                 </TableCell>
-                <TableCell>
-                  {members.get(loan.memberId)?.displayName ?? `Member ${shortId(loan.memberId)}`}
-                </TableCell>
+                {members ? (
+                  <TableCell>
+                    {members.get(loan.memberId)?.displayName ?? `Member ${shortId(loan.memberId)}`}
+                  </TableCell>
+                ) : (
+                  <TableCell sx={NUMERIC}>{formatMoney(loan.lent, loan.currencyCode)}</TableCell>
+                )}
                 <TableCell sx={NUMERIC}>
                   {roundedMoney(loan.owed.total, loan.currencyCode)}
                 </TableCell>

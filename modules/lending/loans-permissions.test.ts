@@ -19,7 +19,7 @@ describe('access to Loans', () => {
       visibleNavigationItems(loansNavigationItems, { permissions: ['loan.view'] }).map(
         ({ label }) => label,
       ),
-    ).toEqual(['Loans']);
+    ).toEqual(['Loans', 'Late loans']);
   });
 
   it('opens on the products for a tenant-wide reader, and not for one branch', () => {

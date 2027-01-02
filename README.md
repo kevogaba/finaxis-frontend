@@ -218,7 +218,8 @@ app/
 │   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
 │   ├── loans/                 # Loans workspace (tenant contexts): the members' loans (accounts/, with a
-│   │                            # loan's tabs, its statement and what would clear it), the loan products (products/), a
+│   │                            # loan's tabs, its statement and what would clear it), the late ones
+│   │                            # (late/), the loan products (products/), a
 │   │                            # product's rules and its versions, the calculator (calculator/), and
 │   │                            # who decides on which loans (approval-rules/),
 │   │                            # insiders and core capital ((insiders-and-capital)/)

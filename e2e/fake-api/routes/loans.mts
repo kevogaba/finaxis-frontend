@@ -156,6 +156,14 @@ function list(context: RouteContext): void {
     throw invalidParameter('status');
   }
   if (branchId !== null && !canSee(visibility, branchId)) throw forbidden();
+  const dayCount = (name: string, otherwise: number) => {
+    const value = Number(query.get(name) ?? otherwise);
+    if (Number.isNaN(value)) throw invalidParameter(name);
+    return value;
+  };
+  const from = dayCount('days_late_from', query.get('late') === 'true' ? 1 : 0);
+  const to = dayCount('days_late_to', Infinity);
+  const daysLate = (loan: FakeLoan) => positionOf(state, loan, today(access)).daysLate;
   const number = query.get('loan_number')?.trim().toUpperCase() ?? '';
   const rows = loans
     .filter(
@@ -165,12 +173,51 @@ function list(context: RouteContext): void {
         (productId === null || loan.productId === productId) &&
         (applicationId === null || loan.applicationId === applicationId) &&
         (status === null || loan.status === status) &&
-        (number === '' || loan.loanNumber.toUpperCase() === number),
+        (number === '' || loan.loanNumber.toUpperCase() === number) &&
+        ((from === 0 && to === Infinity) || (daysLate(loan) >= from && daysLate(loan) <= to)),
     )
     .sort((a, b) => b.paidOutOn.localeCompare(a.paidOutOn) || b.id.localeCompare(a.id));
   const page = pageOf(rows, query);
   const items = page.items.map((loan) => wireLoan({ ...access, state }, loan));
   sendJson(context.res, 200, { ...page, items });
+}
+
+/** Each ends where the next begins; the last has no end. */
+const BANDS = [
+  ['DAYS_1_TO_30', 1, 30],
+  ['DAYS_31_TO_90', 31, 90],
+  ['DAYS_91_TO_180', 91, 180],
+  ['OVER_180_DAYS', 181, null],
+] as const;
+
+function arrearsSummary(context: RouteContext): void {
+  const { access, visibility, loans } = reader(context);
+  const branchId = context.query.get('branch_id');
+  if (branchId !== null && !UUID.test(branchId)) throw invalidParameter('branch_id');
+  if (branchId !== null && !canSee(visibility, branchId)) throw forbidden();
+  const late = loans
+    .filter((loan) => branchId === null || loan.branchId === branchId)
+    .map((loan) => positionOf(context.state, loan, today(access)))
+    .filter(({ daysLate }) => daysLate > 0);
+  const bands = BANDS.flatMap(([band, from, to]) => {
+    const own = late.filter(({ daysLate }) => daysLate >= from && daysLate <= (to ?? Infinity));
+    if (own.length === 0) return [];
+    const total = (amount: (position: (typeof own)[number]) => number) =>
+      own.reduce((sum, position) => sum + amount(position), 0).toFixed(2);
+    return {
+      band,
+      from_days: from,
+      to_days: to,
+      currency_code: 'KES',
+      loans: own.length,
+      overdue: total(
+        ({ principalDue, interestDue, owed }) =>
+          principalDue + interestDue + owed.fees + owed.penalty,
+      ),
+      outstanding_principal: total(({ owed }) => owed.principal),
+    };
+  });
+  sendJson(context.res, 200, { bands });
 }
 
 export function visibleLoan(context: RouteContext) {
@@ -353,6 +400,7 @@ function statement(context: RouteContext): void {
 
 export const loanRoutes: Route[] = [
   route('GET', LOANS, list),
+  route('GET', `${LOANS}/arrears-summary`, arrearsSummary),
   route('GET', LOAN, detail),
   route('GET', `${LOAN}/schedule`, schedule),
   route('GET', `${LOAN}/movements`, movements),

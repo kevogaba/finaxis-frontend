@@ -10,7 +10,7 @@ import { shortId } from '@/lib/format';
 import { LoanOwedTable } from '@/modules/lending/loans/components/loan-owed-table';
 import { LoanDeductionTable } from '@/modules/lending/loans/components/loan-record-tables';
 import { readLoanForTab } from '@/modules/lending/loans/loan-page';
-import { aboutItems, loanPath } from '@/modules/lending/loans/loan-rules';
+import { aboutItems, loanPath, memberLoansPath } from '@/modules/lending/loans/loan-rules';
 import { listDeductions } from '@/modules/lending/loans/loan-service';
 import { PREPAYMENT_LABELS } from '@/modules/lending/products/loan-product-rules';
 import { getLoanVersion } from '@/modules/lending/products/loan-product-service';
@@ -42,7 +42,7 @@ export default async function LoanPage({ params }: { params: Promise<{ loanId: s
             {
               label: 'Member',
               value: member ? (
-                <Link component={NextLink} href={`/members/${loan.memberId}`}>
+                <Link component={NextLink} href={memberLoansPath(loan.memberId)}>
                   {member.displayName}
                 </Link>
               ) : (

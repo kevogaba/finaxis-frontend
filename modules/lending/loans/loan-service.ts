@@ -18,6 +18,7 @@ import {
   loanSchema,
   loanStatementSchema,
 } from './loan-contract';
+import { arrearsSummarySchema } from './late-loans';
 import { loansApiPath, type LoanQuery } from './loan-query';
 import { LOANS_API } from './loan-rules';
 
@@ -31,6 +32,13 @@ const paged = ({ page, size }: Paging) => toQueryString({ page, size });
 
 /** One page of the loans of the branches the reader may view, the newest first. */
 export const listLoans = (query: LoanQuery) => apiGet(loansApiPath(query), loanPageSchema);
+
+/** How many loans are late and what is overdue on them, by how late they are. */
+export const getArrearsSummary = (branchId?: string) =>
+  apiGet(
+    `${LOANS_API}/arrears-summary${toQueryString({ branch_id: branchId })}`,
+    arrearsSummarySchema,
+  );
 
 /** One loan, read once per request. `async`, so a malformed id rejects instead of throwing past
  * `load()`. */

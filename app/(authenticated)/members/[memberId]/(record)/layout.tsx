@@ -15,6 +15,7 @@ import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
 import { memberDepositsPath } from '@/modules/deposits/accounts/deposit-account-rules';
 import { accountFamilies } from '@/modules/deposits/deposits-permissions';
+import { memberLoansPath, viewsLoans } from '@/modules/lending/loans/loan-rules';
 import {
   applicationActs,
   branchNote,
@@ -326,6 +327,9 @@ export default async function MemberRecordLayout({ children, params }: MemberRec
             : []),
           ...(admitted && accountFamilies(holder).length > 0
             ? [{ href: memberDepositsPath(memberId), label: 'Deposits' }]
+            : []),
+          ...(admitted && viewsLoans(holder)
+            ? [{ href: memberLoansPath(memberId), label: 'Loans' }]
             : []),
           // An applicant's too: their entrance fee is held until they are admitted.
           ...(viewsReceipts(holder) || (admitted && viewsPayouts(holder))
