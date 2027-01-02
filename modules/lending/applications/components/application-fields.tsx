@@ -8,6 +8,7 @@ import {
   DraftSelect,
   DraftTextField,
 } from '@/modules/members/applications/components/draft-form-parts';
+import { SECURITY_NOTE } from '../../products/loan-product-rules';
 import { instalmentBounds } from '../../products/loan-quote-rules';
 import { ACTIVITIES, activityLabel, MARITAL_LABELS } from '../application-rules';
 import { MARITAL_STATUSES } from '../application-contract';
@@ -57,6 +58,8 @@ export interface LoanOnForm extends LoanBounds {
   versionId: string | null;
   /** The amount isn't the member's to choose: it is what is left of the loan. */
   amountFixed?: boolean;
+  /** Its rules ask for security that nobody can confirm yet, so it can't be approved. */
+  cannotBeSecured?: boolean;
 }
 
 export function LoanFields({
@@ -85,6 +88,7 @@ export function LoanFields({
           options={products}
         />
       )}
+      {loan?.cannotBeSecured && <Alert severity="warning">{SECURITY_NOTE}</Alert>}
       {!loan?.amountFixed && (
         <DraftTextField
           control={control}

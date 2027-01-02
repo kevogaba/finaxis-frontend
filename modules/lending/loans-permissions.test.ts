@@ -22,6 +22,20 @@ describe('access to Loans', () => {
     ).toEqual(['Applications', 'Loans', 'Late loans']);
   });
 
+  it('shows what one branch may read, whichever branch is selected', () => {
+    const reader = { permissions: [], branchPermissions: { 'loan.view': ['branch-1'] } };
+    const expected = ['Applications', 'Loans', 'Late loans'];
+    expect(visibleNavigationItems(loansNavigationItems, reader).map(({ label }) => label)).toEqual(
+      expected,
+    );
+    // The browser's holder has no branch grants; the server says which codes are held at one.
+    expect(
+      visibleNavigationItems(loansNavigationItems, { permissions: [] }, ['loan.view']).map(
+        ({ label }) => label,
+      ),
+    ).toEqual(expected);
+  });
+
   it('opens on the products for a tenant-wide reader, and not for one branch', () => {
     expect(holdsLoansAccess(wide)).toBe(true);
     expect(loansLanding(wide)).toBe('/loans/products');

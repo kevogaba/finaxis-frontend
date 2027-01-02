@@ -9,11 +9,11 @@ import { changeKindOf } from '../changes/change-rules';
 import { ownTerms } from '../changes/change-service';
 import { reschedules } from '../loans/loan-rules';
 import { getLoan } from '../loans/loan-service';
-import { getLoanVersion } from '../products/loan-product-service';
+import { getCurrentRules, getLoanVersion } from '../products/loan-product-service';
 import { readApplicationForTab } from './application-page';
 import { requestPath } from './application-rules';
 import { draftValues } from './application-schemas';
-import { getFinances } from './application-service';
+import { getFinances, termsOnForm } from './application-service';
 import { EditApplicationForm, type EditedPart } from './components/application-forms';
 
 const TITLES: Record<EditedPart, string> = {
@@ -45,9 +45,14 @@ export async function EditApplicationPage({
   }
   const { application, holder, context } = page;
   const kind = changeKindOf(application.kind);
-  const [finances, version, changed] = await Promise.all([
+  const sameLoan = kind !== null && reschedules(kind);
+  const seesRules = part === 'loan' && canTenantWide(holder, 'loan_product.view');
+  const [finances, own, current, changed] = await Promise.all([
     part === 'loan' ? null : load(getFinances(applicationId)),
-    canTenantWide(holder, 'loan_product.view') ? load(getLoanVersion(application.versionId)) : null,
+    // New payments of a running loan keep the rules it has; any other draft is sent under the rules
+    // in force that day, whatever it was written under.
+    seesRules && sameLoan ? load(getLoanVersion(application.versionId)) : null,
+    seesRules && !sameLoan ? load(getCurrentRules(application.productId)) : null,
     application.changesLoanId === null ? null : load(getLoan(application.changesLoanId)),
   ]);
   const header = (
@@ -80,17 +85,11 @@ export async function EditApplicationPage({
           defaults={draftValues(application, finances?.value ?? null)}
           currencyCode={application.currencyCode}
           loan={
-            !version?.ok
-              ? undefined
-              : kind !== null && reschedules(kind)
-                ? changed?.ok
-                  ? ownTerms(kind, changed.value, version.value)
-                  : undefined
-                : {
-                    versionId: version.value.id,
-                    currencyCode: application.currencyCode,
-                    rules: version.value.rules,
-                  }
+            sameLoan && own?.ok && changed?.ok
+              ? ownTerms(kind, changed.value, own.value)
+              : current?.ok && current.value.inForce
+                ? termsOnForm(current.value.inForce, application.currencyCode)
+                : undefined
           }
           reloadHref={requestPath(applicationId)}
           contextOrganisationId={context.organization.id}

@@ -3,11 +3,13 @@ import { ErrorState } from '@/components/data-display/error-state';
 import { ForbiddenState } from '@/components/data-display/forbidden-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { SectionCard } from '@/components/data-display/section-card';
+import { compareAmounts } from '@/lib/accounting/money';
 import type { ProblemView } from '@/lib/api/problem';
 import { load } from '@/lib/api/load';
 import { formatBusinessDate } from '@/lib/format';
 import { formatMoney } from '@/modules/lending/products/loan-product-rules';
 import { readApplicationForTab } from '@/modules/lending/applications/application-page';
+import { stagesNow } from '@/modules/lending/applications/application-rules';
 import { getAppraisal, getSecurity } from '@/modules/lending/applications/application-service';
 import {
   FindingTable,
@@ -56,8 +58,15 @@ export default async function ApplicationChecksPage({
       </SectionCard>
     );
   }
+  const { amount, approvedAmount } = page.application;
+  // Checks that were made are kept for the amount agreed to then. Until then the platform works them
+  // out for the amount first asked for, unless it is told of a lower one that a step agreed to.
+  const checked = stagesNow(page.detail).some(
+    ({ type, status }) => type === 'APPRAISAL' && status === 'PASSED',
+  );
+  const lowered = approvedAmount !== null && compareAmounts(approvedAmount, amount) !== 0;
   const [appraisal, security] = await Promise.all([
-    load(getAppraisal(applicationId)),
+    load(getAppraisal(applicationId, lowered && !checked ? approvedAmount : undefined)),
     load(getSecurity(applicationId)),
   ]);
   const { currencyCode } = page.application;

@@ -866,6 +866,8 @@ export interface FakeLoan {
   plans: FakeLoanPlanLine[][];
   /** How many instalments of the plan in use are paid. */
   paid: number;
+  /** Interest of the unpaid instalments of that plan that was waived. */
+  interestWaived?: number;
   payouts: {
     id: string;
     amount: string;
@@ -1767,6 +1769,14 @@ export interface FakeReceiptPart {
   reference: string;
   branchId: string;
   amount: string;
+  /** What it did to a loan, for undoing it. */
+  repaid?: FakeRepayment;
+}
+/** One repayment of a loan: what it booked, and what of the plan it settled. */
+export interface FakeRepayment {
+  movementIds: string[];
+  instalments: number;
+  interestWaived: number;
 }
 
 /** An employer's month (platform `checkoff_cycle`, V118). Dates `yyyy-mm-dd`. */

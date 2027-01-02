@@ -53,7 +53,7 @@ test.describe('fake API loan applications (platform #608)', () => {
     expect(numbers(await get('?status=IN_REVIEW'))).toEqual([105, 104, 103]);
     expect(numbers(await get('?open_stage=COMMITTEE'))).toEqual([105]);
     expect(numbers(await get('?overdue=true'))).toEqual([103]);
-    expect(numbers(await get(`?member_id=${MEMBER_IDS.farida}`))).toEqual([107, 102]);
+    expect(numbers(await get(`?member_id=${MEMBER_IDS.esther}`))).toEqual([107, 104, 103]);
     expect(numbers(await get(`?branch_id=${IDS.westlands}`))).toEqual([105]);
     expect((await get('?status=LATE')).status).toBe(400);
     expect((await get(`/${randomUUID()}`)).status).toBe(404);

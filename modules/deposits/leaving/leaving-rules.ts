@@ -69,7 +69,8 @@ export function payAgain(
 }
 
 /** What this person can do to a request that waits. `approval` is what the loan says of it: approving
- * pays the loan too, so it takes the loan's permission and its branch. */
+ * pays the loan too, so it takes the loan's permission and its branch, which need not be the branch of
+ * the account. Rejecting and taking back ask only for the account's. */
 export function offsetActs(
   family: DepositFamily,
   offset: Pick<DepositOffset, 'status' | 'askedBy' | 'branchId'>,
@@ -84,10 +85,18 @@ export function offsetActs(
   const found = proposalActs({
     proposedBy: offset.askedBy,
     callerId: userId,
-    ...{ decides: may, proposes: may, secondPerson: approval.secondPerson, subject: 'this' },
+    ...{
+      decides: may || approval.allowed,
+      proposes: may,
+      secondPerson: approval.secondPerson,
+      subject: 'this',
+    },
   });
-  if (!found.acts.includes('approve') || approval.allowed) return found;
-  return { acts: found.acts.filter((act) => act !== 'approve'), note: approval.refused };
+  if (!found.acts.includes('approve')) return found;
+  if (!approval.allowed) {
+    return { acts: found.acts.filter((act) => act !== 'approve'), note: approval.refused };
+  }
+  return may ? found : { ...found, acts: found.acts.filter((act) => act !== 'reject') };
 }
 
 /** What completing a member's exit does with their deposits and savings. */

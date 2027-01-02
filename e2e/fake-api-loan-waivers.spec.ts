@@ -55,6 +55,15 @@ test.describe('waivers and approvals of loans on the fake API', () => {
     expect((await approve(WAIVER_IDS.penalties)).status).toBe(409);
   });
 
+  test('interest that is waived is no longer owed', async ({ request }) => {
+    const { get, approve } = await client(request, 'loan-waivers', IDS.westlands);
+    const at = `/loans/${LOAN_ACCOUNT_IDS.westlands}`;
+    const before = (await get(at)).owed as { interest: string };
+    expect((await approve(WAIVER_IDS.westlands)).body.status).toBe('APPROVED');
+    const after = (await get(at)).owed as { interest: string };
+    expect(Number(before.interest) - Number(after.interest)).toBeCloseTo(20);
+  });
+
   test('approving needs a second person, a limit and the branch', async ({ request }) => {
     const { approve } = await client(request);
     expect((await approve(WAIVER_IDS.own)).status).toBe(403);

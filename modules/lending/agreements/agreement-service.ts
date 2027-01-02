@@ -32,7 +32,7 @@ export async function getPayoutOutlook(applicationId: string, amount?: string) {
 
 /** Loans of one application, and payouts of each: a loan that was undone is followed by another. */
 const LOANS = 10;
-const PAYOUTS = 20;
+const PAYOUTS = 100;
 
 /** How the loan of an application was paid out, the newest first, those that came back included. `null`
  * when it can't be read. */

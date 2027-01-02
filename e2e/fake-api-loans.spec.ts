@@ -5,8 +5,11 @@ import {
   LOAN_ACCOUNT_IDS,
   LOAN_IDS,
   MEMBER_IDS,
+  seedScenario,
   type ScenarioName,
 } from './fake-api/scenarios.mts';
+import { repay, undoRepayment } from './fake-api/routes/loan-offsets.mts';
+import { clearanceOf, positionOf } from './fake-api/routes/loans.mts';
 import { api, contextFor } from './support/fake-api';
 
 type Body = Record<string, unknown> & { items: Record<string, unknown>[] };
@@ -131,6 +134,26 @@ test.describe('fake API loans (platform #609 to #618)', () => {
     expect((body.after as { instalments: number }).instalments).toBeLessThan(18);
     expect((await ask('900000')).status).toBe(409);
     expect((await ask('0')).status).toBe(422);
+  });
+
+  // Straight on the state: whoever recorded a receipt never undoes it, and a run has one person.
+  test('divides a payment whole, and undoing it puts the loan back', () => {
+    const on = '2026-09-07';
+    const state = seedScenario('loan-till');
+    const loan = state.loans?.find(({ id }) => id === LOAN_ACCOUNT_IDS.running);
+    if (!loan) throw new Error('The running loan is seeded.');
+    const before = { owed: positionOf(state, loan, on).owed, paid: loan.paid };
+    const clears = Number(clearanceOf(state, loan, on).total);
+    for (const amount of [5_642, 30_000, before.owed.principal + 31, clears]) {
+      const { done, parts } = repay(state, loan, on, amount, 'RECEIPT');
+      const sum = parts.principal + parts.interest + parts.fees + parts.penalty;
+      expect(sum).toBeCloseTo(amount, 1);
+      expect(parts.principal).toBeLessThanOrEqual(before.owed.principal);
+      expect(loan.status).toBe(amount === clears ? 'CLOSED' : 'ACTIVE');
+      undoRepayment(state, loan.id, on, done);
+      expect({ owed: positionOf(state, loan, on).owed, paid: loan.paid }).toEqual(before);
+      expect(loan).toMatchObject({ status: 'ACTIVE', closedOn: null });
+    }
   });
 
   test("keeps another branch's loans from a branch reader", async ({ request }) => {

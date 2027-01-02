@@ -1,6 +1,5 @@
 import 'server-only';
 import { canTenantWide, type PermissionHolder } from '@/auth/permissions';
-import { compareAmounts } from '@/lib/accounting/money';
 import { load } from '@/lib/api/load';
 import { applyOptions } from '../applications/application-service';
 import type { LoanOnForm } from '../applications/components/application-fields';
@@ -19,9 +18,10 @@ export interface ChangeOption extends LoanOnForm {
 const NO_LIMIT = '9'.repeat(17);
 
 /** What the form takes for other payments of the same loan: its own rules, without the product's
- * amounts. An estimate works only at the interest of those rules. */
+ * amounts. There is no estimate: a quote of the product adds its charges and its months without
+ * principal, which new payments of a running loan don't have. */
 export const ownTerms = (kind: ChangeKind, loan: Loan, version: LoanVersion): LoanOnForm => ({
-  versionId: compareAmounts(loan.annualRate, version.rules.annualRate) === 0 ? version.id : null,
+  versionId: null,
   currencyCode: loan.currencyCode,
   rules: {
     amountMin: toCover(kind, loan),

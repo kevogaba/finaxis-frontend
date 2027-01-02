@@ -39,6 +39,10 @@ const PAYING: readonly Explained[] = [
   ['lending.tranches_not_allowed', 'This loan is paid out all at once.'],
   ['lending.loan_fully_paid_out', 'All of this loan has been paid out.'],
   [
+    'lending.loan_not_active',
+    'This loan no longer runs, so no further part of it can be paid out.',
+  ],
+  [
     'lending.loan_instalment_overdue',
     'A payment of this loan is overdue. The next part can be paid out once it is settled.',
   ],
