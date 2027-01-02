@@ -47,6 +47,10 @@ const KEYS = [
   'minimum_monthly_deposit',
   'withdrawal_notice_above',
   'withdrawal_notice_days',
+  'loan_deposit_multiple',
+  'loan_minimum_net_pay_percent',
+  'loan_minimum_membership_months',
+  'loan_minimum_share_capital',
   ...Object.keys(CHOICES),
 ];
 
@@ -222,7 +226,21 @@ function memberTypes(value: unknown): string[] {
   return known;
 }
 
-/** The optional keys about shares, dividends (#551), payments (#566) and deposits (#585): only those stated are answered. */
+/** A decimal string above 0 and up to 100, answered without the zeros that say nothing. */
+function upToHundred(key: string, value: unknown): string {
+  const stated = typeof value === 'string' && /^\d+(\.\d+)?$/.test(value) ? value : '';
+  const plain = stated.includes('.') ? stated.replace(/\.?0+$/, '') : stated;
+  const decimals = plain.split('.')[1]?.length ?? 0;
+  if (!(Number(plain) > 0 && Number(plain) <= 100 && decimals <= 6)) {
+    throw refuse(
+      'value_invalid',
+      `${key} is a decimal string above 0 and up to 100, with 6 decimals at most.`,
+    );
+  }
+  return plain;
+}
+
+/** The optional keys about shares, dividends (#551), payments (#566), deposits (#585) and loans (#603): only those stated are answered. */
 function optionalValues(stated: Map<string, unknown>, currencyCode: string): Partial<Parameters> {
   const values: Partial<Parameters> = {};
   for (const key of [
@@ -230,6 +248,7 @@ function optionalValues(stated: Map<string, unknown>, currencyCode: string): Par
     'cheque_bounce_fee',
     'minimum_monthly_deposit',
     'withdrawal_notice_above',
+    'loan_minimum_share_capital',
   ] as const) {
     if (stated.has(key)) values[key] = money(key, stated.get(key), currencyCode);
   }
@@ -237,6 +256,11 @@ function optionalValues(stated: Map<string, unknown>, currencyCode: string): Par
   if (stated.has(months)) values[months] = whole(months, stated.get(months), 0, 120);
   const days = 'withdrawal_notice_days';
   if (stated.has(days)) values[days] = whole(days, stated.get(days), 1, 90);
+  const tenure = 'loan_minimum_membership_months';
+  if (stated.has(tenure)) values[tenure] = whole(tenure, stated.get(tenure), 1, 120);
+  for (const key of ['loan_deposit_multiple', 'loan_minimum_net_pay_percent'] as const) {
+    if (stated.has(key)) values[key] = upToHundred(key, stated.get(key));
+  }
   for (const key of [
     'dividend_basis',
     'dividend_eligibility',

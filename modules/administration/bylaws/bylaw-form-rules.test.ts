@@ -32,6 +32,10 @@ const valid: BylawFormValues = {
   depositInterestRoute: '',
   withdrawalNoticeAbove: '',
   withdrawalNoticeDays: '',
+  loanDepositMultiple: '',
+  loanMinimumNetPayPercent: '',
+  loanMinimumMembershipMonths: '',
+  loanMinimumShareCapital: '',
 };
 
 function issuesOf(change: Partial<BylawFormValues>, currency = 'KES'): string[] {
@@ -134,6 +138,27 @@ describe('by-law form', () => {
     expect(issuesOf({ minimumMonthlyDeposit: '1.5' }, 'UGX')).toEqual(['minimumMonthlyDeposit']);
   });
 
+  it.each(['0', '0.0', '100.01', '101', '1.1234567', '-1', '3x', '1,5'])(
+    'refuses %s as a multiple of the deposits and as a percentage of pay',
+    (value) => {
+      expect(issuesOf({ loanDepositMultiple: value })).toEqual(['loanDepositMultiple']);
+      expect(issuesOf({ loanMinimumNetPayPercent: value })).toEqual(['loanMinimumNetPayPercent']);
+    },
+  );
+
+  it('takes the rules about loans within their bounds, each alone', () => {
+    expect(issuesOf({ loanDepositMultiple: '2.5' })).toEqual([]);
+    expect(issuesOf({ loanMinimumNetPayPercent: '100' })).toEqual([]);
+    expect(issuesOf({ loanMinimumMembershipMonths: '120' })).toEqual([]);
+    expect(issuesOf({ loanMinimumMembershipMonths: '0' })).toEqual(['loanMinimumMembershipMonths']);
+    expect(issuesOf({ loanMinimumMembershipMonths: '121' })).toEqual([
+      'loanMinimumMembershipMonths',
+    ]);
+    expect(issuesOf({ loanMinimumShareCapital: '1.5' }, 'UGX')).toEqual([
+      'loanMinimumShareCapital',
+    ]);
+  });
+
   it('needs a start date and at least one member type', () => {
     expect(issuesOf({ effectiveFrom: '' })).toEqual(['effectiveFrom']);
     expect(issuesOf({ allowedMemberTypes: [] })).toEqual(['allowedMemberTypes']);
@@ -216,6 +241,23 @@ describe('by-law proposal', () => {
     ]);
   });
 
+  it('sends each stated by-law about loans, the numbers as text so that nothing rounds them', () => {
+    const parsed = bylawProposalSchema.parse({
+      ...sent,
+      idempotencyKey: KEY,
+      loanDepositMultiple: ' 3 ',
+      loanMinimumNetPayPercent: '33.33',
+      loanMinimumMembershipMonths: '6',
+      loanMinimumShareCapital: '20000',
+    });
+    expect(proposalBody(parsed).parameters.slice(4)).toEqual([
+      { parameter_key: 'loan_deposit_multiple', value: '3' },
+      { parameter_key: 'loan_minimum_net_pay_percent', value: '33.33' },
+      { parameter_key: 'loan_minimum_membership_months', value: 6 },
+      { parameter_key: 'loan_minimum_share_capital', value: { amount: '20000', currency: 'KES' } },
+    ]);
+  });
+
   it.each([
     ['half of the notice rule', { withdrawalNoticeDays: '7' }, 'withdrawalNoticeAbove'],
     ['an order with a kind twice', { paysFirst: 'FEE', paysSecond: 'FEE' }, 'paysSecond'],
@@ -255,6 +297,10 @@ describe('by-law form defaults', () => {
         depositInterestRoute: null,
         withdrawalNoticeAbove: { amount: '200000', currency: 'KES' },
         withdrawalNoticeDays: 7,
+        loanDepositMultiple: '3',
+        loanMinimumNetPayPercent: null,
+        loanMinimumMembershipMonths: 6,
+        loanMinimumShareCapital: { amount: '20000', currency: 'KES' },
       }),
     ).toEqual({
       effectiveFrom: '',
@@ -280,6 +326,10 @@ describe('by-law form defaults', () => {
       depositInterestRoute: '',
       withdrawalNoticeAbove: '200000',
       withdrawalNoticeDays: '7',
+      loanDepositMultiple: '3',
+      loanMinimumNetPayPercent: '',
+      loanMinimumMembershipMonths: '6',
+      loanMinimumShareCapital: '20000',
     });
   });
 
@@ -308,6 +358,10 @@ describe('by-law form defaults', () => {
       depositInterestRoute: '',
       withdrawalNoticeAbove: '',
       withdrawalNoticeDays: '',
+      loanDepositMultiple: '',
+      loanMinimumNetPayPercent: '',
+      loanMinimumMembershipMonths: '',
+      loanMinimumShareCapital: '',
     });
   });
 });

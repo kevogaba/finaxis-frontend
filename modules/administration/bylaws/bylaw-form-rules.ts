@@ -22,13 +22,14 @@ import {
 /**
  * The propose form's rules (`POST /api/v1/tenant/bylaws`, platform `BylawParameterCatalog`). The form
  * and the Server Action read the same bounds. A version is proposed whole: the membership values are
- * required, and a value about shares, dividends, payments or savings left empty is one the version does not state.
+ * required, and a value about shares, dividends, payments, savings or loans left empty is one the version does not state.
  */
 
 export const MAX_NOTICE_DAYS = 365;
 export const MAX_DORMANCY_MONTHS = 120;
 export const MAX_BUILDUP_MONTHS = 120;
 export const MAX_WITHDRAWAL_NOTICE_DAYS = 90;
+export const MAX_LOAN_MEMBERSHIP_MONTHS = 120;
 
 /** The four places in the order a payment is used, each a field of its own. */
 export const PRIORITY_FIELDS = ['paysFirst', 'paysSecond', 'paysThird', 'paysFourth'] as const;
@@ -55,6 +56,10 @@ function optional(valid: (value: string) => boolean, message: string) {
     .trim()
     .refine((value) => value === '' || valid(value), message);
 }
+
+/** Above 0 and up to 100, with 6 decimals at most, as the platform takes it. */
+const upToHundred = (value: string) =>
+  /^\d{1,3}(\.\d{1,6})?$/.test(value) && Number(value) > 0 && Number(value) <= 100;
 
 const place = z.enum(['', ...OBLIGATION_TYPES]);
 
@@ -90,6 +95,20 @@ const formFields = z.object({
       /^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= MAX_WITHDRAWAL_NOTICE_DAYS,
     `Enter a whole number from 1 to ${MAX_WITHDRAWAL_NOTICE_DAYS}, or leave both empty.`,
   ),
+  loanDepositMultiple: optional(
+    upToHundred,
+    'Enter a number above 0 and up to 100, such as 3, or leave it empty.',
+  ),
+  loanMinimumNetPayPercent: optional(
+    upToHundred,
+    'Enter a percentage above 0 and up to 100, such as 33.33, or leave it empty.',
+  ),
+  loanMinimumMembershipMonths: optional(
+    (value) =>
+      /^\d{1,3}$/.test(value) && Number(value) >= 1 && Number(value) <= MAX_LOAN_MEMBERSHIP_MONTHS,
+    `Enter a whole number from 1 to ${MAX_LOAN_MEMBERSHIP_MONTHS}, or leave it empty.`,
+  ),
+  loanMinimumShareCapital: optional((value) => AMOUNT.test(value), AMOUNT_MESSAGE),
 });
 
 export type BylawFormValues = z.infer<typeof formFields>;
@@ -100,6 +119,7 @@ const AMOUNT_FIELDS = [
   'chequeBounceFee',
   'minimumMonthlyDeposit',
   'withdrawalNoticeAbove',
+  'loanMinimumShareCapital',
 ] as const;
 
 /** The two halves of the notice rule, which mean nothing without each other. */
@@ -233,6 +253,13 @@ export function bylawParametersOf(
     withdrawalNoticeAbove: moneyOf(values.withdrawalNoticeAbove, currencyCode),
     withdrawalNoticeDays:
       values.withdrawalNoticeDays.trim() === '' ? null : Number(values.withdrawalNoticeDays),
+    loanDepositMultiple: values.loanDepositMultiple.trim() || null,
+    loanMinimumNetPayPercent: values.loanMinimumNetPayPercent.trim() || null,
+    loanMinimumMembershipMonths:
+      values.loanMinimumMembershipMonths.trim() === ''
+        ? null
+        : Number(values.loanMinimumMembershipMonths),
+    loanMinimumShareCapital: moneyOf(values.loanMinimumShareCapital, currencyCode),
   };
 }
 
@@ -259,6 +286,10 @@ export function proposalBody(values: BylawProposal) {
     deposit_interest_default_route: stated.depositInterestRoute,
     withdrawal_notice_above: stated.withdrawalNoticeAbove,
     withdrawal_notice_days: stated.withdrawalNoticeDays,
+    loan_deposit_multiple: stated.loanDepositMultiple,
+    loan_minimum_net_pay_percent: stated.loanMinimumNetPayPercent,
+    loan_minimum_membership_months: stated.loanMinimumMembershipMonths,
+    loan_minimum_share_capital: stated.loanMinimumShareCapital,
   };
   return {
     effective_from: toWireDate(values.effectiveFrom),
@@ -304,5 +335,9 @@ export function bylawFormDefaults(current: BylawParameters | null): BylawFormVal
     depositInterestRoute: current?.depositInterestRoute ?? '',
     withdrawalNoticeAbove: current?.withdrawalNoticeAbove?.amount ?? '',
     withdrawalNoticeDays: current?.withdrawalNoticeDays?.toString() ?? '',
+    loanDepositMultiple: current?.loanDepositMultiple ?? '',
+    loanMinimumNetPayPercent: current?.loanMinimumNetPayPercent ?? '',
+    loanMinimumMembershipMonths: current?.loanMinimumMembershipMonths?.toString() ?? '',
+    loanMinimumShareCapital: current?.loanMinimumShareCapital?.amount ?? '',
   };
 }

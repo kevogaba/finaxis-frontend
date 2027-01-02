@@ -34,6 +34,10 @@ const APPROVED: BylawParameters = {
   depositInterestRoute: null,
   withdrawalNoticeAbove: null,
   withdrawalNoticeDays: null,
+  loanDepositMultiple: '3',
+  loanMinimumNetPayPercent: null,
+  loanMinimumMembershipMonths: null,
+  loanMinimumShareCapital: null,
 };
 
 function renderForm(current: BylawParameters | null, result: ActionResult = REFUSED) {
@@ -65,6 +69,8 @@ async function toReview(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('heading', { name: 'Payments' });
   await user.click(next());
   await screen.findByRole('heading', { name: 'Deposits and savings' });
+  await user.click(next());
+  await screen.findByRole('heading', { name: 'Loans' });
   await user.click(next());
   await submit();
 }
@@ -109,6 +115,7 @@ describe('BylawProposeForm', () => {
       excessMoneyRoute: '',
       chequeBounceFee: '750',
       minimumMonthlyDeposit: '2000',
+      loanDepositMultiple: '3',
       contextOrganisationId: ORG,
     });
   });
@@ -167,11 +174,13 @@ describe('BylawProposeForm', () => {
     await user.click(next());
     await screen.findByRole('heading', { name: 'Deposits and savings' });
     await user.click(next());
+    await screen.findByRole('heading', { name: 'Loans' });
+    await user.click(next());
     await submit();
     expect(screen.getByText('Fees, Loans, Shares, Savings and deposits')).toBeInTheDocument();
   });
 
-  it('stops at half of the notice rule, and clears it when the other half goes', async () => {
+  it('stops at half of the notice rule and at a loan rule out of bounds, and clears each', async () => {
     renderForm(APPROVED);
     const user = userEvent.setup();
     setStart();
@@ -187,7 +196,16 @@ describe('BylawProposeForm', () => {
       expect(screen.queryByText(/Enter how many days of notice/)).not.toBeInTheDocument();
     });
     await user.click(next());
+    await screen.findByRole('heading', { name: 'Loans' });
+    await user.clear(screen.getByLabelText(/Take-home pay that must be left/));
+    await user.type(screen.getByLabelText(/Take-home pay that must be left/), '133');
+    await user.click(next());
+    expect(await screen.findByText(/a percentage above 0 and up to 100/)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/Take-home pay that must be left/));
+    await user.type(screen.getByLabelText(/Take-home pay that must be left/), '33.33');
+    await user.click(next());
     await submit();
+    expect(screen.getByText('33.33%')).toBeInTheDocument();
   });
 
   it('reopens the step of a field the platform refuses', async () => {

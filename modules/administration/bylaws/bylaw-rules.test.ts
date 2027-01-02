@@ -4,6 +4,7 @@ import {
   depositItems,
   describeBreach,
   formatFee,
+  loanItems,
   memberTypeNames,
   openBylawDecisions,
   paymentItems,
@@ -125,6 +126,10 @@ describe('by-law values', () => {
     depositInterestRoute: null,
     withdrawalNoticeAbove: null,
     withdrawalNoticeDays: null,
+    loanDepositMultiple: null,
+    loanMinimumNetPayPercent: null,
+    loanMinimumMembershipMonths: null,
+    loanMinimumShareCapital: null,
   };
 
   it('says what holds for deposits and savings, stated or not', () => {
@@ -151,6 +156,19 @@ describe('by-law values', () => {
       'Cash',
       '7 days, above KES 200,000.00',
     ]);
+  });
+
+  it('says what holds for every loan, stated or not', () => {
+    const open = 'Not stated (each product decides)';
+    expect(loanItems(none).map((item) => item.value)).toEqual([open, open, open, open]);
+    const stated = loanItems({
+      ...none,
+      loanDepositMultiple: '3',
+      loanMinimumNetPayPercent: '33.33',
+      loanMinimumMembershipMonths: 1,
+      loanMinimumShareCapital: { amount: '20000', currency: 'KES' },
+    }).map((item) => item.value.replace(/\s/g, ' '));
+    expect(stated).toEqual(['3 times', '33.33%', '1 month', 'KES 20,000.00']);
   });
 
   it('says how payments are used, and what the platform does when nobody stated it', () => {
