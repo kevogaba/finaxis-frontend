@@ -75,6 +75,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   replay the earlier answer. The check of a file of members'
   opening shares (`modules/shares/openings/opening-shares-actions.ts`) is the second: it writes nothing either, and the load
   after it uses the form's key.
+- A zod transform that refuses a value returns `refuse(context, { message, path })` (`lib/refuse.ts`), never
+  `context.addIssue` followed by `return z.NEVER`, which ESLint's `no-unsafe-never` reports.
 - When one submit fans out to several backend writes (granting several permissions), derive each
   write's `Idempotency-Key` from the form's minted key and the item (`derivedKey` in `lib/api/derived-key.ts`; first used in
   `modules/administration/roles/role-actions.ts`), never a fresh random key, so a retry replays the

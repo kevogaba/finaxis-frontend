@@ -117,6 +117,6 @@ export function windowProblem(from: string, to: string): 'inverted' | 'tooWide' 
 }
 
 /** A journal entry number as the number jump accepts it (R15). */
-export function isEntryNumber(value: string | null): value is string {
+export function isEntryNumber(value: string | null): boolean {
   return value !== null && ENTRY_NUMBER_PATTERN.test(value);
 }

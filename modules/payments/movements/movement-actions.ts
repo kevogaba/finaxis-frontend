@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 import { explainAll, formValues, type Explained } from '@/modules/members/applications/draft-input';
 import { explainPosting } from '../posting-failures';
 import { cashAmount } from '../transfers/transfer-form';
@@ -187,17 +188,16 @@ const receiveInput = actInput
         return { movementId, idempotencyKey, arrival: { statement_line_id: statementLineId } };
       }
       const message = 'Choose the line of the statement that shows it.';
-      context.addIssue({ code: 'custom', path: ['statementLineId'], message });
-      return z.NEVER;
+      return refuse(context, { path: ['statementLineId'], message });
     }
     const counted = cashAmount(input.currencyCode).safeParse(countedAmount);
     if (counted.success) {
       return { movementId, idempotencyKey, arrival: { counted_amount: counted.data } };
     }
-    for (const { message } of counted.error.issues) {
-      context.addIssue({ code: 'custom', path: ['countedAmount'], message });
-    }
-    return z.NEVER;
+    return refuse(
+      context,
+      ...counted.error.issues.map(({ message }) => ({ path: ['countedAmount'], message })),
+    );
   });
 
 /** Confirms that all of it arrived: counted into a vault, or shown by the account's statement. */

@@ -6,6 +6,7 @@ import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { derivedKey } from '@/lib/api/derived-key';
 import { apiPost } from '@/lib/api/tenant-api';
 import { isoToBusinessDate } from '@/lib/business-date';
+import { refuse } from '@/lib/refuse';
 
 const BASE = '/api/v1/tenant/business-date';
 
@@ -24,11 +25,7 @@ const transitionInput = z.object({ idempotencyKey: z.uuid(), reason });
 const advanceInput = transitionInput.extend({
   newBusinessDate: z.string().transform((value, context) => {
     const date = isoToBusinessDate(value);
-    if (!date) {
-      context.addIssue({ code: 'custom', message: 'Choose a valid date.' });
-      return z.NEVER;
-    }
-    return date;
+    return date ?? refuse(context, { message: 'Choose a valid date.' });
   }),
 });
 

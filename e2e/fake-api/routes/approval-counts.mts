@@ -299,7 +299,7 @@ export const approvalCountRoutes: Route[] = [
         submitted_by: actorRef(
           access,
           access.organisation.id,
-          row.makers.findLast((maker) => typeof maker === 'string') ?? undefined,
+          row.makers.findLast((maker) => typeof maker === 'string'),
         ),
         submitted_at: row.submittedAt,
         branch_id: row.branchId ?? null,

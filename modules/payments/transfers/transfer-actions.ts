@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { runServerAction, type ActionResult } from '@/lib/api/action-result';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 import { explainAll, formValues, type Explained } from '@/modules/members/applications/draft-input';
 import { explainPosting } from '../posting-failures';
 import { cashAmount, sendCashBody, sendCashSchema } from './transfer-form';
@@ -177,10 +178,10 @@ const receiveInput = actInput
   .transform((input, context) => {
     const counted = cashAmount(input.currencyCode).safeParse(input.countedAmount);
     if (counted.success) return { ...input, countedAmount: counted.data };
-    for (const { message } of counted.error.issues) {
-      context.addIssue({ code: 'custom', path: ['countedAmount'], message });
-    }
-    return z.NEVER;
+    return refuse(
+      context,
+      ...counted.error.issues.map(({ message }) => ({ path: ['countedAmount'], message })),
+    );
   });
 
 /** Takes the cash in, exactly as it was sent. Both tills and the ledger move now. */

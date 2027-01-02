@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getCurrentContextProfile } from '@/auth/context-service';
 import { permissionHolder } from '@/auth/permissions';
 import { toWireDate } from '@/lib/accounting/wire-date';
-import { runServerAction, type ActionResult } from '@/lib/api/action-result';
+import { runServerAction } from '@/lib/api/action-result';
 import { load } from '@/lib/api/load';
 import { apiPost } from '@/lib/api/tenant-api';
 import { uuidSchema } from '@/lib/api/wire';
@@ -67,7 +67,7 @@ async function simulate<Schema extends z.ZodType>(
 ): Promise<SimulationState> {
   const found: Simulation[] = [];
   try {
-    const result: ActionResult = namedFailure(
+    const result = namedFailure(
       await runServerAction(schema, formData, async (input) => {
         found.push(await run(input));
       }),

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isoToBusinessDate } from '@/lib/business-date';
+import { refuse } from '@/lib/refuse';
 import type { MemberDocument } from '../record/documents-contract';
 import { DOCUMENT_TYPES, documentExpires } from '../record/documents-rules';
 import { dateProblem, isoOf, present } from './application-schemas';
@@ -8,9 +9,11 @@ import { dateProblem, isoOf, present } from './application-schemas';
 export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 export const DOCUMENT_FILE_TYPES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
 
+const NO_FILE = 'Choose a file.';
+
 /** What is wrong with a file before it is sent, or `null`. */
 export function fileProblem(file: File | null): string | null {
-  if (file === null) return 'Choose a file.';
+  if (file === null) return NO_FILE;
   if (file.size === 0) return 'This file is empty. Choose another.';
   if (!DOCUMENT_FILE_TYPES.some((type) => type === file.type)) {
     return 'Choose a JPEG, PNG or PDF file.';
@@ -27,7 +30,7 @@ export const documentFile = z
     if (problem) context.addIssue({ code: 'custom', message: problem });
   })
   // `null` is refused above.
-  .transform((file) => file ?? z.NEVER);
+  .transform((file, context) => file ?? refuse(context, { message: NO_FILE }));
 
 const expiresOn = z.string().superRefine((value, context) => {
   const problem = value === '' ? null : dateProblem(value);

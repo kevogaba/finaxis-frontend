@@ -142,7 +142,7 @@ export const OPENING_BATCH_STATUSES: ReferenceTable = [
 ];
 
 /** `AppropriationStatus`, `domain/SurplusAppropriationModel.kt`: the opening batch's five. */
-export const APPROPRIATION_STATUSES: ReferenceTable = OPENING_BATCH_STATUSES;
+export const APPROPRIATION_STATUSES = OPENING_BATCH_STATUSES;
 
 /** `SurplusSource`: where the year's surplus was read from. */
 export const SURPLUS_SOURCES: ReferenceTable = [

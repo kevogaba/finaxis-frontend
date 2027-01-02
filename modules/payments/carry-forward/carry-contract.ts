@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDateSchema, instantSchema, pageSchema, uuidSchema } from '@/lib/api/wire';
+import { refuse } from '@/lib/refuse';
 
 export const CARRIED_KINDS = ['STATEMENT', 'UNIDENTIFIED', 'DIFFERENCE'] as const;
 export type CarriedKind = (typeof CARRIED_KINDS)[number];
@@ -33,8 +34,7 @@ export const carriedSchema = z
             ? { kind: 'DIFFERENCE', id: value.reconciliation_exception_id }
             : null;
     if (subject === null) {
-      context.addIssue({ code: 'custom', message: 'Something was carried forward.' });
-      return z.NEVER;
+      return refuse(context, { message: 'Something was carried forward.' });
     }
     return {
       id: value.id,
