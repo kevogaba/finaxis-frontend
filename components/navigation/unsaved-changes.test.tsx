@@ -158,6 +158,7 @@ const NOTHING_TO_SAVE = [
   'modules/accounting/posting-rules/components/preview-version-form.tsx',
   'modules/deposits/accounts/components/find-saver-form.tsx',
   'modules/lending/applications/components/find-borrower-form.tsx',
+  'modules/lending/changes/components/choose-change-form.tsx',
   'modules/lending/policies/components/try-loan-form.tsx',
   'modules/lending/products/components/quote-form.tsx',
   'modules/members/find/components/find-member.tsx',

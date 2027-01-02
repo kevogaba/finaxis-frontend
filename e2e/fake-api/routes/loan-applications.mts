@@ -28,7 +28,7 @@ import { fakeQuote } from '../loan-quote.mts';
 import type { FakeLoanTerms } from '../loan-terms.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeLoanApplication, FakeLoanStage, FakeMember } from '../state.mts';
+import type { FakeLoan, FakeLoanApplication, FakeLoanStage, FakeMember } from '../state.mts';
 import { limitFor } from './authority-limits.mts';
 import { notFound, refuse, today } from './loan-products.mts';
 import { positionOf } from './loans.mts';
@@ -79,7 +79,79 @@ export function productOf({ state }: AccessContext, application: FakeLoanApplica
   const product = state.loanProducts?.find(({ id }) => id === application.productId);
   const version = state.loanProductVersions?.find(({ id }) => id === application.versionId);
   if (!product || !version) throw new Error(`No product of application ${application.number}`);
-  return { product, terms: version.terms };
+  if (!reschedules(application.kind)) return { product, terms: version.terms };
+  const loan = state.loans?.find(({ id }) => id === application.changesLoanId);
+  return { product, terms: termsToReschedule(version.terms, loan, Number(application.amount)) };
+}
+
+/** Whether a kind gives a running loan other payments instead of paying money out. */
+export const reschedules = (kind: FakeLoanApplication['kind']) =>
+  kind === 'RESCHEDULE' || kind === 'RESTRUCTURE';
+
+/** `LoanTerms.forNewSchedule`: the loan keeps its rate, and only what each payment costs is left. */
+function termsToReschedule(
+  terms: FakeLoanTerms,
+  loan: FakeLoan | undefined,
+  amount: number,
+): FakeLoanTerms {
+  return {
+    ...terms,
+    amount_min: String(Math.min(Number(terms.amount_min), amount)),
+    amount_max: String(Math.max(Number(terms.amount_max), amount)),
+    interest: { ...terms.interest, annual_rate: loan?.annualRate ?? terms.interest.annual_rate },
+    repayment: { ...terms.repayment, instalments_min: 1, principal_grace: 0, interest_grace: 0 },
+    appraisal: {
+      ...terms.appraisal,
+      route: terms.appraisal.route.filter((type) => type !== 'SECURITY_CONFIRMATION'),
+    },
+    security: [],
+    charges: terms.charges.filter(({ timing }) => timing === 'PERIODIC'),
+  };
+}
+
+/** `LoanChangeChecks.requireRunning`, and that nothing else is asked about the loan. */
+export function runningLoan(
+  { state }: AccessContext,
+  loanId: string | null,
+  memberId: string,
+): FakeLoan {
+  const loan = state.loans?.find((row) => row.id === loanId && row.memberId === memberId);
+  if (!loan) throw refuse('changed_loan_invalid', 'No such loan.', 422, 'changes_loan_id');
+  if (loan.status !== 'ACTIVE') throw refuse('changed_loan_not_running', 'It is over.', 409);
+  return loan;
+}
+
+/** `LoanChangeChecks.termsFor`: a new schedule keeps the loan's own rules. */
+function versionFor(
+  access: AccessContext,
+  kind: FakeLoanApplication['kind'],
+  loan: FakeLoan | null,
+  productId: string,
+) {
+  if (loan && kind !== 'REFINANCE' && loan.productId !== productId) {
+    throw refuse('changed_loan_invalid', 'Another product.', 422, 'loan_product_id');
+  }
+  const own = access.state.loanProductVersions?.find(({ id }) => id === loan?.versionId);
+  if (own && reschedules(kind)) return own;
+  const version = versionInForce(access, productId, today(access));
+  if (loan && !version.terms.top_up_allowed) {
+    throw refuse('top_up_not_allowed', 'It pays no earlier loan off.', 409);
+  }
+  return version;
+}
+
+/** `LoanChangeChecks.requireCovered`: the amount reaches what the change has to carry today. */
+export function requireCovered(
+  access: AccessContext,
+  { kind, changesLoanId, memberId, amount, approvedAmount }: FakeLoanApplication,
+): void {
+  if (changesLoanId === null) return;
+  const loan = runningLoan(access, changesLoanId, memberId);
+  const { owed, interestDue } = positionOf(access.state, loan, today(access));
+  const arrears = kind === 'RESTRUCTURE' ? interestDue + owed.fees + owed.penalty : 0;
+  if (Number(approvedAmount ?? amount) < Number((owed.principal + arrears).toFixed(2))) {
+    throw refuse('amount_below_what_is_owed', 'More is owed.', 409);
+  }
 }
 
 function wire(access: AccessContext, application: FakeLoanApplication) {
@@ -345,6 +417,13 @@ function requireSound(
   if (instalments < fewest || instalments > most) throw invalid('instalments');
 }
 
+const soundTerms = (
+  terms: FakeLoanTerms,
+  kind: FakeLoanApplication['kind'],
+  loan: FakeLoan | null,
+  amount: string,
+) => (loan && reschedules(kind) ? termsToReschedule(terms, loan, Number(amount)) : terms);
+
 function versionInForce({ state }: AccessContext, productId: string, on: string) {
   const version = state.loanProductVersions?.find(
     (row) =>
@@ -357,6 +436,9 @@ function versionInForce({ state }: AccessContext, productId: string, on: string)
   return version;
 }
 
+const KINDS = ['NEW', 'TOP_UP', 'REFINANCE', 'RESCHEDULE', 'RESTRUCTURE'] as const;
+const OPEN = ['DRAFT', 'IN_REVIEW', 'OFFERED', 'ACCEPTED'];
+
 const start = async (context: RouteContext): Promise<void> => {
   const access = requireContext(context);
   requireAuthority(access, [CAPTURE]);
@@ -366,6 +448,9 @@ const start = async (context: RouteContext): Promise<void> => {
   ]);
   const memberId = stringField(body, 'member_id', { required: true }) ?? '';
   const productId = stringField(body, 'loan_product_id', { required: true }) ?? '';
+  const loanId = stringField(body, 'changes_loan_id', { required: false }) ?? null;
+  const kind = KINDS.find((each) => each === (body.kind ?? 'NEW'));
+  if (kind === undefined) throw invalidBody();
   const stated = statedAnswers(body.answers);
   requireTenantContext(access);
   const member = (access.state.members ?? []).find(
@@ -376,15 +461,22 @@ const start = async (context: RouteContext): Promise<void> => {
   sendIdempotentWith(context, raw, () => {
     const product = access.state.loanProducts?.find(({ id }) => id === productId);
     if (!product) throw refuse('product_not_found', 'There is no such product.');
-    const version = versionInForce(access, productId, today(access));
-    requireSound(version.terms, stated.answers);
     const rows = access.state.loanApplications ?? [];
+    if ((kind === 'NEW') !== (loanId === null)) {
+      throw refuse('changed_loan_invalid', 'Name the loan.', 422, 'changes_loan_id');
+    }
+    const loan = kind === 'NEW' ? null : runningLoan(access, loanId, memberId);
+    const version = versionFor(access, kind, loan, productId);
+    requireSound(soundTerms(version.terms, kind, loan, stated.answers.amount), stated.answers);
+    if (loan && rows.some((row) => row.changesLoanId === loan.id && OPEN.includes(row.status))) {
+      throw refuse('loan_change_pending', 'Another change of the loan waits.', 409);
+    }
     const application: FakeLoanApplication = {
       id: randomUUID(),
       organisationId: access.organisation.id,
       number: Math.max(0, ...rows.map(({ number }) => number)) + 1,
-      kind: 'NEW',
-      changesLoanId: null,
+      kind,
+      changesLoanId: loanId,
       memberId,
       branchId: member.homeBranchId,
       productId,
@@ -470,8 +562,10 @@ const act =
 const amend = act(['answers'], (access, application, body) => {
   const stated = statedAnswers(body.answers);
   requireOwnDraft(access, application);
-  const version = versionInForce(access, application.productId, today(access));
-  requireSound(version.terms, stated.answers);
+  const { kind, changesLoanId, memberId } = application;
+  const loan = kind === 'NEW' ? null : runningLoan(access, changesLoanId, memberId);
+  const version = versionFor(access, kind, loan, application.productId);
+  requireSound(soundTerms(version.terms, kind, loan, stated.answers.amount), stated.answers);
   Object.assign(application, stated.answers, { versionId: version.id });
   if (stated.finances !== undefined) application.finances = stated.finances;
 });
@@ -531,9 +625,14 @@ const submit = act([], (access, application, _body, context) => {
   }
   if (application.insider === null) throw incomplete('insider_declared');
   if (application.consent !== true) throw incomplete('credit_consent');
+  requireCovered(access, application);
   const now = new Date().toISOString();
   application.round += 1;
-  application.flags = application.insider ? ['INSIDER'] : [];
+  const ofKind = application.kind === 'TOP_UP' ? 'TOP_UP' : 'RESTRUCTURE';
+  application.flags = [
+    ...(application.insider ? ['INSIDER'] : []),
+    ...(application.kind === 'NEW' ? [] : [ofKind]),
+  ];
   application.stages.push(...routeOf(access, application, now));
   application.status = 'IN_REVIEW';
   application.statusReason = null;
@@ -651,7 +750,10 @@ export function appraise(access: AccessContext, application: FakeLoanApplication
   const quote = fakeQuote(terms, amount, application.instalments, now, 2);
   if (quote === null) throw refuse('application_invalid', 'No such loan.', 422, 'amount');
   const loans = (state.loans ?? []).filter(
-    (loan) => loan.memberId === application.memberId && loan.status === 'ACTIVE',
+    (loan) =>
+      loan.memberId === application.memberId &&
+      loan.status === 'ACTIVE' &&
+      loan.id !== application.changesLoanId,
   );
   const owed = loans.reduce((sum, loan) => sum + positionOf(state, loan, now).owed.principal, 0);
   const each = (loan: (typeof loans)[number]) => loan.plans[loan.plan - 1]?.[loan.paid];
@@ -940,6 +1042,7 @@ const decide = async (context: RouteContext): Promise<void> => {
     const now = Number(application.approvedAmount ?? application.amount);
     const amount = asked === null ? now : Number(asked);
     if (asked !== null && (!agrees || amount > now || amount <= 0)) throw invalid('amount');
+    if (amount < now && reschedules(application.kind)) throw invalid('amount');
     if (overridden.length > 0 && outcome !== 'APPROVE') throw invalid('overridden_rules');
     const reason = reasonField(body, !agrees || amount < now || overridden.length > 0);
     if (agrees) {

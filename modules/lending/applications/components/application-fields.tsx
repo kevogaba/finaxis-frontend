@@ -8,10 +8,11 @@ import {
   DraftSelect,
   DraftTextField,
 } from '@/modules/members/applications/components/draft-form-parts';
-import { amountBounds, instalmentBounds } from '../../products/loan-quote-rules';
+import { instalmentBounds } from '../../products/loan-quote-rules';
 import { ACTIVITIES, activityLabel, MARITAL_LABELS } from '../application-rules';
 import { MARITAL_STATUSES } from '../application-contract';
 import {
+  amountHelp,
   PURPOSE_MAX,
   type ApplicationFormValues,
   type BoundsOf,
@@ -51,9 +52,11 @@ interface FieldsProps {
   control: Control<ApplicationFormValues>;
 }
 
-/** The product's own version, for an estimate of one payment. */
 export interface LoanOnForm extends LoanBounds {
-  versionId: string;
+  /** The product's own version, for an estimate of one payment; `null` where it would mislead. */
+  versionId: string | null;
+  /** The amount isn't the member's to choose: it is what is left of the loan. */
+  amountFixed?: boolean;
 }
 
 export function LoanFields({
@@ -82,14 +85,16 @@ export function LoanFields({
           options={products}
         />
       )}
-      <DraftTextField
-        control={control}
-        name="amount"
-        label={loan ? `${LOAN_LABELS.amount} (${loan.currencyCode})` : LOAN_LABELS.amount}
-        required
-        maxLength={24}
-        help={loan && amountBounds(loan.rules, loan.currencyCode)}
-      />
+      {!loan?.amountFixed && (
+        <DraftTextField
+          control={control}
+          name="amount"
+          label={loan ? `${LOAN_LABELS.amount} (${loan.currencyCode})` : LOAN_LABELS.amount}
+          required
+          maxLength={24}
+          help={loan && amountHelp(loan)}
+        />
+      )}
       <DraftTextField
         control={control}
         name="instalments"
@@ -98,8 +103,12 @@ export function LoanFields({
         maxLength={4}
         help={loan && instalmentBounds(loan.rules)}
       />
-      {loan && (
-        <PaymentEstimate loan={loan} amount={amount.trim()} instalments={instalments.trim()} />
+      {loan && loan.versionId !== null && (
+        <PaymentEstimate
+          versionId={loan.versionId}
+          amount={amount.trim()}
+          instalments={instalments.trim()}
+        />
       )}
       <DraftTextField
         control={control}
@@ -139,11 +148,11 @@ const SETTLED_MS = 500;
 
 /** About what one payment would be. Says nothing where the product has no such loan. */
 function PaymentEstimate({
-  loan: { versionId },
+  versionId,
   amount,
   instalments,
 }: {
-  loan: LoanOnForm;
+  versionId: string;
   amount: string;
   instalments: string;
 }) {

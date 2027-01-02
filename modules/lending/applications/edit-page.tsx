@@ -5,6 +5,10 @@ import { SectionCard } from '@/components/data-display/section-card';
 import { PageHeader } from '@/components/shell/page-header';
 import { load } from '@/lib/api/load';
 import { UUID_PATTERN } from '@/lib/api/wire';
+import { changeKindOf } from '../changes/change-rules';
+import { ownTerms } from '../changes/change-service';
+import { reschedules } from '../loans/loan-rules';
+import { getLoan } from '../loans/loan-service';
 import { getLoanVersion } from '../products/loan-product-service';
 import { readApplicationForTab } from './application-page';
 import { requestPath } from './application-rules';
@@ -40,9 +44,11 @@ export async function EditApplicationPage({
     );
   }
   const { application, holder, context } = page;
-  const [finances, version] = await Promise.all([
+  const kind = changeKindOf(application.kind);
+  const [finances, version, changed] = await Promise.all([
     part === 'loan' ? null : load(getFinances(applicationId)),
     canTenantWide(holder, 'loan_product.view') ? load(getLoanVersion(application.versionId)) : null,
+    application.changesLoanId === null ? null : load(getLoan(application.changesLoanId)),
   ]);
   const header = (
     <PageHeader
@@ -74,13 +80,17 @@ export async function EditApplicationPage({
           defaults={draftValues(application, finances?.value ?? null)}
           currencyCode={application.currencyCode}
           loan={
-            version?.ok
-              ? {
-                  versionId: version.value.id,
-                  currencyCode: application.currencyCode,
-                  rules: version.value.rules,
-                }
-              : undefined
+            !version?.ok
+              ? undefined
+              : kind !== null && reschedules(kind)
+                ? changed?.ok
+                  ? ownTerms(kind, changed.value, version.value)
+                  : undefined
+                : {
+                    versionId: version.value.id,
+                    currencyCode: application.currencyCode,
+                    rules: version.value.rules,
+                  }
           }
           reloadHref={requestPath(applicationId)}
           contextOrganisationId={context.organization.id}

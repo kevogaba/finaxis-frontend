@@ -671,7 +671,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   paper that shows one says so and lists them. Money for a loan is taken on Payments' pages and never here: a member who pays more than is due
   repays early only when the person taking the money says they asked for it, and what that changes is the platform's own answer
   (`readRepaymentOutlook`). Interest has up to six decimals: show it with `roundedMoney`. Guarantors and property can't be
-  confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. An application
+  confirmed yet (`SECURITY_NOTE`), so a page that lets a person ask for them says so. A change to a running loan is an
+  application of another kind (`modules/lending/changes`): a top-up or a refinance is paid out like any loan, and other dates or smaller
+  payments (`reschedules(kind)`) start with no money, so a page or a paper of an application asks which it is before it speaks of paying out. An application
   (`/loans/applications`) is changed by whoever wrote it down and nobody else, and sent or withdrawn by anybody who may write one at that
   branch (`applicationActs`). The member's income is read apart (`/finances`), each reading is recorded, and it never joins another read. What a person decides
   at the open step is one page (`/loans/applications/[applicationId]/decide`, `stageToDecide`): the amount is checked first, a yes, a return or

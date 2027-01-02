@@ -20,6 +20,7 @@ import {
   paysAt,
   recordsSigning,
   signPath,
+  startsAt,
 } from '@/modules/lending/agreements/agreement-rules';
 import { payoutsOfApplication } from '@/modules/lending/agreements/agreement-service';
 import {
@@ -37,6 +38,7 @@ import { getApplication } from '@/modules/lending/applications/application-servi
 import { STAGE_WORDS, stageToDecide } from '@/modules/lending/applications/decision-rules';
 import { ApplicationActsBar } from '@/modules/lending/applications/components/application-acts-bar';
 import { ApplicationChip } from '@/modules/lending/applications/components/application-table';
+import { startPath } from '@/modules/lending/changes/change-rules';
 import { viewsLoans } from '@/modules/lending/loans/loan-rules';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 
@@ -88,9 +90,11 @@ export default async function ApplicationLayout({ children, params }: Applicatio
     ? { label: STAGE_WORDS[stage.type].open, href: decidePath(application.id) }
     : recordsSigning(application, holder)
       ? { label: 'Record the signing', href: signPath(application.id) }
-      : pay === null
-        ? null
-        : { label: pay, href: payOutPath(application.id) };
+      : startsAt(application, holder)
+        ? { label: 'Start the new payments', href: startPath(application.id) }
+        : pay === null
+          ? null
+          : { label: pay, href: payOutPath(application.id) };
   return (
     <>
       <RecordHero

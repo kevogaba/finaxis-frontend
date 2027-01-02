@@ -12,6 +12,7 @@ import { shortId } from '@/lib/format';
 import { readPeople } from '@/modules/members/changes/change-people';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { AmountToCheck } from '../components/amount-to-check';
+import { KIND_LABELS, reschedules } from '../loans/loan-rules';
 import { formatMoney } from '../products/loan-product-rules';
 import { readApplicationForTab } from './application-page';
 import { decidePath, papersPath, stagesNow, takingPart } from './application-rules';
@@ -53,7 +54,10 @@ export async function DecidePage({
   const { detail, application, holder, profile, context, finances, acts } = page;
   const { currencyCode } = application;
   const now = amountNow(application);
-  const amount = asked !== undefined && amountToCheckProblem(asked, now) === null ? asked : now;
+  // New payments of a running loan carry what is owed, so there is nothing to agree to less of.
+  const sameLoan = reschedules(application.kind);
+  const amount =
+    !sameLoan && asked !== undefined && amountToCheckProblem(asked, now) === null ? asked : now;
   const less = compareAmounts(amount, now) < 0 ? amount : null;
   const words = STAGE_WORDS[stage.type];
   const onSecurity = stage.type === 'SECURITY_CONFIRMATION';
@@ -83,11 +87,12 @@ export async function DecidePage({
           members.get(application.memberId)?.displayName ??
             `Member ${shortId(application.memberId)}`,
           application.productName,
+          ...(application.kind === 'NEW' ? [] : [KIND_LABELS[application.kind]]),
           `${formatMoney(now, currencyCode)} over ${application.instalments} payments`,
         ].join(' · ')}
       />
       <PageStack>
-        {onChecks && (
+        {onChecks && !sameLoan && (
           <SectionCard
             title="Amount"
             description="What the checks and your decision below are about."

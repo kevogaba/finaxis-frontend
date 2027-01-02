@@ -12,6 +12,7 @@ import { businessDateDay, isoToBusinessDate } from '@/lib/business-date';
 import type { RuleItem } from '@/lib/rule-changes';
 import type { MemberStanding } from '@/modules/members/kyc/kyc-contract';
 import { standingLimits } from '@/modules/members/kyc/kyc-rules';
+import { KIND_LABELS as LOAN_KIND_LABELS, reschedules } from '../loans/loan-rules';
 import { KIND_LABELS as APPLICANT_LABELS, STAGE_TYPE_LABELS } from '../policies/policy-rules';
 import { CHECK_LABELS, formatMoney, percent } from '../products/loan-product-rules';
 import type {
@@ -79,9 +80,16 @@ const TONES: Record<ApplicationStatus, StatusTone> = {
   WITHDRAWN: 'default',
   EXPIRED: 'default',
 };
-export const applicationChip = ({ status }: Pick<Application, 'status'>) => ({
-  label: STATUS_LABELS[status],
-  tone: TONES[status],
+/** What the last two states are called where no money is paid out. */
+const WITHOUT_MONEY: Partial<Record<ApplicationStatus, string>> = {
+  ACCEPTED: 'Agreed, to start',
+  DISBURSED: 'Started',
+};
+export const statusLabel = ({ status, kind }: Pick<Application, 'status' | 'kind'>): string =>
+  (reschedules(kind) ? WITHOUT_MONEY[status] : undefined) ?? STATUS_LABELS[status];
+export const applicationChip = (application: Pick<Application, 'status' | 'kind'>) => ({
+  label: statusLabel(application),
+  tone: TONES[application.status],
 });
 
 export const REVIEW_STAGE_LABELS: Record<ReviewStage, string> = {
@@ -300,7 +308,11 @@ export function applicationNote(detail: ApplicationDetail): string | undefined {
   if (application.status === 'OFFERED' && application.offerExpiresOn !== null) {
     return `The member can agree until ${day(application.offerExpiresOn)}.`;
   }
-  if (application.status === 'ACCEPTED') return 'The member agreed. The money isn’t paid out yet.';
+  if (application.status === 'ACCEPTED') {
+    return reschedules(application.kind)
+      ? 'The member agreed. The new payments haven’t started yet.'
+      : 'The member agreed. The money isn’t paid out yet.';
+  }
   if (application.status === 'REJECTED' && application.refusalCode !== null) {
     return `${REFUSAL_LABELS[application.refusalCode]}.`;
   }
@@ -310,7 +322,13 @@ export function applicationNote(detail: ApplicationDetail): string | undefined {
 /** What was asked for. */
 export const requestItems = (application: Application): RuleItem[] => [
   { label: 'Loan', value: application.productName },
-  { label: 'Amount', value: formatMoney(application.amount, application.currencyCode) },
+  ...(application.kind === 'NEW'
+    ? []
+    : [{ label: 'What changes', value: LOAN_KIND_LABELS[application.kind] }]),
+  {
+    label: reschedules(application.kind) ? 'Repaid, at most' : 'Amount',
+    value: formatMoney(application.amount, application.currencyCode),
+  },
   { label: 'Number of payments', value: String(application.instalments) },
   { label: 'What it is for', value: application.purpose ?? 'Not stated' },
   {

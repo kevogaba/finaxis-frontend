@@ -1,7 +1,5 @@
 import Alert from '@mui/material/Alert';
-import Paper from '@mui/material/Paper';
 import { DescriptionList } from '@/components/data-display/description-list';
-import { EmptyState } from '@/components/data-display/empty-state';
 import { PageStack } from '@/components/data-display/page-stack';
 import { RecordProblem, RecordProblemPage } from '@/components/data-display/record-problem';
 import { SectionCard } from '@/components/data-display/section-card';
@@ -14,6 +12,7 @@ import { depositsToday } from '@/modules/deposits/products/deposit-product-servi
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { readApplicationForTab } from '../applications/application-page';
 import { AmountToCheck } from '../components/amount-to-check';
+import { NotNow } from '../components/not-now';
 import { formatMoney } from '../products/loan-product-rules';
 import { payoutRefusal } from './agreement-explained';
 import { partProblem, PAYER_BARS, payoutItems, payOutPath, paysAt } from './agreement-rules';
@@ -21,15 +20,6 @@ import { approvedWays, getPayoutOutlook } from './agreement-service';
 import { PayOutForm } from './components/pay-out-form';
 
 const TITLE = 'Pay out';
-
-/** A page with no form on it, because the form could only be refused. */
-function NotNow({ title, description }: { title: string; description: string }) {
-  return (
-    <Paper>
-      <EmptyState title={title} description={description} />
-    </Paper>
-  );
-}
 
 /** Pays an agreed loan out, or the next part of it. Server Component. */
 export async function PayOutPage({

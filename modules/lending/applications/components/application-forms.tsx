@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
+import Alert from '@mui/material/Alert';
 import { useUnsavedForm } from '@/components/navigation/unsaved-changes';
 import { DraftForm } from '@/modules/members/applications/components/draft-form-parts';
 import { DraftWizard } from '@/modules/members/applications/components/draft-wizard';
@@ -28,18 +29,30 @@ import { OtherLoansField } from './other-loans-field';
 
 interface ProductOption extends LoanBounds {
   productId: string;
-  versionId: string;
+  versionId: string | null;
   name: string;
+  amountFixed?: boolean;
+}
+/** The running loan that an application changes. */
+export interface ChangedLoan {
+  loanId: string;
+  kind: string;
+  /** What the officer needs to know of it. */
+  note: string;
+  /** What is owed of it today, where the amount starts there. */
+  amount?: string;
 }
 
 /** A new application, in three steps. It is saved once, at the end, as the officer's own draft. */
 export function NewApplicationForm({
   memberId,
   options,
+  change,
   contextOrganisationId,
 }: {
   memberId: string;
   options: readonly ProductOption[];
+  change?: ChangedLoan;
   contextOrganisationId: string;
 }) {
   const loanOf = (productId: string): LoanOnForm | undefined =>
@@ -51,7 +64,10 @@ export function NewApplicationForm({
   );
   const form = useForm<ApplicationFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: newApplication(options.length === 1 ? (options[0]?.productId ?? '') : ''),
+    defaultValues: newApplication(
+      options.length === 1 ? (options[0]?.productId ?? '') : '',
+      change?.amount,
+    ),
   });
   const { control } = form;
   useUnsavedForm(control);
@@ -60,7 +76,7 @@ export function NewApplicationForm({
   const state = useDraftForm(form, {
     action: startApplication,
     labels: { ...LOAN_LABELS, ...INCOME_LABELS, ...OTHER_LOANS_LABELS },
-    sent: { memberId },
+    sent: { memberId, ...(change && { kind: change.kind, loanId: change.loanId }) },
     contextOrganisationId,
   });
   return (
@@ -76,11 +92,18 @@ export function NewApplicationForm({
           helper: 'How much, for how long and for what',
           labels: LOAN_LABELS,
           content: (
-            <LoanFields
-              control={control}
-              products={options.map(({ productId: value, name }) => ({ value, label: name }))}
-              loanOf={loanOf}
-            />
+            <>
+              {change && <Alert severity="info">{change.note}</Alert>}
+              <LoanFields
+                control={control}
+                products={
+                  change && options.length === 1
+                    ? undefined
+                    : options.map(({ productId: value, name }) => ({ value, label: name }))
+                }
+                loanOf={loanOf}
+              />
+            </>
           ),
         },
         {

@@ -21,6 +21,7 @@ import {
 import { AgreementPaper } from '@/modules/lending/agreements/components/agreement-paper';
 import { readApplicationForTab } from '@/modules/lending/applications/application-page';
 import { LoanPayoutTable } from '@/modules/lending/loans/components/loan-record-tables';
+import { reschedules } from '@/modules/lending/loans/loan-rules';
 import { QuotePayments } from '@/modules/lending/products/components/loan-cost';
 import { readMembers } from '@/modules/members/data-requests/request-service';
 import { viewsPayouts } from '@/modules/payments/payments-permissions';
@@ -37,10 +38,11 @@ export default async function OfferPage({
   if (page === null) return null; // the layout says why
   const { application, holder, context } = page;
   if (!hasOffer(application)) notFound();
+  const sameLoan = reschedules(application.kind);
   const agreed = application.status === 'ACCEPTED' || application.status === 'DISBURSED';
   const [read, payouts, signers, members] = await Promise.all([
     load(getOffer(applicationId)),
-    agreed ? payoutsOfApplication(applicationId) : [],
+    agreed && !sameLoan ? payoutsOfApplication(applicationId) : [],
     load(agreementSigners(application.memberId)),
     readMembers([application.memberId], holder),
   ]);
@@ -76,17 +78,22 @@ export default async function OfferPage({
                 applicationNumber={application.number}
                 productName={application.productName}
                 memberNumber={members.get(application.memberId)?.memberNumber ?? null}
+                kind={application.kind}
                 signatures={(signers.ok ? signers.value.required : null) ?? 1}
               />
             </PrintSheet>
           ) : undefined
         }
       >
-        <DescriptionList items={agreementItems(offer, application.productName)} />
+        <DescriptionList items={agreementItems(offer, application.productName, application.kind)} />
       </SectionCard>
       <QuotePayments
         quote={offer.quote}
-        description="As if the money were paid out on the day of the offer. The dates move when it is paid out later."
+        description={
+          sameLoan
+            ? 'As if they started on the day of the offer. They are worked out again on the day they start, on what is owed then.'
+            : 'As if the money were paid out on the day of the offer. The dates move when it is paid out later.'
+        }
       />
     </PageStack>
   );

@@ -6,7 +6,8 @@ import { formatBusinessDate } from '@/lib/format';
 import type { RuleItem } from '@/lib/rule-changes';
 import type { Application, ApplicationStatus } from '../applications/application-contract';
 import { applicationPath, capturesAt } from '../applications/application-rules';
-import type { LoanPayout, LoanPayoutChannel } from '../loans/loan-contract';
+import type { LoanKind, LoanPayout, LoanPayoutChannel } from '../loans/loan-contract';
+import { reschedules } from '../loans/loan-rules';
 import type { LoanOffer } from '../products/loan-product-contract';
 import {
   chargeValue,
@@ -34,6 +35,7 @@ export const hasOffer = ({ offerExpiresOn }: Pick<Application, 'offerExpiresOn'>
   offerExpiresOn !== null;
 
 type Held = Pick<Application, 'status' | 'branchId'>;
+type Agreed = Pick<Application, 'status' | 'branchId' | 'kind'>;
 
 /** Whether this person records that the member signed. Nothing is posted, so the selected branch only
  * has to give the permission. */
@@ -43,8 +45,12 @@ export const recordsSigning = ({ status, branchId }: Held, holder: PermissionHol
 const PAYS: readonly ApplicationStatus[] = ['ACCEPTED', 'DISBURSED'];
 /** Whether this person pays loans of the application's branch out. Somebody who agreed to this loan
  * last, or has an interest in it, still can't: only the platform knows who. */
-export const paysAt = ({ status, branchId }: Held, holder: PermissionHolder): boolean =>
-  PAYS.includes(status) &&
+export const paysAt = ({ status, branchId, kind }: Agreed, holder: PermissionHolder): boolean =>
+  PAYS.includes(status) && !reschedules(kind) && disburses(holder, branchId);
+/** The same for new payments of a running loan, which start once. */
+export const startsAt = ({ status, branchId, kind }: Agreed, holder: PermissionHolder): boolean =>
+  status === 'ACCEPTED' && reschedules(kind) && disburses(holder, branchId);
+const disburses = (holder: PermissionHolder, branchId: string): boolean =>
   withViews([DISBURSE]).every((code) => canActAtBranch(holder, code, branchId));
 
 /** The start of the offer's digest, short enough to compare by eye. */
@@ -54,13 +60,26 @@ export const offerCode = ({ digest }: Pick<LoanOffer, 'digest'>): string =>
 const day = (date: string) => formatBusinessDate(date, 'short');
 
 /** What the member agrees to, in the words of the agreement. */
-export function agreementItems(offer: LoanOffer, productName: string): RuleItem[] {
+export function agreementItems(
+  offer: LoanOffer,
+  productName: string,
+  kind: LoanKind = 'NEW',
+): RuleItem[] {
+  const sameLoan = reschedules(kind);
   const { quote } = offer;
   const money = (amount: string) => formatMoney(amount, quote.currencyCode);
   const count = quote.schedule.length;
   const first = quote.schedule[0];
   return [
-    { label: 'Loan', value: `${money(quote.amount)}, ${productName}` },
+    ...(sameLoan
+      ? [
+          { label: 'Loan', value: `The ${productName} you have, with other payments` },
+          {
+            label: 'You repay, of the loan',
+            value: `What is left, at most ${money(quote.amount)}`,
+          },
+        ]
+      : [{ label: 'Loan', value: `${money(quote.amount)}, ${productName}` }]),
     {
       label: 'Interest',
       value: `${percent(offer.annualRate)} a year. ${METHOD_LABELS[offer.method]}.`,
@@ -69,14 +88,21 @@ export function agreementItems(offer: LoanOffer, productName: string): RuleItem[
       label: name,
       value: `${money(amount)}. ${CHARGE_WORDS[timing]}.`,
     })),
-    { label: 'You receive', value: money(quote.netPayout) },
+    {
+      label: 'You receive',
+      value: sameLoan
+        ? 'Nothing. Only the payments change.'
+        : kind === 'NEW'
+          ? money(quote.netPayout)
+          : `${money(quote.netPayout)}, less what clears your earlier loan on that day`,
+    },
     {
       label: 'You pay',
       value: [
         `${count} ${count === 1 ? 'time' : 'times'}, ${FREQUENCY_LABELS[offer.frequency].toLowerCase()}: ${eachTime(quote)}.`,
         ...(first
           ? [
-              `The first is due on ${day(first.dueOn)} if the money is paid out on the day of this offer.`,
+              `The first is due on ${day(first.dueOn)} if ${sameLoan ? 'the new payments start' : 'the money is paid out'} on the day of this offer.`,
             ]
           : []),
       ].join(' '),

@@ -5908,6 +5908,12 @@ export const APPLICATION_IDS = {
   inParts: applicationIdOf(112),
   approvedByJane: applicationIdOf(113),
   cameBack: applicationIdOf(114),
+  /** In `loan-changes` alone: Daudi's smaller payments and the dormant member's new dates, both agreed
+   * (Jane approved the second), Farida's to decide on and Esther's top-up to pay out. */
+  toStart: applicationIdOf(121),
+  startByOther: applicationIdOf(122),
+  changeToDecide: applicationIdOf(123),
+  topUp: applicationIdOf(124),
 } as const;
 export const APPLICATION_PAPER_ID = '64600000-0000-4000-8000-000000000001';
 
@@ -6158,6 +6164,70 @@ function loanPayoutsScenario(...codes: string[]): RunState {
     loans: [...(state.loans ?? []), { ...inParts.loan, lent: '60000.00' }, cameBack.loan],
     loanMovements: [...(state.loanMovements ?? []), ...inParts.movements],
     loanApplications: [...(state.loanApplications ?? []), ...more],
+  };
+}
+
+/** Changes to the loans that run: two agreed ones to start, a top-up to pay out and one to decide on. */
+function loanChangesScenario(...codes: string[]): RunState {
+  const state = loanPayoutsScenario(...codes);
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const emergency = { productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved };
+  const approvedBy = (by: string) => ({
+    type: 'APPROVAL' as const,
+    status: 'PASSED' as const,
+    decided: { decided_by: by, outcome: 'APPROVE' as const },
+  });
+  const byChecker = { branchId: IDS.headOffice, capturedBy: IDS.checker };
+  const agreed = {
+    ...{ status: 'ACCEPTED' as const, decidedOn: '2026-09-03', offerExpiresOn: '2026-09-17' },
+    acceptedAt: '2026-09-04T09:15:00Z',
+  };
+  const more = [
+    {
+      ...{ number: 121, ...normal, ...byChecker, ...agreed, memberId: MEMBER_IDS.daudi },
+      ...{ kind: 'RESTRUCTURE' as const, changesLoanId: LOAN_ACCOUNT_IDS.late },
+      ...{ amount: '70000.00', approvedAmount: '70000.00', instalments: 24 },
+      ...{ flags: ['RESTRUCTURE'], purpose: 'Sales fell after the drought' },
+      route: [approvedBy(IDS.checker)],
+    },
+    {
+      ...{ number: 122, ...normal, ...byChecker, ...agreed, memberId: MEMBER_IDS.dormant },
+      ...{ kind: 'RESCHEDULE' as const, changesLoanId: LOAN_ACCOUNT_IDS.broughtIn },
+      ...{ amount: '45000.00', approvedAmount: '45000.00', flags: ['RESTRUCTURE'] },
+      route: [approvedBy(IDS.jane)],
+    },
+    {
+      ...{ number: 123, ...emergency, ...byChecker, memberId: MEMBER_IDS.farida },
+      ...{ kind: 'RESTRUCTURE' as const, changesLoanId: LOAN_ACCOUNT_IDS.justLate },
+      ...{ amount: '25000.00', flags: ['RESTRUCTURE'], status: 'IN_REVIEW' as const },
+      ...{ decideBy: '2026-09-12', purpose: 'Hours were cut at work' },
+      finances: {
+        ...{ marital_status: 'SINGLE', dependants: 1, monthly_income: '52000.00' },
+        ...{ monthly_deductions: '6000.00', monthly_expenses: null, assets_value: null },
+        other_loans: [],
+      },
+      route: [{ type: 'APPROVAL' as const, status: 'OPEN' as const }],
+    },
+    {
+      ...{ number: 124, ...normal, ...byChecker, ...agreed, memberId: MEMBER_IDS.esther },
+      ...{ kind: 'TOP_UP' as const, changesLoanId: LOAN_ACCOUNT_IDS.changed },
+      ...{ amount: '90000.00', approvedAmount: '90000.00', flags: ['TOP_UP'] },
+      ...{ purpose: 'A second shop', route: [approvedBy(IDS.checker)] },
+    },
+  ].map((given) => seededApplication(IDS.greenfield, given));
+  return {
+    ...state,
+    loanApplications: [...(state.loanApplications ?? []), ...more],
+    authorityLimits: [
+      approvedUserLimit(
+        ...([
+          '18500000-0000-4000-8000-000000000022',
+          IDS.jane,
+          'LOAN_APPROVE',
+          '100000.00',
+        ] as const),
+      ),
+    ],
   };
 }
 const GROUP_MEMBER_ID = '1e000000-0000-4000-8000-000000000060';
@@ -11868,6 +11938,12 @@ const BUILDERS = {
   'loan-payouts': () =>
     loanPayoutsScenario(
       ...['loan_application.capture', 'loan.disburse', 'payout.view', 'savings.view'],
+    ),
+  // #615: for somebody who writes down, decides on and starts changes to running loans.
+  'loan-changes': () =>
+    loanChangesScenario(
+      ...['loan_application.capture', 'loan_finances.view', 'loan.disburse', 'loan.approve'],
+      ...['payout.view', 'savings.view'],
     ),
   // A teller whose till is open takes the members' loans too; the second may not view them.
   'loan-till': () => loanTillScenario('loan.view'),

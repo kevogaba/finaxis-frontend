@@ -15,6 +15,7 @@ import {
 import { agreementSigners, getOffer } from '@/modules/lending/agreements/agreement-service';
 import { SigningForm } from '@/modules/lending/agreements/components/signing-form';
 import { readApplicationForTab } from '@/modules/lending/applications/application-page';
+import { reschedules } from '@/modules/lending/loans/loan-rules';
 
 const TITLE = 'Record the signing';
 export const metadata: Metadata = { title: TITLE };
@@ -49,7 +50,11 @@ export default async function SigningPage({
       <PageHeader
         eyebrow={`Loans · Application ${application.number}`}
         title={TITLE}
-        description="The member agrees to the offer, and the loan is then ready to pay out."
+        description={
+          reschedules(application.kind)
+            ? 'The member agrees to the offer, and the new payments are then ready to start.'
+            : 'The member agrees to the offer, and the loan is then ready to pay out.'
+        }
       />
       {!offer.ok ? (
         <RecordProblem subject="The offer" problem={offer.problem} />

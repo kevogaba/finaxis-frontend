@@ -21,7 +21,13 @@ import { chargeOn, fakeQuote } from '../loan-quote.mts';
 import { planLines } from '../loan-seed.mts';
 import { route } from '../router.mts';
 import type { Route, RouteContext } from '../router.mts';
-import type { FakeLoan, FakeLoanApplication, FakePayout } from '../state.mts';
+import type {
+  FakeLoan,
+  FakeLoanApplication,
+  FakeLoanMovement,
+  FakePayout,
+  RunState,
+} from '../state.mts';
 import {
   addDays,
   APPLICATION,
@@ -34,6 +40,9 @@ import {
   MAX_FILE_BYTES,
   memberOf,
   productOf,
+  requireCovered,
+  reschedules,
+  runningLoan,
   secure,
   userOf,
   visibleApplication,
@@ -184,6 +193,9 @@ function plan(
   if (application.status !== 'ACCEPTED' && application.status !== 'DISBURSED') throw wrongState();
   const { state } = access;
   const now = today(access);
+  if (reschedules(application.kind)) {
+    throw refuse('application_wrong_kind', 'Nothing is paid out for it.', 409);
+  }
   const { product, terms } = productOf(access, application);
   const loan = (state.loans ?? []).find(
     ({ applicationId, status }) => applicationId === application.id && status !== 'CANCELLED',
@@ -225,12 +237,26 @@ function plan(
   if (amount <= keptBack) {
     throw refuse('payout_amount_invalid', 'The charges take all of it.', 422, 'amount');
   }
+  const earlier =
+    application.changesLoanId === null
+      ? undefined
+      : runningLoan(access, application.changesLoanId, application.memberId);
+  const cleared = earlier
+    ? Object.values(positionOf(state, earlier, now).owed).reduce((sum, part) => sum + part, 0)
+    : 0;
+  if (earlier && amount - keptBack < cleared) {
+    throw refuse('amount_below_what_is_owed', 'It does not clear the earlier loan.', 409);
+  }
   const added = amount + of('CAPITALISED');
   const before = loan?.plans[loan.plan - 1] ?? [];
   const left = loan ? before.length - loan.paid : application.instalments;
   if (left <= 0) throw refuse('loan_no_instalment_left', 'No instalment is left.', 409);
   const lines = planLines(terms, (position?.owed.principal ?? 0) + added, left, now);
-  return { product, terms, loan, available, amount, charges, keptBack, added, lines, now };
+  const net = amount - keptBack - cleared;
+  return {
+    ...{ product, terms, loan, available, amount, charges, keptBack, added, lines, now },
+    ...{ earlier, cleared, net },
+  };
 }
 
 /** Why this person never pays the loan out, whatever they may do. */
@@ -243,6 +269,117 @@ function barOf(access: AccessContext, application: FakeLoanApplication) {
   }
   return isRelated(access, application) ? 'INTERESTED' : null;
 }
+
+function requireMayPay(access: AccessContext, application: FakeLoanApplication): void {
+  requireBranchPermission(access, DISBURSE, application.branchId);
+  if (access.claims.branchId !== application.branchId) {
+    throw problem(403, 'accounting.context_mismatch', 'The branch is not the active one.');
+  }
+  const bar = barOf(access, application);
+  if (bar === 'APPROVED_LAST') {
+    throw refuse('payer_approved_loan', 'You approved this loan.', 403);
+  }
+  if (bar !== null) throw refuse('payer_is_interested', 'You are related to them.', 403);
+}
+
+/** Books everything owed on a loan off, as the loan that takes its place is paid out. */
+function clear(state: RunState, loan: FakeLoan, on: string): void {
+  const { owed } = positionOf(state, loan, on);
+  book(state, loan, 'REPAYMENT', on, {
+    principal: -owed.principal,
+    interest: -owed.interest,
+    fees: -owed.fees,
+    penalty: -owed.penalty,
+  });
+  Object.assign(loan, { status: 'CLOSED', closedOn: on });
+}
+
+function book(
+  state: RunState,
+  loan: FakeLoan,
+  type: FakeLoanMovement['type'],
+  valueDate: string,
+  parts: Record<keyof FakeLoanMovement['parts'], number>,
+): string {
+  const id = randomUUID();
+  (state.loanMovements ??= []).push({
+    ...{ id, loanId: loan.id, type, valueDate },
+    parts: {
+      principal: money(parts.principal),
+      interest: money(parts.interest),
+      fees: money(parts.fees),
+      penalty: money(parts.penalty),
+    },
+    ...{ paidFrom: null, reversesMovementId: null },
+  });
+  return id;
+}
+
+/** `LoanChangeService` and `LoanRescheduling`: the running loan goes on under other payments. Interest
+ * that a rescheduled loan already owed is not kept apart here: it joins what the new plan asks. */
+const newSchedule = async (context: RouteContext): Promise<void> => {
+  const access = requireContext(context);
+  requireAuthority(access, [DISBURSE]);
+  const raw = await readBody(context.req);
+  const body = objectBody(raw, ['row_version']);
+  requireTenantContext(access);
+  sendIdempotentWith(context, raw, () => {
+    const application = lockApplication(context, access, readVersionField(body), DISBURSE);
+    requireMayPay(access, application);
+    if (application.status !== 'ACCEPTED') throw wrongState();
+    const { kind } = application;
+    if (kind !== 'RESCHEDULE' && kind !== 'RESTRUCTURE') {
+      throw refuse('application_wrong_kind', 'It is for money.', 409);
+    }
+    requireStanding(context, access, application);
+    requireCovered(access, application);
+    const { state } = access;
+    const loan = runningLoan(access, application.changesLoanId, application.memberId);
+    const now = today(access);
+    const { terms } = productOf(access, application);
+    const before = positionOf(state, loan, now);
+    const { fees, penalty } = before.owed;
+    const arrears = kind === 'RESTRUCTURE' ? before.interestDue + fees + penalty : 0;
+    const movementId =
+      arrears > 0
+        ? book(state, loan, 'ARREARS_CAPITALISED', now, {
+            ...{ principal: arrears, interest: -before.interestDue },
+            ...{ fees: -fees, penalty: -penalty },
+          })
+        : null;
+    const settled = (loan.plans[loan.plan - 1] ?? []).slice(0, loan.paid);
+    const lines = planLines(terms, before.owed.principal + arrears, application.instalments, now);
+    loan.plans.push([
+      ...settled,
+      ...lines.map((line) => ({ ...line, number: line.number + settled.length })),
+    ]);
+    const change = {
+      ...{ id: randomUUID(), kind, applicationId: application.id },
+      ...{ fromPlan: loan.plan, toPlan: loan.plans.length, daysLateBefore: before.daysLate },
+      ...{ capitalisedMovementId: movementId, appliedOn: now, appliedBy: userOf(access) },
+    };
+    (loan.changes ??= []).push(change);
+    loan.plan = change.toPlan;
+    application.status = 'DISBURSED';
+    application.rowVersion += 1;
+    return {
+      status: 200,
+      body: {
+        loan_application_id: application.id,
+        status: application.status,
+        row_version: application.rowVersion,
+        loan_id: loan.id,
+        change: {
+          ...{ id: change.id, loan_application_id: application.id, kind },
+          ...{ from_schedule_version: change.fromPlan, to_schedule_version: change.toPlan },
+          days_past_due_before: change.daysLateBefore,
+          capitalised_movement_id: movementId,
+          ...{ applied_on: wireOfIso(now), applied_by: change.appliedBy },
+        },
+      },
+    };
+  });
+};
 
 function outlook(context: RouteContext): void {
   const { access, application } = visibleApplication(context);
@@ -259,9 +396,9 @@ function outlook(context: RouteContext): void {
       amount: money(amount),
     })),
     added_principal: money(found.added),
-    clears_loan_id: null,
-    cleared: '0.00',
-    net: money(found.amount - found.keptBack),
+    clears_loan_id: found.earlier?.id ?? null,
+    cleared: money(found.cleared),
+    net: money(found.net),
     first_due_on: wireOfIso(found.lines[0]?.dueOn ?? found.now),
     instalments: found.lines.map((line) => ({
       number: line.number,
@@ -308,15 +445,7 @@ const payOut = async (context: RouteContext): Promise<void> => {
   requireTenantContext(access);
   sendIdempotentWith(context, raw, () => {
     const application = lockApplication(context, access, readVersionField(body), DISBURSE);
-    requireBranchPermission(access, DISBURSE, application.branchId);
-    if (access.claims.branchId !== application.branchId) {
-      throw problem(403, 'accounting.context_mismatch', 'The branch is not the active one.');
-    }
-    const bar = barOf(access, application);
-    if (bar === 'APPROVED_LAST') {
-      throw refuse('payer_approved_loan', 'You approved this loan.', 403);
-    }
-    if (bar !== null) throw refuse('payer_is_interested', 'You are related to them.', 403);
+    requireMayPay(access, application);
     const found = plan(context, access, application, asked);
     const { state } = access;
     const savings = state.depositAccounts?.find(
@@ -333,7 +462,8 @@ const payOut = async (context: RouteContext): Promise<void> => {
       ...{ memberId: application.memberId, branchId: application.branchId },
       ...{ applicationId: application.id, productId: application.productId },
       ...{ versionId: application.versionId, annualRate: found.terms.interest.annual_rate },
-      ...{ lent: application.approvedAmount ?? '0.00', replacesLoanId: null, status: 'ACTIVE' },
+      ...{ lent: application.approvedAmount ?? '0.00', status: 'ACTIVE' },
+      replacesLoanId: found.earlier?.id ?? null,
       ...{ paidOutOn: found.now, closedOn: null, plan: 0, plans: [], paid: 0, payouts: [] },
     };
     if (!found.loan) loans.push(loan);
@@ -344,16 +474,15 @@ const payOut = async (context: RouteContext): Promise<void> => {
       ...found.lines.map((line) => ({ ...line, number: line.number + settled.length })),
     ]);
     loan.plan = loan.plans.length;
-    (state.loanMovements ??= []).push({
-      ...{ id: randomUUID(), loanId: loan.id, type: 'DISBURSEMENT', valueDate: found.now },
-      parts: { principal: money(found.added), interest: '0.00', fees: '0.00', penalty: '0.00' },
-      ...{ paidFrom: null, reversesMovementId: null },
+    book(state, loan, 'DISBURSEMENT', found.now, {
+      ...{ principal: found.added, interest: 0, fees: 0, penalty: 0 },
     });
-    const net = found.amount - found.keptBack;
+    const { net, earlier } = found;
+    if (earlier) clear(state, earlier, found.now);
     const payout = channel === 'SAVINGS' ? null : waitingPayout(access, application, channel, net);
     const disbursement = {
       ...{ id: randomUUID(), amount: money(found.amount), keptBack: money(found.keptBack) },
-      ...{ cleared: '0.00', channel, payoutId: payout?.id ?? null, returnedOn: null },
+      ...{ cleared: money(found.cleared), channel, payoutId: payout?.id ?? null, returnedOn: null },
       depositAccountId: channel === 'SAVINGS' ? (savings?.id ?? null) : null,
       ...{ paidBy: userOf(access), createdAt: new Date().toISOString() },
     };
@@ -378,4 +507,5 @@ export const loanPayoutRoutes: Route[] = [
   route('POST', `${APPLICATION}/acceptance`, accept),
   route('GET', `${APPLICATION}/payout-outlook`, outlook),
   route('POST', `${APPLICATION}/payouts`, payOut),
+  route('POST', `${APPLICATION}/new-schedule`, newSchedule),
 ];
