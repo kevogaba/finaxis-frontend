@@ -41,7 +41,7 @@ function Sheet({ children }: { children: ReactNode }) {
 }
 
 /** "Print", and what it puts on an A4 sheet: `children`, which the page doesn't show. */
-export function PrintSheet({ children }: { children: ReactNode }) {
+export function PrintSheet({ label = 'Print', children }: { label?: string; children: ReactNode }) {
   const [printing, setPrinting] = useState(false);
   const print = () => {
     // On the page before the browser takes its picture of it.
@@ -61,7 +61,7 @@ export function PrintSheet({ children }: { children: ReactNode }) {
   return (
     <>
       <Button variant="outlined" onClick={print}>
-        Print
+        {label}
       </Button>
       {printing && <Sheet>{children}</Sheet>}
     </>

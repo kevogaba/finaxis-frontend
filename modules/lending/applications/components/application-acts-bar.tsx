@@ -7,20 +7,20 @@ import { ReasonDialog } from '@/components/data-display/reason-dialog';
 import { useToast } from '@/components/providers/toast-provider';
 import { submitApplication, withdrawApplication } from '../application-actions';
 
-/** What can be done with an application from its heading: send a draft for review, decide on it, or end
- * it. */
+/** What can be done with an application from its heading: send a draft for review, decide on it, record
+ * the signing, pay it out, or end it. */
 export function ApplicationActsBar({
   applicationId,
   rowVersion,
-  decide,
+  next,
   submit,
   withdraw,
   contextOrganisationId,
 }: {
   applicationId: string;
   rowVersion: number;
-  /** What a person who can decide on it now opens. */
-  decide: { label: string; href: string } | null;
+  /** The page where the reader does what comes next. */
+  next: { label: string; href: string } | null;
   submit: boolean;
   withdraw: boolean;
   contextOrganisationId: string;
@@ -45,8 +45,8 @@ export function ApplicationActsBar({
       <HeaderActions
         subject="this application"
         primary={
-          decide
-            ? { id: 'decide', ...decide }
+          next
+            ? { id: 'next', ...next }
             : submit
               ? {
                   id: 'submit',

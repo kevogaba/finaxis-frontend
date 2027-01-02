@@ -11,11 +11,11 @@ import { getOrganisationTimeZone } from '@/lib/api/lookups';
 import { shortId } from '@/lib/format';
 import { readPeople } from '@/modules/members/changes/change-people';
 import { readMembers } from '@/modules/members/data-requests/request-service';
+import { AmountToCheck } from '../components/amount-to-check';
 import { formatMoney } from '../products/loan-product-rules';
 import { readApplicationForTab } from './application-page';
-import { papersPath, stagesNow, takingPart } from './application-rules';
+import { decidePath, papersPath, stagesNow, takingPart } from './application-rules';
 import { getAppraisal, getSecurity } from './application-service';
-import { AmountToCheck } from './components/amount-to-check';
 import { DecisionForm } from './components/decision-form';
 import { FindingTable, PeopleTable, SecurityTable } from './components/review-tables';
 import {
@@ -95,9 +95,10 @@ export async function DecidePage({
             <AmountToCheck
               // A checked amount starts the field again with it.
               key={amount}
-              applicationId={applicationId}
+              path={decidePath(applicationId)}
+              of="asked"
               amount={amount}
-              now={now}
+              most={now}
               currencyCode={currencyCode}
             />
           </SectionCard>

@@ -42,8 +42,8 @@ import { forbidden } from './share-accounts.mts';
  */
 
 const APPLICATIONS = '/api/v1/loan-applications';
-const APPLICATION = `${APPLICATIONS}/:application_id`;
-const CAPTURE = 'loan_application.capture';
+export const APPLICATION = `${APPLICATIONS}/:application_id`;
+export const CAPTURE = 'loan_application.capture';
 const FINANCES = 'loan_finances.view';
 const STATUSES: readonly string[] = [
   ...['DRAFT', 'SUBMITTED', 'IN_REVIEW', 'APPROVED', 'OFFERED'],
@@ -60,22 +60,22 @@ const STAGE_CODES: Record<FakeLoanStage['type'], string> = {
   BOARD: 'loan.board_approve',
 };
 const DECIDE_WITHIN_DAYS = 14;
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 20;
 const AMOUNT = /^\d{1,17}(\.\d{1,6})?$/;
 const DRAFT_PAPERS = ['APPLICATION_FORM', 'PROOF_OF_INCOME', 'OTHER'];
 const REVIEW_PAPERS = ['EMPLOYER_CONFIRMATION', 'MINUTE'];
 
-const userOf = (access: AccessContext) => access.claims.userId;
+export const userOf = (access: AccessContext) => access.claims.userId;
 const openStageOf = ({ status, stages, round }: FakeLoanApplication) =>
   status === 'IN_REVIEW'
     ? stages.find((stage) => stage.round === round && stage.status === 'OPEN')
     : undefined;
-const addDays = (iso: string, days: number) =>
+export const addDays = (iso: string, days: number) =>
   new Date(Date.parse(iso) + days * 86_400_000).toISOString().slice(0, 10);
 const day = (iso: string | null) => (iso === null ? null : wireOfIso(iso));
 
-function productOf({ state }: AccessContext, application: FakeLoanApplication) {
+export function productOf({ state }: AccessContext, application: FakeLoanApplication) {
   const product = state.loanProducts?.find(({ id }) => id === application.productId);
   const version = state.loanProductVersions?.find(({ id }) => id === application.versionId);
   if (!product || !version) throw new Error(`No product of application ${application.number}`);
@@ -116,13 +116,13 @@ function wire(access: AccessContext, application: FakeLoanApplication) {
     offer_expires_on: day(application.offerExpiresOn),
     acceptance_method: application.acceptedAt === null ? null : 'SIGNED_AGREEMENT',
     accepted_at: application.acceptedAt,
-    acceptance_recorded_by: null,
-    signed_by_member_ids: [],
+    acceptance_recorded_by: application.acceptedBy ?? null,
+    signed_by_member_ids: application.signedBy ?? [],
     row_version: application.rowVersion,
   };
 }
 
-const changed = ({ id, status, rowVersion }: FakeLoanApplication) => ({
+export const changed = ({ id, status, rowVersion }: FakeLoanApplication) => ({
   id,
   status,
   row_version: rowVersion,
@@ -159,7 +159,7 @@ function reader(context: RouteContext) {
   return { access, visibility, applications };
 }
 
-function visibleApplication(context: RouteContext) {
+export function visibleApplication(context: RouteContext) {
   const { access, visibility, applications } = reader(context);
   const id = context.params.application_id ?? '';
   if (!UUID.test(id)) throw invalidParameter('application_id');
@@ -414,9 +414,14 @@ const start = async (context: RouteContext): Promise<void> => {
   });
 };
 
-/** The application under its lock, for somebody who writes applications down at its branch. */
-function lock(context: RouteContext, access: AccessContext, rowVersion: number | null) {
-  const visibility = mutationVisibility(access, CAPTURE);
+/** The application under its lock, for somebody who does `code` at its branch. */
+export function lockApplication(
+  context: RouteContext,
+  access: AccessContext,
+  rowVersion: number | null,
+  code: string = CAPTURE,
+) {
+  const visibility = mutationVisibility(access, code);
   const application = (access.state.loanApplications ?? []).find(
     (row) =>
       row.id === context.params.application_id && row.organisationId === access.organisation.id,
@@ -429,7 +434,7 @@ function lock(context: RouteContext, access: AccessContext, rowVersion: number |
   }
   return application;
 }
-const wrongState = () => refuse('application_wrong_state', 'Not in this state.', 409);
+export const wrongState = () => refuse('application_wrong_state', 'Not in this state.', 409);
 
 function requireOwnDraft(access: AccessContext, application: FakeLoanApplication): void {
   if (application.status !== 'DRAFT') throw wrongState();
@@ -455,7 +460,7 @@ const act =
     const body = objectBody(raw, ['row_version', ...keys]);
     requireTenantContext(access);
     sendIdempotentWith(context, raw, () => {
-      const application = lock(context, access, readVersionField(body));
+      const application = lockApplication(context, access, readVersionField(body));
       change(access, application, body, context);
       application.rowVersion += 1;
       return { status: 200, body: changed(application) };
@@ -506,7 +511,10 @@ function routeOf(
   }));
 }
 
-const memberOf = ({ state }: AccessContext, application: FakeLoanApplication): FakeMember => {
+export const memberOf = (
+  { state }: AccessContext,
+  application: FakeLoanApplication,
+): FakeMember => {
   const member = state.members?.find(({ id }) => id === application.memberId);
   if (!member) throw new Error(`No member of application ${application.number}`);
   return member;
@@ -562,6 +570,25 @@ function documents(context: RouteContext): void {
   });
 }
 
+/** Keeps one file with the application, if it is what it says it is. */
+export function keepFile(
+  access: AccessContext,
+  application: FakeLoanApplication,
+  { type, contentType, file }: { type: string; contentType: string; file: Buffer },
+) {
+  const start = FILE_STARTS[contentType];
+  if (!start) throw problem(422, 'document_store.type_not_allowed', 'Not accepted.');
+  if (start.some((byte, index) => file[index] !== byte)) {
+    throw problem(422, 'document_store.content_mismatch', 'Not accepted.');
+  }
+  const document = {
+    ...{ id: randomUUID(), type, contentType, content: file.toString('base64') },
+    ...{ addedBy: userOf(access), addedAt: new Date().toISOString() },
+  };
+  application.documents.push(document);
+  return document;
+}
+
 const upload = async (context: RouteContext): Promise<void> => {
   const access = requireContext(context);
   requireAuthority(access, [CAPTURE]);
@@ -579,7 +606,7 @@ const upload = async (context: RouteContext): Promise<void> => {
   const contentType = context.req.headers['content-type'] ?? '';
   const content = file.toString('base64');
   sendIdempotentWith(context, [stated, contentType, content], () => {
-    const application = lock(context, access, Number(stated));
+    const application = lockApplication(context, access, Number(stated));
     if (DRAFT_PAPERS.includes(type)) requireOwnDraft(access, application);
     else if (!REVIEW_PAPERS.includes(type)) {
       throw refuse('document_type_not_allowed', 'This file comes with its own act.');
@@ -587,16 +614,7 @@ const upload = async (context: RouteContext): Promise<void> => {
     if (application.documents.length >= MAX_FILES) {
       throw refuse('document_limit_reached', 'There are too many files.', 409);
     }
-    const start = FILE_STARTS[contentType];
-    if (!start) throw problem(422, 'document_store.type_not_allowed', 'Not accepted.');
-    if (start.some((byte, index) => file[index] !== byte)) {
-      throw problem(422, 'document_store.content_mismatch', 'Not accepted.');
-    }
-    const document = {
-      ...{ id: randomUUID(), type, contentType, content },
-      ...{ addedBy: userOf(access), addedAt: new Date().toISOString() },
-    };
-    application.documents.push(document);
+    const document = keepFile(access, application, { type, contentType, file });
     application.rowVersion += 1;
     return {
       status: 201,
@@ -626,7 +644,7 @@ const CORE_CAPITAL = 84_000_000;
 const SINGLE_BORROWER_PERCENT = 10;
 
 /** `LoanAppraiser`, with the figures above and the loans the member really has. */
-function appraise(access: AccessContext, application: FakeLoanApplication, amount: number) {
+export function appraise(access: AccessContext, application: FakeLoanApplication, amount: number) {
   const { state } = access;
   const { product, terms } = productOf(access, application);
   const now = today(access);
@@ -725,7 +743,7 @@ function appraisal(context: RouteContext): void {
 }
 
 /** `LoanSecurityChecks`: only deposits have a provider so far. */
-function secure(access: AccessContext, application: FakeLoanApplication, amount: number) {
+export function secure(access: AccessContext, application: FakeLoanApplication, amount: number) {
   return productOf(access, application).terms.security.map(({ kind, cover_percent }) => {
     const enough = (amount * Number(cover_percent)) / 100 <= DEPOSITS;
     const state = kind !== 'DEPOSITS' ? 'NOT_AVAILABLE' : enough ? 'MET' : 'NOT_MET';
@@ -759,6 +777,15 @@ const DECISION = [
   ...['overridden_rules', 'reason', 'refusal_code'],
 ];
 
+/** Whether the insider register joins the caller to the applicant. */
+export const isRelated = (access: AccessContext, application: FakeLoanApplication): boolean =>
+  access.state.loanInsiders?.some(
+    ({ userId, memberId, relatedToMemberId, decision }) =>
+      userId === userOf(access) &&
+      decision.status === 'APPROVED' &&
+      [memberId, relatedToMemberId].includes(application.memberId),
+  ) ?? false;
+
 /** `LoanDecisionAuthority`: who never decides, whatever they may do. */
 function requireMayDecide(access: AccessContext, application: FakeLoanApplication): void {
   const me = userOf(access);
@@ -770,13 +797,8 @@ function requireMayDecide(access: AccessContext, application: FakeLoanApplicatio
         round === application.round && decisions.some(({ decided_by }) => decided_by === me),
     );
   if (tookPart) throw refuse('decider_took_part', 'You took part already.', 403);
-  const related = access.state.loanInsiders?.some(
-    ({ userId, memberId, relatedToMemberId, decision }) =>
-      userId === me &&
-      decision.status === 'APPROVED' &&
-      [memberId, relatedToMemberId].includes(application.memberId),
-  );
-  if (related) throw refuse('decider_is_interested', 'You are related to the applicant.', 403);
+  if (isRelated(access, application))
+    throw refuse('decider_is_interested', 'You are related to the applicant.', 403);
 }
 
 /** The step of the approval rule that `stage` came from; the product's own steps have none. */

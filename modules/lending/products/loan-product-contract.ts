@@ -92,17 +92,39 @@ const chargeSchema = z
   .transform((charge) => ({ ...charge, role: charge.role ?? 'FEES' }));
 export type Charge = z.output<typeof chargeSchema>;
 
+const interestSchema = z.object({
+  method: z.enum(METHODS),
+  annual_rate: z.string(),
+  late_interest: z.enum(LATE_INTERESTS),
+  day_count: z.enum(DAY_COUNTS),
+});
+const coverSchema = z
+  .object({ kind: z.enum(SECURITY_KINDS), cover_percent: z.string() })
+  .transform(({ kind, cover_percent }) => ({ kind, coverPercent: cover_percent }));
+const penaltySchema = z
+  .object({
+    basis: z.enum(BASES),
+    value: z.string(),
+    base: z.enum(PENALTY_BASES).nullable(),
+    grace_days: count,
+    monthly: z.boolean().nullable(),
+    maximum: z.string().nullable(),
+  })
+  .transform((penalty) => ({
+    basis: penalty.basis,
+    value: penalty.value,
+    base: penalty.base,
+    graceDays: penalty.grace_days ?? 0,
+    monthly: penalty.monthly ?? false,
+    maximum: penalty.maximum,
+  }));
+
 const termsSchema = z
   .object({
     effective_from: businessDateSchema,
     amount_min: z.string(),
     amount_max: z.string(),
-    interest: z.object({
-      method: z.enum(METHODS),
-      annual_rate: z.string(),
-      late_interest: z.enum(LATE_INTERESTS),
-      day_count: z.enum(DAY_COUNTS),
-    }),
+    interest: interestSchema,
     repayment: z.object({
       frequency: z.enum(FREQUENCIES),
       instalments_min: z.number().int(),
@@ -120,20 +142,9 @@ const termsSchema = z
       route: z.array(z.enum(ROUTE_STAGES)),
       new_member_months: count,
     }),
-    security: z
-      .array(z.object({ kind: z.enum(SECURITY_KINDS), cover_percent: z.string() }))
-      .nullable(),
+    security: z.array(coverSchema).nullable(),
     charges: z.array(chargeSchema).nullable(),
-    penalty: z
-      .object({
-        basis: z.enum(BASES),
-        value: z.string(),
-        base: z.enum(PENALTY_BASES).nullable(),
-        grace_days: count,
-        monthly: z.boolean().nullable(),
-        maximum: z.string().nullable(),
-      })
-      .nullable(),
+    penalty: penaltySchema.nullable(),
     offer: z.object({ acceptance_methods: z.array(z.string()), days: z.number().int() }),
     top_up_allowed: z.boolean().nullable(),
     tranches_allowed: z.boolean().nullable(),
@@ -161,19 +172,9 @@ const termsSchema = z
     checks: terms.appraisal.rules ?? [],
     route: terms.appraisal.route,
     newMemberMonths: terms.appraisal.new_member_months,
-    security: (terms.security ?? []).map(({ kind, cover_percent }) => ({
-      kind,
-      coverPercent: cover_percent,
-    })),
+    security: terms.security ?? [],
     charges: terms.charges ?? [],
-    penalty: terms.penalty && {
-      basis: terms.penalty.basis,
-      value: terms.penalty.value,
-      base: terms.penalty.base,
-      graceDays: terms.penalty.grace_days ?? 0,
-      monthly: terms.penalty.monthly ?? false,
-      maximum: terms.penalty.maximum,
-    },
+    penalty: terms.penalty,
     offerDays: terms.offer.days,
     topUpAllowed: terms.top_up_allowed ?? false,
     tranchesAllowed: terms.tranches_allowed ?? false,
@@ -230,6 +231,26 @@ export const quotedChargeSchema = z.object({
   amount: z.string(),
 });
 
+const quotedLineSchema = z
+  .object({
+    instalment_number: z.number().int(),
+    due_on: businessDateSchema,
+    principal_due: z.string(),
+    interest_due: z.string(),
+    charges_due: z.string(),
+    total_due: z.string(),
+    principal_after: z.string(),
+  })
+  .transform((line) => ({
+    number: line.instalment_number,
+    dueOn: line.due_on,
+    principal: line.principal_due,
+    interest: line.interest_due,
+    charges: line.charges_due,
+    total: line.total_due,
+    left: line.principal_after,
+  }));
+
 /** What a loan would cost under a version's rules: nothing is stored. */
 export const loanQuoteSchema = z
   .object({
@@ -244,17 +265,7 @@ export const loanQuoteSchema = z
     total_payable: z.string(),
     effective_annual_rate: z.string(),
     charges: z.array(quotedChargeSchema),
-    schedule: z.array(
-      z.object({
-        instalment_number: z.number().int(),
-        due_on: businessDateSchema,
-        principal_due: z.string(),
-        interest_due: z.string(),
-        charges_due: z.string(),
-        total_due: z.string(),
-        principal_after: z.string(),
-      }),
-    ),
+    schedule: z.array(quotedLineSchema),
   })
   .transform((quote) => ({
     currencyCode: quote.currency_code,
@@ -265,17 +276,62 @@ export const loanQuoteSchema = z
     totalPayable: quote.total_payable,
     yearlyCost: quote.effective_annual_rate,
     charges: quote.charges,
-    schedule: quote.schedule.map((line) => ({
-      number: line.instalment_number,
-      dueOn: line.due_on,
-      principal: line.principal_due,
-      interest: line.interest_due,
-      charges: line.charges_due,
-      total: line.total_due,
-      left: line.principal_after,
-    })),
+    schedule: quote.schedule,
   }));
 export type LoanQuote = z.output<typeof loanQuoteSchema>;
+
+/** What was offered to a member, kept whole since: the same figures as a quote, and the terms that the
+ * agreement states (platform #608, ADR 0069 N4). */
+export const loanOfferSchema = z
+  .object({
+    offered_on: businessDateSchema,
+    expires_on: businessDateSchema,
+    digest: z.string().regex(/^[0-9a-f]{64}$/i),
+    currency_code: z.string(),
+    approved_amount: z.string(),
+    net_payout: z.string(),
+    principal: z.string(),
+    total_interest: z.string(),
+    total_payable: z.string(),
+    effective_annual_rate: z.string(),
+    interest: interestSchema,
+    frequency: z.enum(FREQUENCIES),
+    allocation_order: z.array(z.enum(COMPONENTS)),
+    prepayment_mode: z.enum(PREPAYMENTS),
+    security: z.array(coverSchema),
+    penalty: penaltySchema.nullable(),
+    payoff_charges: z.array(chargeSchema),
+    charges: z.array(quotedChargeSchema),
+    schedule: z.array(quotedLineSchema),
+  })
+  .transform((offer) => ({
+    offeredOn: offer.offered_on,
+    expiresOn: offer.expires_on,
+    /** Proves which offer a paper belongs to. */
+    digest: offer.digest,
+    quote: {
+      currencyCode: offer.currency_code,
+      amount: offer.approved_amount,
+      netPayout: offer.net_payout,
+      principal: offer.principal,
+      totalInterest: offer.total_interest,
+      totalPayable: offer.total_payable,
+      yearlyCost: offer.effective_annual_rate,
+      charges: offer.charges,
+      /** As if the money were paid out on the day of the offer. */
+      schedule: offer.schedule,
+    } satisfies LoanQuote,
+    method: offer.interest.method,
+    annualRate: offer.interest.annual_rate,
+    lateInterest: offer.interest.late_interest,
+    frequency: offer.frequency,
+    allocationOrder: offer.allocation_order,
+    prepayment: offer.prepayment_mode,
+    security: offer.security,
+    penalty: offer.penalty,
+    payoffCharges: offer.payoff_charges,
+  }));
+export type LoanOffer = z.output<typeof loanOfferSchema>;
 
 /** An approval policy the rules can name: only what the picker needs. */
 export const policyOptionSchema = z.object({ id: uuidSchema, code: z.string(), name: z.string() });

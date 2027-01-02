@@ -55,3 +55,8 @@ A pack can require the economic activity a loan is for, as free text of a closed
 `GET /api/v1/loan-applications/{id}` names each step's kind, its votes and its decisions, but not whether a failed check may be set aside at it,
 whether one no ends it, or which branch decides. The rules are the approval policy's, which a person who decides may not be able to read.
 **Workaround:** the page offers to set checks aside at the three steps that approve a loan, as the platform does today, and explains a refusal.
+
+## LG-10 (P3): an application doesn't say what was paid out on it
+
+`GET /api/v1/loan-applications/{id}` names neither the loan it became nor how much of the approved amount is paid, and a payout that came back
+is only on a loan that was called off. **Workaround:** the application's pages read its loans and the payouts of each.

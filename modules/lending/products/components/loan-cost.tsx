@@ -9,6 +9,7 @@ import { DescriptionList } from '@/components/data-display/description-list';
 import { EmptyState } from '@/components/data-display/empty-state';
 import { PrintSheet } from '@/components/data-display/print-sheet';
 import { SectionCard } from '@/components/data-display/section-card';
+import type { RuleItem } from '@/lib/rule-changes';
 import type { Frequency, LoanQuote } from '../loan-product-contract';
 import {
   chargeRows,
@@ -72,46 +73,99 @@ export function LoanCost(props: LoanCostProps) {
           </TableContainer>
         )}
       </SectionCard>
-      <SectionCard title="Payments">
-        <TableContainer
-          tabIndex={0}
-          role="region"
-          aria-label="Payments table"
-          sx={{ maxHeight: { md: 'calc(100dvh - 300px)' } }}
-        >
-          <Table stickyHeader size="small" aria-label="Payments" sx={{ minWidth: 820 }}>
-            <TableHead>
-              <TableRow>
-                <TableCell>Number</TableCell>
-                <TableCell>Due on</TableCell>
-                {PAYMENT_COLUMNS.map((column) => (
-                  <TableCell key={column} align="right">
-                    {column}
+      <QuotePayments quote={quote} />
+    </>
+  );
+}
+
+/** When a loan is paid back, line by line. */
+export function QuotePayments({ quote, description }: { quote: LoanQuote; description?: string }) {
+  return (
+    <SectionCard title="Payments" description={description}>
+      <TableContainer
+        tabIndex={0}
+        role="region"
+        aria-label="Payments table"
+        sx={{ maxHeight: { md: 'calc(100dvh - 300px)' } }}
+      >
+        <Table stickyHeader size="small" aria-label="Payments" sx={{ minWidth: 820 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Number</TableCell>
+              <TableCell>Due on</TableCell>
+              {PAYMENT_COLUMNS.map((column) => (
+                <TableCell key={column} align="right">
+                  {column}
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {paymentRows(quote).map(({ number, dueOn, amounts }) => (
+              <TableRow key={number}>
+                <TableCell>{number}</TableCell>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>{dueOn}</TableCell>
+                {amounts.map((amount, index) => (
+                  <TableCell
+                    key={PAYMENT_COLUMNS[index]}
+                    align="right"
+                    sx={{ whiteSpace: 'nowrap' }}
+                  >
+                    {amount}
                   </TableCell>
                 ))}
               </TableRow>
-            </TableHead>
-            <TableBody>
-              {paymentRows(quote).map(({ number, dueOn, amounts }) => (
-                <TableRow key={number}>
-                  <TableCell>{number}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{dueOn}</TableCell>
-                  {amounts.map((amount, index) => (
-                    <TableCell
-                      key={PAYMENT_COLUMNS[index]}
-                      align="right"
-                      sx={{ whiteSpace: 'nowrap' }}
-                    >
-                      {amount}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </SectionCard>
-    </>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </SectionCard>
+  );
+}
+
+/** Facts on paper, a line each. */
+export function PaperFacts({ items }: { items: readonly RuleItem[] }) {
+  return (
+    <dl>
+      {items.map(({ label, value }) => (
+        <Box key={label} sx={{ display: 'contents' }}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </Box>
+      ))}
+    </dl>
+  );
+}
+
+/** The same payments on paper. */
+export function PaperPayments({ quote }: { quote: LoanQuote }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Number</th>
+          <th>Due on</th>
+          {PAYMENT_COLUMNS.map((column) => (
+            <th key={column} className="amount">
+              {column}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {paymentRows(quote).map(({ number, dueOn, amounts }) => (
+          <tr key={number}>
+            <td>{number}</td>
+            <td>{dueOn}</td>
+            {amounts.map((amount, index) => (
+              <td key={PAYMENT_COLUMNS[index]} className="amount">
+                {amount}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -129,46 +183,16 @@ export function LoanCostPaper({
       <Box>
         What a loan would cost: {productName}. {question}
       </Box>
-      <dl>
-        {[
+      <PaperFacts
+        items={[
           ...quoteFigures(quote, frequency),
           ...chargeRows(quote).map(({ name, paid, amount }) => ({
             label: name,
             value: `${amount}. ${paid}`,
           })),
-        ].map(({ label, value }) => (
-          <Box key={label} sx={{ display: 'contents' }}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </Box>
-        ))}
-      </dl>
-      <table>
-        <thead>
-          <tr>
-            <th>Number</th>
-            <th>Due on</th>
-            {PAYMENT_COLUMNS.map((column) => (
-              <th key={column} className="amount">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {paymentRows(quote).map(({ number, dueOn, amounts }) => (
-            <tr key={number}>
-              <td>{number}</td>
-              <td>{dueOn}</td>
-              {amounts.map((amount, index) => (
-                <td key={PAYMENT_COLUMNS[index]} className="amount">
-                  {amount}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+        ]}
+      />
+      <PaperPayments quote={quote} />
       <Box>{NO_PROMISE}</Box>
     </>
   );

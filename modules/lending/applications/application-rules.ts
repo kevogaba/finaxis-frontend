@@ -300,6 +300,7 @@ export function applicationNote(detail: ApplicationDetail): string | undefined {
   if (application.status === 'OFFERED' && application.offerExpiresOn !== null) {
     return `The member can agree until ${day(application.offerExpiresOn)}.`;
   }
+  if (application.status === 'ACCEPTED') return 'The member agreed. The money isn’t paid out yet.';
   if (application.status === 'REJECTED' && application.refusalCode !== null) {
     return `${REFUSAL_LABELS[application.refusalCode]}.`;
   }

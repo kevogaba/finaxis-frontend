@@ -516,6 +516,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   the newest 20 applications on a member's Loans tab are a seventy-sixth, named exception: lookups, a picker's option set and a preview,
   each saying so when there are more; no licence for an unbounded list. The applications are paginated (plan
   `docs/superpowers/plans/2027-01-01-lending-10-applications.md`).
+  The payouts of one application (`payoutsOfApplication` in `modules/lending/agreements`: its first 10 loans and the newest 20 payouts of
+  each, LG-10) are a seventy-seventh, named exception: a lookup, no licence for an unbounded list. A loan's own payouts are paginated (plan
+  `docs/superpowers/plans/2027-01-01-lending-12-agreement-payout.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.
@@ -673,7 +676,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   branch (`applicationActs`). The member's income is read apart (`/finances`), each reading is recorded, and it never joins another read. What a person decides
   at the open step is one page (`/loans/applications/[applicationId]/decide`, `stageToDecide`): the amount is checked first, a yes, a return or
   a refusal is final, and a check is set aside by name, never the law's. The income shown there needs its own permission, and a person without it
-  may still decide. What two kinds of product share is in
+  may still decide. The agreement is printed from the offer with the member's number and never their name, and recorded as signed with the paper
+  itself (`/sign`). A payout (`/pay-out`) posts, so it needs the application's branch selected, and who can't make it comes from the platform's
+  outlook (`payer_bar`), never from a rule here. What two kinds of product share is in
   `lib/rule-changes.ts` and `components/data-display` (`rule-changes-table`, `product-status`, `record-problem`). Contract: the platform's
   `lending` module; its gaps: `docs/backend-lending-gaps.md`.
 - A business day ends (`/admin/business-date`) only when no blocking readiness check fails, or under a request that a second person

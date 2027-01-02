@@ -11,6 +11,7 @@ export interface LoanQuery {
   /** Matched whole. */
   number?: string;
   memberId?: string;
+  applicationId?: string;
   productId?: string;
   branchId?: string;
   status?: LoanStatus;
@@ -41,6 +42,7 @@ export const loansApiPath = (query: LoanQuery): string =>
   `${LOANS_API}${toQueryString({
     loan_number: query.number,
     member_id: query.memberId,
+    loan_application_id: query.applicationId,
     loan_product_id: query.productId,
     branch_id: query.branchId,
     status: query.status,

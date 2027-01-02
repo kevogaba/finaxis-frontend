@@ -218,7 +218,7 @@ app/
 │   │                            # and new/ to open one) and the products
 │   │                            # (products/), each with a tab for each family, a product's rules and its versions
 │   ├── loans/                 # Loans workspace (tenant contexts): applications for a loan (applications/,
-│   │                            # and what is decided on one, decide/),
+│   │                            # what is decided on one, decide/, its offer, signing and payout),
 │   │                            # the members' loans (accounts/, with a
 │   │                            # loan's tabs, its statement and what would clear it), the late ones
 │   │                            # (late/), the loan products (products/), a
@@ -364,7 +364,8 @@ modules/
 │                                # deposits and savings held when the society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
 ├── lending/                   # Loans module: access check, navigation, applications/ (what a member asks for,
-│                                # its route, checks and papers), loans/ (contract, query, rules in
+│                                # its route, checks and papers), agreements/ (the offer, its paper,
+│                                # the signing and the payout), loans/ (contract, query, rules in
 │                                # words, service, tables and papers), openings/ (the loans that ran when the
 │                                # society moved in) and products/ (contract, rules in
 │                                # words, form schemas, service, Server Actions and the forms)
