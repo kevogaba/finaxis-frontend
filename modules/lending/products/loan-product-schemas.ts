@@ -61,7 +61,7 @@ const decimals = (value: string) => fractionDigitsOf(trimTrailingZeros(value));
 const isOneOf = (values: readonly string[], value: string) => values.includes(value);
 
 /** An amount of the currency above zero. */
-function amountProblem(value: string, currencyCode: string): string | null {
+export function amountProblem(value: string, currencyCode: string): string | null {
   if (!AMOUNT.test(value) || !isPositiveAmount(value)) {
     return 'Enter an amount above zero, such as 1000.';
   }

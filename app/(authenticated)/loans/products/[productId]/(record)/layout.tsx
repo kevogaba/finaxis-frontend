@@ -17,6 +17,7 @@ import {
   versionsPath,
   viewsProducts,
 } from '@/modules/lending/products/loan-product-rules';
+import { calculatorPath } from '@/modules/lending/products/loan-quote-rules';
 import { getCurrentRules, getLoanProduct } from '@/modules/lending/products/loan-product-service';
 
 interface LoanProductLayoutProps {
@@ -43,6 +44,8 @@ export default async function LoanProductLayout({ children, params }: LoanProduc
   const { name, code } = product.value;
   const proposes = proposesProducts(holder);
   const pending = current.ok ? current.value.pending : null;
+  const offersRules = proposes && current.ok && pending === null;
+  const calculates = product.value.inForceId !== null;
   return (
     <>
       <RecordHero
@@ -53,14 +56,23 @@ export default async function LoanProductLayout({ children, params }: LoanProduc
         subtitle={code}
         status={current.ok ? <ProductStatus current={current.value} /> : undefined}
         actions={
-          proposes && current.ok && pending === null ? (
+          offersRules || calculates ? (
             <HeaderActions
               subject={name}
-              primary={{
-                id: 'rules',
-                label: current.value.approved ? 'Propose new rules' : 'Set rules',
-                href: newRulesPath(productId),
-              }}
+              primary={
+                offersRules
+                  ? {
+                      id: 'rules',
+                      label: current.value.approved ? 'Propose new rules' : 'Set rules',
+                      href: newRulesPath(productId),
+                    }
+                  : null
+              }
+              secondary={
+                calculates
+                  ? { id: 'calculator', label: 'Calculator', href: calculatorPath(productId) }
+                  : null
+              }
             />
           ) : undefined
         }

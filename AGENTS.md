@@ -488,6 +488,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   size, because the platform's list names none, LG-1) and the rules form's mapping set and approval rule pickers (one page of 100 approved
   ones each, saying so when there are more) are a seventieth, named exception: lookups and pickers' option sets, no licence for an unbounded
   list. The products and a product's versions are paginated (plan `docs/superpowers/plans/2027-01-01-lending-02-products.md`).
+  The Product picker of the loan calculator (`/loans/calculator`: those with rules in force on one page of 100 products, saying so when there
+  are more) and the payments of one worked-out loan, which the platform answers whole, are a seventy-first, named exception: a picker's
+  option set and one answer's own lines, no licence for an unbounded list (plan
+  `docs/superpowers/plans/2027-01-01-lending-03-calculator.md`).
 - A context-scoped read goes through `lib/api/tenant-api.ts`'s `apiGet(path, schema)`, where
   `schema` is a snake_case zod schema defined in the domain's own `<domain>-contract.ts` (e.g.
   `modules/administration/audit/audit-contract.ts`) that transforms the wire shape to camelCase.

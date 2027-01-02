@@ -15,6 +15,7 @@ describe('access to Loans', () => {
     expect(loansLanding()).toBe('/loans/products');
     expect(visibleNavigationItems(loansNavigationItems, wide).map(({ label }) => label)).toEqual([
       'Products',
+      'Calculator',
     ]);
     expect(holdsLoansAccess(atOneBranch)).toBe(false);
     expect(visibleNavigationItems(loansNavigationItems, atOneBranch)).toEqual([]);
