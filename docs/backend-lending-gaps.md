@@ -24,3 +24,8 @@ has a provider for each. **Workaround:** the form, the list and the product say 
 
 The longest term, the single borrower limit and the rest of the loan keys are in no pack version, so a product can be approved that the
 law would not allow once they are published. **Workaround:** the form says that the law may allow less.
+
+## LG-4 (P2): a loan carries its member's id and no name or number
+
+The list and the record name neither the member nor their number. **Workaround:** one member read for each row, at most the page's size;
+a reader who can't view members sees a short id.

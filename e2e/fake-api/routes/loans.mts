@@ -1,0 +1,364 @@
+import { branchVisibility, canSee, requireContext, requireTenantContext } from '../access.mts';
+import type { AccessContext } from '../access.mts';
+import { pageOf, problem, sendJson, UUID } from '../http.mts';
+import { wireOfIso } from '../ledger.mts';
+import { chargeOn } from '../loan-quote.mts';
+import { route } from '../router.mts';
+import type { Route, RouteContext } from '../router.mts';
+import type { FakeLoan, RunState } from '../state.mts';
+import { notFound, refuse, today } from './loan-products.mts';
+import { invalidParameter } from './members.mts';
+import { cents, forbidden, statementPage, wireAmount } from './share-accounts.mts';
+
+/**
+ * Members' loans, what is owed on them and what happened to them (platform #609 to #616,
+ * `LoanAccountController` and its neighbours). Reads only, target-aware on `loan.view`. Interest is
+ * worked out on the day it is asked for, because the platform posts it every night.
+ */
+
+const LOANS = '/api/v1/loans';
+const LOAN = `${LOANS}/:loan_id`;
+const STATUSES: readonly FakeLoan['status'][] = ['ACTIVE', 'CLOSED', 'CANCELLED'];
+const DAY = 86_400_000;
+const PARTS = ['principal', 'interest', 'fees', 'penalty'] as const;
+
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY;
+const dayOrNull = (iso: string | null) => (iso === null ? null : wireOfIso(iso));
+
+const productOf = (state: RunState, loan: FakeLoan) => {
+  const product = state.loanProducts?.find(({ id }) => id === loan.productId);
+  if (!product) throw new Error(`No product of loan ${loan.loanNumber}`);
+  return product;
+};
+
+const movementsOf = (state: RunState, loan: FakeLoan) =>
+  (state.loanMovements ?? [])
+    .filter(({ loanId }) => loanId === loan.id)
+    .sort((a, b) => a.valueDate.localeCompare(b.valueDate) || a.id.localeCompare(b.id));
+
+/** The amount with every decimal it has, and at least two. */
+const exact = (amount: number) => {
+  const text = amount.toFixed(6).replace(/0{1,4}$/, '');
+  return Object.is(Number(text), -0) ? '0.00' : text;
+};
+const partsWire = (parts: Record<(typeof PARTS)[number], number>) => ({
+  principal: parts.principal.toFixed(2),
+  interest: exact(parts.interest),
+  fees: parts.fees.toFixed(2),
+  penalty: parts.penalty.toFixed(2),
+  total: exact(PARTS.reduce((sum, part) => sum + parts[part], 0)),
+});
+
+/** What is owed and due on a day, from the plan in use and what was paid of it. */
+export function positionOf(state: RunState, loan: FakeLoan, on: string) {
+  const movements = movementsOf(state, loan);
+  const sum = (part: (typeof PARTS)[number]) =>
+    movements.reduce((total, { parts }) => total + cents(parts[part]), 0) / 100;
+  const lines = loan.plans[loan.plan - 1] ?? [];
+  const unpaid = loan.status === 'ACTIVE' ? lines.slice(loan.paid) : [];
+  const due = unpaid.filter(({ dueOn }) => dueOn <= on);
+  const late = unpaid.find(({ dueOn }) => dueOn < on);
+  const total = (part: 'principal' | 'interest') =>
+    due.reduce((all, line) => all + Number(line[part]), 0);
+  const since = unpaid.find(({ dueOn }) => dueOn > on)?.periodFrom ?? lines.at(-1)?.dueOn ?? on;
+  const principal = sum('principal');
+  const sinceThen =
+    loan.status === 'ACTIVE'
+      ? (principal * Number(loan.annualRate) * Math.max(daysBetween(since, on), 0)) / 36_500
+      : 0;
+  return {
+    owed: {
+      principal,
+      interest: total('interest') + sinceThen,
+      fees: sum('fees'),
+      penalty: sum('penalty'),
+    },
+    principalDue: total('principal'),
+    interestDue: total('interest'),
+    lateSince: late?.dueOn ?? null,
+    daysLate: late === undefined ? 0 : daysBetween(late.dueOn, on),
+    next: unpaid.find(({ dueOn }) => dueOn >= on),
+  };
+}
+
+function wireLoan(access: AccessContext, loan: FakeLoan) {
+  const { state } = access;
+  const product = productOf(state, loan);
+  const position = positionOf(state, loan, today(access));
+  const lines = loan.plans[loan.plan - 1] ?? [];
+  const { next } = position;
+  return {
+    id: loan.id,
+    loan_number: loan.loanNumber,
+    member_id: loan.memberId,
+    branch_id: loan.branchId,
+    loan_application_id: loan.applicationId,
+    loan_product_id: loan.productId,
+    loan_product_name: product.name,
+    loan_product_version_id: loan.versionId,
+    currency_code: product.currencyCode,
+    annual_rate_percent: loan.annualRate,
+    approved_principal: loan.lent,
+    instalments: loan.plans[0]?.length ?? 0,
+    schedule_version: loan.plan,
+    replaces_loan_id: loan.replacesLoanId,
+    status: loan.status,
+    disbursed_on: wireOfIso(loan.paidOutOn),
+    matures_on: wireOfIso(lines.at(-1)?.dueOn ?? loan.paidOutOn),
+    closed_on: dayOrNull(loan.closedOn),
+    owed: partsWire(position.owed),
+    principal_due: position.principalDue.toFixed(2),
+    interest_due: position.interestDue.toFixed(2),
+    past_due_since: dayOrNull(position.lateSince),
+    days_past_due: position.daysLate,
+    payments:
+      loan.status === 'ACTIVE'
+        ? {
+            instalments_paid: loan.paid,
+            instalments: lines.length,
+            next_due_on: next ? wireOfIso(next.dueOn) : null,
+            next_due_amount: next
+              ? wireAmount(cents(next.principal) + cents(next.interest) + cents(next.fees))
+              : null,
+          }
+        : null,
+    row_version: 0,
+  };
+}
+
+function reader(context: RouteContext) {
+  const access = requireContext(context);
+  requireTenantContext(access);
+  const visibility = branchVisibility(access, 'loan.view');
+  if (visibility !== 'all' && visibility.size === 0) {
+    throw problem(403, 'forbidden', 'Missing permission: loan.view.');
+  }
+  const loans = (context.state.loans ?? []).filter(
+    (loan) => loan.organisationId === access.organisation.id && canSee(visibility, loan.branchId),
+  );
+  return { access, visibility, loans };
+}
+
+function list(context: RouteContext): void {
+  const { access, visibility, loans } = reader(context);
+  const { query, state } = context;
+  const idParam = (name: string) => {
+    const value = query.get(name);
+    if (value !== null && !UUID.test(value)) throw invalidParameter(name);
+    return value;
+  };
+  const memberId = idParam('member_id');
+  const branchId = idParam('branch_id');
+  const productId = idParam('loan_product_id');
+  const applicationId = idParam('loan_application_id');
+  const status = query.get('status');
+  if (status !== null && !STATUSES.some((value) => value === status)) {
+    throw invalidParameter('status');
+  }
+  if (branchId !== null && !canSee(visibility, branchId)) throw forbidden();
+  const number = query.get('loan_number')?.trim().toUpperCase() ?? '';
+  const rows = loans
+    .filter(
+      (loan) =>
+        (memberId === null || loan.memberId === memberId) &&
+        (branchId === null || loan.branchId === branchId) &&
+        (productId === null || loan.productId === productId) &&
+        (applicationId === null || loan.applicationId === applicationId) &&
+        (status === null || loan.status === status) &&
+        (number === '' || loan.loanNumber.toUpperCase() === number),
+    )
+    .sort((a, b) => b.paidOutOn.localeCompare(a.paidOutOn) || b.id.localeCompare(a.id));
+  const page = pageOf(rows, query);
+  const items = page.items.map((loan) => wireLoan({ ...access, state }, loan));
+  sendJson(context.res, 200, { ...page, items });
+}
+
+export function visibleLoan(context: RouteContext) {
+  const { access, visibility, loans } = reader(context);
+  const id = context.params.loan_id ?? '';
+  if (!UUID.test(id)) throw invalidParameter('loan_id');
+  const loan = loans.find((candidate) => candidate.id === id);
+  if (!loan) throw visibility === 'all' ? notFound() : forbidden();
+  return { access, loan };
+}
+
+function detail(context: RouteContext): void {
+  const { access, loan } = visibleLoan(context);
+  sendJson(context.res, 200, wireLoan(access, loan));
+}
+
+/** One page of something of a loan, as the wire holds it. */
+const paged =
+  <Row,>(rowsOf: (state: RunState, loan: FakeLoan) => readonly Row[], wire: WireOf<Row>) =>
+  (context: RouteContext): void => {
+    const { loan } = visibleLoan(context);
+    const page = pageOf([...rowsOf(context.state, loan)], context.query);
+    const currency = productOf(context.state, loan).currencyCode;
+    sendJson(context.res, 200, { ...page, items: page.items.map((row) => wire(row, currency)) });
+  };
+type WireOf<Row> = (row: Row, currencyCode: string) => Record<string, unknown>;
+
+function schedule(context: RouteContext): void {
+  const { loan } = visibleLoan(context);
+  const asked = context.query.get('schedule_version');
+  if (asked !== null && !/^\d+$/.test(asked)) throw invalidParameter('schedule_version');
+  const lines = loan.plans[(asked === null ? loan.plan : Number(asked)) - 1];
+  if (!lines) {
+    throw refuse('loan_schedule_not_found', 'The loan never had a schedule of this version.', 404);
+  }
+  const page = pageOf(lines, context.query);
+  sendJson(context.res, 200, {
+    ...page,
+    items: page.items.map((line) => ({
+      number: line.number,
+      period_from: wireOfIso(line.periodFrom),
+      due_on: wireOfIso(line.dueOn),
+      principal_due: line.principal,
+      interest_due: line.interest,
+      fees_due: line.fees,
+      total_due: wireAmount(cents(line.principal) + cents(line.interest) + cents(line.fees)),
+    })),
+  });
+}
+
+const movements = paged(
+  (state, loan) => movementsOf(state, loan).reverse(),
+  (movement) => ({
+    id: movement.id,
+    movement_type: movement.type,
+    parts: partsWire({
+      principal: Number(movement.parts.principal),
+      interest: Number(movement.parts.interest),
+      fees: Number(movement.parts.fees),
+      penalty: Number(movement.parts.penalty),
+    }),
+    value_date: wireOfIso(movement.valueDate),
+    paid_from: movement.paidFrom,
+    journal_entry_id: movement.id,
+    reverses_movement_id: movement.reversesMovementId,
+    interest_adjustment: null,
+    recorded_at: `${movement.valueDate}T09:00:00Z`,
+    recorded_by: null,
+  }),
+);
+
+const payouts = paged(
+  (_, loan) => loan.payouts.map((payout, index) => ({ ...payout, part: index + 1 })),
+  (payout) => ({
+    id: payout.id,
+    tranche_number: payout.part,
+    gross_amount: payout.amount,
+    charges_amount: payout.keptBack,
+    cleared_amount: payout.cleared,
+    net_amount: wireAmount(cents(payout.amount) - cents(payout.keptBack) - cents(payout.cleared)),
+    channel: payout.channel,
+    deposit_account_id: payout.depositAccountId,
+    payout_id: payout.payoutId,
+    authorised_by: payout.paidBy,
+    status: payout.returnedOn === null ? 'PAID' : 'RETURNED',
+    returned_on: dayOrNull(payout.returnedOn),
+    created_at: payout.createdAt,
+  }),
+);
+
+const changes = paged(
+  (_, loan) => [...(loan.changes ?? [])].reverse(),
+  (change) => ({
+    id: change.id,
+    kind: change.kind,
+    loan_application_id: change.applicationId,
+    from_schedule_version: change.fromPlan,
+    to_schedule_version: change.toPlan,
+    days_past_due_before: change.daysLateBefore,
+    capitalised_movement_id: change.capitalisedMovementId,
+    applied_on: wireOfIso(change.appliedOn),
+    applied_by: change.appliedBy,
+    created_at: `${change.appliedOn}T09:00:00Z`,
+  }),
+);
+
+const deductions = paged(
+  (_, loan) => [...(loan.deductions ?? [])].sort((a, b) => b.period.localeCompare(a.period)),
+  (deduction, currency) => ({
+    period: wireOfIso(deduction.period),
+    employer_id: deduction.employerId,
+    kind: deduction.kind,
+    expected: deduction.expected,
+    credited: deduction.credited,
+    currency_code: currency,
+  }),
+);
+
+function clearance(context: RouteContext): void {
+  const { access, loan } = visibleLoan(context);
+  if (loan.status !== 'ACTIVE') {
+    throw refuse('loan_not_active', 'The loan is not running.', 409);
+  }
+  const on = today(access);
+  const { owed } = positionOf(context.state, loan, on);
+  const terms = context.state.loanProductVersions?.find(({ id }) => id === loan.versionId)?.terms;
+  const charges = (terms?.charges ?? [])
+    .filter(({ timing }) => timing === 'AT_PAYOFF')
+    .map((charge) => ({ charge, amount: chargeOn(owed.principal, charge, 0.01) }));
+  const interest = Math.round(owed.interest * 100) / 100;
+  const total =
+    owed.principal +
+    interest +
+    owed.fees +
+    owed.penalty +
+    charges.reduce((sum, { amount }) => sum + amount, 0);
+  sendJson(context.res, 200, {
+    loan_id: loan.id,
+    on: wireOfIso(on),
+    currency_code: productOf(context.state, loan).currencyCode,
+    owed: partsWire(owed),
+    charges: charges.map(({ charge, amount }) => ({
+      code: charge.code,
+      name: charge.name,
+      timing: charge.timing,
+      role: charge.role,
+      amount: amount.toFixed(2),
+    })),
+    total: total.toFixed(2),
+  });
+}
+
+/** The loan itself: what a movement did to the interest or the fees is not in it. */
+function statement(context: RouteContext): void {
+  const { access, loan } = visibleLoan(context);
+  const posted = (context.state.loanMovements ?? []).map(({ parts, ...movement }) => ({
+    ...movement,
+    amount: parts.principal,
+  }));
+  const all = posted
+    .filter(({ loanId, amount }) => loanId === loan.id && cents(amount) !== 0)
+    .sort((a, b) => a.valueDate.localeCompare(b.valueDate) || a.id.localeCompare(b.id));
+  const { lines, window } = statementPage(context, access, loan.id, all, posted);
+  sendJson(context.res, 200, {
+    loan_id: loan.id,
+    loan_number: loan.loanNumber,
+    member_id: loan.memberId,
+    currency_code: productOf(context.state, loan).currencyCode,
+    ...window,
+    items: lines.map(({ movement, balance }) => ({
+      loan_movement_id: movement.id,
+      movement_type: movement.type,
+      value_date: wireOfIso(movement.valueDate),
+      amount: movement.amount,
+      balance,
+      journal_entry_id: movement.id,
+    })),
+  });
+}
+
+export const loanRoutes: Route[] = [
+  route('GET', LOANS, list),
+  route('GET', LOAN, detail),
+  route('GET', `${LOAN}/schedule`, schedule),
+  route('GET', `${LOAN}/movements`, movements),
+  route('GET', `${LOAN}/disbursements`, payouts),
+  route('GET', `${LOAN}/changes`, changes),
+  route('GET', `${LOAN}/deductions`, deductions),
+  route('GET', `${LOAN}/clearance`, clearance),
+  route('GET', `${LOAN}/statement`, statement),
+];

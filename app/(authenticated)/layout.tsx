@@ -18,6 +18,7 @@ import { ACCOUNTING_ANY_BRANCH_CODES } from '@/modules/accounting/accounting-per
 import { BusinessDateIndicator } from '@/modules/administration/business-date/components/business-date-indicator';
 import { homeModules, openableModules, type TenantModuleId } from '@/modules/home/tenant-modules';
 import { DEPOSITS_ANY_BRANCH_CODES } from '@/modules/deposits/deposits-permissions';
+import { LOANS_ANY_BRANCH_CODES } from '@/modules/lending/loans-permissions';
 import { MEMBERS_ANY_BRANCH_CODES } from '@/modules/members/members-permissions';
 import { PAYMENTS_ANY_BRANCH_CODES } from '@/modules/payments/payments-permissions';
 import { SHARES_ANY_BRANCH_CODES } from '@/modules/shares/shares-permissions';
@@ -51,6 +52,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
     'business_calendar.view',
     ...ACCOUNTING_ANY_BRANCH_CODES,
     ...DEPOSITS_ANY_BRANCH_CODES,
+    ...LOANS_ANY_BRANCH_CODES,
     ...MEMBERS_ANY_BRANCH_CODES,
     ...PAYMENTS_ANY_BRANCH_CODES,
     ...SHARES_ANY_BRANCH_CODES,

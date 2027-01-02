@@ -222,7 +222,7 @@ export const loanVersionSchema = z
 export type LoanVersion = z.output<typeof loanVersionSchema>;
 export const loanVersionPageSchema = pageSchema(loanVersionSchema);
 
-const quotedCharge = z.object({
+export const quotedChargeSchema = z.object({
   code: z.string(),
   name: z.string(),
   timing: z.enum(TIMINGS),
@@ -243,7 +243,7 @@ export const loanQuoteSchema = z
     total_instalment_charges: z.string(),
     total_payable: z.string(),
     effective_annual_rate: z.string(),
-    charges: z.array(quotedCharge),
+    charges: z.array(quotedChargeSchema),
     schedule: z.array(
       z.object({
         instalment_number: z.number().int(),

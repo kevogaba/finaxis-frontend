@@ -133,7 +133,7 @@ test.describe('deposit and savings accounts', () => {
     await main(page).getByRole('button', { name: 'Print' }).click();
     await expect(page.locator('body[data-printed="yes"]')).toBeAttached();
     await page.emulateMedia({ media: 'print' });
-    const paper = page.locator('[data-print-statement]');
+    const paper = page.locator('[data-print-sheet]');
     // Thirty movements, more than the page on the screen, between the header and the two balances.
     await expect(paper.getByRole('row')).toHaveCount(33);
     await expect(paper).toContainText('GF-000001');

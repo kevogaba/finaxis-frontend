@@ -1,6 +1,9 @@
+import { loanIdOf, loanMovement, loanPayoutId, planLines, seededLoan } from './loan-seed.mts';
+import type { SeededLoan } from './loan-seed.mts';
 import { numberSeededStaff } from './staff-number.mts';
 import type {
   FakeLendingDecision,
+  FakeLoan,
   FakeLoanInsider,
   FakeLoanPolicy,
   FakeCoreCapital,
@@ -5694,6 +5697,188 @@ export const DEPOSIT_ACCOUNT_IDS = {
   targetProduct: '60000000-0000-4000-8000-000000000006',
 } as const;
 
+/** The loans of `loan-accounts`, whose ids follow their last digits (`loanIdOf`). */
+export const LOAN_ACCOUNT_IDS = {
+  /** The recorded member's, paid on time. */
+  running: loanIdOf(1),
+  /** Daudi's, late since 5 July with a penalty. */
+  late: loanIdOf(2),
+  /** Farida's, two days late. */
+  justLate: loanIdOf(3),
+  /** The recorded member's first loan, cleared early. */
+  repaid: loanIdOf(4),
+  /** Of another branch. */
+  westlands: loanIdOf(5),
+  /** Esther's, given another plan of payments, its overdue amount added to it. */
+  changed: loanIdOf(6),
+  /** The dormant member's, brought in with the opening balances. */
+  broughtIn: loanIdOf(7),
+  /** Paid out by a file the bank sent back, and so undone. */
+  undone: loanIdOf(8),
+} as const;
+
+/** Members' loans at each stage of their life, on 7 September 2026. */
+function loanAccountsSeed(products: RunState): Pick<RunState, 'loans' | 'loanMovements'> {
+  const termsOf = (versionId: string) => {
+    const version = products.loanProductVersions?.find(({ id }) => id === versionId);
+    if (!version) throw new Error(`No loan rules ${versionId}`);
+    return version.terms;
+  };
+  const normal = { productId: LOAN_IDS.normal, versionId: LOAN_IDS.normalApproved };
+  const emergency = { productId: LOAN_IDS.emergency, versionId: LOAN_IDS.emergencyApproved };
+  type Given = Omit<SeededLoan, 'terms' | 'loan'> & {
+    of: typeof normal | typeof emergency;
+    member: string;
+    lent: string;
+    on: string;
+    branchId?: string;
+    loan?: Partial<FakeLoan>;
+  };
+  const make = ({ of, member, lent, on, branchId, loan, ...given }: Given) =>
+    seededLoan({
+      ...given,
+      terms: termsOf(of.versionId),
+      loan: {
+        organisationId: IDS.greenfield,
+        loanNumber: `L-${String(given.n).padStart(6, '0')}`,
+        memberId: member,
+        branchId: branchId ?? IDS.headOffice,
+        applicationId: `64400000-0000-4000-8000-${String(given.n).padStart(12, '0')}`,
+        ...of,
+        lent,
+        replacesLoanId: null,
+        paidOutOn: on,
+        payouts: [
+          {
+            id: loanPayoutId(given.n),
+            amount: lent,
+            keptBack: of === normal ? (Number(lent) * 0.015).toFixed(2) : '0.00',
+            cleared: '0.00',
+            channel: 'SAVINGS',
+            depositAccountId: DEPOSIT_ACCOUNT_IDS.savings,
+            payoutId: null,
+            paidBy: IDS.checker,
+            returnedOn: null,
+            createdAt: `${on}T09:30:00Z`,
+          },
+        ],
+        ...loan,
+      },
+    });
+  const made = [
+    make({
+      ...{ n: 1, of: normal, member: MEMBER_IDS.recorded, lent: '120000.00', on: '2026-03-10' },
+      ...{ instalments: 24, paid: 6 },
+      loan: {
+        replacesLoanId: LOAN_ACCOUNT_IDS.repaid,
+        deductions: [
+          {
+            ...{ period: '2026-08-01', employerId: EMPLOYER_IDS.tea, kind: 'SHORT' },
+            ...{ expected: '5642.00', credited: '4000.00' },
+          },
+        ],
+      },
+    }),
+    make({
+      ...{ n: 2, of: normal, member: MEMBER_IDS.daudi, lent: '80000.00', on: '2026-02-10' },
+      ...{ instalments: 18, paid: 4 },
+    }),
+    make({
+      ...{ n: 3, of: emergency, member: MEMBER_IDS.farida, lent: '30000.00', on: '2026-06-12' },
+      ...{ instalments: 6, paid: 2 },
+    }),
+    make({
+      ...{ n: 4, of: emergency, member: MEMBER_IDS.recorded, lent: '24000.00', on: '2025-11-03' },
+      ...{ instalments: 12, paid: 3, clearedOn: '2026-03-10' },
+    }),
+    make({
+      ...{ n: 5, of: normal, member: MEMBER_IDS.westlands, lent: '200000.00', on: '2026-05-04' },
+      ...{ instalments: 36, paid: 4, branchId: IDS.westlands },
+    }),
+    make({
+      ...{ n: 6, of: normal, member: MEMBER_IDS.esther, lent: '60000.00', on: '2026-01-12' },
+      ...{ instalments: 12, paid: 3 },
+    }),
+    make({
+      ...{ n: 7, of: normal, member: MEMBER_IDS.dormant, lent: '45000.00', on: '2026-07-01' },
+      ...{ instalments: 10, paid: 2 },
+      loan: { applicationId: null, loanNumber: 'OLD/2024/0117', payouts: [] },
+    }),
+    make({
+      ...{ n: 8, of: emergency, member: MEMBER_IDS.esther, lent: '10000.00', on: '2026-08-20' },
+      ...{ instalments: 4, paid: 0 },
+    }),
+  ];
+  const at = (n: number) => {
+    const found = made[n - 1];
+    if (!found) throw new Error(`No seeded loan ${n}`);
+    return found;
+  };
+  at(2).movements.push(
+    loanMovement(2, 50, 'PENALTY', '2026-07-13', { penalty: '260.00' }),
+    loanMovement(2, 51, 'PENALTY', '2026-08-13', { penalty: '260.00' }),
+  );
+  // Three instalments were missed; what was overdue joined the loan, which got twelve more months.
+  const overdue = loanMovement(6, 50, 'ARREARS_CAPITALISED', '2026-07-20', {
+    ...{ principal: '1284.00', interest: '-1284.00' },
+  });
+  const changed = at(6);
+  changed.movements.push(overdue);
+  const left = changed.movements.reduce((sum, { parts }) => sum + Number(parts.principal), 0);
+  changed.loan.plans.push(planLines(termsOf(LOAN_IDS.normalApproved), left, 12, '2026-07-20'));
+  changed.loan.changes = [
+    {
+      ...{
+        id: '64500000-0000-4000-8000-000000000006',
+        kind: 'RESTRUCTURE',
+        fromPlan: 1,
+        toPlan: 2,
+      },
+      applicationId: '64400000-0000-4000-8000-000000000106',
+      ...{ daysLateBefore: 76, capitalisedMovementId: overdue.id },
+      ...{ appliedOn: '2026-07-20', appliedBy: IDS.checker },
+    },
+  ];
+  Object.assign(changed.loan, { plan: 2, paid: 2 });
+  changed.movements.push(
+    ...(changed.loan.plans[1] ?? []).slice(0, 2).map((line) =>
+      loanMovement(6, 60 + line.number, 'REPAYMENT', line.dueOn, {
+        ...{ principal: `-${line.principal}`, interest: `-${line.interest}` },
+      }),
+    ),
+  );
+  const undone = at(8);
+  undone.loan.status = 'CANCELLED';
+  undone.loan.closedOn = '2026-08-24';
+  undone.loan.payouts = undone.loan.payouts.map((payout) => ({
+    ...payout,
+    ...{ channel: 'BANK', depositAccountId: null, returnedOn: '2026-08-24' },
+  }));
+  undone.movements.push(
+    loanMovement(...([8, 2, 'REVERSAL', '2026-08-24', { principal: '-10000.00' }] as const), {
+      reversesMovementId: undone.movements[0]?.id ?? null,
+    }),
+  );
+  return {
+    loans: made.map(({ loan }) => loan),
+    loanMovements: made.flatMap(({ movements }) => movements),
+  };
+}
+
+/** Someone who looks after the members' loans. */
+function loanAccountsScenario(...codes: string[]): RunState {
+  const products = loansScenario();
+  return {
+    ...withAdminPermission(membersScenario(), 'loan.view', 'loan_product.view', ...codes),
+    loanProducts: products.loanProducts,
+    loanProductVersions: products.loanProductVersions,
+    loanPolicies: products.loanPolicies,
+    mappingSets: products.mappingSets,
+    tenantSettings: products.tenantSettings,
+    ...loanAccountsSeed(products),
+  };
+}
+
 /** Six members' accounts. The recorded member's everyday savings have 31 movements: an opening
  * balance, 28 payments and a mistaken one that was undone. */
 function depositAccountsSeed(): Pick<
@@ -11205,6 +11390,15 @@ const BUILDERS = {
     ...loansScenario(),
     tenantSettings: greenfieldTenant().tenantSettings,
   }),
+  // #609 to #616: the members' loans, read tenant-wide, without the products, at Head Office only,
+  // and with none yet.
+  'loan-accounts': () => loanAccountsScenario(),
+  'loan-accounts-loans-only': () => withoutPermission(loanAccountsScenario(), 'loan_product.view'),
+  'loan-accounts-branch-scoped': () => {
+    const { roles, roleAssignments } = membersBranchScopedScenario('loan.view');
+    return { ...loanAccountsScenario(), roles, roleAssignments };
+  },
+  'loan-accounts-empty': () => ({ ...loanAccountsScenario(), loans: [], loanMovements: [] }),
   // #588 and #594: the members' accounts, read tenant-wide, at Head Office only, savings alone, and
   // with none yet.
   'deposit-accounts': () => depositAccountsScenario(...VIEWS_DEPOSITS),
