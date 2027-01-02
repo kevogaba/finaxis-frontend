@@ -2342,6 +2342,8 @@ export interface RunState {
   loanProducts?: FakeLoanProduct[];
   loanProductVersions?: FakeLoanProductVersion[];
   loanPolicies?: FakeLoanPolicy[];
+  /** The pack's `loan_committee_required`; absent, the pack doesn't state it. */
+  loanCommitteeRequired?: boolean;
   shareProducts?: FakeShareProduct[];
   shareProductVersions?: FakeShareProductVersion[];
   /** The members' shares of the opening batches (routes/share-openings.mts). */

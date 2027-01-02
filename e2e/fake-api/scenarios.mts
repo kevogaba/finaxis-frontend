@@ -5397,6 +5397,8 @@ function loansScenario(pendingProposer?: string): RunState {
     bylawsScenario(),
     'account_mapping.view',
     'loan_policy.view',
+    'loan_policy.propose',
+    'loan_policy.approve',
     'loan_product.view',
     'loan_product.propose',
     'loan_product.approve',
@@ -5430,13 +5432,14 @@ function loansScenario(pendingProposer?: string): RunState {
     code: string,
     name: string,
     status: FakeLendingDecision['status'],
+    proposer?: string,
   ): FakeLoanPolicy => ({
     id,
     organisationId: IDS.greenfield,
     code,
     name,
     versionNumber: 1,
-    effectiveFrom: '2025-01-01',
+    effectiveFrom: status === 'PENDING' ? '2026-10-01' : '2025-01-01',
     effectiveTo: null,
     currencyCode: 'KES',
     stages: [
@@ -5462,8 +5465,19 @@ function loansScenario(pendingProposer?: string): RunState {
         rejection_rule: 'MAJORITY',
         may_override_appraisal: true,
       },
+      {
+        sequence: 3,
+        stage_type: 'BOARD',
+        band_from: '0.00',
+        band_to: null,
+        flags: ['INSIDER'],
+        scope: 'TENANT',
+        quorum: 2,
+        rejection_rule: 'MAJORITY',
+        may_override_appraisal: false,
+      },
     ],
-    decision: lendingDecision(status),
+    decision: lendingDecision(status, proposer),
     rowVersion: status === 'PENDING' ? 0 : 1,
   });
   const versions = [
@@ -5540,9 +5554,10 @@ function loansScenario(pendingProposer?: string): RunState {
       ]),
       mappingSet(LOAN_IDS.otherMappingSet, 'SHARES', 'Member shares', ['SHARE_CAPITAL']),
     ],
+    loanCommitteeRequired: false,
     loanPolicies: [
       policy(LOAN_IDS.policy, 'STANDARD', 'Standard loans', 'APPROVED'),
-      policy(LOAN_IDS.pendingPolicy, 'LARGE', 'Large loans', 'PENDING'),
+      policy(LOAN_IDS.pendingPolicy, 'LARGE', 'Large loans', 'PENDING', pendingProposer),
     ],
     loanProducts: [
       product(LOAN_IDS.normal, 'NORMAL', 'Normal loan'),
@@ -11053,14 +11068,21 @@ const BUILDERS = {
       tenantSettings: [
         ...state.tenantSettings,
         storedSetting('require_maker_checker_for_loan_products', 'false'),
+        storedSetting('require_maker_checker_for_loan_policies', 'false'),
       ],
     };
   },
   'loans-reader': () =>
-    withoutPermission(loansScenario(IDS.checker), 'loan_product.propose', 'loan_product.approve'),
+    withoutPermission(
+      loansScenario(IDS.checker),
+      ...['loan_product.propose', 'loan_product.approve'],
+      ...['loan_policy.propose', 'loan_policy.approve'],
+    ),
   'loans-empty': () => ({ ...loansScenario(), loanProducts: [], loanProductVersions: [] }),
   'loans-no-mapping-sets': () => ({ ...loansScenario(), mappingSets: [] }),
   'loans-no-policies': () => ({ ...loansScenario(), loanPolicies: [] }),
+  'loans-committee-required': () => ({ ...loansScenario(), loanCommitteeRequired: true }),
+  'loans-committee-unstated': () => ({ ...loansScenario(), loanCommitteeRequired: undefined }),
   'loans-no-receipts': () => ({
     ...loansScenario(),
     tenantSettings: greenfieldTenant().tenantSettings,

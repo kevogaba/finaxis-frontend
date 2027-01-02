@@ -7,6 +7,7 @@ import { apiGet } from '@/lib/api/tenant-api';
 import { toWireDate } from '@/lib/accounting/wire-date';
 import { uuidSchema } from '@/lib/api/wire';
 import { shortId } from '@/lib/format';
+import { POLICIES_API } from '../policies/policy-service';
 import {
   loanProductPageSchema,
   loanProductSchema,
@@ -22,7 +23,6 @@ import type { QuoteQuestion } from './loan-quote-rules';
 
 export const PRODUCTS_API = '/api/v1/tenant/loan-products';
 export const VERSIONS_API = '/api/v1/tenant/loan-product-versions';
-const POLICIES_API = '/api/v1/tenant/loan-approval-policies';
 
 interface Paging {
   page: number;

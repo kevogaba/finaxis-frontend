@@ -177,6 +177,7 @@ test.describe('fake API loan products (platform #605, V139)', () => {
       stages: [
         { stage_type: 'APPROVAL', uses_authority_limit: true },
         { stage_type: 'COMMITTEE', uses_authority_limit: false },
+        { stage_type: 'BOARD', uses_authority_limit: false },
       ],
     });
   });
